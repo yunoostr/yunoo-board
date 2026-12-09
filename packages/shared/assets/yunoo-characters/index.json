@@ -1,0 +1,50 @@
+{
+  "#5b7cf6": {
+    "glasses": "glasses-5b7cf6.svg",
+    "headphones": "headphones-5b7cf6.svg",
+    "hardhat": "hardhat-5b7cf6.svg",
+    "magnifier": "magnifier-5b7cf6.svg"
+  },
+  "#3fb8a1": {
+    "glasses": "glasses-3fb8a1.svg",
+    "headphones": "headphones-3fb8a1.svg",
+    "hardhat": "hardhat-3fb8a1.svg",
+    "magnifier": "magnifier-3fb8a1.svg"
+  },
+  "#f08a3c": {
+    "glasses": "glasses-f08a3c.svg",
+    "headphones": "headphones-f08a3c.svg",
+    "hardhat": "hardhat-f08a3c.svg",
+    "magnifier": "magnifier-f08a3c.svg"
+  },
+  "#e05a9c": {
+    "glasses": "glasses-e05a9c.svg",
+    "headphones": "headphones-e05a9c.svg",
+    "hardhat": "hardhat-e05a9c.svg",
+    "magnifier": "magnifier-e05a9c.svg"
+  },
+  "#8b5cf6": {
+    "glasses": "glasses-8b5cf6.svg",
+    "headphones": "headphones-8b5cf6.svg",
+    "hardhat": "hardhat-8b5cf6.svg",
+    "magnifier": "magnifier-8b5cf6.svg"
+  },
+  "#6cbf5c": {
+    "glasses": "glasses-6cbf5c.svg",
+    "headphones": "headphones-6cbf5c.svg",
+    "hardhat": "hardhat-6cbf5c.svg",
+    "magnifier": "magnifier-6cbf5c.svg"
+  },
+  "#e5534b": {
+    "glasses": "glasses-e5534b.svg",
+    "headphones": "headphones-e5534b.svg",
+    "hardhat": "hardhat-e5534b.svg",
+    "magnifier": "magnifier-e5534b.svg"
+  },
+  "#e9e4da": {
+    "glasses": "glasses-e9e4da.svg",
+    "headphones": "headphones-e9e4da.svg",
+    "hardhat": "hardhat-e9e4da.svg",
+    "magnifier": "magnifier-e9e4da.svg"
+  }
+}
