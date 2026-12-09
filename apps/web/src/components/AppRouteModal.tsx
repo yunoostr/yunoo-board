@@ -38,7 +38,7 @@ export function AppRouteModal({
   const closeAppModal = useCloseAppModal();
   const [open, setOpen] = useState(true);
   // Text selection that ends on the backdrop is not a dismissal.
-  const backdropPressRef = useRef(false);
+  const backdropPress = useRef(false);
   const closeReasonRef = useRef<DialogPrimitive.Root.ChangeEventReason | null>(null);
   // Focus the surface, not its first control: no stray focus ring, no phone keyboard.
   // On close, return focus to the opener only after a keyboard close (Esc, or a shortcut that
@@ -118,15 +118,15 @@ export function AppRouteModal({
           // this, presses above the modal move the window instead of dismissing it.
           className="fixed inset-0 z-50 flex items-center justify-center [-webkit-app-region:no-drag] sm:p-6 sm:pt-(--app-modal-sm-top) lg:p-10"
           onPointerDown={(event) => {
-            backdropPressRef.current = event.target === event.currentTarget;
+            backdropPress.current = event.target === event.currentTarget;
           }}
           // A press released inside the popup still clicks the viewport, their common ancestor.
           onPointerUp={(event) => {
-            if (event.target !== event.currentTarget) backdropPressRef.current = false;
+            if (event.target !== event.currentTarget) backdropPress.current = false;
           }}
           onClick={(event) => {
-            if (backdropPressRef.current && event.target === event.currentTarget) setOpen(false);
-            backdropPressRef.current = false;
+            if (backdropPress.current && event.target === event.currentTarget) setOpen(false);
+            backdropPress.current = false;
           }}
         >
           <DialogPrimitive.Popup
