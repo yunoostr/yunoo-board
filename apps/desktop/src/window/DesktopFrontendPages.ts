@@ -98,7 +98,7 @@ ${error ? `<p class="error" id="error" role="alert">${escapeHtml(error)}</p>` : 
 <div>
 <strong>${escapeHtml(m(msg("Only use code you trust.")))}</strong>
 <p>${escapeHtml(m(msg("This frontend and future edits can access your connected environments and run commands with your permissions.")))}</p>
-<p>${escapeHtml(m(msg("Use at your own risk. yunoo Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
+<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
 </div>
 </aside>
 <footer>

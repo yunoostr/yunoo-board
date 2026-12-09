@@ -16,11 +16,8 @@
   "ece7c59acc26a52f": "Deltas werden aufgelöst",
   "72ff7998c0bc5796": "Dateien werden ausgecheckt",
   "f999afca00c8768e": "Stockt",
-  "e9921c8441cc3c3e": [["organization"], " verwaltet die Updates von yunoo."],
-  "c06c23eaed4badcd": [
-    ["organization"],
-    " verwaltet die Updates von yunoo. Nur stabile Versionen können installiert werden."
-  ],
+  "e9921c8441cc3c3e": "organization verwaltet die Updates von yunoo.",
+  "c06c23eaed4badcd": "organization verwaltet die Updates von yunoo. Nur stabile Versionen können installiert werden.",
   "78f24f0bffc911e5": [["organization"], " beschränkt Threads auf „Beaufsichtigt“."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -2721,27 +2718,19 @@
     ["host"],
     " zu verbinden."
   ],
-  "34f4cb6cfb393dcf": [
-    "Dieser Client benötigt einen neueren Server. Aktualisiere yunoo auf ",
-    ["host"],
-    ", um dich zu verbinden."
-  ],
+  "34f4cb6cfb393dcf": "Dieser Client benötigt einen neueren Server. Aktualisiere yunoo auf host, um dich zu verbinden.",
   "061db4286660c980": "Dieses Gerät ist offline",
   "7ada273df5553bca": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
   "bc1e9f13486ec3a5": [["host"], " wartet darauf, dass jemand dieses Gerät genehmigt"],
-  "9139e8a5850e9039": [["host"], " verwendet eine ältere yunoo-Code-Version"],
+  "9139e8a5850e9039": "host verwendet eine ältere yunoo-Version",
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "7f1fbbeca06af652": [["host"], " ist nicht mit deinem T3-Connect-Konto verknüpft"],
   "a74cb03733de05dd": "T3 Connect hat einen Fehler zurückgegeben",
   "9cb566bb725d2984": ["Der Tunnel von ", ["host"], " wird noch eingerichtet"],
   "57dea97fc7fb406f": ["T3 Connect ist für ", ["host"], " nicht aktiviert"],
   "ec84381209552a7a": ["Der Tunnel von ", ["host"], " ist offline"],
-  "5d96b9ffb182e68e": [
-    "Der Tunnel funktioniert, aber yunoo auf ",
-    ["host"],
-    " hat nicht geantwortet"
-  ],
-  "3d6807d67d88149c": ["yunoo auf ", ["host"], " hat eine unerwartete Antwort gesendet"],
+  "5d96b9ffb182e68e": "Der Tunnel funktioniert, aber yunoo auf host hat nicht geantwortet",
+  "3d6807d67d88149c": "yunoo auf host hat eine unerwartete Antwort gesendet",
   "1eaee247ae41504e": ["Die Tunneladresse von ", ["host"], " konnte nicht aufgelöst werden"],
   "e10f24b8aaffb6cc": ["Sichere Verbindung zum Tunnel von ", ["host"], " fehlgeschlagen"],
   "89afd6fd3f7e1da0": ["Der Tunnel von ", ["host"], " hat die Verbindung abgelehnt"],
@@ -2751,8 +2740,8 @@
   "c987a6d0235cc6c4": "Dieses Gerät kann T3 Connect nicht erreichen",
   "8f820ec6dbabefd2": ["Dieses Gerät kann den Tunnel von ", ["host"], " nicht erreichen"],
   "5ec39810fe974f5c": ["T3 Connect konnte den Tunnel von ", ["host"], " nicht erreichen"],
-  "2750ec7289fd0ef3": ["yunoo auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
-  "594baa0c895dc9cf": ["yunoo auf ", ["host"], " hat nicht geantwortet"],
+  "2750ec7289fd0ef3": "yunoo auf host hat dieses Gerät nicht akzeptiert",
+  "594baa0c895dc9cf": "yunoo auf host hat nicht geantwortet",
   "bb54c41bcdcd711b": [
     "Prüfe auf ",
     ["host"],
@@ -2780,7 +2769,7 @@
     ["host"],
     " aus."
   ],
-  "0e15eda1634bd3cc": ["Aktualisiere yunoo auf ", ["host"], "."],
+  "0e15eda1634bd3cc": "Aktualisiere yunoo auf host.",
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
@@ -2795,13 +2784,13 @@
   "33874030af3ab00c": "Warte eine Minute. yunoo versucht es von selbst erneut.",
   "1875fb2c6da93602": "Warte ein paar Minuten. yunoo versucht es von selbst erneut.",
   "e3f82d69d5f4af68": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
-  "a35964c23ac9d8d5": ["Stelle sicher, dass ", ["host"], " wach ist und yunoo darauf läuft."],
+  "a35964c23ac9d8d5": "Stelle sicher, dass host wach ist und yunoo darauf läuft.",
   "39eb7a38b5f05efa": [
     "Ein VPN oder Tailscale-Exit-Node auf ",
     ["host"],
     " kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu."
   ],
-  "1ce0c164bc8dfe96": ["Öffne yunoo auf ", ["host"], " oder starte es neu."],
+  "1ce0c164bc8dfe96": "Öffne yunoo auf host oder starte es neu.",
   "9bf7e48e6694d2cf": ["Stelle sicher, dass ", ["host"], " wach und online ist."],
   "85d2e02b9189fdbf": "Starte yunoo auf diesem Gerät neu.",
   "a06bdd94d9a766d7": [
@@ -2821,11 +2810,11 @@
     ["host"],
     "."
   ],
-  "59ec7f67a123cd69": ["Stelle sicher, dass yunoo auf ", ["host"], " läuft."],
+  "59ec7f67a123cd69": "Stelle sicher, dass yunoo auf host läuft.",
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "d794ec1b0592d85a": "Dieses Gerät",
   "febd60fc49e52e52": ["Tunnel von ", ["host"]],
-  "727d21fbd3a465ae": ["yunoo auf ", ["host"]],
+  "727d21fbd3a465ae": "yunoo auf host",
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -2839,13 +2828,7 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
-  "44b39c0723ee4e6c": [
-    "Unter dieser Adresse läuft jetzt eine andere yunoo-Installation (",
-    ["actual"],
-    ", nicht ",
-    ["expected"],
-    "). Entferne diese Verbindung und füge sie erneut hinzu."
-  ],
+  "44b39c0723ee4e6c": "Unter dieser Adresse läuft jetzt eine andere yunoo-Installation (actual, nicht expected). Entferne diese Verbindung und füge sie erneut hinzu.",
   "6a7eefcdebd51956": "Die Zugangsdaten der Umgebung sind ungültig.",
   "0a923bdf389555ac": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "b554ce38015db36b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
@@ -2867,7 +2850,7 @@
     ],
     ")."
   ],
-  "d76c8398a9714e8a": ["yunoo auf ", ["host"], " war zu beschäftigt, um zu antworten."],
+  "d76c8398a9714e8a": "yunoo auf host war zu beschäftigt, um zu antworten.",
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
@@ -2877,15 +2860,8 @@
   "9e0bfb0117e752dd": "Die URL der Umgebung ist ungültig.",
   "78b74c9039fcde9a": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "3aebd53b885b54da": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
-  "bf0d0d5f328d86ae": [
-    "Aktualisiere yunoo auf ",
-    ["host"],
-    " manuell; es kann sich nicht selbst aktualisieren."
-  ],
-  "dbb81351b4aa0a1f": [
-    ["host"],
-    " ist nicht mit einer kompatiblen yunoo-Code-Version zurückgekommen."
-  ],
+  "bf0d0d5f328d86ae": "Aktualisiere yunoo auf host manuell; es kann sich nicht selbst aktualisieren.",
+  "dbb81351b4aa0a1f": "host ist nicht mit einer kompatiblen yunoo-Version zurückgekommen.",
   "967e098b5f1cd486": "Verfügbar",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Verbinde...",
@@ -4506,8 +4482,7 @@
   ],
   "46c57cfd8a2aaa14": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "yunoo-Threads erstellt",
         "declined": "Erstellen von yunoo-Threads abgelehnt",
@@ -4520,8 +4495,7 @@
   ],
   "daf339e4dc6d27bb": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "yunoo-Thread gestartet",
         "declined": "Starten eines yunoo-Threads abgelehnt",
@@ -4534,8 +4508,7 @@
   ],
   "026cef8cde4352b6": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "yunoo-Threads aufgelistet",
         "declined": "Auflisten von yunoo-Threads abgelehnt",
@@ -4548,8 +4521,7 @@
   ],
   "79360bac21d2c7da": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "yunoo-Thread gelesen",
         "declined": "Lesen eines yunoo-Threads abgelehnt",
@@ -4562,8 +4534,7 @@
   ],
   "d2811c3ff0c06fd2": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "An einen yunoo-Thread gesendet",
         "declined": "Senden an einen yunoo-Thread abgelehnt",
@@ -4576,8 +4547,7 @@
   ],
   "4a90268f5d5adc0b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Auf einen yunoo-Thread gewartet",
         "declined": "Warten auf einen yunoo-Thread abgelehnt",
@@ -4618,8 +4588,7 @@
   ],
   "8e7d6bca1c67835b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Unterbrechung eines yunoo-Threads angefordert",
         "declined": "Unterbrechen eines yunoo-Threads abgelehnt",
@@ -5276,8 +5245,7 @@
   ],
   "a1ac1bb16a1c8bc3": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Metadaten des yunoo-Threads aktualisiert",
         "declined": "Aktualisieren der Metadaten des yunoo-Threads abgelehnt",
@@ -5671,7 +5639,7 @@
   "dd4c9171aa1932db": "Kontext übergeben",
   "93518930036bf744": "Thread geforkt",
   "680804065f42e3a9": "Thread erstellt",
-  "4f3f9849642b625a": "Feedback für das yunoo-Team",
+  "40a7e6fe2f6fce24": "Feedback für das T3-Team",
   "fd895c390f33d87d": "Diesen Thread verschieben",
   "804788512db53b4b": [["target"], " verknüpfen"],
   "3731506899160dae": "Tool-Aufruf",
@@ -5776,20 +5744,12 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
-  "3ed17d12166c07da": [
-    "Dieser Prompt ist länger als ",
-    ["maxLength"],
-    " Zeichen, daher hat yunoo ihn nicht geöffnet."
-  ],
+  "3ed17d12166c07da": "Dieser Prompt ist länger als maxLength Zeichen, daher hat yunoo ihn nicht geöffnet.",
   "6c6b97958e8353bc": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. yunoo hat ihn nicht geöffnet.",
   "c63efdab68746afa": "Dieser Link verweist auf einen Pull Request, den yunoo nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "7869938df74a6a5c": "Dieser Link verweist auf ein Repository, das yunoo nicht lesen kann.",
-  "2cc6cdddbed12242": [
-    "Wenn du stoppst, sendet ",
-    ["environment"],
-    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. yunoo fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
-  ],
+  "2cc6cdddbed12242": "Wenn du stoppst, sendet environment die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. yunoo fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen.",
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
     ["environment"],
@@ -6267,7 +6227,7 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "33097b99f6ffff3b": "Die Datei ist auf diesem Computer nicht verfügbar.",
   "5e082ee6394012c0": "Datei kann nicht gezogen werden",
-  "0dab0ec9f37286c0": "Versionskonflikt. Bringe Client und Server auf dieselbe yunoo-Code-Version.",
+  "0dab0ec9f37286c0": "Versionskonflikt. Bringe Client und Server auf dieselbe yunoo-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
@@ -6342,13 +6302,7 @@
   "71ef516a6e88d519": "Der DPoP-Nachweisschlüssel konnte nicht geladen werden.",
   "3f9563182b529c14": "Der DPoP-Nachweis konnte nicht signiert werden.",
   "ff1dd4ea3170126c": "Die Verfügbarkeit des Relay-Clients konnte nicht geprüft werden.",
-  "2535420d02dc51cd": [
-    "yunoo kann den Relay-Client unter ",
-    ["platform"],
-    "-",
-    ["arch"],
-    " nicht automatisch installieren."
-  ],
+  "2535420d02dc51cd": "yunoo kann den Relay-Client unter platform-arch nicht automatisch installieren.",
   "d65253205c9f4a93": "Die Installation des Relay-Clients konnte nicht bestätigt werden.",
   "4a5bb477d80642f2": "Die Installation des Relay-Clients wurde abgebrochen.",
   "a5f4d16e788288fe": "Der Relay-Client konnte nicht installiert werden.",
@@ -6663,7 +6617,7 @@
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
-  "16853ff3ab1d152f": "Aktualisiere den yunoo-Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
+  "16853ff3ab1d152f": "Aktualisiere den yunoo-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
   "f8abce94738017ae": "Kontext konnte nicht komprimiert werden.",
@@ -7062,7 +7016,7 @@
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
-  "0f92df4ef38e406c": "yunoo-Code-Umgebung",
+  "0f92df4ef38e406c": "yunoo-Umgebung",
   "6f06b922ea9c03e7": "Rechner nicht in dieser App",
   "ad68fc61081a248e": "Cloud-VM",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -7741,7 +7695,7 @@
   "d71dae2d1974f886": ["Drücke ", ["shortcut"], " erneut zum Beenden"],
   "95edd468c7119d8f": "Ansicht konnte nicht wieder geöffnet werden",
   "158a785cabe10dda": "Arbeitsbereichspanel",
-  "4b1d68faff588451": "Browservorschauen sind nur in der yunoo-Code-Desktop-App verfügbar.",
+  "4b1d68faff588451": "Browservorschauen sind nur in der yunoo-Desktop-App verfügbar.",
   "0391227db64b87f9": "Terminals sind nur aus einem Projekt-Thread verfügbar.",
   "102c7f0fb471514a": "Dateien sind nur verfügbar, wenn ein Projekt geöffnet ist.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
@@ -7857,11 +7811,7 @@
   "a44c52a5872e5f6a": "Der Update-Befehl konnte nicht in die Zwischenablage kopiert werden.",
   "d301890d58e8e79d": "Die Zwischenablage-API ist beim Kopieren des Neustart-Befehls nicht verfügbar.",
   "2bf4d5fc40e2f0fa": "Der Neustart-Befehl konnte nicht in die Zwischenablage kopiert werden.",
-  "e49c69c485ea5c1c": [
-    "Die yunoo-Code-Desktop-Apps auf ",
-    ["servers"],
-    " aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet."
-  ],
+  "e49c69c485ea5c1c": "Die yunoo-Desktop-Apps auf servers aktualisieren? Sie werden auf diesen Rechnern geschlossen und neu gestartet.",
   "4b615738deb70c94": "Alle aktualisieren",
   "fcd997c4fbc229c5": "Update-Befehl kopiert",
   "8b21f11b7c0996f8": "Neustart-Befehl kopiert",
@@ -7880,11 +7830,7 @@
     "` und demselben Unterbefehl und denselben Optionen neu. Ein installierter t3-Befehl wird dadurch nicht aktualisiert."
   ],
   "bb3c0629dd10fa7b": "Update-Befehl konnte nicht kopiert werden",
-  "a8c68c77624e68d1": [
-    "Die yunoo-Code-Desktop-App aktualisieren, auf der ",
-    ["serverLabel"],
-    " läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet."
-  ],
+  "a8c68c77624e68d1": "Die yunoo-Desktop-App aktualisieren, auf der serverLabel läuft? Sie wird auf diesem Rechner geschlossen und neu gestartet.",
   "791034d8f578b489": "Update-Befehl kopieren",
   "e57d9acafee56822": "Neustart-Befehl kopieren",
   "bbcecf4812943489": "Aktualisieren",
@@ -8578,11 +8524,7 @@
   "da7dbb06eb0521bc": "Auf dem neuesten Stand",
   "1d45e88138b4a837": "Update bereit zum Herunterladen",
   "f44a122983fb1952": "Update bereit zum Installieren",
-  "bba8a73a61094a91": [
-    "Update ",
-    ["version"],
-    " installieren und yunoo neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst."
-  ],
+  "bba8a73a61094a91": "Update version installieren und yunoo neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "1f6fd668069d2a3e": "Update installieren und yunoo neu starten?\n\nLaufende Aufgaben werden unterbrochen. Stelle sicher, dass du bereit bist, bevor du fortfährst.",
   "592fa6b64e637926": "Automatische Updates sind in diesem Build nicht verfügbar.",
   "21f3082feec7a4a3": "Updates nicht verfügbar",
@@ -8718,18 +8660,7 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
-  "6e8595ecfdfc4a93": [
-    ["label"],
-    " verwendet yunoo ",
-    ["serverVersion"],
-    ", dieser Desktop aber ",
-    ["appVersion"],
-    ", und der Server konnte die Kopplung nicht annehmen. Starte den yunoo-Server auf ",
-    ["label"],
-    " neu, damit er ",
-    ["appVersion"],
-    " verwendet, und versuche es dann erneut."
-  ],
+  "6e8595ecfdfc4a93": "label verwendet yunoo serverVersion, dieser Desktop aber appVersion, und der Server konnte die Kopplung nicht annehmen. Starte den yunoo-Server auf label neu, damit er appVersion verwendet, und versuche es dann erneut.",
   "c491de1edb2de01a": "Melde dich bei T3 Connect an, um diese Umgebung zu verbinden.",
   "1ffd2114f5398807": "Die T3-Connect-Sitzung ist nicht verfügbar.",
   "584160a2f4e6cbc8": [
@@ -9365,8 +9296,7 @@
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
   "e9f4b93c4ec30453": "Anmeldecode",
   "7172ffc9a16fd2bc": [
-    "Hol dir einen über „yunoo in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
-    " ",
+    "Hol dir einen über „yunoo in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder ",
     {
       "t": "code",
       "i": 1,
@@ -9883,7 +9813,7 @@
   "2b36dc7c5be8ad4e": "Nächstes Medium",
   "49e543f73bb88d18": "Verbinde dich erneut mit dieser Umgebung und öffne das Medium noch einmal.",
   "d6b607cda6d4b09c": "Die Umgebung hat eine ungültige Medien-URL zurückgegeben.",
-  "edcfef8675424a52": "Diesen Bericht an das yunoo-Team senden?",
+  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
   "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -10124,7 +10054,7 @@
   "44217ed844aab32e": ["Nicht mehr nach der Anmeldung bei ", ["server"], " fragen"],
   "7833bb766b06f6d4": "Nicht mehr fragen",
   "03266c0790a8be16": ["Bei ", ["server"], " angemeldet"],
-  "cae2daa1d71dc632": [["server"], " braucht eine Anmeldung in yunoo"],
+  "cae2daa1d71dc632": "server braucht eine Anmeldung in yunoo",
   "40444c5493b45927": "Der Agent braucht diese Anmeldung, um den Server zu nutzen. Du schließt sie in deinem Browser ab.",
   "8aecbd38f1facf71": "Erlaube den Zugriff in deinem Browser. Danach öffnet er eine Seite, die vielleicht nicht lädt: Kopiere die Adresse dieser Seite und füge sie hier ein.",
   "2281dc87b05d4a4c": "Anmeldung wird gestartet…",
@@ -10438,9 +10368,9 @@
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
   "6f0e108a57a89d78": "Pull Requests nicht verfügbar",
-  "09c420da66f54b10": "Aktualisiere den yunoo-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
+  "09c420da66f54b10": "Aktualisiere den yunoo-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
-  "d77a170fb36c657d": "Aktualisiere den yunoo-Code-Server dieser Umgebung, um Issues zu durchsuchen.",
+  "d77a170fb36c657d": "Aktualisiere den yunoo-Server dieser Umgebung, um Issues zu durchsuchen.",
   "d11234c744676a1e": [["label"], " anzeigen"],
   "993dcd04611f9571": "Sicher speichern",
   "c4e024a0269050de": ["Nebenchat „", ["title"], "“ löschen?"],
@@ -11980,8 +11910,7 @@
   "67f79a214e9fc260": "Lass yunoo geöffnet, während der Relay-Client installiert wird.",
   "0932e0330e2f409d": "Verwalteter Relay-Client",
   "3aaefaca342cd089": [
-    "yunoo lädt Version",
-    " ",
+    "yunoo lädt Version ",
     {
       "i": 1,
       "v": "v"
@@ -12033,8 +11962,7 @@
   "525b4957642458df": "Diese SSH-Verifizierungsabfrage ist abgelaufen. Versuche erneut, dich zu verbinden.",
   "f76ea65218a25f9f": "SSH-Verifizierung erforderlich",
   "fdf75a23b6455477": [
-    "Gib das Passwort oder den Verifizierungscode ein, den",
-    " ",
+    "Gib das Passwort oder den Verifizierungscode ein, den ",
     {
       "t": "code",
       "i": 1,
@@ -12981,7 +12909,7 @@
     " diese Adresse. Jede App braucht trotzdem deine Genehmigung."
   ],
   "0433d09e488ada99": ["Verbinde dich zuerst mit ", ["environment"], "."],
-  "8178c65d8fc1f4c5": ["yunoo auf ", ["environment"], " aktualisieren"],
+  "8178c65d8fc1f4c5": "yunoo auf environment aktualisieren",
   "77270e69fabec88c": [
     "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf ",
     ["environment"],
@@ -13280,7 +13208,7 @@
   ],
   "7f07dbeb56cf7789": ["Projekte konnten nicht erneut geprüft werden. ", ["error"]],
   "37594e7aadec2c39": "Smartphone",
-  "e0661654f9787a4c": "yunoo-Code-App für iPhone und Android",
+  "e0661654f9787a4c": "yunoo-App für iPhone und Android",
   "d555ef79e7e50037": "T3 Connect prüfen",
   "13cf23e550bff7c3": "T3 Connect ist aktiv, aber die App kann diesen Computer nicht erreichen.",
   "2a87380f9cfca8b4": "Angemeldet. Gib diesen Computer frei, damit die App ihn erreichen kann.",
@@ -13337,8 +13265,7 @@
   "e91952ce5869d80c": "jetzt",
   "216ab7514aea1d61": "Ohne Agenten starten",
   "6d3148148a5103aa": [
-    "yunoo erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
-    " ",
+    "yunoo erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der ",
     {
       "t": "a",
       "i": 1,
@@ -13498,7 +13425,7 @@
   ],
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
-  "952a7ff29ddb7527": "Die Vorschau ist nur in der yunoo-Code-Desktop-App verfügbar.",
+  "952a7ff29ddb7527": "Die Vorschau ist nur in der yunoo-Desktop-App verfügbar.",
   "4c3c081c81a78125": "Kopple diesen Client erneut mit Vorschauzugriff, um Browservorschauen zu steuern.",
   "62b5ae473fdf126c": [["url"], " aus dem Verlauf entfernen"],
   "88520f583bd9918c": "Details ausblenden",
@@ -13567,7 +13494,7 @@
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "3389f9db79b195fb": "Dieser Tab ist in der yunoo-Code-Desktop-App geöffnet.",
+  "3389f9db79b195fb": "Dieser Tab ist in der yunoo-Desktop-App geöffnet.",
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "0e3e43dd1a4b9723": "Schwebende Browservorschau",
   "8e68e7854bab1b9f": "Ausgelagerte Vorschau schließen",
@@ -13605,8 +13532,7 @@
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
   "207f9965a116846a": [
     [
-      "count",
-      "plural",
+      "countplural",
       {
         "one": [
           "yunoo hat ",
@@ -15242,7 +15168,7 @@
   "a29603c0eaad2794": "Pull Requests durchsuchen oder label:bug",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "73b5306b70c02abc": "Pull Requests werden geladen…",
-  "2c1ff1ffc59ccbd2": "Aktualisiere deine yunoo-Code-Server, um Pull Requests zu durchsuchen.",
+  "2c1ff1ffc59ccbd2": "Aktualisiere deine yunoo-Server, um Pull Requests zu durchsuchen.",
   "afacf4f25b6a2a2a": [["error"], " Die zuletzt geladenen Pull Requests werden angezeigt."],
   "0dbb6316a2cd3f42": "Pull Requests werden aktualisiert",
   "46980a32845968e2": "Weitere werden geladen",
@@ -16195,6 +16121,14 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
+  "b64415aea6c13444": [
+    "Deaktiviere die Aufnahme in yunoo, um sie zu beenden. Entferne das Tastenkürzel aus ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", um die Tasten freizugeben."
+  ],
   "4bf700ad94c0c486": "Ich habe das Tastenkürzel hinzugefügt",
   "cfbbe439fd61d6dd": "Zu verbindendes ChatGPT-Konto",
   "b0f535667fb1e651": "ChatGPT neu verbinden",
@@ -16218,11 +16152,7 @@
   "e2965944edd98775": "t3 konnte nicht installiert werden",
   "53d25c6a8148e181": "t3 konnte nicht entfernt werden",
   "c5e4d388ae5d901d": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "d4e7bea34be58b54": [
-    "Ein anderes t3 unter ",
-    ["path"],
-    " wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von yunoo zu verwenden."
-  ],
+  "d4e7bea34be58b54": "Ein anderes t3 unter path wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von yunoo zu verwenden.",
   "ef93fda86422cc43": "Die CLI von yunoo als `t3` in jedem Terminal ausführen.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
@@ -16336,7 +16266,7 @@
   "73e395d4cb08ad28": "Codex wird installiert.",
   "2d911c334e9f2a0d": "Codex wird geprüft.",
   "cbbe7293960a5d6f": ["Verwendet dein installiertes Codex · v", ["version"], "."],
-  "16ffe38cca7230ef": ["Verwaltet von yunoo · v", ["version"], "."],
+  "16ffe38cca7230ef": "Verwaltet von yunoo · vversion.",
   "ce84e0c74d921247": "Verwendet dein installiertes Codex.",
   "f923c453b3724c4b": "Verwaltet von yunoo.",
   "3fecbfe24acd00bb": "yunoo lädt Codex für dich herunter und verwaltet es.",
@@ -16633,13 +16563,9 @@
   "60edca873aeab5aa": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "63e94f9165c2d8be": [["amount"], " auf ", ["environment"]],
   "5e566004b35a229c": [["amount"], " auf ", ["environment"], " wird zurückgewonnen"],
-  "a10829aae4a49ec7": [
-    "yunoo wird dort neu gestartet und ist in etwa ",
-    ["minutes"],
-    " Min. wieder da."
-  ],
+  "a10829aae4a49ec7": "yunoo wird dort neu gestartet und ist in etwa minutes Min. wieder da.",
   "891e6a0042a5823d": ["Speicher auf ", ["environment"], " konnte nicht zurückgewonnen werden"],
-  "f3f7e8a64829fbee": ["Startet yunoo dort neu. Es ist etwa ", ["minutes"], " Min. offline."],
+  "f3f7e8a64829fbee": "Startet yunoo dort neu. Es ist etwa minutes Min. offline.",
   "127d03b4d22e1c7e": ["Der letzte Versuch ist fehlgeschlagen: ", ["reason"]],
   "2b083cdcf213ce2f": "Zurückgewinnen",
   "32441d85d8403ba4": "Befehl kopieren",
@@ -17503,8 +17429,8 @@
   "30744965b7824336": "Aus",
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "7649181bd2173f19": "Automatisch",
-  "6be49f4ed906aad2": "Agenten senden kein Feedback an das yunoo-Team.",
-  "777128877dcdc912": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über yunoo und senden ihn mit deiner Zustimmung an das yunoo-Team.",
+  "a0027242afc82925": "Agenten senden kein Feedback an das T3-Team.",
+  "6142c695962d2e6d": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über yunoo und senden ihn mit deiner Zustimmung an das T3-Team.",
   "b964ee36dc3bf066": "Agenten melden auch selbstständig Probleme mit yunoo, auf die sie stoßen, etwa ein fehlgeschlagenes yunoo-Tool.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
@@ -17553,16 +17479,13 @@
     ". Solange es aus ist, startet nichts Neues über eine Verknüpfung; laufende Aufgaben werden beendet."
   ],
   "b0412aee39250b16": [
-    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
-    " ",
+    "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    "-",
-    "Pool leihen, hinzugefügt unter",
-    " ",
+    "-Pool leihen, hinzugefügt unter ",
     {
       "t": "Link",
       "i": 2,
@@ -17685,11 +17608,7 @@
     " endet ebenfalls, wenn es antwortet."
   ],
   "0c2beb684fd0c722": [["label"], " hat nicht geantwortet"],
-  "662ffe768cee9bb4": [
-    "Widerrufe „yunoo · …“ unter „Freigabe & Zugriff“ auf ",
-    ["label"],
-    ", um die Sitzung auch dort zu beenden."
-  ],
+  "662ffe768cee9bb4": "Widerrufe „yunoo · …“ unter „Freigabe & Zugriff“ auf label, um die Sitzung auch dort zu beenden.",
   "135dc50eb50cd920": "Verknüpfung konnte nicht vergessen werden",
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
@@ -17719,12 +17638,12 @@
   "d4a54e392cc7b9aa": [["server"], " hinzugefügt"],
   "f59c4eab59b5c8dd": "MCP-Server hinzufügen",
   "d3262164682ff1f5": [["server"], " bearbeiten"],
-  "f9e68908bbd1a67c": [["server"], " zu yunoo hinzufügen"],
+  "f9e68908bbd1a67c": "server zu yunoo hinzufügen",
   "9371b10c8fbb1b73": "Wie yunoo ihn erreicht",
   "b9c4c7d3dfe7987e": "Client-Registrierung",
   "e97d4e7821636f8b": "Gespeichert. Tippe, um ihn zu ersetzen.",
   "29dd981bf838aad1": "Nur falls der Client eines hat",
-  "d0dd4ddc53e9c6ef": ["Diese Einstellungen übernimmt yunoo nicht: ", ["settings"], "."],
+  "d0dd4ddc53e9c6ef": "Diese Einstellungen übernimmt yunoo nicht: settings.",
   "be21b2f58d2e4c60": "Header-Name",
   "1894118c5ac15892": "Variablenname",
   "3bcdb4aa83c99ebf": "Wert",
@@ -17802,8 +17721,7 @@
       "i": 1,
       "v": "v"
     },
-    "-Konten in yunoo zu verwalten.",
-    " ",
+    "-Konten in yunoo zu verwalten. ",
     {
       "t": "a",
       "i": 2,
@@ -18582,7 +18500,7 @@
       }
     ]
   ],
-  "9565d8ef18f1f25e": ["Server ", ["label"]],
+  "9565d8ef18f1f25e": "Server label",
   "7c16da895b8f6c2a": "Aktualisieren",
   "b0c86b3130480d20": [["label"], " ausschalten"],
   "84cc62623bcaa084": [["label"], " einschalten"],
@@ -19577,7 +19495,7 @@
   "7c4ba57761477cff": "Textaufnahme aus Apps konnte nicht erlaubt werden",
   "f39eb68f8fe1edc6": "Dieses Tastenkürzel konnte nicht geprüft werden.",
   "33de3826e1268c6a": "Drücke dein Tastenkürzel. Esc bricht ab.",
-  "5446636844cb9e48": ["yunoo verwendet das bereits für „", ["command"], "“."],
+  "5446636844cb9e48": "yunoo verwendet das bereits für „command“.",
   "eb34ce091b425e55": "Tastenkürzel wird geprüft…",
   "8babdbdd84de9c84": "Bereit zum Speichern.",
   "3f6cbae9912730a2": "Versuch ein Tastenkürzel wie Ctrl+Shift+2.",
@@ -20488,7 +20406,7 @@
   "2d5c2ae988aab0e2": "Diese Design-Datei ist ungültig.",
   "e0dba26c06830eb7": "Dateien auswählen",
   "7a0519cb192a9918": "Wird gelesen…",
-  "303716d76c40da50": "yunoo-Code- oder VS-Code-.json-Dateien hier ablegen",
+  "303716d76c40da50": "yunoo- oder VS-Code-.json-Dateien hier ablegen",
   "d9b33fc9ec6e71e5": "Design hinzufügen",
   "bd980445dcea2bc1": "oder eine Datei importieren",
   "00980f2deaad3a4c": "Design-JSON",
@@ -21385,11 +21303,7 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
-  "f1ab12d12fa1d728": [
-    "Noch ",
-    ["free"],
-    " frei, wo yunoo seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
-  ],
+  "f1ab12d12fa1d728": "Noch free frei, wo yunoo seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
   "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
   "3bcac46e6636e88c": [
@@ -21947,13 +21861,7 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nach ", ["minutes"], " Minuten nicht zurück"],
   "2d7f09fb99b5c4a9": "Update wurde nicht angewendet",
-  "51d627888ed2880c": [
-    "yunoo ist noch auf ",
-    ["current"],
-    ". Installiere ",
-    ["version"],
-    " erneut über die Update-Schaltfläche."
-  ],
+  "51d627888ed2880c": "yunoo ist noch auf current. Installiere version erneut über die Update-Schaltfläche.",
   "9e415f0ae5ad30e1": "Anbieter-Update unterbrochen",
   "aed147971ae54e39": "Kopieren fehlgeschlagen",
   "6f1987ad33d55517": ["Sättigung und Helligkeit von ", ["label"]],
@@ -22904,6 +22812,23 @@
   "8b883c038d6b98a6": "Rechner konnte nicht abgelehnt werden",
   "d87189f4efe88d9a": "Versuche es gleich noch einmal.",
   "cd54512f1e4f9f95": "Rechner, die beitreten möchten",
+  "f40f819b5dad83b5": [
+    "Gemeldet: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", yunoo ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "e68641b96cc3941d": [
     "Gesehen aus ",
     {
@@ -22937,9 +22862,9 @@
   "b71568956ab7ff02": [["label"], " anheften"],
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
-  "384a1eccb980bc85": ["yunoo auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
+  "384a1eccb980bc85": "yunoo auf host hat die Anmeldung dieses Geräts nicht erhalten",
   "96b19540d3b0d48b": "T3 Connect hat den Anmeldenachweis dieses Geräts abgelehnt",
-  "d410d059578a15c6": ["yunoo auf ", ["host"], " hat den Anmeldenachweis dieses Geräts abgelehnt"],
+  "d410d059578a15c6": "yunoo auf host hat den Anmeldenachweis dieses Geräts abgelehnt",
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
   "f121312ffb55e385": [
     "Die Sitzung dieses Geräts auf ",
@@ -22992,11 +22917,7 @@
     ["host"],
     ", der die benötigten Berechtigungen enthält."
   ],
-  "28e8b3c882890cb3": [
-    "yunoo auf ",
-    ["host"],
-    " hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an."
-  ],
+  "28e8b3c882890cb3": "yunoo auf host hat die Anmeldung dieses Geräts nicht akzeptiert. Versuche es erneut oder melde dich bei T3 Connect ab und wieder an.",
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
@@ -23216,30 +23137,5 @@
   "56a3cb02e961194c": "Noch keine Subagenten",
   "1108860eb12b1a2c": "Subagenten-, Pull-Request- und Änderungs-Panels proaktiv öffnen",
   "5343a6d5a58c9fee": "Aktive Subagenten und verknüpfte Pull Requests zuerst öffnen. Andernfalls „Änderungen“ bei Bearbeitungen an mindestens 3 Dateien oder 50 Zeilen öffnen.",
-  "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss",
-  "f40f819b5dad83b5": [
-    "Reported: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", yunoo ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "b64415aea6c13444": [
-    "Turn capture off in yunoo to stop it. Remove the shortcut from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to free up the keys."
-  ]
+  "03f05e395eb0ecad": "proaktiv automatisch öffnen subagenten agenten diff pull request pr rechter bereich agent abschluss"
 }

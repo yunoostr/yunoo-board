@@ -16,11 +16,8 @@
   "ece7c59acc26a52f": "Löser deltan",
   "72ff7998c0bc5796": "Checkar ut filer",
   "f999afca00c8768e": "Har stannat",
-  "e9921c8441cc3c3e": [["organization"], " hanterar uppdateringar av yunoo."],
-  "c06c23eaed4badcd": [
-    ["organization"],
-    " hanterar uppdateringar av yunoo. Bara stabila versioner kan installeras."
-  ],
+  "e9921c8441cc3c3e": "organization hanterar uppdateringar av yunoo.",
+  "c06c23eaed4badcd": "organization hanterar uppdateringar av yunoo. Bara stabila versioner kan installeras.",
   "78f24f0bffc911e5": [["organization"], " begränsar trådar till Övervakat."],
   "3d01047596ba4f86": [["organization"], " begränsar trådar till Godkänn ändringar automatiskt."],
   "82c17aed007413e9": [["organization"], " begränsar trådar till Auto."],
@@ -2707,23 +2704,19 @@
     ["host"],
     "."
   ],
-  "34f4cb6cfb393dcf": [
-    "Den här klienten kräver en nyare server. Uppdatera yunoo på ",
-    ["host"],
-    " för att ansluta."
-  ],
+  "34f4cb6cfb393dcf": "Den här klienten kräver en nyare server. Uppdatera yunoo på host för att ansluta.",
   "061db4286660c980": "Den här enheten är offline",
   "7ada273df5553bca": "Den här enheten läser fortfarande in sin T3 Connect-inloggning",
   "bc1e9f13486ec3a5": [["host"], " väntar på att någon ska godkänna den här enheten"],
-  "9139e8a5850e9039": [["host"], " kör en äldre yunoo"],
+  "9139e8a5850e9039": "host kör en äldre yunoo",
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "7f1fbbeca06af652": [["host"], " är inte länkad till ditt T3 Connect-konto"],
   "a74cb03733de05dd": "T3 Connect returnerade ett fel",
   "9cb566bb725d2984": ["Tunneln för ", ["host"], " håller fortfarande på att konfigureras"],
   "57dea97fc7fb406f": ["T3 Connect är inte aktiverat för ", ["host"]],
   "ec84381209552a7a": ["Tunneln för ", ["host"], " är offline"],
-  "5d96b9ffb182e68e": ["Tunneln fungerar, men yunoo på ", ["host"], " svarade inte"],
-  "3d6807d67d88149c": ["yunoo på ", ["host"], " skickade ett oväntat svar"],
+  "5d96b9ffb182e68e": "Tunneln fungerar, men yunoo på host svarade inte",
+  "3d6807d67d88149c": "yunoo på host skickade ett oväntat svar",
   "1eaee247ae41504e": ["Tunneladressen för ", ["host"], " kunde inte slås upp"],
   "e10f24b8aaffb6cc": ["Den säkra anslutningen till tunneln för ", ["host"], " misslyckades"],
   "89afd6fd3f7e1da0": ["Tunneln för ", ["host"], " nekade anslutningen"],
@@ -2733,8 +2726,8 @@
   "c987a6d0235cc6c4": "Den här enheten når inte T3 Connect",
   "8f820ec6dbabefd2": ["Den här enheten når inte tunneln för ", ["host"]],
   "5ec39810fe974f5c": ["T3 Connect kunde inte nå tunneln för ", ["host"]],
-  "2750ec7289fd0ef3": ["yunoo på ", ["host"], " godtog inte den här enheten"],
-  "594baa0c895dc9cf": ["yunoo på ", ["host"], " svarade inte"],
+  "2750ec7289fd0ef3": "yunoo på host godtog inte den här enheten",
+  "594baa0c895dc9cf": "yunoo på host svarade inte",
   "bb54c41bcdcd711b": [
     "Öppna Inställningar > Delning och åtkomst på ",
     ["host"],
@@ -2762,7 +2755,7 @@
     ["host"],
     "."
   ],
-  "0e15eda1634bd3cc": ["Uppdatera yunoo på ", ["host"], "."],
+  "0e15eda1634bd3cc": "Uppdatera yunoo på host.",
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -2777,13 +2770,13 @@
   "33874030af3ab00c": "Vänta en minut. yunoo försöker igen av sig själv.",
   "1875fb2c6da93602": "Vänta några minuter. yunoo försöker igen av sig själv.",
   "e3f82d69d5f4af68": "Om det fortsätter att misslyckas, kopiera diagnostiken och rapportera det.",
-  "a35964c23ac9d8d5": ["Se till att ", ["host"], " är vaken och att yunoo körs på den."],
+  "a35964c23ac9d8d5": "Se till att host är vaken och att yunoo körs på den.",
   "39eb7a38b5f05efa": [
     "Ett VPN eller en Tailscale-exitnod på ",
     ["host"],
     " kan blockera tunneln (port 7844). Stäng av det eller tillåt tunneln."
   ],
-  "1ce0c164bc8dfe96": ["Öppna eller starta om yunoo på ", ["host"], "."],
+  "1ce0c164bc8dfe96": "Öppna eller starta om yunoo på host.",
   "9bf7e48e6694d2cf": ["Se till att ", ["host"], " är vaken och online."],
   "85d2e02b9189fdbf": "Starta om yunoo på den här enheten.",
   "a06bdd94d9a766d7": [
@@ -2803,11 +2796,11 @@
     ["host"],
     "."
   ],
-  "59ec7f67a123cd69": ["Se till att yunoo körs på ", ["host"], "."],
+  "59ec7f67a123cd69": "Se till att yunoo körs på host.",
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "d794ec1b0592d85a": "Den här enheten",
   "febd60fc49e52e52": ["Tunnel för ", ["host"]],
-  "727d21fbd3a465ae": ["yunoo på ", ["host"]],
+  "727d21fbd3a465ae": "yunoo på host",
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -2825,13 +2818,7 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "44b39c0723ee4e6c": [
-    "Den här adressen kör nu en annan yunoo-installation (",
-    ["actual"],
-    ", inte ",
-    ["expected"],
-    "). Ta bort anslutningen och lägg till den igen."
-  ],
+  "44b39c0723ee4e6c": "Den här adressen kör nu en annan yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
   "6a7eefcdebd51956": "Miljöns autentiseringsuppgift är ogiltig.",
   "0a923bdf389555ac": "Miljöns autentiseringsuppgift ger inte den åtkomst som krävs.",
   "b554ce38015db36b": "Miljön avvisade autentiseringsbegäran.",
@@ -2853,7 +2840,7 @@
     ],
     ")."
   ],
-  "d76c8398a9714e8a": ["yunoo på ", ["host"], " var för upptagen för att svara."],
+  "d76c8398a9714e8a": "yunoo på host var för upptagen för att svara.",
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -2863,12 +2850,8 @@
   "9e0bfb0117e752dd": "Miljöns URL är ogiltig.",
   "78b74c9039fcde9a": "Bara sparade bearer-miljöer kan redigeras.",
   "3aebd53b885b54da": "Den sparade bearer-uppgiften är inte tillgänglig.",
-  "bf0d0d5f328d86ae": [
-    "Uppdatera yunoo på ",
-    ["host"],
-    " manuellt; det kan inte uppdatera sig självt."
-  ],
-  "dbb81351b4aa0a1f": [["host"], " kom inte tillbaka med en kompatibel version av yunoo."],
+  "bf0d0d5f328d86ae": "Uppdatera yunoo på host manuellt; det kan inte uppdatera sig självt.",
+  "dbb81351b4aa0a1f": "host kom inte tillbaka med en kompatibel version av yunoo.",
   "967e098b5f1cd486": "Tillgänglig",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Ansluter...",
@@ -4416,8 +4399,7 @@
   ],
   "46c57cfd8a2aaa14": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Skapade yunoo-trådar",
         "declined": "Avböjde att skapa yunoo-trådar",
@@ -4430,8 +4412,7 @@
   ],
   "daf339e4dc6d27bb": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Startade en yunoo-tråd",
         "declined": "Avböjde att starta en yunoo-tråd",
@@ -4444,8 +4425,7 @@
   ],
   "026cef8cde4352b6": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Listade yunoo-trådar",
         "declined": "Avböjde att lista yunoo-trådar",
@@ -4458,8 +4438,7 @@
   ],
   "79360bac21d2c7da": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Läste en yunoo-tråd",
         "declined": "Avböjde att läsa en yunoo-tråd",
@@ -4472,8 +4451,7 @@
   ],
   "d2811c3ff0c06fd2": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Skickade till en yunoo-tråd",
         "declined": "Avböjde att skicka till en yunoo-tråd",
@@ -4486,8 +4464,7 @@
   ],
   "4a90268f5d5adc0b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Väntade på en yunoo-tråd",
         "declined": "Avböjde att vänta på en yunoo-tråd",
@@ -4528,8 +4505,7 @@
   ],
   "8e7d6bca1c67835b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Begärde avbrott av en yunoo-tråd",
         "declined": "Avböjde att avbryta en yunoo-tråd",
@@ -5186,8 +5162,7 @@
   ],
   "a1ac1bb16a1c8bc3": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
         "completed": "Uppdaterade yunoo-trådens metadata",
         "declined": "Avböjde att uppdatera yunoo-trådens metadata",
@@ -5581,7 +5556,7 @@
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
   "680804065f42e3a9": "Tråden skapades",
-  "4f3f9849642b625a": "Återkoppling till yunoo-teamet",
+  "40a7e6fe2f6fce24": "Återkoppling till T3-teamet",
   "fd895c390f33d87d": "Flytta den här tråden",
   "804788512db53b4b": ["Länka ", ["target"]],
   "3731506899160dae": "Verktygsanrop",
@@ -5686,20 +5661,12 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
-  "3ed17d12166c07da": [
-    "Den här prompten är längre än ",
-    ["maxLength"],
-    " tecken, så yunoo öppnade den inte."
-  ],
+  "3ed17d12166c07da": "Den här prompten är längre än maxLength tecken, så yunoo öppnade den inte.",
   "6c6b97958e8353bc": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. yunoo öppnade den inte.",
   "c63efdab68746afa": "Den här länken pekar på en pull request som yunoo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "7869938df74a6a5c": "Den här länken pekar på ett repo som yunoo inte kan läsa.",
-  "2cc6cdddbed12242": [
-    "När du stoppar skickar ",
-    ["environment"],
-    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
-  ],
+  "2cc6cdddbed12242": "När du stoppar skickar environment inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl.",
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
     ["environment"],
@@ -6232,13 +6199,7 @@
   "71ef516a6e88d519": "Kunde inte läsa in DPoP-bevisnyckeln.",
   "3f9563182b529c14": "Kunde inte signera DPoP-beviset.",
   "ff1dd4ea3170126c": "Kunde inte kontrollera om reläklienten är tillgänglig.",
-  "2535420d02dc51cd": [
-    "yunoo kan inte installera reläklienten automatiskt på ",
-    ["platform"],
-    "-",
-    ["arch"],
-    "."
-  ],
+  "2535420d02dc51cd": "yunoo kan inte installera reläklienten automatiskt på platform-arch.",
   "d65253205c9f4a93": "Kunde inte bekräfta installationen av reläklienten.",
   "4a5bb477d80642f2": "Installationen av reläklienten avbröts.",
   "a5f4d16e788288fe": "Kunde inte installera reläklienten.",
@@ -7733,11 +7694,7 @@
   "a44c52a5872e5f6a": "Kunde inte kopiera uppdateringskommandot till urklipp.",
   "d301890d58e8e79d": "Urklipps-API:t är inte tillgängligt vid kopiering av omstartskommandot.",
   "2bf4d5fc40e2f0fa": "Kunde inte kopiera omstartskommandot till urklipp.",
-  "e49c69c485ea5c1c": [
-    "Uppdatera yunoo-skrivbordsapparna på ",
-    ["servers"],
-    "? De stängs och startas om på de datorerna."
-  ],
+  "e49c69c485ea5c1c": "Uppdatera yunoo-skrivbordsapparna på servers? De stängs och startas om på de datorerna.",
   "4b615738deb70c94": "Uppdatera alla",
   "fcd997c4fbc229c5": "Uppdateringskommandot kopierades",
   "8b21f11b7c0996f8": "Omstartskommandot kopierades",
@@ -7756,11 +7713,7 @@
     "` med samma underkommando och alternativ. Det här uppdaterar inte ett installerat t3-kommando."
   ],
   "bb3c0629dd10fa7b": "Kunde inte kopiera uppdateringskommandot",
-  "a8c68c77624e68d1": [
-    "Uppdatera yunoo-skrivbordsappen som kör ",
-    ["serverLabel"],
-    "? Den stängs och startas om på den datorn."
-  ],
+  "a8c68c77624e68d1": "Uppdatera yunoo-skrivbordsappen som kör serverLabel? Den stängs och startas om på den datorn.",
   "791034d8f578b489": "Kopiera uppdateringskommando",
   "e57d9acafee56822": "Kopiera omstartskommando",
   "bbcecf4812943489": "Uppdatera",
@@ -8469,11 +8422,7 @@
   "da7dbb06eb0521bc": "Uppdaterad",
   "1d45e88138b4a837": "Uppdatering redo att laddas ned",
   "f44a122983fb1952": "Uppdatering redo att installeras",
-  "bba8a73a61094a91": [
-    "Installera uppdateringen ",
-    ["version"],
-    " och starta om yunoo?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter."
-  ],
+  "bba8a73a61094a91": "Installera uppdateringen version och starta om yunoo?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter.",
   "1f6fd668069d2a3e": "Installera uppdateringen och starta om yunoo?\n\nPågående uppgifter avbryts. Se till att du är redo innan du fortsätter.",
   "592fa6b64e637926": "Automatiska uppdateringar är inte tillgängliga i den här versionen.",
   "21f3082feec7a4a3": "Uppdateringar är inte tillgängliga",
@@ -8604,18 +8553,7 @@
     ["label"],
     ", en annan dator. Lägg till den som en egen miljö i stället."
   ],
-  "6e8595ecfdfc4a93": [
-    ["label"],
-    " kör yunoo ",
-    ["serverVersion"],
-    ", men den här skrivbordsappen är ",
-    ["appVersion"],
-    ", och servern kunde inte ta emot parkopplingen. Starta om yunoo-servern på ",
-    ["label"],
-    " så att den kör ",
-    ["appVersion"],
-    " och försök sedan igen."
-  ],
+  "6e8595ecfdfc4a93": "label kör yunoo serverVersion, men den här skrivbordsappen är appVersion, och servern kunde inte ta emot parkopplingen. Starta om yunoo-servern på label så att den kör appVersion och försök sedan igen.",
   "c491de1edb2de01a": "Logga in på T3 Connect för att ansluta den här miljön.",
   "1ffd2114f5398807": "T3 Connect-sessionen är inte tillgänglig.",
   "584160a2f4e6cbc8": [
@@ -9231,8 +9169,7 @@
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
   "e9f4b93c4ec30453": "Inloggningskod",
   "7172ffc9a16fd2bc": [
-    "Hämta en från Använd yunoo i en annan app (MCP), Inställningar → Delning och åtkomst eller",
-    " ",
+    "Hämta en från Använd yunoo i en annan app (MCP), Inställningar → Delning och åtkomst eller ",
     {
       "t": "code",
       "i": 1,
@@ -9744,7 +9681,7 @@
   "2b36dc7c5be8ad4e": "Nästa media",
   "49e543f73bb88d18": "Återanslut till den här miljön och öppna mediet igen.",
   "d6b607cda6d4b09c": "Miljön returnerade en ogiltig media-URL.",
-  "edcfef8675424a52": "Skicka den här rapporten till yunoo-teamet?",
+  "4e0710d19dfc2e7e": "Skicka den här rapporten till T3-teamet?",
   "87d0ae0723ba75d1": "Det här är allt som lämnar din dator. Inget skickas förrän du trycker på Skicka.",
   "bf19826f81484328": "Ta med konversationen",
   "ddb7e6f8ce99e657": "Bara den som kan köra agenter på den här datorn kan skicka eller avböja rapporten.",
@@ -9988,7 +9925,7 @@
   "44217ed844aab32e": ["Fråga inte igen om inloggning till ", ["server"]],
   "7833bb766b06f6d4": "Fråga inte igen",
   "03266c0790a8be16": ["Inloggad på ", ["server"]],
-  "cae2daa1d71dc632": [["server"], " behöver en inloggning i yunoo"],
+  "cae2daa1d71dc632": "server behöver en inloggning i yunoo",
   "40444c5493b45927": "Agenten behöver den här inloggningen för att använda servern. Du slutför den i webbläsaren.",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "2281dc87b05d4a4c": "Startar inloggningen…",
@@ -11020,7 +10957,7 @@
   "75cdbffdefbbae3a": "Ultrasnabbt läge på",
   "79c3a186139f8c86": "Snabbläge på",
   "a772b49a38a3db40": "Vad gick fel?",
-  "15abf06475511981": "Agenten läser yunoo Codes loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
+  "15abf06475511981": "Agenten läser yunoos loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
   "b29e1856c4aab31f": "Den här datorn",
   "275a97b4af3c6482": "Kopiera kommando, för en terminal",
   "e7588632064e0364": "Kopierat",
@@ -11804,8 +11741,7 @@
   "67f79a214e9fc260": "Håll yunoo öppet medan reläklienten installeras.",
   "0932e0330e2f409d": "Hanterad reläklient",
   "3aaefaca342cd089": [
-    "yunoo laddar ned och installerar version",
-    " ",
+    "yunoo laddar ned och installerar version ",
     {
       "i": 1,
       "v": "v"
@@ -11857,8 +11793,7 @@
   "525b4957642458df": "Den här SSH-verifieringsfrågan har gått ut. Försök ansluta igen.",
   "f76ea65218a25f9f": "SSH-verifiering krävs",
   "fdf75a23b6455477": [
-    "Ange lösenordet eller verifieringskoden som krävs av",
-    " ",
+    "Ange lösenordet eller verifieringskoden som krävs av ",
     {
       "t": "code",
       "i": 1,
@@ -12800,7 +12735,7 @@
     " den adressen. Varje app behöver fortfarande ditt godkännande."
   ],
   "0433d09e488ada99": ["Anslut till ", ["environment"], " först."],
-  "8178c65d8fc1f4c5": ["Uppdatera yunoo på ", ["environment"]],
+  "8178c65d8fc1f4c5": "Uppdatera yunoo på environment",
   "77270e69fabec88c": ["Den här enheten behöver behörigheten Visa relä på ", ["environment"], "."],
   "a9698336bd4db2c3": ["Åtgärd: ", ["fix"]],
   "36416b5a3acb3ea3": ["Aktivera T3 Connect för ", ["environment"]],
@@ -13131,8 +13066,7 @@
   "e91952ce5869d80c": "nu",
   "216ab7514aea1d61": "Starta utan agent",
   "6d3148148a5103aa": [
-    "yunoo samlar in pseudonyma produktanvändningsdata för att förbättra appen. Se",
-    " ",
+    "yunoo samlar in pseudonyma produktanvändningsdata för att förbättra appen. Se ",
     {
       "t": "a",
       "i": 1,
@@ -13400,8 +13334,7 @@
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
   "207f9965a116846a": [
     [
-      "count",
-      "plural",
+      "countplural",
       {
         "one": ["yunoo tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
         "other": ["yunoo tog bort ", ["count"], " dolda tecken. Läs prompten innan du skickar den."]
@@ -16041,6 +15974,14 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
+  "b64415aea6c13444": [
+    "Stäng av inspelning i yunoo för att stoppa den. Ta bort kortkommandot från ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " för att frigöra tangenterna."
+  ],
   "4bf700ad94c0c486": "Jag har lagt till kortkommandot",
   "cfbbe439fd61d6dd": "ChatGPT-konto att ansluta",
   "b0f535667fb1e651": "Återanslut ChatGPT",
@@ -16064,12 +16005,8 @@
   "e2965944edd98775": "Kunde inte installera t3",
   "53d25c6a8148e181": "Kunde inte ta bort t3",
   "c5e4d388ae5d901d": "Kunde inte lägga till t3 i PATH",
-  "d4e7bea34be58b54": [
-    "En annan t3 i ",
-    ["path"],
-    " körs först i en ny terminal. Ta bort den för att använda yunoo Codes."
-  ],
-  "ef93fda86422cc43": "Kör yunoo Codes CLI som `t3` från valfri terminal.",
+  "d4e7bea34be58b54": "En annan t3 i path körs först i en ny terminal. Ta bort den för att använda yunoos.",
+  "ef93fda86422cc43": "Kör yunoos CLI som `t3` från valfri terminal.",
   "497204e7b2dfae2d": ["Installerad i ", ["path"], ". Öppna en ny terminal för att använda den."],
   "08a21c563e58a6e1": [
     "Installerad i ",
@@ -16178,7 +16115,7 @@
   "73e395d4cb08ad28": "Installerar Codex.",
   "2d911c334e9f2a0d": "Kontrollerar Codex.",
   "cbbe7293960a5d6f": ["Använder ditt installerade Codex · v", ["version"], "."],
-  "16ffe38cca7230ef": ["Hanteras av yunoo · v", ["version"], "."],
+  "16ffe38cca7230ef": "Hanteras av yunoo · vversion.",
   "ce84e0c74d921247": "Använder ditt installerade Codex.",
   "f923c453b3724c4b": "Hanteras av yunoo.",
   "3fecbfe24acd00bb": "yunoo laddar ned och hanterar Codex åt dig.",
@@ -16472,9 +16409,9 @@
   "60edca873aeab5aa": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
   "63e94f9165c2d8be": [["amount"], " på ", ["environment"]],
   "5e566004b35a229c": ["Återtar ", ["amount"], " på ", ["environment"]],
-  "a10829aae4a49ec7": ["yunoo där startar om och är tillbaka om cirka ", ["minutes"], " min."],
+  "a10829aae4a49ec7": "yunoo där startar om och är tillbaka om cirka minutes min.",
   "891e6a0042a5823d": ["Kunde inte återta utrymme på ", ["environment"]],
-  "f3f7e8a64829fbee": ["Startar om yunoo där. Det är offline i cirka ", ["minutes"], " min."],
+  "f3f7e8a64829fbee": "Startar om yunoo där. Det är offline i cirka minutes min.",
   "127d03b4d22e1c7e": ["Senaste försöket misslyckades: ", ["reason"]],
   "2b083cdcf213ce2f": "Återta",
   "32441d85d8403ba4": "Kopiera kommando",
@@ -17324,8 +17261,8 @@
   "30744965b7824336": "Av",
   "67b629d0f2dcabdb": "När jag ber om det",
   "7649181bd2173f19": "Automatisk",
-  "6be49f4ed906aad2": "Agenter skickar ingen återkoppling till yunoo-teamet.",
-  "777128877dcdc912": "När du ber om det visar agenter en kort rapport om yunoo och skickar den till yunoo-teamet om du godkänner den.",
+  "a0027242afc82925": "Agenter skickar ingen återkoppling till T3-teamet.",
+  "6142c695962d2e6d": "När du ber om det visar agenter en kort rapport om yunoo och skickar den till T3-teamet om du godkänner den.",
   "b964ee36dc3bf066": "Agenter rapporterar även problem med yunoo som de själva stöter på, till exempel ett yunoo-verktyg som misslyckats.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
@@ -17374,16 +17311,13 @@
     ". När det är av startar inget nytt via en länk; pågående uppgifter slutförs."
   ],
   "b0412aee39250b16": [
-    "Låt enhetspanelen hyra simulatorer och emulatorer från din egen",
-    " ",
+    "Låt enhetspanelen hyra simulatorer och emulatorer från din egen ",
     {
       "t": "a",
       "i": 1,
       "c": "Simlock"
     },
-    "-",
-    "pool, tillagd under",
-    " ",
+    "-pool, tillagd under ",
     {
       "t": "Link",
       "i": 2,
@@ -17502,11 +17436,7 @@
     " avslutas också om den svarar."
   ],
   "0c2beb684fd0c722": [["label"], " svarade inte"],
-  "662ffe768cee9bb4": [
-    "Återkalla ”yunoo · …” under Delning och åtkomst på ",
-    ["label"],
-    " för att avsluta sessionen där också."
-  ],
+  "662ffe768cee9bb4": "Återkalla ”yunoo · …” under Delning och åtkomst på label för att avsluta sessionen där också.",
   "135dc50eb50cd920": "Kunde inte glömma länken",
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
@@ -17536,12 +17466,12 @@
   "d4a54e392cc7b9aa": [["server"], " lades till"],
   "f59c4eab59b5c8dd": "Lägg till en MCP-server",
   "d3262164682ff1f5": ["Redigera ", ["server"]],
-  "f9e68908bbd1a67c": ["Lägg till ", ["server"], " i yunoo"],
+  "f9e68908bbd1a67c": "Lägg till server i yunoo",
   "9371b10c8fbb1b73": "Hur yunoo når den",
   "b9c4c7d3dfe7987e": "Klientregistrering",
   "e97d4e7821636f8b": "Sparat. Skriv för att ersätta det.",
   "29dd981bf838aad1": "Bara om klienten har en",
-  "d0dd4ddc53e9c6ef": ["yunoo behåller inte de här inställningarna: ", ["settings"], "."],
+  "d0dd4ddc53e9c6ef": "yunoo behåller inte de här inställningarna: settings.",
   "be21b2f58d2e4c60": "Rubriknamn",
   "1894118c5ac15892": "Variabelnamn",
   "3bcdb4aa83c99ebf": "Värde",
@@ -17619,8 +17549,7 @@
       "i": 1,
       "v": "v"
     },
-    "-konton i yunoo.",
-    " ",
+    "-konton i yunoo. ",
     {
       "t": "a",
       "i": 2,
@@ -18407,7 +18336,7 @@
       }
     ]
   ],
-  "9565d8ef18f1f25e": ["Servern ", ["label"]],
+  "9565d8ef18f1f25e": "Servern label",
   "7c16da895b8f6c2a": "Uppdatera",
   "b0c86b3130480d20": ["Stäng av ", ["label"]],
   "84cc62623bcaa084": ["Slå på ", ["label"]],
@@ -19399,7 +19328,7 @@
   "7c4ba57761477cff": "Kunde inte tillåta fångst av apptext",
   "f39eb68f8fe1edc6": "Kunde inte kontrollera kortkommandot.",
   "33de3826e1268c6a": "Tryck på ditt kortkommando. Esc avbryter.",
-  "5446636844cb9e48": ["yunoo använder redan detta för ”", ["command"], "”."],
+  "5446636844cb9e48": "yunoo använder redan detta för ”command”.",
   "eb34ce091b425e55": "Kontrollerar kortkommandot…",
   "8babdbdd84de9c84": "Redo att spara.",
   "3f6cbae9912730a2": "Prova ett kortkommando som Ctrl+Shift+2.",
@@ -19461,7 +19390,7 @@
   "0cc7fef8947a1735": "Försök installera om fångsthjälpen och kontrollera sedan igen.",
   "09b4a36d585552d2": "Uppdatera fångsthjälpen",
   "b360e6afc4560223": "Tillåt ögonblicksbilder",
-  "17b7eaf35a5a96db": "Med yunoo Codes fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i yunoo.",
+  "17b7eaf35a5a96db": "Med yunoos fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i yunoo.",
   "1c17416799e52ded": "Välj ett fönster varje gång",
   "83c414f0c86928ae": "Ditt skrivbord stöder inte automatisk fångst. Du väljer i stället vilket fönster som ska fångas.",
   "f23678ed61f02362": "Ditt skrivbord kan be om behörighet första gången du fångar.",
@@ -21190,10 +21119,7 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "f1ab12d12fa1d728": [
-    ["free"],
-    " kvar där yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
-  ],
+  "f1ab12d12fa1d728": "free kvar där yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver.",
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "3bcac46e6636e88c": [
@@ -21740,13 +21666,7 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Inte tillbaka efter ", ["minutes"], " minuter"],
   "2d7f09fb99b5c4a9": "Uppdateringen tillämpades inte",
-  "51d627888ed2880c": [
-    "yunoo har fortfarande ",
-    ["current"],
-    ". Installera ",
-    ["version"],
-    " igen med uppdateringsknappen."
-  ],
+  "51d627888ed2880c": "yunoo har fortfarande current. Installera version igen med uppdateringsknappen.",
   "9e415f0ae5ad30e1": "Leverantörsuppdateringen avbröts",
   "aed147971ae54e39": "Kunde inte kopiera",
   "6f1987ad33d55517": ["Mättnad och ljusstyrka för ", ["label"]],
@@ -22675,6 +22595,23 @@
   "8b883c038d6b98a6": "Det gick inte att avvisa datorn",
   "d87189f4efe88d9a": "Försök igen om en stund.",
   "cd54512f1e4f9f95": "Datorer som väntar på att ansluta",
+  "f40f819b5dad83b5": [
+    "Rapporterat: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", yunoo ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "e68641b96cc3941d": [
     "Sett från ",
     {
@@ -22708,9 +22645,9 @@
   "b71568956ab7ff02": ["Fäst ", ["label"]],
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
-  "384a1eccb980bc85": ["yunoo på ", ["host"], " tog inte emot den här enhetens inloggning"],
+  "384a1eccb980bc85": "yunoo på host tog inte emot den här enhetens inloggning",
   "96b19540d3b0d48b": "T3 Connect avvisade den här enhetens inloggningsbevis",
-  "d410d059578a15c6": ["yunoo på ", ["host"], " avvisade den här enhetens inloggningsbevis"],
+  "d410d059578a15c6": "yunoo på host avvisade den här enhetens inloggningsbevis",
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
   "f121312ffb55e385": [
     "Den här enhetens session på ",
@@ -22763,11 +22700,7 @@
     ["host"],
     " som ger de behörigheter som behövs."
   ],
-  "28e8b3c882890cb3": [
-    "yunoo på ",
-    ["host"],
-    " godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen."
-  ],
+  "28e8b3c882890cb3": "yunoo på host godtog inte den här enhetens inloggning. Försök igen, eller logga ut från T3 Connect och logga in igen.",
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
@@ -22986,30 +22919,5 @@
   "56a3cb02e961194c": "Inga subagenter ännu",
   "1108860eb12b1a2c": "Öppna panelerna för subagenter, pull requests och ändringar proaktivt",
   "5343a6d5a58c9fee": "Öppna aktiva subagenter och länkade pull requests först. Annars öppnas Ändringar för redigeringar av minst 3 filer eller 50 rader.",
-  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd",
-  "f40f819b5dad83b5": [
-    "Reported: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", yunoo ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "b64415aea6c13444": [
-    "Turn capture off in yunoo to stop it. Remove the shortcut from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to free up the keys."
-  ]
+  "03f05e395eb0ecad": "proaktiv öppna automatiskt subagenter agenter diff pull request pr högerpanel agent slutförd"
 }
