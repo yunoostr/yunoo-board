@@ -1,5 +1,7 @@
 # Server updates
 
+> Automatic updates are not available in yunoo. This page documents the code inherited from T3 Code.
+
 ## Launcher ownership and compatibility
 
 A [stable launcher](../../apps/server/src/serviceLauncher.ts) owns the runtime selected by systemd,
