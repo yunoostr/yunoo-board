@@ -1,6 +1,6 @@
 # Project configuration (`t3.json`) and actions
 
-Check a `t3.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in T3 Code.
+Check a `t3.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
 
 ## Inheritance order
 
@@ -13,11 +13,10 @@ Settings that `t3.json` can declare resolve in this order (first non-inherited v
 
 ## Schema reference
 
-Add `"$schema": "https://t3.codes/schema/t3.json"` for editor autocomplete and validation:
+There is no hosted JSON schema in yunoo. Example:
 
 ```json
 {
-  "$schema": "https://t3.codes/schema/t3.json",
   "iconPath": "assets/logo.svg",
   "defaultThreadEnvMode": "worktree",
   "worktreeSubmodules": "top-level",

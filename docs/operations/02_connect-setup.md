@@ -1,5 +1,7 @@
 # T3 Connect setup
 
+> T3 Connect is not available in yunoo. This runbook documents the code inherited from T3 Code.
+
 Deployment and client configuration for T3 Connect. See [T3 Connect](../internals/06_t3-connect.md) for trust boundaries and [infra/relay/README.md](../../infra/relay/README.md#deployment) for relay provisioning.
 
 ## Public application configuration
@@ -75,5 +77,5 @@ Unsigned `dev:desktop` cannot exercise passkeys. For renderer HMR with passkeys,
 
 ```sh
 VITE_DEV_SERVER_URL=http://127.0.0.1:5733 T3CODE_PORT=13773 \
-  "/Applications/T3 Code (Alpha).app/Contents/MacOS/T3 Code (Alpha)"
+  "/Applications/yunoo (Alpha).app/Contents/MacOS/yunoo (Alpha)"
 ```

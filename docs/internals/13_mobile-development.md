@@ -1,5 +1,7 @@
 # Mobile development lifecycle
 
+> The mobile apps are not available in yunoo. This page documents the code inherited from T3 Code.
+
 ## Hot reload and native module traps
 
 - **HMR boundary.** The [connection runtime HMR wrapper](../../apps/mobile/src/lib/hot-swappable-atom-runtime.ts)
