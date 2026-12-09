@@ -537,6 +537,12 @@ jobs:
         run: |
           changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           echo "browser=$(grep -qE '^apps/(web|server)/' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed" || grep -qx 'docs/user/t3-connect-troubleshooting.md' <<< "$changed"; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "files=$(tr '\n' ' ' <<< "$changed")" >> "$GITHUB_OUTPUT"
+          fi
           echo "desktop=$(grep -qE '^(apps/desktop/|native/browser-secret/)' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-apt-mirrors
@@ -552,16 +558,34 @@ jobs:
             -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
           sudo apt-get install -y libsecret-1-dev pkg-config
 
+      # Documentation only needs the formatter, which the root package brings:
+      # installing it from the registry beats restoring the whole pnpm store.
+      - name: Setup Vite+ for documentation
+        if: steps.needs.outputs.docs_only == 'true'
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter @t3tools/monorepo
+          restore-pnpm-store: "false"
+
+      - name: Check the changed documentation
+        if: steps.needs.outputs.docs_only == 'true'
+        env:
+          FILES: ${{ steps.needs.outputs.files }}
+        run: vp fmt --check --no-error-on-unmatched-pattern $FILES
+
       - name: Setup Vite+
+        if: steps.needs.outputs.docs_only != 'true'
         uses: ./.github/actions/setup-ci-deps
 
       - name: Cache Electron download
+        if: steps.needs.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
+        if: steps.needs.outputs.docs_only != 'true'
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Resolve Playwright version
@@ -591,6 +615,7 @@ jobs:
           fi
 
       - name: Check the changed files
+        if: steps.needs.outputs.docs_only != 'true'
         run: vp run check:changed HEAD^1 --compact
 
   # Manual only: builds an unsigned macOS arm64 .dmg for testing a version.
