@@ -6,6 +6,10 @@ Run `vp run icons:export` from the repository root to regenerate the tracked iOS
 
 The macOS PNG follows the classic safe area: an 824×824 body inset 100 pixels on every side. The other PNGs and the ICO files are full-bleed rounded squares.
 
+The macOS icon has no native shadow: it is the flat 824×824 body only.
+
+The Icon Composer projects (`dev`, `nightly`, `prod` `app-icon.icon`) and `prod/logo.svg` are not used by the export anymore, but the mobile app still reads them (`iosIcon` in `apps/mobile/app.config.ts`, and the Android artwork script). They stay T3 until a mobile ticket. The mobile `appIcon` does use the generated `*-ios-1024.png` files, so it is already yunoo.
+
 Do not edit the generated PNG or ICO files directly.
 
 ## Android launcher artwork
