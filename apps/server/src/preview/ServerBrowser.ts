@@ -49,13 +49,13 @@ import {
   type PreviewAppearancePreference,
   PREVIEW_TITLE_MAX_LENGTH,
   truncatePreviewTitle,
-} from "@t3tools/contracts";
-import { AgentScope, agentScopeLauncherScript } from "@t3tools/shared/AgentScope";
-import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { appLinkUrl } from "@t3tools/shared/appLinks";
-import { normalizePreviewUrl } from "@t3tools/shared/preview";
-import { resolvePreviewViewport } from "@t3tools/shared/previewViewport";
+} from "@yunoo/contracts";
+import { AgentScope, agentScopeLauncherScript } from "@yunoo/shared/AgentScope";
+import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { appLinkUrl } from "@yunoo/shared/appLinks";
+import { normalizePreviewUrl } from "@yunoo/shared/preview";
+import { resolvePreviewViewport } from "@yunoo/shared/previewViewport";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

@@ -1,7 +1,7 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
 
-import type { DesktopBridge } from "@t3tools/contracts";
+import type { DesktopBridge } from "@yunoo/contracts";
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
@@ -180,7 +180,7 @@ export default defineConfig({
       entry: ["src/preview-pick-preload.ts"],
       plugins: [pageWorldFunction()],
       deps: {
-        alwaysBundle: (id) => id === "@t3tools/shared/keybindingMatching",
+        alwaysBundle: (id) => id === "@yunoo/shared/keybindingMatching",
       },
     },
     {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@yunoo/contracts";
+import { serializeAssistantCitation } from "@yunoo/shared/assistantCitations";
 import {
   formatComposerContextReference,
   toComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@yunoo/shared/composerContextReferences";
 
 import { resolveTimelineMinimapPreview } from "./timelineMinimapItems";
 

@@ -1,5 +1,5 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { SOURCE_CONTROL_MEDIA_ASSET, type EnvironmentId } from "@t3tools/contracts";
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
+import { SOURCE_CONTROL_MEDIA_ASSET, type EnvironmentId } from "@yunoo/contracts";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal.types";
 import type { AssetUrlState } from "../../state/asset-url-state";
 

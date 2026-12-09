@@ -4,9 +4,9 @@ import {
   ProviderInstanceId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
+} from "@yunoo/contracts";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { threadContextRecord } from "@yunoo/shared/composerContextReferences";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   DraftId,

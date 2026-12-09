@@ -1,18 +1,18 @@
-import type { ArchivedSnapshotEntry } from "@t3tools/client-runtime/state/threads";
+import type { ArchivedSnapshotEntry } from "@yunoo/client-runtime/state/threads";
 import {
   scopeProject,
   scopeThreadShell,
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { threadSearchSubject } from "@t3tools/client-runtime/state/thread-search";
-import type { EnvironmentId } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/state/shell";
+import { threadSearchSubject } from "@yunoo/client-runtime/state/thread-search";
+import type { EnvironmentId } from "@yunoo/contracts";
 import {
   foldSearchQuery,
   projectSearchPathTerm,
   rankSearchItems,
   scoreThreadSearch,
-} from "@t3tools/shared/paletteSearch";
+} from "@yunoo/shared/paletteSearch";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 

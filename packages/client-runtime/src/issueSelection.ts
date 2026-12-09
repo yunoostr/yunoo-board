@@ -1,5 +1,5 @@
-import type { IssueAssigneeCandidate, IssueDetail, IssueLabelCandidate } from "@t3tools/contracts";
-import { foldSearchText } from "@t3tools/shared/path";
+import type { IssueAssigneeCandidate, IssueDetail, IssueLabelCandidate } from "@yunoo/contracts";
+import { foldSearchText } from "@yunoo/shared/path";
 
 import { selectionChanges, type SelectionDraft } from "./pullRequestSelection.ts";
 

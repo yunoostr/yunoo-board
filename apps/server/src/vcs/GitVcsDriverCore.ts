@@ -41,16 +41,16 @@ import {
   trimAsciiWhitespace,
   type VcsCreateWorktreeInput,
   type VcsRef,
-} from "@t3tools/contracts";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { createLegacyTextEncodingDetector } from "@t3tools/shared/filePreview";
-import { dedupeRemoteBranchesWithLocalMatches, refSearchMatches } from "@t3tools/shared/git";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { compactTraceAttributes } from "@t3tools/shared/observability";
-import { decodeJsonResult } from "@t3tools/shared/schemaJson";
-import { resolveSpawnCommand, runsGitWithoutConsole } from "@t3tools/shared/shell";
-import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
-import { resolveProjectFileBackedSetting } from "@t3tools/shared/projectSettings";
+} from "@yunoo/contracts";
+import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
+import { createLegacyTextEncodingDetector } from "@yunoo/shared/filePreview";
+import { dedupeRemoteBranchesWithLocalMatches, refSearchMatches } from "@yunoo/shared/git";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { compactTraceAttributes } from "@yunoo/shared/observability";
+import { decodeJsonResult } from "@yunoo/shared/schemaJson";
+import { resolveSpawnCommand, runsGitWithoutConsole } from "@yunoo/shared/shell";
+import { parseT3ProjectFile } from "@yunoo/shared/t3ProjectFile";
+import { resolveProjectFileBackedSetting } from "@yunoo/shared/projectSettings";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import { branchNameFromHeadRef } from "./gitRefs.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";

@@ -69,13 +69,13 @@ import {
   latestProviderTurnForAttempt,
   resolveProjectProviderInstanceEnabled,
   SECRET_REQUEST_UNSAVED_NOTE,
-} from "@t3tools/contracts";
-import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
+} from "@yunoo/contracts";
+import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@yunoo/shared/model";
+import { backgroundWorkHoldsCompletion } from "@yunoo/shared/orchestrationV2PendingBackgroundWork";
+import { runRanAfter } from "@yunoo/shared/orchestrationV2ThreadError";
+import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
+import { formatThreadLink } from "@yunoo/shared/threadLinks";
+import { threadPullRequestUpdatedAtMs } from "@yunoo/shared/threadPullRequests";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -101,7 +101,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@yunoo/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,

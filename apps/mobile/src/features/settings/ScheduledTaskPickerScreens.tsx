@@ -2,13 +2,13 @@ import { msg, T, useGT, useMessages } from "gt-react-native";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { LegendList } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
+import { scheduledTaskWorktreeBaseRef } from "@yunoo/client-runtime/scheduled-task-worktree";
 import {
   filterSearchableThreads,
   threadTitleMatchesQuery,
-} from "@t3tools/client-runtime/state/thread-search";
-import { trimAsciiWhitespace } from "@t3tools/contracts";
-import { refSearchMatches } from "@t3tools/shared/git";
+} from "@yunoo/client-runtime/state/thread-search";
+import { trimAsciiWhitespace } from "@yunoo/contracts";
+import { refSearchMatches } from "@yunoo/shared/git";
 import * as Haptics from "expo-haptics";
 import { useMemo, useState } from "react";
 import { Platform } from "react-native";

@@ -3,18 +3,18 @@ import {
   type OrchestrationMessageContext,
   ReviewCommentContextRecord,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+} from "@yunoo/contracts";
+import { upgradeLegacyContextMessage } from "@yunoo/shared/composerContextLegacy";
 import {
   formatComposerContextReference,
   reidentifyComposerContext,
-} from "@t3tools/shared/composerContextReferences";
+} from "@yunoo/shared/composerContextReferences";
 import {
   formatReviewCommentContext,
   relocateReviewComment,
   type ReviewCommentLine,
   type ReviewCommentTarget,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@yunoo/shared/reviewCommentFormat";
 import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 

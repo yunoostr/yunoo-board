@@ -1,6 +1,6 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
 import { useAtomCommand } from "~/state/use-atom-command";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@yunoo/contracts";
 import { SendIcon } from "lucide-react";
 import { msg, T, useGT, select } from "gt-react";
 import { useEffect, useState, type RefObject } from "react";

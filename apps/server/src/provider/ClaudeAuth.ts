@@ -2,12 +2,12 @@ import {
   type ProviderAuthMethod,
   type ProviderInstanceId,
   ProviderSetupError,
-} from "@t3tools/contracts";
-import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
-import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
-import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+} from "@yunoo/contracts";
+import type { ProviderAuthController } from "@yunoo/provider-core/server/auth";
+import { collectUint8StreamText } from "@yunoo/provider-core/server/collectStreamText";
+import * as ProviderAuthFlow from "@yunoo/provider-core/server/providerAuthFlow";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { resolveSpawnCommand } from "@yunoo/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

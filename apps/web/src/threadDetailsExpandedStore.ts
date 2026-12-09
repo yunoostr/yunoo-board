@@ -1,5 +1,5 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { scopedThreadKey } from "@yunoo/client-runtime/environment";
+import type { ScopedThreadRef } from "@yunoo/contracts";
 import { useSyncExternalStore } from "react";
 
 import { createMemoryStorage } from "./lib/storage";

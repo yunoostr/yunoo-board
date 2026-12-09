@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@yunoo/contracts";
 import { mFallback, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 

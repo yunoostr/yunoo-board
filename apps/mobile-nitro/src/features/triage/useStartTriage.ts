@@ -1,10 +1,10 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { AuthClientPresentationMetadata, EnvironmentId } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/state/runtime";
+import type { AuthClientPresentationMetadata, EnvironmentId } from "@yunoo/contracts";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
 

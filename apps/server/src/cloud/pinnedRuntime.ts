@@ -22,13 +22,13 @@ import {
   cliReleaseIndexPageUrl,
   type CliArchivePlatformKey,
   parseChecksums,
-} from "@t3tools/shared/cliRelease";
+} from "@yunoo/shared/cliRelease";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as HttpObservability from "@yunoo/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { windowsPowerShellPath } from "@yunoo/shared/windowsSystem";
 import {
   isExactServiceVersion,
   parseServiceState,

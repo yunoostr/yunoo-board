@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { threadKey } from "@yunoo/client-runtime/state/entities";
+import type { ScopedThreadRef } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { lazy, Suspense, useEffect, useState } from "react";

@@ -1,7 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeCrypto from "node:crypto";
 
-import { CommandId, type ThreadGroup, type ThreadId } from "@t3tools/contracts";
+import { CommandId, type ThreadGroup, type ThreadId } from "@yunoo/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

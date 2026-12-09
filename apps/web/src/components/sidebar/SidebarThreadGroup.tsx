@@ -1,12 +1,12 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import {
   groupDifferences,
   threadGroups,
   type GroupDifferences,
-} from "@t3tools/client-runtime/state/thread-groups";
-import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+} from "@yunoo/client-runtime/state/thread-groups";
+import { canSnooze } from "@yunoo/client-runtime/state/thread-settled";
+import type { TimestampFormat } from "@yunoo/contracts/settings";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import * as Schema from "effect/Schema";
@@ -19,7 +19,7 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type { ScopedProjectRef, ThreadGroup } from "@yunoo/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,

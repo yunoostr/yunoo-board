@@ -1,5 +1,5 @@
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
-import { RelayEnvironmentConnectNotAuthorizedError } from "@t3tools/contracts/relay";
+import { EnvironmentAuthInvalidError } from "@yunoo/contracts";
+import { RelayEnvironmentConnectNotAuthorizedError } from "@yunoo/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

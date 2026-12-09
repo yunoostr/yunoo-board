@@ -1,13 +1,13 @@
-import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type { RuntimeSubagent } from "@t3tools/client-runtime/state/subagentRuntime";
+import type { ThreadStructure } from "@yunoo/client-runtime/state/models";
+import type { RuntimeSubagent } from "@yunoo/client-runtime/state/subagentRuntime";
 import {
   isSubagentShellActive,
   resolveOverviewSubagentStopTarget,
   resolveShellReconciledSubagentTiming,
   type OverviewSubagentStopTarget,
   type SubagentShellTimingSource,
-} from "@t3tools/client-runtime/state/thread-subagents";
-import { resolveActiveThreadRun } from "@t3tools/client-runtime/state/thread-workflows";
+} from "@yunoo/client-runtime/state/thread-subagents";
+import { resolveActiveThreadRun } from "@yunoo/client-runtime/state/thread-workflows";
 import {
   isOrchestrationV2WorkActive,
   type NodeId,
@@ -16,7 +16,7 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 
 export type PanelSubagentStopTarget = OverviewSubagentStopTarget;

@@ -1,6 +1,6 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
+import { managedRuntimeModeDenial } from "@yunoo/client-runtime/contract-labels";
+import { deriveThreadTitleSeed } from "@yunoo/client-runtime/operations";
 import {
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -13,9 +13,9 @@ import {
   type RuntimeMode,
   type ServerConfig,
   ThreadId,
-} from "@t3tools/contracts";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+} from "@yunoo/contracts";
+import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
+import { resolveNewThreadModelSelection } from "@yunoo/shared/usageLimits";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 
@@ -24,7 +24,7 @@ import { armLiveActivityForLocalWork } from "../features/notifications/pushRegis
 import { m as mNow } from "../i18n/messages.ts";
 import { randomUUID } from "../platform/native.ts";
 import type { DraftAttachment } from "./composerAttachments.ts";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { readPreferences, savePreferences } from "./preferences.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { serverEnvironment } from "./server.ts";

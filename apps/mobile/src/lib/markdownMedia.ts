@@ -1,19 +1,16 @@
 import {
   classifyMarkdownImageSource,
   markdownImageSourceFragment,
-} from "@t3tools/client-runtime/markdown-images";
-import {
-  audioMimeTypeFromExtension,
-  mediaMimeTypeFromExtension,
-} from "@t3tools/shared/mediaPreview";
-import { splitFilePathPosition } from "@t3tools/shared/fileLinks";
-import { parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
+} from "@yunoo/client-runtime/markdown-images";
+import { audioMimeTypeFromExtension, mediaMimeTypeFromExtension } from "@yunoo/shared/mediaPreview";
+import { splitFilePathPosition } from "@yunoo/shared/fileLinks";
+import { parseMarkdownFileLink } from "@yunoo/shared/markdownLinks";
 import {
   mediaFileReference,
   mediaUrlReference,
   mediaReferenceFileName,
-} from "@t3tools/client-runtime/media-reference";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/media-reference";
+import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { normalizeNativeMarkdownUrl, resolveMarkdownLinkPresentation } from "./markdownLinks";
 import { resolveMobileMarkdownMediaSource } from "./markdownMediaSource";
 

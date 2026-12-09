@@ -1,5 +1,5 @@
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { isLoopbackHost } from "@t3tools/shared/preview";
+import { AuthTerminalOperateScope, type EnvironmentId } from "@yunoo/contracts";
+import { isLoopbackHost } from "@yunoo/shared/preview";
 import { msg } from "gt-react";
 
 import { isElectron } from "~/env";

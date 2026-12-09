@@ -1,4 +1,4 @@
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { parseNewThreadLink } from "@yunoo/client-runtime/prompt-links";
 import { describe, expect, it } from "vite-plus/test";
 
 import { promptLinkSearchFromParams, stepPendingPromptLink } from "./prompt-link-model";

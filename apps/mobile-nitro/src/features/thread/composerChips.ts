@@ -1,26 +1,26 @@
-import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import type { ComposerContextRecord } from "@t3tools/contracts";
+import { collectComposerModelMentions } from "@yunoo/client-runtime/composer-model-mentions";
+import { formatAttachmentSize } from "@yunoo/client-runtime/state/attachments";
+import type { ComposerContextRecord } from "@yunoo/contracts";
 import {
   assistantCitationLabel,
   collectAssistantCitations,
-} from "@t3tools/shared/assistantCitations";
-import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+} from "@yunoo/shared/assistantCitations";
+import { collectComposerContextReferences } from "@yunoo/shared/composerContextReferences";
 import {
   collectComposerInlineTokens,
   composerMathRanges,
   type ComposerInlineToken,
-} from "@t3tools/shared/composerInlineTokens";
-import { imageMimeType } from "@t3tools/shared/image";
-import { resolveMarkdownFileIcon } from "@t3tools/shared/markdownFileIcon";
-import { markdownMathRanges } from "@t3tools/shared/markdownMath";
+} from "@yunoo/shared/composerInlineTokens";
+import { imageMimeType } from "@yunoo/shared/image";
+import { resolveMarkdownFileIcon } from "@yunoo/shared/markdownFileIcon";
+import { markdownMathRanges } from "@yunoo/shared/markdownMath";
 import {
   flattenThemeColor,
   isDarkThemeColor,
   themeAccentWithContrast,
-} from "@t3tools/shared/mobileTheme";
-import { fileDisplayName } from "@t3tools/shared/path";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@yunoo/shared/mobileTheme";
+import { fileDisplayName } from "@yunoo/shared/path";
+import { videoMimeType } from "@yunoo/shared/video";
 import { msg } from "gt-i18n";
 
 import { currentFormattingLocale, m as mNow, type MessageResolver } from "../../i18n/messages.ts";

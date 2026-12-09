@@ -2,9 +2,9 @@ import {
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import type { ClientSettings } from "@t3tools/contracts/settings";
+} from "@yunoo/client-runtime/environment";
+import type { ScopedThreadRef } from "@yunoo/contracts";
+import type { ClientSettings } from "@yunoo/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { msg, onCurrentMessagesChange } from "gt-react";

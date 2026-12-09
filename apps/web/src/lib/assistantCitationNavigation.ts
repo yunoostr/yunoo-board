@@ -1,17 +1,17 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { pipe } from "effect/Function";
 import type {
   AssistantCitation,
   OrchestrationV2ThreadShell,
   ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import { useRouter, type AnyRouter, type ParsedLocation } from "@tanstack/react-router";
 import {
   formatAssistantCitationHref,
   MAX_CITATION_HREF_LENGTH,
   parseAssistantCitationHref,
-} from "@t3tools/shared/assistantCitations";
+} from "@yunoo/shared/assistantCitations";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
 import { useEffect } from "react";

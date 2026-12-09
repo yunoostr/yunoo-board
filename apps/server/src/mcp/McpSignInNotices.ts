@@ -1,5 +1,5 @@
-import { CommandId, type ThreadId } from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { CommandId, type ThreadId } from "@yunoo/contracts";
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

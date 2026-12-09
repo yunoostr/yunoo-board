@@ -5,15 +5,15 @@ import type {
   ProviderInstanceId,
   ServerProvider,
   ServerSettings,
-} from "@t3tools/contracts";
-import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+} from "@yunoo/contracts";
+import { resolveProviderInstanceDisplayName as agentName } from "@yunoo/client-runtime/state/provider-instance-display";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
+} from "@yunoo/client-runtime/state/runtime";
+import { vendorCliInstallCommand } from "@yunoo/shared/vendorCliInstall";
 import type { Atom } from "effect/reactivity";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";

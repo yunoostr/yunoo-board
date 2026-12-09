@@ -1,11 +1,11 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/state/runtime";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
 

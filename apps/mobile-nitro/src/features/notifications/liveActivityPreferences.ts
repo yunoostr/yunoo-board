@@ -1,9 +1,9 @@
-import { EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
-import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import { findErrorTraceId } from "@t3tools/client-runtime/errors";
-import { ManagedRelay, relayRequestFailureDetail } from "@t3tools/client-runtime/relay";
-import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
-import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
+import { EnvironmentSupervisor } from "@yunoo/client-runtime/connection";
+import { managedCapabilityDenial } from "@yunoo/client-runtime/contract-labels";
+import { findErrorTraceId } from "@yunoo/client-runtime/errors";
+import { ManagedRelay, relayRequestFailureDetail } from "@yunoo/client-runtime/relay";
+import { executeConnectedEnvironmentHttpRequest } from "@yunoo/client-runtime/state/environmentHttpAuth";
+import { createEnvironmentCommand } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthRelayConfigureScope,
   AuthRelayWriteScope,
@@ -14,8 +14,8 @@ import {
   EnvironmentHttpInternalServerError,
   EnvironmentHttpUnauthorizedError,
   type EnvironmentId,
-} from "@t3tools/contracts";
-import { RelayOkResponse, type RelayManagedEndpointProviderKind } from "@t3tools/contracts/relay";
+} from "@yunoo/contracts";
+import { RelayOkResponse, type RelayManagedEndpointProviderKind } from "@yunoo/contracts/relay";
 import type { HttpClientResponse } from "effect/http";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";

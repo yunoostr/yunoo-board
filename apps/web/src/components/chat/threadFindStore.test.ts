@@ -1,6 +1,6 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { countThreadSearchOccurrences } from "@t3tools/shared/threadSearch";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@yunoo/contracts";
+import { countThreadSearchOccurrences } from "@yunoo/shared/threadSearch";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
