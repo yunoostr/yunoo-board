@@ -99,7 +99,7 @@ body:
     id: logs
     attributes:
       label: Logs or stack traces
-      description: Paste the most relevant output only. Redact secrets.
+      description: Paste the most relevant output only. Redact credentials.
       render: shell
 
   - type: upload
