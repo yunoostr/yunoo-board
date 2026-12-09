@@ -1,8 +1,8 @@
 # yunoo
 
-A team of bots in a coding interface.
+**Unofficial fork of T3 Code, not affiliated with T3 Tools, Inc.**
 
-yunoo runs coding agents on your machine and gives them one fast interface. Each bot has a role, and they work together on the same project, in the same threads.
+yunoo runs coding agents on your machine and gives them one fast interface. The direction of the project is a team of bots in a coding interface, where each bot has a role and they work together on the same project. This is under construction and not delivered yet.
 
 It drives the agents you already have installed and signed in to, such as Claude Code, Codex, OpenCode, or any [ACP](./docs/user/providers-acp.md) agent. yunoo does not resell tokens.
 

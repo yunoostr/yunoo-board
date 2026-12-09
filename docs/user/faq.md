@@ -10,7 +10,6 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
 - **Remote-first**: Run `t3 up` on any box and drive it from anywhere.
-- **Native mobile app**: Approve steps, review PRs, and steer threads from iOS and Android.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use yunoo with my Claude Code subscription?
@@ -19,11 +18,11 @@ Yes.
 
 ## How much does yunoo cost?
 
-Nothing. You pay your own model/agent providers. T3 Connect is free for up to 3 connected host machines per account (phones and browsers don't count). You can also self-host or use LAN/Tailscale.
+Nothing. You pay your own model/agent providers. T3 Connect is not available in yunoo; use LAN or Tailscale.
 
 ## Can I fork or redistribute yunoo?
 
-Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not yunoo's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
+Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with T3 Tools, Inc. T3's names, logos and other trademarks belong to T3 Tools, Inc. and are not covered by the MIT license; see [TRADEMARK.md](../../TRADEMARK.md).
 
 ## Can I connect more than 3 machines with T3 Connect?
 
@@ -35,15 +34,15 @@ Since v0.1.7, Claude in yunoo drains your 5-hour limit at the same rate as Claud
 
 ## How do I use yunoo remotely?
 
-Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via T3 Connect, LAN, Tailscale. See [Remote access](./remote-access.md).
+Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via LAN or Tailscale (T3 Connect is not available in yunoo). See [Remote access](./remote-access.md).
 
 ## How do I use yunoo on my phone?
 
-Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with T3 Connect or a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+The mobile app is not available in yunoo.
 
 ## Why does T3 Connect keep disconnecting?
 
-Open **Settings → Environments**, select the machine, and choose **Details**—the first failed check identifies the cause. See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md). Tailscale also works great as a direct fallback.
+T3 Connect is not available in yunoo. For connection problems, use LAN or Tailscale and check **Settings → Environments**.
 
 ## Will I get banned for using my subscription?
 
@@ -63,7 +62,7 @@ No. yunoo focuses on frontier coding agents.
 
 ## Does my code go to T3 servers?
 
-No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
+No. Code and prompts go directly from your machine to your chosen provider.
 
 yunoo sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
 
