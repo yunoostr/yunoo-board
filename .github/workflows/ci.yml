@@ -15,6 +15,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Pull requests run only `check`, at the bottom of this file. Pushes to main
+  # (and manual runs) run the full suite below, which blocks nothing.
+
   # Skips jobs a pull request cannot affect: a web change does not run the
   # server shards and a server change does not run the mobile tests.
   # .github/scripts/ci-changes.cjs maps changed files to workspace packages and
@@ -22,6 +25,7 @@ jobs:
   # open: if the diff cannot be resolved, everything runs.
   changes:
     name: Changes
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -59,6 +63,7 @@ jobs:
   # when every other job passes or was skipped by `changes`.
   lint:
     name: Lint
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -115,7 +120,7 @@ jobs:
   build:
     name: Build and Typecheck
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -274,7 +279,7 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -355,7 +360,7 @@ jobs:
   test_web:
     name: Test Web ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.test_web != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -413,6 +418,7 @@ jobs:
   # ~15s for `changes`: a shard the change cannot affect stops after checkout.
   test_server:
     name: Test Server ${{ matrix.shard }}
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     # Shards take 2-5 minutes. When the shared task cache throttles reads, each
     # failed fetch stalls vp for 15-90s, which pushed shards past 10 minutes.
@@ -498,31 +504,119 @@ jobs:
           path: node_modules/.vitest-cache
           key: vitest-modules-server-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
 
-  # Branch protection requires this job by its name, `Check`. It fails when any
-  # other job fails, is cancelled, or is skipped without a reason, so splitting
-  # or resharding jobs needs no ruleset change. Add every new job to `needs`.
-  # `always()` rather than `!cancelled()`: a skipped job reports success to
-  # branch protection, so a cancelled run must still produce a failing check.
+  # The only job a pull request waits for. check:changed runs format, lint,
+  # knip, i18n, the typecheck of the affected packages and the tests beside the
+  # changed files, against the base the PR merges into. Depth 2 brings that base:
+  # the checkout is GitHub's merge commit, whose first parent is the base branch.
   check:
-    name: Check
-    if: ${{ always() }}
-    needs: [changes, lint, build, test, test_web, test_server]
+    name: check
+    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
-      - name: Require every job to pass
-        env:
-          RESULTS: ${{ toJSON(needs) }}
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Reject repository-owned PR assets
         run: |
-          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          # A job may skip only when `changes` said every gate it represents was
-          # not needed. Gates are keyed by job name, except merged Build.
-          echo "$RESULTS" | jq -e '.changes.outputs as $gates
-            | {build: ["build", "typecheck", "desktop_launch"]} as $renamed
-            | all(to_entries[];
-                .value.result == "success"
-                or (.value.result == "skipped"
-                  and (($renamed[.key] // [.key]) | all(.[]; $gates[.] == "false"))))' > /dev/null
+          files="$(git ls-files .github/pr-assets)"
+          if test -n "$files"; then
+            printf 'PR evidence must be uploaded to GitHub, not committed:\n%s\n' "$files" >&2
+            exit 1
+          fi
+
+      - name: Find what the change needs
+        id: needs
+        run: |
+          changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "browser=$(grep -qE '^apps/(web|server)/' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed" || grep -qx 'docs/user/t3-connect-troubleshooting.md' <<< "$changed"; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "files=$(tr '\n' ' ' <<< "$changed")" >> "$GITHUB_OUTPUT"
+          fi
+          echo "desktop=$(grep -qE '^(apps/desktop/|native/browser-secret/)' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/setup-apt-mirrors
+        if: steps.needs.outputs.desktop == 'true'
+
+      - name: Install browser secret helper build libraries
+        if: steps.needs.outputs.desktop == 'true'
+        run: |
+          sudo sed -i -e 's|http://|https://|g' -e 's/^Components: .*/Components: main universe/' \
+            /etc/apt/blacksmith-ubuntu-mirrors.txt /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update -o Acquire::Languages=none \
+            -o Acquire::IndexTargets::deb::DEP-11::DefaultEnabled=false \
+            -o Acquire::IndexTargets::deb::CNF::DefaultEnabled=false
+          sudo apt-get install -y libsecret-1-dev pkg-config
+
+      # Documentation only needs the formatter, which the root package brings:
+      # installing it from the registry beats restoring the whole pnpm store.
+      - name: Setup Vite+ for documentation
+        if: steps.needs.outputs.docs_only == 'true'
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter @t3tools/monorepo
+          restore-pnpm-store: "false"
+
+      - name: Check the changed documentation
+        if: steps.needs.outputs.docs_only == 'true'
+        env:
+          FILES: ${{ steps.needs.outputs.files }}
+        run: vp fmt --check --no-error-on-unmatched-pattern $FILES
+
+      - name: Setup Vite+
+        if: steps.needs.outputs.docs_only != 'true'
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Cache Electron download
+        if: steps.needs.outputs.docs_only != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
+
+      - name: Ensure Electron runtime is installed
+        if: steps.needs.outputs.docs_only != 'true'
+        run: vp run --filter @t3tools/desktop ensure:electron
+
+      - name: Resolve Playwright version
+        id: playwright_version
+        if: steps.needs.outputs.browser == 'true'
+        run: echo "version=$(node -p "require('./apps/web/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        id: chromium_cache
+        if: steps.needs.outputs.browser == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
+
+      - name: Install Chromium for browser tests
+        if: steps.needs.outputs.browser == 'true' && steps.chromium_cache.outputs.cache-hit != 'true'
+        run: node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+
+      - name: Install missing Chromium system dependencies
+        if: steps.needs.outputs.browser == 'true'
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            node apps/web/node_modules/playwright/cli.js install-deps chromium
+          fi
+
+      - name: Check the changed files
+        if: steps.needs.outputs.docs_only != 'true'
+        run: vp run check:changed HEAD^1 --compact
 
   # Manual only: builds an unsigned macOS arm64 .dmg for testing a version.
   dmg:
