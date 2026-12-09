@@ -268,13 +268,10 @@
   "82bcca755b3375da": "El túnel de vista previa está desactivado allí, así que sus servidores locales solo se abren en el navegador transmitido.",
   "02149a5e94cf92b9": "Este dispositivo no puede abrir páginas de localhost",
   "01e9eeba94f16e47": [["reason"], " Aún puedes usar el navegador transmitido para esta pestaña."],
-  "dfeb121b3d5b58c6": ["Actualiza T3 Code en ", ["environment"]],
+  "8178c65d8fc1f4c5": "Actualiza yunoo en environment",
   "75468727bc97f171": ["Sin conexión con ", ["environment"]],
   "ef0966762e0bc8a2": ["No se puede acceder a ", ["host"]],
-  "af5b12bdf2165f3d": [
-    ["environment"],
-    " ejecuta una versión de T3 Code que no puede abrir sus páginas de localhost en este dispositivo. Actualízala allí y vuelve a intentarlo."
-  ],
+  "94509f1267b2b9a6": "environment ejecuta una versión de yunoo que no puede abrir sus páginas de localhost en este dispositivo. Actualízala allí y vuelve a intentarlo.",
   "e0024a2eaf9b5531": [
     "Las páginas del localhost de ",
     ["environment"],
@@ -330,43 +327,27 @@
       }
     ]
   ],
-  "dc169b011b0738a6": [
-    ["device"],
-    " se conectó a través de ",
-    ["product"],
-    ". Si no fuiste tú, quítalo en Ajustes → Acceso en T3 Code en ese ordenador."
-  ],
-  "c8b9648b261cadc6": [
+  "7a6e1e6367686959": "device se conectó a través de product. Si no fuiste tú, quítalo en Ajustes → Acceso en yunoo en ese ordenador.",
+  "bdca7ad25efa3de1": [
     [
-      "count",
-      "plural",
+      "countplural",
       {
         "one": [["count"], " dispositivo se conectó"],
         "other": [["count"], " dispositivos se conectaron"]
       }
     ],
-    " a través de ",
-    ["product"],
-    ". Si no fuiste tú, quítalos en Ajustes → Acceso en T3 Code en ese ordenador."
+    " a través de product. Si no fuiste tú, quítalos en Ajustes → Acceso en yunoo en ese ordenador."
   ],
-  "264a434905bff2fe": [
-    ["device"],
-    " se conectó a través de ",
-    ["product"],
-    ". Si no fuiste tú, quítalo en Ajustes → Acceso en T3 Code en cada ordenador."
-  ],
-  "6d9f3fb9c7f97392": [
+  "3289bf24ffc349cf": "device se conectó a través de product. Si no fuiste tú, quítalo en Ajustes → Acceso en yunoo en cada ordenador.",
+  "c7c910036508c834": [
     [
-      "count",
-      "plural",
+      "countplural",
       {
         "one": [["count"], " dispositivo se conectó"],
         "other": [["count"], " dispositivos se conectaron"]
       }
     ],
-    " a través de ",
-    ["product"],
-    ". Si no fuiste tú, quítalos en Ajustes → Acceso en T3 Code en cada ordenador."
+    " a través de product. Si no fuiste tú, quítalos en Ajustes → Acceso en yunoo en cada ordenador."
   ],
   "1b724aa461039271": "Denegar",
   "24cb27df6ff1c9fc": "Aprobar",
@@ -610,11 +591,7 @@
   "20de429f218cecde": [["name"], " está sobrecargado"],
   "cc68f10e6c5a1150": "Los agentes esperan una y otra vez mientras el sistema libera memoria, así que pueden dejar de responder. Detener el agente más grande ayuda al resto.",
   "86bfd4007360f1b2": "Los agentes fallan cuando el disco se llena. Elimina los worktrees que ya no necesites.",
-  "54088d2b7b56b87b": [
-    "Quedan ",
-    ["free"],
-    " donde T3 Code guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites."
-  ],
+  "f1ab12d12fa1d728": "Quedan free donde yunoo guarda sus datos y worktrees. Los agentes fallan cuando se llena. Elimina los worktrees que ya no necesites.",
   "79c1175191d93fb9": "El trabajo espera una CPU libre la mayor parte del tiempo, así que los agentes y las compilaciones van lentos.",
   "a6932d527b6e3772": "El trabajo espera la mayor parte del tiempo a lecturas y escrituras del disco, así que los agentes van lentos.",
   "8331636ba4228be0": [["agent"], " (compartido)"],
@@ -871,7 +848,7 @@
   "06f372b474ad4cc7": "Entorno sin conexión",
   "d499607681259951": "Vuelve a conectarte para cargar issues.",
   "9d4dd7d1d3c2c1bf": "Issues no disponibles",
-  "129754340233135d": "Actualiza el servidor de T3 Code del entorno para explorar issues.",
+  "10cfd91565decdd0": "Actualiza el servidor de yunoo del entorno para explorar issues.",
   "a20baba0c6f9c47f": "Conectar un entorno",
   "6302509a41c43566": "Añade un entorno en Ajustes para explorar sus issues.",
   "ee07a37a7d4fa36f": "No se pudo cargar la página siguiente.",
@@ -2406,12 +2383,12 @@
   "67b629d0f2dcabdb": "Cuando lo pida",
   "0c642bfe7530bfda": "Cuando lo pides, ves un breve informe y lo envías si lo apruebas.",
   "7649181bd2173f19": "Automático",
-  "1c3550ca6f3e631a": "Los agentes también informan por su cuenta de los problemas que encuentran en T3 Code.",
+  "43d27d3855e8cd4b": "Los agentes también informan por su cuenta de los problemas que encuentran en yunoo.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "1c1929d5704758d3": "Entornos vinculados",
   "c7bf5f50c9f01bd4": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Actívalo en cada máquina. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
-  "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
+  "3cabff743f6b081d": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "6bcab932555ed08c": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
   "115808deb6cce3ae": "Beta: Comentarios de agentes",
@@ -3620,7 +3597,7 @@
   "6d49600afc9dede2": "No hay mensajes esperando en esta cola.",
   "509a461bc24d0107": "Adjuntos",
   "7ac271fd763812bc": "Mensaje en cola",
-  "202218c66cf95127": "Enviado por T3 Code",
+  "909731c45c06bbd0": "Enviado por yunoo",
   "79dc8f0e03d92a29": "Editando",
   "a4a5a4c55a65e00d": ["Acciones del mensaje en cola ", ["number"]],
   "30acc752519ca54c": "Enviar ahora",
@@ -4445,11 +4422,8 @@
   "ece7c59acc26a52f": "Resolviendo deltas",
   "72ff7998c0bc5796": "Haciendo checkout de archivos",
   "f999afca00c8768e": "Detenido",
-  "1c0b60942485e277": [["organization"], " gestiona las actualizaciones de T3 Code."],
-  "3790963245580be2": [
-    ["organization"],
-    " gestiona las actualizaciones de T3 Code. Solo se pueden instalar versiones estables."
-  ],
+  "e9921c8441cc3c3e": "organization gestiona las actualizaciones de yunoo.",
+  "c06c23eaed4badcd": "organization gestiona las actualizaciones de yunoo. Solo se pueden instalar versiones estables.",
   "78f24f0bffc911e5": [["organization"], " limita los hilos a Supervisado."],
   "3d01047596ba4f86": [["organization"], " limita los hilos a Aceptar ediciones automáticamente."],
   "82c17aed007413e9": [["organization"], " limita los hilos a Automático."],
@@ -4487,7 +4461,7 @@
   "173fdc5b4643db9d": "No está instalado en esta máquina.",
   "844111bf06abda7b": "Necesita acceso al Llavero para leer sus cookies.",
   "5200d1e06ba2b6af": "No hay clave de cifrado en tu Llavero. Inicia sesión una vez en ese navegador y vuelve a intentarlo.",
-  "5ca851d41763ed6e": "Concede a T3 Code acceso total al disco en Ajustes del Sistema → Privacidad y seguridad y vuelve a intentarlo.",
+  "e665afd19b515de3": "Concede a yunoo acceso total al disco en Ajustes del Sistema → Privacidad y seguridad y vuelve a intentarlo.",
   "0014fd338f658c7e": "Cierra primero el navegador para poder leer su base de datos de cookies.",
   "a9c9b92f663fa340": "No se puede importar desde este navegador en esta plataforma.",
   "d8429a8868b599d8": "No se pudo acceder al llavero del sistema. Asegúrate de que el llavero de tu escritorio está en ejecución y desbloqueado y vuelve a intentarlo.",
@@ -7117,23 +7091,19 @@
     ["host"],
     "."
   ],
-  "c74f5d4944999841": [
-    "Este cliente necesita un servidor más reciente. Actualiza T3 Code en ",
-    ["host"],
-    " para conectarte."
-  ],
+  "34f4cb6cfb393dcf": "Este cliente necesita un servidor más reciente. Actualiza yunoo en host para conectarte.",
   "061db4286660c980": "Este dispositivo no tiene conexión",
   "7ada273df5553bca": "Este dispositivo aún está cargando su inicio de sesión de T3 Connect",
   "bc1e9f13486ec3a5": [["host"], " está esperando a que alguien apruebe este dispositivo"],
-  "48914c27b7c236c1": [["host"], " ejecuta una versión antigua de T3 Code"],
+  "9139e8a5850e9039": "host ejecuta una versión antigua de yunoo",
   "1264a8595d7f54c0": "El reloj de este dispositivo no está en hora",
   "7f1fbbeca06af652": [["host"], " no está vinculado a tu cuenta de T3 Connect"],
   "a74cb03733de05dd": "T3 Connect devolvió un error",
   "9cb566bb725d2984": ["El túnel de ", ["host"], " aún se está configurando"],
   "57dea97fc7fb406f": ["T3 Connect no está activado en ", ["host"]],
   "ec84381209552a7a": ["El túnel de ", ["host"], " no tiene conexión"],
-  "ff7dd3aab2eb7853": ["El túnel funciona, pero T3 Code en ", ["host"], " no respondió"],
-  "d5e292bd317ce0f5": ["T3 Code en ", ["host"], " envió una respuesta inesperada"],
+  "5d96b9ffb182e68e": "El túnel funciona, pero yunoo en host no respondió",
+  "3d6807d67d88149c": "yunoo en host envió una respuesta inesperada",
   "1eaee247ae41504e": ["No se pudo resolver la dirección del túnel de ", ["host"]],
   "e10f24b8aaffb6cc": ["Falló la conexión segura con el túnel de ", ["host"]],
   "89afd6fd3f7e1da0": ["El túnel de ", ["host"], " rechazó la conexión"],
@@ -7143,16 +7113,16 @@
   "c987a6d0235cc6c4": "Este dispositivo no puede acceder a T3 Connect",
   "8f820ec6dbabefd2": ["Este dispositivo no puede acceder al túnel de ", ["host"]],
   "5ec39810fe974f5c": ["T3 Connect no pudo acceder al túnel de ", ["host"]],
-  "51ae508ed80acee6": ["T3 Code en ", ["host"], " no aceptó este dispositivo"],
-  "0bdc021cb93821d7": ["T3 Code en ", ["host"], " no respondió"],
+  "2750ec7289fd0ef3": "yunoo en host no aceptó este dispositivo",
+  "594baa0c895dc9cf": "yunoo en host no respondió",
   "bb54c41bcdcd711b": [
     "En ",
     ["host"],
     ", revisa Ajustes > Compartir y acceso o ejecuta `t3 connect status`."
   ],
-  "b3fb340aca1c3cf1": "Conecta este dispositivo a internet. T3 Code se vuelve a conectar solo.",
-  "6c121f1343c70355": "Espera un momento. T3 Code lo reintenta solo.",
-  "50aa3d832d08ed63": "Si sigue esperando, recarga o reinicia T3 Code en este dispositivo.",
+  "fed92eab02ca713c": "Conecta este dispositivo a internet. yunoo se vuelve a conectar solo.",
+  "f6d4e5dc7e0a7be6": "Espera un momento. yunoo lo reintenta solo.",
+  "00fc9f10922b85d2": "Si sigue esperando, recarga o reinicia yunoo en este dispositivo.",
   "d8acbd125d2486c5": [
     "En un dispositivo ya conectado a ",
     ["host"],
@@ -7172,7 +7142,7 @@
     ["host"],
     "."
   ],
-  "2cdb53a074eaf3e2": ["Actualiza T3 Code en ", ["host"], "."],
+  "0e15eda1634bd3cc": "Actualiza yunoo en host.",
   "1bac9f2b328d0f1a": [
     "Activa la fecha y hora automáticas en este dispositivo y en ",
     ["host"],
@@ -7180,22 +7150,18 @@
   ],
   "959db46811a67482": "Comprueba que este dispositivo ha iniciado sesión en la misma cuenta de T3 Connect que el host.",
   "08623649139481e8": ["En ", ["host"], ", abre Ajustes > Compartir y acceso y activa T3 Connect."],
-  "5aa542d96a0586e4": "Espera un minuto. T3 Code lo reintenta solo.",
-  "da20a85d67fc4a71": "Espera unos minutos. T3 Code lo reintenta solo.",
+  "33874030af3ab00c": "Espera un minuto. yunoo lo reintenta solo.",
+  "1875fb2c6da93602": "Espera unos minutos. yunoo lo reintenta solo.",
   "e3f82d69d5f4af68": "Si sigue fallando, copia el diagnóstico e infórmalo.",
-  "22c061bbf746d551": [
-    "Asegúrate de que ",
-    ["host"],
-    " está activo y de que T3 Code se está ejecutando en él."
-  ],
+  "a35964c23ac9d8d5": "Asegúrate de que host está activo y de que yunoo se está ejecutando en él.",
   "39eb7a38b5f05efa": [
     "Una VPN o un nodo de salida de Tailscale en ",
     ["host"],
     " puede bloquear el túnel (puerto 7844). Desactívalo o permite el túnel."
   ],
-  "3819e28f9f4791d8": ["Abre o reinicia T3 Code en ", ["host"], "."],
+  "1ce0c164bc8dfe96": "Abre o reinicia yunoo en host.",
   "9bf7e48e6694d2cf": ["Asegúrate de que ", ["host"], " está activo y conectado."],
-  "66be29976146fa46": "Reinicia T3 Code en este dispositivo.",
+  "85d2e02b9189fdbf": "Reinicia yunoo en este dispositivo.",
   "a06bdd94d9a766d7": [
     "Si sigue fallando, quita ",
     ["host"],
@@ -7213,10 +7179,10 @@
     ["host"],
     "."
   ],
-  "af6e26f55b8534f4": ["Asegúrate de que T3 Code se está ejecutando en ", ["host"], "."],
+  "59ec7f67a123cd69": "Asegúrate de que yunoo se está ejecutando en host.",
   "908211dc25baaa25": "Vuelve a intentarlo. Si sigue fallando, copia el diagnóstico.",
   "febd60fc49e52e52": ["Túnel de ", ["host"]],
-  "77cf0dd437e97fc8": ["T3 Code en ", ["host"]],
+  "727d21fbd3a465ae": "yunoo en host",
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Estado HTTP",
   "5097e97ca9105f0b": "Intentos",
@@ -7230,13 +7196,7 @@
   "1a0b465bc6ae14a6": [["host"], " no respondió en ninguna de las rutas guardadas."],
   "f5ab5f07f6647836": ["El perfil de conexión ", ["connectionId"], " no está disponible."],
   "1b71a62f4551088c": ["La credencial de conexión ", ["connectionId"], " no está disponible."],
-  "14c3786a3f156c23": [
-    "Esta dirección ahora ejecuta otra instalación de T3 Code (",
-    ["actual"],
-    ", no ",
-    ["expected"],
-    "). Elimina esta conexión y vuelve a añadirla."
-  ],
+  "44b39c0723ee4e6c": "Esta dirección ahora ejecuta otra instalación de yunoo (actual, no expected). Elimina esta conexión y vuelve a añadirla.",
   "6a7eefcdebd51956": "La credencial del entorno no es válida.",
   "0a923bdf389555ac": "La credencial del entorno no concede el acceso necesario.",
   "b554ce38015db36b": "El entorno rechazó la solicitud de autenticación.",
@@ -7258,7 +7218,7 @@
     ],
     ")."
   ],
-  "c8b5aa11f271a13f": ["T3 Code en ", ["host"], " estaba demasiado ocupado para responder."],
+  "d76c8398a9714e8a": "yunoo en host estaba demasiado ocupado para responder.",
   "8abbb805af80b2a5": "Los datos de emparejamiento no son válidos.",
   "f0d1a3ad1f6a872f": [
     "Esa dirección lleva a ",
@@ -7268,12 +7228,8 @@
   "9e0bfb0117e752dd": "La URL del entorno no es válida.",
   "78b74c9039fcde9a": "Solo se pueden editar los entornos bearer guardados.",
   "3aebd53b885b54da": "La credencial bearer guardada no está disponible.",
-  "b621c5f18bf15dbe": [
-    "Actualiza T3 Code en ",
-    ["host"],
-    " manualmente; no puede actualizarse solo."
-  ],
-  "eb5348123c451d7e": [["host"], " no volvió con una versión compatible de T3 Code."],
+  "bf0d0d5f328d86ae": "Actualiza yunoo en host manualmente; no puede actualizarse solo.",
+  "dbb81351b4aa0a1f": "host no volvió con una versión compatible de yunoo.",
   "967e098b5f1cd486": "Disponible",
   "e5178e2feb17b236": "Conectando...",
   "fc6c336587b4276a": "Esperando aprobación en el host",
@@ -7414,7 +7370,7 @@
   "95690dfe04bff138": ["El relay encontró un error interno (", ["reason"], ")."],
   "451052f59781a678": "Se agotó el tiempo de espera del relay antes de terminar la solicitud (HTTP 504). Vuelve a intentarlo en unos minutos. Si sigue fallando, copia el ID de traza cuando lo informes.",
   "cd1b7f7fe4209f60": ["El relay devolvió un HTTP ", ["status"], " inesperado."],
-  "9aaa21da01497d8d": "Estuvo sin conexión un tiempo, así que se eliminó su túnel de T3 Connect. Inicia T3 Code en ese equipo y actualízalo a la última versión para volver a conectar.",
+  "d54013d8948519ee": "Estuvo sin conexión un tiempo, así que se eliminó su túnel de T3 Connect. Inicia yunoo en ese equipo y actualízalo a la última versión para volver a conectar.",
   "2047a3b7ca77f365": "No se pudo cargar la clave de prueba DPoP del relay.",
   "9516251633488486": "Se agotó el tiempo del intercambio del token de acceso DPoP del relay.",
   "1860144bdea16f13": "Se agotó el tiempo al listar los entornos del relay.",
@@ -7546,7 +7502,7 @@
   "805d4132c9755233": "No se han comprobado las versiones. Vuelve a conectar el host y comprueba las versiones.",
   "ee8f10f9673d9aa2": "Actualización pendiente. Las herramientas requeridas se instalarán automáticamente la próxima vez que se usen. El host necesita acceso a la red; no se usa una instalación anterior como alternativa.",
   "97ecf466ac79272d": "Las herramientas requeridas se instalan automáticamente cuando hacen falta. Comprobar las versiones no instala ni inicia nada.",
-  "6f99299bcc321604": "El servidor T3 de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
+  "819d0e7a9c45393d": "El servidor yunoo de este entorno elige las versiones de las herramientas del dispositivo para sí mismo y sus hosts SSH. Actualiza ese servidor para recibir versiones más recientes; actualizar solo el navegador o la app móvil no actualiza un servidor remoto.",
   "eb6ece736b73c30b": "No hay ningún firmante DPoP disponible para autorizar la solicitud al entorno.",
   "1cc3606699b32265": "No se pudo crear la prueba de autorización de la solicitud al entorno.",
   "b99d23b1147d1483": "No hay ningún servicio de autorización del relay disponible para la solicitud al entorno.",
@@ -7800,12 +7756,12 @@
   "94e485621988ab44": ["Ruta: ", ["path"]],
   "ff56417bdb195448": ["Entorno: ", ["environment"]],
   "d4c2ae84e841347e": ["Esto quita ", ["count"], " entradas de proyecto agrupadas."],
-  "883dcb0264d65bf1": "Esos hilos y los hilos archivados se eliminan de T3 Code. Las sesiones del proveedor se conservan.",
-  "f8991a490732b907": "Los hilos archivados se eliminan de T3 Code. Las sesiones del proveedor se conservan.",
+  "5e067789e05c96b1": "Esos hilos y los hilos archivados se eliminan de yunoo. Las sesiones del proveedor se conservan.",
+  "c4a7bb0b4a9d0f50": "Los hilos archivados se eliminan de yunoo. Las sesiones del proveedor se conservan.",
   "bebcd316dae945d9": "Esto solo quita las entradas del proyecto, no los archivos del disco.",
   "35dbd4fa0d95b57e": "Las demás entradas de este proyecto agrupado no se ven afectadas.",
   "0e54bead1984a4c7": "Esta acción no se puede deshacer.",
-  "fc2ffe5f298d89fa": "Esta sesión del entorno ya no es válida (invalid_credential). Actualiza la página o cierra y vuelve a abrir T3 Code.",
+  "c0e5623f4a225bb1": "Esta sesión del entorno ya no es válida (invalid_credential). Actualiza la página o cierra y vuelve a abrir yunoo.",
   "f35ed412353e4761": "El entorno no respondió a la solicitud de la PR.",
   "fbd8f6c6e68baa18": "Se eliminó el entorno.",
   "d08ccb18ce9f350f": "La conexión HTTP del entorno no está lista.",
@@ -8036,7 +7992,7 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "¿Por qué se me pregunta esto?",
   "2f74dfe54d8347e3": "El acceso completo omite las aprobaciones, pero una regla de preguntar en los ajustes del propio agente coincide con esta acción, así que sigue preguntando. Quita o restringe esa regla para dejar de ver estas solicitudes.",
-  "ec72bcb7a2beb08b": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. T3 Code no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
+  "a1a3aa6f1b499d54": "El acceso completo omite las aprobaciones, pero el agente sigue deteniéndose en algunas comprobaciones de seguridad propias que ningún ajuste puede omitir, como una eliminación cuya ruta no puede verificar. yunoo no puede desactivarlas, así que revisa la solicitud y apruébala si es lo que esperas.",
   "1c7d050a23500052": [
     [
       "count",
@@ -8817,87 +8773,81 @@
       }
     ]
   ],
-  "f07ed192005ff2e7": [
+  "46c57cfd8a2aaa14": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Creó hilos de T3",
-        "declined": "Se rechazó crear hilos de T3",
-        "failed": "No se pudo crear hilos de T3",
-        "inProgress": "Creando hilos de T3",
-        "other": "Creando hilos de T3",
-        "stopped": "Se dejó de crear hilos de T3"
+        "completed": "Creó hilos de yunoo",
+        "declined": "Se rechazó crear hilos de yunoo",
+        "failed": "No se pudo crear hilos de yunoo",
+        "inProgress": "Creando hilos de yunoo",
+        "other": "Creando hilos de yunoo",
+        "stopped": "Se dejó de crear hilos de yunoo"
       }
     ]
   ],
-  "8cba2374c6af2325": [
+  "daf339e4dc6d27bb": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Inició un hilo de T3",
-        "declined": "Se rechazó iniciar un hilo de T3",
-        "failed": "No se pudo iniciar un hilo de T3",
-        "inProgress": "Iniciando un hilo de T3",
-        "other": "Iniciando un hilo de T3",
-        "stopped": "Se dejó de iniciar un hilo de T3"
+        "completed": "Inició un hilo de yunoo",
+        "declined": "Se rechazó iniciar un hilo de yunoo",
+        "failed": "No se pudo iniciar un hilo de yunoo",
+        "inProgress": "Iniciando un hilo de yunoo",
+        "other": "Iniciando un hilo de yunoo",
+        "stopped": "Se dejó de iniciar un hilo de yunoo"
       }
     ]
   ],
-  "7143e444132a8d5a": [
+  "026cef8cde4352b6": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Listó hilos de T3",
-        "declined": "Se rechazó listar hilos de T3",
-        "failed": "No se pudo listar hilos de T3",
-        "inProgress": "Listando hilos de T3",
-        "other": "Listando hilos de T3",
-        "stopped": "Se dejó de listar hilos de T3"
+        "completed": "Listó hilos de yunoo",
+        "declined": "Se rechazó listar hilos de yunoo",
+        "failed": "No se pudo listar hilos de yunoo",
+        "inProgress": "Listando hilos de yunoo",
+        "other": "Listando hilos de yunoo",
+        "stopped": "Se dejó de listar hilos de yunoo"
       }
     ]
   ],
-  "9361a5a94ab1a281": [
+  "79360bac21d2c7da": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Leyó un hilo de T3",
-        "declined": "Se rechazó leer un hilo de T3",
-        "failed": "No se pudo leer un hilo de T3",
-        "inProgress": "Leyendo un hilo de T3",
-        "other": "Leyendo un hilo de T3",
-        "stopped": "Se dejó de leer un hilo de T3"
+        "completed": "Leyó un hilo de yunoo",
+        "declined": "Se rechazó leer un hilo de yunoo",
+        "failed": "No se pudo leer un hilo de yunoo",
+        "inProgress": "Leyendo un hilo de yunoo",
+        "other": "Leyendo un hilo de yunoo",
+        "stopped": "Se dejó de leer un hilo de yunoo"
       }
     ]
   ],
-  "6a0a61799496d235": [
+  "d2811c3ff0c06fd2": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Envió a un hilo de T3",
-        "declined": "Se rechazó enviar a un hilo de T3",
-        "failed": "No se pudo enviar a un hilo de T3",
-        "inProgress": "Enviando a un hilo de T3",
-        "other": "Enviando a un hilo de T3",
-        "stopped": "Se dejó de enviar a un hilo de T3"
+        "completed": "Envió a un hilo de yunoo",
+        "declined": "Se rechazó enviar a un hilo de yunoo",
+        "failed": "No se pudo enviar a un hilo de yunoo",
+        "inProgress": "Enviando a un hilo de yunoo",
+        "other": "Enviando a un hilo de yunoo",
+        "stopped": "Se dejó de enviar a un hilo de yunoo"
       }
     ]
   ],
-  "3632732db1ce1416": [
+  "4a90268f5d5adc0b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Esperó a un hilo de T3",
-        "declined": "Se rechazó esperar a un hilo de T3",
-        "failed": "No se pudo esperar a un hilo de T3",
-        "inProgress": "Esperando a un hilo de T3",
-        "other": "Esperando a un hilo de T3",
-        "stopped": "Se dejó de esperar a un hilo de T3"
+        "completed": "Esperó a un hilo de yunoo",
+        "declined": "Se rechazó esperar a un hilo de yunoo",
+        "failed": "No se pudo esperar a un hilo de yunoo",
+        "inProgress": "Esperando a un hilo de yunoo",
+        "other": "Esperando a un hilo de yunoo",
+        "stopped": "Se dejó de esperar a un hilo de yunoo"
       }
     ]
   ],
@@ -8929,17 +8879,16 @@
       }
     ]
   ],
-  "0f51af35ebc9e0b0": [
+  "8e7d6bca1c67835b": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Solicitó interrumpir un hilo de T3",
-        "declined": "Se rechazó interrumpir un hilo de T3",
-        "failed": "No se pudo interrumpir un hilo de T3",
-        "inProgress": "Interrumpiendo un hilo de T3",
-        "other": "Interrumpiendo un hilo de T3",
-        "stopped": "Se dejó de interrumpir un hilo de T3"
+        "completed": "Solicitó interrumpir un hilo de yunoo",
+        "declined": "Se rechazó interrumpir un hilo de yunoo",
+        "failed": "No se pudo interrumpir un hilo de yunoo",
+        "inProgress": "Interrumpiendo un hilo de yunoo",
+        "other": "Interrumpiendo un hilo de yunoo",
+        "stopped": "Se dejó de interrumpir un hilo de yunoo"
       }
     ]
   ],
@@ -9587,17 +9536,16 @@
       }
     ]
   ],
-  "8b317df13b514c87": [
+  "a1ac1bb16a1c8bc3": [
     [
-      "status",
-      "select",
+      "statusselect",
       {
-        "completed": "Actualizó los metadatos del hilo de T3",
-        "declined": "Se rechazó actualizar los metadatos del hilo de T3",
-        "failed": "No se pudo actualizar los metadatos del hilo de T3",
-        "inProgress": "Actualizando los metadatos del hilo de T3",
-        "other": "Actualizando los metadatos del hilo de T3",
-        "stopped": "Se dejó de actualizar los metadatos del hilo de T3"
+        "completed": "Actualizó los metadatos del hilo de yunoo",
+        "declined": "Se rechazó actualizar los metadatos del hilo de yunoo",
+        "failed": "No se pudo actualizar los metadatos del hilo de yunoo",
+        "inProgress": "Actualizando los metadatos del hilo de yunoo",
+        "other": "Actualizando los metadatos del hilo de yunoo",
+        "stopped": "Se dejó de actualizar los metadatos del hilo de yunoo"
       }
     ]
   ],
@@ -10070,20 +10018,12 @@
   "b6696b946a92478c": [["name"], " (configuración, al resolver)"],
   "28876a1af0f91aaf": [["name"], " (configuración)"],
   "88cabe9d3d76aa3c": [["name"], " (al resolver)"],
-  "1d532ae8b2574e59": [
-    "Este prompt tiene más de ",
-    ["maxLength"],
-    " caracteres, así que T3 Code no lo abrió."
-  ],
-  "6c259b0d84925fb1": "Este prompt solo tenía caracteres ocultos, así que puede ser malicioso. T3 Code no lo abrió.",
-  "5ce2e1997e265e92": "Este enlace apunta a una pull request que T3 Code no puede leer.",
+  "3ed17d12166c07da": "Este prompt tiene más de maxLength caracteres, así que yunoo no lo abrió.",
+  "6c6b97958e8353bc": "Este prompt solo tenía caracteres ocultos, así que puede ser malicioso. yunoo no lo abrió.",
+  "c63efdab68746afa": "Este enlace apunta a una pull request que yunoo no puede leer.",
   "7e2a2a42f64ae9aa": "Este enlace no tiene prompt.",
-  "a1c2c8fb58478ef7": "Este enlace apunta a un repositorio que T3 Code no puede leer.",
-  "f6dd82054d2c8b75": [
-    "Cuando te detengas, ",
-    ["environment"],
-    " envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. T3 solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad."
-  ],
+  "7869938df74a6a5c": "Este enlace apunta a un repositorio que yunoo no puede leer.",
+  "2cc6cdddbed12242": "Cuando te detengas, environment envía la grabación a OpenRouter. OpenRouter elige quién ejecuta tu modelo. yunoo solicita retención de datos cero; tu cuenta de OpenRouter puede permitir la retención por seguridad.",
   "3dddfb8a85fbfab9": [
     "Cuando te detengas, ",
     ["environment"],
@@ -10127,15 +10067,15 @@
   "40c8e225eed10ca7": "Actualizar una tarea programada",
   "0e50139ae52e8574": "Eliminar una tarea programada",
   "426e688beafeafb5": "Pedir un secreto",
-  "65c6ae1b8c479bd9": "Crear hilos de T3",
-  "0bf893cf81f4d690": "Iniciar un hilo de T3",
-  "991645bf3b64de7e": "Listar hilos de T3",
-  "fd3ad10da61be23e": "Leer un hilo de T3",
-  "a4ec28193a956093": "Enviar a un hilo de T3",
-  "aff5dac41c1f2c66": "Esperar a un hilo de T3",
+  "6bac9af215209583": "Crear hilos de yunoo",
+  "321a71a0492245f7": "Iniciar un hilo de yunoo",
+  "ab00fc399c4ed0af": "Listar hilos de yunoo",
+  "62ac6caf19a4b397": "Leer un hilo de yunoo",
+  "9319f17a23ef6cdb": "Enviar a un hilo de yunoo",
+  "2d9c65f0e83c97dc": "Esperar a un hilo de yunoo",
   "6c0f36e93d8e8707": "Detener un flujo de trabajo",
   "ad9eee7524568002": "Actualizar esperas en segundo plano",
-  "19b48fcc52328f1a": "Interrumpir un hilo de T3",
+  "814e623054643203": "Interrumpir un hilo de yunoo",
   "c2df5bdda884d8bc": "Traspasar el hilo a un worktree de git",
   "d27ed5407327d529": "Obtener el estado del worktree del hilo",
   "fc504215ae399b8d": "Obtener el estado del navegador de vista previa",
@@ -10182,7 +10122,7 @@
   "b8f026420851a65e": "Buscar en el contenido de los hilos",
   "5f92fd5ae0997594": "Leer las transferencias de hilos",
   "51dba0dc3fafe4af": "Organizar un hilo",
-  "aabc7679b1936396": "Actualizar los metadatos del hilo de T3",
+  "26dc6a9ca2d2f687": "Actualizar los metadatos del hilo de yunoo",
   "bfe15d7f26aa7012": "Listar ramas del espacio de trabajo",
   "509b376752a0aaac": "Listar pestañas de vista previa",
   "289a225a6b746ff3": "Cerrar una pestaña de vista previa",
@@ -10338,7 +10278,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Vista previa",
   "72204cfcf2944f48": "Superficie de control móvil para tus entornos de código en vivo",
-  "4dff75c6cde64b6e": "T3 Code, Hilos",
+  "b33486c4f59dc9c6": "yunoo, Hilos",
   "fef8fba3d31d6e90": ["Reintentar la subida de ", ["name"]],
   "c487d01b5d9e8bf4": ["Subiendo ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Abrir ", ["name"]],
@@ -11031,7 +10971,7 @@
       "t": "s"
     }
   },
-  "bb42e5259b4a0da4": "Ayuda al equipo de T3 Code a solucionar problemas de conexión. Las trazas incluyen tiempos, tipos de error, un ID de esta sesión de la app y la versión de la app, nunca tus hilos, prompts ni código. Puedes cambiarlo en Ajustes > Acerca de T3 Code > Diagnóstico.",
+  "4d4e23a67c90aeeb": "Ayuda al equipo de T3 Code a solucionar problemas de conexión. Las trazas incluyen tiempos, tipos de error, un ID de esta sesión de la app y la versión de la app, nunca tus hilos, prompts ni código. Puedes cambiarlo en Ajustes > Acerca de yunoo > Diagnóstico.",
   "303f9e0e53a6ce33": ["Acciones de ", ["environment"]],
   "380ac33a4ff9f22e": "Cargando entornos",
   "5db99c0d6e154509": "Las conexiones de este dispositivo se gestionan en Ajustes.",
@@ -13093,7 +13033,7 @@
   ],
   "1f8486f9b5a75976": "No se pudo guardar el acceso al uso",
   "411d9136c9e0dae3": "¿Mostrar el uso de los agentes?",
-  "b8621dc367f22530": "T3 Code lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
+  "9b13644cf1e2c512": "yunoo lee esto de cada agente en todo el sistema. Elige qué agentes permitir.",
   "16d1331d666983ae": "Puedes cambiarlo para cada agente en Configuración → Proveedores en la web o el escritorio.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Permitir",
@@ -13299,7 +13239,7 @@
   "c43ff42b3f7fabea": "Oculta los controles de dictado",
   "6cd19936ba9f9f89": "Reintentar dictado",
   "136e886dfbe5951a": "La grabadora de voz no está lista. Inténtalo de nuevo.",
-  "8aa3e3ac3bbc5255": "Actualiza T3 Code para transcribir en un entorno.",
+  "a0de570963a86c27": "Actualiza yunoo para transcribir en un entorno.",
   "60fbd9ca94b40a70": ["Motivo de ", ["title"]],
   "5609160185fd6322": [
     "preguntó",
@@ -13607,17 +13547,9 @@
   "d026e4c5624bd14c": ["Fijar ", ["title"]],
   "4b3c32488aeb6888": ["La sesión de este dispositivo en ", ["host"], " caducó"],
   "4f999b756625e3c9": ["El acceso de este dispositivo a ", ["host"], " fue revocado"],
-  "2c0262f6931c8c4d": [
-    "T3 Code en ",
-    ["host"],
-    " no recibió el inicio de sesión de este dispositivo"
-  ],
+  "384a1eccb980bc85": "yunoo en host no recibió el inicio de sesión de este dispositivo",
   "96b19540d3b0d48b": "T3 Connect rechazó la prueba de inicio de sesión de este dispositivo",
-  "133b5b6c6db541b9": [
-    "T3 Code en ",
-    ["host"],
-    " rechazó la prueba de inicio de sesión de este dispositivo"
-  ],
+  "d410d059578a15c6": "yunoo en host rechazó la prueba de inicio de sesión de este dispositivo",
   "99764ff16fb386f2": ["Este dispositivo no tiene permiso para acceder a ", ["host"]],
   "f121312ffb55e385": [
     "La sesión de este dispositivo en ",
@@ -13670,11 +13602,7 @@
     ["host"],
     " que incluya los permisos necesarios."
   ],
-  "a424fe10a4cfed9d": [
-    "T3 Code en ",
-    ["host"],
-    " no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión."
-  ],
+  "28e8b3c882890cb3": "yunoo en host no aceptó el inicio de sesión de este dispositivo. Reintenta o cierra sesión en T3 Connect y vuelve a iniciar sesión.",
   "57b997ea239b01eb": "El entorno no recibió credenciales para esta solicitud.",
   "4e35f20768655e8d": "La sesión del entorno ha caducado.",
   "3db2fe8775c0c11c": "La sesión del entorno fue revocada.",
@@ -13748,7 +13676,7 @@
   "06159fe223ae0433": "Omitir bloques de código",
   "95be9183d2878d55": "Detener la vista previa",
   "92d17671e6a4dff8": "Reproducir vista previa",
-  "184c28e16922152d": "Esto es T3 Code. La respuesta de tu agente está lista para leerse en voz alta.",
+  "5e4ed66222f2043b": "Esto es yunoo. La respuesta de tu agente está lista para leerse en voz alta.",
   "8ed56457c94b3078": "Se ejecuta en el entorno seleccionado, así que las respuestas se leen sin salir de él.",
   "635dac88b4f0e978": ["Cancelar la descarga de ", ["name"]],
   "f3df412f1662e110": [["percent"], "% descargado"],
@@ -13983,12 +13911,12 @@
   "56ef974c72b05473": "Hacer foto",
   "b3e9819921187846": "No se pudo abrir la cámara.",
   "ee904ce2d9eb12e8": "No se pudo cargar esta imagen.",
-  "3b4425712658dc07": "Permite que T3 Code añada fotos en Ajustes.",
+  "d43e9eff16472a38": "Permite que yunoo añada fotos en Ajustes.",
   "9cbfb8fc9be6b579": ["Siguiendo las solicitudes de incorporación ", ["references"]],
   "8aa9ad39cfb09049": "El relay está limitando las actualizaciones de actividad del agente de este entorno.",
   "a00650204a67f954": "Solo se puede emparejar directamente una dirección que haya encontrado T3 Connect.",
   "3706b4712aa54731": "Conéctate a este entorno antes de emparejar directamente.",
-  "19ec7f443ee94399": "Actualiza T3 Code en este entorno para emparejar directamente.",
+  "32f2a07b9f5122e4": "Actualiza yunoo en este entorno para emparejar directamente.",
   "2f27f3ecb9bf8c15": ["El entorno no pudo emitir un código de emparejamiento: ", ["cause"]],
   "fdf05ae83a79abfe": "Este entorno ya no está guardado.",
   "515cd49a93147b17": "Este dispositivo no pudo firmar la solicitud de emparejamiento.",

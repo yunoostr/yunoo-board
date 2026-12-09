@@ -604,29 +604,29 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Creating T3 threads",
-            completed: "Created T3 threads",
-            failed: "Failed to create T3 threads",
-            declined: "Declined to create T3 threads",
-            stopped: "Stopped creating T3 threads",
-            other: "Creating T3 threads",
+            inProgress: "Creating yunoo threads",
+            completed: "Created yunoo threads",
+            failed: "Failed to create yunoo threads",
+            declined: "Declined to create yunoo threads",
+            stopped: "Stopped creating yunoo threads",
+            other: "Creating yunoo threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a T3 thread",
-            completed: "Started a T3 thread",
-            failed: "Failed to start a T3 thread",
-            declined: "Declined to start a T3 thread",
-            stopped: "Stopped starting a T3 thread",
-            other: "Starting a T3 thread",
+            inProgress: "Starting a yunoo thread",
+            completed: "Started a yunoo thread",
+            failed: "Failed to start a yunoo thread",
+            declined: "Declined to start a yunoo thread",
+            stopped: "Stopped starting a yunoo thread",
+            other: "Starting a yunoo thread",
           },
         )}`,
     },
@@ -638,63 +638,63 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Listing T3 threads",
-            completed: "Listed T3 threads",
-            failed: "Failed to list T3 threads",
-            declined: "Declined to list T3 threads",
-            stopped: "Stopped listing T3 threads",
-            other: "Listing T3 threads",
+            inProgress: "Listing yunoo threads",
+            completed: "Listed yunoo threads",
+            failed: "Failed to list yunoo threads",
+            declined: "Declined to list yunoo threads",
+            stopped: "Stopped listing yunoo threads",
+            other: "Listing yunoo threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a T3 thread",
-            completed: "Read a T3 thread",
-            failed: "Failed to read a T3 thread",
-            declined: "Declined to read a T3 thread",
-            stopped: "Stopped reading a T3 thread",
-            other: "Reading a T3 thread",
+            inProgress: "Reading a yunoo thread",
+            completed: "Read a yunoo thread",
+            failed: "Failed to read a yunoo thread",
+            declined: "Declined to read a yunoo thread",
+            stopped: "Stopped reading a yunoo thread",
+            other: "Reading a yunoo thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a T3 thread",
-            completed: "Sent to a T3 thread",
-            failed: "Failed to send to a T3 thread",
-            declined: "Declined to send to a T3 thread",
-            stopped: "Stopped sending to a T3 thread",
-            other: "Sending to a T3 thread",
+            inProgress: "Sending to a yunoo thread",
+            completed: "Sent to a yunoo thread",
+            failed: "Failed to send to a yunoo thread",
+            declined: "Declined to send to a yunoo thread",
+            stopped: "Stopped sending to a yunoo thread",
+            other: "Sending to a yunoo thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a T3 thread",
-            completed: "Waited for a T3 thread",
-            failed: "Failed to wait for a T3 thread",
-            declined: "Declined to wait for a T3 thread",
-            stopped: "Stopped waiting for a T3 thread",
-            other: "Waiting for a T3 thread",
+            inProgress: "Waiting for a yunoo thread",
+            completed: "Waited for a yunoo thread",
+            failed: "Failed to wait for a yunoo thread",
+            declined: "Declined to wait for a yunoo thread",
+            stopped: "Stopped waiting for a yunoo thread",
+            other: "Waiting for a yunoo thread",
           },
         )}`,
     },
@@ -734,18 +734,18 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a T3 thread",
-            completed: "Requested an interrupt of a T3 thread",
-            failed: "Failed to interrupt a T3 thread",
-            declined: "Declined to interrupt a T3 thread",
-            stopped: "Stopped interrupting a T3 thread",
-            other: "Interrupting a T3 thread",
+            inProgress: "Interrupting a yunoo thread",
+            completed: "Requested an interrupt of a yunoo thread",
+            failed: "Failed to interrupt a yunoo thread",
+            declined: "Declined to interrupt a yunoo thread",
+            stopped: "Stopped interrupting a yunoo thread",
+            other: "Interrupting a yunoo thread",
           },
         )}`,
     },
@@ -1539,12 +1539,12 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         msg`${select(
           { status },
           {
-            inProgress: "Updating T3 thread metadata",
-            completed: "Updated T3 thread metadata",
-            failed: "Failed to update T3 thread metadata",
-            declined: "Declined to update T3 thread metadata",
-            stopped: "Stopped updating T3 thread metadata",
-            other: "Updating T3 thread metadata",
+            inProgress: "Updating yunoo thread metadata",
+            completed: "Updated yunoo thread metadata",
+            failed: "Failed to update yunoo thread metadata",
+            declined: "Declined to update yunoo thread metadata",
+            stopped: "Stopped updating yunoo thread metadata",
+            other: "Updating yunoo thread metadata",
           },
         )}`,
     },
