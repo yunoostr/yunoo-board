@@ -58,7 +58,7 @@ export function truncate(text: string, maxLength = 50): string {
     return trimmed;
   }
   end = graphemeCutIndex(characters, end);
-  return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
+  return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}…`;
 }
 
 /** Moves a cut before `characters[end]` back so it does not split a grapheme cluster (UAX #29). */
