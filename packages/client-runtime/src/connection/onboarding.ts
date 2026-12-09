@@ -303,9 +303,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
         );
       }
       if (!supportsDirectPairing(prepared.descriptor)) {
-        return yield* directPairingError(
-          msg("Update T3 Code on this environment to pair directly."),
-        );
+        return yield* directPairingError(msg("Update yunoo on this environment to pair directly."));
       }
       return yield* executeConnectedEnvironmentHttpRequest({
         group: "auth",
