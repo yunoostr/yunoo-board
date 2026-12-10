@@ -9715,6 +9715,17 @@
   "984c25ffcae69300": "Dodaj backend",
   "08570ee0982df89d": "Parowanie...",
   "3bbae7c96b6cbfc3": "Otwórz aplikację",
+  "fdb07d6509f37d90": "Bot",
+  "b89c81e6756456f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wspomnienie"],
+        "other": [["count"], " wspomnień"]
+      }
+    ]
+  ],
   "fcec2af28d2309e2": [["count"], " działa"],
   "53494037d9016434": [
     [
@@ -9989,7 +10000,6 @@
   "270f946b0b1a240b": "Pokaż szczegóły informacji",
   "6088a58ddd9117da": "Zamknij ostrzeżenie",
   "f60b3ccfb68bb815": "Bez bota",
-  "fdb07d6509f37d90": "Bot",
   "8af18b4dc099e213": ["Język kodu: ", ["language"]],
   "62e73a0258ffec13": "Szukaj języków",
   "71d8b593668d2106": "Brak pasujących języków.",

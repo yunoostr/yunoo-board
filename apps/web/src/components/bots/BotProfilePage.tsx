@@ -20,7 +20,13 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
-import { botActivity, parseMemoryIndex, splitBotTasks, type MemoryEntry } from "./botProfile.logic";
+import {
+  botActivity,
+  parseMemoryIndex,
+  splitBotTasks,
+  type BotProfileTab,
+  type MemoryEntry,
+} from "./botProfile.logic";
 
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
@@ -320,7 +326,7 @@ function ActivityTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }
   );
 }
 
-function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null }) {
+function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab: BotProfileTab }) {
   const { bot, environmentId } = props;
   const gt = useGT();
   const navigate = useNavigate();
@@ -357,7 +363,7 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null }) {
           <T>Edit</T>
         </Button>
       </div>
-      <Tabs.Root defaultValue="profile" className="flex flex-col gap-4">
+      <Tabs.Root defaultValue={props.tab} className="flex flex-col gap-4">
         <Tabs.List className="flex gap-5 border-b" aria-label={gt`Bot sections`}>
           <Tabs.Tab value="profile" className={TAB_CLASS}>
             <T>Profile</T>
@@ -389,7 +395,13 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null }) {
   );
 }
 
-export function BotProfilePage({ botId }: { readonly botId: string }) {
+export function BotProfilePage({
+  botId,
+  tab = "profile",
+}: {
+  readonly botId: string;
+  readonly tab?: BotProfileTab | undefined;
+}) {
   const gt = useGT();
   const { environmentId, bots, loaded } = usePrimaryBots();
   const bot = bots.find((candidate) => candidate.id === botId);
@@ -416,7 +428,12 @@ export function BotProfilePage({ botId }: { readonly botId: string }) {
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
           {bot !== undefined ? (
-            <BotProfile key={bot.id} bot={bot} environmentId={environmentId} />
+            <BotProfile
+              key={`${bot.id}:${tab}`}
+              bot={bot}
+              environmentId={environmentId}
+              tab={tab}
+            />
           ) : loaded ? (
             <BotNotFound />
           ) : null}

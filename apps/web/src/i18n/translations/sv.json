@@ -8731,6 +8731,17 @@
   "984c25ffcae69300": "Lägg till backend",
   "08570ee0982df89d": "Parkopplar...",
   "3bbae7c96b6cbfc3": "Öppna app",
+  "fdb07d6509f37d90": "Bot",
+  "b89c81e6756456f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " minne"],
+        "other": [["count"], " minnen"]
+      }
+    ]
+  ],
   "fcec2af28d2309e2": [["count"], " körs"],
   "53494037d9016434": [
     [
@@ -8999,7 +9010,6 @@
   "270f946b0b1a240b": "Visa detaljer om meddelandet",
   "6088a58ddd9117da": "Stäng varning",
   "f60b3ccfb68bb815": "Ingen bot",
-  "fdb07d6509f37d90": "Bot",
   "8af18b4dc099e213": ["Kodspråk: ", ["language"]],
   "62e73a0258ffec13": "Sök språk",
   "71d8b593668d2106": "Inga matchande språk.",

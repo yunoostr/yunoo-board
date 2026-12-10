@@ -8817,6 +8817,17 @@
   "984c25ffcae69300": "Adicionar backend",
   "08570ee0982df89d": "Pareando...",
   "3bbae7c96b6cbfc3": "Abrir app",
+  "fdb07d6509f37d90": "Bot",
+  "b89c81e6756456f6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " memória"],
+        "other": [["count"], " memórias"]
+      }
+    ]
+  ],
   "fcec2af28d2309e2": [["count"], " em execução"],
   "53494037d9016434": [
     [
@@ -9085,7 +9096,6 @@
   "270f946b0b1a240b": "Mostrar detalhes do aviso",
   "6088a58ddd9117da": "Dispensar aviso",
   "f60b3ccfb68bb815": "Sem bot",
-  "fdb07d6509f37d90": "Bot",
   "8af18b4dc099e213": ["Linguagem do código: ", ["language"]],
   "62e73a0258ffec13": "Pesquisar linguagens",
   "71d8b593668d2106": "Nenhuma linguagem correspondente.",

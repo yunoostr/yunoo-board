@@ -3,6 +3,9 @@ import * as Schema from "effect/Schema";
 
 import { summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
 
+export const BOT_PROFILE_TABS = ["profile", "tasks", "memory", "activity"] as const;
+export type BotProfileTab = (typeof BOT_PROFILE_TABS)[number];
+
 export interface MemoryEntry {
   readonly title: string;
   readonly path: BotMemoryPath;
