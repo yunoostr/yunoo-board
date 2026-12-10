@@ -384,7 +384,7 @@ it.live("a file loads again with the current version of the helpers it imports",
     yield* fileSystem.writeFileString(at("_helpers.ts"), 'export const x = "old";\n');
     yield* fileSystem.writeFileString(
       at("demo.ts"),
-      'import { x } from "./_helpers.ts";\nYunoo.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(x));\n',
+      'import { x } from "./_helpers.ts";\nyunoo.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(x));\n',
     );
     const twice = `
       import * as NodeFS from "node:fs";
@@ -467,7 +467,7 @@ it.live("a load that cannot find a helper counts it among the files it imports",
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     yield* fileSystem.writeFileString(
       at("demo.ts"),
-      'import { value } from "./helpers/value.ts";\nYunoo.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
+      'import { value } from "./helpers/value.ts";\nyunoo.workflow("demo", { version: 1, payload: Schema.Struct({}), returns: Schema.String }, () => Effect.succeed(value));\n',
     );
     const twice = `
       import * as NodeFS from "node:fs";

@@ -135,12 +135,18 @@ export function renameBrand(text: string, file = ""): string {
         ? out.replace(pattern, replacement)
         : out.replace(pattern, replacement as Replacer);
   }
+  const escapes = /\.(c|m)?(ts|tsx|js|jsx|json|ndjson)$/.test(file);
   out = out.replace(/[tT]3/g, (match, index: number, whole: string) => {
     const left = index === 0 ? "" : whole[index - 1]!;
     if (/[0-9]/.test(left) || /[0-9]/.test(whole[index + 2] ?? "")) return match;
+    // In code and JSON a lone backslash escapes the `t`, as in "\t3".
+    if (escapes && left === "\\" && whole[index - 2] !== "\\" && match === OLD) return match;
     // Versions of patched packages, such as a `-<name>.21` suffix, name tarballs that cannot change.
     if (/^\.[0-9]/.test(whole.slice(index + 2, index + 4))) return match;
-    const camel = match === OLD_UPPER && /[a-z]/.test(left);
+    // "\nT3" is a newline escape, not camelCase.
+    const escaped = escapes && /[a-z]/.test(left) && whole[index - 2] === "\\";
+    const camel = match === OLD_UPPER && /[a-z]/.test(left) && !escaped;
+    if (escaped && match === OLD_UPPER) return match;
     if (/[A-Za-z]/.test(left) && !camel) return match;
     MANUAL.lastIndex = index;
     if (MANUAL.test(whole)) return match;

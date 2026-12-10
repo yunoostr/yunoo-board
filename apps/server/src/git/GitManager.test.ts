@@ -4424,20 +4424,20 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["push", "origin", "main"]);
         yield* configureVisibleRemoteUrlWithLocalRewrite(
           repoDir,
-          "pingdotgg",
+          "yunoostr",
           companionUrl,
           companionDir,
         );
         yield* runGit(repoDir, [
           "config",
-          "remote.pingdotgg.fetch",
-          "+refs/heads/*:refs/remotes/pingdotgg/*",
+          "remote.yunoostr.fetch",
+          "+refs/heads/*:refs/remotes/yunoostr/*",
         ]);
         yield* runGit(repoDir, ["checkout", "-b", "yunoo/private-fix"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "private.txt"), "private\n");
         yield* runGit(repoDir, ["add", "private.txt"]);
         yield* runGit(repoDir, ["commit", "-m", "Private fix"]);
-        yield* runGit(repoDir, ["push", "-u", "pingdotgg", "yunoo/private-fix"]);
+        yield* runGit(repoDir, ["push", "-u", "yunoostr", "yunoo/private-fix"]);
         const url = "https://source.tanstack.com/@yunoostr/yunoo-board/pull/42";
         const source = createFakeSourceControlProvider({
           kind: "tanstack-source",
@@ -4451,7 +4451,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               state: "open",
               isCrossRepository: true,
               headRepositoryNameWithOwner: "yunoostr/yunoo-board.private",
-              headRepositoryOwnerLogin: "pingdotgg",
+              headRepositoryOwnerLogin: "yunoostr",
             },
           ],
         });

@@ -2,6 +2,7 @@
 // change while the server runs. A file that loads replaces what it defined before; one that does
 // not keeps its last good version running. With no definitions there is no engine, unless runs
 // from before are kept: then one with nothing registered serves their history.
+import { LEGACY_WORKFLOW_GLOBAL } from "@yunoo/shared/legacyBrand";
 import * as NodeAsyncHooks from "node:async_hooks";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- the CommonJS cache is cleared in the same tick as the import.
 import * as NodeFS from "node:fs";
@@ -178,8 +179,11 @@ const evaluate = async (url: string, evaluation: Evaluation): Promise<ReadonlyAr
     current.registered.push(definition);
     return definition;
   }) as typeof api.workflow;
+  const workflows = { ...yunoo, workflow };
   Object.assign(globalThis, {
-    yunoo: { ...yunoo, workflow },
+    yunoo: workflows,
+    // Workflow files written before the rename call the old global.
+    [LEGACY_WORKFLOW_GLOBAL]: workflows,
     Effect: effect,
     Schema: schema,
     Option: option,

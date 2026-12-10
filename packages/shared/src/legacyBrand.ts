@@ -4,6 +4,9 @@
 /** The old product name as identifiers spelled it, such as the `t3code:` storage key prefix. */
 export const LEGACY_IDENTIFIER = "t3code";
 
+/** The global workflow files called before the rename, as in `T3.workflow(…)`. */
+export const LEGACY_WORKFLOW_GLOBAL = "T3";
+
 /** The CLI launcher's name in installs and service units written before the rename. */
 export const LEGACY_LAUNCHER_NAME = "t3";
 
