@@ -101,7 +101,7 @@ export async function loadMcpBridge(
       "async function",
     ),
   );
-  await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+  await NodeVM.runInNewContext(`${source}\nyunooMcpExtension(pi)`, {
     process: {
       env: {
         YUNOO_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
