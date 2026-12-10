@@ -7,6 +7,7 @@ import {
   AssetAccessError,
   AssetCreateUrlInput,
   AssetPreviewTypeValidationError,
+  BotId,
   SOURCE_CONTROL_MEDIA_ASSET,
   ThreadId,
   TurnItemId,
@@ -229,6 +230,36 @@ describe("AssetAccess", () => {
 
       yield* fs.remove(imagePath);
       expect(yield* resolveAsset(token, suffix.slice(separator + 1))).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  it.effect("serves a bot's avatar typed by its file name, whatever its bytes are", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(`${botsDir}/arthur`, { recursive: true });
+      yield* fs.writeFileString(`${botsDir}/arthur/avatar.png`, "<script>alert(1)</script>");
+      const resource = { _tag: "bot-avatar", botId: BotId.make("arthur") } as const;
+      const result = yield* issueAssetUrl({ resource });
+      const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+      const separator = suffix.indexOf("/");
+      const asset = yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1));
+      if (asset?.kind !== "file") return expect(asset?.kind).toBe("file");
+      const response = yield* assetFileResponse(asset);
+      expect(response.headers["content-type"]).toBe("image/png");
+      expect(response.headers["x-content-type-options"]).toBe("nosniff");
+
+      const missing = yield* issueAssetUrl({
+        resource: { _tag: "bot-avatar", botId: BotId.make("nobody") },
+      });
+      const missingSuffix = missing.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+      const missingSeparator = missingSuffix.indexOf("/");
+      expect(
+        yield* resolveAsset(
+          missingSuffix.slice(0, missingSeparator),
+          missingSuffix.slice(missingSeparator + 1),
+        ),
+      ).toBeNull();
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 

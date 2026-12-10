@@ -1,5 +1,6 @@
 import {
   Bot,
+  BOT_AVATAR_FILES,
   BOT_PICTURE_MAX_BYTES,
   BotId,
   BotFileInvalidError,
@@ -36,7 +37,6 @@ import { parseBase64DataUrl } from "../imageMime.ts";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
-const AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as const;
 const TRASH_DIR = ".trash";
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
@@ -53,7 +53,7 @@ const botIdFromName = (name: string) =>
     .replace(/^-+|-+$/g, "") || "bot";
 
 /** Reads the format from the bytes themselves; the data URL's declared type is the client's claim. */
-const pictureFile = (bytes: Uint8Array): (typeof AVATAR_FILES)[number] | undefined => {
+const pictureFile = (bytes: Uint8Array): (typeof BOT_AVATAR_FILES)[number] | undefined => {
   const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
   if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "avatar.png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "avatar.jpg";
@@ -272,7 +272,7 @@ const make = Effect.gen(function* () {
         }
         const bot: Bot = { ...current, picture, updatedAt: yield* nowIso };
         yield* writeAtomically(input.id, BOT_FILE, botJson(bot));
-        for (const file of AVATAR_FILES) {
+        for (const file of BOT_AVATAR_FILES) {
           if (picture.kind === "image" && picture.file === file) continue;
           yield* fs.remove(path.join(dir, file), { force: true });
         }
