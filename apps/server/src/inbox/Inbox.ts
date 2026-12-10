@@ -230,7 +230,9 @@ const make = Effect.gen(function* () {
     ),
   );
   for (const { item } of decidedRows) if (item !== null) decided.set(item.id, item);
-  const unreadable = decidedRows.flatMap((row) => (row.unreadable === null ? [] : [row.unreadable]));
+  const unreadable = decidedRows.flatMap((row) =>
+    row.unreadable === null ? [] : [row.unreadable],
+  );
   if (unreadable.length > 0) {
     yield* sql`DELETE FROM inbox_decided_items WHERE item_id IN ${sql.in(unreadable)}`.pipe(
       Effect.catchCause((cause) =>
