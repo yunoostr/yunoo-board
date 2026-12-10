@@ -594,7 +594,7 @@ it.effect("creates pull requests using the official REST payload shape", () => {
       description: "PR body",
       source: {
         branch: { name: "feature/provider" },
-        repository: { full_name: "owner/yunoo" },
+        repository: { full_name: "owner/yunoo-board" },
       },
       destination: {
         branch: { name: "main" },
