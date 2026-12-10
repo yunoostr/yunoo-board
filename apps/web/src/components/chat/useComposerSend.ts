@@ -171,7 +171,8 @@ import type { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
-import { usePrimaryBots } from "~/state/bots";
+import { botEnvironment, usePrimaryBots } from "~/state/bots";
+import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -410,6 +411,7 @@ export function useComposerSend(input: ComposerSendInput) {
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
+  const updateBot = useAtomCommand(botEnvironment.update, { reportFailure: false });
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
@@ -844,11 +846,18 @@ export function useComposerSend(input: ComposerSendInput) {
       });
     // A direct "send annotation" writes the draft and sends in the same tick; the reference
     // must be in the text now, not after the next render.
+    const botMention =
+      isLocalDraftThread && primaryBots.environmentId === environmentId
+        ? takeComposerBotMention(promptAtSend, (id) =>
+            primaryBots.bots.some((bot) => bot.id === id),
+          )
+        : { prompt: promptAtSend, botId: null };
+    const launchBot = primaryBots.bots.find((bot) => bot.id === (botMention.botId ?? sendBotId));
     const draftPrompt = directAnnotation
-      ? ensureInlineContextReferences(promptAtSend, [
+      ? ensureInlineContextReferences(botMention.prompt, [
           previewAnnotationContextReference(directAnnotation.annotation),
         ])
-      : promptAtSend;
+      : botMention.prompt;
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
@@ -1604,6 +1613,19 @@ export function useComposerSend(input: ComposerSendInput) {
       }
     }
 
+    if (
+      failure === null &&
+      launchBot !== undefined &&
+      isLocalDraftThread &&
+      !launchBot.projects.includes(activeProject.id)
+    ) {
+      const added = await updateBot({
+        environmentId,
+        input: { id: launchBot.id, projects: [...launchBot.projects, activeProject.id] },
+      });
+      if (added._tag === "Failure") failure = added;
+    }
+
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
     if (failure === null && turnAttachmentsResult._tag === "Success") {
@@ -1623,7 +1645,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
-                      ...(sendBotId === undefined ? {} : { botId: sendBotId }),
+                      ...(launchBot === undefined ? {} : { botId: launchBot.id }),
                     },
                   }
                 : {
