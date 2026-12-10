@@ -63,7 +63,8 @@ export function InboxFilterBar(props: {
   onProjects: (next: ReadonlyArray<string>) => void;
   types: { selected: ReadonlyArray<InboxKind>; options: ReadonlyArray<Option<InboxKind>> };
   onTypes: (next: ReadonlyArray<InboxKind>) => void;
-  groupBy: InboxGroupBy;
+  /** Null on the tabs where grouping does nothing. */
+  groupBy: InboxGroupBy | null;
   onGroupBy: (groupBy: InboxGroupBy) => void;
   filtered: boolean;
   onClear: () => void;
@@ -96,28 +97,30 @@ export function InboxFilterBar(props: {
           <T>Clear filters</T>
         </Button>
       ) : null}
-      <Menu>
-        <MenuTrigger render={<Button variant="outline" size="sm" className="ms-auto" />}>
-          <T>Group by</T>
-          <span className="text-muted-foreground">{groupLabels[props.groupBy]}</span>
-          <ChevronDownIcon aria-hidden />
-        </MenuTrigger>
-        <MenuPopup align="end">
-          <MenuRadioGroup
-            value={props.groupBy}
-            onValueChange={(value) => {
-              const next = INBOX_GROUP_BY.find((groupBy) => groupBy === value);
-              if (next !== undefined) props.onGroupBy(next);
-            }}
-          >
-            {INBOX_GROUP_BY.map((groupBy) => (
-              <MenuRadioItem key={groupBy} value={groupBy} closeOnClick>
-                {groupLabels[groupBy]}
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
-        </MenuPopup>
-      </Menu>
+      {props.groupBy === null ? null : (
+        <Menu>
+          <MenuTrigger render={<Button variant="outline" size="sm" className="ms-auto" />}>
+            <T>Group by</T>
+            <span className="text-muted-foreground">{groupLabels[props.groupBy]}</span>
+            <ChevronDownIcon aria-hidden />
+          </MenuTrigger>
+          <MenuPopup align="end">
+            <MenuRadioGroup
+              value={props.groupBy}
+              onValueChange={(value) => {
+                const next = INBOX_GROUP_BY.find((groupBy) => groupBy === value);
+                if (next !== undefined) props.onGroupBy(next);
+              }}
+            >
+              {INBOX_GROUP_BY.map((groupBy) => (
+                <MenuRadioItem key={groupBy} value={groupBy} closeOnClick>
+                  {groupLabels[groupBy]}
+                </MenuRadioItem>
+              ))}
+            </MenuRadioGroup>
+          </MenuPopup>
+        </Menu>
+      )}
     </div>
   );
 }

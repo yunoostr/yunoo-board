@@ -5248,6 +5248,7 @@ export function claudeApprovalPresentation(input: {
     Parameters<CanUseTool>[2],
     "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
   >;
+  readonly managedCeiling?: boolean;
   /** From `claudeProjectPermissionUpdates`, with the local settings file Claude Code keeps them in. */
   readonly project?: {
     readonly updates: ReadonlyArray<PermissionUpdate>;
@@ -5282,7 +5283,7 @@ export function claudeApprovalPresentation(input: {
   return {
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
-    ...(input.callbackOptions.suppressAlwaysAllowRule === true
+    ...(input.callbackOptions.suppressAlwaysAllowRule === true || input.managedCeiling === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
     ...(input.project === undefined || projectRules.length === 0
@@ -5298,14 +5299,20 @@ export function permissionResultFromDecision(input: {
   readonly toolUseID: string;
   readonly suggestions?: Parameters<CanUseTool>[2]["suggestions"];
   readonly feedback?: string;
-  /** Under an administrator's ceiling, yunoo's mode is the only one; Claude cannot switch it. */
+  /** Under an administrator's ceiling no standing grant is saved, for the session or the project. */
   readonly managedCeiling?: boolean;
+  /** Claude refuses a standing grant for this request. */
+  readonly suppressAlwaysAllowRule?: boolean | undefined;
   /** From `claudeProjectPermissionUpdates`; without any, `acceptAlways` only accepts. */
   readonly projectUpdates?: ReadonlyArray<PermissionUpdate>;
 }): PermissionResult {
   const projectUpdates = input.projectUpdates ?? [];
+  const grantForbidden = input.suppressAlwaysAllowRule === true || input.managedCeiling === true;
   const decision =
-    input.decision === "acceptAlways" && projectUpdates.length === 0 ? "accept" : input.decision;
+    (input.decision === "acceptAlways" && projectUpdates.length === 0) ||
+    (input.decision === "acceptForSession" && grantForbidden)
+      ? "accept"
+      : input.decision;
   if (decision === "accept" || decision === "acceptForSession") {
     return {
       behavior: "allow",
@@ -5314,12 +5321,7 @@ export function permissionResultFromDecision(input: {
       decisionClassification: decision === "acceptForSession" ? "user_permanent" : "user_temporary",
       ...(decision === "acceptForSession"
         ? {
-            updatedPermissions: toSessionPermissionUpdates(
-              input.toolName,
-              input.managedCeiling === true
-                ? input.suggestions?.filter((suggestion) => suggestion.type !== "setMode")
-                : input.suggestions,
-            ),
+            updatedPermissions: toSessionPermissionUpdates(input.toolName, input.suggestions),
           }
         : {}),
     };
@@ -14459,6 +14461,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
               callbackOptions,
+              managedCeiling,
               ...(project === undefined ? {} : { project }),
             }),
           });
@@ -14513,6 +14516,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             toolInput,
             toolUseID: callbackOptions.toolUseID,
             managedCeiling,
+            suppressAlwaysAllowRule: callbackOptions.suppressAlwaysAllowRule,
             projectUpdates,
             ...(callbackOptions.suggestions === undefined
               ? {}

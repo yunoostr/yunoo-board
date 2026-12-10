@@ -59,8 +59,9 @@ const SUMMARY_LIMIT = 200;
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
+const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
+
 interface FinishedRun {
-  readonly runId: string;
   readonly completedAt: string;
   readonly text: string;
 }
@@ -132,7 +133,7 @@ function threadInboxItems(
     items.push({
       ...base,
       ...marks,
-      id: itemId("task-done", thread.id, finished.runId),
+      id: itemId("task-done", thread.id),
       kind: "task-done",
       summary: clip(finished.text.split("\n", 1)[0] ?? "", SUMMARY_LIMIT),
       createdAt: finished.completedAt,
@@ -277,6 +278,7 @@ const make = Effect.gen(function* () {
           ),
         );
 
+  /** `running` while the thread's latest turn has not ended: its update stays as it was. */
   const readFinishedRun = Effect.fn("Inbox.readFinishedRun")(function* (
     thread: OrchestrationV2AppThread,
   ) {
@@ -287,6 +289,7 @@ const make = Effect.gen(function* () {
       latestRunLimit: 1,
     });
     const run = runs.at(-1);
+    if (run !== undefined && RUNNING.has(run.status)) return "running" as const;
     if (run?.status !== "completed" || run.completedAt === null) return null;
     const now = yield* DateTime.now;
     if (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(run.completedAt) > UPDATE_WINDOW_MS) {
@@ -297,7 +300,6 @@ const make = Effect.gen(function* () {
       recentMessageLimit: 1,
     });
     return {
-      runId: run.id,
       completedAt: DateTime.formatIso(run.completedAt),
       text: messages.at(-1)?.text.trim() ?? "",
     };
@@ -355,24 +357,32 @@ const make = Effect.gen(function* () {
           : yield* projections.getThreadRecords(threadId, ["turnItems"], {
               turnItemRequestIds: requestIds,
             });
-      const items = threadInboxItems(
+      const finished = yield* readFinishedRun(records.thread);
+      const found = threadInboxItems(
         records.thread,
         records.runtimeRequests,
         turnItems,
-        yield* readFinishedRun(records.thread),
+        finished === "running" ? null : finished,
       );
+      const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
+      const kept =
+        finished === "running" && live
+          ? [...before.values()].filter((item) => item.kind === "task-done")
+          : [];
+      const items = [...found, ...kept];
       const listed = new Set(items.map((item) => item.id));
       const decisions = yield* readDecisions(
         records.thread,
         [...before.values()].filter((item) => !listed.has(item.id)),
       );
-      return { items, decisions };
+      return { items, decisions, live };
     },
     Effect.catchTags({
       ProjectionStoreThreadNotFoundError: () =>
         Effect.succeed({
           items: [] as ReadonlyArray<InboxItem>,
           decisions: [] as ReadonlyArray<Decision>,
+          live: false,
         }),
     }),
   );
@@ -414,7 +424,13 @@ const make = Effect.gen(function* () {
       .withPermits(1)(
         Effect.gen(function* () {
           const before = byThread.get(threadId) ?? new Map<InboxItemId, InboxItem>();
-          const { items, decisions } = yield* readThread(threadId, before);
+          const { items, decisions, live } = yield* readThread(threadId, before);
+          if (!live) {
+            const stale = [...previews.values()].filter((item) => item.threadId === threadId);
+            for (const item of stale) previews.delete(item.id);
+            yield* forget(stale.map((item) => item.id));
+            for (const item of stale) yield* publish({ type: "removed", id: item.id });
+          }
           const after = new Map(items.map((item) => [item.id, item] as const));
           if (after.size === 0) byThread.delete(threadId);
           else byThread.set(threadId, after);
@@ -436,6 +452,16 @@ const make = Effect.gen(function* () {
             yield* publish({ type: "upserted", item: next });
           }
           yield* forget(removed);
+          for (const item of after.values()) {
+            const previous = before.get(item.id);
+            if (
+              item.kind === "task-done" &&
+              previous?.kind === "task-done" &&
+              (previous.result !== item.result || previous.createdAt !== item.createdAt)
+            ) {
+              yield* forget([item.id]);
+            }
+          }
           for (const item of after.values()) {
             const previous = before.get(item.id);
             if (previous !== undefined && sameItem(previous, item)) {
@@ -511,7 +537,12 @@ const make = Effect.gen(function* () {
       const { thread } = yield* projections.getThreadRecords(threadId, ["runtimeRequests"], {
         runtimeRequestStatuses: ["pending"],
       });
-      if (thread.botId === undefined || thread.archivedAt !== null || thread.deletedAt !== null) {
+      if (
+        thread.botId === undefined ||
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        isDelegatedAppThread(thread)
+      ) {
         return;
       }
       yield* lock.withPermits(1)(
