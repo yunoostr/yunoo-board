@@ -4,7 +4,6 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 
-// The escape keeps this file from matching its own search.
 const FROM = "@t3tools/";
 const TO = "@yunoo/";
 const SKIP = /^(third-party-licenses\/|scripts\/rename-scope\.ts$)/;

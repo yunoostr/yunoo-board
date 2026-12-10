@@ -1,3 +1,4 @@
+import { legacyEnvName } from "@yunoo/shared/legacyEnv";
 import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
@@ -1804,12 +1805,15 @@ function codexThreadRuntimeParams(input: {
         ? {}
         : {
             [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
+            [`shell_environment_policy.set.${legacyEnvName(PortScanner.AGENT_THREAD_ENV)}`]:
+              input.threadId,
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
-              (input.stdioMcpServers ?? []).map((name) => [
-                `mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`,
-                input.threadId,
-              ]),
+              (input.stdioMcpServers ?? []).flatMap((name) =>
+                [PortScanner.AGENT_THREAD_ENV, legacyEnvName(PortScanner.AGENT_THREAD_ENV)].map(
+                  (envName) => [`mcp_servers.${name}.env.${envName}`, input.threadId],
+                ),
+              ),
             ),
           }),
       ...(t3Server === undefined
@@ -2143,7 +2147,7 @@ export const layerAppServerClientFactory: Layer.Layer<
               }),
           ),
         );
-        // Its shells carry each thread's T3CODE_THREAD_ID, so port discovery reads listeners' threads.
+        // Its shells carry each thread's YUNOO_THREAD_ID, so port discovery reads listeners' threads.
         yield* Effect.acquireRelease(Effect.sync(portDiscovery.trackAgent), (release) =>
           Effect.sync(release),
         );

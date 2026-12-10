@@ -60,8 +60,8 @@ it.effect("doctor --dry-run leaves the data directory and uploads alone", () =>
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              YUNOO_PORT: "3773",
+              YUNOO_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
@@ -100,8 +100,8 @@ it.effect("doctor names a settings file the server rejects, and why", () =>
         ConfigProvider.layer(
           ConfigProvider.fromEnv({
             env: {
-              T3CODE_PORT: "3773",
-              T3CODE_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
+              YUNOO_PORT: "3773",
+              YUNOO_TRACE_FILE: path.join(baseDir, "trace", "trace.ndjson"),
             },
           }),
         ),
