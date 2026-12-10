@@ -967,7 +967,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
   );
 
   it.effect.each(["linux", "darwin"] as const)(
-    "replaces the %s service installed before the rename, leaving one unit",
+    "removes the %s service installed before the rename on uninstall, and replaces it on install",
     (platform) =>
       Effect.gen(function* () {
         const { service, fs, home, baseDir, commands } = yield* makeHarness(platform);
@@ -982,22 +982,29 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
             ? LEGACY_BOOT_SERVICE.systemdUnitFile
             : `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
         );
-        yield* fs.makeDirectory(unitDir, { recursive: true });
-        yield* fs.writeFileString(
+        const retireCommand =
+          platform === "linux"
+            ? `systemctl --user disable --now ${LEGACY_BOOT_SERVICE.systemdUnitFile}`
+            : `launchctl bootout --wait gui/501/${LEGACY_BOOT_SERVICE.launchdLabel}`;
+        const writeLegacyUnit = fs.writeFileString(
           legacyUnit,
           platform === "linux"
             ? `Environment=${legacyEnvName("YUNOO_HOME")}=${baseDir}\n`
             : `<key>${legacyEnvName("YUNOO_HOME")}</key>\n<string>${baseDir}</string>\n`,
         );
+        yield* fs.makeDirectory(unitDir, { recursive: true });
 
+        yield* writeLegacyUnit;
+        expect(yield* service.uninstall).toBe(true);
+        expect(yield* fs.readDirectory(unitDir)).toEqual([]);
+        expect(commands).toContain(retireCommand);
+
+        yield* writeLegacyUnit;
+        commands.length = 0;
         const plan = yield* service.install();
 
         expect(yield* fs.readDirectory(unitDir)).toEqual([path.basename(plan.unitPath)]);
-        expect(commands).toContain(
-          platform === "linux"
-            ? `systemctl --user disable --now ${LEGACY_BOOT_SERVICE.systemdUnitFile}`
-            : `launchctl bootout --wait gui/501/${LEGACY_BOOT_SERVICE.launchdLabel}`,
-        );
+        expect(commands).toContain(retireCommand);
       }),
   );
 

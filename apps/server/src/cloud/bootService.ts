@@ -1304,9 +1304,9 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
 
   /**
-   * Removes the unit a version from before the rename installed, so the service it ran is the
-   * one this install writes. From inside that service the old unit is only disabled: stopping it
-   * would stop this install, and the new unit starts at the next boot or login.
+   * Removes the unit a version from before the rename installed, on install and on uninstall, so
+   * at most one service remains. True when there was one. From inside that service the old unit is
+   * only disabled: stopping it would stop this install, and the new unit starts at the next boot or login.
    */
   const retireLegacyService = Effect.fn("cloud.boot_service.retire_legacy_service")(function* (
     manager: BootServiceManager,
@@ -1327,7 +1327,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     const legacyUnit = yield* fs
       .readFile(legacyUnitPath)
       .pipe(Effect.map(decodeServiceUnit), Effect.option);
-    if (Option.isNone(legacyUnit)) return;
+    if (Option.isNone(legacyUnit)) return false;
     const installedBaseDir = yield* otherBaseDirOf(legacyUnit.value);
     if (installedBaseDir !== undefined) {
       return yield* new BootServiceOtherBaseDirError({ installedBaseDir, baseDir: input.baseDir });
@@ -1401,6 +1401,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       unitPath: legacyUnitPath,
       stopped: stop,
     });
+    return true;
   });
 
   const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
@@ -1725,12 +1726,13 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
 
   const uninstall: BootService["Service"]["uninstall"] = Effect.gen(function* () {
     const manager = yield* requireManager;
+    const retiredLegacy = yield* retireLegacyService(manager);
     if (
       !(yield* fs
         .exists(unitPath)
         .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
     )
-      return false;
+      return retiredLegacy;
     yield* runSteps(manager.deactivate);
     yield* fs
       .remove(unitPath)
