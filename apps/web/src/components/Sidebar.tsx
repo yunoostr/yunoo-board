@@ -3828,7 +3828,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <SidebarBotsSection onCreateBot={constVoid} onOpenBot={constVoid} />
+            <SidebarBotsSection
+              onCreateBot={constVoid}
+              onOpenBot={(bot) => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/bots/$botId", params: { botId: bot.id } });
+              }}
+            />
           </SidebarGroup>
         }
       >
