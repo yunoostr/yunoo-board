@@ -1800,7 +1800,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
           {
             ...options.environment,
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
-            T3CODE_THREAD_ID: input.threadId,
+            YUNOO_THREAD_ID: input.threadId,
           },
           mcpSession,
         );

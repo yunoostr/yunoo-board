@@ -28,7 +28,7 @@ T3 Connect could not reach the host's tunnel (host is asleep/offline, yunoo isn'
 
 ## The tunnel works, but yunoo does not answer
 
-The tunnel is up, but yunoo didn't respond on `127.0.0.1` (crashed, starting up, port changed, or `T3CODE_HOST` bound only a non-loopback IP).
+The tunnel is up, but yunoo didn't respond on `127.0.0.1` (crashed, starting up, port changed, or `YUNOO_HOST` bound only a non-loopback IP).
 
 Restart yunoo on the host (`t3 service restart` for a background service) and run `t3 connect status`.
 

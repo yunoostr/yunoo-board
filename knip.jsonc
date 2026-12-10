@@ -44,6 +44,8 @@
         "prepare-server-compile-cache.cjs",
         // Run by hand to rename the package scope again.
         "rename-scope.ts",
+        // Run by hand to rename the environment variable prefix again.
+        "rename-env.ts",
         // release-smoke.ts runs it by path.
         "resolve-nightly-release.ts",
         "smoke-desktop-app.ts",
