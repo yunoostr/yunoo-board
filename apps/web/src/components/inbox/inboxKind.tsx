@@ -1,5 +1,7 @@
 import { useGT } from "gt-react";
 
+import type { InboxOutcome } from "@yunoo/contracts";
+
 import type { InboxKind } from "./inbox.logic";
 
 export const INBOX_KIND_CLASS: Record<InboxKind, string> = {
@@ -7,6 +9,8 @@ export const INBOX_KIND_CLASS: Record<InboxKind, string> = {
   "pr-ready": "text-success-foreground",
   question: "text-info-foreground",
   approval: "text-warning-foreground",
+  "task-done": "text-success-foreground",
+  "preview-ready": "text-info-foreground",
 };
 
 export function useInboxKindLabel() {
@@ -21,6 +25,26 @@ export function useInboxKindLabel() {
         return gt`Questions`;
       case "approval":
         return gt`Approvals`;
+      case "task-done":
+        return gt`Task finished`;
+      case "preview-ready":
+        return gt`Preview ready`;
+    }
+  };
+}
+
+export function useInboxOutcomeLabel() {
+  const gt = useGT();
+  return (outcome: InboxOutcome) => {
+    switch (outcome) {
+      case "merged":
+        return gt`Merged`;
+      case "answered":
+        return gt`Answered`;
+      case "approved":
+        return gt`Approved`;
+      case "denied":
+        return gt`Denied`;
     }
   };
 }

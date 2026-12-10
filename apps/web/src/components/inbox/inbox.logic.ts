@@ -38,3 +38,9 @@ export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(labe
 
 /** The label without the "(Recommended)" mark the agent appends. */
 export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();
+
+/** One group without a heading: Updates and Done list their items as they come. */
+export function flatInboxGroups(items: ReadonlyArray<InboxItem>): ReadonlyArray<InboxGroup> {
+  const first = items[0];
+  return first === undefined ? [] : [{ kind: first.kind, items }];
+}
