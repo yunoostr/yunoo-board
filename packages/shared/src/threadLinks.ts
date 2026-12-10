@@ -6,14 +6,16 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 
-import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 
 export const THREAD_LINK_PROTOCOL = "t3-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-const HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;
+// T3 Code's hosted link format. Copied links still paste as threads, and ids a v2 link cannot
+// spell are written in it; nothing here opens that origin.
+const HOSTED_ORIGIN = "https://app.t3.codes";
+const HOSTED_PREFIX = `${HOSTED_ORIGIN}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const THREAD_HREF = String.raw`t3-thread:\/\/v[12]\/`;
@@ -186,8 +188,8 @@ const hostedSegment = (id: string) =>
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 
-/** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
-export function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {
+/** Opens the thread through a hosted app, which offers the desktop app, the mobile app, or itself. */
+export function hostedThreadLink(ref: ScopedThreadRef, origin: string): string {
   const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
   return new URL(path, origin).toString();
 }
@@ -271,13 +273,13 @@ export function guessThreadLinkRef(
 // become hosted links, which escape; v1 ids may be escaped because their readers also try decoding.
 const UNSAFE_HREF = /[\s<>\\\p{Cc}]/u;
 
-function threadLinkHref({ environmentId, threadId }: ThreadLink): string {
+export function threadLinkHref({ environmentId, threadId }: ThreadLink): string {
   if (environmentId === null) {
     return V1_PREFIX + (UNSAFE_HREF.test(threadId) ? encodeURIComponent(threadId) : threadId);
   }
   // A v2 link splits at its first slash, so an environment id holding one cannot be written there.
   return environmentId.includes("/") || UNSAFE_HREF.test(environmentId + threadId)
-    ? hostedThreadLink({ environmentId, threadId })
+    ? hostedThreadLink({ environmentId, threadId }, HOSTED_ORIGIN)
     : `${V2_PREFIX}${environmentId}/${threadId}`;
 }
 
@@ -326,12 +328,13 @@ export function formatThreadLink(ref: ThreadLink, label?: string): string {
   return cleaned ? `[${cleaned}](${destination})` : `<${href}>`;
 }
 
-/** What a person copies out of T3 Code: a Markdown link that opens the thread anywhere. */
+/** What a person copies: through the build's hosted app when it has one, else a `t3-thread` link. */
 export function formatHostedThreadLink(
   ref: ScopedThreadRef,
   label: string,
   origin?: string,
 ): string {
+  if (origin === undefined) return formatThreadLink(ref, label);
   const href = hostedThreadLink(ref, origin);
   const cleaned = linkLabel(label);
   return cleaned ? `[${cleaned}](${href})` : href;

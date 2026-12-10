@@ -1,6 +1,6 @@
 import {
+  BearerConnectionTarget,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionProfile,
   SshConnectionTarget,
 } from "@yunoo/client-runtime/connection";
@@ -120,7 +120,7 @@ describe("resolveRemoteOpenState", () => {
     for (const remoteOpenTargets of [[], undefined] as const) {
       expect(
         resolveRemoteOpenState({
-          target: new RelayConnectionTarget({ environmentId, label: "sol" }),
+          target: new BearerConnectionTarget({ environmentId, label: "sol", connectionId: "sol" }),
           routes: [],
           isDesktopRenderer: false,
           remoteOpenTargets,

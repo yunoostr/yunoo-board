@@ -45,7 +45,6 @@ node_modules/
 .alchemy/
 *.log
 .env*
-!.env.example
 
 # pnpm content-addressable store; never belongs in the repo.
 .pnpm-store/

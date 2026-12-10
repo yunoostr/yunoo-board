@@ -20,9 +20,7 @@ import type {
   SpeechPostProcessingOptions,
 } from "@yunoo/contracts";
 
-import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
 import {
   makeEnvironmentHttpApiGroupClient,
   makeEnvironmentHttpApiUrlBuilder,
@@ -56,11 +54,6 @@ const request = Effect.fn("clientRuntime.voiceInput.environmentRequest")(functio
   return yield* executeAuthenticatedEnvironmentHttpRequest({
     group: input.group,
     prepared: input.prepared,
-    signer: yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner),
-    remoteAuthorization: yield* Effect.serviceOption(
-      RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
-    ),
-    method: input.method,
     url: input.path,
     timeoutMs: input.timeoutMs ?? 30_000,
     // Audio and credentials never follow a redirect to another host.

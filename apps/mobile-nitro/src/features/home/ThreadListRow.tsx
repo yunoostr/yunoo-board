@@ -1,7 +1,6 @@
 import { formatModelSlugName } from "@yunoo/shared/model";
 import { toServerClock } from "@yunoo/client-runtime/clock";
 import { offersLinkedEnvironments } from "@yunoo/client-runtime/link-request";
-import { canShareWithGuest } from "@yunoo/client-runtime/state/guest-share";
 import {
   formatWorkingDurationLabel,
   resolveThreadWorkingStartedAt,
@@ -60,7 +59,6 @@ import { beginNewChat, updateNewChat } from "../../state/newChat.ts";
 import { threadHandoffEnvironment } from "../../state/peerLinks.ts";
 import { projectEnvironment } from "../../state/projects.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom, useNowAfter } from "../../state/threadList.ts";
 import { warmThread } from "../../state/threads.ts";
 import { type MenuEntry, ContextMenu } from "../../ui/ContextMenu.tsx";
@@ -415,11 +413,6 @@ const STATUS_BY_STATUS: Partial<Record<ThreadListV2Status, StatusEntry>> = {
     label: msg({ context: "thread status, waiting for user input" })`Input`,
     icon: "questionmark.bubble",
     color: (theme) => theme.input,
-  },
-  request: {
-    label: msg({ context: "thread status, a guest request is waiting" })`Request`,
-    icon: "person.crop.circle",
-    color: (theme) => theme.request,
   },
   preparing: {
     label: msg({ context: "thread status, its workspace is being set up" })`Setting up`,
@@ -1245,12 +1238,6 @@ function ThreadListRowView(props: ThreadRowData) {
       case "mark-unread":
         Actions.markThreadUnread(thread);
         return;
-      case "share-guest":
-        navigation.push("ThreadGuestShare", {
-          environmentId: thread.environmentId,
-          threadId: thread.id,
-        });
-        return;
       case "move-workspace":
         navigation.push("ThreadWorkspace", {
           environmentId: thread.environmentId,
@@ -1295,9 +1282,6 @@ function ThreadListRowView(props: ThreadRowData) {
   const menuItems = () => {
     const { actions: swipeActions, snoozeGateNow } = resolveSwipeActions();
     const config = appAtomRegistry.get(environmentServerConfigsAtom).get(thread.environmentId);
-    const sharePermitted = appAtomRegistry.get(
-      serverEnvironment.createGuestShare.permissionAtom(thread.environmentId),
-    );
     const handoffPermitted = appAtomRegistry.get(
       threadHandoffEnvironment.start.permissionAtom(thread.environmentId),
     );
@@ -1326,7 +1310,6 @@ function ThreadListRowView(props: ThreadRowData) {
       snoozeEntries,
       canMoveUp: item.canMoveUp,
       canMoveDown: item.canMoveDown,
-      canShareWithGuest: canShareWithGuest(sharePermitted, config),
       canMoveWorkspace,
       canContinueElsewhere,
       canTurnIntoProject:
@@ -1717,7 +1700,6 @@ function threadRowMenu(input: {
   readonly snoozeEntries: ReadonlyArray<MenuEntry>;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
-  readonly canShareWithGuest: boolean;
   readonly canMoveWorkspace: boolean;
   readonly canContinueElsewhere: boolean;
   readonly canTurnIntoProject: boolean;
@@ -1752,9 +1734,6 @@ function threadRowMenu(input: {
       : []),
     { id: "copy-thread", title: m(msg("Copy thread")), image: "text.bubble" },
     { id: "copy-thread-id", title: m(msg("Copy thread ID")), image: "doc.on.doc" },
-    ...(input.canShareWithGuest
-      ? [{ id: "share-guest", title: m(msg("Share with guest")), image: "person.badge.plus" }]
-      : []),
     ...(input.canMoveWorkspace
       ? [
           {

@@ -7,7 +7,6 @@ export type ThreadListStatus =
   | "offline"
   | "approval"
   | "input"
-  | "request"
   | "preparing"
   | "working"
   | "waiting"
@@ -20,7 +19,6 @@ export type ThreadListStatusInput = Pick<
   | "hasPendingApprovals"
   | "hasPendingUserInput"
   | "pendingSubagentRequest"
-  | "pendingGuestMessageCount"
   | "runtime"
   | "blockedOnThreadWait"
   | "connectionPhase"
@@ -55,10 +53,6 @@ export function resolveThreadListStatus(thread: ThreadListStatusInput): ThreadLi
   }
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
     return "input";
-  }
-  // A guest is waiting on the owner; the agent's own requests come first.
-  if ((thread.pendingGuestMessageCount ?? 0) > 0) {
-    return "request";
   }
   const connectionStatus = resolveThreadConnectionStatus(thread);
   if (connectionStatus !== null) return connectionStatus;
@@ -100,12 +94,7 @@ export function shouldRecedeThreadListRow(input: {
   readonly isActive: boolean;
   readonly isSelected: boolean;
 }): boolean {
-  if (
-    input.isActive ||
-    input.isSelected ||
-    input.status === "input" ||
-    input.status === "request"
-  ) {
+  if (input.isActive || input.isSelected || input.status === "input") {
     return false;
   }
   if (input.status === "preparing" || input.status === "working" || input.status === "waiting") {

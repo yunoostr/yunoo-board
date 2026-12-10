@@ -119,7 +119,6 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "": { name: "Settings" },
   environments: { name: "Environments" },
   "environment-new": { name: "AddEnvironment" },
-  notifications: { name: "Notifications" },
   appearance: { name: "Appearance" },
   "thread-rows": { name: "ThreadRows" },
   navigation: { name: "NavigationTabs" },
@@ -171,7 +170,7 @@ function withHost<A extends object>(link: A, host: string | null): A & { readonl
 }
 
 /**
- * The screen `href` opens: a `t3nitro://`, `t3code://`, or `https://app.t3.codes/...` URL, or an
+ * The screen `href` opens: a `t3nitro://` or `t3code://` URL (or a pasted T3 Code hosted link), or an
  * app path such as a notification's `/threads/<environmentId>/<threadId>`. `null` for unsupported URLs.
  */
 export function parseAppLink(href: string): AppLink | null {
@@ -303,10 +302,6 @@ export function parseAppLink(href: string): AppLink | null {
         host,
       );
     }
-    case "connect-onboarding":
-      return segments.length === 1
-        ? { kind: "settings", screen: { name: "ConnectOnboarding" } }
-        : null;
     case "connections":
     case "settings": {
       if (segments[0] === "connections") {

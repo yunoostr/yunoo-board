@@ -11,7 +11,6 @@ import "../index.css";
 import { filesystemEnvironment } from "../state/filesystem";
 import { useRightPanelStore } from "../rightPanelStore";
 import { setMarkdownTaskChecked } from "@yunoo/shared/markdownTaskEdits";
-import { HostImageUrlContext } from "./chat/hostImageUrl";
 import { markdownTree } from "../markdown/wordsHast";
 
 const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
@@ -439,26 +438,6 @@ function buttonsLabelled(container: HTMLElement, label: string) {
 }
 
 const USER_MESSAGE = { userMessage: true };
-
-it("loads a host image through the page's own route when there is no environment", async () => {
-  setup();
-  const pixel =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-  const hostImageUrl = vi.fn((_path: string) => pixel);
-  await using screen = await render(
-    <HostImageUrlContext value={hostImageUrl}>
-      <ChatMarkdown cwd={undefined} text="![Shot](</work/my shot.png>)" />
-    </HostImageUrlContext>,
-  );
-  await expect.element(screen.getByAltText("Shot")).toHaveAttribute("src", pixel);
-  // Loaded images can be dragged out of the thread into other apps.
-  await expect
-    .poll(() => (screen.getByAltText("Shot").element() as HTMLImageElement).draggable)
-    .toBe(true);
-  expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
-    new Set(["/work/my shot.png"]),
-  );
-});
 
 it("reuses the parse of a remounted message that has stable extensions", async () => {
   setup();

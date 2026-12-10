@@ -27,8 +27,6 @@ const EXTRA_OWNERS = [
   [/^native\/browser-secret\//, ["@yunoo/desktop"]],
   [/^native\/kde-snap-shot\//, ["@yunoo/desktop"]],
   [/^native\/libghostty-vt\//, ["@yunoo/web", "@yunoo/mobile-nitro"]],
-  // apps/server/src/cloud/ConnectReachability.test.ts checks the guide's headings.
-  [/^docs\/user\/t3-connect-troubleshooting\.md$/, ["t3"]],
   // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
   [/^apps\/mobile\/gt\.config\.json$/, ["@yunoo/mobile-nitro"]],
   [/^apps\/mobile\/src\/i18n\/translations\//, ["@yunoo/mobile-nitro"]],

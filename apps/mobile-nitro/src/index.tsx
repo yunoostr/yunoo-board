@@ -3,7 +3,7 @@ import "./platform/globals.ts";
 import { Component, type ComponentType, type ReactNode, useEffect, useState } from "react";
 import { registerApp, ScrollView, ScrollViewContent, Text } from "nitro-ui-renderer";
 
-import { markStartupPhase, onLiveThreadShellSubmitted } from "./platform/startupTrace.ts";
+import { markStartupPhase } from "./platform/startupTrace.ts";
 
 // Pool simulators do not stream app logs back, so startup failures render on screen.
 function FailureScreen(props: { readonly error: unknown }) {
@@ -54,53 +54,18 @@ const appLoad = Promise.all([import("./state/environments.ts"), import("./state/
     async ([{ environmentCatalog, environmentShell }, { appAtomRegistry }]): Promise<AppLoad> => {
       const prewarmStops: Array<() => void> = [];
       const prewarmedShells = new Set<string>();
-      let cloudStarted = false;
-      let cloudFallbackTimer: ReturnType<typeof setTimeout> | undefined;
-      let stopLiveListener: (() => void) | undefined;
-
-      const triggerCloudStart = () => {
-        if (cloudStarted) return;
-        cloudStarted = true;
-        if (cloudFallbackTimer !== undefined) {
-          clearTimeout(cloudFallbackTimer);
-          cloudFallbackTimer = undefined;
-        }
-        stopLiveListener?.();
-        stopLiveListener = undefined;
-        void import("./state/cloud.ts")
-          .then(({ startCloudAccount }) => startCloudAccount())
-          .catch(() => undefined);
-      };
 
       prewarmStops.push(appAtomRegistry.mount(environmentCatalog.catalogAtom));
       prewarmStops.push(
         appAtomRegistry.subscribe(
           environmentCatalog.catalogValueAtom,
           (catalog) => {
-            const entries = [...catalog.entries.values()];
-            const enabled = entries.filter((entry) => entry.enabled);
+            const enabled = [...catalog.entries.values()].filter((entry) => entry.enabled);
             for (const entry of enabled) {
               const id = entry.target.environmentId;
               if (!prewarmedShells.has(id)) {
                 prewarmedShells.add(id);
                 prewarmStops.push(appAtomRegistry.mount(environmentShell.stateAtom(id)));
-              }
-            }
-            if (!cloudStarted && entries.length > 0) {
-              const hasEnabledRelay = enabled.some(
-                (entry) => entry.target._tag === "RelayConnectionTarget",
-              );
-              const hasEnabledDirect = enabled.some(
-                (entry) => entry.target._tag !== "RelayConnectionTarget",
-              );
-              if (hasEnabledRelay || !hasEnabledDirect) {
-                triggerCloudStart();
-              } else if (stopLiveListener === undefined) {
-                if (cloudFallbackTimer !== undefined) {
-                  clearTimeout(cloudFallbackTimer);
-                }
-                stopLiveListener = onLiveThreadShellSubmitted(triggerCloudStart);
-                cloudFallbackTimer = setTimeout(triggerCloudStart, 500);
               }
             }
           },
@@ -109,12 +74,6 @@ const appLoad = Promise.all([import("./state/environments.ts"), import("./state/
       );
 
       const stopPrewarming = () => {
-        if (cloudFallbackTimer !== undefined) {
-          clearTimeout(cloudFallbackTimer);
-          cloudFallbackTimer = undefined;
-        }
-        stopLiveListener?.();
-        stopLiveListener = undefined;
         for (const stop of prewarmStops) stop();
         prewarmStops.length = 0;
       };
@@ -124,10 +83,6 @@ const appLoad = Promise.all([import("./state/environments.ts"), import("./state/
         const { ensureGTInitialized } = await import("./i18n/messages.ts");
         await ensureGTInitialized();
         markStartupPhase("App import started");
-        if (!cloudStarted && stopLiveListener === undefined) {
-          // Empty or still-loading catalog: ensure cloud account starts promptly if no direct target claims priority.
-          cloudFallbackTimer = setTimeout(triggerCloudStart, 250);
-        }
         const { App } = await import("./App.tsx");
         markStartupPhase("App module evaluated");
         return { App, stopPrewarming };
