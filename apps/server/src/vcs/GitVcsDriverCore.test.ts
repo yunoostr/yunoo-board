@@ -7,6 +7,7 @@ import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { LEGACY_BRANCH_BASE_CONFIG } from "@yunoo/shared/legacyBrand";
 import { assert, it, describe } from "@effect/vitest";
 import { afterAll, vi } from "vite-plus/test";
 import * as Cause from "effect/Cause";
@@ -9157,6 +9158,52 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           assert.equal(
             yield* driver.readConfigValue(cwd, "branch.feature/y.yunoo-merge-base-ref"),
             "refs/heads/release/v2",
+          );
+        }),
+    );
+
+    it.effect(
+      "reads the base a branch cut before the rename recorded, and keeps it on publish",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          const remote = yield* makeTmpDir("git-remote-");
+          yield* initRepoWithCommit(cwd);
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          yield* git(cwd, ["branch", "-M", "main"]);
+          yield* git(remote, ["init", "--bare"]);
+          yield* git(cwd, ["remote", "add", "origin", remote]);
+          yield* git(cwd, ["push", "-u", "origin", "main"]);
+          yield* git(cwd, ["checkout", "--track", "-b", "feature/old", "refs/heads/main"]);
+          yield* git(cwd, [
+            "config",
+            `branch.feature/old.${LEGACY_BRANCH_BASE_CONFIG.base}`,
+            "release/v2",
+          ]);
+          yield* git(cwd, [
+            "config",
+            `branch.feature/old.${LEGACY_BRANCH_BASE_CONFIG.baseRef}`,
+            "refs/heads/release/v2",
+          ]);
+
+          assert.equal(yield* driver.readBranchBase(cwd, "feature/old"), "release/v2");
+          assert.equal(
+            yield* driver.readBranchBaseRef(cwd, "feature/old"),
+            "refs/heads/release/v2",
+          );
+
+          yield* writeTextFile(cwd, "feature.txt", "feature\n");
+          yield* git(cwd, ["add", "-A"]);
+          yield* driver.commit(cwd, "Add feature", "");
+          yield* driver.pushCurrentBranch(cwd, null);
+
+          assert.equal(yield* driver.readBranchBase(cwd, "feature/old"), "release/v2");
+          assert.equal(
+            yield* driver.readBranchBaseRef(cwd, "feature/old"),
+            "refs/heads/release/v2",
+          );
+          assert.isNull(
+            yield* driver.readConfigValue(cwd, "branch.feature/old.yunoo-merge-base-ref"),
           );
         }),
     );

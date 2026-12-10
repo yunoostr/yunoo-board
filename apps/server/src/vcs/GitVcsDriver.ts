@@ -509,6 +509,11 @@ export class GitVcsDriver extends Context.Service<
       cwd: string,
       branch: string,
     ) => Effect.Effect<string | null, GitCommandError>;
+    /** The full ref of that base (`refs/heads/…` or `refs/remotes/…`), when yunoo recorded one. */
+    readonly readBranchBaseRef: (
+      cwd: string,
+      branch: string,
+    ) => Effect.Effect<string | null, GitCommandError>;
     readonly resolveBranchName: (
       cwd: string,
       refName: string,

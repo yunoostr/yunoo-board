@@ -78,6 +78,24 @@ export const MCP_APP_OUTPUT_KEY = "t3McpApp";
 /** The OAuth `software_id` peer links registered with before the rename. */
 export const LEGACY_PEER_LINK_SOFTWARE_ID = "t3code-peer-link";
 
+/**
+ * The git config keys, under `branch.<name>.`, that recorded the base a branch was cut from
+ * before the rename. Branches created then still carry them.
+ */
+export const LEGACY_BRANCH_BASE_CONFIG = {
+  base: "t3-merge-base",
+  baseRef: "t3-merge-base-ref",
+} as const;
+
+/** The session cookie prefix before the rename; browsers that signed in then still send it. */
+export const LEGACY_SESSION_COOKIE_NAME = "t3_session";
+
+/** The MCP header an OAuth client used to narrow its modes before the rename. */
+export const LEGACY_MODE_LIMIT_HEADER = "t3-mode-limit";
+
+/** The prefix of yunoo's own ACP option ids and values in model selections saved before the rename. */
+export const LEGACY_ACP_ID_PREFIX = "_t3/";
+
 const LEGACY_STORAGE_KEY = /^t3(?:code)?(?=[:.-])/;
 
 /**

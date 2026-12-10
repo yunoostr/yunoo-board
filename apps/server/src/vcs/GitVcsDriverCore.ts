@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - the index swap holds Git's lock, so it runs synchronously
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
+import { LEGACY_BRANCH_BASE_CONFIG, LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeFS from "node:fs";
 
 import * as Cache from "effect/Cache";
@@ -106,6 +106,13 @@ const branchBaseConfigKey = (branch: string) => `branch.${branch}.yunoo-merge-ba
  * CLI's key, which branches cut before then still carry instead.
  */
 const legacyBranchBaseConfigKey = (branch: string) => `branch.${branch}.gh-merge-base`;
+/** The ref of that base, kept when the base is a remote branch. */
+const branchBaseRefConfigKey = (branch: string) => `branch.${branch}.yunoo-merge-base-ref`;
+/** Both records under the names branches cut before the rename still carry. */
+const renamedBranchBaseConfigKey = (branch: string) =>
+  `branch.${branch}.${LEGACY_BRANCH_BASE_CONFIG.base}`;
+const renamedBranchBaseRefConfigKey = (branch: string) =>
+  `branch.${branch}.${LEGACY_BRANCH_BASE_CONFIG.baseRef}`;
 // Differently named upstreams are bases, not publish targets; pushing HEAD there would write features to shared branches.
 const isAliasOfUpstreamHead = (branch: string, upstreamBranch: string, upstreamRef: string) =>
   branch === upstreamBranch ||
@@ -3190,7 +3197,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     options?: { readonly allowRemoteOfCurrent?: boolean },
     trace?: { dependsOnRemoteOfCurrent: boolean; degraded: boolean },
   ) {
-    const configuredBaseRef = yield* readConfigValue(cwd, `branch.${refName}.yunoo-merge-base-ref`);
+    const configuredBaseRef = yield* readBranchBaseRef(cwd, refName);
     if (
       configuredBaseRef?.startsWith("refs/heads/") ||
       configuredBaseRef?.startsWith("refs/remotes/")
@@ -3692,9 +3699,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       });
       const branchConfig = new Map(configRows.filter(([key]) => isCurrentBranchKey(key)));
       const configValue = (key: string) => trimAsciiWhitespace(branchConfig.get(key) ?? "");
-      const configuredBaseRef = configValue(`${branchPrefix}yunoo-merge-base-ref`);
+      const configuredBaseRef =
+        configValue(branchBaseRefConfigKey(branch ?? "")) ||
+        configValue(renamedBranchBaseRefConfigKey(branch ?? ""));
       const configuredBase =
         configValue(branchBaseConfigKey(branch ?? "")) ||
+        configValue(renamedBranchBaseConfigKey(branch ?? "")) ||
         configValue(legacyBranchBaseConfigKey(branch ?? ""));
       const explicitBase = configuredBaseRef || configuredBase || null;
       const isBranchRef = (ref: string) =>
@@ -5494,10 +5504,10 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           key: branchBaseConfigKey(branch),
           value: upstream.branchName,
         });
-        if (!(yield* readConfigValue(cwd, `branch.${branch}.yunoo-merge-base-ref`))) {
+        if (!(yield* readBranchBaseRef(cwd, branch))) {
           yield* writeConfigValue({
             cwd,
-            key: `branch.${branch}.yunoo-merge-base-ref`,
+            key: branchBaseRefConfigKey(branch),
             value:
               upstream.remoteName === "."
                 ? `refs/heads/${upstream.branchName}`
@@ -7913,8 +7923,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const readBranchBase: GitVcsDriver.GitVcsDriver["Service"]["readBranchBase"] = Effect.fn(
     "GitVcsDriver.readBranchBase",
   )(function* (cwd, branch) {
-    const base = yield* readConfigValue(cwd, branchBaseConfigKey(branch));
-    return base ?? (yield* readConfigValue(cwd, legacyBranchBaseConfigKey(branch)));
+    return (
+      (yield* readConfigValue(cwd, branchBaseConfigKey(branch))) ??
+      (yield* readConfigValue(cwd, renamedBranchBaseConfigKey(branch))) ??
+      (yield* readConfigValue(cwd, legacyBranchBaseConfigKey(branch)))
+    );
+  });
+
+  const readBranchBaseRef: GitVcsDriver.GitVcsDriver["Service"]["readBranchBaseRef"] = Effect.fn(
+    "GitVcsDriver.readBranchBaseRef",
+  )(function* (cwd, branch) {
+    return (
+      (yield* readConfigValue(cwd, branchBaseRefConfigKey(branch))) ??
+      (yield* readConfigValue(cwd, renamedBranchBaseRefConfigKey(branch)))
+    );
   });
 
   const resolveBranchBase = Effect.fn("GitVcsDriver.resolveBranchBase")(function* (
@@ -9069,7 +9091,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           // The base key names a branch on the host; this one keeps the remote it came from.
           yield* writeConfigValue({
             cwd: input.cwd,
-            key: `branch.${newRefName}.yunoo-merge-base-ref`,
+            key: branchBaseRefConfigKey(newRefName),
             value: base.baseRef,
           });
         }
@@ -10098,6 +10120,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     getReviewDiffFileContents,
     readConfigValue,
     readBranchBase,
+    readBranchBaseRef,
     resolveBranchName,
     listRefs,
     createWorktree: Effect.fnUntraced(function* (input, options) {
