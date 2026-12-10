@@ -138,7 +138,6 @@ function summarizeLimits(
     previewTunnel,
     worktreeLayoutCommands,
     providers,
-    updates,
   } = document.limits ?? {};
   const connect = ManagedLimits.allowsConnect({ document });
   return {
@@ -158,14 +157,6 @@ function summarizeLimits(
               ? {}
               : { allowedDrivers: providers.allowedDrivers }),
             ...(Object.keys(lockedInstanceFields).length === 0 ? {} : { lockedInstanceFields }),
-          },
-        }),
-    ...(updates === undefined
-      ? {}
-      : {
-          updates: {
-            mode: updates.mode,
-            ...(updates.allowNightly === undefined ? {} : { allowNightly: updates.allowNightly }),
           },
         }),
   };

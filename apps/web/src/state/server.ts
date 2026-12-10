@@ -15,7 +15,6 @@ import {
   type EnvironmentPresentation,
 } from "@yunoo/client-runtime/connection";
 import { createServerEnvironmentAtoms } from "@yunoo/client-runtime/state/server";
-import { createOutdatedServerUpdateCommand } from "@yunoo/client-runtime/state/outdatedServerUpdate";
 import { createEnvironmentServerConfigsAtom } from "@yunoo/client-runtime/state/shell";
 import { mergeWithDefaultKeybindings } from "@yunoo/shared/keybindings";
 import * as Option from "effect/Option";
@@ -27,7 +26,6 @@ import {
   connectionAtomRuntime,
   WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
 } from "../connection/runtime";
-import { environmentAtomList } from "./environmentAtomList";
 import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
@@ -37,11 +35,6 @@ export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRunt
   ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
   omitRefreshedProviders: true,
 });
-export const environmentUpdateStatesAtom = environmentAtomList(
-  "web-environment-update-states",
-  serverEnvironment.updateStateAtom,
-);
-export const updateOutdatedServer = createOutdatedServerUpdateCommand(connectionAtomRuntime);
 export const environmentServerConfigsAtom = createEnvironmentServerConfigsAtom({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   serverConfigValueAtom: serverEnvironment.configValueAtom,

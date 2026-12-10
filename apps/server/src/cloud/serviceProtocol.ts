@@ -1,5 +1,3 @@
-import type { ServerSelfUpdateOutcome } from "@yunoo/contracts";
-
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
 // service install restarts the service.
@@ -118,7 +116,15 @@ export interface PendingServiceUpdate {
   readonly status: "pending";
 }
 
-export type ServiceUpdateRecord = PendingServiceUpdate | ServerSelfUpdateOutcome;
+export interface ServiceUpdateOutcome {
+  readonly id: string;
+  readonly fromVersion: string;
+  readonly targetVersion: string;
+  readonly status: "committed" | "rolled-back" | "failed";
+  readonly reason?: string;
+}
+
+export type ServiceUpdateRecord = PendingServiceUpdate | ServiceUpdateOutcome;
 
 export interface ServiceState {
   readonly protocol: typeof SERVICE_LAUNCHER_PROTOCOL;

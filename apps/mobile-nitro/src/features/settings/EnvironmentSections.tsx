@@ -18,10 +18,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@yunoo/client-runtime/state/runtime";
-import { managedUpdatesDenial } from "@yunoo/client-runtime/contract-labels";
-import { serverUpdateFailureText } from "@yunoo/client-runtime/state/server";
 import {
-  AuthEnvironmentMaintainScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
   type EnvironmentId,
@@ -40,19 +37,12 @@ import {
   pairRouteDirectly,
 } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import {
-  describeOutdatedServer,
-  environmentSession,
-  serverEnvironment,
-  updateOutdatedServer,
-  useEnvironmentScope,
-} from "../../state/server.ts";
+import { environmentSession, serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { ActionRow, ConfirmRow, Note, TextBlock } from "./controls.tsx";
-import { checkEnvironmentUpdate } from "./environmentUpdate.ts";
+import { ActionRow, Note, TextBlock } from "./controls.tsx";
 
 function failureText(
   result: AtomCommandResult<unknown, unknown>,
@@ -199,105 +189,13 @@ export function RoutesSection(props: { readonly environmentId: EnvironmentId }) 
   );
 }
 
-function supportsEnvironmentUpdate(capabilities: {
-  readonly serverSelfUpdate?: string | undefined;
-  readonly desktopAppUpdate?: boolean | undefined;
-}) {
-  return (
-    capabilities.serverSelfUpdate !== undefined &&
-    (capabilities.serverSelfUpdate !== "desktop-managed" || capabilities.desktopAppUpdate === true)
-  );
-}
-
-/** The T3 Code version on the environment, a release check and the update itself. */
-export function ServerUpdateSection(props: {
-  readonly environmentId: EnvironmentId;
-  readonly connected: boolean;
-  readonly outdated: boolean;
-}) {
+/** The yunoo version on the environment and how to update it. */
+export function VersionSection(props: { readonly environmentId: EnvironmentId }) {
   const m = useMessages();
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
-  const state = useAtomValue(serverEnvironment.updateStateAtom(props.environmentId));
-  const canMaintain = useEnvironmentScope(props.environmentId, AuthEnvironmentMaintainScope);
-  const [check, setCheck] = useState<{
-    readonly fromVersion: string;
-    readonly targetVersion: string | null;
-  } | null>(null);
-  const [busy, setBusy] = useState<"check" | "update" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const version = config?.environment.serverVersion ?? check?.fromVersion ?? null;
-  const capabilities = config?.environment.capabilities;
   const managedPolicy = config?.managedPolicy;
   const supportUrl = managedPolicy?.supportUrl;
-  // The server refuses checks and installs; say so instead of offering them.
-  const updatesDenial = managedUpdatesDenial(managedPolicy, m);
-  const running = state.status === "running";
-  const release = check !== null && check.fromVersion === version ? check : null;
-  const canUpdate = props.outdated
-    ? true
-    : props.connected &&
-      canMaintain &&
-      capabilities !== undefined &&
-      supportsEnvironmentUpdate(capabilities);
-
-  const runCheck = async () => {
-    if (busy !== null || running) return;
-    setBusy("check");
-    setError(null);
-    setNotice(null);
-    let fromVersion = version;
-    if (props.outdated || fromVersion === null) {
-      const described = await runAtomCommand(
-        appAtomRegistry,
-        describeOutdatedServer,
-        props.environmentId,
-      );
-      if (described._tag !== "Success") {
-        setBusy(null);
-        setError(failureText(described, mNow));
-        return;
-      }
-      fromVersion = described.value.serverVersion;
-    }
-    const result = await runAtomCommand(appAtomRegistry, checkEnvironmentUpdate, fromVersion);
-    setBusy(null);
-    if (result._tag === "Success") setCheck({ fromVersion, targetVersion: result.value });
-    else setError(failureText(result, mNow));
-  };
-
-  const runUpdate = async (targetVersion: string, fromVersion: string) => {
-    if (busy !== null || running) return;
-    setBusy("update");
-    setError(null);
-    const result = props.outdated
-      ? await runAtomCommand(appAtomRegistry, updateOutdatedServer, {
-          environmentId: props.environmentId,
-          input: { targetVersion },
-          fromVersion,
-        })
-      : await runAtomCommand(appAtomRegistry, serverEnvironment.updateServer, {
-          environmentId: props.environmentId,
-          input: { targetVersion },
-        });
-    setBusy(null);
-    if (result._tag === "Success") setNotice(mNow(msg`Updated to ${{ version: targetVersion }}.`));
-    else setError(failureText(result, mNow));
-  };
-
-  const status = running
-    ? state.stage === "resuming"
-      ? m(msg("Restarting and reconnecting…"))
-      : state.stage === "installing"
-        ? m(msg("Installing update…"))
-        : m(msg("Downloading update…"))
-    : props.outdated && release === null
-      ? m(msg`This app needs a newer version of ${{ product: "yunoo" }} on this machine.`)
-      : release === null
-        ? null
-        : release.targetVersion === null
-          ? m(msg("You are up to date."))
-          : m(msg`Version ${{ version: release.targetVersion }} is available.`);
+  const version = config?.environment.serverVersion ?? null;
 
   return (
     <GroupedSection title="yunoo">
@@ -307,12 +205,7 @@ export function ServerUpdateSection(props: {
           managedPolicy === undefined
             ? undefined
             : m(msg`Managed by ${{ organization: managedPolicy.organization }}.`),
-          updatesDenial,
-          updatesDenial === undefined ? status : undefined,
-          notice,
-          capabilities?.serverSelfUpdate === "desktop-managed"
-            ? m(msg("The desktop app on this machine closes and relaunches to update."))
-            : undefined,
+          m(msg("Updates come from source. Pull the latest changes and rebuild.")),
         ]}
       />
       {supportUrl === undefined ? null : (
@@ -322,37 +215,6 @@ export function ServerUpdateSection(props: {
           onPress={() => openUrl(supportUrl)}
         />
       )}
-      {error !== null || state.status === "failed" ? (
-        <TextBlock
-          lines={[error ?? (state.status === "failed" ? serverUpdateFailureText(state, m) : null)]}
-          tone="danger"
-        />
-      ) : null}
-      {updatesDenial !== undefined ? null : (
-        <ActionRow
-          icon="arrow.clockwise"
-          title={m(msg("Check for updates"))}
-          busyTitle={m(msg("Checking…"))}
-          busy={busy === "check"}
-          disabled={running || (!props.connected && !props.outdated)}
-          onPress={() => void runCheck()}
-        />
-      )}
-      {release?.targetVersion != null && canUpdate && updatesDenial === undefined ? (
-        <ConfirmRow
-          icon="arrow.up.circle"
-          title={
-            state.status === "failed"
-              ? m(msg("Retry update"))
-              : m(msg`Update to ${{ version: release.targetVersion }}`)
-          }
-          confirmTitle={m(
-            msg("Tap again to update and restart. Running threads may be interrupted."),
-          )}
-          disabled={busy !== null || running}
-          onConfirm={() => void runUpdate(release.targetVersion!, release.fromVersion)}
-        />
-      ) : null}
     </GroupedSection>
   );
 }

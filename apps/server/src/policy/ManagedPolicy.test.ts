@@ -387,30 +387,4 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
       assert.isUndefined(disallowedDriverReason(policy.summary, ProviderDriverKind.make("codex")));
     }),
   );
-
-  it.effect(
-    "tells clients how updates are managed and refuses an update feed it cannot trust",
-    () =>
-      Effect.gen(function* () {
-        const base = { schemaVersion: 1, organization: "Example Corp" };
-        const updates = {
-          mode: "auto" as const,
-          feedUrl: "https://updates.example/t3",
-          allowNightly: false,
-        };
-        const policy = yield* loadFrom(JSON.stringify({ ...base, limits: { updates } }));
-        const { feedUrl: _feedUrl, ...clientUpdates } = updates;
-        assert.deepEqual(policy.summary?.limits, { updates: clientUpdates });
-        for (const invalid of [
-          { mode: "auto", feedUrl: "http://updates.example/t3" },
-          { mode: "manual" },
-          { mode: "sometimes" },
-          { mode: "auto", pinVersion: "1.2.3" },
-        ]) {
-          yield* loadFrom(JSON.stringify({ ...base, limits: { updates: invalid } })).pipe(
-            Effect.flip,
-          );
-        }
-      }),
-  );
 });

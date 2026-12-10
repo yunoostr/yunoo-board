@@ -2342,27 +2342,11 @@
   "f162c234def3ab67": "Se probaron en este orden. Añade una ruta emparejando de nuevo este entorno con un enlace de otra red.",
   "d6d44db75e57322b": "En uso",
   "40f2237f3d34185f": "Inicio de sesión rechazado",
-  "56a8ce1ec65b9995": ["Actualizado a ", ["version"], "."],
-  "33568e1ec527ca9b": "Reiniciando y reconectando…",
-  "b87311431b699e09": "Instalando la actualización…",
-  "2afa39d723d2310b": "Descargando la actualización…",
-  "e6f3e7ba99fb4039": [
-    "Esta app necesita una versión más reciente de ",
-    ["product"],
-    " en esta máquina."
-  ],
-  "a15257510a1a91f5": "Está todo actualizado.",
-  "9b6270295aed9be3": ["La versión ", ["version"], " está disponible."],
   "4a5322248e3eb6a1": "Actualización necesaria",
   "df0efc81cb7bcfa1": ["Versión ", ["version"]],
   "004b2b37fbbf025e": ["Gestionado por ", ["organization"], "."],
-  "8970e5abf453eb43": "La app de escritorio de esta máquina se cierra y se vuelve a abrir para actualizarse.",
   "513d89bb3dc1272b": ["Obtener ayuda de ", ["organization"]],
-  "785d723afe13e35d": "Buscar actualizaciones",
   "98221e86b713e652": "Comprobando…",
-  "a6fb12d3c1a0859c": "Reintentar actualización",
-  "72dea87608e4858d": ["Actualizar a ", ["version"]],
-  "b0178bf62f018fa3": "Toca de nuevo para actualizar y reiniciar. Los hilos en ejecución pueden interrumpirse.",
   "a98dd2820514f1f8": "Actualización en cola",
   "5c9c90869136d851": "Actualización en curso",
   "d0f8d64ce6c3a96d": "Actualización completada",
@@ -2378,21 +2362,12 @@
   "8a8ff278f0e01f14": "Actualizar entornos en la nube",
   "27c4ea0622dd8d08": "Aún no hay entornos conectados.",
   "20fb17df3ae85930": "Toca + para añadir una.",
-  "30744965b7824336": "Desactivado",
-  "a0027242afc82925": "Los agentes no envían comentarios al equipo de T3.",
-  "67b629d0f2dcabdb": "Cuando lo pida",
-  "0c642bfe7530bfda": "Cuando lo pides, ves un breve informe y lo envías si lo apruebas.",
-  "7649181bd2173f19": "Automático",
-  "43d27d3855e8cd4b": "Los agentes también informan por su cuenta de los problemas que encuentran en yunoo.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "1c1929d5704758d3": "Entornos vinculados",
   "c7bf5f50c9f01bd4": "Permite que los agentes de una máquina trabajen en tus otras máquinas, y los de ellas en esta. Actívalo en cada máquina. Mientras esté desactivado, no se inicia nada nuevo a través de un vínculo; las tareas en curso terminan.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "3cabff743f6b081d": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
-  "6bcab932555ed08c": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
-  "115808deb6cce3ae": "Beta: Comentarios de agentes",
-  "0679c5c182b11ff5": ["Beta: Comentarios de agentes · ", ["label"]],
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Orden de las pestañas",
   "2d1af586539c9b77": "Oculta",
@@ -3257,7 +3232,6 @@
     " con la que esta cuenta tiene la sesión iniciada."
   ],
   "5b811fe10c8da6b8": "Aún no disponible",
-  "fc230b458d2e6847": ["No se encontró ninguna versión ", ["channel"], "."],
   "eef2e73fa6620cea": "fijado por el fork de Markdown",
   "5da8957fc626070a": ["incluido en ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -3416,15 +3390,6 @@
   "334d39ccc4da3883": "Introducir valores de forma segura",
   "60bdf5a1798475b3": "Introducir de forma segura",
   "11635de46626cc0f": "Rechazar",
-  "40a7e6fe2f6fce24": "Comentarios para el equipo de T3",
-  "04c01f2b2fd9f85e": "¿Enviar este informe al equipo de T3?",
-  "b8cf226928423636": "Esto es todo lo que sale de tu máquina. No se envía nada hasta que toques Enviar.",
-  "840a2c62208b6191": "Incluir la conversación",
-  "3edaf4f782a485b3": "Solo quien pueda ejecutar agentes en esta máquina puede enviarlo o rechazarlo.",
-  "3c1b66a2c683daa3": "Enviar",
-  "931fd6b251190295": "No enviar",
-  "acb2dde56f6e0bf1": "Ocultar",
-  "ed0e83be5c4c238b": "Mostrar",
   "76039f6be23b0a56": "Cita",
   "fea1957480779ef6": "Citar mensaje",
   "2b9c5e85ef930e1e": "Comentario",
@@ -4422,8 +4387,6 @@
   "ece7c59acc26a52f": "Resolviendo deltas",
   "72ff7998c0bc5796": "Haciendo checkout de archivos",
   "f999afca00c8768e": "Detenido",
-  "e9921c8441cc3c3e": "organization gestiona las actualizaciones de yunoo.",
-  "c06c23eaed4badcd": "organization gestiona las actualizaciones de yunoo. Solo se pueden instalar versiones estables.",
   "78f24f0bffc911e5": [["organization"], " limita los hilos a Supervisado."],
   "3d01047596ba4f86": [["organization"], " limita los hilos a Aceptar ediciones automáticamente."],
   "82c17aed007413e9": [["organization"], " limita los hilos a Automático."],
@@ -4534,73 +4497,6 @@
     " en el servidor."
   ],
   "a279312cbf1d834e": "En espera en el hilo original",
-  "ba8d5d38bac36bdf": "Enviado",
-  "d9fb5f81e4193e31": "No enviado",
-  "f41c35d5ff8f3efe": "Cerrado sin enviar",
-  "d71f604a01deec35": "Error",
-  "000365af57580164": "Confuso",
-  "a76918a50ac00025": "Función ausente",
-  "394b8854a9fa8262": "Documentación incorrecta",
-  "1ba73c78066f8f9d": "Otros",
-  "9dcc6e2b130570c0": "Tipo",
-  "54fd6e1ac343fa04": "Asunto",
-  "4f7ce0311aa2eebb": "Resultado esperado",
-  "1e2bc318e2c6a87e": "Lo que ocurrió",
-  "5c8950f0d328c8dd": "Alternativa utilizada",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["speaker"], " · ", ["count"], " carácter"],
-        "other": [["speaker"], " · ", ["count"], " caracteres"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "Tú",
-  "0138afc38349e6f1": ["Turno ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Resumen de ",
-    [
-      "turns",
-      "plural",
-      {
-        "one": [["turns"], " turno reciente"],
-        "other": [["turns"], " turnos recientes"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "sin texto de mensajes",
-        "one": "con el texto de los mensajes del último turno",
-        "other": ["con el texto de los mensajes de los últimos ", ["textTurns"], " turnos"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", acortado para ajustarse"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Añade el texto de tus mensajes y de las respuestas del agente en ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "one": "el último turno",
-        "other": ["los últimos ", ["textTurns"], " turnos"]
-      }
-    ],
-    "."
-  ],
-  "064af21492c230de": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
   "efae3b7c2acd13c8": "Vista previa cancelada.",
   "3e707505cd7d6d4c": "Las vistas previas de archivos en streaming no están disponibles en este entorno de ejecución.",
   "f2fb5b61a63f3149": "Aceptado",
@@ -7228,8 +7124,6 @@
   "9e0bfb0117e752dd": "La URL del entorno no es válida.",
   "78b74c9039fcde9a": "Solo se pueden editar los entornos bearer guardados.",
   "3aebd53b885b54da": "La credencial bearer guardada no está disponible.",
-  "bf0d0d5f328d86ae": "Actualiza yunoo en host manualmente; no puede actualizarse solo.",
-  "dbb81351b4aa0a1f": "host no volvió con una versión compatible de yunoo.",
   "967e098b5f1cd486": "Disponible",
   "e5178e2feb17b236": "Conectando...",
   "fc6c336587b4276a": "Esperando aprobación en el host",
@@ -7768,61 +7662,6 @@
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
-  "90164b8a5bf68c9f": [
-    "No se pudo confirmar que el servidor se reanudara en t3@",
-    ["version"],
-    ". Vuelve a conectar para comprobar el resultado de la actualización."
-  ],
-  "0c081aa150cccda2": [
-    "La actualización a t3@",
-    ["version"],
-    " terminó antes de que el servidor aceptara el reinicio."
-  ],
-  "a21dc78925a16ea3": "La app de escritorio se reanudó sin instalar la actualización preparada.",
-  "a39fc2719a7760d6": ["La actualización a t3@", ["version"], " se aplicó."],
-  "94a4108f41bb9fa7": ["La actualización a t3@", ["version"], " se revirtió."],
-  "b0e78051d0f50f7d": ["La actualización a t3@", ["version"], " falló."],
-  "271334d88b8554f9": "Falló la actualización del servidor.",
-  "65a0c52354e19a48": [
-    "Esta compilación ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    " no puede actualizarse por sí sola desde el canal ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    ". Vuelve a poner el canal de actualizaciones en ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    " o usa Revisar junto a Canal de actualizaciones para reintentar el cambio a ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    "."
-  ],
-  "bea831d808c58a30": "Falló la actualización del servidor:",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
@@ -11828,18 +11667,6 @@
   "3d4be11b053efa4a": ["Ruta ", ["position"], " de ", ["count"]],
   "ebecc712208e02ad": [["address"], " · encontrada automáticamente"],
   "369d06ab8037283f": "Se aplica a la ruta marcada como En uso. Otras rutas pueden tener permisos distintos y no se han comprobado.",
-  "27466aeeff56956a": ["¿Actualizar ", ["environment"], "?"],
-  "c3e3275eb18a9258": [
-    "Instala ",
-    ["product"],
-    " ",
-    ["version"],
-    ". ",
-    ["product"],
-    " se reinicia en esa máquina y se vuelve a conectar. Los hilos en ejecución pueden interrumpirse."
-  ],
-  "97dc8d17b7903d75": "Actualizar",
-  "29ae57a173db626e": "Aún no hay ninguna versión más reciente.",
   "4e75e24839ff0af8": ["Quitar ", ["name"], " del proyecto"],
   "37e80263a4e725ab": "Quitar",
   "fb3e47fd490abb12": "Borrar búsqueda de hilos",
@@ -11866,23 +11693,6 @@
   "e29224da859cdcd9": "Los registros de la caché sin conexión aparecerán aquí cuando se usen los entornos.",
   "0f8f21eb6c71c604": "Borrar las cachés nunca quita las conexiones de entornos, las credenciales, los datos de la cuenta ni las preferencias de apariencia.",
   "66c6b478f21bc67a": "El almacenamiento del cliente no está disponible temporalmente. Inténtalo de nuevo tras reiniciar la app.",
-  "d1ea933de69c01dd": "¿Actualizar el entorno?",
-  "c83f1bb3e7755ff6": [
-    "Instala ",
-    ["product"],
-    " ",
-    ["version"],
-    ". La app de escritorio se cerrará y se volverá a abrir. Los hilos en ejecución pueden interrumpirse."
-  ],
-  "11f1a4ff0c4d7992": [
-    "Instala ",
-    ["product"],
-    " ",
-    ["version"],
-    ". El servidor se reiniciará y se volverá a conectar. Los hilos en ejecución pueden interrumpirse."
-  ],
-  "cc6d88f9820517a8": "Actualiza la app de escritorio en esta máquina.",
-  "41b67c1c5549c994": ["Actualiza y reinicia ", ["product"], " en esta máquina."],
   "3ca016f9b59fd6a9": "Estado de los proveedores actualizado.",
   "765b349b61bb515d": "Este entorno ya no está guardado en este dispositivo.",
   "7489306a36fff015": "Conecta este entorno para gestionarlo.",
@@ -12087,7 +11897,6 @@
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
-  "3a260203f2c67208": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "dd96626316161779": ["¿Descargar ", ["model"], "?"],
   "99efdf5c165f63db": [
     ["environment"],
@@ -12123,13 +11932,7 @@
     },
     "% de error)"
   ],
-  "ac6e291d0364e865": [
-    "No se pudieron comprobar las versiones (",
-    ["status"],
-    "). Inténtalo de nuevo."
-  ],
   "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
-  "caa740edef55246a": "Se agotó el tiempo de búsqueda de actualizaciones. Inténtalo de nuevo.",
   "843add799b088347": "tamaño de fuente",
   "96cc94129a2d07b1": "código",
   "6478d64cbee44450": "diffs",
@@ -12256,10 +12059,6 @@
   ],
   "cd33167e7c49cac0": "Esta acción necesita un hilo guardado.",
   "bd011a70a5d3a000": "No se pudo hacer pull",
-  "4e0710d19dfc2e7e": "¿Enviar este informe al equipo de T3?",
-  "bddfc683c21e1362": "Esto es todo lo que sale de tu máquina. No se envía nada hasta que toques Enviar.",
-  "bf19826f81484328": "Incluir la conversación",
-  "ddb7e6f8ce99e657": "Solo quien pueda ejecutar agentes en esta máquina puede enviarlo o rechazarlo.",
   "47d48991411b7be7": "Mantener la sesión actual",
   "c3b53d05717c10dd": "Control de versiones",
   "f857fb59247dda45": "¿Mover este hilo a otra máquina?",
@@ -13931,5 +13730,8 @@
   "5a6ecd53c23f1ef1": [["address"], " · emparejado directamente"],
   "d26940b4c84bc412": "No se pudo emparejar directamente",
   "cf60d69dc03bf548": "Esta ruta se modificó o se eliminó durante el emparejamiento.",
-  "20102b1884591f73": "Aún no hay agentes"
+  "20102b1884591f73": "Aún no hay agentes",
+  "a3cc06bd247aaa0a": "Las actualizaciones vienen del código fuente. Trae los últimos cambios y vuelve a compilar.",
+  "4c61898829553377": "Este servidor es más antiguo que esta app. Actualízalo desde el código fuente y vuelve a compilarlo.",
+  "c5a6f908496916a8": "Las actualizaciones vienen del código fuente. Trae los últimos cambios y vuelve a compilar."
 }

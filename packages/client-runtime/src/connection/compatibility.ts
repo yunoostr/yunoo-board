@@ -31,16 +31,8 @@ export function orchestrationProtocolCompatibilityError(
         ...translatableDetail(
           msg`This client requires a newer server. Update yunoo on ${{ host: descriptor.label }} to connect.`,
         ),
-        ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
+        serverUpdateRequired: true,
       });
-}
-
-function canSelfUpdate(descriptor: ExecutionEnvironmentDescriptor): boolean {
-  const { serverSelfUpdate, desktopAppUpdate } = descriptor.capabilities;
-  return (
-    serverSelfUpdate !== undefined &&
-    (serverSelfUpdate !== "desktop-managed" || desktopAppUpdate === true)
-  );
 }
 
 export function appendOrchestrationProtocol(socketUrl: string): string {

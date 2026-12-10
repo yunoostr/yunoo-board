@@ -15,10 +15,10 @@ import { environmentSession } from "../../state/server.ts";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
-import { ProvidersSection, RoutesSection, ServerUpdateSection } from "./EnvironmentSections.tsx";
+import { ProvidersSection, RoutesSection, VersionSection } from "./EnvironmentSections.tsx";
 import { ConnectionEnvironmentRow, setEnvironmentPinned } from "./EnvironmentRows.tsx";
 
-/** apps/mobile's environment detail page: connection, routes, T3 Code updates and providers. */
+/** apps/mobile's environment detail page: connection, routes, version and providers. */
 export function EnvironmentScreen() {
   const theme = useTheme();
   const m = useMessages();
@@ -81,12 +81,10 @@ export function EnvironmentScreen() {
         />
       </GroupedSection>
       <RoutesSection environmentId={environmentId} />
-      {outdated ? (
-        <ServerUpdateSection environmentId={environmentId} connected={connected} outdated />
-      ) : null}
+      {outdated ? <VersionSection environmentId={environmentId} /> : null}
       {permissionNotice === null ? null : <Note>{permissionNotice}</Note>}
       {presentation.serverConfig !== null && !outdated ? (
-        <ServerUpdateSection environmentId={environmentId} connected={connected} outdated={false} />
+        <VersionSection environmentId={environmentId} />
       ) : null}
       {presentation.serverConfig !== null && !outdated ? (
         <ProvidersSection environmentId={environmentId} />
