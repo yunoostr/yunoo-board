@@ -349,7 +349,7 @@ it.effect("keeps a decision taken in the thread after a restart, with what was d
   }).pipe(Effect.provide(layerStore)),
 );
 
-it.effect("drops an unreadable decided row at start and keeps the readable ones", () =>
+it.effect("drops unreadable decided rows at start and keeps the readable ones", () =>
   Effect.gen(function* () {
     const { question } = yield* seed;
     const first = yield* boot;
@@ -363,9 +363,31 @@ it.effect("drops an unreadable decided row at start and keeps the readable ones"
     yield* apply(answered);
     yield* first.handle(answered);
     const sql = yield* SqlClient.SqlClient;
+    // An approval stored before `projectRules` existed no longer decodes.
+    const legacy = JSON.stringify({
+      id: "approval:legacy",
+      kind: "approval",
+      threadId: "thread:legacy",
+      botId: null,
+      projectId: "project:inbox",
+      title: "Legacy",
+      summary: "",
+      createdAt: "2026-12-10T08:00:00.000Z",
+      readAt: null,
+      doneAt: "2026-12-10T10:00:00.000Z",
+      outcome: "approved",
+      requestId: "request:legacy",
+      requestKind: "command",
+      command: "ls",
+      reason: null,
+      worktreePath: null,
+      runtimeMode: "approval-required",
+      options: [],
+    });
     yield* sql`
       INSERT INTO inbox_decided_items (item_id, decided_at, payload_json)
-      VALUES ('broken', '2026-12-10T10:00:00.000Z', '{"kind":"nope"}')
+      VALUES ('approval:legacy', '2026-12-10T10:00:00.000Z', ${legacy}),
+        ('broken', '2026-12-10T10:00:01.000Z', '{"kind":"nope"}')
     `;
 
     const second = yield* boot;
