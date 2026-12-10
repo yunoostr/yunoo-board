@@ -17,6 +17,7 @@ import type {
   ProviderInstanceId,
   PullRequestListInput,
   ServerProvider,
+  ServerProviderSkill,
   ThreadId,
   ThreadPullRequestLink,
 } from "@yunoo/contracts";
@@ -87,6 +88,7 @@ export function useComposerMenuItems({
   workspaceSkillsScanning,
   questionAttachmentTarget,
   modelMentions,
+  botSkills,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
@@ -107,6 +109,7 @@ export function useComposerMenuItems({
   readonly showSkillsInSlashMenu: boolean;
   readonly workspaceSkillsScanning: boolean;
   readonly questionAttachmentTarget: DraftId | null;
+  readonly botSkills: ReadonlyArray<ServerProviderSkill> | null;
   readonly modelMentions: {
     readonly instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
     readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
@@ -322,10 +325,8 @@ export function useComposerMenuItems({
             ] as const)
           : []),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
-      const slashMenuSkills = getProviderSkillsForSlashMenu(
-        selectedProviderSkills,
-        showSkillsInSlashMenu,
-      );
+      const slashMenuSkills =
+        botSkills ?? getProviderSkillsForSlashMenu(selectedProviderSkills, showSkillsInSlashMenu);
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
         selectedProviderSkills,
@@ -359,7 +360,13 @@ export function useComposerMenuItems({
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
         composerTrigger.rangeStart === 0,
       );
-      return searchSlashCommandItems(slashCommandItems, query);
+      const results = searchSlashCommandItems(slashCommandItems, query);
+      return botSkills
+        ? [
+            ...results.filter((item) => item.type === "skill"),
+            ...results.filter((item) => item.type !== "skill"),
+          ]
+        : results;
     }
     if (composerTrigger.kind === "skill") {
       return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({
