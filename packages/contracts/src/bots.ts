@@ -44,6 +44,8 @@ export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
 /** An imported skill folder may hold at most this many bytes in at most this many files. */
 export const BOT_SKILL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const BOT_SKILL_IMPORT_MAX_FILES = 500;
+export const BOT_SKILL_IMPORT_MAX_DIRECTORIES = 100;
+export const BOT_SKILL_IMPORT_MAX_DEPTH = 8;
 
 const BotName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const BotRole = TrimmedString.check(Schema.isMaxLength(120));
@@ -130,6 +132,11 @@ export const BotUpdateInput = Schema.Struct({
   effort: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   permissions: Schema.optionalKey(RuntimeMode),
   skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  // Applied to the list as the server holds it, so two quick clicks never overwrite each other.
+  addProjects: Schema.optionalKey(Schema.Array(ProjectId)),
+  removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),
+  addSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  removeSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 

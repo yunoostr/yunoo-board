@@ -4,8 +4,8 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
   type Bot,
+  type BotUpdateInput,
   type EnvironmentId,
-  type ProjectId,
 } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react";
 import { FolderPlusIcon, PlusIcon, XIcon } from "lucide-react";
@@ -91,10 +91,7 @@ function AddFolderDialog(props: {
       }
       projectId = created;
     }
-    const projectIds = props.bot.projects.includes(projectId)
-      ? props.bot.projects
-      : [...props.bot.projects, projectId];
-    const saveError = await props.save({ projects: projectIds });
+    const saveError = await props.save({ addProjects: [projectId] });
     setPending(false);
     if (saveError === null) props.onClose();
     else setError(saveError);
@@ -161,8 +158,8 @@ export function BotProjectsRow(props: { environmentId: EnvironmentId; bot: Bot; 
   const offered = projects.filter(
     (project) => project.archivedAt == null || chosen.has(project.id),
   );
-  const set = async (ids: ReadonlyArray<ProjectId>) =>
-    setError(await props.save({ projects: ids }));
+  const change = async (fields: Pick<BotUpdateInput, "addProjects" | "removeProjects">) =>
+    setError(await props.save(fields));
 
   return (
     <SettingsRow
@@ -186,10 +183,8 @@ export function BotProjectsRow(props: { environmentId: EnvironmentId; bot: Bot; 
                     checked={chosen.has(project.id)}
                     closeOnClick={false}
                     onCheckedChange={(next) =>
-                      void set(
-                        next
-                          ? [...props.bot.projects, project.id]
-                          : props.bot.projects.filter((id) => id !== project.id),
+                      void change(
+                        next ? { addProjects: [project.id] } : { removeProjects: [project.id] },
                       )
                     }
                   >
@@ -219,7 +214,7 @@ export function BotProjectsRow(props: { environmentId: EnvironmentId; bot: Bot; 
                 type="button"
                 aria-label={gt`Remove ${{ name: projects.find((project) => project.id === id)?.title ?? id }}`}
                 className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                onClick={() => void set(props.bot.projects.filter((other) => other !== id))}
+                onClick={() => void change({ removeProjects: [id] })}
               >
                 <XIcon className="size-3" />
               </button>

@@ -4,6 +4,8 @@ import {
   BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
   BOT_SKILL_IMPORT_MAX_BYTES,
+  BOT_SKILL_IMPORT_MAX_DEPTH,
+  BOT_SKILL_IMPORT_MAX_DIRECTORIES,
   BOT_SKILL_IMPORT_MAX_FILES,
   BotId,
   BotFileInvalidError,
@@ -60,6 +62,12 @@ const isSkillName = Schema.is(BotSkillName);
 
 // Windows cannot create a folder with one of these names, whatever the extension.
 const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+const adjustList = <A>(
+  list: ReadonlyArray<A>,
+  add: ReadonlyArray<A> = [],
+  remove: ReadonlyArray<A> = [],
+) => [...new Set([...list.filter((item) => !remove.includes(item)), ...add])];
 
 const botIdFromName = (name: string) => {
   const slug =
@@ -366,8 +374,11 @@ const make = Effect.gen(function* () {
         if (yield* fs.exists(dir)) return yield* new BotSkillRejectedError({ reason: "exists" });
         yield* fs.makeDirectory(dir, { recursive: true });
         const file = path.join(dir, SKILL_FILE);
-        yield* fs.writeFileString(file, skillMarkdown(name, description));
-        yield* enableSkill(bot, name);
+        // The folder did not exist above, so a failed write takes it back out.
+        yield* Effect.gen(function* () {
+          yield* fs.writeFileString(file, skillMarkdown(name, description));
+          yield* enableSkill(bot, name);
+        }).pipe(Effect.onError(() => fs.remove(dir, { recursive: true }).pipe(Effect.ignore)));
         const skill: BotSkill = { name, description, path: file, source: "bot" };
         return skill;
       }).pipe(
@@ -392,27 +403,33 @@ const make = Effect.gen(function* () {
       const name = path.basename(root);
       if (!isSkillName(name)) return yield* rejected("invalid-name");
 
-      const files: Array<string> = [];
+      const files: Array<{ readonly rel: string; readonly mode: number }> = [];
       let bytes = 0;
-      const dirs = [""];
+      const dirs = [{ rel: "", depth: 0 }];
       for (let index = 0; index < dirs.length; index += 1) {
-        const relDir = dirs[index] ?? "";
-        for (const entry of yield* fs.readDirectory(path.join(root, relDir))) {
-          const absolute = path.join(root, relDir, entry);
+        const dir = dirs[index] ?? { rel: "", depth: 0 };
+        for (const entry of yield* fs.readDirectory(path.join(root, dir.rel))) {
+          const absolute = path.join(root, dir.rel, entry);
           // A link, even one that stays inside the folder, lets the copy leave it or loop.
           if ((yield* fs.realPath(absolute)) !== absolute) return yield* rejected("unsafe-link");
           const info = yield* fs.stat(absolute);
-          if (info.type === "Directory") dirs.push(path.join(relDir, entry));
+          const rel = path.join(dir.rel, entry);
+          if (info.type === "Directory") dirs.push({ rel, depth: dir.depth + 1 });
           else if (info.type === "File") {
-            files.push(path.join(relDir, entry));
+            files.push({ rel, mode: info.mode });
             bytes += Number(info.size);
           }
-          if (files.length > BOT_SKILL_IMPORT_MAX_FILES || bytes > BOT_SKILL_IMPORT_MAX_BYTES) {
+          if (
+            files.length > BOT_SKILL_IMPORT_MAX_FILES ||
+            dirs.length > BOT_SKILL_IMPORT_MAX_DIRECTORIES ||
+            dir.depth + 1 > BOT_SKILL_IMPORT_MAX_DEPTH ||
+            bytes > BOT_SKILL_IMPORT_MAX_BYTES
+          ) {
             return yield* rejected("too-large");
           }
         }
       }
-      if (!files.includes(SKILL_FILE)) return yield* rejected("not-a-skill");
+      if (!files.some((file) => file.rel === SKILL_FILE)) return yield* rejected("not-a-skill");
 
       return yield* locked(
         Effect.gen(function* () {
@@ -424,9 +441,11 @@ const make = Effect.gen(function* () {
           const staging = yield* fs.makeTempDirectory({ directory: skillsDir, prefix: ".import-" });
           yield* Effect.gen(function* () {
             for (const file of files) {
-              const to = path.join(staging, file);
+              const to = path.join(staging, file.rel);
               yield* fs.makeDirectory(path.dirname(to), { recursive: true });
-              yield* fs.writeFile(to, yield* fs.readFile(path.join(root, file)));
+              yield* fs.writeFile(to, yield* fs.readFile(path.join(root, file.rel)));
+              // Scripts keep their executable bit; chmod, since writeFile's mode follows the umask.
+              yield* fs.chmod(to, file.mode & 0o777);
             }
             yield* fs.rename(staging, target);
           }).pipe(
@@ -517,11 +536,21 @@ const make = Effect.gen(function* () {
   const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* ({
     id,
     instructions,
+    addProjects,
+    removeProjects,
+    addSkills,
+    removeSkills,
     ...fields
   }) {
     return yield* locked(
       Effect.gen(function* () {
-        const bot: Bot = { ...(yield* readBot(id)), ...fields, updatedAt: yield* nowIso };
+        const current = { ...(yield* readBot(id)), ...fields };
+        const bot: Bot = {
+          ...current,
+          projects: adjustList(current.projects, addProjects, removeProjects),
+          skills: adjustList(current.skills, addSkills, removeSkills),
+          updatedAt: yield* nowIso,
+        };
         if (instructions === undefined) {
           yield* writeAtomically(id, BOT_FILE, botJson(bot));
         } else {
