@@ -8946,7 +8946,6 @@
   "8911e168161fd65e": "L’état WSL de l’app desktop n’est pas disponible.",
   "540fd44cfe628730": "Échec du chargement de l’état WSL.",
   "857a246a038cdef7": "Le projet n’est pas apparu dans l’app desktop.",
-  "408c27891222a45e": [["organization"], " a désactivé les données d’utilisation du produit."],
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
   "b7aedb07ed89a954": "Impossible de savoir si cet environnement tourne sur cet ordinateur.",
   "6f0b47519a5e3916": "La redirection de ports nécessite l’app de bureau.",
@@ -12924,25 +12923,6 @@
   ],
   "e91952ce5869d80c": "maintenant",
   "216ab7514aea1d61": "Commencer sans agent",
-  "6d3148148a5103aa": [
-    "yunoo collecte des données d’utilisation du produit pseudonymisées pour améliorer l’app. Pour vous désinscrire, consultez la ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politique de confidentialité"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "Consultez la",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politique de confidentialité"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Activer",
   "867aad9fa51d58df": "Tout configurer",
   "d45aa3e45e1f98e3": [
@@ -18845,8 +18825,6 @@
   ],
   "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "4caaafb5bd6e5556": "Mentions légales",
-  "4a135c644f240263": "Comment nous traitons vos données, y compris les données d’utilisation du produit pseudonymisées collectées par yunoo.",
-  "839480a750be0623": ["Comment nous traitons vos données. ", ["telemetryOff"]],
   "2265ff84e6c88e77": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par yunoo.",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
   "83ca942c7163904f": "Regroupe les dépôts identiques de tous les environnements.",
@@ -20806,7 +20784,6 @@
   "85f5f7c3376675f8": "Page d’accueil",
   "52cc0414cbdbfbcf": "prise en main configuration premier lancement démarrer agents importer projets",
   "c3bdc69d53bbc007": "Politique de confidentialité",
-  "0c46d104588a93ed": "télémétrie analytique données d’utilisation suivi mentions légales refuser",
   "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
   "ed563ada609c0b4a": "journaux traces processus historique des ressources échecs spans cpu mémoire",
   "5201b8c26ff58c79": "raccourcis clavier touches commandes associations json",
@@ -22424,5 +22401,7 @@
   "03f05e395eb0ecad": "proactif ouvrir automatiquement sous-agents agents diff pull request pr panneau de droite agent fin",
   "6b5aa09ae863501a": ["Versions différentes : ", ["serverVersion"], " → ", ["clientVersion"]],
   "895370323ecd088c": "Les mises à jour viennent des sources. Récupère les derniers changements du dépôt et recompile.",
-  "f62679be23ad43cc": "à propos version mise à jour sources recompiler"
+  "f62679be23ad43cc": "à propos version mise à jour sources recompiler",
+  "e36a9e484510a94c": "Comment nous traitons tes données.",
+  "160dd590e8960ea9": "confidentialité données légal"
 }

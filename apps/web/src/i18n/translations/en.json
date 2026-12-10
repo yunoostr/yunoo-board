@@ -8796,7 +8796,6 @@
   "8911e168161fd65e": "Desktop WSL state is unavailable.",
   "540fd44cfe628730": "Failed to load WSL state.",
   "857a246a038cdef7": "The project did not appear in the desktop app.",
-  "408c27891222a45e": [["organization"], " turned off product usage data."],
   "004b2b37fbbf025e": ["Managed by ", ["organization"], "."],
   "b7aedb07ed89a954": "Could not tell whether this environment runs on this computer.",
   "6f0b47519a5e3916": "Port forwarding needs the desktop app.",
@@ -12694,26 +12693,6 @@
   ],
   "e91952ce5869d80c": "now",
   "216ab7514aea1d61": "Start without an agent",
-  "6d3148148a5103aa": [
-    "yunoo collects pseudonymous product usage data to improve the app. To opt out, see the",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "privacy policy"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "See the",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "privacy policy"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Turn on",
   "867aad9fa51d58df": "Set up all",
   "d45aa3e45e1f98e3": [
@@ -18598,8 +18577,6 @@
   ],
   "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
   "4caaafb5bd6e5556": "Legal",
-  "4a135c644f240263": "How we handle your data, including the pseudonymous product usage data yunoo collects.",
-  "839480a750be0623": ["How we handle your data. ", ["telemetryOff"]],
   "2265ff84e6c88e77": "Notices for dependencies, assets, and optional tools used by yunoo.",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
   "83ca942c7163904f": "Combine matching repositories across environments.",
@@ -20509,7 +20486,6 @@
   "85f5f7c3376675f8": "Welcome page",
   "52cc0414cbdbfbcf": "onboarding setup first run getting started agents import projects",
   "c3bdc69d53bbc007": "Privacy policy",
-  "0c46d104588a93ed": "telemetry analytics usage data tracking legal opt out",
   "4a235d1b7925d25e": "OTel OTLP telemetry export endpoints logs traces metrics Grafana",
   "ed563ada609c0b4a": "logs traces processes resource history failures spans cpu memory",
   "5201b8c26ff58c79": "keyboard shortcuts hotkeys commands bindings json",
@@ -22124,5 +22100,7 @@
   "03f05e395eb0ecad": "proactive automatically open subagents agents diff pull request pr right panel agent completion",
   "6b5aa09ae863501a": ["Version mismatch: ", ["serverVersion"], " → ", ["clientVersion"]],
   "895370323ecd088c": "Updates come from source. Pull the latest changes in the repository and rebuild.",
-  "f62679be23ad43cc": "about version update source rebuild"
+  "f62679be23ad43cc": "about version update source rebuild",
+  "e36a9e484510a94c": "How we handle your data.",
+  "160dd590e8960ea9": "privacy data legal"
 }
