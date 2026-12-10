@@ -140,7 +140,7 @@ describe("DesktopConnectionCatalogStore", () => {
           const environment = yield* DesktopEnvironment.DesktopEnvironment;
           const fileSystem = yield* FileSystem.FileSystem;
           const records: ReadonlyArray<
-            PersistedSavedEnvironmentRecord & { relayManaged?: unknown }
+            PersistedSavedEnvironmentRecord & { relayManaged?: { readonly relayUrl: string } }
           > = [
             {
               environmentId: EnvironmentId.make("relay-environment"),

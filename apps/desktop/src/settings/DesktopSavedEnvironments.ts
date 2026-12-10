@@ -20,7 +20,7 @@ interface PersistedSavedEnvironmentStorageRecord extends Omit<
   "desktopSsh"
 > {
   readonly desktopSsh?: PersistedSavedEnvironmentDesktopSsh;
-  readonly relayManaged?: unknown;
+  readonly relayManaged?: { readonly relayUrl: string };
   readonly encryptedBearerToken?: string;
 }
 
@@ -50,7 +50,7 @@ const PersistedSavedEnvironmentStorageRecordSchema = Schema.Struct({
   lastConnectedAt: Schema.NullOr(Schema.String),
   desktopSsh: Schema.optionalKey(DesktopSshTargetSchema),
   // Saved by T3 Code builds for T3 Connect environments; read only to drop them.
-  relayManaged: Schema.optionalKey(Schema.Unknown),
+  relayManaged: Schema.optionalKey(Schema.Struct({ relayUrl: Schema.String })),
   encryptedBearerToken: Schema.optionalKey(Schema.String),
 });
 

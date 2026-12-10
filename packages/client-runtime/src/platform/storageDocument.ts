@@ -17,36 +17,31 @@ export const StoredConnectionCredential = Schema.Struct({
 });
 export type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
 
-const hasTag = (value: unknown, tag: string) =>
-  typeof value === "object" && value !== null && "_tag" in value && value._tag === tag;
-
 // A catalog saved by a T3 Code build can hold T3 Connect routes and key-bound credentials.
-const ArrayWithoutRetired = <S extends Schema.Top>(item: S, retired: (value: unknown) => boolean) =>
-  Schema.Array(Schema.Unknown).pipe(
+const RetiredTarget = Schema.TaggedStruct("RelayConnectionTarget", {});
+const RetiredCredential = Schema.Struct({
+  credential: Schema.TaggedStruct("DpopConnectionCredential", {}),
+});
+
+const ArrayWithoutRetired = <S extends Schema.Top, R extends Schema.Top>(item: S, retired: R) => {
+  const isRetired = Schema.is(retired);
+  return Schema.Array(Schema.Union([item, retired])).pipe(
     Schema.decodeTo(
-      Schema.Array(item),
+      Schema.Array(Schema.toType(item)),
       SchemaTransformation.transform({
-        decode: (values) =>
-          values.filter((value) => !retired(value)) as ReadonlyArray<S["Encoded"]>,
+        decode: (values): ReadonlyArray<S["Type"]> =>
+          values.filter((value): value is S["Type"] => !isRetired(value)),
         encode: (values) => values,
       }),
     ),
   );
+};
 
 export const ConnectionCatalogDocument = Schema.Struct({
   schemaVersion: Schema.Literal(1),
-  targets: ArrayWithoutRetired(PersistedConnectionTarget, (target) =>
-    hasTag(target, "RelayConnectionTarget"),
-  ),
+  targets: ArrayWithoutRetired(PersistedConnectionTarget, RetiredTarget),
   profiles: Schema.Array(ConnectionProfile),
-  credentials: ArrayWithoutRetired(
-    StoredConnectionCredential,
-    (stored) =>
-      typeof stored === "object" &&
-      stored !== null &&
-      "credential" in stored &&
-      hasTag(stored.credential, "DpopConnectionCredential"),
-  ),
+  credentials: ArrayWithoutRetired(StoredConnectionCredential, RetiredCredential),
   // Pull request routing grants. The field name predates the rename and stays, so older and
   // newer clients sharing this document keep reading and revoking the same grants.
   githubRoutingPermissions: Schema.optionalKey(Schema.Array(StoredPullRequestRoutingPermission)),
