@@ -7,20 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { Command } from "effect/cli";
 
-export const YUNOO_COLORS = [
-  "#5b7cf6",
-  "#3fb8a1",
-  "#f08a3c",
-  "#e05a9c",
-  "#8b5cf6",
-  "#6cbf5c",
-  "#e5534b",
-  "#e9e4da",
-] as const;
-
-export const YUNOO_ACCESSORIES = ["glasses", "headphones", "hardhat", "magnifier"] as const;
-
-export type YunooAccessory = (typeof YUNOO_ACCESSORIES)[number];
+import { YUNOO_ACCESSORIES, YUNOO_COLORS, type YunooAccessory } from "@yunoo/contracts";
 
 const CX = 32;
 const CY = 39;

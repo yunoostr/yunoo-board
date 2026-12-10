@@ -470,6 +470,17 @@ import {
 } from "./scheduledTask.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import {
+  Bot,
+  BotCreateInput,
+  BotDetails,
+  BotError,
+  BotEvent,
+  BotIdInput,
+  BotList,
+  BotSetPictureInput,
+  BotUpdateInput,
+} from "./bots.ts";
+import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
   ProjectCloneListEvent,
@@ -678,6 +689,14 @@ export const WS_METHODS = {
   secretsAnswerRequest: "secrets.answerRequest",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
+
+  botsList: "bots.list",
+  botsGet: "bots.get",
+  botsCreate: "bots.create",
+  botsUpdate: "bots.update",
+  botsSetPicture: "bots.setPicture",
+  botsDelete: "bots.delete",
+  botsSubscribe: "bots.subscribe",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -2576,6 +2595,50 @@ const WsScheduledTasksRotateWebhookTokenRpc = Rpc.make(
   },
 );
 
+const BotRpcError = Schema.Union([BotError, EnvironmentAuthorizationError]);
+
+const WsBotsListRpc = Rpc.make(WS_METHODS.botsList, {
+  payload: Schema.Struct({}),
+  success: BotList,
+  error: BotRpcError,
+});
+
+const WsBotsGetRpc = Rpc.make(WS_METHODS.botsGet, {
+  payload: BotIdInput,
+  success: BotDetails,
+  error: BotRpcError,
+});
+
+const WsBotsCreateRpc = Rpc.make(WS_METHODS.botsCreate, {
+  payload: BotCreateInput,
+  success: Bot,
+  error: BotRpcError,
+});
+
+const WsBotsUpdateRpc = Rpc.make(WS_METHODS.botsUpdate, {
+  payload: BotUpdateInput,
+  success: Bot,
+  error: BotRpcError,
+});
+
+const WsBotsSetPictureRpc = Rpc.make(WS_METHODS.botsSetPicture, {
+  payload: BotSetPictureInput,
+  success: Bot,
+  error: BotRpcError,
+});
+
+const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
+  payload: BotIdInput,
+  error: BotRpcError,
+});
+
+const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotEvent,
+  error: BotRpcError,
+  stream: true,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2713,6 +2776,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsSaveDefinitionRpc,
   WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
+  WsBotsListRpc,
+  WsBotsGetRpc,
+  WsBotsCreateRpc,
+  WsBotsUpdateRpc,
+  WsBotsSetPictureRpc,
+  WsBotsDeleteRpc,
+  WsBotsSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
