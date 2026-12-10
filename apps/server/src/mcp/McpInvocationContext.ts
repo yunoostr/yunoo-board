@@ -178,7 +178,7 @@ export interface McpInvocationScope {
 }
 
 /**
- * A `t3-thread://` link, which yunoo renders as a thread chip. A known `title` labels the chip for
+ * A `yunoo-thread://` link, which yunoo renders as a thread chip. A known `title` labels the chip for
  * clients that cannot load this environment's threads.
  */
 export const threadLinkFor = (
@@ -190,7 +190,7 @@ export const threadLinkFor = (
 export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
->()("t3/mcp/McpInvocationContext") {}
+>()("yunoo/mcp/McpInvocationContext") {}
 
 export const pendingUploadOwner = (scope: McpInvocationScope): string =>
   scope.thread?.threadId ?? scope.requestNamespace;

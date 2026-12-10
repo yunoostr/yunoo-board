@@ -32,13 +32,13 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      // A stale `t3` earlier on PATH (an old npm/nvm global) makes `t3 service install`
+      // A stale `yunoo` earlier on PATH (an old npm/nvm global) makes `yunoo service install`
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
-        `The installed service launcher speaks protocol ${launcherProtocol}, but t3@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `The installed service launcher speaks protocol ${launcherProtocol}, but yunoo@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
         `On the server machine, build and install this exact version from https://github.com/yunoostr/yunoo-board.`,
-        `Check that \`t3 --version\` prints ${version} and that \`which -a t3\` lists no older t3 (such as an npm or nvm install) first, then run \`~/.local/bin/t3 service install\` (the installer's default path).`,
-        "Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it.",
+        `Check that \`yunoo --version\` prints ${version} and that \`which -a yunoo\` lists no older yunoo (such as an npm or nvm install) first, then run \`~/.local/bin/yunoo service install\` (the installer's default path).`,
+        "Updating the desktop app does not update this CLI, and `yunoo service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
     };
   }
@@ -48,7 +48,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `Could not read this database to confirm t3@${version} supports it.`,
+      reason: `Could not read this database to confirm yunoo@${version} supports it.`,
     };
   }
   const newer = recorded
@@ -58,7 +58,7 @@ export function runServicePreflight(input: {
     return {
       status: "blocked",
       version,
-      reason: `This database has migrations that t3@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running t3@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
+      reason: `This database has migrations that yunoo@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running yunoo@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
     };
   }
 

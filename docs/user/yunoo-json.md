@@ -1,14 +1,16 @@
-# Project configuration (`t3.json`) and actions
+# Project configuration (`yunoo.json`) and actions
 
-Check a `t3.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
+Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
+
+A repository that still has a `t3.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to silence the warning.
 
 ## Inheritance order
 
-Settings that `t3.json` can declare resolve in this order (first non-inherited value wins):
+Settings that `yunoo.json` can declare resolve in this order (first non-inherited value wins):
 
 1. **Project override** in Settings
 2. **Environment setting** in Settings
-3. **`t3.json`** in the repository
+3. **`yunoo.json`** in the repository
 4. **Built-in default**
 
 ## Schema reference
@@ -62,7 +64,7 @@ There is no hosted JSON schema in yunoo. Example:
 
 ## Project actions (`scripts`)
 
-Import `t3.json` scripts or define local actions in **Settings → Projects → Actions** (run them from the thread details panel, command palette, or [keybindings](./keybindings.md) via `script.<id>.run`).
+Import `yunoo.json` scripts or define local actions in **Settings → Projects → Actions** (run them from the thread details panel, command palette, or [keybindings](./keybindings.md) via `script.<id>.run`).
 
 | Field                 | Description                                                                                                                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -76,4 +78,4 @@ Import `t3.json` scripts or define local actions in **Settings → Projects → 
 | `previewUrl`          | Opens this URL in the in-app browser when the script runs (desktop only).                                                                                                                     |
 | `autoOpenPreview`     | Automatically opens the browser panel at `previewUrl` on script start.                                                                                                                        |
 
-> Note: In multi-repo projects, only the project folder's `t3.json` is read—nested repo `t3.json` files are ignored.
+> Note: In multi-repo projects, only the project folder's `yunoo.json` is read—nested repo `yunoo.json` files are ignored.

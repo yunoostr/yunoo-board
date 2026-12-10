@@ -13,6 +13,7 @@
   "be9c862bf6362cf6": "index.html を含むビルドフォルダーのフルパスを入力してください。",
   "2fcf62b16083c240": "フロントエンドの設定を保存できませんでした",
   "e65bbe9fcd576a10": "OK",
+  "96073b4c094988df": "yunoo はソースからアップデートします。リポジトリの最新の変更を取得して再ビルドするか、最後に起動できたバージョンをチェックアウトしてください。",
   "e028b8f0d1a2d602": "組織の管理ポリシーにより yunoo の起動が停止されました。以下の詳細を IT 管理者に送ってください。",
   "4b817b590c01fd1b": "yunoo を起動できませんでした",
   "2a1bb6d6e945a5e9": "詳細をコピー",
@@ -23,11 +24,39 @@
   "f6bd81fbe3a76eac": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "7fdaebfbac88a0c4": "yunoo を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "f96ba4a9cd154949": "バックグラウンドサービスなどの別の yunoo サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスがこのディレクトリ用に設定されています。そのサーバーを停止するか、`t3 update` を試してください。古いランチャーが更新できない場合は、`t3 service uninstall` を実行し、必要に応じて最新の CLI から `t3 service install` で再インストールしてください。`t3` がない、または古い場合は `npx t3@latest` を使い、各コマンドにサービスの yunoo ホームを指定した `--base-dir` を渡してください。その後、yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "78b3d3f27eb15637": "yunoo のバックグラウンドサービスがこの yunoo ホームを使用しています (PID pid、ポート port、バージョン version)。この yunoo ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "afe1aa24b061e20d": "yunoo のバックグラウンドサービスがこの yunoo ホームを使用しています (PID pid、ポート port)。この yunoo ホームを指定した `--base-dir` を付けて `t3 service uninstall` で停止し、yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "8352a7a731b7a45d": "別の yunoo サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの yunoo ホームを使用しています (PID pid、ポート port、バージョン version)。別のマシンの yunoo アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
-  "c7bbb341b843d923": "別の yunoo サーバー (`t3 serve` や SSH 経由で起動したものなど) がこの yunoo ホームを使用しています (PID pid、ポート port)。別のマシンの yunoo アプリが SSH 経由で起動した場合、そのアプリが再起動します。そのアプリで SSH 環境を削除するか切断するか、アプリを終了してください。その後サーバーを停止し、yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
+  "dac98da853d3674d": "Another yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Use `npx yunoo@latest` if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command. Then reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "37fa613fe9d90d33": [
+    "The yunoo background service is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "3674cfb0693a9389": [
+    "The yunoo background service is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "64af2a8d05685c07": [
+    "Another yunoo server (for example `yunoo serve`, or one started over SSH) is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "ec0c3fef6dd87ea3": [
+    "Another yunoo server (for example `yunoo serve`, or one started over SSH) is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
   "90ccaf218f2b1927": "画面収録を設定",
   "bec9cd92b8557fb9": "アクセシビリティを設定",
   "b4083a48aa3b4572": "フルディスクアクセスを設定",
@@ -139,6 +168,5 @@
   "699e785bd8e7ccee": "メールアドレスをコピー",
   "7b82ecc522028dbb": "画像をコピー",
   "a99041bf11de0677": "デスクトップの構成",
-  "4188ef53a7b02ef1": "画像",
-  "96073b4c094988df": "yunoo はソースからアップデートします。リポジトリの最新の変更を取得して再ビルドするか、最後に起動できたバージョンをチェックアウトしてください。"
+  "4188ef53a7b02ef1": "画像"
 }

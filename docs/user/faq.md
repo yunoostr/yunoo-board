@@ -9,7 +9,7 @@ Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Ki
 ## Why use yunoo instead of Claude Code or the Codex app?
 
 - **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
-- **Remote-first**: Run `t3 up` on any box and drive it from anywhere.
+- **Remote-first**: Run `yunoo up` on any box and drive it from anywhere.
 - **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
 
 ## Can I use yunoo with my Claude Code subscription?
@@ -30,7 +30,7 @@ Since v0.1.7, Claude in yunoo drains your 5-hour limit at the same rate as Claud
 
 ## How do I use yunoo remotely?
 
-Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via LAN or Tailscale. See [Remote access](./remote-access.md).
+Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `yunoo up` on that machine and connect via LAN or Tailscale. See [Remote access](./remote-access.md).
 
 ## How do I use yunoo on my phone?
 
@@ -68,7 +68,7 @@ Yes—on-device speech on iOS, Android, and macOS 26+ desktop, or via a paired e
 
 ## Does it work on Windows, Mac, and Linux?
 
-Yes, all three (desktop app and CLI). Note: there is no standalone `t3` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
+Yes, all three (desktop app and CLI). Note: there is no standalone `yunoo` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
 
 ## Why is my provider not showing up?
 

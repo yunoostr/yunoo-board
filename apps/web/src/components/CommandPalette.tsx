@@ -2006,7 +2006,7 @@ function OpenCommandPaletteDialog(props: {
         "grouping",
         "checkout",
         "remove",
-        "t3.json",
+        "yunoo.json",
       ],
       title: gt`Project settings`,
       description: contextualProjectGroup.displayName,

@@ -512,7 +512,7 @@ describe("threadLinkContextReferences", () => {
     const pasted = threadLinkContextReferences(
       [
         "https://app.t3.codes/threads/env-1/t1",
-        "<t3-thread://v2/env-1/t2>",
+        "<yunoo-thread://v2/env-1/t2>",
         "[Written](https://app.t3.codes/threads/env-2/t3)",
       ].join(" "),
       [],
@@ -534,7 +534,7 @@ describe("threadLinkContextReferences", () => {
 
   it("names a chip from a written label's text when the thread is unknown here", () => {
     const pasted = threadLinkContextReferences(
-      "[snake\\_case \\*notes\\*](t3-thread://v2/env-1/t1) [first\\\nsecond](t3-thread://v2/env-1/t2)",
+      "[snake\\_case \\*notes\\*](yunoo-thread://v2/env-1/t1) [first\\\nsecond](yunoo-thread://v2/env-1/t2)",
       [],
       () => undefined,
     );

@@ -1,5 +1,6 @@
 import {
   MAX_HANDOFF_SUBAGENT_BRANCHES,
+  LEGACY_T3_PROJECT_FILE_NAME,
   T3_PROJECT_FILE_NAME,
   VcsProcessTimeoutError,
   type WorktreeSubmodules,
@@ -189,7 +190,7 @@ export class HandoffGit extends Context.Service<
       readonly branch: string | null;
       readonly tip: string;
       readonly snapshot: string;
-      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:t3.json. */
+      /** Project's saved worktreeSubmodules setting; null falls back to repoRoot's HEAD:yunoo.json. */
       readonly submodules?: WorktreeSubmodules | null | undefined;
       /** True when the move arrived over a non-full-access peer link. */
       readonly fenced?: boolean | undefined;
@@ -203,7 +204,7 @@ export class HandoffGit extends Context.Service<
       HandoffGitError
     >;
   }
->()("t3/peer/handoff/HandoffGit") {}
+>()("yunoo/peer/handoff/HandoffGit") {}
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: "T3 Code",
@@ -1558,16 +1559,17 @@ const make = Effect.gen(function* () {
         savedSetting != null
           ? null
           : // Read repoRoot's own HEAD so incoming bundle content cannot override destination policy.
-            yield* git(repoRoot, ["show", `HEAD:${T3_PROJECT_FILE_NAME}`], {
-              allowNonZeroExit: true,
-            }).pipe(
-              Effect.map((result) =>
-                result.exitCode === 0 && !result.stdoutTruncated
-                  ? parseT3ProjectFile(result.stdout)
-                  : null,
-              ),
-              Effect.orElseSucceed(() => null),
-            );
+            yield* Effect.gen(function* () {
+              for (const name of [T3_PROJECT_FILE_NAME, LEGACY_T3_PROJECT_FILE_NAME]) {
+                const result = yield* git(repoRoot, ["show", `HEAD:${name}`], {
+                  allowNonZeroExit: true,
+                });
+                if (result.exitCode === 0 && !result.stdoutTruncated) {
+                  return parseT3ProjectFile(result.stdout);
+                }
+              }
+              return null;
+            }).pipe(Effect.orElseSucceed(() => null));
       return resolveProjectFileBackedSetting(
         "worktreeSubmodules",
         savedSetting ?? null,

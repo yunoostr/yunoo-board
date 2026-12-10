@@ -99,7 +99,7 @@ Type=Application
 Icon=t3code-nightly
 StartupWMClass=com.t3tools.T3Code
 Categories=Development;
-MimeType=x-scheme-handler/t3code;
+MimeType=x-scheme-handler/yunoo;
 EOF
 
   install -Dm644 "$srcdir/${pkgname}-${pkgver}-LICENSE" \

@@ -13,6 +13,7 @@
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",
   "2fcf62b16083c240": "Não foi possível salvar a preferência da interface",
   "e65bbe9fcd576a10": "OK",
+  "96073b4c094988df": "O yunoo se atualiza pelo código-fonte. Puxe as últimas mudanças do repositório e recompile, ou volte para a última versão que iniciou.",
   "e028b8f0d1a2d602": "A política gerenciada da sua organização impediu o yunoo de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "4b817b590c01fd1b": "O yunoo não pôde iniciar",
   "2a1bb6d6e945a5e9": "Copiar detalhes",
@@ -23,11 +24,39 @@
   "f6bd81fbe3a76eac": "O yunoo vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "7fdaebfbac88a0c4": "Usando o backend do Windows para que o yunoo possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
-  "f96ba4a9cd154949": "Outro servidor do yunoo, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o yunoo home do serviço em cada comando. Depois, reabra o yunoo. Você também pode definir um YUNOO_HOME separado e parear com o servidor em execução.",
-  "78b3d3f27eb15637": "O serviço em segundo plano do yunoo está usando este yunoo home (PID pid, porta port, versão version). Pare-o com `t3 service uninstall`, passando `--base-dir` com este yunoo home, e reabra o yunoo. Você também pode definir um YUNOO_HOME separado e parear com o servidor em execução.",
-  "afe1aa24b061e20d": "O serviço em segundo plano do yunoo está usando este yunoo home (PID pid, porta port). Pare-o com `t3 service uninstall`, passando `--base-dir` com este yunoo home, e reabra o yunoo. Você também pode definir um YUNOO_HOME separado e parear com o servidor em execução.",
-  "8352a7a731b7a45d": "Outro servidor do yunoo (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este yunoo home (PID pid, porta port, versão version). Se um app do yunoo em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o yunoo. Você também pode definir um YUNOO_HOME separado e parear com o servidor em execução.",
-  "c7bbb341b843d923": "Outro servidor do yunoo (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este yunoo home (PID pid, porta port). Se um app do yunoo em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o yunoo. Você também pode definir um YUNOO_HOME separado e parear com o servidor em execução.",
+  "dac98da853d3674d": "Another yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Use `npx yunoo@latest` if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command. Then reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "37fa613fe9d90d33": [
+    "The yunoo background service is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "3674cfb0693a9389": [
+    "The yunoo background service is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "64af2a8d05685c07": [
+    "Another yunoo server (for example `yunoo serve`, or one started over SSH) is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    ", version ",
+    ["version"],
+    "). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
+  "ec0c3fef6dd87ea3": [
+    "Another yunoo server (for example `yunoo serve`, or one started over SSH) is using this yunoo home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+  ],
   "90ccaf218f2b1927": "Configurar Gravação de Tela",
   "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
@@ -136,6 +165,5 @@
   "699e785bd8e7ccee": "Copiar endereço de e-mail",
   "7b82ecc522028dbb": "Copiar imagem",
   "a99041bf11de0677": "Configuração do desktop",
-  "4188ef53a7b02ef1": "Imagens",
-  "96073b4c094988df": "O yunoo se atualiza pelo código-fonte. Puxe as últimas mudanças do repositório e recompile, ou volte para a última versão que iniciou."
+  "4188ef53a7b02ef1": "Imagens"
 }

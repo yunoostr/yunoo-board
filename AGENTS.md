@@ -18,13 +18,13 @@ Lots of apps have gotten bogged down with bad tech decisions and "slop". We have
 
 ### 3. Remote ready
 
-The architecture of T3 Code's websocket layer (`t3`) enables a lot of awesome remote features. These have become core to the product. Whether users are connecting directly over their local network or using Tailscale, we need to make sure new features are properly supported.
+The architecture of T3 Code's websocket layer (`yunoo`) enables a lot of awesome remote features. These have become core to the product. Whether users are connecting directly over their local network or using Tailscale, we need to make sure new features are properly supported.
 
 ### 4. Multi-surface
 
 T3 Code has 3 key app surfaces: **web**, **desktop**, and **mobile**.
 
-**Web** is kind of two surfaces: the web app the `t3` command serves locally, and a hosted build (a static deployment built with `VITE_HOSTED_APP_URL`, which yunoo does not run by default). Both need to be supported by all new features where reasonable.
+**Web** is kind of two surfaces: the web app the `yunoo` command serves locally, and a hosted build (a static deployment built with `VITE_HOSTED_APP_URL`, which yunoo does not run by default). Both need to be supported by all new features where reasonable.
 
 **Desktop** is the main surface most users install first. It's a full Electron app that bundles the server runner as well. The desktop app can also be used as the host server, allowing remote connections from another browser or the mobile app.
 
@@ -89,7 +89,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 ## Pull requests
 
 - Never make a PR unless the developer explicitly asks you to do so.
-- `origin` is not always GitHub. Check `git remote get-url origin` before your first forge command and use that forge's CLI and skill. See [Forge mirror](docs/operations/00_development.md#forge-mirror-optional).
+- `origin` is GitHub (`yunoostr/yunoo-board`); use `gh`.
 - Conventional commit titles, plain language: `fix(web): new threads no longer spike CPU`.
 - Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof (including ephemeral repro output or captures); `Tests kept: none` is normal when a fix does not clear the keep bar. End with the model and harness that did the work.
 - UI changes need before/after images; motion or timing needs a short video. Upload PR evidence to GitHub—never commit PR-only screenshots or assets.

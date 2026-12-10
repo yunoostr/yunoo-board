@@ -10,6 +10,7 @@ import {
   type TaskFolderError,
   type Project as ProjectRecord,
   type ServerProvider,
+  LEGACY_T3_PROJECT_FILE_NAME,
   T3_PROJECT_FILE_NAME,
 } from "@yunoo/contracts";
 import type { Tool } from "effect/ai";
@@ -134,14 +135,19 @@ const projectWorktreePath = Effect.fn("mcp.assertProjectWorktree")(function* (
   });
 });
 
-/** The composer falls back to the project's t3.json when no setting picks the mode. */
+/** The composer falls back to the project's yunoo.json when no setting picks the mode. */
 const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(function* (
   workspaceRoot: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const contents = yield* fileSystem
     .readFileString(`${workspaceRoot}/${T3_PROJECT_FILE_NAME}`)
-    .pipe(Effect.orElseSucceed(() => null));
+    .pipe(
+      Effect.catch(() =>
+        fileSystem.readFileString(`${workspaceRoot}/${LEGACY_T3_PROJECT_FILE_NAME}`),
+      ),
+      Effect.orElseSucceed(() => null),
+    );
   return resolveProjectFileBackedSetting(
     "defaultThreadEnvMode",
     null,

@@ -68,12 +68,12 @@ describe("ElectronProtocol", () => {
       });
       const protocol = yield* ElectronProtocol.ElectronProtocol;
       yield* protocol.registerDesktopProtocol({
-        scheme: "t3code",
+        scheme: "yunoo",
         custom: () => undefined,
         assetDirectory: directory,
       });
       const request = (pathname: string, init?: RequestInit) =>
-        Effect.promise(() => handler!(new Request(`t3code://app${pathname}`, init)));
+        Effect.promise(() => handler!(new Request(`yunoo://app${pathname}`, init)));
 
       const page = yield* request("/settings/connections");
       assert.equal(yield* Effect.promise(() => page.text()), "<html>app</html>");
@@ -124,14 +124,14 @@ describe("ElectronProtocol", () => {
           handler = next;
         });
         yield* (yield* ElectronProtocol.ElectronProtocol).registerDesktopProtocol({
-          scheme: "t3code",
+          scheme: "yunoo",
           assetDirectory: directory,
           custom: frontend.current,
         });
         const document = () =>
           Effect.promise(() =>
             handler!(
-              new Request("t3code://app/", {
+              new Request("yunoo://app/", {
                 headers: { accept: "text/html" },
               }),
             ).then((response) => response.text()),
@@ -142,7 +142,7 @@ describe("ElectronProtocol", () => {
         yield* fs.remove(`${custom}/index.html`);
         assert.include(yield* document(), "Use bundled frontend");
         const missing = yield* Effect.promise(() =>
-          handler!(new Request("t3code://app/missing.js")),
+          handler!(new Request("yunoo://app/missing.js")),
         );
         assert.equal(missing.status, 404);
         yield* frontend.restore;
@@ -166,12 +166,12 @@ describe("ElectronProtocol", () => {
         const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
         yield* protocol.registerDesktopProtocol({
-          scheme: "t3code",
+          scheme: "yunoo",
           custom: frontend.current,
           assetDirectory: directory,
         });
         const request = (path: string) =>
-          Effect.promise(() => handler!(new Request(`t3code://app${path}`)));
+          Effect.promise(() => handler!(new Request(`yunoo://app${path}`)));
         let changed = yield* Deferred.make<void>();
         yield* frontend.onChange(() => Deferred.doneUnsafe(changed, Effect.void));
         const select = (server: string) => frontend.choose({ server }, () => Effect.succeed(true));
@@ -267,7 +267,7 @@ describe("ElectronProtocol", () => {
         Effect.gen(function* () {
           const protocol = yield* ElectronProtocol.ElectronProtocol;
           yield* protocol.registerDesktopProtocol({
-            scheme: "t3code-dev",
+            scheme: "yunoo-dev",
             custom: () => undefined,
             targetOrigin: new URL("http://127.0.0.1:3773/"),
           });
@@ -275,11 +275,11 @@ describe("ElectronProtocol", () => {
 
           const response = yield* Effect.promise(() =>
             handler!(
-              new Request("t3code-dev://app/api/health?verbose=1", {
+              new Request("yunoo-dev://app/api/health?verbose=1", {
                 headers: {
                   accept: "application/json",
-                  origin: "t3code-dev://app",
-                  referer: "t3code-dev://app/",
+                  origin: "yunoo-dev://app",
+                  referer: "yunoo-dev://app/",
                   "sec-fetch-site": "same-origin",
                 },
               }),
@@ -296,18 +296,18 @@ describe("ElectronProtocol", () => {
           );
           assert.include(
             response.headers.get("content-security-policy") ?? "",
-            "img-src 'self' t3code-dev: blob: data: http: https:",
+            "img-src 'self' yunoo-dev: blob: data: http: https:",
           );
           assert.include(
             response.headers.get("content-security-policy") ?? "",
-            "font-src 'self' t3code-dev: data:",
+            "font-src 'self' yunoo-dev: data:",
           );
         }),
       );
 
       assert.deepEqual(
         handleMock.mock.calls.map((call) => call[0]),
-        ["t3code-dev"],
+        ["yunoo-dev"],
       );
       assert.equal(netFetchMock.mock.calls[0]?.[0], "http://127.0.0.1:3773/api/health?verbose=1");
       const forwardedHeaders = new Headers(netFetchMock.mock.calls[0]?.[1]?.headers);
@@ -315,7 +315,7 @@ describe("ElectronProtocol", () => {
       assert.isNull(forwardedHeaders.get("origin"));
       assert.isNull(forwardedHeaders.get("referer"));
       assert.isNull(forwardedHeaders.get("sec-fetch-site"));
-      assert.deepEqual(unhandleMock.mock.calls, [["t3code-dev"]]);
+      assert.deepEqual(unhandleMock.mock.calls, [["yunoo-dev"]]);
     }).pipe(Effect.provide(layerProtocol)),
   );
 });

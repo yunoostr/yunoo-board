@@ -2,14 +2,16 @@
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
-import type {
-  FilesystemEntryMetadata,
-  FilesystemGetMetadataInput,
-  FilesystemGetMetadataResult,
-  ProjectReadFileInput,
-  ProjectReadFileResult,
-  ProjectWriteFileInput,
-  ProjectWriteFileResult,
+import {
+  LEGACY_T3_PROJECT_FILE_NAME,
+  T3_PROJECT_FILE_NAME,
+  type FilesystemEntryMetadata,
+  type FilesystemGetMetadataInput,
+  type FilesystemGetMetadataResult,
+  type ProjectReadFileInput,
+  type ProjectReadFileResult,
+  type ProjectWriteFileInput,
+  type ProjectWriteFileResult,
 } from "@yunoo/contracts";
 import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -23,6 +25,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
+import { warnLegacyProjectFile } from "../project/legacyProjectFile.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -143,7 +146,7 @@ export class WorkspaceFileSystem extends Context.Service<
       | KnownWorkspaces.UnknownWorkspaceError
     >;
   }
->()("t3/workspace/WorkspaceFileSystem") {}
+>()("yunoo/workspace/WorkspaceFileSystem") {}
 
 const UTF8_BOM = "\uFEFF";
 
@@ -393,8 +396,8 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
-    "WorkspaceFileSystem.readFile",
+  const readFileAt: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
+    "WorkspaceFileSystem.readFileAt",
   )(function* (input) {
     const target = yield* resolveReadTarget(input);
     const absentResult = {
@@ -659,6 +662,19 @@ export const make = Effect.gen(function* () {
       yield* workspaceEntries.refresh(input.cwd);
     }
     return { relativePath: target.relativePath };
+  });
+
+  const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
+    "WorkspaceFileSystem.readFile",
+  )(function* (input) {
+    const result = yield* readFileAt(input);
+    if (input.relativePath !== T3_PROJECT_FILE_NAME || result.exists !== false) return result;
+    const legacy = yield* readFileAt({ ...input, relativePath: LEGACY_T3_PROJECT_FILE_NAME }).pipe(
+      Effect.orElseSucceed(() => result),
+    );
+    if (legacy.exists === false) return result;
+    yield* warnLegacyProjectFile(input.cwd);
+    return { ...legacy, relativePath: result.relativePath };
   });
 
   return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });

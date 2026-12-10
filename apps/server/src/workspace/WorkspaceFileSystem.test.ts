@@ -360,6 +360,26 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         }),
     );
 
+    it.effect("reads a legacy t3.json only while yunoo.json is absent", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        const read = () =>
+          workspaceFileSystem.readFile({ cwd, relativePath: "yunoo.json", allowMissing: true });
+
+        expect((yield* read()).exists).toBe(false);
+
+        yield* writeTextFile(cwd, "t3.json", '{"iconPath":"old.svg"}');
+        expect(yield* read()).toMatchObject({
+          relativePath: "yunoo.json",
+          contents: '{"iconPath":"old.svg"}',
+        });
+
+        yield* writeTextFile(cwd, "yunoo.json", '{"iconPath":"new.svg"}');
+        expect((yield* read()).contents).toBe('{"iconPath":"new.svg"}');
+      }),
+    );
+
     it.effect("drops a multibyte character split by the read limit", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
