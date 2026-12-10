@@ -5335,6 +5335,175 @@ it.effect("getWorktreeThreadIds returns both active and archived threads owning 
   }).pipe(Effect.provide(Layer.fresh(layerOmittableShellTest)), Effect.scoped),
 );
 
+const launchThreadTags = [ORCHESTRATION_V2_WS_METHODS.launchThread] as const;
+const launchThreadRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof launchThreadTags)[number]
+    > => !(launchThreadTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+const haikuModels: ServerProvider["models"] = [
+  {
+    slug: "claude-haiku-5-5",
+    name: "Haiku",
+    isCustom: false,
+    capabilities: {
+      optionDescriptors: [
+        {
+          id: "effort",
+          label: "Effort",
+          type: "select",
+          options: [{ id: "low", label: "Low" }],
+        },
+      ],
+    },
+  },
+];
+
+it.effect("launches a bot's task on the bot's model and permissions, in a new worktree", () =>
+  Effect.gen(function* () {
+    const launched = yield* Deferred.make<ThreadLaunchService.ThreadLaunchInput>();
+    const projectId = ProjectId.make("project:bot-launch");
+    const claude = ProviderInstanceId.make("claude");
+    const scopes = [AuthOrchestrationOperateScope];
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.fresh(layerConfigSources),
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+      Layer.mock(ServerRuntimeStartup.ServerRuntimeStartup)({
+        enqueueCommand: (effect) => effect,
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed([
+          {
+            instanceId: claude,
+            driver: ProviderDriverKind.make("claudeAgent"),
+            status: "ready",
+            enabled: true,
+            installed: true,
+            auth: { status: "authenticated" },
+            checkedAt: "2026-12-10T00:00:00.000Z",
+            version: "1.0.0",
+            slashCommands: [],
+            skills: [],
+            models: haikuModels,
+          },
+        ]),
+      }),
+      Layer.mock(Bots.Bots)({
+        get: (id) =>
+          Effect.succeed({
+            id,
+            name: "Arthur",
+            role: "",
+            picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+            projects: [],
+            model: { instanceId: claude, model: "claude-haiku-5-5" },
+            effort: "low",
+            permissions: "auto-accept-edits",
+            skills: [],
+            createdAt: "2026-12-10T00:00:00.000Z",
+            updatedAt: "2026-12-10T00:00:00.000Z",
+            instructions: "",
+          }),
+      }),
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
+        checkWorktreeBase: () => Effect.void,
+        launch: (input) =>
+          Deferred.succeed(launched, input).pipe(
+            Effect.andThen(
+              Effect.fail(
+                new ThreadLaunchService.ThreadLaunchError({
+                  operation: "create-thread",
+                  commandId: input.commandId,
+                  projectId: input.projectId,
+                  cause: "stopped by the test",
+                }),
+              ),
+            ),
+          ),
+      }),
+    );
+    const responses = yield* Queue.unbounded<RpcMessage.FromServerEncoded>();
+    const receive = yield* Deferred.make<Parameters<RpcServer.Protocol["Service"]["run"]>[0]>();
+    const protocol = yield* RpcServer.Protocol.make((write) =>
+      Effect.gen(function* () {
+        yield* Deferred.succeed(receive, write);
+        const serialization = yield* RpcSerialization.RpcSerialization;
+        return {
+          disconnects: yield* Queue.unbounded<number>(),
+          send: (_clientId, response) => Queue.offer(responses, response),
+          end: () => Effect.void,
+          clientIds: Effect.succeed(new Set([0])),
+          initialMessage: Effect.succeedNone,
+          supportsAck: true,
+          supportsTransferables: false,
+          supportsSpanPropagation: false,
+          supportsNotifications: true,
+          codecFor: serialization.codecFor,
+        };
+      }),
+    ).pipe(Effect.provide(RpcSerialization.layerJson));
+    yield* RpcServer.make(launchThreadRpcs, WS_RPC_SERVER_OPTIONS).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("bot-launch-test"),
+            subject: "bot-launch-test",
+            method: "browser-session-cookie",
+            scopes,
+          },
+          yield* ServerBrowser.ServerBrowser,
+          () => Effect.void,
+          { secretReferences: true },
+        ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+      ),
+      Effect.provideService(RpcServer.Protocol, protocol),
+      Effect.forkScoped,
+    );
+    const write = yield* Deferred.await(receive);
+    yield* write(0, {
+      _tag: "Request",
+      id: "1",
+      tag: ORCHESTRATION_V2_WS_METHODS.launchThread,
+      payload: {
+        commandId: "command:bot-launch",
+        projectId,
+        title: "Fix the signup form",
+        modelSelection: { instanceId: "codex", model: "gpt-5.5" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        workspaceStrategy: { type: "root", branch: "main" },
+        botId: "arthur",
+      },
+      headers: [],
+    });
+
+    const input = yield* Deferred.await(launched);
+    assert.deepStrictEqual(input.modelSelection, {
+      instanceId: claude,
+      model: "claude-haiku-5-5",
+      options: [{ id: "effort", value: "low" }],
+    });
+    assert.strictEqual(input.runtimeMode, "auto-accept-edits");
+    assert.deepStrictEqual(input.workspaceStrategy, { type: "worktree", baseRef: "main" });
+    assert.strictEqual(input.botId, "arthur");
+  }).pipe(Effect.provide(Layer.fresh(layerOmittableShellTest)), Effect.scoped),
+);
+
 const serverConfigEventJsonCodec = Schema.toCodecJson(ServerConfigStreamEvent);
 const encodeServerConfigEventJson = Schema.encodeSync(serverConfigEventJsonCodec);
 const decodeServerConfigEventJson = Schema.decodeUnknownSync(serverConfigEventJsonCodec);

@@ -2846,7 +2846,9 @@ export const layerWsRpc = (
                 .enqueueCommand(
                   Effect.gen(function* () {
                     if (input.botId === undefined) return input;
-                    return { ...input, ...botLaunch(yield* bots.get(input.botId), input) };
+                    const bot = yield* bots.get(input.botId);
+                    const providers = yield* providerRegistry.getProviders;
+                    return { ...input, ...(yield* botLaunch(bot, input, providers)) };
                   }).pipe(
                     Effect.flatMap((launch) =>
                       threadLaunch
@@ -2906,6 +2908,13 @@ export const layerWsRpc = (
                   })),
                   Effect.catchTags({
                     AttachmentClaimError: (cause) =>
+                      new OrchestrationV2ThreadLaunchError({
+                        commandId: input.commandId,
+                        projectId: input.projectId,
+                        message: cause.message,
+                        cause,
+                      }),
+                    BotLaunchRejectedError: (cause) =>
                       new OrchestrationV2ThreadLaunchError({
                         commandId: input.commandId,
                         projectId: input.projectId,

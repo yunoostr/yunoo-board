@@ -1,56 +1,118 @@
-import type {
-  Bot,
-  ModelSelection,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  RuntimeMode,
+import {
+  type Bot,
+  type ModelSelection,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  ProviderDriverKind,
+  type RuntimeMode,
+  type ServerProvider,
 } from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { BotTask } from "./Bots.ts";
 
+export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejectedError>()(
+  "BotLaunchRejectedError",
+  { message: Schema.String },
+) {}
+
+/** Only these drivers take the bot's prompt, skills and memory folder. */
+const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
+  ProviderDriverKind.make("claudeAgent"),
+  ProviderDriverKind.make("codex"),
+]);
+
+/** The ids Claude and Codex give their effort setting, for models that don't mark it. */
+const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(["effort", "reasoningEffort"]);
+
 /** A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. */
-export function botLaunch(
+export const botLaunch = Effect.fn("botLaunch")(function* (
   bot: Bot,
   input: {
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
     readonly workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy;
   },
+  providers: ReadonlyArray<ServerProvider>,
 ) {
   const base: ModelSelection = bot.model ?? input.modelSelection;
-  const modelSelection: ModelSelection =
-    bot.effort === null
-      ? base
-      : {
-          ...base,
-          options: [
-            ...(base.options ?? []).filter((option) => option.id !== "effort"),
-            { id: "effort", value: bot.effort },
-          ],
-        };
+  const provider = providers.find((candidate) => candidate.instanceId === base.instanceId);
+  if (provider === undefined) {
+    return yield* new BotLaunchRejectedError({
+      message: `${bot.name}'s provider (${base.instanceId}) isn't set up on this server.`,
+    });
+  }
+  if (!BOT_DRIVERS.has(provider.driver)) {
+    return yield* new BotLaunchRejectedError({ message: "Bots run on Claude or Codex for now." });
+  }
+  let modelSelection = base;
+  if (bot.effort !== null) {
+    const effort = provider.models
+      .find((model) => model.slug === base.model)
+      ?.capabilities?.optionDescriptors?.find(
+        (descriptor) =>
+          descriptor.type === "select" &&
+          (descriptor.role === "reasoning" || EFFORT_OPTION_IDS.has(descriptor.id)),
+      );
+    if (effort?.type !== "select") {
+      return yield* new BotLaunchRejectedError({
+        message: `${base.model} has no effort setting. Clear ${bot.name}'s effort or pick another model.`,
+      });
+    }
+    if (!effort.options.some((option) => option.id === bot.effort)) {
+      return yield* new BotLaunchRejectedError({
+        message: `${base.model} has no "${bot.effort}" effort. Pick another effort for ${bot.name}.`,
+      });
+    }
+    modelSelection = {
+      ...base,
+      options: [
+        ...(base.options ?? []).filter((option) => option.id !== effort.id),
+        { id: effort.id, value: bot.effort },
+      ],
+    };
+  }
   const strategy = input.workspaceStrategy;
   const workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy =
     strategy.type === "worktree"
       ? strategy
       : // Like delegate_task: a new worktree from the branch the user is on.
         { type: "worktree", baseRef: strategy.branch ?? "HEAD" };
-  return {
-    modelSelection,
-    runtimeMode: bot.permissions,
-    workspaceStrategy,
-  };
+  return { modelSelection, runtimeMode: bot.permissions, workspaceStrategy };
+});
+
+const SOUL_MAX_BYTES = 12_000;
+const MEMORY_INDEX_MAX_BYTES = 6_000;
+
+/** The first lines of `text` that fit in `maxBytes`, then a line pointing to the whole file. */
+export function capText(text: string, maxBytes: number, file: string): string {
+  if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
+  let kept = "";
+  let bytes = 0;
+  for (const line of text.split("\n")) {
+    const size = Buffer.byteLength(line, "utf8") + 1;
+    if (bytes + size > maxBytes) break;
+    kept += `${line}\n`;
+    bytes += size;
+  }
+  return `${kept}[truncated, read ${file}]`;
 }
 
 /** Name and role, then `SOUL.md`, then `MEMORY.md` with where the notes live. */
 export function botInstructions(task: BotTask): string {
-  const { bot, memoryDir, memoryIndexPath: memoryIndex } = task;
+  const { bot, memoryDir, memoryIndexPath } = task;
+  const soul = bot.instructions.trim();
+  const memoryIndex = task.memoryIndex.trim();
   const sections = [
     `You are ${bot.name}${bot.role === "" ? "" : `, ${bot.role}`}, a bot on the user's team in yunoo. The user gave you this task.`,
-    ...(bot.instructions.trim() === "" ? [] : [`<soul>\n${bot.instructions.trim()}\n</soul>`]),
+    ...(soul === "" ? [] : [`<soul>\n${capText(soul, SOUL_MAX_BYTES, task.soulPath)}\n</soul>`]),
     [
       "<memory>",
-      `Your memory is ${memoryIndex}, an index with one dated line per note in ${memoryDir}. Read the notes that matter for this task.`,
-      `When you learn something worth keeping, write it to ${memoryDir}/YYYY-MM-DD-topic.md and add its dated line, linking to it, to ${memoryIndex}.`,
-      ...(task.memoryIndex.trim() === "" ? ["The index is empty."] : [task.memoryIndex.trim()]),
+      `Your memory is ${memoryIndexPath}, an index with one dated line per note in ${memoryDir}, newest first. Read the notes that matter for this task.`,
+      `When you learn something worth keeping, write it to ${memoryDir}/YYYY-MM-DD-topic.md and add its dated line, linking to it, at the top of ${memoryIndexPath}.`,
+      memoryIndex === ""
+        ? "The index is empty."
+        : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, memoryIndexPath),
       "</memory>",
     ].join("\n"),
     ...(task.skills.length === 0

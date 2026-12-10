@@ -89,6 +89,8 @@ const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string
 /** What a bot's task needs from its folder. */
 export interface BotTask {
   readonly bot: BotDetails;
+  readonly soulPath: string;
+  readonly skillsDir: string;
   readonly memoryDir: string;
   readonly memoryIndexPath: string;
   /** The contents of `MEMORY.md`, the index of the notes in `memory/`. */
@@ -281,6 +283,8 @@ const make = Effect.gen(function* () {
     }
     return {
       bot,
+      soulPath: path.join(botDir(id), SOUL_FILE),
+      skillsDir,
       memoryDir: path.join(botDir(id), "memory"),
       memoryIndexPath: path.join(botDir(id), MEMORY_FILE),
       memoryIndex,

@@ -59,6 +59,9 @@ export function buildCodexAdditionalContext(
   };
 }
 
+/** The bot's prompt is capped well under this; the limit only guards against a runaway one. */
+const CODEX_BOT_CONTEXT_MAX_ENTRIES = 8;
+
 /** A bot's instructions as numbered entries, each under Codex's per-entry cap. */
 export function buildCodexBotContext(
   botInstructions: string | undefined,
@@ -79,9 +82,11 @@ export function buildCodexBotContext(
   }
   chunks.push(chunk);
   return Object.fromEntries(
-    chunks.map((value, index) => [
-      `yunoo_bot_${String(index + 1).padStart(2, "0")}`,
-      { kind: "application" as const, value },
-    ]),
+    chunks
+      .slice(0, CODEX_BOT_CONTEXT_MAX_ENTRIES)
+      .map((value, index) => [
+        `yunoo_bot_${String(index + 1).padStart(2, "0")}`,
+        { kind: "application" as const, value },
+      ]),
   );
 }

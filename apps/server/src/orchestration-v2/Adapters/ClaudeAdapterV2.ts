@@ -2713,7 +2713,7 @@ export function makeClaudeQueryOptions(input: {
   readonly cwd: string | null;
   /** The thread's other folders: listed in the system prompt and granted as directories. */
   readonly workspace?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["workspace"];
-  readonly botInstructions?: string;
+  readonly bot?: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"];
   readonly attachmentsDir?: string;
   readonly settings?: ClaudeSettings;
   readonly promptSuggestions?: boolean;
@@ -2848,7 +2848,9 @@ export function makeClaudeQueryOptions(input: {
         }),
     ...threadIdentity,
     ...(input.resumeSessionAt === undefined ? {} : { resumeSessionAt: input.resumeSessionAt }),
-    ...(input.allowedTools === undefined ? {} : { allowedTools: [...input.allowedTools] }),
+    ...(input.allowedTools === undefined && input.bot === undefined
+      ? {}
+      : { allowedTools: [...(input.allowedTools ?? []), ...claudeBotAllowedTools(input.bot)] }),
     ...(input.disallowedTools === undefined ? {} : { disallowedTools: [...input.disallowedTools] }),
     ...(input.canUseTool === undefined ? {} : { canUseTool: input.canUseTool }),
     ...(input.allowDangerouslySkipPermissions === true
@@ -2887,7 +2889,7 @@ export function makeClaudeQueryOptions(input: {
           runtimePolicy: {
             cwd: input.cwd,
             workspace: input.workspace,
-            botInstructions: input.botInstructions,
+            bot: input.bot,
           },
         }) +
           (input.mcpServers?.[CLAUDE_YUNOO_MCP_SERVER] === undefined
@@ -2933,12 +2935,26 @@ export function makeClaudeQueryOptions(input: {
   const additionalDirectories = [
     ...(input.cwd === null ? [] : [input.cwd]),
     ...(input.workspace?.extraRoots ?? []),
+    ...(input.bot === undefined ? [] : [input.bot.memoryDir]),
     ...(input.attachmentsDir === undefined ? [] : [input.attachmentsDir]),
     ...claudeLaunchArgDirectories(input.settings?.launchArgs),
   ];
   const withDirectories =
     additionalDirectories.length === 0 ? options : { ...options, additionalDirectories };
   return input.cwd === null ? withDirectories : { ...withDirectories, cwd: input.cwd };
+}
+
+/**
+ * A bot writes its notes in `memory/` (an added directory) and its index `MEMORY.md`, and reads
+ * its own skills. `--add-dir` takes only directories, so the index and the skills get rules; the
+ * rest of the bot's folder, such as `bot.json`, stays out of reach.
+ */
+function claudeBotAllowedTools(
+  bot: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"],
+): Array<string> {
+  if (bot === undefined) return [];
+  // A leading `//` makes a Claude permission rule's path absolute.
+  return [`Edit(/${bot.memoryIndexPath})`, `Read(/${bot.skillsDir}/**)`];
 }
 
 /**
@@ -15150,9 +15166,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(turnInput.runtimePolicy.workspace === undefined
               ? {}
               : { workspace: turnInput.runtimePolicy.workspace }),
-            ...(turnInput.runtimePolicy.botInstructions === undefined
+            ...(turnInput.runtimePolicy.bot === undefined
               ? {}
-              : { botInstructions: turnInput.runtimePolicy.botInstructions }),
+              : { bot: turnInput.runtimePolicy.bot }),
             attachmentsDir,
             settings: adapterOptions.settings,
             // Delegated threads have no one typing, so they never ask for suggestions.

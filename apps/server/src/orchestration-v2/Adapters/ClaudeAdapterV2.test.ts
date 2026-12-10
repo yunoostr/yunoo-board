@@ -310,6 +310,39 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
 
+  it("lets a bot write its memory and read its skills, and nothing else in its folder", () => {
+    const bot = {
+      instructions: "<bot>\nYou are Arthur.\n</bot>",
+      memoryDir: "/bots/arthur/memory",
+      memoryIndexPath: "/bots/arthur/MEMORY.md",
+      skillsDir: "/bots/arthur/skills",
+    };
+    const options = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-bot",
+      resume: false,
+      cwd: "/workspace",
+      bot,
+    });
+    assert.deepEqual(options.additionalDirectories, ["/workspace", "/bots/arthur/memory"]);
+    assert.deepEqual(options.allowedTools, [
+      "Edit(//bots/arthur/MEMORY.md)",
+      "Read(//bots/arthur/skills/**)",
+    ]);
+    assert.include(
+      (options.systemPrompt as { readonly append?: string }).append,
+      "<bot>\nYou are Arthur.\n</bot>",
+    );
+    const plain = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-plain",
+      resume: false,
+      cwd: "/workspace",
+    });
+    assert.deepEqual(plain.additionalDirectories, ["/workspace"]);
+    assert.isUndefined(plain.allowedTools);
+  });
+
   it("passes the thread's other folders and every --add-dir and --plugin-dir launch directory to Claude", () => {
     const options = ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,

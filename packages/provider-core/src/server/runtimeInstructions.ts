@@ -16,7 +16,7 @@ export function buildRuntimeInstructions(runtime: {
   readonly pullRequestLinking?: boolean;
   /** Adds the folder list of a multi-folder thread. */
   readonly runtimePolicy?:
-    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "botInstructions">
+    | Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace" | "bot">
     | undefined;
 }): string {
   const harness = toSingleLine(runtime.harness);
@@ -34,7 +34,7 @@ export function buildRuntimeInstructions(runtime: {
     runtime.pullRequestLinking === false
       ? runtimeInfo
       : `${runtimeInfo}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  const bot = runtime.runtimePolicy?.botInstructions ?? "";
+  const bot = runtime.runtimePolicy?.bot?.instructions ?? "";
   return [linked, workspace, bot].filter((section) => section !== "").join("\n\n");
 }
 

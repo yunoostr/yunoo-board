@@ -976,7 +976,11 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
       input.runtimePolicy.sandboxPolicy === undefined
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
-    const extraRoots = input.runtimePolicy.workspace?.extraRoots ?? [];
+    const bot = input.runtimePolicy.bot;
+    const extraRoots = [
+      ...(input.runtimePolicy.workspace?.extraRoots ?? []),
+      ...(bot === undefined ? [] : [bot.memoryDir, bot.memoryIndexPath]),
+    ];
     const sandboxPolicy =
       baseSandboxPolicy?.type === "workspaceWrite" && extraRoots.length > 0
         ? {
@@ -1029,7 +1033,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
       workspaceInstructions === ""
         ? undefined
         : { yunoo_workspace: { kind: "application" as const, value: workspaceInstructions } };
-    const botContext = buildCodexBotContext(input.runtimePolicy.botInstructions);
+    const botContext = buildCodexBotContext(bot?.instructions);
     const additionalContext =
       yunooContext === undefined &&
       workspaceContext === undefined &&

@@ -147,6 +147,8 @@ export const layerFromProjectStore: Layer.Layer<
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    // ponytail: grows by one id per broken bot thread for the server's life.
+    const loggedBotFailures = new Set<ThreadId>();
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
@@ -194,16 +196,31 @@ export const layerFromProjectStore: Layer.Layer<
             ),
           );
         const botId = input.thread.botId;
-        // A deleted bot leaves its threads readable; they go on as plain threads.
+        // A deleted or unreadable bot leaves its threads readable; they go on as plain threads.
         const bot =
           botId === undefined || Option.isNone(bots)
             ? undefined
             : yield* bots.value.task(botId).pipe(
-                Effect.map(botInstructions),
+                Effect.map((task) => ({
+                  instructions: botInstructions(task),
+                  memoryDir: task.memoryDir,
+                  memoryIndexPath: task.memoryIndexPath,
+                  skillsDir: task.skillsDir,
+                })),
                 Effect.catch((cause) =>
-                  Effect.logWarning("Could not read the thread's bot.", { botId, cause }).pipe(
-                    Effect.as(undefined),
-                  ),
+                  Effect.gen(function* () {
+                    if (!loggedBotFailures.has(input.thread.id)) {
+                      loggedBotFailures.add(input.thread.id);
+                      const log =
+                        cause._tag === "BotNotFoundError" ? Effect.logWarning : Effect.logError;
+                      yield* log("A bot thread runs as a plain thread: its bot can't be read.", {
+                        threadId: input.thread.id,
+                        botId,
+                        cause,
+                      });
+                    }
+                    return undefined;
+                  }),
                 ),
               );
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
@@ -212,7 +229,7 @@ export const layerFromProjectStore: Layer.Layer<
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
-          ...(bot === undefined ? {} : { botInstructions: bot }),
+          ...(bot === undefined ? {} : { bot }),
         });
       }),
     });
