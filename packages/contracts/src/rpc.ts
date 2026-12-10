@@ -472,13 +472,17 @@ import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts
 import {
   Bot,
   BotCreateInput,
+  BotCreateSkillInput,
   BotDetails,
   BotError,
   BotEvent,
   BotIdInput,
+  BotImportSkillInput,
   BotList,
   BotReadMemoryInput,
   BotSetPictureInput,
+  BotSkill,
+  BotSkillList,
   BotUpdateInput,
 } from "./bots.ts";
 import {
@@ -694,6 +698,9 @@ export const WS_METHODS = {
   botsList: "bots.list",
   botsGet: "bots.get",
   botsReadMemory: "bots.readMemory",
+  botsListSkills: "bots.listSkills",
+  botsCreateSkill: "bots.createSkill",
+  botsImportSkill: "bots.importSkill",
   botsCreate: "bots.create",
   botsUpdate: "bots.update",
   botsSetPicture: "bots.setPicture",
@@ -2617,6 +2624,24 @@ const WsBotsReadMemoryRpc = Rpc.make(WS_METHODS.botsReadMemory, {
   error: BotRpcError,
 });
 
+const WsBotsListSkillsRpc = Rpc.make(WS_METHODS.botsListSkills, {
+  payload: BotIdInput,
+  success: BotSkillList,
+  error: BotRpcError,
+});
+
+const WsBotsCreateSkillRpc = Rpc.make(WS_METHODS.botsCreateSkill, {
+  payload: BotCreateSkillInput,
+  success: BotSkill,
+  error: BotRpcError,
+});
+
+const WsBotsImportSkillRpc = Rpc.make(WS_METHODS.botsImportSkill, {
+  payload: BotImportSkillInput,
+  success: BotSkill,
+  error: BotRpcError,
+});
+
 const WsBotsCreateRpc = Rpc.make(WS_METHODS.botsCreate, {
   payload: BotCreateInput,
   success: Bot,
@@ -2787,6 +2812,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsListRpc,
   WsBotsGetRpc,
   WsBotsReadMemoryRpc,
+  WsBotsListSkillsRpc,
+  WsBotsCreateSkillRpc,
+  WsBotsImportSkillRpc,
   WsBotsCreateRpc,
   WsBotsUpdateRpc,
   WsBotsSetPictureRpc,

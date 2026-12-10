@@ -3070,6 +3070,21 @@ export const layerWsRpc = (
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
         [WS_METHODS.botsReadMemory]: (input) => bots.readMemory(input),
+        [WS_METHODS.botsListSkills]: Effect.fn("ws.bots.listSkills")(function* (input) {
+          const bot = yield* bots.get(input.id);
+          const shells =
+            bot.projects.length === 0
+              ? []
+              : yield* projectService
+                  .listShells({ projectIds: bot.projects })
+                  .pipe(Effect.orElseSucceed(() => []));
+          return yield* bots.listSkills({
+            id: input.id,
+            projectRoots: shells.map((shell) => shell.workspaceRoot),
+          });
+        }),
+        [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
+        [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
         [WS_METHODS.botsUpdate]: (input) => bots.update(input),
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),

@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
+import { useRef, useState } from "react";
 import { createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 
@@ -35,6 +36,14 @@ export function usePrimaryBotDetails(id: BotId) {
   );
 }
 
+/** The skills the bot can take: its own folder, Claude Code, and its projects. */
+export function usePrimaryBotSkills(id: BotId) {
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  return useEnvironmentQuery(
+    environmentId === null ? null : botEnvironment.skills({ environmentId, input: { id } }),
+  );
+}
+
 /** `MEMORY.md` or one file of `memory/`; a null path reads nothing. */
 export function usePrimaryBotMemory(id: BotId, path: BotMemoryPath | null) {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
@@ -45,15 +54,26 @@ export function usePrimaryBotMemory(id: BotId, path: BotMemoryPath | null) {
   );
 }
 
-/** Makes a bot with a placeholder name and opens its settings; null until the server is known. */
+/**
+ * Makes a bot with a placeholder name and opens its settings. Null until the server is known
+ * and while a bot is being made, so a second click cannot make a second bot.
+ */
 export function useCreateBot(): (() => Promise<void>) | null {
   const gt = useGT();
   const navigate = useNavigate();
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const create = useAtomCommand(botEnvironment.create);
-  if (environmentId === null) return null;
+  const [pending, setPending] = useState(false);
+  // Two clicks can arrive before the render that disables the button.
+  const running = useRef(false);
+  if (environmentId === null || pending) return null;
   return async () => {
+    if (running.current) return;
+    running.current = true;
+    setPending(true);
     const result = await create({ environmentId, input: { name: gt`New bot` } });
+    running.current = false;
+    setPending(false);
     if (result._tag === "Success") {
       await navigate({ to: "/settings/bots/$botId", params: { botId: result.value.id } });
     }

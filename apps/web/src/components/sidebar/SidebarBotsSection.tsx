@@ -118,14 +118,19 @@ export function SidebarBotsSection(props: {
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
         <h2>{gt`Bots`}</h2>
-        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={onCreateBot}>
+        <SidebarHeaderIconButton
+          label={gt`New bot`}
+          className="size-6"
+          disabled={createBot === null}
+          onClick={onCreateBot}
+        >
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
       {bots.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-2 py-1.5">
           <p className="text-sm text-sidebar-muted-foreground">{gt`No bots yet`}</p>
-          <Button size="xs" variant="outline" onClick={onCreateBot}>
+          <Button size="xs" variant="outline" disabled={createBot === null} onClick={onCreateBot}>
             {gt`Create a bot`}
           </Button>
         </div>

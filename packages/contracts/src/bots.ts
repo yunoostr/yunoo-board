@@ -22,12 +22,28 @@ export const BOT_AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as c
 
 export const BOT_PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 // The id names the bot's folder, so it must stay a plain slug: no separators, dots or spaces.
 export const BotId = TrimmedNonEmptyString.check(
   Schema.isMaxLength(64),
-  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  Schema.isPattern(SLUG_PATTERN),
 ).pipe(Schema.brand("BotId"));
 export type BotId = typeof BotId.Type;
+
+/** Names the folder `skills/<name>` of a bot, so it follows the same rule as a bot id. */
+export const BotSkillName = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(64),
+  Schema.isPattern(SLUG_PATTERN),
+).pipe(Schema.brand("BotSkillName"));
+export type BotSkillName = typeof BotSkillName.Type;
+
+export const BOT_SKILL_SOURCES = ["bot", "claude", "project"] as const;
+export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
+
+/** An imported skill folder may hold at most this many bytes in at most this many files. */
+export const BOT_SKILL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const BOT_SKILL_IMPORT_MAX_FILES = 500;
 
 const BotName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const BotRole = TrimmedString.check(Schema.isMaxLength(120));
@@ -130,6 +146,32 @@ export const BotSetPictureInput = Schema.Struct({
 });
 export type BotSetPictureInput = typeof BotSetPictureInput.Type;
 
+/** A skill found in one of the three places a bot can take skills from; `path` is its `SKILL.md`. */
+export const BotSkill = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: Schema.String,
+  path: Schema.String,
+  source: Schema.Literals(BOT_SKILL_SOURCES),
+});
+export type BotSkill = typeof BotSkill.Type;
+
+export const BotSkillList = Schema.Array(BotSkill);
+export type BotSkillList = typeof BotSkillList.Type;
+
+export const BotCreateSkillInput = Schema.Struct({
+  id: BotId,
+  name: BotSkillName,
+  description: Schema.String.check(Schema.isMaxLength(1024)),
+});
+export type BotCreateSkillInput = typeof BotCreateSkillInput.Type;
+
+/** `folder` is an absolute path on the machine that runs the server. */
+export const BotImportSkillInput = Schema.Struct({
+  id: BotId,
+  folder: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+});
+export type BotImportSkillInput = typeof BotImportSkillInput.Type;
+
 export const BotIdInput = Schema.Struct({ id: BotId });
 export type BotIdInput = typeof BotIdInput.Type;
 
@@ -180,6 +222,28 @@ export class BotPictureRejectedError extends Schema.TaggedError<BotPictureReject
   }
 }
 
+export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedError>()(
+  "BotSkillRejectedError",
+  {
+    reason: Schema.Literals(["invalid-name", "exists", "not-a-skill", "too-large", "unsafe-link"]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "invalid-name":
+        return "A skill name uses lowercase letters, digits and dashes.";
+      case "exists":
+        return "The bot already has a skill with this name.";
+      case "not-a-skill":
+        return "The folder must hold a SKILL.md.";
+      case "too-large":
+        return "The skill folder is too large to import.";
+      case "unsafe-link":
+        return "The skill folder contains a symbolic link.";
+    }
+  }
+}
+
 export class BotStorageError extends Schema.TaggedError<BotStorageError>()("BotStorageError", {
   id: Schema.optional(Schema.String),
   operation: Schema.Literals(["list", "read", "write", "delete"]),
@@ -196,6 +260,7 @@ export const BotError = Schema.Union([
   BotNotFoundError,
   BotFileInvalidError,
   BotPictureRejectedError,
+  BotSkillRejectedError,
   BotStorageError,
 ]);
 export type BotError = typeof BotError.Type;
