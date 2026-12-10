@@ -12,6 +12,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   type OrchestrationV2UserInputQuestion,
+  isDelegatedAppThread,
   ProviderRequestKind,
   type ThreadId,
 } from "@yunoo/contracts";
@@ -20,6 +21,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -55,6 +57,8 @@ function threadInboxItems(
   const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
   const marks = { title: thread.title, readAt: null, doneAt: null };
   const items: Array<InboxItem> = [];
+  // A delegated thread's questions go to the agent that delegated it first; its approvals do not.
+  const delegated = isDelegatedAppThread(thread);
   for (const request of pendingRequests) {
     if (request.status !== "pending") continue;
     const createdAt = DateTime.formatIso(request.createdAt);
@@ -64,6 +68,7 @@ function threadInboxItems(
         item.requestId === request.id,
     );
     if (request.kind === "user_input") {
+      if (delegated) continue;
       const questions = card?.type === "user_input_request" ? card.questions : [];
       items.push({
         ...base,
@@ -215,7 +220,8 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  const refreshThread: Inbox["Service"]["refreshThread"] = (threadId) =>
+  /** False when the thread could not be read; its items are left as they were. */
+  const refresh = (threadId: ThreadId) =>
     readThread(threadId).pipe(
       Effect.flatMap((items) =>
         lock.withPermits(1)(
@@ -237,10 +243,24 @@ const make = Effect.gen(function* () {
           }),
         ),
       ),
+      Effect.as(true),
       Effect.catchCause((cause) =>
-        Effect.logWarning("refreshing the inbox of a thread failed", { threadId, cause }),
+        Effect.logWarning("refreshing the inbox of a thread failed", { threadId, cause }).pipe(
+          Effect.as(false),
+        ),
       ),
     );
+
+  const refreshThread: Inbox["Service"]["refreshThread"] = (threadId) =>
+    Effect.asVoid(refresh(threadId));
+
+  // Only a complete build may forget state, or one unreadable thread would lose its marks.
+  const forgetLeftovers = lock.withPermits(1)(
+    Effect.suspend(() => {
+      const present = new Set(allItems().map((item) => item.id));
+      return forget([...marks.keys()].filter((id) => !present.has(id)));
+    }),
+  );
 
   const handle: Inbox["Service"]["handle"] = (event) =>
     affectsInbox(event) ? refreshThread(event.threadId) : Effect.void;
@@ -248,17 +268,18 @@ const make = Effect.gen(function* () {
   const rebuild: Inbox["Service"]["rebuild"] = projections
     .getShellSnapshot({ location: "active" })
     .pipe(
-      Effect.flatMap((snapshot) =>
-        Effect.forEach(
-          snapshot.threads.filter(
+      Effect.flatMap((snapshot) => {
+        const candidates = snapshot.threads
+          .filter(
             (shell) =>
               shell.pendingRuntimeRequest !== null ||
               (shell.botId !== undefined && (shell.pullRequests?.length ?? 0) > 0),
-          ),
-          (shell) => refreshThread(shell.id),
-          { discard: true },
-        ),
-      ),
+          )
+          .map((shell) => shell.id);
+        // Threads already listed are read again too, so a build after a restart drops their stale items.
+        return Effect.forEach(new Set([...candidates, ...byThread.keys()]), refresh);
+      }),
+      Effect.flatMap((refreshed) => (refreshed.every(Boolean) ? forgetLeftovers : Effect.void)),
       Effect.catchCause((cause) => Effect.logWarning("building the inbox failed", { cause })),
     );
 
@@ -322,17 +343,32 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(Inbox, make);
 
-/** Builds the inbox once, then follows every domain event from where the build started. */
+const FOLLOW_RETRY_DELAY = "5 seconds";
+
+/**
+ * Builds the inbox, then follows every domain event from where the build started. When the event
+ * stream fails it builds again and follows from there, so no event is lost in between.
+ */
 export const start = Effect.gen(function* () {
   const inbox = yield* Inbox;
   const eventSink = yield* EventSink.EventSinkV2;
+  const follow = Effect.gen(function* () {
+    const fromSequence = yield* eventSink.latestSequence();
+    yield* inbox.rebuild;
+    yield* Stream.runForEach(eventSink.stream({ afterSequence: fromSequence }), (stored) =>
+      inbox.handle(stored.event),
+    );
+  });
   yield* forkParked(
-    Effect.gen(function* () {
-      const fromSequence = yield* eventSink.latestSequence();
-      yield* inbox.rebuild;
-      yield* Stream.runForEach(eventSink.stream({ afterSequence: fromSequence }), (stored) =>
-        inbox.handle(stored.event),
-      );
-    }).pipe(Effect.catchCause((cause) => Effect.logWarning("the inbox stopped", { cause }))),
+    follow.pipe(
+      Effect.tapCause((cause) =>
+        Effect.logWarning(
+          `the inbox stopped following thread events; restarting in ${FOLLOW_RETRY_DELAY}`,
+          { cause },
+        ),
+      ),
+      Effect.retry(Schedule.spaced(FOLLOW_RETRY_DELAY)),
+      Effect.ignore,
+    ),
   );
 });

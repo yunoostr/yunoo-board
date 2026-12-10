@@ -23,6 +23,11 @@ export type InboxItemId = typeof InboxItemId.Type;
 const InboxItemBase = {
   id: InboxItemId,
   threadId: ThreadId,
+  /**
+   * Null for a thread no bot runs: its questions and approvals are listed too. Only `pr-ready`
+   * needs a bot thread. A delegated thread's questions are left out, since its parent agent gets
+   * them first; its approvals stay, as nobody else can give them.
+   */
   botId: Schema.NullOr(BotId),
   projectId: ProjectId,
   /** The thread's title: the task the decision belongs to. */
@@ -95,7 +100,7 @@ export const InboxList = Schema.Struct({
 });
 export type InboxList = typeof InboxList.Type;
 
-/** Every item is a decision only the owner can take; one marked done no longer waits. */
+/** Every item not marked done, read or not, of every kind: each one is a decision for the owner. */
 export const inboxBadgeCount = (items: ReadonlyArray<Pick<InboxItem, "doneAt">>) =>
   items.filter((item) => item.doneAt === null).length;
 
