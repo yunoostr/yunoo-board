@@ -3,7 +3,7 @@ import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { cn } from "~/lib/utils";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import type { InboxGroup } from "./inbox.logic";
-import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
+import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
 
 function InboxRow(props: {
   item: InboxItem;
@@ -15,6 +15,7 @@ function InboxRow(props: {
 }) {
   const { item } = props;
   const kindLabel = useInboxKindLabel();
+  const outcomeLabel = useInboxOutcomeLabel();
   return (
     <li>
       <button
@@ -33,7 +34,9 @@ function InboxRow(props: {
             <span
               className={cn(
                 "min-w-0 truncate",
-                item.readAt === null ? "font-semibold" : "font-normal text-muted-foreground",
+                item.readAt === null && item.doneAt === null
+                  ? "font-semibold"
+                  : "font-normal text-muted-foreground",
               )}
             >
               {item.title}
@@ -47,7 +50,7 @@ function InboxRow(props: {
           )}
           <span className="flex items-center gap-2 text-xs">
             <span className={cn("font-medium", INBOX_KIND_CLASS[item.kind])}>
-              {kindLabel(item.kind)}
+              {item.outcome === undefined ? kindLabel(item.kind) : outcomeLabel(item.outcome)}
             </span>
             {props.projectTitle === null ? null : (
               <span className="min-w-0 truncate text-muted-foreground">{props.projectTitle}</span>
@@ -66,15 +69,20 @@ export function InboxList(props: {
   botFor: (item: InboxItem) => Bot | undefined;
   projectTitleFor: (item: InboxItem) => string | null;
   onOpen: (item: InboxItem) => void;
+  /** False for a single group listed as it comes, like Updates and Done. */
+  headings?: boolean;
 }) {
   const kindLabel = useInboxKindLabel();
+  const headings = props.headings ?? true;
   return (
     <div className="flex flex-col gap-4 p-2">
       {props.groups.map((group) => (
-        <section key={group.kind} aria-label={kindLabel(group.kind)}>
-          <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
-            {kindLabel(group.kind)}
-          </h2>
+        <section key={group.kind} aria-label={headings ? kindLabel(group.kind) : undefined}>
+          {headings ? (
+            <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
+              {kindLabel(group.kind)}
+            </h2>
+          ) : null}
           <ul className="flex flex-col gap-px">
             {group.items.map((item) => (
               <InboxRow

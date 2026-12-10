@@ -25,6 +25,9 @@ export const InboxItemId = TrimmedNonEmptyString.check(Schema.isMaxLength(1024))
 );
 export type InboxItemId = typeof InboxItemId.Type;
 
+export const InboxOutcome = Schema.Literals(["merged", "answered", "approved", "denied"]);
+export type InboxOutcome = typeof InboxOutcome.Type;
+
 const InboxItemBase = {
   id: InboxItemId,
   threadId: ThreadId,
@@ -42,6 +45,8 @@ const InboxItemBase = {
   createdAt: IsoDateTime,
   readAt: Schema.NullOr(IsoDateTime),
   doneAt: Schema.NullOr(IsoDateTime),
+  /** What was decided; set with `doneAt` once the decision is taken, in the inbox or in the thread. */
+  outcome: Schema.optional(InboxOutcome),
 };
 
 export const InboxQuestionItem = Schema.Struct({
@@ -94,13 +99,36 @@ export const InboxBetweenBotsItem = Schema.Struct({
   kind: Schema.Literal("between-bots"),
 });
 
+/** An update, not a decision: a bot finished its task. `summary` is its first line. */
+export const InboxTaskDoneItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("task-done"),
+  /** The bot's last message of the run, clipped. */
+  result: Schema.String,
+});
+export type InboxTaskDoneItem = typeof InboxTaskDoneItem.Type;
+
+/** An update, not a decision: a page opened in the thread's preview finished loading. */
+export const InboxPreviewReadyItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("preview-ready"),
+  url: TrimmedNonEmptyString,
+});
+export type InboxPreviewReadyItem = typeof InboxPreviewReadyItem.Type;
+
 export const InboxItem = Schema.Union([
   InboxQuestionItem,
   InboxApprovalItem,
   InboxPullRequestReadyItem,
   InboxBetweenBotsItem,
+  InboxTaskDoneItem,
+  InboxPreviewReadyItem,
 ]);
 export type InboxItem = typeof InboxItem.Type;
+
+/** Updates tell the owner what happened; they never wait for a decision. */
+export const isInboxUpdate = (item: Pick<InboxItem, "kind">) =>
+  item.kind === "task-done" || item.kind === "preview-ready";
 
 export const InboxList = Schema.Struct({
   items: Schema.Array(InboxItem),
@@ -108,9 +136,9 @@ export const InboxList = Schema.Struct({
 });
 export type InboxList = typeof InboxList.Type;
 
-/** Every item not marked done, read or not, of every kind: each one is a decision for the owner. */
-export const inboxBadgeCount = (items: ReadonlyArray<Pick<InboxItem, "doneAt">>) =>
-  items.filter((item) => item.doneAt === null).length;
+/** Every decision not marked done, read or not. Updates never count. */
+export const inboxBadgeCount = (items: ReadonlyArray<Pick<InboxItem, "doneAt" | "kind">>) =>
+  items.filter((item) => item.doneAt === null && !isInboxUpdate(item)).length;
 
 const InboxItemIds = Schema.Array(InboxItemId).check(
   Schema.isMinLength(1),

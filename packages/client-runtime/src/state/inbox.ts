@@ -1,4 +1,4 @@
-import { type InboxEvent, type InboxItem, WS_METHODS } from "@yunoo/contracts";
+import { type InboxEvent, type InboxItem, isInboxUpdate, WS_METHODS } from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
@@ -28,7 +28,16 @@ export function applyInboxEvent(
 
 /** The decisions still waiting: what the page lists, and what `inboxBadgeCount` counts. */
 export const pendingInboxItems = (items: ReadonlyArray<InboxItem>) =>
-  items.filter((item) => item.doneAt === null);
+  items.filter((item) => item.doneAt === null && !isInboxUpdate(item));
+
+/** What happened without waiting for a decision, newest first. */
+export const inboxUpdates = (items: ReadonlyArray<InboxItem>) => items.filter(isInboxUpdate);
+
+/** The decisions already taken, the latest first. */
+export const doneInboxItems = (items: ReadonlyArray<InboxItem>) =>
+  items
+    .filter((item) => item.doneAt !== null && !isInboxUpdate(item))
+    .sort((left, right) => (right.doneAt ?? "").localeCompare(left.doneAt ?? ""));
 
 export function createInboxEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,

@@ -14,8 +14,6 @@ import { type ReactNode, useState } from "react";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { cn } from "~/lib/utils";
 import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state/entities";
-import { inboxEnvironment } from "~/state/inbox";
-import { useAtomCommand } from "~/state/use-atom-command";
 import { useUiStateStore } from "~/uiStateStore";
 import {
   allowedPullRequestMergeMethods,
@@ -119,7 +117,6 @@ export function InboxPullRequestDetail(props: {
     (entry) => entry.item.type === "assistant_message",
   );
   const botSummary = (useAssistantMessageText(threadRef, lastReply?.item.id) ?? "").trim();
-  const markDone = useAtomCommand(inboxEnvironment.markDone);
   const openPrLink = useOpenPrLink();
   const lastSelectedMergeMethod = useUiStateStore((state) => state.pullRequestMergeMethod);
   const resolveProjectDefaultMergeMethod = usePullRequestDefaultMergeMethodResolver(
@@ -135,7 +132,6 @@ export function InboxPullRequestDetail(props: {
     );
   const [confirming, setConfirming] = useState(false);
   const [armedHead, setArmedHead] = useState<string>();
-  const setDone = (done: boolean) => markDone({ environmentId, input: { ids: [item.id], done } });
   const { actionPending, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
@@ -149,7 +145,6 @@ export function InboxPullRequestDetail(props: {
       return mergeMethodFor(fresh);
     },
     onFailure: () => {
-      void setDone(false);
       detailQuery.refresh();
     },
   });
@@ -174,9 +169,6 @@ export function InboxPullRequestDetail(props: {
 
   const merge = async () => {
     setConfirming(false);
-    // Done first: the server drops a merged pull request from the inbox unless it is already done.
-    const marked = await setDone(true);
-    if (marked._tag === "Failure") return;
     await perform("merge");
   };
 

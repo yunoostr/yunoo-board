@@ -1,11 +1,11 @@
-import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
+import type { Bot, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
 import { T } from "gt-react";
 
 import { Button } from "../ui/button";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
-import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
+import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { cn } from "~/lib/utils";
 
@@ -20,6 +20,69 @@ function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
   );
 }
 
+function InboxTaskDoneBody({ result }: { readonly result: string }) {
+  return (
+    <div className="rounded-xl border bg-card px-4 py-3 text-sm">
+      {result === "" ? (
+        <p className="text-muted-foreground">
+          <T>The bot finished without a message.</T>
+        </p>
+      ) : (
+        <p className="whitespace-pre-wrap break-words">{result}</p>
+      )}
+    </div>
+  );
+}
+
+function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem }) {
+  return (
+    <div className="rounded-xl border bg-card px-4 py-3 text-sm">
+      {item.summary === "" ? null : <p>{item.summary}</p>}
+      <a
+        href={item.url}
+        target="_blank"
+        rel="noreferrer"
+        className="break-all text-info-foreground underline-offset-2 hover:underline"
+      >
+        {item.url}
+      </a>
+    </div>
+  );
+}
+
+/** What was decided, read only: the actions of a decision are gone once it is taken. */
+function InboxDecidedBody({ item }: { readonly item: InboxItem }) {
+  const outcomeLabel = useInboxOutcomeLabel();
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
+      <p className="font-medium">
+        {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
+      </p>
+      {item.kind === "question"
+        ? item.questions.map((question) => <p key={question.id}>{question.question}</p>)
+        : null}
+      {item.kind === "approval" && item.command !== null ? (
+        <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
+          {item.command}
+        </pre>
+      ) : null}
+      {item.kind === "pr-ready" ? (
+        <a
+          href={item.pullRequest.url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-info-foreground underline-offset-2 hover:underline"
+        >
+          {item.pullRequest.repository}#{item.pullRequest.number} {item.pullRequest.title}
+        </a>
+      ) : null}
+      {item.summary === "" || item.kind !== "approval" ? null : (
+        <p className="text-muted-foreground">{item.summary}</p>
+      )}
+    </div>
+  );
+}
+
 /** One case per kind: the tickets that build a kind's detail replace its placeholder. */
 function InboxDetailBody(props: {
   item: InboxItem;
@@ -29,6 +92,7 @@ function InboxDetailBody(props: {
   onSent: () => void;
 }) {
   const { item } = props;
+  if (item.doneAt !== null) return <InboxDecidedBody item={item} />;
   switch (item.kind) {
     case "question":
       return (
@@ -39,6 +103,10 @@ function InboxDetailBody(props: {
           onSent={props.onSent}
         />
       );
+    case "task-done":
+      return <InboxTaskDoneBody result={item.result} />;
+    case "preview-ready":
+      return <InboxPreviewReadyBody item={item} />;
     case "pr-ready":
       return props.environmentId === null ? null : (
         <InboxPullRequestDetail item={item} environmentId={props.environmentId} bot={props.bot} />
