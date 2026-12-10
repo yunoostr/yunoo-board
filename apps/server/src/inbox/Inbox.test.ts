@@ -254,6 +254,7 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     const question = items.find((item) => item.kind === "question");
     assert.strictEqual(question?.botId, "ada");
     assert.strictEqual(question?.summary, "Which database should the cache use?");
+    assert.strictEqual(question?.responseCapability, "live");
     assert.deepStrictEqual(
       question?.questions[0]?.options.map((option) => option.label),
       ["Postgres (Recommended)", "SQLite"],

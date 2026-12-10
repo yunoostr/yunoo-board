@@ -72,16 +72,13 @@ export function InboxList(props: {
   /** False for a single group listed as it comes, like Updates and Done. */
   headings?: boolean;
 }) {
-  const kindLabel = useInboxKindLabel();
   const headings = props.headings ?? true;
   return (
     <div className="flex flex-col gap-4 p-2">
       {props.groups.map((group) => (
-        <section key={group.kind} aria-label={headings ? kindLabel(group.kind) : undefined}>
+        <section key={group.key} aria-label={headings ? group.label : undefined}>
           {headings ? (
-            <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">
-              {kindLabel(group.kind)}
-            </h2>
+            <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h2>
           ) : null}
           <ul className="flex flex-col gap-px">
             {group.items.map((item) => (

@@ -103,6 +103,8 @@ function threadInboxItems(
         summary: questions[0]?.question ?? "",
         createdAt,
         requestId: request.id,
+        responseCapability:
+          request.responseCapability.type === "not_resumable" ? "not_resumable" : "live",
         questions: questions.map(recommendedFirst),
       });
     } else if (isProviderRequestKind(request.kind)) {

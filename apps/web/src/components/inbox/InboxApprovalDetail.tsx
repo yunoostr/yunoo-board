@@ -101,7 +101,7 @@ export function InboxApprovalDetail(props: {
       </dl>
       {answered ? (
         <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-          <T>Already handled</T>
+          <T>No longer waiting</T>
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">

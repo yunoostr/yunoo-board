@@ -157,13 +157,14 @@ export function InboxQuestionDetail(props: {
   if (props.answered) {
     return (
       <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-        <T>Already answered</T>
+        <T>No longer waiting</T>
       </p>
     );
   }
 
+  const resumable = item.responseCapability !== "not_resumable";
   const send = async () => {
-    if (props.environmentId === null || answers === null || sending) return;
+    if (props.environmentId === null || answers === null || sending || !resumable) return;
     setSending(true);
     setError(null);
     props.onSent();
@@ -184,14 +185,19 @@ export function InboxQuestionDetail(props: {
           key={question.id}
           question={question}
           draft={drafts[question.id]}
-          disabled={sending}
+          disabled={sending || !resumable}
           onChange={(draft) => setEdits({ ...edits, [question.id]: draft })}
         />
       ))}
       {error === null ? null : <p className="text-sm text-destructive-foreground">{error}</p>}
+      {resumable ? null : (
+        <p className="text-sm text-muted-foreground">
+          <T>This question can no longer be answered here. Open the thread to continue.</T>
+        </p>
+      )}
       <div>
         <Button
-          disabled={answers === null || sending || props.environmentId === null}
+          disabled={answers === null || sending || props.environmentId === null || !resumable}
           onClick={send}
         >
           <T>Send answer</T>
