@@ -86,7 +86,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
       !service.supported
         ? "unavailable"
         : service.installed
-          ? `installed · t3@${service.installedVersion ?? packageJson.version}`
+          ? `installed · yunoo@${service.installedVersion ?? packageJson.version}`
           : "not installed",
     ],
     [
@@ -168,7 +168,7 @@ ${formatSetup(before, hints)}
     return yield* new CliError.UserError({
       cause: "routes",
       userMessage:
-        "No terminal. Choose access with --lan or --no-lan, or use --yes for the default. See `t3 up --help`.",
+        "No terminal. Choose access with --lan or --no-lan, or use --yes for the default. See `yunoo up --help`.",
     });
   }
   if (routes.lan && !current.lan) {
@@ -210,7 +210,7 @@ ${formatSetup(before, hints)}
   }
 
   const previousLan = (yield* CliService.readServiceEnv(baseDir)).entries.YUNOO_LAN;
-  // Also with no service manager: the file records the choice that `t3 status` shows.
+  // Also with no service manager: the file records the choice that `yunoo status` shows.
   yield* CliService.writeServiceEnv(baseDir, { YUNOO_LAN: String(routes.lan) });
   // When the service step fails, an installed service still runs with the old
   // value, so the file goes back to match it.
@@ -247,7 +247,7 @@ ${formatSetup(before, hints)}
     yield* printServeCommand("Background service unavailable.");
   } else {
     if (newer) {
-      yield* Console.log(`Keeping installed service version t3@${installedVersion}.`);
+      yield* Console.log(`Keeping installed service version yunoo@${installedVersion}.`);
     }
     if (update && !interactive) {
       yield* Console.log("Updating T3 Code. Running agent turns will stop.");
@@ -282,7 +282,7 @@ ${formatSetup(before, hints)}
         }
         if (outcome === "skipped") {
           yield* Console.log(
-            "The installed service was not restarted. Run `t3 service status` to see why.",
+            "The installed service was not restarted. Run `yunoo service status` to see why.",
           );
         }
       }
@@ -347,16 +347,16 @@ export const upCommand = Command.make("up", {
     "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
-    { command: "t3 up", description: "Choose remote access." },
-    { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
-    { command: "t3 up --no-lan", description: "Stop LAN access." },
-    { command: "t3 up --yes", description: "Take the defaults with no questions." },
-    { command: "t3 status --json", description: "Read the settings from a script." },
+    { command: "yunoo up", description: "Choose remote access." },
+    { command: "yunoo up --lan", description: "Allow LAN access with pairing codes." },
+    { command: "yunoo up --no-lan", description: "Stop LAN access." },
+    { command: "yunoo up --yes", description: "Take the defaults with no questions." },
+    { command: "yunoo status --json", description: "Read the settings from a script." },
   ]),
   Command.withHandler((flags) => runUpCommand(flags, setUp(flags))),
 );
 
-/** `t3 status --json`, for scripts and agents. */
+/** `yunoo status --json`, for scripts and agents. */
 const setupJson = (setup: Setup) =>
   JSON.stringify(
     {
@@ -385,8 +385,8 @@ export const statusCommand = Command.make("status", {
 }).pipe(
   Command.withDescription("Show service setup and remote access settings."),
   Command.withExamples([
-    { command: "t3 status", description: "Show the settings." },
-    { command: "t3 status --json", description: "Print them for scripts and agents." },
+    { command: "yunoo status", description: "Show the settings." },
+    { command: "yunoo status --json", description: "Print them for scripts and agents." },
   ]),
   Command.withHandler(
     Effect.fn("cli.status")(function* (flags) {

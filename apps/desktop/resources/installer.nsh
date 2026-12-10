@@ -44,6 +44,11 @@
     ${EndIf}
   !endif
 
+  WriteRegStr SHCTX "Software\Classes\yunoo" "" "URL:yunoo"
+  WriteRegStr SHCTX "Software\Classes\yunoo" "URL Protocol" ""
+  WriteRegStr SHCTX "Software\Classes\yunoo\DefaultIcon" "" "$appExe,0"
+  WriteRegStr SHCTX "Software\Classes\yunoo\shell\open\command" "" '"$appExe" "%1"'
+
   # The template relaunches after a silent install only with --force-run, which WinGet does not pass.
   ${If} ${Silent}
   ${AndIfNot} ${isForceRun}
@@ -51,4 +56,8 @@
     HideWindow
     ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
   ${EndIf}
+!macroend
+
+!macro customUnInstall
+  DeleteRegKey SHCTX "Software\Classes\yunoo"
 !macroend

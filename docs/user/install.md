@@ -1,6 +1,6 @@
 # Install yunoo
 
-yunoo runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install yunoo on the machine where your agents will run first.
+yunoo runs coding agents on your computer (or server) and lets you control them from the desktop app or web app. Install yunoo on the machine where your agents will run first.
 
 ## Requirements
 
@@ -8,7 +8,7 @@ You need at least one installed, authenticated coding agent (provider) before st
 
 ## Command line
 
-Install the `t3` command to `~/.local/bin`:
+Install the `yunoo` command to `~/.local/bin`:
 
 ```bash
 # macOS / Linux
@@ -20,21 +20,21 @@ Install the `t3` command to `~/.local/bin`:
 # not available in yunoo: there is no install script yet, build from source (see the README)
 ```
 
-| Task                          | Command                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Update                        | `t3 update`                                                             |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
+| Task                          | Command                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------- |
+| Start server and open web app | `yunoo` (or `yunoo ./my-project`)                                          |
+| Start server without browser  | `yunoo serve`                                                              |
+| Set up remote access          | `yunoo up` ([Remote access](./remote-access.md))                           |
+| Run in the background         | `yunoo service install` ([Background service](./background-service.md))    |
+| Update                        | `yunoo update`                                                             |
+| Reclaim database space        | `yunoo doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Uninstall                     | `yunoo uninstall`                                                          |
 
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
+If `yunoo` reports a server is already running, connect with `yunoo pair` or pass a separate `--base-dir`. Run `yunoo --help` for all commands.
 
 ### Intel Macs
 
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout)):
+There is no standalone `yunoo` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout)):
 
 ```bash
 git clone https://github.com/yunoostr/yunoo-board
@@ -46,11 +46,11 @@ node apps/server/dist/bin.mjs
 
 There is no packaged binary for now. Install from source, see the [development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout).
 
-### The `t3` command
+### The `yunoo` command
 
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → yunoo command**). Use **Add to PATH** if needed, then open a new terminal.
 
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Open a folder in the running desktop app**: Run `yunoo app` (or `yunoo app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
@@ -86,7 +86,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 If a working CLI times out during yunoo's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-YUNOO_CODEX_PROBE_TIMEOUT_MS=60000 YUNOO_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+YUNOO_CODEX_PROBE_TIMEOUT_MS=60000 YUNOO_CLAUDE_PROBE_TIMEOUT_MS=60000 yunoo serve
 ```
 
 | Provider     | Environment variable                  |

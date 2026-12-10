@@ -19,7 +19,7 @@ yunoo keeps its data in `~/.yunoo`. If you used T3 Code, the first launch copies
 - **If `~/.yunoo` already holds data**, nothing is copied. If it holds anything besides the folders the installer creates (`bin`, `runtime` and similar), yunoo does not mix the two: it says which entries are in the way and keeps using `~/.t3` until you move them.
 - **If T3 Code is still running** on `~/.t3`, including its background service, nothing is copied until you quit it.
 - **If the copy fails** (full disk, permissions), yunoo says why and keeps using `~/.t3` for that run. It tries again on the next launch.
-- **A background service installed by T3 Code** has `~/.t3` written into its definition and keeps using it. Run `t3 service uninstall`, then `t3 service install` to move it to `~/.yunoo`.
+- **A background service installed by T3 Code** has `~/.t3` written into its definition and keeps using it. Run `yunoo service uninstall`, then `yunoo service install` to move it to `~/.yunoo`.
 
 ## Keeping a recovery copy
 

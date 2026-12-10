@@ -14,6 +14,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import {
   generatedWindowsShimTarget,
   isVersionExecutable,
+  launcherCommandNames,
   launcherOwnsVersionsDir,
   pinnedRuntimePaths,
   pinnedRuntimeVersionsDir,
@@ -50,7 +51,7 @@ export class ServiceLauncherClientError extends Schema.TaggedError<ServiceLaunch
       case "decode-context":
         return "The service launcher supplied invalid startup context.";
       case "version-mismatch":
-        return "The service launcher started a different t3 version.";
+        return "The service launcher started a different yunoo version.";
       case "unmanaged":
         return "This server is not managed by the launcher.";
       case "send":
@@ -92,7 +93,7 @@ interface ServiceLauncherProcess {
 }
 
 export const ServiceLauncherHostProcess = Context.Reference<ServiceLauncherProcess>(
-  "t3/cloud/serviceLauncherHostProcess",
+  "yunoo/cloud/serviceLauncherHostProcess",
   {
     defaultValue: () => ({
       connected: process.connected && process.send !== undefined,
@@ -121,12 +122,12 @@ export class ServiceLauncherClient extends Context.Service<
       readonly targetVersion: string;
       readonly dbPath: string;
     }) => Effect.Effect<string, ServiceLauncherClientError | ServiceLauncherRejectedError>;
-    /** Owned `t3` launchers move to the new runtime only when this start commits the trial. */
+    /** Owned `yunoo` launchers move to the new runtime only when this start commits the trial. */
     readonly prepareTrial: (input: {
       readonly baseDir: string;
     }) => Effect.Effect<ServiceUpdateOutcome | undefined, ServiceLauncherClientError>;
   }
->()("t3/cloud/serviceLauncherClient") {}
+>()("yunoo/cloud/serviceLauncherClient") {}
 
 const resolveStartup = Effect.fn("cloud.service_launcher_client.resolve_startup")(
   function* (options?: { readonly currentVersion?: string }) {
@@ -175,12 +176,20 @@ const repointWindowsShims = Effect.fn("cloud.service_launcher_client.repoint_win
       .pipe(Effect.orElseSucceed(() => ""));
     const candidates = new Set(
       [
-        ...(installBinDir === undefined ? [] : [path.join(installBinDir, "t3.cmd")]),
+        ...(installBinDir === undefined
+          ? []
+          : launcherCommandNames("win32").map((name) => path.join(installBinDir, name))),
         ...(environment["PATH"] ?? environment["Path"] ?? "")
           .split(";")
           .filter((directory) => directory.trim().length > 0)
-          .map((directory) => path.join(directory, "t3.cmd")),
-        ...recorded.split(/\r?\n/).filter((shim) => path.basename(shim).toLowerCase() === "t3.cmd"),
+          .flatMap((directory) =>
+            launcherCommandNames("win32").map((name) => path.join(directory, name)),
+          ),
+        ...recorded
+          .split(/\r?\n/)
+          .filter((shim) =>
+            launcherCommandNames("win32").includes(path.basename(shim).toLowerCase()),
+          ),
       ]
         .filter((shim) => path.isAbsolute(shim))
         .map((shim) => path.resolve(shim)),
@@ -196,7 +205,7 @@ const repointWindowsShims = Effect.fn("cloud.service_launcher_client.repoint_win
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
             ? Effect.interrupt
-            : Effect.logWarning("Could not move the t3 command to the updated version", {
+            : Effect.logWarning("Could not move the yunoo command to the updated version", {
                 launchedAs: shim,
                 cause,
               }),
@@ -218,34 +227,43 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
       environment["YUNOO_INSTALL_BIN_DIR"] ||
       (environment["HOME"] ? path.join(environment["HOME"], ".local", "bin") : undefined);
     const candidates = new Set<string>();
-    if (installBinDir !== undefined) candidates.add(path.join(installBinDir, "t3"));
+    const names = launcherCommandNames(platform);
+    if (installBinDir !== undefined) {
+      for (const name of names) candidates.add(path.join(installBinDir, name));
+    }
     const searchPath = environment["PATH"] ?? "";
     const cwd = yield* HostProcess.WorkingDirectory;
-    for (const directory of searchPath.split(":")) {
+    search: for (const directory of searchPath.split(":")) {
       // Like the shell, an empty entry of a nonempty PATH is the working directory.
       if (directory.length === 0 && searchPath.length === 0) continue;
-      const candidate = path.join(directory || cwd, "t3");
-      if (directory.length === 0) {
-        // The shell passes over a working-directory entry it cannot run and keeps searching.
-        const info = yield* fs.stat(candidate).pipe(Effect.option);
-        if (Option.isNone(info) || info.value.type !== "File" || (info.value.mode & 0o111) === 0) {
-          continue;
+      for (const name of names) {
+        const candidate = path.join(directory || cwd, name);
+        if (directory.length === 0) {
+          // The shell passes over a working-directory entry it cannot run and keeps searching.
+          const info = yield* fs.stat(candidate).pipe(Effect.option);
+          if (
+            Option.isNone(info) ||
+            info.value.type !== "File" ||
+            (info.value.mode & 0o111) === 0
+          ) {
+            continue;
+          }
+          candidates.add(candidate);
+          break search;
         }
-        candidates.add(candidate);
-        break;
-      }
-      if (
-        yield* fs.exists(candidate).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("Could not check the t3 command on PATH", {
-              launchedAs: candidate,
-              cause,
-            }).pipe(Effect.as(false)),
-          ),
-        )
-      ) {
-        candidates.add(candidate);
-        break;
+        if (
+          yield* fs.exists(candidate).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not check the yunoo command on PATH", {
+                launchedAs: candidate,
+                cause,
+              }).pipe(Effect.as(false)),
+            ),
+          )
+        ) {
+          candidates.add(candidate);
+          break search;
+        }
       }
     }
     const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
@@ -257,7 +275,7 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
       .readFileString(path.join(path.dirname(versionsDir), "launchers"))
       .pipe(Effect.orElseSucceed(() => ""));
     for (const launcher of recorded.split(/\r?\n/)) {
-      if (path.isAbsolute(launcher) && path.basename(launcher) === "t3") {
+      if (path.isAbsolute(launcher) && names.includes(path.basename(launcher))) {
         candidates.add(path.resolve(launcher));
       }
     }
@@ -274,7 +292,7 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
               () => Effect.succeedNone,
             ),
           );
-          // A legacy symlink, or the script install.sh and `t3 update` write.
+          // A legacy symlink, or the script install.sh and `yunoo update` write.
           const current = Option.isSome(linkTarget)
             ? path.resolve(path.dirname(launchedAs), linkTarget.value)
             : yield* readPosixLauncherTarget(launchedAs);
@@ -299,7 +317,7 @@ export const repointLaunchers = Effect.fn("cloud.service_launcher_client.repoint
         Effect.catchCause((cause) =>
           Cause.hasInterrupts(cause)
             ? Effect.interrupt
-            : Effect.logWarning("Could not move the t3 command to the updated version", {
+            : Effect.logWarning("Could not move the yunoo command to the updated version", {
                 launchedAs,
                 cause,
               }),

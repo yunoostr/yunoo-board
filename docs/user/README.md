@@ -36,7 +36,7 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 1. **Install yunoo** on the machine where your agents will run ([Install yunoo](./install.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect another computer**: Run `t3 up` on the host ([Remote access](./remote-access.md)).
+4. **Optional — connect another computer**: Run `yunoo up` on the host ([Remote access](./remote-access.md)).
 
 ---
 
@@ -44,7 +44,7 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 
 ### Getting started
 
-- [Install yunoo](./install.md) — Desktop app, `t3` CLI, mobile app, WSL, and provider setup.
+- [Install yunoo](./install.md) — Desktop app, `yunoo` CLI, mobile app, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Threads from older yunoo versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
@@ -76,7 +76,7 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 ### Projects, automation & customization
 
 - [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
-- [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
+- [Project configuration (`yunoo.json`) and actions](./yunoo-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
@@ -102,18 +102,18 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 ### Remote, mobile & integrations
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to yunoo over MCP, plus `t3 thread` host scripting.
+- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to yunoo over MCP, plus `yunoo thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running yunoo in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
+- [Running yunoo in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
 - [Updating yunoo](./updating.md) — Updating from source, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
-- [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
+- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
+- [CLI reference (`yunoo`)](./cli.md) — Complete overview of `yunoo` subcommands.
 - [Data yunoo sends and diagnostics](./telemetry.md) — What leaves your machine, relay diagnostics, and OTLP export.
 - [Triage an issue](./triage.md) — Letting an agent investigate a yunoo bug and draft an issue.
 - [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.

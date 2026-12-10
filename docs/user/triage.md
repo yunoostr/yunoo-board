@@ -8,6 +8,6 @@ Open the command palette (`Cmd/Ctrl+K`) and run **Triage an issue**. A no-projec
 
 ## In a terminal
 
-`npx t3 triage` runs T3's npm package and is not available in yunoo. Use the in-app triage.
+`npx yunoo triage` runs T3's npm package and is not available in yunoo. Use the in-app triage.
 
 Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; T3's managed ACP runtime does not include the standalone terminal CLI).

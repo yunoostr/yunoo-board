@@ -28,9 +28,9 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
   expect(reason).toContain("https://github.com/yunoostr/yunoo-board");
-  expect(reason).toContain("~/.local/bin/t3 service install");
-  expect(reason).toContain("t3 --version");
-  expect(reason).toContain("which -a t3");
+  expect(reason).toContain("~/.local/bin/yunoo service install");
+  expect(reason).toContain("yunoo --version");
+  expect(reason).toContain("which -a yunoo");
 });
 
 // regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update

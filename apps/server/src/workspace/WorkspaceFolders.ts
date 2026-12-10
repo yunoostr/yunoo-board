@@ -14,7 +14,7 @@ import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { fromLenientJson } from "@yunoo/shared/schemaJson";
-import { T3_PROJECT_FILE_NAME } from "@yunoo/contracts";
+import { LEGACY_T3_PROJECT_FILE_NAME, T3_PROJECT_FILE_NAME } from "@yunoo/contracts";
 import { parseT3ProjectFile } from "@yunoo/shared/t3ProjectFile";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -76,7 +76,7 @@ export class WorkspaceFolders extends Context.Service<
       input: WorkspaceScanFoldersInput,
     ) => Effect.Effect<WorkspaceScanFoldersResult, WorkspaceFoldersError>;
   }
->()("t3/workspace/WorkspaceFolders") {}
+>()("yunoo/workspace/WorkspaceFolders") {}
 
 const DETECTION_CONCURRENCY = 8;
 const nameGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -345,7 +345,7 @@ const scanFolders = Effect.fn("WorkspaceFolders.scan")(function* (
 
 /**
  * The repositories inside a project folder, read from disk: the ones a scan finds there, less
- * those the project's `t3.json` leaves out. A folder outside it is never found this way, since
+ * those the project's `yunoo.json` leaves out. A folder outside it is never found this way, since
  * tracking one grants agents a place they could not reach before.
  */
 export const discoverFolders = Effect.fn("WorkspaceFolders.discover")(function* (
@@ -357,6 +357,7 @@ export const discoverFolders = Effect.fn("WorkspaceFolders.discover")(function* 
   const ignored = (
     parseT3ProjectFile(
       yield* readRegularFile(path.join(root, T3_PROJECT_FILE_NAME)).pipe(
+        Effect.catch(() => readRegularFile(path.join(root, LEGACY_T3_PROJECT_FILE_NAME))),
         Effect.orElseSucceed(() => ""),
       ),
     )?.ignoreRepositories ?? []

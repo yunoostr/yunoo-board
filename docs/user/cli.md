@@ -1,49 +1,49 @@
-# CLI reference (`t3`)
+# CLI reference (`yunoo`)
 
-The `t3` command runs and manages yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `t3 --help` or `t3 <command> --help` for full flags.
+The `yunoo` command runs and manages yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `yunoo --help` or `yunoo <command> --help` for full flags.
 
-See [Install yunoo](./install.md#command-line) for installation (build from source; the install scripts and `npx t3@latest` are not available in yunoo).
+See [Install yunoo](./install.md#command-line) for installation (build from source; the install scripts and `npx yunoo@latest` are not available in yunoo).
 
 ## Running and connecting
 
-| Command                  | Description                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                          |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
-| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                             |
-| `t3 up`                  | Interactive setup for LAN access plus background service (`--lan`, `--no-lan`, `--yes`).                     |
-| `t3 status`              | Show how other devices can reach this host (`--json`).                                                       |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
+| Command                        | Description                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `yunoo [path]` / `yunoo start` | Start a foreground server and open the web app (optionally in a project directory).                          |
+| `yunoo serve`                  | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
+| `yunoo app [path]`             | Open a directory as a project/thread in the running desktop app.                                             |
+| `yunoo up`                     | Interactive setup for LAN access plus background service (`--lan`, `--no-lan`, `--yes`).                     |
+| `yunoo status`                 | Show how other devices can reach this host (`--json`).                                                       |
+| `yunoo pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
 
 ## Background service and updates
 
-| Command                       | Description                                                                                                                                         |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 service`                  | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 install` / `t3 uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.yunoo/userdata`).                                                             |
+| Command                             | Description                                                                                                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo service`                     | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `yunoo install` / `yunoo uninstall` | Install or remove the `yunoo` launcher and background service (keeps `~/.yunoo/userdata`).                                                          |
 
 ## Threads, projects, and workflows
 
-| Command       | Description                                                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 thread`   | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-t3-thread). |
-| `t3 project`  | Manage projects on the host (e.g. `t3 project add <path> --track <folder>`).                                                                                                                                  |
-| `t3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                        |
+| Command          | Description                                                                                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo thread`   | Script threads on the host (`start`, `send`, `show`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-yunoo-thread). |
+| `yunoo project`  | Manage projects on the host (e.g. `yunoo project add <path> --track <folder>`).                                                                                                                                  |
+| `yunoo workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                           |
 
 ## Environments, auth, themes, and policy
 
-| Command          | Description                                                                                                                                                                           |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `t3 auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                    |
-| `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
-| `t3 policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                             |
+| Command             | Description                                                                                                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo environment` | Name this environment on every device (`yunoo environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
+| `yunoo auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                       |
+| `yunoo theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                      |
+| `yunoo policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                |
 
 ## Diagnostics and maintenance
 
-| Command            | Description                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `t3 doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
-| `t3 browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
-| `t3 trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `t3 triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the T3 triage playbook.                    |
+| Command               | Description                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `yunoo doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
+| `yunoo browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
+| `yunoo trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
+| `yunoo triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the T3 triage playbook.                    |

@@ -107,6 +107,17 @@ describe("check:changed", () => {
     // A script-only change still builds the app it opens.
     assert.isTrue(decide(["scripts/smoke-desktop-app.ts"], packages, false).outputs.build);
   });
+
+  it("tests and builds the server package for a change under apps/server", () => {
+    const { affected, outputs } = decide(
+      ["apps/server/src/cli/install.ts"],
+      readWorkspace(),
+      false,
+    );
+    assert.include(affected, "yunoo");
+    assert.isTrue(outputs.test_server);
+    assert.isTrue(outputs.build);
+  });
 });
 
 // Hooks export GIT_DIR and GIT_INDEX_FILE, and user config or the default
