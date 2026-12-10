@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "yunooreviewdiff"],
+  "apple": {
+    "moduleName": "YunooReviewDiff"
+  },
+  "android": {
+    "namespace": ["app", "yunooreviewdiff"],
+    "cxxLibName": "YunooReviewDiff"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

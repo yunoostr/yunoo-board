@@ -36,13 +36,13 @@ export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFile
 export function managedPolicyPath(platform: NodeJS.Platform): string {
   switch (platform) {
     case "darwin":
-      return "/Library/Application Support/T3Code/policy.json";
+      return "/Library/Application Support/Yunoo/policy.json";
     case "win32":
       // Not ProgramData, where a user can create the folder first and own it; and not
       // %ProgramFiles%, which a user can point somewhere they write.
-      return "C:\\Program Files\\T3Code\\policy.json";
+      return "C:\\Program Files\\Yunoo\\policy.json";
     default:
-      return "/etc/t3code/policy.json";
+      return "/etc/yunoo/policy.json";
   }
 }
 
@@ -95,9 +95,8 @@ export const readManagedPolicyFile = Effect.fn("readManagedPolicyFile")(function
 });
 
 /** Where a configuration profile's managed preferences land on macOS. */
-export const MACOS_MANAGED_PREFERENCES_PATH =
-  "/Library/Managed Preferences/com.t3tools.t3code.plist";
-const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\T3Tools\\T3Code";
+export const MACOS_MANAGED_PREFERENCES_PATH = "/Library/Managed Preferences/dev.yunoo.app.plist";
+const WINDOWS_POLICY_SUBKEY = "SOFTWARE\\Policies\\yunoostr\\Yunoo";
 /**
  * The registry key Group Policy and Intune write to on Windows. It holds either the Group Policy
  * template's values, one per control, or a `Policy` string with the whole policy as JSON.
@@ -207,14 +206,14 @@ export const layerWindowsRegistry = (loadFfi: () => Promise<typeof import("ffi-r
               throw new Error(`no registry access on ${architecture}`);
             }
             const { DataType, load, open } = await loadFfi();
-            open({ library: "t3-advapi32", path: "advapi32.dll" });
+            open({ library: "yunoo-advapi32", path: "advapi32.dll" });
             const call = (
               funcName: string,
               paramsType: Array<(typeof DataType)[keyof typeof DataType]>,
               paramsValue: Array<unknown>,
             ): number =>
               load({
-                library: "t3-advapi32",
+                library: "yunoo-advapi32",
                 funcName,
                 retType: DataType.I32,
                 paramsType,

@@ -1,3 +1,4 @@
+import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -66,8 +67,8 @@ it.effect.each([
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-trial-" });
-      const baseDir = path.join(root, ".t3");
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-trial-" });
+      const baseDir = path.join(root, ".yunoo");
       const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "yunoo");
       const installed = path.join(root, ".local/bin/yunoo");
       const recordedLauncher = path.join(root, "custom/bin/yunoo");
@@ -79,7 +80,7 @@ it.effect.each([
       yield* fs.makeDirectory(path.dirname(installed), { recursive: true });
       yield* fs.symlink(exe("1.0.0"), installed);
       yield* fs.makeDirectory(path.dirname(recordedLauncher), { recursive: true });
-      const alias = path.join(root, "t3-home");
+      const alias = path.join(root, "yunoo-home");
       yield* fs.symlink(baseDir, alias);
       const launcherTarget =
         launcherHome === "service spelling"
@@ -247,8 +248,8 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-        const baseDir = path.join(root, ".t3");
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
+        const baseDir = path.join(root, ".yunoo");
         const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "yunoo");
         const installed = path.join(root, "custom/bin/yunoo");
         const onPath = path.join(root, "bin/yunoo");
@@ -280,8 +281,8 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-      const baseDir = path.join(root, ".t3");
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
+      const baseDir = path.join(root, ".yunoo");
       const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "yunoo.exe");
       const shim = path.join(root, ".local/bin/yunoo.cmd");
       for (const file of [exe("1.0.0"), exe("2.0.0")]) {
@@ -304,15 +305,15 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
     }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 
-  it.effect("moves a t3 launcher installed before the rename to the new yunoo runtime", () =>
+  it.effect("moves a launcher installed before the rename to the new yunoo runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-      const baseDir = path.join(root, ".t3");
-      const oldExe = path.join(baseDir, "runtime/versions/1.0.0/t3");
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
+      const baseDir = path.join(root, ".yunoo");
+      const oldExe = path.join(baseDir, "runtime/versions/1.0.0", LEGACY_LAUNCHER_NAME);
       const newExe = path.join(baseDir, "runtime/versions/2.0.0/yunoo");
-      const launcher = path.join(root, ".local/bin/t3");
+      const launcher = path.join(root, ".local/bin", LEGACY_LAUNCHER_NAME);
       for (const file of [oldExe, newExe, launcher]) {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
       }
@@ -332,8 +333,8 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
-      const baseDir = path.join(root, ".t3");
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
+      const baseDir = path.join(root, ".yunoo");
       const installed = path.join(root, ".local/bin/yunoo");
       const onPath = path.join(root, "bin/yunoo");
       const foreign = path.join(root, "other-home/runtime/versions/1.0.0/yunoo");

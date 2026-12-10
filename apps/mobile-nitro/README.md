@@ -1,31 +1,31 @@
-# T3 Code on Nitro UI (trial)
+# yunoo on Nitro UI (trial)
 
 A trial port of the mobile client to [Nitro UI](https://github.com/margelo/nitro-ui) `0.4.0`, Margelo's
 Hermes renderer with UIKit/AndroidX hosts. React Native is not involved. The app reuses
 `@yunoo/client-runtime` unchanged. Only the host layers in `src/platform`, `src/connection` and
 `src/cloud` are Nitro-specific.
 
-Scope: pair by link or sign in to T3 Connect; a cross-environment thread list; a thread view with
+Scope: pair by link or sign in to the cloud relay; a cross-environment thread list; a thread view with
 markdown, collapsed work and a keyboard-following, growing composer with dictation and a model picker;
 send a message; pull requests and issues across environments, with merge, approve, state actions and
-comments; usage (cost, tokens and limits); agent notifications through T3 Connect; `t3nitro://` links
-(`t3nitro-dev://` for Debug) to the RN app's paths that have a screen here; and the RN app's Settings
+comments; usage (cost, tokens and limits); agent notifications through the cloud relay; `yunoonitro://` links
+(`yunoonitro-dev://` for Debug) to the RN app's paths that have a screen here; and the RN app's Settings
 list, minus pages that need native work (keyboard, language). Layout follows `apps/mobile`, and the
 colors come from its generated theme. App preferences (theme, follow-up, project grouping) live in `preferences.json` in the
 cache directory, since the RN app keeps them outside client-runtime too.
 
 Native modules in `Modules/`:
 
-- `T3Platform`: random bytes, digests, Keychain storage, cache files, and the app delegate's opened
-  URLs (`ios/T3AppEvents.swift`, held until JavaScript listens so a cold-start link still lands).
+- `YunooPlatform`: random bytes, digests, Keychain storage, cache files, and the app delegate's opened
+  URLs (`ios/YunooAppEvents.swift`, held until JavaScript listens so a cold-start link still lands).
   `src/connection/cache.ts` keeps client-runtime's shell, thread and server-config records as files
   under `Library/Caches` (the RN app keeps them in SQLite), so a thread opened after a relaunch
   paints from its cached snapshot during the push. Android stubs the files as empty.
-- `T3Voice`: the composer's dictation, run by client-runtime's `VoiceInputController` like
+- `YunooVoice`: the composer's dictation, run by client-runtime's `VoiceInputController` like
   `apps/mobile`: an `AVAudioRecorder` (16 kHz mono AAC) and Apple's on-device `SpeechTranscriber`
-  (iOS 26+), copied from `apps/mobile/modules/t3-voice-transcription`. There is no server
+  (iOS 26+), copied from `apps/mobile/modules/yunoo-voice-transcription`. There is no server
   transcription fallback yet, and pool simulators cannot record (the host has no microphone).
-- `T3UIKit`: keyboard avoidance, sheets and scroll edge effects, none of which alpha.17 exposes.
+- `YunooUIKit`: keyboard avoidance, sheets and scroll edge effects, none of which alpha.17 exposes.
   `presentSheet` wraps a Nitro `ViewController` (a separate `renderRoot`, given the app's atom
   registry) in a navigation controller page sheet with a native search field;
   the model picker reuses one such root. alpha.17's stack only pushes, so the routes `apps/mobile`
@@ -42,7 +42,7 @@ Native modules in `Modules/`:
   script on demand: `postToPage` delivers a JSON value as a `message` event, and only the top
   frame reaches the native bridge, so the MCP relay page (`features/thread/McpApp.tsx`) keeps
   `apps/mobile`'s sandboxed-iframe and secret-envelope model unchanged. Android is a stub.
-- `T3Markdown`: the renderer from the enriched-markdown fork that `apps/mobile` uses, as a Nitro
+- `YunooMarkdown`: the renderer from the enriched-markdown fork that `apps/mobile` uses, as a Nitro
   view. `scripts/vendor.sh` extracts the fork's iOS and C++ sources from
   `apps/mobile/deps/*.tgz` into the module's ignored `vendor/` (it is not a pnpm dependency
   because it peers on `react-native`), then fetches the pinned tree-sitter runtime and grammars
@@ -50,17 +50,17 @@ Native modules in `Modules/`:
   prepare`. `native/` replaces the Fabric component with a plain `UIView` and shims the few React
   Native helpers the renderer calls. Highlighting compiles the fork's default languages, the set
   `apps/mobile` uses. Math, video, block slots, menus and press events are off.
-- `T3ReviewDiff`: `apps/mobile`'s review diff surface (`modules/t3-review-diff/ios`), its
+- `YunooReviewDiff`: `apps/mobile`'s review diff surface (`modules/yunoo-review-diff/ios`), its
   drawing code copied unchanged behind a HybridView. It scrolls itself, so screens give it
   `flex: 1` rather than nesting it in a `List`; rows go through `setRowsJson`, not a prop. The
   PR "Files changed" screens and a thread's Review screen use it with `apps/mobile`'s row building
   (`src/features/review`), and its visible-range highlighting (`useNativeReviewDiffHighlighting`),
   fed by `setOnVisibleRowRange`. Android is a stub.
-- `T3Highlights`: `apps/mobile`'s @pierre/highlights lexer as a C++ HybridObject. `lexer/` links
-  `apps/mobile/modules/t3-highlights`' C sources instead of copying them, and builds them with its
+- `YunooHighlights`: `apps/mobile`'s @pierre/highlights lexer as a C++ HybridObject. `lexer/` links
+  `apps/mobile/modules/yunoo-highlights`' C sources instead of copying them, and builds them with its
   podspec's flags (`-O2` in every configuration, gnu99, the `WASM_RT_*` defines). iOS only; on
   Android code renders as plain text.
-- `T3Terminal`: `apps/mobile`'s libghostty-vt terminal (`modules/t3-terminal/ios` and `android`) as a HybridView.
+- `YunooTerminal`: `apps/mobile`'s libghostty-vt terminal (`modules/yunoo-terminal/ios` and `android`) as a HybridView.
   `Vendor` links that module's `ghostty-vt.xcframework` as a SwiftPM binary target, and `core/`
   holds the view, ported off Expo, in its own target without C++ interop. The xcframework has no
   x86_64 simulator slice, so the project excludes that architecture for the simulator. Output goes
@@ -76,11 +76,11 @@ whose native inputs match. Install it instead of building:
 vp run mobile:install ios [simulator-udid] --app nitro
 # Or: vp run mobile:install android [emulator-or-phone-serial] --app nitro
 vp run start   # in apps/mobile-nitro
-xcrun simctl launch <udid> com.t3tools.nitrotrial.dev -NitroUIDevServerURL http://localhost:8081
+xcrun simctl launch <udid> dev.yunoo.nitro.dev -NitroUIDevServerURL http://localhost:8081
 ```
 
 It works like `apps/mobile`'s `mobile:install` (see that README for the cache, `--session`,
-`--prepare` and the `T3_NATIVE_CLIENT_*` switches), with this app's own fingerprint:
+`--prepare` and the `YUNOO_NATIVE_CLIENT_*` switches), with this app's own fingerprint:
 `node scripts/native-fingerprint.ts <ios|android>` hashes `ios/` or `android/`, `Modules/` with the
 sources it links from `apps/mobile`, the SVGs under `src/` (a Debug app draws them from its own
 resources), `app.json`, the Nitro UI patches and the locked Nitro UI and Hermes versions. Any other
@@ -135,13 +135,13 @@ the only place JS errors show up, so it is the way to debug a device that does n
   reached or tapped. Use `src/ui/ScrollPage.tsx`, which stacks a page's blocks in a `List`, whose
   cells are measured unbounded. Short pages can keep `ScrollView`.
 - Native navigation options are only title and headerShown. `src/ui/NavigationBar.tsx`
-  (`T3UIKit`'s `NavigationBarItems`) configures the hosting screen's `navigationItem` like
+  (`YunooUIKit`'s `NavigationBarItems`) configures the hosting screen's `navigationItem` like
   apps/mobile's headers: inline title, a native search field (iOS 26 integrated button) and a
   filter `UIMenu`. Tab roots sit in their own stacks so they have a navigation bar.
 - `ScrollView` children must be inside a `ScrollViewContent`. `UIScrollView` already insets its
   content for the safe area, so don't pad scroll content by `useSafeAreaInsets()` as well.
 - `List` has no inverted mode or scroll-to-end. The thread list flips the list and each cell with
   `scaleY: -1`. On iOS 26 the nav bar's scroll edge effect then blurs the whole list, so the screen
-  calls `T3UIKit.hideFlippedScrollEdgeEffects()` and draws its own gradient under the bar.
+  calls `YunooUIKit.hideFlippedScrollEdgeEffects()` and draws its own gradient under the bar.
 - Pushing a screen inside a tab keeps the tab bar visible, and there is no option to hide it.
   Screens that cover the tab bar (Thread) live on the root stack above the tabs.

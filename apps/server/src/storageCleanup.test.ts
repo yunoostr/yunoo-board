@@ -23,10 +23,12 @@ import {
   type TerminalSummary,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { CHECKPOINT_REF_ROOT } from "@yunoo/shared/legacyBrand";
 import * as ServerConfig from "./config.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+import { CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { approveLayoutCommands, layerTaskFoldersWithGit } from "./workspace/TaskFolders.testkit.ts";
 import * as GitManager from "./git/GitManager.ts";
@@ -278,11 +280,11 @@ describe("merged pull request cleanup", () => {
     expect(storageCleanupPullRequestMerged(pullRequest(), squashed)).toBe(true);
   });
 
-  it("removes a squash-merged fork pull request T3 checked out under its own branch name", () => {
+  it("removes a squash-merged fork pull request yunoo checked out under its own branch name", () => {
     expect(
       storageCleanupPullRequestMerged(pullRequest({ headRef: "contributor/fix" }), {
         ...squashed,
-        branch: "t3code/pr-7/contributor/fix",
+        branch: "yunoo/pr-7/contributor/fix",
         checkedOut: true,
       }),
     ).toBe(true);
@@ -706,7 +708,7 @@ const runCleanupTest = <A, E>(
 ) => effect.pipe(Effect.provide(cleanupTestLayer));
 
 const legacyCheckpointRef = (threadId: string, turn: number) =>
-  `refs/t3/checkpoints/${Base64Url.encode(threadId)}/turn/${turn}`;
+  `${CHECKPOINT_REF_ROOT}/checkpoints/${Base64Url.encode(threadId)}/turn/${turn}`;
 
 const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -770,7 +772,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       .execute({
         operation: "cleanup-test.list-checkpoints",
         cwd: repo,
-        args: ["for-each-ref", "--format=%(refname)", "refs/t3/"],
+        args: ["for-each-ref", "--format=%(refname)", `${CHECKPOINT_REF_ROOT}/`],
         maxOutputBytes: 16 * 1024 * 1024,
       })
       .pipe(Effect.map(({ stdout }) => stdout.trim().split("\n").filter(Boolean).sort()));
@@ -1132,7 +1134,7 @@ it.live.each([
       setTaskFolders(taskFolders);
       setThreads([
         shell({
-          branch: detachedReview ? "t3/review-task" : "task",
+          branch: detachedReview ? "yunoo/review-task" : "task",
           worktreePath: projectCheckout,
           status: "completed",
           createdAt: at(-3 * DAY_MS),
@@ -1203,7 +1205,7 @@ const mergedTaskFolderWithNestedCheckout = (
           `const { execFileSync } = require("node:child_process");
 const { statSync, unlinkSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
-const { T3_WORKTREE_PROJECT_PATH: project, T3_WORKTREE_BRANCH: branch } = process.env;
+const { YUNOO_WORKTREE_PROJECT_PATH: project, YUNOO_WORKTREE_BRANCH: branch } = process.env;
 const nested = join(project, "nested");
 const [operation, requiredFile] = process.argv.slice(2);
 if (operation === "create") {
@@ -1407,11 +1409,7 @@ it.live("removes clean submodules recursively, including deinitialized repositor
         "-m",
         "checkpoint",
       ])).stdout.trim();
-      yield* command(submodule, [
-        "update-ref",
-        "refs/t3/orchestration-v2/checkpoints/test",
-        checkpoint,
-      ]);
+      yield* command(submodule, ["update-ref", `${CHECKPOINT_REFS_PREFIX}/test`, checkpoint]);
       const admin = (yield* command(worktree, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
       const report = yield* service.runNow;
       expect(editedDuringClean).toBe(false);
@@ -1743,7 +1741,7 @@ describe("subagent worktree ownership", () => {
         });
         fixture.setThreads([
           shell({
-            branch: "t3/review-pr-branch",
+            branch: "yunoo/review-pr-branch",
             worktreePath: worktree,
             status: "completed",
             settledAt: at(-DAY_MS),
@@ -1877,7 +1875,7 @@ describe("subagent worktree ownership", () => {
           scenario === "null-branch"
             ? null
             : scenario === "stale-branch"
-              ? "t3/15a6e5ae"
+              ? "yunoo/15a6e5ae"
               : "feature",
         worktreePath: fixture.worktree,
         lineage: {
@@ -2003,7 +2001,7 @@ describe("subagent worktree ownership", () => {
               change === "null-branch"
                 ? null
                 : change === "stale-branch"
-                  ? "t3/15a6e5ae"
+                  ? "yunoo/15a6e5ae"
                   : child.branch,
             settledAt: change === "settled" ? at(-20 * DAY_MS) : child.settledAt,
             updatedAt: change === "settled" || change === "resettled" ? at(0) : child.updatedAt,
@@ -2268,7 +2266,11 @@ describe("orphan worktree reports", () => {
   it.live.each([
     { home: "an installed", worktreeHome: undefined, customFolderOutcome: "removed" },
     { home: "a git worktree's dev", worktreeHome: ".yunoo", customFolderOutcome: "kept" },
-    { home: "a git worktree's older .t3 dev", worktreeHome: ".t3", customFolderOutcome: "kept" },
+    {
+      home: "a git worktree's older .yunoo dev",
+      worktreeHome: ".yunoo",
+      customFolderOutcome: "kept",
+    },
   ] as const)(
     "on $home home, a custom worktrees folder ends $customFolderOutcome",
     ({ worktreeHome, customFolderOutcome }) =>

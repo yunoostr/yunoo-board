@@ -140,7 +140,7 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
 // An older peer can omit the group, but must not silently lose the branches.
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
-  /^Invalid parameters for tool 't3_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
+  /^Invalid parameters for tool 'yunoo_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
     .exec(failure.message)?.[1]
     ?.split(", ")
     .includes(`"${name}"`) === true;
@@ -149,7 +149,7 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({
     reason: "failed",
     message: refusesArgument(cause, "subagentBranches")
-      ? "Update T3 Code on the other machine before moving a thread with subagent branches."
+      ? "Update yunoo on the other machine before moving a thread with subagent branches."
       : cause.message,
     cause,
   });
@@ -297,7 +297,7 @@ const make = Effect.gen(function* () {
         >;
         readonly nextCursor: number | null;
       } = yield* forwarding
-        .call(scope, ProjectToolkit.tools.t3_project_list, environmentId, { limit: 100, cursor })
+        .call(scope, ProjectToolkit.tools.yunoo_project_list, environmentId, { limit: 100, cursor })
         .pipe(Effect.mapError(fromRemote));
       for (const { id, title, workspaceRoot, repositoryIdentity } of page.projects) {
         if (repositoryIdentity?.canonicalKey === key) {
@@ -420,7 +420,7 @@ const make = Effect.gen(function* () {
         ? [
             names.length <= 4_000
               ? `Branches carried by this move: ${names}.`
-              : `This move carried ${branches.length} branches. List them with git branch --list 't3code/moved/*'.`,
+              : `This move carried ${branches.length} branches. List them with git branch --list 'yunoo/moved/*'.`,
           ]
         : []),
       ...(missing.length
@@ -489,7 +489,7 @@ const make = Effect.gen(function* () {
     packed: HandoffGit.HandoffPackage,
   ) {
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.t3_attachment_prepare_upload, environmentId, {
+      .call(scope, AttachmentToolkit.tools.yunoo_attachment_prepare_upload, environmentId, {
         upload: {
           type: "file",
           name: `${packed.snapshot.slice(0, 12)}.bundle`,
@@ -597,7 +597,7 @@ const make = Effect.gen(function* () {
                   Effect.provideService(Path.Path, path),
                 )
               : [];
-      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-handoff-" }).pipe(
+      const tempDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-handoff-" }).pipe(
         Effect.mapError(
           () =>
             new ThreadHandoffError({
@@ -689,7 +689,12 @@ const make = Effect.gen(function* () {
         ...(bundle === undefined ? {} : { bundle }),
       };
       const importWith = (args: typeof importArgs & { readonly group?: ThreadGroup }) =>
-        forwarding.call(scope, ProjectToolkit.tools.t3_thread_import, handoff.environmentId, args);
+        forwarding.call(
+          scope,
+          ProjectToolkit.tools.yunoo_thread_import,
+          handoff.environmentId,
+          args,
+        );
       const group = thread.group;
       const importThere = group
         ? importWith({ ...importArgs, group }).pipe(
@@ -920,7 +925,7 @@ const make = Effect.gen(function* () {
       if (scope.thread === undefined) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Only an agent running in a T3 thread can ask to move it.",
+          message: "Only an agent running in a yunoo thread can ask to move it.",
         });
       }
       const threadId = scope.thread.threadId;

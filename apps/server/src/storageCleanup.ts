@@ -22,6 +22,7 @@ import type {
   ThreadId,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
+import { CHECKPOINT_REF_ROOT, LEGACY_HOME_DIR_NAME } from "@yunoo/shared/legacyBrand";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import { resolveGitWorktreePath } from "@yunoo/shared/devHome";
 import { makeDrainableWorker } from "@yunoo/shared/DrainableWorker";
@@ -64,6 +65,7 @@ import { isFilesystemRoot, managedWorktreesDirectories } from "./worktreesDirect
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "./vcs/GitVcsDriverCore.ts";
+import { CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
 import { isLinkedWorktree, removeLinkedWorktree } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
@@ -308,7 +310,7 @@ export function storageCleanupPullRequestMerged(
     readonly defaultBranch: string;
     readonly headSha: string;
     readonly integrated: boolean;
-    /** T3 checked this pull request out onto the branch, under a fork-safe name. */
+    /** yunoo checked this pull request out onto the branch, under a fork-safe name. */
     readonly checkedOut?: boolean;
   },
 ): boolean {
@@ -1098,7 +1100,8 @@ const make = Effect.gen(function* () {
             "--max-count=1",
             "HEAD",
             // Checkpoint refs hold workspace snapshots, not commits a user could lose.
-            "--exclude=refs/t3/*",
+            `--exclude=${CHECKPOINT_REF_ROOT}/*`,
+            "--exclude=refs/yunoo/*",
             "--all",
             "--reflog",
             "--not",
@@ -1293,11 +1296,13 @@ const make = Effect.gen(function* () {
     const roots: Array<string> = [];
     // A git worktree's dev home is seeded from real data, so its threads and any
     // copied settings can point at the developer's real worktrees.
-    // Worktrees started before the move to .yunoo keep their .t3 dev home.
+    // Worktrees started before the move to .yunoo keep their .yunoo dev home.
     const worktree = yield* resolveGitWorktreePath(config.baseDir);
     const isWorktreeDevHome =
       worktree !== undefined &&
-      [".yunoo", ".t3"].some((name) => path.join(worktree, name) === path.resolve(config.baseDir));
+      [".yunoo", LEGACY_HOME_DIR_NAME].some(
+        (name) => path.join(worktree, name) === path.resolve(config.baseDir),
+      );
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
       : managedWorktreesDirectories(
@@ -2218,7 +2223,7 @@ const make = Effect.gen(function* () {
   ) {
     if (days === null || !(yield* fs.exists(root))) return removed;
     const deletedThreadLogs = rotatedLogs ? yield* deletedThreadProviderLogs(root) : new Set();
-    // A symlinked parent (a linked T3 home) is fine; a symlinked folder is not.
+    // A symlinked parent (a linked yunoo home) is fine; a symlinked folder is not.
     const realRoot = yield* fs.realPath(root);
     const realParent = yield* fs.realPath(path.dirname(root));
     if (realRoot !== path.join(realParent, path.basename(root))) return removed;
@@ -2291,8 +2296,10 @@ const make = Effect.gen(function* () {
     const targets = new Map<string, Set<string>>();
     for (const row of rows) {
       // Derive ownership from tombstones, never from absence in this database:
-      // another T3 home can own refs in the same Git repository.
-      const prefixes = [`refs/t3/checkpoints/${Base64Url.encode(row.threadId)}/turn/`];
+      // another yunoo home can own refs in the same Git repository.
+      const prefixes = [
+        `${CHECKPOINT_REF_ROOT}/checkpoints/${Base64Url.encode(row.threadId)}/turn/`,
+      ];
       if (row.scopeId !== null) {
         prefixes.push(
           (yield* checkpointRefForScopeOrdinal({
@@ -2340,7 +2347,7 @@ const make = Effect.gen(function* () {
         const patterns =
           prefixes.size <= 64
             ? [...prefixes].map((prefix) => prefix.slice(0, -1))
-            : ["refs/t3/checkpoints/", "refs/t3/orchestration-v2/checkpoints/"];
+            : [`${CHECKPOINT_REF_ROOT}/checkpoints/`, `${CHECKPOINT_REFS_PREFIX}/`];
         const result = yield* git.execute({
           operation: "StorageCleanup.listCheckpointRefs",
           cwd,

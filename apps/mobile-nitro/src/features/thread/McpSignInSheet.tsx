@@ -13,7 +13,7 @@ import {
   type ProviderThreadId,
   type ThreadId,
 } from "@yunoo/contracts";
-import { T3UIKit } from "app-t3uikit";
+import { YunooUIKit } from "app-yunoouikit";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import { Atom } from "effect/reactivity";
@@ -21,7 +21,7 @@ import { useRef, useState } from "react";
 import { renderRoot, Text, ViewController } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { yunooPlatform } from "../../platform/native.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { threadEnvironment } from "../../state/threads.ts";
@@ -73,9 +73,9 @@ const sheetTargetAtom = Atom.make<(SheetTarget & { readonly session: number }) |
   Atom.keepAlive,
 );
 let sheet: ViewController | undefined;
-let native: T3UIKit | undefined;
+let native: YunooUIKit | undefined;
 let sessions = 0;
-const uikit = () => (native ??= new T3UIKit());
+const uikit = () => (native ??= new YunooUIKit());
 
 function openMcpSignInSheet(target: SheetTarget) {
   const session = ++sessions;
@@ -181,7 +181,7 @@ function McpSignIn(props: {
       setUrl(page);
     }
     setBusy(false);
-    if (!(await t3Platform().openURL(page)))
+    if (!(await yunooPlatform().openURL(page)))
       setError(mNow(msg("Could not open the sign-in page.")));
   };
   const finish = async () => {

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import {
+  LEGACY_IDENTIFIER,
+  LEGACY_LAUNCHER_NAME,
+  renamedStorageKey,
+} from "@yunoo/shared/legacyBrand";
+
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
@@ -7,7 +13,7 @@ import {
   invalidateCustomThemes,
   isKnownThemePreference,
   resolveThemeAppearance,
-  T3_CHAT_THEME,
+  YUNOO_CHAT_THEME,
   EMBER_THEME,
   GROVE_THEME,
   IRIS_THEME,
@@ -17,7 +23,7 @@ import {
   toCanonicalThemeColor,
 } from "./themePalette";
 
-const THEME_STORAGE_KEY = "t3code:theme";
+const THEME_STORAGE_KEY = "yunoo:theme";
 
 const bootScript = (() => {
   const match = indexHtml.match(/<script>([\s\S]*?)<\/script>/);
@@ -72,9 +78,20 @@ function runBootScript(options: {
   };
   const fakeWindow = {
     localStorage: {
+      get length() {
+        if (options.storageThrows) throw new Error("storage blocked");
+        return Object.keys(options.storage ?? {}).length;
+      },
+      key: (index: number) => Object.keys(options.storage ?? {})[index] ?? null,
       getItem: (key: string): string | null => {
         if (options.storageThrows) throw new Error("storage blocked");
         return options.storage?.[key] ?? null;
+      },
+      setItem: (key: string, value: string) => {
+        if (options.storage) options.storage[key] = value;
+      },
+      removeItem: (key: string) => {
+        if (options.storage) delete options.storage[key];
       },
     },
     matchMedia: () => ({ matches: options.prefersDark }),
@@ -151,14 +168,14 @@ describe("index.html boot script", () => {
   }> = [
     { name: "no stored preference on a dark OS", storage: {}, prefersDark: true },
     {
-      name: "T3 Chat follows a dark OS",
-      storage: { [THEME_STORAGE_KEY]: "t3-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
+      name: "the chat theme follows a dark OS",
+      storage: { [THEME_STORAGE_KEY]: "yunoo-chat", [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "true" },
       prefersDark: true,
     },
     {
-      name: "an explicit global dark mode applies to T3 Chat",
+      name: "an explicit global dark mode applies to the chat theme",
       storage: {
-        [THEME_STORAGE_KEY]: "t3-chat",
+        [THEME_STORAGE_KEY]: "yunoo-chat",
         [THEME_APPEARANCE_MODE_STORAGE_KEY]: "dark",
         [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
       },
@@ -199,8 +216,23 @@ describe("index.html boot script", () => {
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
   });
 
+  it("moves keys and theme ids from before the rename, keeping the chosen theme", () => {
+    const storage = {
+      [`${LEGACY_IDENTIFIER}:theme`]: `${LEGACY_LAUNCHER_NAME}-grove`,
+      [`${LEGACY_LAUNCHER_NAME}.issues.preferences`]: "{}",
+      [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
+    };
+    expect(runBootScript({ storage, prefersDark: false }).themeId).toBe(GROVE_THEME.id);
+    expect(storage).toEqual({
+      [THEME_STORAGE_KEY]: `${LEGACY_LAUNCHER_NAME}-grove`,
+      "yunoo.issues.preferences": "{}",
+      [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
+    });
+    expect(renamedStorageKey(`${LEGACY_IDENTIFIER}:theme`)).toBe(THEME_STORAGE_KEY);
+  });
+
   it("keeps every built-in boot splash in sync with the real palettes", () => {
-    for (const theme of [T3_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
+    for (const theme of [YUNOO_CHAT_THEME, GROVE_THEME, OCEAN_THEME, EMBER_THEME, IRIS_THEME]) {
       expect(theme.appearance).toBe("light");
       for (const mode of ["light", "dark"] as const) {
         const colors = getThemeColorsForMode(theme, mode);

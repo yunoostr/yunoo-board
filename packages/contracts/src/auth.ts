@@ -45,7 +45,7 @@ export const AuthFilesystemWriteScope = "filesystem:write" as const;
 const AuthReviewWriteScope = "review:write" as const;
 export const AuthAccessReadScope = "access:read" as const;
 export const AuthAccessWriteScope = "access:write" as const;
-/** T3 Connect's scopes, retained for decoding existing credentials; they grant nothing. */
+/** The cloud relay's scopes, retained for decoding existing credentials; they grant nothing. */
 const RetiredRelayScopes = ["relay:read", "relay:write", "relay:configure"] as const;
 export const AuthEnvironmentScope = Schema.Literals([
   AuthOrchestrationReadScope,
@@ -167,7 +167,7 @@ export const AuthTokenExchangeGrantType =
   "urn:ietf:params:oauth:grant-type:token-exchange" as const;
 export const AuthAccessTokenType = "urn:ietf:params:oauth:token-type:access_token" as const;
 export const AuthEnvironmentBootstrapTokenType =
-  "urn:t3:params:oauth:token-type:environment-bootstrap" as const;
+  "urn:yunoo:params:oauth:token-type:environment-bootstrap" as const;
 
 export const ServerAuthDescriptor = Schema.Struct({
   policy: ServerAuthPolicy,
@@ -498,11 +498,11 @@ export const AuthMcpAuthorizationServerMetadata = Schema.Struct({
 export type AuthMcpAuthorizationServerMetadata = typeof AuthMcpAuthorizationServerMetadata.Type;
 
 /**
- * The `software_id` another T3 Code environment registers with when it links
+ * The `software_id` another yunoo environment registers with when it links
  * to this one. Its session is then a peer link: the work it starts here stays
  * within that link. Claiming it only ever adds limits.
  */
-export const MCP_PEER_LINK_SOFTWARE_ID = "t3code-peer-link";
+export const MCP_PEER_LINK_SOFTWARE_ID = "yunoo-peer-link";
 
 export const AuthMcpClientRegistration = Schema.Struct({
   client_name: Schema.optionalKey(Schema.String),

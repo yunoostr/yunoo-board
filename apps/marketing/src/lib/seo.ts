@@ -1,7 +1,7 @@
 import { ANDROID_PLAY_STORE_URL, GITHUB_REPOSITORY_URL, IOS_APP_STORE_URL } from "./site";
+import { SITE_ORIGIN } from "./siteOrigin";
 
-export const SITE_ORIGIN = "https://t3.codes";
-export const SITE_NAME = "T3 Code";
+export const SITE_NAME = "yunoo";
 export const SITE_TAGLINE = "The open-source control plane for coding agents";
 
 // The canonical set of official properties. Search engines and AI answer engines read `sameAs`
@@ -15,26 +15,27 @@ export const OFFICIAL_PROFILES = [
 
 export type JsonLd = Record<string, unknown>;
 
-const ORGANIZATION_ID = `${SITE_ORIGIN}/#organization`;
-const WEBSITE_ID = `${SITE_ORIGIN}/#website`;
-const SOFTWARE_ID = `${SITE_ORIGIN}/#software`;
+export const absoluteUrl = (pathname: string): string =>
+  SITE_ORIGIN === undefined ? pathname : new URL(pathname, SITE_ORIGIN).href;
 
-export const absoluteUrl = (pathname: string): string => new URL(pathname, SITE_ORIGIN).href;
+const ORGANIZATION_ID = absoluteUrl("/#organization");
+const WEBSITE_ID = absoluteUrl("/#website");
+const SOFTWARE_ID = absoluteUrl("/#software");
 
 export const organizationJsonLd = (): JsonLd => ({
   "@type": "Organization",
   "@id": ORGANIZATION_ID,
-  name: "T3 Tools Inc",
-  url: SITE_ORIGIN,
+  name: SITE_NAME,
+  url: absoluteUrl("/"),
   logo: absoluteUrl("/apple-touch-icon.png"),
-  sameAs: ["https://github.com/pingdotgg"],
+  sameAs: [GITHUB_REPOSITORY_URL],
 });
 
 export const websiteJsonLd = (): JsonLd => ({
   "@type": "WebSite",
   "@id": WEBSITE_ID,
   name: SITE_NAME,
-  url: SITE_ORIGIN,
+  url: absoluteUrl("/"),
   publisher: { "@id": ORGANIZATION_ID },
 });
 
@@ -43,7 +44,7 @@ export const softwareJsonLd = (description: string): JsonLd => ({
   "@id": SOFTWARE_ID,
   name: SITE_NAME,
   description,
-  url: SITE_ORIGIN,
+  url: absoluteUrl("/"),
   downloadUrl: absoluteUrl("/download"),
   applicationCategory: "DeveloperApplication",
   operatingSystem: "macOS, Windows, Linux, iOS, Android",
@@ -72,8 +73,4 @@ export const jsonLdGraph = (nodes: ReadonlyArray<JsonLd>): string =>
 export const STATIC_PAGES = [
   { path: "/", priority: "1.0" },
   { path: "/download", priority: "0.9" },
-  { path: "/legal", priority: "0.3" },
-  { path: "/privacy-policy", priority: "0.3" },
-  { path: "/security-policy", priority: "0.3" },
-  { path: "/terms-of-service", priority: "0.3" },
 ] as const;

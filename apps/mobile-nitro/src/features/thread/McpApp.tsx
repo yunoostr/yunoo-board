@@ -29,7 +29,7 @@ import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navi
 import { type EdgeInsets, Text, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { randomUUID, t3Platform } from "../../platform/native.ts";
+import { randomUUID, yunooPlatform } from "../../platform/native.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { useAssetUrlState } from "../../state/assets.ts";
 import { mcpAppEnvironment } from "../../state/mcpApps.ts";
@@ -87,7 +87,7 @@ function storedToolCall(
 }
 
 function hostVersion(): string {
-  return t3Platform().getAppBuild().version || "0.0.0";
+  return yunooPlatform().getAppBuild().version || "0.0.0";
 }
 
 function CenteredNote(props: { readonly text: string; readonly bordered?: boolean }) {
@@ -299,7 +299,7 @@ export function McpAppFrame(props: {
         platform: "mobile",
         locale: Intl.DateTimeFormat().resolvedOptions().locale,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        userAgent: `t3-code/${hostVersion()}`,
+        userAgent: `yunoo/${hostVersion()}`,
         deviceCapabilities: { touch: true, hover: false },
         safeAreaInsets: isFullscreen
           ? { top: 0, right: insets.right, bottom: 0, left: insets.left }
@@ -312,7 +312,7 @@ export function McpAppFrame(props: {
     const documentHost: McpAppHost = makeMcpAppHost({
       app,
       hostVersion: hostVersion(),
-      post: (message) => post({ t3Host: message }),
+      post: (message) => post({ yunooHost: message }),
       hostContext,
       callTool: async ({ name, arguments: args }) => {
         const { environmentId, input } = scope();
@@ -348,7 +348,7 @@ export function McpAppFrame(props: {
         });
       },
       openLink: async (url) => {
-        // WebViews cannot prove user activation; confirm links so a timer cannot leave T3.
+        // WebViews cannot prove user activation; confirm links so a timer cannot leave yunoo.
         if (
           !(await confirm(
             mNow(msg`Open a link from ${{ server: app.server }}?`),
@@ -369,7 +369,7 @@ export function McpAppFrame(props: {
           );
           return;
         }
-        if (!(await t3Platform().openURL(url))) {
+        if (!(await yunooPlatform().openURL(url))) {
           throw new McpAppHostRefusal({ message: "The link could not be opened." });
         }
       },
@@ -594,11 +594,11 @@ export function McpAppFrame(props: {
             const message = envelope.message;
             if (
               Predicate.isObject(message) &&
-              (message.t3 === "navigated" || message.t3 === "unlinked")
+              (message.yunoo === "navigated" || message.yunoo === "unlinked")
             ) {
               currentHost.current = null;
               documentHost.dispose();
-              if (message.t3 === "navigated") setNavigatedAway(true);
+              if (message.yunoo === "navigated") setNavigatedAway(true);
               else setBridgeMissing(true);
               return;
             }

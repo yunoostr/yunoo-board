@@ -83,7 +83,7 @@ describe("terminatePosixOwnedProcessTree", () => {
     try {
       const wrapped = AcpSessionRuntime.wrapCommandForLinuxCgroup(lease, "/bin/sh", [
         "-c",
-        'printf "%s\\n" "$0" "$1" "$2" "$3" "${ELECTRON_RUN_AS_NODE-}" "${T3_ACP_CGROUP_WRAPPER-}" > "$4"',
+        'printf "%s\\n" "$0" "$1" "$2" "$3" "${ELECTRON_RUN_AS_NODE-}" "${YUNOO_ACP_CGROUP_WRAPPER-}" > "$4"',
         "packaged-target",
         "space value",
         "single'quote",
@@ -95,7 +95,7 @@ describe("terminatePosixOwnedProcessTree", () => {
         env: {
           ...process.env,
           ELECTRON_RUN_AS_NODE: "1",
-          T3_ACP_CGROUP_WRAPPER: "1",
+          YUNOO_ACP_CGROUP_WRAPPER: "1",
         },
       });
       expect(result.status, result.stderr).toBe(0);
@@ -120,7 +120,7 @@ describe("terminatePosixOwnedProcessTree", () => {
 
       const missingTarget = AcpSessionRuntime.wrapCommandForLinuxCgroup(
         lease,
-        "/nonexistent-t3-probe",
+        "/nonexistent-yunoo-probe",
         [],
       );
       const missingTargetResult = NodeChildProcess.spawnSync(
@@ -137,7 +137,7 @@ describe("terminatePosixOwnedProcessTree", () => {
       });
       if ((missingTargetBash.error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") {
         expect(missingTargetBash.status, missingTargetBash.stderr).toBe(125);
-        expect(missingTargetBash.stderr).toContain("/nonexistent-t3-probe");
+        expect(missingTargetBash.stderr).toContain("/nonexistent-yunoo-probe");
       }
     } finally {
       packagedExecPath.mockRestore();
@@ -161,8 +161,8 @@ describe("terminatePosixOwnedProcessTree", () => {
     const lease: AcpSessionRuntime.AcpLinuxCgroupLease = {
       contains: () => true,
       exists: () => true,
-      path: "/test/t3-acp-root",
-      relativePath: "/test/t3-acp-root",
+      path: "/test/yunoo-acp-root",
+      relativePath: "/test/yunoo-acp-root",
       kill: () => undefined,
       populated: () => true,
       remove: () => undefined,
@@ -225,7 +225,7 @@ describe("terminatePosixOwnedProcessTree", () => {
     }),
   );
 
-  it.live("re-admits a still-owned child after PID reuse and never signals the T3 session", () =>
+  it.live("re-admits a still-owned child after PID reuse and never signals the yunoo session", () =>
     Effect.gen(function* () {
       const reused = identity(110, 100, 110, 110, "reused");
       const fixture = makeController({

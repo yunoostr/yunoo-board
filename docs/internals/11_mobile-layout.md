@@ -1,6 +1,6 @@
 # Mobile layout
 
-> The mobile apps are not available in yunoo. This page documents the code inherited from T3 Code.
+> The mobile apps are not available in yunoo. This page documents the code inherited from yunoo.
 
 The mobile app runs on phones, foldables, tablets and resizable iPad windows. One rule keeps
 that manageable: each layer below makes one decision, and no layer makes another's. A feature

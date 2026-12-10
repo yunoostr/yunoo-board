@@ -1,3 +1,4 @@
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { EnvironmentId, ThreadId, TurnItemId } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -190,7 +191,7 @@ describe("McpAppFrame", () => {
   });
 
   it("opens a same-environment thread link in yunoo instead of a browser tab", async () => {
-    const target = "https://app.t3.codes/threads/environment/other-thread";
+    const target = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/environment/other-thread`;
     setup(
       injectMcpAppDocumentBootstrap(
         `<script>
@@ -256,7 +257,7 @@ describe("McpApp document link", () => {
       window.dispatchEvent(
         new MessageEvent("message", {
           source: frame.contentWindow,
-          data: { t3: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
+          data: { yunoo: MCP_APP_DOCUMENT_MESSAGE, proof: "other-document" },
           ports: [channel.port1],
         }),
       );

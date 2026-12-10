@@ -14,7 +14,7 @@ describe("project thread title", () => {
       type: "image" as const,
       name: "photo.png",
       mimeType: "image/png",
-      text: "![photo.png](t3-context://v1/image/photo)",
+      text: "![photo.png](yunoo-context://v1/image/photo)",
       title: "Attached image",
     },
   ])("titles a $type-only message without changing its data", ({ text, title, ...attachment }) => {
@@ -74,13 +74,13 @@ describe("project thread title", () => {
       worktreePath: null,
       startFromOrigin: false,
       worktreeRepositories: ["/workspace/api"],
-      worktreeBranchName: "t3/new",
+      worktreeBranchName: "yunoo/new",
     });
 
     expect(input.bootstrap.prepareWorktree).toEqual({
       projectCwd: "/workspace",
       baseBranch: "HEAD",
-      branch: "t3/new",
+      branch: "yunoo/new",
       repositories: [{ path: "/workspace/api" }],
     });
   });

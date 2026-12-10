@@ -1,11 +1,11 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./yunoo.ts";
 
 test(
   "A long Markdown preview resolves a reference defined after a fence in a list",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ yunoo, app, screen }) => {
     const markdown = [
       "[Release notes][release]",
       "",
@@ -21,13 +21,13 @@ test(
       "     [release]: https://example.com/releases",
       "",
     ].join("\n");
-    const project = await t3.project("documentation", { "release.md": markdown });
-    const thread = await t3.thread({
+    const project = await yunoo.project("documentation", { "release.md": markdown });
+    const thread = await yunoo.thread({
       project,
       title: "Release notes",
       messages: ['See :codex-file-citation{path="release.md"}'],
     });
-    await t3.open(thread);
+    await yunoo.open(thread);
     await screen.getByRole("button", /^Agent See/).tap();
     await screen.getByRole("link", /^release\.md/).tap();
     await screen.getByRole("button", "Show rendered markdown").tap();

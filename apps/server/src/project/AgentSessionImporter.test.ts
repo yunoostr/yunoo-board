@@ -561,7 +561,7 @@ it.effect("re-import leaves an import thread that has runs at its stored message
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sink = yield* EventSink.EventSinkV2;
-    const first = candidate(CODEX_MODEL_SELECTION, "continued-in-t3");
+    const first = candidate(CODEX_MODEL_SELECTION, "continued-in-yunoo");
     const threadId = importId(first);
     yield* (yield* makeImporter([first])).run;
     const { thread } = yield* projections.getThreadRecords(threadId, []);
@@ -596,7 +596,7 @@ it.effect("re-import leaves an import thread that has runs at its stored message
     continued.source.size = 200;
     continued.source.mtimeMs = 3;
     continued.thread.messages.push(
-      { role: "user", text: "Continue outside T3", createdAt: timestamp },
+      { role: "user", text: "Continue outside yunoo", createdAt: timestamp },
       { role: "assistant", text: "Native continuation", createdAt: timestamp },
     );
 

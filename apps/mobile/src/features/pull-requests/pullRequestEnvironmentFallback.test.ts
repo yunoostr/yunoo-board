@@ -12,14 +12,14 @@ const project = (environmentId: string, id: string, canonicalKey: string) =>
   }) as unknown as EnvironmentProject;
 
 const projects = [
-  project("laptop", "t3", "github.com/pingdotgg/t3code"),
+  project("laptop", "yunoo", "github.com/yunoostr/yunoo-board"),
   project("desktop", "other", "github.com/pingdotgg/other"),
-  project("server", "t3-copy", "github.com/pingdotgg/t3code"),
+  project("server", "yunoo-copy", "github.com/yunoostr/yunoo-board"),
 ];
 const target = {
   environmentId: "laptop",
-  projectId: "t3",
-  repository: "pingdotgg/t3code",
+  projectId: "yunoo",
+  repository: "yunoostr/yunoo-board",
   host: "github.com",
 };
 const environment = (
@@ -35,7 +35,7 @@ describe("pullRequestFallbackEnvironment", () => {
         environment("desktop"),
         environment("server"),
       ]),
-    ).toEqual({ environmentId: "server", projectId: "t3-copy" });
+    ).toEqual({ environmentId: "server", projectId: "yunoo-copy" });
   });
 
   it("stays put while the original is connected or nothing else holds the repository", () => {

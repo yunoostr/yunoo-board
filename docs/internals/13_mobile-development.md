@@ -1,6 +1,6 @@
 # Mobile development lifecycle
 
-> The mobile apps are not available in yunoo. This page documents the code inherited from T3 Code.
+> The mobile apps are not available in yunoo. This page documents the code inherited from yunoo.
 
 ## Hot reload and native module traps
 

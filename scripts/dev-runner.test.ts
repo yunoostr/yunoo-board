@@ -49,12 +49,12 @@ function mockProcess(exit: number | PlatformError.PlatformError) {
 }
 
 // The runner locks its home on disk, so tests never point it at a shared path.
-const devServerHome = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3code-dev-runner-"));
+const devServerHome = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-dev-runner-"));
 afterAll(() => NodeFS.rmSync(devServerHome, { recursive: true, force: true }));
 
 const devServerInput = {
   mode: "dev:server",
-  t3Home: devServerHome,
+  yunooHome: devServerHome,
   browser: undefined,
   autoBootstrapProjectFromCwd: undefined,
   logWebSocketEvents: undefined,
@@ -79,7 +79,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             baseEnv: { YUNOO_DEV_WEB_HOST: "::1" },
             serverOffset: 0,
             webOffset: 0,
-            t3Home: undefined,
+            yunooHome: undefined,
             browser: undefined,
             autoBootstrapProjectFromCwd: undefined,
             logWebSocketEvents: undefined,
@@ -98,7 +98,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           mode: "dev",
           serverOffset: 0,
           webOffset: 0,
-          t3Home: undefined,
+          yunooHome: undefined,
           browser: undefined,
           autoBootstrapProjectFromCwd: undefined,
           logWebSocketEvents: undefined,
@@ -127,7 +127,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           },
           serverOffset: 0,
           webOffset: 0,
-          t3Home: undefined,
+          yunooHome: undefined,
           browser: undefined,
           autoBootstrapProjectFromCwd: undefined,
           logWebSocketEvents: undefined,
@@ -147,14 +147,14 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       }),
     );
 
-    it.effect("drops an inherited YUNOO_HOST and YUNOO_LAN from a parent T3 server", () =>
+    it.effect("drops an inherited YUNOO_HOST and YUNOO_LAN from a parent yunoo server", () =>
       Effect.gen(function* () {
         const env = yield* createDevRunnerEnv({
           mode: "dev",
           baseEnv: { YUNOO_PORT: "3773", YUNOO_HOST: "0.0.0.0", YUNOO_LAN: "true" },
           serverOffset: 0,
           webOffset: 0,
-          t3Home: undefined,
+          yunooHome: undefined,
           browser: undefined,
           autoBootstrapProjectFromCwd: undefined,
           logWebSocketEvents: undefined,
@@ -188,16 +188,16 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
   });
 
   describe("runDevRunnerWithInput", () => {
-    it.effect("expands a home-relative T3 home the way the server does", () =>
+    it.effect("expands a home-relative yunoo home the way the server does", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
-        const homeFor = (t3Home: string) =>
+        const homeFor = (yunooHome: string) =>
           createDevRunnerEnv({
             mode: "dev",
             baseEnv: {},
             serverOffset: 0,
             webOffset: 0,
-            t3Home,
+            yunooHome,
             browser: undefined,
             autoBootstrapProjectFromCwd: undefined,
             logWebSocketEvents: undefined,
@@ -209,13 +209,13 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             Effect.map((env) => env.YUNOO_HOME),
           );
 
-        assert.equal(yield* homeFor("~/t3-dev"), path.join("/home/dev", "t3-dev"));
+        assert.equal(yield* homeFor("~/yunoo-dev"), path.join("/home/dev", "yunoo-dev"));
         assert.equal(yield* homeFor("~"), "/home/dev");
-        assert.equal(yield* homeFor("~\\t3-dev"), path.join("/home/dev", "t3-dev"));
-        assert.equal(yield* homeFor("  ~/t3-dev  "), path.join("/home/dev", "t3-dev"));
-        assert.equal(yield* homeFor("~someone/t3-dev"), path.resolve("~someone/t3-dev"));
-        assert.equal(yield* homeFor("relative/t3-dev"), path.resolve("relative/t3-dev"));
-        assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
+        assert.equal(yield* homeFor("~\\yunoo-dev"), path.join("/home/dev", "yunoo-dev"));
+        assert.equal(yield* homeFor("  ~/yunoo-dev  "), path.join("/home/dev", "yunoo-dev"));
+        assert.equal(yield* homeFor("~someone/yunoo-dev"), path.resolve("~someone/yunoo-dev"));
+        assert.equal(yield* homeFor("relative/yunoo-dev"), path.resolve("relative/yunoo-dev"));
+        assert.equal(yield* homeFor("/tmp/yunoo-dev"), path.resolve("/tmp/yunoo-dev"));
         // An explicit ~/.yunoo would put state in the live userdata; leaving it implicit selects ~/.yunoo/dev.
         assert.equal(yield* homeFor("~/.yunoo"), undefined);
         assert.equal(yield* homeFor("/home/dev/.yunoo/"), undefined);
@@ -317,10 +317,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       );
     });
 
-    describe("t3 home precedence", () => {
+    describe("yunoo home precedence", () => {
       const makeWorktree = Effect.acquireRelease(
         Effect.sync(() => {
-          const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-devrunner-"));
+          const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-devrunner-"));
           NodeFS.writeFileSync(
             NodePath.join(root, ".git"),
             "gitdir: /elsewhere/.git/worktrees/x\n",
@@ -331,7 +331,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       );
 
       const spawnedHome = (input: {
-        readonly t3Home: string | undefined;
+        readonly yunooHome: string | undefined;
         readonly cwd: string;
         readonly ambientHome: string | undefined;
       }) =>
@@ -349,7 +349,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             }),
           );
 
-          yield* runDevRunnerWithInput({ ...devServerInput, t3Home: input.t3Home }).pipe(
+          yield* runDevRunnerWithInput({ ...devServerInput, yunooHome: input.yunooHome }).pipe(
             Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
             Effect.provideService(HostProcess.Platform, "linux"),
             Effect.provideService(HostProcess.WorkingDirectory, input.cwd),
@@ -369,7 +369,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           const path = yield* Path.Path;
           const root = yield* makeWorktree;
           const home = yield* spawnedHome({
-            t3Home: undefined,
+            yunooHome: undefined,
             cwd: root,
             ambientHome: path.join(root, "ambient-home"),
           });
@@ -397,7 +397,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
                   return Effect.succeed(mockProcess(0));
                 }),
               );
-              yield* runDevRunnerWithInput({ ...devServerInput, t3Home: undefined, seed }).pipe(
+              yield* runDevRunnerWithInput({ ...devServerInput, yunooHome: undefined, seed }).pipe(
                 Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
                 Effect.provideService(HostProcess.Platform, "linux"),
                 Effect.provideService(HostProcess.WorkingDirectory, root),

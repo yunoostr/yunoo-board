@@ -61,7 +61,7 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-agy-usage-" });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-agy-usage-" });
   const profileDirectory = path.join(root, "profile");
   if (input.signedIn !== false) {
     yield* fs.makeDirectory(path.join(profileDirectory, "antigravity-acp"), { recursive: true });

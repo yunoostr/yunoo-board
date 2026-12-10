@@ -1,6 +1,6 @@
 # Updating yunoo
 
-yunoo updates from source. There are no releases to download, no update button, and no update check. yunoo never contacts T3 Tools or the npm registry to look for a new version of itself.
+yunoo updates from source. There are no releases to download, no update button, and no update check. yunoo never contacts a server or the npm registry to look for a new version of itself.
 
 ## Update from source
 
@@ -12,7 +12,7 @@ vp i
 vp run build
 ```
 
-After updating from a release that installed the `t3` command, run `yunoo service install` once so the background service runs the `yunoo` executable. An old `t3` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
+After updating from a release that installed the `yunoo` command, run `yunoo service install` once so the background service runs the `yunoo` executable. An old `yunoo` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
 
 Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, rebuild yunoo on the server's machine the same way.
 

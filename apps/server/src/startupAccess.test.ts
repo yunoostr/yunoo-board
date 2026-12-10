@@ -156,7 +156,7 @@ describe("headlessServeOutput", () => {
             Layer.mock(HttpServer.HttpServer)({
               address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3773),
             }),
-            ServerConfig.layerTest(process.cwd(), { prefix: "t3code-startup-access-test-" }).pipe(
+            ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-startup-access-test-" }).pipe(
               Layer.provide(NodeServices.layer),
             ),
           ),
@@ -181,7 +181,7 @@ describe("headlessServeOutput", () => {
       expect(text).not.toContain("oken");
       expect(text).toBe(
         [
-          "T3 Code server is ready.",
+          "yunoo server is ready.",
           "Connection string: http://127.0.0.1:3773",
           "Run `yunoo pair` on this machine to connect a device.",
           "",

@@ -24,7 +24,7 @@ class MachineLockError extends Schema.TaggedError<MachineLockError>()("MachineLo
   cause: Schema.Defect(),
 }) {}
 
-const lockDirectory = () => NodePath.join(NodeOS.tmpdir(), "t3code-provider-updates");
+const lockDirectory = () => NodePath.join(NodeOS.tmpdir(), "yunoo-provider-updates");
 
 const machineLockFile = (lockKey: string) =>
   NodePath.join(
@@ -32,7 +32,7 @@ const machineLockFile = (lockKey: string) =>
     NodeCrypto.createHash("sha256").update(lockKey).digest("hex").slice(0, 32),
   );
 
-// Other T3 servers on this machine can run the same installation's updater; one replacing its own
+// Other yunoo servers on this machine can run the same installation's updater; one replacing its own
 // files makes the other's spawn or capability check fail. Without a usable lock directory, run anyway.
 const withMachineLock = <A, E, R>(
   lockKey: string,

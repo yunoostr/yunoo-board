@@ -1,15 +1,15 @@
 included:
-  - ios/T3Code
-  - modules/t3-composer-editor/ios
-  - modules/t3-native-controls/ios
-  - modules/t3-terminal/ios
-  - modules/t3-review-diff/ios
-  - modules/t3-voice-transcription/ios
+  - ios/Yunoo
+  - modules/yunoo-composer-editor/ios
+  - modules/yunoo-native-controls/ios
+  - modules/yunoo-terminal/ios
+  - modules/yunoo-review-diff/ios
+  - modules/yunoo-voice-transcription/ios
 
 excluded:
   - ios/Pods
   - ios/build
-  - modules/t3-terminal/Vendor
+  - modules/yunoo-terminal/Vendor
 
 reporter: xcode
 

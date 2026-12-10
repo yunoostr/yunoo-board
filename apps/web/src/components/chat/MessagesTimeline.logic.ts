@@ -71,7 +71,7 @@ import {
 import type { ThreadRunSummary } from "@yunoo/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@yunoo/client-runtime/state/threads";
 import type { ToolCallVisibility } from "@yunoo/contracts/settings";
-import { resolveT3McpToolDefinition } from "@yunoo/shared/t3McpToolPresentation";
+import { resolveYunooMcpToolDefinition } from "@yunoo/shared/yunooMcpToolPresentation";
 import { compactDynamicToolOutput } from "@yunoo/shared/toolOutput";
 import { htmlRenderReferencesEqual, type HtmlRenderReference } from "@yunoo/shared/htmlRender";
 import { mcpAppReferencesEqual, type McpAppReference } from "@yunoo/shared/mcpApp";
@@ -655,7 +655,7 @@ type MessagesTimelineRowContent =
       label: string;
       tokenCounts: ReturnType<typeof contextCompactionTokenCounts>;
       active: boolean;
-      /** Replaces "Context compacted" when T3 Code compacted without being asked. */
+      /** Replaces "Context compacted" when yunoo compacted without being asked. */
       title?: string;
       /** The compaction finished, so `title` names it. */
       compacted?: true;
@@ -1575,7 +1575,7 @@ function withoutSubagentDelegationRows(entries: ReadonlyArray<TimelineEntry>) {
       item?.type !== "dynamic_tool" ||
       item.runId === null ||
       (item.status !== "running" && item.status !== "completed") ||
-      resolveT3McpToolDefinition(item.toolName)?.summaryAction !== "delegate"
+      resolveYunooMcpToolDefinition(item.toolName)?.summaryAction !== "delegate"
     )
       return true;
     const output = compactDynamicToolOutput(item.output);

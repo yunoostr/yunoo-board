@@ -2,9 +2,9 @@ import { resolveFilesystemReadAccess } from "@yunoo/client-runtime/state/filesys
 import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import type { ProjectReadFileResult } from "@yunoo/contracts";
-import { DEFAULT_SERVER_SETTINGS, T3_PROJECT_FILE_NAME } from "@yunoo/contracts";
+import { DEFAULT_SERVER_SETTINGS, YUNOO_PROJECT_FILE_NAME } from "@yunoo/contracts";
 import { resolveNewThreadEnvMode, resolveProjectSettings } from "@yunoo/shared/projectSettings";
-import { parseT3ProjectFile } from "@yunoo/shared/t3ProjectFile";
+import { parseYunooProjectFile } from "@yunoo/shared/yunooProjectFile";
 
 import { m } from "../../i18n/messages";
 import { useEnvironmentServerConfig } from "../../state/entities";
@@ -39,28 +39,30 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
     m,
   );
   const fileAccessPending = hasWorkspace && fileAccess.isPending;
-  const t3ProjectFileQuery = useEnvironmentQuery(
+  const yunooProjectFileQuery = useEnvironmentQuery(
     fileAccess.canReadFiles && hasWorkspace
       ? projectEnvironment.readFile({
           environmentId: project.environmentId,
           input: {
             cwd: project.workspaceRoot,
-            relativePath: T3_PROJECT_FILE_NAME,
+            relativePath: YUNOO_PROJECT_FILE_NAME,
             allowMissing: true,
           },
         })
       : null,
   );
-  const t3ProjectFileData = t3ProjectFileQuery.data as ProjectReadFileResult | null;
-  const t3ProjectFile =
-    t3ProjectFileData === null || t3ProjectFileData.exists === false || t3ProjectFileData.truncated
+  const yunooProjectFileData = yunooProjectFileQuery.data as ProjectReadFileResult | null;
+  const yunooProjectFile =
+    yunooProjectFileData === null ||
+    yunooProjectFileData.exists === false ||
+    yunooProjectFileData.truncated
       ? null
-      : parseT3ProjectFile(t3ProjectFileData.contents);
+      : parseYunooProjectFile(yunooProjectFileData.contents);
   const projectSettings = resolveProjectSettings(
     serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
     project?.id ?? null,
     project,
-    t3ProjectFile,
+    yunooProjectFile,
   );
   const projectHasThreads = useProjectHasThreads(project);
   const defaultWorkspaceMode = isScratch
@@ -74,7 +76,7 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   // While yunoo.json loads, the environment default is provisional; yunoo.json may replace it.
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
-    (!t3ProjectFileQuery.isPending && !fileAccessPending);
+    (!yunooProjectFileQuery.isPending && !fileAccessPending);
   return {
     serverConfig,
     isScratch,

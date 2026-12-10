@@ -11,7 +11,7 @@ import type { SupervisorConnectionState } from "@yunoo/client-runtime/connection
 import { AsyncResult } from "effect/reactivity";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { yunooPlatform } from "../../platform/native.ts";
 
 import type { Theme } from "../../ui/theme.ts";
 
@@ -64,7 +64,7 @@ export function connectionDiagnosis(
     {
       hostLabel: presentation.entry.target.label,
       state,
-      clientVersion: t3Platform().appVersion(),
+      clientVersion: yunooPlatform().appVersion(),
       serverVersion: presentation.serverConfig?.environment.serverVersion,
     },
     resolve,

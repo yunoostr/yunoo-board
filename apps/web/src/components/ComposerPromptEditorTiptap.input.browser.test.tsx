@@ -1,3 +1,4 @@
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import type { ComposerFileAttachment } from "../composerDraftStore";
 import { formatInlineContextReference } from "../lib/composerContextReferences";
 import { fileContextReference } from "../lib/composerContextRecords";
@@ -425,7 +426,7 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
   const editor = editorIn(screen.container);
   await act(async () => {
     const clipboardData = new DataTransfer();
-    const thread = "https://app.t3.codes/threads/env-1/thread-1";
+    const thread = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/thread-1`;
     clipboardData.setData("text/plain", `${thread} and Setup guide`);
     clipboardData.setData(
       "text/html",
@@ -434,7 +435,7 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
     editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true }));
   });
   expect(serializeEditorDoc(editor.state.doc).value).toMatch(
-    /^\[Thread\]\(t3-context:\/\/v1\/thread\/[^)]+\) and \[Setup guide\]\(https:\/\/example\.com\/setup\)$/,
+    /^\[Thread\]\(yunoo-context:\/\/v1\/thread\/[^)]+\) and \[Setup guide\]\(https:\/\/example\.com\/setup\)$/,
   );
 });
 

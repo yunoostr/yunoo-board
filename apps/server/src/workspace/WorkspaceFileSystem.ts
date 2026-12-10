@@ -1,10 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
 import {
-  LEGACY_T3_PROJECT_FILE_NAME,
-  T3_PROJECT_FILE_NAME,
+  YUNOO_PROJECT_FILE_NAME,
   type FilesystemEntryMetadata,
   type FilesystemGetMetadataInput,
   type FilesystemGetMetadataResult,
@@ -668,8 +668,8 @@ export const make = Effect.gen(function* () {
     "WorkspaceFileSystem.readFile",
   )(function* (input) {
     const result = yield* readFileAt(input);
-    if (input.relativePath !== T3_PROJECT_FILE_NAME || result.exists !== false) return result;
-    const legacy = yield* readFileAt({ ...input, relativePath: LEGACY_T3_PROJECT_FILE_NAME }).pipe(
+    if (input.relativePath !== YUNOO_PROJECT_FILE_NAME || result.exists !== false) return result;
+    const legacy = yield* readFileAt({ ...input, relativePath: LEGACY_PROJECT_FILE_NAME }).pipe(
       Effect.orElseSucceed(() => result),
     );
     if (legacy.exists === false) return result;

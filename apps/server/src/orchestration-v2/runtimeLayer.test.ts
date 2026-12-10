@@ -128,7 +128,7 @@ const layerPlatformTest = Layer.mergeAll(
 );
 
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
-  prefix: "t3-orchestration-v2-runtime-layer-",
+  prefix: "yunoo-orchestration-v2-runtime-layer-",
 });
 
 const modelSelection = {
@@ -276,11 +276,11 @@ const watchedPullRequestDetail = (input: {
   projectId: input.projectId,
   projectTitle: "Watch wake",
   workspaceRoot: "/workspace/watch",
-  repository: "pingdotgg/t3code",
+  repository: "yunoostr/yunoo-board",
   number: input.number,
   title: "Watched pull request",
   body: "",
-  url: `https://github.com/pingdotgg/t3code/pull/${input.number}`,
+  url: `https://github.com/yunoostr/yunoo-board/pull/${input.number}`,
   author: { login: "agent-user", name: null, avatarUrl: null },
   state: "open",
   isDraft: false,
@@ -1210,7 +1210,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
-        worktreePath: `/tmp/t3-${name}`,
+        worktreePath: `/tmp/yunoo-${name}`,
       });
       yield* orchestrator.dispatch({
         type: "message.dispatch",
@@ -1243,7 +1243,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
               parentCheckpointId: null,
               ordinalWithinScope: 0,
               appRunOrdinal: null,
-              ref: CheckpointRef.make(`refs/t3/${name}`),
+              ref: CheckpointRef.make(`refs/yunoo/${name}`),
               status: "ready",
               files: [],
               capturedAt: now,
@@ -1306,7 +1306,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-non-git-rewind-" });
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-non-git-rewind-" });
       const threadId = ThreadId.make("runtime-non-git-rewind");
       const rollbackThread = vi.fn(
         ({ providerThread }: ProviderAdapter.ProviderAdapterV2RollbackThreadInput) =>
@@ -1575,7 +1575,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
                 parentCheckpointId: null,
                 ordinalWithinScope: 0,
                 appRunOrdinal: null,
-                ref: CheckpointRef.make(`refs/t3/runtime-rollback-${status}`),
+                ref: CheckpointRef.make(`refs/yunoo/runtime-rollback-${status}`),
                 status,
                 files: [],
                 capturedAt: now,
@@ -3612,7 +3612,7 @@ const writeHtmlRenderRun = Effect.fn("test.writeHtmlRenderRun")(function* (input
           startedAt: now,
           completedAt: now,
           updatedAt: now,
-          toolName: "mcp__t3-code__html_render",
+          toolName: "mcp__yunoo__html_render",
           input: {},
           output: [
             {
@@ -3729,7 +3729,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         title: "Renamed lifecycle thread",
         branch: "feature/v2",
-        worktreePath: "/tmp/t3-v2-worktree",
+        worktreePath: "/tmp/yunoo-v2-worktree",
       });
       const staleWorkspaceUpdate = yield* orchestrator
         .dispatch({
@@ -3744,7 +3744,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       assert.instanceOf(staleWorkspaceUpdate, Orchestrator.OrchestratorDispatchError);
       const projectionAfterStaleWorkspaceUpdate = yield* orchestrator.getThreadProjection(threadId);
       assert.equal(projectionAfterStaleWorkspaceUpdate.thread.branch, "feature/v2");
-      assert.equal(projectionAfterStaleWorkspaceUpdate.thread.worktreePath, "/tmp/t3-v2-worktree");
+      assert.equal(
+        projectionAfterStaleWorkspaceUpdate.thread.worktreePath,
+        "/tmp/yunoo-v2-worktree",
+      );
       const pullRequestSnapshot = yield* orchestrator.getShellSnapshot();
       const pullRequest = {
         projectId,
@@ -3763,7 +3766,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expected: {
             workspaceRoot: "/workspace/project",
             branch: "feature/v2",
-            worktreePath: "/tmp/t3-v2-worktree",
+            worktreePath: "/tmp/yunoo-v2-worktree",
             linkedPullRequest: null,
             branchPullRequest: null,
           },
@@ -3788,7 +3791,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         expected: {
           workspaceRoot: "/workspace/project",
           branch: "feature/v2",
-          worktreePath: "/tmp/t3-v2-worktree",
+          worktreePath: "/tmp/yunoo-v2-worktree",
           linkedPullRequest: null,
           branchPullRequest: null,
         },
@@ -3808,7 +3811,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expected: {
             workspaceRoot: "/workspace/project",
             branch: "feature/v2",
-            worktreePath: "/tmp/t3-v2-worktree",
+            worktreePath: "/tmp/yunoo-v2-worktree",
             linkedPullRequest: null,
             branchPullRequest: null,
           },
@@ -3826,7 +3829,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           expected: {
             workspaceRoot: "/workspace/project",
             branch: "feature/v2",
-            worktreePath: "/tmp/t3-v2-worktree",
+            worktreePath: "/tmp/yunoo-v2-worktree",
             linkedPullRequest: null,
             branchPullRequest: pullRequest,
           },
@@ -4093,7 +4096,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const projection = yield* orchestrator.getThreadProjection(threadId);
       assert.equal(projection.thread.title, "Renamed lifecycle thread");
       assert.equal(projection.thread.branch, "feature/v2");
-      assert.equal(projection.thread.worktreePath, "/tmp/t3-v2-worktree");
+      assert.equal(projection.thread.worktreePath, "/tmp/yunoo-v2-worktree");
       assert.equal(projection.thread.runtimeMode, "approval-required");
       assert.equal(projection.thread.interactionMode, "plan");
       assert.equal(projection.thread.modelSelection.model, "gpt-5.5");
@@ -4145,9 +4148,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         },
         branchPullRequest: {
           projectId,
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 1,
-          url: "https://github.com/pingdotgg/t3code/pull/1",
+          url: "upstream PR 1",
         },
       });
       for (const [index, number] of [2, 2, 1, 3].entries()) {
@@ -4156,9 +4159,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`branch-pr-link-${index}`),
           threadId,
           host: "GitHub.com",
-          repository: "Pingdotgg/T3code",
+          repository: "Pingdotgg/yunoo",
           number,
-          url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+          url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
           source: "manual",
         });
         assert.deepEqual(
@@ -4171,7 +4174,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("branch-pr-unlink"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 1,
       });
       yield* orchestrator.dispatch({
@@ -4179,9 +4182,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("branch-pr-link-after-unlink"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 4,
-        url: "https://github.com/pingdotgg/t3code/pull/4",
+        url: "upstream PR 4",
         source: "manual",
       });
       assert.isTrue((yield* maintenance.rebuild).valid);
@@ -4197,9 +4200,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("branch-pr-relink"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 1,
-        url: "https://github.com/pingdotgg/t3code/pull/1",
+        url: "upstream PR 1",
         source: "manual",
       });
       assert.deepEqual(yield* sources(), ["2:manual", "3:manual", "4:manual", "1:manual"]);
@@ -4209,9 +4212,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`gitcafe-pr-link-${index}`),
           threadId,
           host: "git.cafe",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 21353 + index,
-          url: `https://git.cafe/pingdotgg/t3code/${route}/${21353 + index}`,
+          url: `https://git.cafe/yunoostr/yunoo-board/${route}/${21353 + index}`,
           source: "manual",
         });
       }
@@ -4220,7 +4223,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests
           ?.filter((link) => link.host === "git.cafe")
           .map((link) => link.url),
-        [21353, 21354].map((number) => `https://git.cafe/pingdotgg/t3code/pulls/${number}`),
+        [21353, 21354].map((number) => `https://git.cafe/yunoostr/yunoo-board/pulls/${number}`),
       );
     }),
   );
@@ -4248,7 +4251,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const key = {
         tracker: IssueTrackerKind.make("github"),
         host: "GitHub.com",
-        scope: "Pingdotgg/T3code",
+        scope: "Pingdotgg/yunoo",
         key: "42",
       };
       yield* orchestrator.dispatch({
@@ -4257,7 +4260,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         projectId,
-        url: "https://github.com/pingdotgg/t3code/issues/42",
+        url: "upstream issue 42",
         displayKey: "#42",
         title: "Issue links",
         source: "manual",
@@ -4269,9 +4272,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         host: "github.com",
-        scope: "pingdotgg/t3code",
+        scope: "yunoostr/yunoo-board",
         projectId,
-        url: "https://github.com/pingdotgg/t3code/issues/42",
+        url: "upstream issue 42",
         displayKey: "#42",
         title: "Issue links, renamed",
         source: "agent",
@@ -4289,7 +4292,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         [
           {
             host: "github.com",
-            scope: "Pingdotgg/T3code",
+            scope: "Pingdotgg/yunoo",
             key: "42",
             source: "manual",
             title: "Issue links",
@@ -4327,8 +4330,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
+      const url = "upstream PR 7";
       const watchOf = Effect.map(
         orchestrator.getThreadShell(threadId),
         (thread) => thread?.pullRequests?.[0]?.watch,
@@ -4446,7 +4449,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
       const watchOf = Effect.map(
         orchestrator.getThreadShell(threadId),
         (thread) => thread?.pullRequests?.[0]?.watch,
@@ -4458,7 +4461,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" },
+          link: { url: "upstream PR 7", source: "agent" },
           ...(until !== undefined && { until }),
         });
 
@@ -4513,7 +4516,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board" };
       for (const number of [7, 8]) {
         yield* orchestrator.dispatch({
           type: "thread.pull-request.watch",
@@ -4522,7 +4525,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           ...key,
           number,
           watching: true,
-          link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+          link: { url: `https://github.com/yunoostr/yunoo-board/pull/${number}`, source: "agent" },
         });
       }
       const before = yield* orchestrator.getThreadShell(threadId);
@@ -4618,14 +4621,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: process.cwd(),
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
       yield* orchestrator.dispatch({
         type: "thread.pull-request.watch",
         commandId: CommandId.make(`${prefix}-start`),
         threadId,
         ...key,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" },
+        link: { url: "upstream PR 7", source: "agent" },
       });
       const started = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch;
       assert.isDefined(started);
@@ -4734,10 +4737,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         type: "thread.pull-request.watch" as const,
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 7,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" as const },
+        link: { url: "upstream PR 7", source: "agent" as const },
       };
       const watched = Effect.map(
         orchestrator.getThreadShell(threadId),
@@ -4808,10 +4811,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`pr-watch-unreadable-start-${reason}-${activityFails}`),
           threadId,
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 8,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/8", source: "agent" },
+          link: { url: "upstream PR 8", source: "agent" },
         });
         let disconnected = false;
         let passed = false;
@@ -4931,7 +4934,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`pr-watch-unreadable-stop-${reason}-${activityFails}`),
           threadId,
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 8,
           watching: false,
         });
@@ -4971,10 +4974,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("pr-watch-merged-start"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 15,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+        link: { url: "upstream PR 15", source: "agent" },
       });
       const reactor = yield* PullRequestWatchReactor.make.pipe(
         Effect.provide(
@@ -5065,10 +5068,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             commandId: CommandId.make(`pr-watch-own-merge-${key}-start-${number}`),
             threadId,
             host: "github.com",
-            repository: "pingdotgg/t3code",
+            repository: "yunoostr/yunoo-board",
             number,
             watching: true,
-            link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+            link: {
+              url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
+              source: "agent",
+            },
           });
         }
 
@@ -5214,7 +5220,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 16 };
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 16 };
       const watch = (id: string) =>
         orchestrator.dispatch({
           type: "thread.pull-request.watch",
@@ -5222,7 +5228,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/16", source: "agent" },
+          link: { url: "upstream PR 16", source: "agent" },
         });
       yield* watch("start");
 
@@ -5350,13 +5356,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           branch: null,
           worktreePath: null,
         });
-        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 13 };
+        const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 13 };
         yield* orchestrator.dispatch({
           type: "thread.pull-request.link",
           commandId: CommandId.make(`pr-watch-start-link-${label}`),
           threadId,
           ...key,
-          url: "https://github.com/pingdotgg/t3code/pull/13",
+          url: "upstream PR 13",
           source: "manual",
         });
         yield* orchestrator.dispatch({
@@ -5474,10 +5480,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`pr-watch-told-${id}`),
           threadId,
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 12,
           watching: on,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/12", source: "agent" },
+          link: { url: "upstream PR 12", source: "agent" },
         });
       yield* watch(true, "start");
 
@@ -5591,10 +5597,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             commandId: CommandId.make(`pr-watch-pass-start-${busy}-${number}`),
             threadId,
             host: "github.com",
-            repository: "pingdotgg/t3code",
+            repository: "yunoostr/yunoo-board",
             number,
             watching: true,
-            link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+            link: {
+              url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
+              source: "agent",
+            },
           });
         }
         if (busy) {
@@ -5660,7 +5669,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make("pr-watch-pass-stop-12"),
           threadId,
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 12,
           watching: false,
         });
@@ -5716,16 +5725,16 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`pr-watch-owed-${initialStatus}-${id}`),
           threadId,
           host: "github.com",
-          repository: "pingdotgg/t3code",
+          repository: "yunoostr/yunoo-board",
           number: 12,
           watching: on,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/12", source: "agent" },
+          link: { url: "upstream PR 12", source: "agent" },
         });
       yield* watch(true, "start");
 
       let remainingStatus: "pending" | "action-required" | "success" = initialStatus;
       const approval = initialStatus === "action-required";
-      const runUrl = "https://github.com/pingdotgg/t3code/actions/runs/123";
+      const runUrl = "https://github.com/yunoostr/yunoo-board/actions/runs/123";
       const host = Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
@@ -5843,14 +5852,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 14 };
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 14 };
       yield* orchestrator.dispatch({
         type: "thread.pull-request.watch",
         commandId: CommandId.make("pr-watch-no-checks-start"),
         threadId,
         ...key,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/14", source: "agent" },
+        link: { url: "upstream PR 14", source: "agent" },
       });
 
       // A docs-only push that path filters keep every workflow off.
@@ -5950,14 +5959,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           branch: null,
           worktreePath: null,
         });
-        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 15 };
+        const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 15 };
         yield* orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make("pr-watch-host-event-start"),
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+          link: { url: "upstream PR 15", source: "agent" },
         });
 
         let checks: PullRequestDetail["checks"] = [
@@ -6134,14 +6143,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         // The first sweep listed watches before this one existed, so it cannot be the read below.
         yield* Queue.take(watchListings);
 
-        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 16 };
+        const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 16 };
         const started = yield* orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make("pr-watch-start-read-start"),
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/16", source: "agent" },
+          link: { url: "upstream PR 16", source: "agent" },
         });
         yield* PubSub.publishAll(
           domainEvents,
@@ -6199,14 +6208,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           branch: null,
           worktreePath: null,
         });
-        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 14 };
+        const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 14 };
         yield* orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make(`pr-watch-due-start-${fingerprinted}`),
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/14", source: "agent" },
+          link: { url: "upstream PR 14", source: "agent" },
         });
 
         let reads = 0;
@@ -6311,10 +6320,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         commandId: CommandId.make("queue-removal-start"),
         threadId,
         host: "github.com",
-        repository: "pingdotgg/t3code",
+        repository: "yunoostr/yunoo-board",
         number: 7,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" },
+        link: { url: "upstream PR 7", source: "agent" },
       });
       let removal: PullRequestDetail["mergeQueueRemoval"];
       const host = Layer.mergeAll(
@@ -6403,8 +6412,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
+      const url = "upstream PR 7";
       yield* orchestrator.dispatch({
         type: "thread.pull-request.link",
         commandId: CommandId.make(`pr-watch-wake-link-${mode}`),
@@ -6576,14 +6585,14 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       branch: null,
       worktreePath: process.cwd(),
     });
-    const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+    const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
     yield* orchestrator.dispatch({
       type: "thread.pull-request.watch",
       commandId: CommandId.make(`${threadId}-watch`),
       threadId,
       ...key,
       watching: true,
-      link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" },
+      link: { url: "upstream PR 7", source: "agent" },
     });
     let watch = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch;
     assert.isDefined(watch);
@@ -6742,7 +6751,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             commandId: CommandId.make(`${threadId}-relink`),
             threadId,
             ...key,
-            url: "https://github.com/pingdotgg/t3code/pull/7",
+            url: "upstream PR 7",
             source: "manual",
           });
         }
@@ -7005,7 +7014,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           notification: {
             source: { kind: "system" as const },
             outcome: "updated" as const,
-            summary: "T3 Code restarted and resumed this turn",
+            summary: "yunoo restarted and resumed this turn",
             detail: "Continue where you left off.",
           },
           attachments: [],
@@ -7026,7 +7035,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           continuationItems.flatMap((item) =>
             item.type === "notification" ? [[item.summary, item.detail]] : [],
           ),
-          ["T3 Code restarted and resumed this turn", "Continue where you left off."],
+          ["yunoo restarted and resumed this turn", "Continue where you left off."],
         );
         yield* orchestrator.dispatch({
           ...command,
@@ -7123,7 +7132,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`restart-${status}-${kind}-continuation`),
           threadId,
           messageId: MessageId.make(`restart-${status}-${kind}-continuation`),
-          text: "Note: the T3 server restarted.",
+          text: "Note: the yunoo server restarted.",
           attachments: [],
           modelSelection,
           dispatchMode: { type: "start_immediately" },
@@ -11425,7 +11434,9 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const tasks = yield* ScheduledTaskService.ScheduledTaskService;
       const fileSystem = yield* FileSystem.FileSystem;
-      const destination = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-move-" });
+      const destination = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "yunoo-thread-move-",
+      });
       const newProjectId = ProjectId.make("move-thread-destination");
       yield* projects.create({
         commandId: CommandId.make("move-thread-project"),
@@ -11489,9 +11500,11 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
       const eventSink = yield* EventSink.EventSinkV2;
       const outbox = yield* EffectOutbox.EffectOutboxV2;
       const fileSystem = yield* FileSystem.FileSystem;
-      const missing = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-repair-missing-" });
+      const missing = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "yunoo-repair-missing-",
+      });
       const replacement = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repair-replacement-",
+        prefix: "yunoo-repair-replacement-",
       });
       const prefix = `repair-${status}`;
       const projectId = ProjectId.make(`${prefix}-project`);
@@ -12009,8 +12022,8 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code" };
-      const repositoryWebUrl = "https://github.com/pingdotgg/t3code/pull/2";
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board" };
+      const repositoryWebUrl = "upstream PR 2";
       for (const number of [1, 2]) {
         yield* orchestrator.dispatch({
           type: "thread.pull-request.link",
@@ -12018,14 +12031,14 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           threadId,
           ...key,
           number,
-          url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+          url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
           source: "manual",
           ...(number === 2 ? { repositoryWebUrl } : {}),
         });
       }
       const watchedLink = {
-        url: "https://github.com/pingdotgg/t3code/pull/3",
-        repositoryWebUrl: "https://github.com/pingdotgg/t3code/pull/3",
+        url: "upstream PR 3",
+        repositoryWebUrl: "upstream PR 3",
         source: "manual" as const,
       };
       yield* orchestrator.dispatch({
@@ -12065,7 +12078,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           kind: "native",
           id: "updated",
           number: 2,
-          url: "https://github.com/pingdotgg/t3code/pull/2",
+          url: "upstream PR 2",
           base: "main",
           layers: [],
         },

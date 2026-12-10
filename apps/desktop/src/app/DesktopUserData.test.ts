@@ -4,19 +4,24 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import { LEGACY_DESKTOP_USER_DATA_DIRS } from "@yunoo/shared/legacyBrand";
+
+import * as DesktopPreReadyFileSystem from "./DesktopPreReadyFileSystem.ts";
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 
-it.effect.each(["t3code", "T3 Code (Alpha)"])(
+const V1 = LEGACY_DESKTOP_USER_DATA_DIRS.v1Production;
+
+it.effect.each([LEGACY_DESKTOP_USER_DATA_DIRS.v1Unnamed, V1])(
   "preserves Windows credential keys from %s without copying browser databases",
   (sourceName) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-profile-" });
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-profile-" });
       const source = path.join(directory, sourceName);
-      const destination = path.join(directory, "t3code-v2");
+      const destination = path.join(directory, "yunoo");
       const state = '{"os_crypt":{"encrypted_key":"test-encrypted-key"}}';
-      yield* fs.makeDirectory(path.join(directory, "T3 Code (Alpha)"), { recursive: true });
+      yield* fs.makeDirectory(path.join(directory, V1), { recursive: true });
       yield* fs.makeDirectory(path.join(source, "IndexedDB"), { recursive: true });
       yield* fs.writeFileString(path.join(source, "Local State"), state);
       yield* fs.writeFileString(path.join(source, "IndexedDB", "LOCK"), "V1 owns this database");
@@ -41,6 +46,39 @@ it.effect.each(["t3code", "T3 Code (Alpha)"])(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect(
+  "copies the profile from before the rename once, so the Local Storage import still finds it",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-renamed-profile-" });
+      const renamed = path.join(directory, LEGACY_DESKTOP_USER_DATA_DIRS.production);
+      const leveldb = path.join("Local Storage", "leveldb", "000003.log");
+      yield* fs.makeDirectory(path.join(renamed, "Local Storage", "leveldb"), { recursive: true });
+      yield* fs.makeDirectory(path.join(renamed, "GPUCache"), { recursive: true });
+      yield* fs.writeFileString(path.join(renamed, leveldb), "origin keys");
+      yield* fs.writeFileString(path.join(renamed, "SingletonLock"), "running app");
+      // The same synchronous FileSystem the app resolves userData with before Electron is ready.
+      const resolve = resolveUserDataPath({
+        appDataDirectory: directory,
+        isDevelopment: false,
+        platform: "darwin",
+      }).pipe(Effect.provide(DesktopPreReadyFileSystem.layer));
+
+      const userData = yield* resolve;
+      assert.equal(userData, path.join(directory, "yunoo"));
+      assert.equal(yield* fs.readFileString(path.join(userData, leveldb)), "origin keys");
+      assert.isFalse(yield* fs.exists(path.join(userData, "SingletonLock")));
+      assert.isFalse(yield* fs.exists(path.join(userData, "GPUCache")));
+      assert.equal(yield* fs.readFileString(path.join(renamed, leveldb)), "origin keys");
+
+      yield* fs.writeFileString(path.join(renamed, leveldb), "written by the old app later");
+      yield* resolve;
+      assert.equal(yield* fs.readFileString(path.join(userData, leveldb)), "origin keys");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 const gpuCacheDirectories = [
   "GPUCache",
   "GrShaderCache",
@@ -56,7 +94,7 @@ it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const userDataPath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-gpu-cache-" });
+      const userDataPath = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-v2-gpu-cache-" });
       for (const name of gpuCacheDirectories) {
         yield* fs.makeDirectory(path.join(userDataPath, name), { recursive: true });
         yield* fs.writeFileString(path.join(userDataPath, name, "data_0"), "44.10.0 shaders");

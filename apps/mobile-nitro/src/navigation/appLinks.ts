@@ -1,3 +1,4 @@
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { promptLinkSearchFromQuery } from "../features/prompt-links/prompt-link-model.ts";
 import type { ServerSettingsPage, SettingsRoutes } from "../routes.ts";
 
@@ -109,9 +110,12 @@ export type SettingsLinkScreen =
       >;
     };
 
-/** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */
-const APP_SCHEME = /^(?:t3nitro(?:-dev)?|t3code(?:-dev|-preview)?):\/*/i;
-const HOSTED_UNIVERSAL_LINK = /^https:\/\/app\.t3\.codes(?:\/|$|\?|#)/i;
+/** Custom schemes (`yunoonitro`, `yunoonitro-dev`, `yunoo`, `yunoo-dev`, `yunoo-preview`) and hosted universal links. */
+const APP_SCHEME = /^(?:yunoonitro(?:-dev)?|yunoo(?:-dev|-preview)?):\/*/i;
+// Hosted links saved before the rename to yunoo; nothing hosts them for yunoo.
+const HOSTED_ORIGIN = LEGACY_HOSTED_THREAD_LINK_ORIGIN.replaceAll(".", "\\.");
+const HOSTED_UNIVERSAL_LINK = new RegExp(`^${HOSTED_ORIGIN}(?:/|$|\\?|#)`, "i");
+const HOSTED_UNIVERSAL_PREFIX = new RegExp(`^${HOSTED_ORIGIN}/?`, "i");
 const IGNORED_LIFECYCLE_LINK =
   /:\/\/(?:expo-development-client|expo-sharing|incoming-share)(?:\/|$|\?|#)/i;
 
@@ -140,7 +144,6 @@ const SETTINGS_PAGES: Readonly<Record<string, SettingsLinkScreen>> = {
   "client-storage": { name: "ClientStorage" },
   diagnostics: { name: "Diagnostics" },
   "open-source-licenses": { name: "Licenses" },
-  legal: { name: "Legal" },
   labs: { name: "Labs" },
   archive: { name: "Archive" },
 };
@@ -170,7 +173,7 @@ function withHost<A extends object>(link: A, host: string | null): A & { readonl
 }
 
 /**
- * The screen `href` opens: a `t3nitro://` or `t3code://` URL (or a pasted T3 Code hosted link), or an
+ * The screen `href` opens: a `yunoonitro://` or `yunoo://` URL (or a pasted yunoo hosted link), or an
  * app path such as a notification's `/threads/<environmentId>/<threadId>`. `null` for unsupported URLs.
  */
 export function parseAppLink(href: string): AppLink | null {
@@ -182,7 +185,7 @@ export function parseAppLink(href: string): AppLink | null {
   if (APP_SCHEME.test(trimmed)) {
     rest = trimmed.replace(APP_SCHEME, "");
   } else if (HOSTED_UNIVERSAL_LINK.test(trimmed)) {
-    rest = trimmed.replace(/^https:\/\/app\.t3\.codes\/?/i, "");
+    rest = trimmed.replace(HOSTED_UNIVERSAL_PREFIX, "");
   } else if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
     rest = trimmed.slice(1);
   } else {

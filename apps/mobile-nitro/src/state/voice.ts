@@ -24,7 +24,7 @@ import {
   type VoiceTranscriptionDestination,
 } from "@yunoo/contracts";
 import { effectiveSpeechLanguage } from "@yunoo/shared/speech";
-import { T3Voice } from "app-t3voice";
+import { YunooVoice } from "app-yunoovoice";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import * as Option from "effect/Option";
@@ -45,8 +45,8 @@ import { environmentPresentations } from "./environments.ts";
 import { appAtomRegistry } from "./registry.ts";
 import { environmentSession, sessionHasScope } from "./server.ts";
 
-let nativeVoice: T3Voice | undefined;
-export const getNativeVoice = (): T3Voice => (nativeVoice ??= new T3Voice());
+let nativeVoice: YunooVoice | undefined;
+export const getNativeVoice = (): YunooVoice => (nativeVoice ??= new YunooVoice());
 
 const storedGrant = Atom.make(Effect.promise(readVoiceGrant)).pipe(
   Atom.keepAlive,

@@ -45,8 +45,9 @@ import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
+import { copyRenamedDatabase } from "../lib/renamedIndexedDb";
 
-const DATABASE_NAME = "t3code:connection-runtime";
+const DATABASE_NAME = "yunoo:connection-runtime";
 const DATABASE_VERSION = 5;
 const CATALOG_STORE_NAME = "catalog";
 const SHELL_STORE_NAME = "shell";
@@ -176,7 +177,9 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
     }
     try {
       const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-      request.addEventListener("upgradeneeded", () => {
+      let created = false;
+      request.addEventListener("upgradeneeded", (event) => {
+        created = event.oldVersion === 0;
         if (!request.result.objectStoreNames.contains(CATALOG_STORE_NAME)) {
           request.result.createObjectStore(CATALOG_STORE_NAME);
         }
@@ -204,7 +207,12 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
         );
       });
       request.addEventListener("success", () => {
-        resume(Effect.succeed(request.result));
+        const opened = request.result;
+        if (!created) return resume(Effect.succeed(opened));
+        // A failed copy leaves the old database in place; the catalog then starts empty.
+        void copyRenamedDatabase(opened)
+          .catch(() => undefined)
+          .finally(() => resume(Effect.succeed(opened)));
       });
     } catch (cause) {
       resume(Effect.fail(catalogError("open", cause)));
@@ -651,8 +659,8 @@ export const makeCatalogStore = Effect.fn("web.connectionStorage.makeCatalogStor
 
 // The stored names predate the rename and stay, so a tab still on an older version and an
 // updated one read and revoke the same grants.
-const PULL_REQUEST_ROUTING_KEY_PREFIX = "t3code:github-routing:";
-const PULL_REQUEST_ROUTING_CHANGED = "t3code:github-routing-changed";
+const PULL_REQUEST_ROUTING_KEY_PREFIX = "yunoo:github-routing:";
+const PULL_REQUEST_ROUTING_CHANGED = "yunoo:github-routing-changed";
 const isStoredPullRequestRoutingPermission = Schema.is(StoredPullRequestRoutingPermission);
 const encodeStoredPullRequestRoutingPermission = Schema.encodeSync(
   Schema.fromJsonString(StoredPullRequestRoutingPermission),

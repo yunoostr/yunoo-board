@@ -9,7 +9,13 @@ import {
   IOS_APP_STORE_URL,
 } from "../lib/site";
 import { MARKETING_STATS } from "../lib/stats";
-import { type JsonLd, jsonLdGraph, organizationJsonLd, websiteJsonLd } from "../lib/seo";
+import {
+  absoluteUrl,
+  type JsonLd,
+  jsonLdGraph,
+  organizationJsonLd,
+  websiteJsonLd,
+} from "../lib/seo";
 import { messagesFor } from "../i18n";
 import {
   DEFAULT_LOCALE,
@@ -50,9 +56,9 @@ const downloadHref = localizedHref(locale, "/download");
 const alternates = localizedPath
   ? LOCALES.map((entry) => ({
       hreflang: entry.code,
-      href: new URL(localizedHref(entry.code, localizedPath), Astro.site).href,
+      href: absoluteUrl(localizedHref(entry.code, localizedPath)),
     }))
-  : [{ hreflang: DEFAULT_LOCALE, href: new URL(Astro.url.pathname, Astro.site).href }];
+  : [{ hreflang: DEFAULT_LOCALE, href: absoluteUrl(Astro.url.pathname) }];
 const defaultAlternate = alternates.find((entry) => entry.hreflang === DEFAULT_LOCALE)!;
 const structuredData = jsonLdGraph([organizationJsonLd(), websiteJsonLd(), ...jsonLd]);
 
@@ -64,9 +70,9 @@ const socialImage = await getImage({
   format: "jpg",
   quality: 90,
 });
-const socialImageUrl = new URL(socialImage.src, Astro.site);
+const socialImageUrl = absoluteUrl(socialImage.src);
 const socialImageAlt = t.socialImageAlt;
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+const canonicalUrl = absoluteUrl(Astro.url.pathname);
 ---
 
 <html lang={locale}>
@@ -76,7 +82,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="T3 Code" />
+    <meta property="og:site_name" content="yunoo" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -85,7 +91,6 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={socialImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@t3dotgg" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={socialImageUrl} />
@@ -186,7 +191,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
               loading="lazy"
               decoding="async"
             />
-            <span>&copy; {new Date().getFullYear()} T3 Tools Inc · {t.mitLicensed}</span>
+            <span>yunoo · {t.mitLicensed}</span>
           </div>
           <div class="footer-links">
             <a href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -195,9 +200,6 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
             <a href={downloadHref}>{t.download}</a>
             <a href={IOS_APP_STORE_URL} target="_blank" rel="noopener noreferrer">{t.iosApp}</a>
             <a href={ANDROID_PLAY_STORE_URL} target="_blank" rel="noopener noreferrer">{t.androidApp}</a>
-            <a href="/terms-of-service">{t.terms}</a>
-            <a href="/privacy-policy">{t.privacy}</a>
-            <a href="/security-policy">{t.security}</a>
           </div>
         </div>
       </footer>

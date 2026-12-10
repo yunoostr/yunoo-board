@@ -1,15 +1,15 @@
 import { writeFakeCli } from "@yunoo/provider-testing/fakeCli";
 import { expect } from "e2e";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { makeState, runPromise, test, WEB } from "./t3.ts";
+import { makeState, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "Worktree checkout from a nested project leaves the shared checkout alone",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("monorepo", {
+  async ({ yunoo, app, browser, screen }) => {
+    const project = await yunoo.project("monorepo", {
       "package/README.md": "The package is a project inside the monorepo.\n",
       "package/yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
     });
@@ -54,7 +54,7 @@ test(
       target_branch: "main",
     };
     writeFakeCli({
-      directory: `${T3_HOME}/bin`,
+      directory: `${YUNOO_HOME}/bin`,
       name: "glab",
       source: `
         const [command, subcommand] = process.argv.slice(2);
@@ -63,20 +63,20 @@ test(
       `,
     });
     const added = await runPromise(
-      makeState(T3_HOME).cli(["project", "add", nested, "--title", "Nested package"]),
+      makeState(YUNOO_HOME).cli(["project", "add", nested, "--title", "Nested package"]),
     );
     const nestedProjectId = /Added project (\S+) /.exec(added.stdout)?.[1];
     if (!nestedProjectId) throw new Error("The nested project was not added.");
-    t3.trackProject(nestedProjectId);
+    yunoo.trackProject(nestedProjectId);
 
     // Repository grouping folds the nested project into the monorepo's picker row.
     await browser.addInitScript(() => {
       localStorage.setItem(
-        "t3code:client-settings:v1",
+        "yunoo:client-settings:v1",
         JSON.stringify({ sidebarProjectGroupingMode: "separate" }),
       );
     });
-    await t3.open("/");
+    await yunoo.open("/");
     const projectPicker = browser.locator("[data-draft-project-trigger]");
     await projectPicker.tap();
     await screen.getByRole("option", "Nested package", { exact: true }).tap();

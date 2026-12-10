@@ -15,13 +15,13 @@ describe("resolveProjectChipIcon", () => {
   it("prefers a custom icon over the favicon", () => {
     expect(
       resolveProjectChipIcon(
-        project("t3code", { kind: "monogram", text: "Q7", color: "violet" }),
+        project("yunoo", { kind: "monogram", text: "Q7", color: "violet" }),
         null,
         favicon,
       ),
     ).toEqual({ kind: "monogram", text: "Q7", color: "violet" });
     expect(
-      resolveProjectChipIcon(project("t3code", { kind: "emoji", emoji: "🚀" }), null, favicon),
+      resolveProjectChipIcon(project("yunoo", { kind: "emoji", emoji: "🚀" }), null, favicon),
     ).toEqual({ kind: "emoji", emoji: "🚀" });
     expect(
       resolveProjectChipIcon(

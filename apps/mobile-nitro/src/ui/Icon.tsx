@@ -1,5 +1,5 @@
 import { resolveMarkdownFileIcon } from "@yunoo/shared/markdownFileIcon";
-import { SymbolIconView } from "app-t3uikit";
+import { SymbolIconView } from "app-yunoouikit";
 import { memo } from "react";
 import { Platform } from "nitro-ui-core";
 import {

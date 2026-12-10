@@ -28,6 +28,7 @@ import {
   TRANSFER_HISTORY_MCP_RESULT_BYTES,
   TRANSFER_MEASURED_MCP_RESULT_BYTES,
 } from "./fixtures/transferBudget.ts";
+import { CHECKPOINT_REFS_PREFIX } from "../src/vcs/VcsDriver.ts";
 
 export const THREAD_ID = ThreadId.make("transfer-budget-thread");
 type ThreadCreatedEvent = Extract<OrchestrationV2DomainEvent, { readonly type: "thread.created" }>;
@@ -810,7 +811,7 @@ export function staleTodoListThreadBatches(
           ordinalWithinScope: index + 1,
           appRunOrdinal: index + 1,
           ref: CheckpointRef.make(
-            `refs/t3/orchestration-v2/checkpoints/stale-todo-lists/ordinal/${index + 1}`,
+            `${CHECKPOINT_REFS_PREFIX}/stale-todo-lists/ordinal/${index + 1}`,
           ),
           status: "ready",
           files: Array.from({ length: 12 }, (_, file) => ({
@@ -841,13 +842,13 @@ export function staleTodoListThreadBatches(
 
 const FLEET_PROJECT_ID = ProjectId.make("transfer-project");
 export const FLEET_PROJECT_IDENTITY: RepositoryIdentity = {
-  canonicalKey: "github.com/t3/transfer-budget",
+  canonicalKey: "github.com/yunoo/transfer-budget",
   locator: {
     source: "git-remote",
     remoteName: "origin",
-    remoteUrl: "git@github.com:t3/transfer-budget.git",
+    remoteUrl: "git@github.com:yunoo/transfer-budget.git",
   },
-  owner: "t3",
+  owner: "yunoo",
   name: "transfer-budget",
 };
 

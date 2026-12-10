@@ -15,7 +15,7 @@ import {
   restoreTrailingTokenSpace,
 } from "@yunoo/shared/composerInlineTokens";
 import { markdownMathRanges } from "@yunoo/shared/markdownMath";
-import { T3UIKit } from "app-t3uikit";
+import { YunooUIKit } from "app-yunoouikit";
 import * as Cause from "effect/Cause";
 import { Atom } from "effect/reactivity";
 import { msg, plural, part } from "gt-i18n";
@@ -211,7 +211,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                 }}
               >
                 <View layout={{ flex: 1, gap: 2 }}>
-                  {attribution === "t3code" ? (
+                  {attribution === "yunoo" ? (
                     <Text fontSize={11} fontWeight="medium" color={theme.muted}>
                       {m(msg("Sent by yunoo"))}
                     </Text>
@@ -306,8 +306,8 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
   );
 }
 
-let native: T3UIKit | undefined;
-const uikit = () => (native ??= new T3UIKit());
+let native: YunooUIKit | undefined;
+const uikit = () => (native ??= new YunooUIKit());
 let sheet: ViewController | undefined;
 
 /** Opens the native "Queued" sheet for a thread. Its React root is created once and reused. */

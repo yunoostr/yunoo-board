@@ -14,7 +14,6 @@ packages/*/dist
 build/
 .logs/
 release/
-.t3
 .yunoo
 .idea/
 apps/web/.playwright

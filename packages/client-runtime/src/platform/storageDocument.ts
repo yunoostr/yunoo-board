@@ -17,7 +17,7 @@ export const StoredConnectionCredential = Schema.Struct({
 });
 export type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
 
-// A catalog saved by a T3 Code build can hold T3 Connect routes and key-bound credentials.
+// A catalog saved by an older build can hold cloud relay routes and key-bound credentials.
 const RetiredTarget = Schema.TaggedStruct("RelayConnectionTarget", {});
 const RetiredCredential = Schema.Struct({
   credential: Schema.TaggedStruct("DpopConnectionCredential", {}),

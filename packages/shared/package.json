@@ -236,9 +236,9 @@
       "types": "./src/projectSettings.ts",
       "import": "./src/projectSettings.ts"
     },
-    "./t3ProjectFile": {
-      "types": "./src/t3ProjectFile.ts",
-      "import": "./src/t3ProjectFile.ts"
+    "./yunooProjectFile": {
+      "types": "./src/yunooProjectFile.ts",
+      "import": "./src/yunooProjectFile.ts"
     },
     "./orchestrationTiming": {
       "types": "./src/orchestrationTiming.ts",
@@ -440,6 +440,10 @@
       "types": "./src/httpReadiness.ts",
       "import": "./src/httpReadiness.ts"
     },
+    "./legacyBrand": {
+      "types": "./src/legacyBrand.ts",
+      "import": "./src/legacyBrand.ts"
+    },
     "./legacyEnv": {
       "types": "./src/legacyEnv.ts",
       "import": "./src/legacyEnv.ts"
@@ -500,13 +504,13 @@
       "types": "./src/orchestrationV2Timeline.ts",
       "import": "./src/orchestrationV2Timeline.ts"
     },
-    "./t3McpToolPresentation": {
-      "types": "./src/t3McpToolPresentation.ts",
-      "import": "./src/t3McpToolPresentation.ts"
+    "./yunooMcpToolPresentation": {
+      "types": "./src/yunooMcpToolPresentation.ts",
+      "import": "./src/yunooMcpToolPresentation.ts"
     },
-    "./t3McpToolPresentationCopy": {
-      "types": "./src/t3McpToolPresentationCopy.ts",
-      "import": "./src/t3McpToolPresentationCopy.ts"
+    "./yunooMcpToolPresentationCopy": {
+      "types": "./src/yunooMcpToolPresentationCopy.ts",
+      "import": "./src/yunooMcpToolPresentationCopy.ts"
     },
     "./Array": {
       "types": "./src/Array.ts",

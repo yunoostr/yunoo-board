@@ -57,10 +57,10 @@ const makeFakeBackendProcess = Effect.fn("test.makeFakeBackendProcess")(function
         yield* Effect.addFinalizer(() =>
           Effect.gen(function* () {
             yield* Queue.offer(signals, "SIGTERM");
-            // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- runs under it.effect, whose TestClock completes a zero-length sleep
+            // oxlint-disable-next-line yunoo/no-real-time-wait-in-tests -- runs under it.effect, whose TestClock completes a zero-length sleep
             yield* Effect.sleep(terminateGrace);
             yield* Queue.offer(signals, "SIGKILL");
-            // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- runs under it.effect, whose TestClock completes a zero-length sleep
+            // oxlint-disable-next-line yunoo/no-real-time-wait-in-tests -- runs under it.effect, whose TestClock completes a zero-length sleep
             yield* Effect.sleep(killWait);
             yield* exit;
           }),
@@ -105,7 +105,7 @@ const runningConfig = {
     mode: "desktop",
     noBrowser: true,
     port: 3774,
-    t3Home: "/tmp/t3",
+    yunooHome: "/tmp/yunoo",
     host: "127.0.0.1",
     desktopBootstrapToken: "token",
     tailscaleServeEnabled: false,

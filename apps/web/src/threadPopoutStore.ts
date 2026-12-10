@@ -185,7 +185,7 @@ export async function openThreadPopout(threadRef: ScopedThreadRef): Promise<void
   cancelPendingOpens.add(cancel);
   try {
     openedPopouts += 1;
-    const name = `t3-thread-popout:${openedPopouts}`;
+    const name = `yunoo-thread-popout:${openedPopouts}`;
     await window.desktopBridge?.allowThreadPopout(name);
     if (cancelled) return;
     const child = window.open("about:blank", name, "popup");

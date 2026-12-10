@@ -55,9 +55,9 @@ function link(
 ): ThreadPullRequestLink {
   return {
     host: "github.com",
-    repository: "pingdotgg/t3code",
+    repository: "yunoostr/yunoo-board",
     number,
-    url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+    url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
     source: "manual",
     linkedAt: `2026-01-01T00:00:${String(number).padStart(2, "0")}.000Z`,
     snapshot: null,
@@ -74,11 +74,11 @@ describe("applyThreadPullRequestLinkUpdate", () => {
         repository,
         url: `https://source.tanstack.com/@${repository}/pull/49038`,
       });
-    const companion = source("pingdotgg/t3code.private");
-    expect(threadPullRequestKeysEqual(companion, source("pingdotgg/t3code"))).toBe(true);
-    const updated = { ...source("pingdotgg/t3code"), snapshot: snapshot() };
+    const companion = source("yunoostr/yunoo-board.private");
+    expect(threadPullRequestKeysEqual(companion, source("yunoostr/yunoo-board"))).toBe(true);
+    const updated = { ...source("yunoostr/yunoo-board"), snapshot: snapshot() };
     const thread = {
-      pullRequests: [link(1), companion, source("pingdotgg/t3code")],
+      pullRequests: [link(1), companion, source("yunoostr/yunoo-board")],
     } as unknown as Parameters<typeof applyThreadPullRequestLinkUpdate>[0];
     expect(applyThreadPullRequestLinkUpdate(thread, updated).pullRequests).toEqual([
       link(1),
@@ -102,7 +102,7 @@ describe("resolveThreadCurrentPullRequest", () => {
       kind: "native" as const,
       id: "s1",
       number: 1,
-      url: "https://github.com/pingdotgg/t3code/stacks/1",
+      url: "https://github.com/yunoostr/yunoo-board/stacks/1",
       base: "main",
       layers: [
         { number: 10, headBranch: "a", state: "open" as const },
@@ -139,7 +139,7 @@ describe("resolveThreadPullRequestChains", () => {
       kind: "native" as const,
       id: "s1",
       number: 1,
-      url: "https://github.com/pingdotgg/t3code/stacks/1",
+      url: "https://github.com/yunoostr/yunoo-board/stacks/1",
       base: "main",
       layers: [
         { number: 5, headBranch: "a", state: "merged" as const },
@@ -204,9 +204,9 @@ describe("chain selection and badge state", () => {
 describe("threadSearchPullRequests", () => {
   const branchPullRequest = {
     projectId: ProjectId.make("project"),
-    repository: "PingDotGG/T3Code",
+    repository: "PingDotGG/Yunoo",
     number: 42,
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "upstream PR 42",
   };
 
   it("drops a branch PR that duplicates a titled link", () => {
@@ -224,7 +224,7 @@ describe("threadSearchPullRequests", () => {
       {
         number: 42,
         title: "Fix login crash",
-        references: ["pingdotgg/t3code#42", "https://github.com/pingdotgg/t3code/pull/42"],
+        references: ["yunoostr/yunoo-board#42", "upstream PR 42"],
       },
     ]);
   });
@@ -252,8 +252,8 @@ describe("threadPullRequestSearchTerms", () => {
       ],
     });
     expect(terms).toContain("#12");
-    expect(terms).toContain("pingdotgg/t3code#12");
-    expect(terms).toContain("https://github.com/pingdotgg/t3code/pull/12");
+    expect(terms).toContain("yunoostr/yunoo-board#12");
+    expect(terms).toContain("upstream PR 12");
     expect(terms).toContain("Fix login");
     expect(terms).toContain("#34");
     expect(terms.join(" ")).not.toContain("56");
@@ -340,11 +340,7 @@ describe("selectInlineLinkedPullRequests", () => {
       10, 11, 12, 13,
     ]);
 
-    const plan = selectInlineLinkedPullRequests(
-      allLinks,
-      "https://github.com/pingdotgg/t3code/pull/11/",
-      "open_pr",
-    );
+    const plan = selectInlineLinkedPullRequests(allLinks, "upstream PR 11/", "open_pr");
     expect(plan.inline.map((line) => line.link.number)).toEqual([11, 10, 12]);
     expect(plan.openCount).toBe(1);
     expect(plan.totalCount).toBe(4);
@@ -390,9 +386,9 @@ describe("selectInlineLinkedPullRequests", () => {
         .quickActionDuplicatesLinkedPr,
     ).toBe(true);
     for (const url of [
-      "https://github.example.com/pingdotgg/t3code/pull/10",
+      "https://github.example.com/yunoostr/yunoo-board/pull/10",
       "https://github.com/other/repo/pull/10",
-      "https://github.com/pingdotgg/t3code/pull/11",
+      "upstream PR 11",
     ]) {
       expect(
         selectInlineLinkedPullRequests([suffixed], url, "open_pr").quickActionDuplicatesLinkedPr,

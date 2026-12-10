@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "yunoovoice"],
+  "apple": {
+    "moduleName": "YunooVoice"
+  },
+  "android": {
+    "namespace": ["app", "yunoovoice"],
+    "cxxLibName": "YunooVoice"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

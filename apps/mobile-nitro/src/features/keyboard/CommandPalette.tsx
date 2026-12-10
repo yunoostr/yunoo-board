@@ -24,7 +24,7 @@ import {
   threadRecentUse,
 } from "@yunoo/shared/paletteSearch";
 import { searchMatchHintLabel } from "@yunoo/shared/paletteSearchCopy";
-import { T3UIKit } from "app-t3uikit";
+import { YunooUIKit } from "app-yunoouikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import {
@@ -830,8 +830,8 @@ function CommandPaletteContent() {
 
 const NO_THREAD_SHELL = Atom.make(null);
 
-let nativeUIKit: T3UIKit | undefined;
-const uikit = () => (nativeUIKit ??= new T3UIKit());
+let nativeUIKit: YunooUIKit | undefined;
+const uikit = () => (nativeUIKit ??= new YunooUIKit());
 let paletteController: ViewController | undefined;
 
 export function registerCommandPaletteCommandRunner(

@@ -46,7 +46,7 @@ function migrateConnection(
   document: ConnectionCatalogDocument,
   connection: typeof LegacySavedRemoteConnection.Type,
 ): ConnectionCatalogDocument {
-  // T3 Code builds saved T3 Connect environments here; they have no route left.
+  // Older builds saved cloud relay environments here; they have no route left.
   if (isRelayManaged(connection)) return document;
 
   if (connection.bearerToken === null || connection.bearerToken.trim() === "") {

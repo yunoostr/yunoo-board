@@ -1,3 +1,4 @@
+import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectId,
@@ -14,8 +15,8 @@ import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import { splitsSurrogatePair } from "@yunoo/shared/assistantCitations";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { fromLenientJson } from "@yunoo/shared/schemaJson";
-import { LEGACY_T3_PROJECT_FILE_NAME, T3_PROJECT_FILE_NAME } from "@yunoo/contracts";
-import { parseT3ProjectFile } from "@yunoo/shared/t3ProjectFile";
+import { YUNOO_PROJECT_FILE_NAME } from "@yunoo/contracts";
+import { parseYunooProjectFile } from "@yunoo/shared/yunooProjectFile";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -355,9 +356,9 @@ export const discoverFolders = Effect.fn("WorkspaceFolders.discover")(function* 
   const { realPath, ownsHistory } = yield* folderProbes;
   const root = path.resolve(expandHomePath(workspaceRoot.trim(), yield* HostProcess.HomeDirectory));
   const ignored = (
-    parseT3ProjectFile(
-      yield* readRegularFile(path.join(root, T3_PROJECT_FILE_NAME)).pipe(
-        Effect.catch(() => readRegularFile(path.join(root, LEGACY_T3_PROJECT_FILE_NAME))),
+    parseYunooProjectFile(
+      yield* readRegularFile(path.join(root, YUNOO_PROJECT_FILE_NAME)).pipe(
+        Effect.catch(() => readRegularFile(path.join(root, LEGACY_PROJECT_FILE_NAME))),
         Effect.orElseSucceed(() => ""),
       ),
     )?.ignoreRepositories ?? []

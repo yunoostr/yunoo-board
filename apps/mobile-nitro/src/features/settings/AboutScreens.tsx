@@ -12,12 +12,11 @@ import { Text, View } from "nitro-ui-renderer";
 import type { SettingsRoutes } from "../../routes.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { environmentCacheSize } from "../../connection/cache.ts";
-import { openUrl, t3Platform } from "../../platform/native.ts";
+import { openUrl, yunooPlatform } from "../../platform/native.ts";
 import { clearEnvironmentCaches } from "../../state/clientCache.ts";
 import { environmentCatalog, environmentPresentations } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
-import { Button } from "../../ui/Button.tsx";
 import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -26,7 +25,6 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { copyText, hitchRecorder, shareFile } from "../../ui/uikit.ts";
-import { WebView } from "../../ui/WebView.tsx";
 import { ActionRow, ConfirmRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
 import { formatStartupCrashReport, type StartupCrashRecord } from "./crashLog.logic.ts";
 import { clearStartupCrashRecords, loadStartupCrashRecords } from "./crashLog.ts";
@@ -54,18 +52,18 @@ export function AboutScreen() {
         <GroupedRow
           icon="info.circle"
           title={m(msg("Version"))}
-          detail={t3Platform().appVersion()}
+          detail={yunooPlatform().appVersion()}
         />
         <GroupedRow
           icon="atom"
           title={m(msg("Renderer"))}
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- framework name and version
+          // oxlint-disable-next-line yunoo/no-untranslated-copy -- framework name and version
           detail="Nitro UI 0.4.0"
         />
         <GroupedRow
           icon="cpu"
           title={m(msg("JavaScript engine"))}
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- engine name
+          // oxlint-disable-next-line yunoo/no-untranslated-copy -- engine name
           detail="Hermes"
         />
         <GroupedRow
@@ -85,12 +83,6 @@ export function AboutScreen() {
           title={m(msg("Open source licenses"))}
           chevron
           onPress={() => navigation.push("Licenses", undefined)}
-        />
-        <GroupedRow
-          icon="doc.text"
-          title={m(msg("Legal"))}
-          chevron
-          onPress={() => navigation.push("Legal", undefined)}
         />
       </GroupedSection>
       {presentations.size === 0 ? null : (
@@ -176,7 +168,7 @@ export function ClientStorageScreen() {
               ),
             )
           : m(
-              msg`This device caches each environment's thread list, opened threads and server config under ${{ path: "Library/Caches/t3code" }} so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low.`,
+              msg`This device caches each environment's thread list, opened threads and server config under ${{ path: "Library/Caches/yunoo" }} so threads paint before they load. Clearing it keeps your environments, sign-ins and settings; the cache refills as you use the app. iOS may also clear it when storage runs low.`,
             )}
       </Note>
       <GroupedSection title={m(msg("Cached environments"))}>
@@ -351,130 +343,8 @@ export function LicenseDetailScreen() {
   );
 }
 
-const LEGAL_URL = "https://t3.codes/legal";
-
-// apps/mobile's legal-document-url allow list: the legal index and the pages it links to.
-const LEGAL_DOCUMENT_URLS = [
-  LEGAL_URL,
-  "https://t3.codes/privacy-policy",
-  "https://t3.codes/terms-of-service",
-  "https://t3.codes/security-policy",
-];
-
-function isLegalDocumentUrl(value: string): boolean {
-  if (!URL.canParse(value)) return false;
-  const url = new URL(value);
-  const identity = `${url.origin}${url.pathname.replace(/\/+$/, "") || "/"}`;
-  return LEGAL_DOCUMENT_URLS.includes(identity);
-}
-
-/**
- * apps/mobile's legal web view: the legal pages without scripts, cookies or storage; links that
- * leave them open in the system browser.
- */
-export function LegalScreen() {
-  const theme = useTheme();
-  const m = useMessages();
-  const isAndroid = Platform.OS === "android";
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [currentUrl, setCurrentUrl] = useState(LEGAL_URL);
-  return (
-    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-      <NavigationBar
-        itemStyle="standard"
-        actions={{
-          items: [
-            {
-              id: "browser",
-              title: isAndroid ? m(msg("Open in Browser")) : m(msg("Open in Safari")),
-              systemImage: isAndroid ? "globe" : "safari",
-            },
-          ],
-          onSelect: () => openUrl(isLegalDocumentUrl(currentUrl) ? currentUrl : LEGAL_URL),
-        }}
-      />
-      {error === null ? (
-        <WebView
-          key={reloadKey}
-          source={{ url: LEGAL_URL }}
-          allowedURLs={LEGAL_DOCUMENT_URLS}
-          opensLinksExternally
-          javaScriptEnabled={false}
-          ephemeral
-          layout={{ flex: 1 }}
-          onLoadEnd={(url) => {
-            setLoaded(true);
-            if (isLegalDocumentUrl(url)) setCurrentUrl(url);
-          }}
-          onLoadError={(status, description) =>
-            setError(
-              status > 0
-                ? m(msg`The server returned status ${{ status }}.`)
-                : description || m(msg("The page could not be loaded.")),
-            )
-          }
-        />
-      ) : (
-        <View
-          layout={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 16,
-            paddingLeft: 32,
-            paddingRight: 32,
-          }}
-        >
-          <Icon name="exclamationmark.triangle" size={32} color={theme.iconSubtle} />
-          <View layout={{ alignItems: "center", gap: 8 }}>
-            <Text fontSize={18} fontWeight="bold" color={theme.foreground} textAlign="center">
-              {m(msg("Couldn't load the legal documents"))}
-            </Text>
-            <Text fontSize={14} color={theme.muted} textAlign="center">
-              {error}
-            </Text>
-          </View>
-          <View layout={{ alignItems: "center", gap: 8 }}>
-            <Button
-              label={m(msg("Try Again"))}
-              tone="primary"
-              onPress={() => {
-                setError(null);
-                setLoaded(false);
-                setReloadKey((value) => value + 1);
-              }}
-            />
-            <Button
-              label={m(msg("Open in Browser"))}
-              tone="text"
-              onPress={() => openUrl(LEGAL_URL)}
-            />
-          </View>
-        </View>
-      )}
-      {loaded || error !== null ? null : (
-        <View
-          layout={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <ActivityIndicator />
-        </View>
-      )}
-    </View>
-  );
-}
-
 function appIdentity() {
-  const version = t3Platform().appVersion();
+  const version = yunooPlatform().appVersion();
   const match = version.match(/^([^(]+?)(?:\s*\(([^)]+)\))?$/);
   return {
     version: match?.[1]?.trim() || version || "0.0.0",
@@ -607,7 +477,7 @@ export function DiagnosticsScreen() {
           onPress={() => {
             setSharingCrash(true);
             const bytes = new TextEncoder().encode(crashReportText());
-            void shareFile(bytes, "t3code-crash-report.txt").finally(() => setSharingCrash(false));
+            void shareFile(bytes, "yunoo-crash-report.txt").finally(() => setSharingCrash(false));
           }}
         />
         {records.length > 0 ? (

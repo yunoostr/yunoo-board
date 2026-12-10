@@ -1,3 +1,4 @@
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
@@ -93,7 +94,7 @@ const terminal = {
   text: "Build failed",
 };
 const clipboard = {
-  text: "![Checkout](t3-context://v1/image/image-source) [Build](t3-context://v1/terminal/terminal-source)",
+  text: "![Checkout](yunoo-context://v1/image/image-source) [Build](yunoo-context://v1/terminal/terminal-source)",
   fragment: encodeComposerContextFragment({
     version: 1,
     source: { environmentId: EnvironmentId.make("source") },
@@ -255,7 +256,7 @@ describe("mobile context clipboard imports", () => {
 
   it("pastes a thread link as a chip only where the destination's agent reads its machine", async () => {
     const text = [
-      "https://app.t3.codes/threads/destination/local-thread",
+      `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/destination/local-thread`,
       "<yunoo-thread://v2/source/foreign-thread>",
     ].join(" ");
     const result = await importComposerContextClipboard(
@@ -272,7 +273,7 @@ describe("mobile context clipboard imports", () => {
       threadId: "local-thread",
     });
     expect(result!.text).toBe(
-      `[Thread](t3-context://v1/thread/${record!.contextId}) <yunoo-thread://v2/source/foreign-thread>`,
+      `[Thread](yunoo-context://v1/thread/${record!.contextId}) <yunoo-thread://v2/source/foreign-thread>`,
     );
     expect(
       await importComposerContextClipboard(

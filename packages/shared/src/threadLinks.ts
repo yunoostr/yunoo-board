@@ -6,16 +6,15 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified, type Processor } from "unified";
 
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "./legacyBrand.ts";
 import { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 
 export const THREAD_LINK_PROTOCOL = "yunoo-thread";
 const V1_PREFIX = `${THREAD_LINK_PROTOCOL}://v1/`;
 const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;
-// T3 Code's hosted link format. Copied links still paste as threads, and ids a v2 link cannot
-// spell are written in it; nothing here opens that origin.
-const HOSTED_ORIGIN = "https://app.t3.codes";
-const HOSTED_PREFIX = `${HOSTED_ORIGIN}/threads/`;
+// Links saved before the rename still paste as threads; nothing here opens that origin.
+const HOSTED_PREFIX = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/`;
 const HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\.+[A-Za-z0-9_%-]+)*";
 const HOSTED_LINK = `${HOSTED_PREFIX.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}${HOSTED_SEGMENT}/${HOSTED_SEGMENT}`;
 const THREAD_HREF = String.raw`yunoo-thread:\/\/v[12]\/`;
@@ -224,7 +223,16 @@ export function parseThreadLinkHref(href: string): ThreadLink | null {
   const path = href.slice(V2_PREFIX.length);
   const slash = path.indexOf("/");
   if (slash < 0) return null;
-  const environmentId = Option.getOrNull(decodeEnvironmentId(path.slice(0, slash)));
+  // `threadLinkHref` escapes an environment id that holds `%` or cannot be written as is.
+  const writtenEnvironmentId = path.slice(0, slash);
+  let environmentIdText = writtenEnvironmentId;
+  try {
+    if (writtenEnvironmentId.includes("%"))
+      environmentIdText = decodeURIComponent(writtenEnvironmentId);
+  } catch {
+    return null;
+  }
+  const environmentId = Option.getOrNull(decodeEnvironmentId(environmentIdText));
   const threadId = Option.getOrNull(decodeThreadId(path.slice(slash + 1)));
   return environmentId === null || threadId === null ? null : { environmentId, threadId };
 }
@@ -269,8 +277,8 @@ export function guessThreadLinkRef(
   return null;
 }
 
-// A Markdown destination cannot hold these verbatim. v2 ids are written unescaped, so those links
-// become hosted links, which escape; v1 ids may be escaped because their readers also try decoding.
+// A Markdown destination cannot hold these verbatim. Such ids are percent-encoded: a v2 reader
+// decodes an environment id holding `%`, and thread ids are also tried decoded.
 const UNSAFE_HREF = /[\s<>\\\p{Cc}]/u;
 
 export function threadLinkHref({ environmentId, threadId }: ThreadLink): string {
@@ -278,8 +286,8 @@ export function threadLinkHref({ environmentId, threadId }: ThreadLink): string 
     return V1_PREFIX + (UNSAFE_HREF.test(threadId) ? encodeURIComponent(threadId) : threadId);
   }
   // A v2 link splits at its first slash, so an environment id holding one cannot be written there.
-  return environmentId.includes("/") || UNSAFE_HREF.test(environmentId + threadId)
-    ? hostedThreadLink({ environmentId, threadId }, HOSTED_ORIGIN)
+  return /[/%]/.test(environmentId) || UNSAFE_HREF.test(environmentId + threadId)
+    ? `${V2_PREFIX}${hostedSegment(environmentId)}/${hostedSegment(threadId)}`
     : `${V2_PREFIX}${environmentId}/${threadId}`;
 }
 

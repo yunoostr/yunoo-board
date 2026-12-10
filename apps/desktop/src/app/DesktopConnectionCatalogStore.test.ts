@@ -99,7 +99,7 @@ const withStore = <A, E, R>(
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-      prefix: "t3-desktop-connection-catalog-test-",
+      prefix: "yunoo-desktop-connection-catalog-test-",
     });
     return yield* effect.pipe(Effect.provide(layerFor(baseDir, encryptionAvailable)));
   }).pipe(Effect.provide(NodeServices.layer));
@@ -132,7 +132,7 @@ describe("DesktopConnectionCatalogStore", () => {
   );
 
   it.effect(
-    "drops legacy T3 Connect records and migrates SSH, bearer profile, and credentials",
+    "drops legacy cloud relay records and migrates SSH, bearer profile, and credentials",
     () =>
       withStore(
         Effect.gen(function* () {
@@ -253,7 +253,7 @@ describe("DesktopConnectionCatalogStore", () => {
       const path = yield* Path.Path;
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-desktop-connection-catalog-test-",
+        prefix: "yunoo-desktop-connection-catalog-test-",
       });
       const key = yield* Ref.make("original-key");
       const store = yield* DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(

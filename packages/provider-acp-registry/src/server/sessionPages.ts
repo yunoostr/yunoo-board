@@ -7,7 +7,7 @@ import * as Ref from "effect/Ref";
 const MAX_LISTED_SESSIONS = 256;
 const MAX_CONTINUATIONS = 16;
 const CONTINUATION_TTL_MS = 10 * 60_000;
-const CONTINUATION_PREFIX = "t3-sessions-";
+const CONTINUATION_PREFIX = "yunoo-sessions-";
 
 interface Continuation {
   readonly cwd: string;

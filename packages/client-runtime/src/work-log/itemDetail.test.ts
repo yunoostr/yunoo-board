@@ -1,3 +1,4 @@
+import { MCP_APP_OUTPUT_KEY } from "@yunoo/shared/mcpApp";
 import { describe, expect, it } from "vite-plus/test";
 import {
   CheckpointId,
@@ -326,7 +327,7 @@ describe("MCP app tool output", () => {
   it("shows the tool result, not the app wrapper", () => {
     const text = "Notice\nview\tcount\n/home\t42";
     const item = toolItem({
-      t3McpApp: {
+      [MCP_APP_OUTPUT_KEY]: {
         attachmentId: "app-html",
         server: "repro",
         tool: "aggregate_rum_events",

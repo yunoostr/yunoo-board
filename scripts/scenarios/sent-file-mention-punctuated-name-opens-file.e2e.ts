@@ -2,14 +2,14 @@
 // The DOM lib types the function this scenario runs in the page.
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./yunoo.ts";
 
 const FILE = "C#/Program.cs";
 
 test(
   "An @-mention of a file whose folder has # opens it after the message is sent",
   WEB,
-  async ({ t3, app, screen, browser }) => {
+  async ({ yunoo, app, screen, browser }) => {
     // The editor renders in a shadow root that locators do not reach.
     const editorText = () =>
       browser.evaluate(() => {
@@ -20,9 +20,11 @@ test(
         return null;
       });
 
-    const project = await t3.project("demo", { [FILE]: "static void Main() {}\nProgram body\n" });
-    const thread = await t3.thread({ project, title: "Mention", messages: ["Show me around"] });
-    await t3.open(thread);
+    const project = await yunoo.project("demo", {
+      [FILE]: "static void Main() {}\nProgram body\n",
+    });
+    const thread = await yunoo.thread({ project, title: "Mention", messages: ["Show me around"] });
+    await yunoo.open(thread);
 
     const composer = screen.getByRole("textbox");
     await composer.pressSequentially("Review @Program");

@@ -11,10 +11,10 @@ const { registry, phaseAtom, configAtom, runAttachmentUploadCycle } = vi.hoisted
   runAttachmentUploadCycle: vi.fn(),
 }));
 
-vi.mock("app-t3uikit", () => ({ T3UIKit: vi.fn() }));
+vi.mock("app-yunoouikit", () => ({ YunooUIKit: vi.fn() }));
 vi.mock("../platform/native.ts", () => ({
   randomUUID: () => "id",
-  t3Platform: () => ({ writeCacheFile: async () => {} }),
+  yunooPlatform: () => ({ writeCacheFile: async () => {} }),
 }));
 vi.mock("../ui/uikit.ts", () => ({ showAlert: async () => {} }));
 vi.mock("../i18n/messages.ts", () => ({ m: String }));

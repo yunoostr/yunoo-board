@@ -1,0 +1,4 @@
+interface:
+  display_name: "yunoo App Testing"
+  short_description: "Test web and desktop in yunoo's Browser panel"
+  default_prompt: "Use $test-yunoo-app to verify the affected web or desktop flow through yunoo's Browser panel."

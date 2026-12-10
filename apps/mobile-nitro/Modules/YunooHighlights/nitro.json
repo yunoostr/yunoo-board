@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "yunoohighlights"],
+  "apple": {
+    "moduleName": "YunooHighlights"
+  },
+  "android": {
+    "namespace": ["app", "yunoohighlights"],
+    "cxxLibName": "YunooHighlights"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/lexer"]
+}
