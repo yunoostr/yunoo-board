@@ -23,7 +23,7 @@ import type {
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
-import { resolveWorktreeT3Home } from "@yunoo/shared/devHome";
+import { resolveGitWorktreePath } from "@yunoo/shared/devHome";
 import { makeDrainableWorker } from "@yunoo/shared/DrainableWorker";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -1293,8 +1293,11 @@ const make = Effect.gen(function* () {
     const roots: Array<string> = [];
     // A git worktree's dev home is seeded from real data, so its threads and any
     // copied settings can point at the developer's real worktrees.
+    // Worktrees started before the move to .yunoo keep their .t3 dev home.
+    const worktree = yield* resolveGitWorktreePath(config.baseDir);
     const isWorktreeDevHome =
-      (yield* resolveWorktreeT3Home(config.baseDir)) === path.resolve(config.baseDir);
+      worktree !== undefined &&
+      [".yunoo", ".t3"].some((name) => path.join(worktree, name) === path.resolve(config.baseDir));
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
       : managedWorktreesDirectories(

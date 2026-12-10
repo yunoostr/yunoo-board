@@ -10,9 +10,18 @@ export const MIGRATED_MARKER = "MIGRATED_TO_YUNOO";
 // Git links a worktree and its repository by absolute paths, so a copy is not a worktree.
 // They stay in the old home, and the database keeps pointing at them.
 const LEFT_IN_PLACE = "worktrees";
-// Launchers create runtime folders in the home before the server starts; only state means
-// the new home is already in use.
 const STATE_DIRS = ["userdata", "dev"];
+// Installers, SSH and WSL launches write only these before a server starts. Anything else
+// in the new home is data the move must not mix with.
+const RUNTIME_ENTRIES = new Set([
+  "bin",
+  "runtime",
+  "device",
+  "ssh-launch",
+  "wsl-runtime",
+  "frontend-keys",
+]);
+const LOCK_WAIT_MS = 10 * 60_000;
 
 export type LegacyHomeMigration =
   | { readonly status: "skipped" }
@@ -20,6 +29,97 @@ export type LegacyHomeMigration =
   | { readonly status: "failed"; readonly error: string };
 
 const exists = (path: string) => NodeFS.existsSync(path);
+
+const isAlive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+const isDone = (legacy: string, home: string) =>
+  exists(NodePath.join(legacy, MIGRATED_MARKER)) ||
+  STATE_DIRS.some((name) => exists(NodePath.join(home, name)));
+
+// ponytail: two waiters that both judge the same dead owner stale can both take the lock;
+// that needs the owner to die mid-move while two launches wait.
+function acquireLock(lock: string): () => void {
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    try {
+      NodeFS.mkdirSync(lock);
+      NodeFS.writeFileSync(NodePath.join(lock, "pid"), String(process.pid));
+      return () => NodeFS.rmSync(lock, { recursive: true, force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    let owner = Number.NaN;
+    let age = 0;
+    try {
+      owner = Number(NodeFS.readFileSync(NodePath.join(lock, "pid"), "utf8"));
+    } catch {
+      // Not written yet, or the lock is gone.
+    }
+    try {
+      age = Date.now() - NodeFS.statSync(lock).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (Number.isInteger(owner) ? !isAlive(owner) : age > 30_000) {
+      NodeFS.rmSync(lock, { recursive: true, force: true });
+      continue;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`another process has held ${lock} for over 10 minutes.`);
+    }
+    sleep(200);
+  }
+}
+
+/** Whether a server holds the ownership lock of a state folder (see apps/server serverOwnership.ts). */
+function isServerRunning(stateDir: string): boolean {
+  const lock = NodePath.join(stateDir, "server-owner.sqlite");
+  if (!exists(lock)) return false;
+  let database: NodeSqlite.DatabaseSync | undefined;
+  try {
+    database = new NodeSqlite.DatabaseSync(lock, { readOnly: true, timeout: 0 });
+    database.prepare("SELECT 1 FROM sqlite_schema").get();
+    return false;
+  } catch (error) {
+    return (
+      error instanceof Error &&
+      (("errcode" in error && error.errcode === 5) ||
+        ("code" in error && error.code === "SQLITE_BUSY"))
+    );
+  } finally {
+    database?.close();
+  }
+}
+
+const temporaryBase = (home: string) => (exists(home) ? NodeFS.realpathSync(home) : home);
+
+function removeStaleTemporaries(home: string) {
+  const base = temporaryBase(home);
+  const pattern = new RegExp(
+    `^${NodePath.basename(base).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.migrating-(\\d+)-\\d+$`,
+  );
+  let names: Array<string> = [];
+  try {
+    names = NodeFS.readdirSync(NodePath.dirname(base));
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const pid = pattern.exec(name)?.[1];
+    if (pid !== undefined && !isAlive(Number(pid))) {
+      NodeFS.rmSync(NodePath.join(NodePath.dirname(base), name), { recursive: true, force: true });
+    }
+  }
+}
 
 function copyTree(from: string, to: string, top: boolean): number {
   NodeFS.mkdirSync(to, { mode: NodeFS.statSync(from).mode });
@@ -43,6 +143,38 @@ function copyTree(from: string, to: string, top: boolean): number {
     // Sockets and FIFOs belong to running processes, which recreate them.
   }
   return bytes;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const PATH_CHAR = /[\w./\\~-]/;
+
+/**
+ * Points every path that starts with `legacy` at `home`, except worktrees, in plain text and
+ * in JSON strings (which escape Windows separators). A longer path that merely contains
+ * `legacy`, such as `/other/Users/me/.t3/x`, is left alone.
+ */
+function rewriteLegacyPaths(value: string, legacy: string, home: string): string {
+  const json = (text: string) => JSON.stringify(text).slice(1, -1);
+  const forms = [
+    { from: legacy, to: home, sep: NodePath.sep },
+    { from: json(legacy), to: json(home), sep: json(NodePath.sep) },
+  ].filter((form, index, all) => index === 0 || form.from !== all[0]!.from);
+  let result = value;
+  for (const { from, to, sep } of forms) {
+    const pattern = new RegExp(`${escapeRegExp(from)}(?=$|${escapeRegExp(sep)}|[^\\w.~-])`, "g");
+    result = result.replace(pattern, (match, offset: number, whole: string) => {
+      const before = whole.slice(0, offset);
+      if (offset > 0 && PATH_CHAR.test(whole[offset - 1]!) && !before.endsWith("file://")) {
+        return match;
+      }
+      const rest = whole.slice(offset + match.length);
+      const worktrees = `${sep}${LEFT_IN_PLACE}`;
+      const intoWorktrees =
+        rest.startsWith(worktrees) && !/^[\w.~-]/.test(rest.slice(worktrees.length));
+      return intoWorktrees ? match : to;
+    });
+  }
+  return result;
 }
 
 const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -71,22 +203,10 @@ function finishDatabase(file: string, legacy: string, home: string): number {
         !t.name.startsWith("sqlite_") &&
         !virtualTables.some((v) => t.name === v.name || t.name.startsWith(`${v.name}_`)),
     );
-    const withSep = (path: string) => `${path}${NodePath.sep}`;
-    const form = (wrap: (path: string) => string) => ({
-      from: wrap(withSep(legacy)),
-      to: wrap(withSep(home)),
-      kept: wrap(withSep(NodePath.join(legacy, LEFT_IN_PLACE))),
-    });
-    // JSON payloads store Windows separators escaped.
-    const forms = [
-      ...new Map(
-        [form((path) => path), form((path) => JSON.stringify(path).slice(1, -1))].map((f) => [
-          f.from,
-          f,
-        ]),
-      ).values(),
-    ];
-    const hold = "\u0001yunoo-worktrees\u0001";
+    database.function("yunoo_rewrite", { deterministic: true }, (value) =>
+      typeof value === "string" ? rewriteLegacyPaths(value, legacy, home) : value,
+    );
+    const needle = NodePath.basename(legacy);
 
     let rewritten = 0;
     database.exec("BEGIN IMMEDIATE");
@@ -97,15 +217,13 @@ function finishDatabase(file: string, legacy: string, home: string): number {
           .all()
           .map((row) => quoteIdentifier(String(row.name)));
         for (const column of columns) {
-          for (const { from, to, kept } of forms) {
-            rewritten += Number(
-              database
-                .prepare(
-                  `UPDATE ${quoteIdentifier(table.name)} SET ${column} = replace(replace(replace(${column}, ?, ?), ?, ?), ?, ?) WHERE typeof(${column}) = 'text' AND instr(replace(${column}, ?, ''), ?) > 0`,
-                )
-                .run(kept, hold, from, to, hold, kept, kept, from).changes,
-            );
-          }
+          rewritten += Number(
+            database
+              .prepare(
+                `UPDATE ${quoteIdentifier(table.name)} SET ${column} = yunoo_rewrite(${column}) WHERE typeof(${column}) = 'text' AND instr(${column}, ?) > 0 AND yunoo_rewrite(${column}) IS NOT ${column}`,
+              )
+              .run(needle).changes,
+          );
         }
       }
       database.exec("COMMIT");
@@ -119,22 +237,26 @@ function finishDatabase(file: string, legacy: string, home: string): number {
   }
 }
 
-/**
- * Copies `legacy` into `home` once: into a temporary sibling first, checked, then moved in
- * with the state folders last, so an interrupted run leaves no state and is retried.
- * Never changes `legacy` beyond writing the marker.
- */
-export function migrateLegacyHome(legacy: string, home: string): LegacyHomeMigration {
-  if (
-    !exists(legacy) ||
-    !NodeFS.statSync(legacy).isDirectory() ||
-    exists(NodePath.join(legacy, MIGRATED_MARKER)) ||
-    STATE_DIRS.some((name) => exists(NodePath.join(home, name)))
-  ) {
-    return { status: "skipped" };
+function migrateLocked(legacy: string, home: string): LegacyHomeMigration {
+  if (isDone(legacy, home)) return { status: "skipped" };
+  const running = STATE_DIRS.map((name) => NodePath.join(legacy, name)).find(isServerRunning);
+  if (running !== undefined) {
+    return {
+      status: "failed",
+      error: `A T3 Code server is running on ${running}, so its data was not moved. Quit T3 Code and stop its background service, then start yunoo again.`,
+    };
   }
-  // Beside the folder a symlinked home points at, so moving entries in stays a rename.
-  const temporary = `${exists(home) ? NodeFS.realpathSync(home) : home}.migrating-${process.pid}-${Date.now()}`;
+  const inUse = exists(home)
+    ? NodeFS.readdirSync(home).filter((name) => !RUNTIME_ENTRIES.has(name))
+    : [];
+  if (inUse.length > 0) {
+    return {
+      status: "failed",
+      error: `${home} already holds ${inUse.join(", ")}, so nothing was moved. Move these out of ${home}, then start yunoo again.`,
+    };
+  }
+
+  const temporary = `${temporaryBase(home)}.migrating-${process.pid}-${Date.now()}`;
   let result: LegacyHomeMigration;
   try {
     const bytes = copyTree(legacy, temporary, true);
@@ -143,17 +265,23 @@ export function migrateLegacyHome(legacy: string, home: string): LegacyHomeMigra
       const database = NodePath.join(temporary, state, "statev2.sqlite");
       if (exists(database)) rewrittenValues += finishDatabase(database, legacy, home);
     }
-    NodeFS.mkdirSync(home, { recursive: true });
-    const entries = [...NodeFS.readdirSync(temporary)].sort(
-      (a, b) => Number(STATE_DIRS.includes(a)) - Number(STATE_DIRS.includes(b)),
-    );
-    for (const name of entries) {
-      const target = NodePath.join(home, name);
-      if (!exists(target)) NodeFS.renameSync(NodePath.join(temporary, name), target);
+    if (exists(home)) {
+      // Only runtime entries are there; the launcher's copies win, state folders go last.
+      const entries = [...NodeFS.readdirSync(temporary)].sort(
+        (a, b) => Number(STATE_DIRS.includes(a)) - Number(STATE_DIRS.includes(b)),
+      );
+      for (const name of entries) {
+        const target = NodePath.join(home, name);
+        if (!exists(target)) NodeFS.renameSync(NodePath.join(temporary, name), target);
+      }
+    } else {
+      NodeFS.renameSync(temporary, home);
     }
     result = { status: "migrated", bytes, rewrittenValues };
   } catch (error) {
-    result = { status: "failed", error: error instanceof Error ? error.message : String(error) };
+    result = isDone(legacy, home)
+      ? { status: "skipped" }
+      : { status: "failed", error: error instanceof Error ? error.message : String(error) };
   }
   NodeFS.rmSync(temporary, { recursive: true, force: true });
   if (result.status === "migrated") {
@@ -164,6 +292,32 @@ export function migrateLegacyHome(legacy: string, home: string): LegacyHomeMigra
     }
   }
   return result;
+}
+
+/**
+ * Copies `legacy` into `home` once, one process at a time: into a temporary sibling first,
+ * checked, then renamed in. Never changes `legacy` beyond writing the marker.
+ */
+export function migrateLegacyHome(legacy: string, home: string): LegacyHomeMigration {
+  try {
+    removeStaleTemporaries(home);
+  } catch {
+    // Leftovers only cost disk space.
+  }
+  if (!exists(legacy) || !NodeFS.statSync(legacy).isDirectory() || isDone(legacy, home)) {
+    return { status: "skipped" };
+  }
+  let release: () => void;
+  try {
+    release = acquireLock(`${home}.migrating.lock`);
+  } catch (error) {
+    return { status: "failed", error: error instanceof Error ? error.message : String(error) };
+  }
+  try {
+    return migrateLocked(legacy, home);
+  } finally {
+    release();
+  }
 }
 
 export interface LegacyHomeMigrationFailure {
