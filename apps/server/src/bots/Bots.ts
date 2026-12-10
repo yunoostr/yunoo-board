@@ -48,6 +48,7 @@ import { readSkillFrontmatter, skillMarkdown } from "./botSkills.ts";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
+const MEMORY_FILE = "MEMORY.md";
 const TRASH_DIR = ".trash";
 const SKILLS_DIR = "skills";
 const SKILL_FILE = "SKILL.md";
@@ -97,6 +98,19 @@ const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string
   return { bytes, file };
 });
 
+/** What a bot's task needs from its folder. */
+export interface BotTask {
+  readonly bot: BotDetails;
+  readonly soulPath: string;
+  readonly skillsDir: string;
+  readonly memoryDir: string;
+  readonly memoryIndexPath: string;
+  /** The contents of `MEMORY.md`, the index of the notes in `memory/`. */
+  readonly memoryIndex: string;
+  /** The skills in the bot's own `skills/` folder. */
+  readonly skills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+}
+
 export class Bots extends Context.Service<
   Bots,
   {
@@ -144,6 +158,9 @@ export class Bots extends Context.Service<
       Bot,
       BotNotFoundError | BotFileInvalidError | BotPictureRejectedError | BotStorageError
     >;
+    readonly task: (
+      id: BotId,
+    ) => Effect.Effect<BotTask, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -238,9 +255,8 @@ const make = Effect.gen(function* () {
     return { bots, broken };
   }).pipe(Effect.withSpan("Bots.list"));
 
-  const get: Bots["Service"]["get"] = Effect.fn("Bots.get")(function* (id) {
-    const bot = yield* readBot(id);
-    const instructions = yield* fs.readFileString(path.join(botDir(id), SOUL_FILE)).pipe(
+  const readOptional = (id: BotId, file: string) =>
+    fs.readFileString(path.join(botDir(id), file)).pipe(
       Effect.catchTags({
         PlatformError: (error) =>
           error.reason._tag === "NotFound"
@@ -248,6 +264,10 @@ const make = Effect.gen(function* () {
             : Effect.fail(storageError("read", id)(error)),
       }),
     );
+
+  const get: Bots["Service"]["get"] = Effect.fn("Bots.get")(function* (id) {
+    const bot = yield* readBot(id);
+    const instructions = yield* readOptional(id, SOUL_FILE);
     return { ...bot, instructions, folder: botDir(id) };
   });
 
@@ -431,6 +451,31 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id) {
+    const bot = yield* get(id);
+    const memoryIndex = yield* readOptional(id, MEMORY_FILE);
+    const skillsDir = path.join(botDir(id), "skills");
+    const entries = yield* fs.readDirectory(skillsDir).pipe(Effect.orElseSucceed(() => []));
+    const skills: Array<{ name: string; path: string }> = [];
+    // A folder name becomes a path in the prompt, so it must be a plain slug like a bot id.
+    for (const name of entries.toSorted()) {
+      if (!isBotId(name)) continue;
+      const skillFile = path.join(skillsDir, name, "SKILL.md");
+      if (yield* fs.exists(skillFile).pipe(Effect.orElseSucceed(() => false))) {
+        skills.push({ name, path: skillFile });
+      }
+    }
+    return {
+      bot,
+      soulPath: path.join(botDir(id), SOUL_FILE),
+      skillsDir,
+      memoryDir: path.join(botDir(id), "memory"),
+      memoryIndexPath: path.join(botDir(id), MEMORY_FILE),
+      memoryIndex,
+      skills,
+    };
+  });
+
   const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input) {
     return yield* locked(
       Effect.gen(function* () {
@@ -458,7 +503,7 @@ const make = Effect.gen(function* () {
         yield* Effect.gen(function* () {
           yield* fs.writeFileString(path.join(staging, BOT_FILE), botJson(bot));
           yield* fs.writeFileString(path.join(staging, SOUL_FILE), input.instructions ?? "");
-          yield* fs.writeFileString(path.join(staging, "MEMORY.md"), "");
+          yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
           yield* fs.makeDirectory(path.join(staging, "memory"));
           yield* fs.makeDirectory(path.join(staging, "skills"));
           yield* fs.rename(staging, botDir(id));
@@ -562,6 +607,7 @@ const make = Effect.gen(function* () {
     create,
     update,
     setPicture,
+    task,
     remove,
     events,
   });

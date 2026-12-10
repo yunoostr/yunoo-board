@@ -19,6 +19,7 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
 import * as Bots from "./Bots.ts";
+import { botDisabledSkills, botInstructions } from "./botTask.ts";
 
 const isSkillName = Schema.is(BotSkillName);
 
@@ -74,6 +75,49 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         "skills",
       ]);
       assert.strictEqual(yield* fs.readFileString(path.join(dir, "MEMORY.md")), "");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("gives a task the bot's identity, memory and only its own skills", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const created = yield* bots.create({
+        name: "Arthur",
+        role: "Web developer",
+        instructions: "Ship small pull requests.",
+        skills: ["grill-me"],
+      });
+      const dir = yield* botFolder(created.id);
+      yield* fs.writeFileString(path.join(dir, "MEMORY.md"), "- 2026-12-10 [signup](memory/a.md)");
+      for (const folder of ["review", "Not A Slug", "empty"]) {
+        yield* fs.makeDirectory(path.join(dir, "skills", folder), { recursive: true });
+      }
+      yield* fs.writeFileString(path.join(dir, "skills", "review", "SKILL.md"), "# Review");
+      yield* fs.writeFileString(path.join(dir, "skills", "Not A Slug", "SKILL.md"), "# Bad");
+
+      const task = yield* bots.task(created.id);
+      assert.deepStrictEqual(
+        task.skills.map((skill) => skill.name),
+        ["review"],
+      );
+      const prompt = botInstructions(task);
+      const order = [
+        "You are Arthur, Web developer",
+        "Ship small pull requests.",
+        task.memoryIndexPath,
+        "2026-12-10 [signup]",
+        path.join(dir, "skills", "review", "SKILL.md"),
+      ].map((text) => prompt.indexOf(text));
+      assert.deepStrictEqual(
+        order,
+        order.toSorted((a, b) => a - b),
+      );
+      assert.isFalse(order.includes(-1));
+      assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
+        "prepare-pr",
+      ]);
     }).pipe(Effect.provide(layerBots())),
   );
 

@@ -72,6 +72,7 @@ import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@yunoo/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@yunoo/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@yunoo/contracts";
+import { useDraftBot } from "./chat/ComposerBotPicker";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -592,6 +593,7 @@ export default function ChatView(props: ChatViewProps) {
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
+  const draftBot = useDraftBot(environmentId, draftId);
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
   const routeThreadKey = scopedThreadKey(routeThreadRef);
@@ -4396,7 +4398,9 @@ export default function ChatView(props: ChatViewProps) {
                             {showComposerContextStrip && (
                               <div className="pointer-events-auto">
                                 <BranchToolbar
-                                  forceNewWorktree={multipleModelSelections !== null}
+                                  forceNewWorktree={
+                                    multipleModelSelections !== null || draftBot !== null
+                                  }
                                   ref={branchToolbarRef}
                                   environmentId={activeThread.environmentId}
                                   threadId={activeThread.id}
@@ -4435,7 +4439,7 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
-                                  {...(isServerThread
+                                  {...(isServerThread || draftBot !== null
                                     ? {}
                                     : {
                                         trailing: (

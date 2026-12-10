@@ -267,6 +267,36 @@ describe("CodexAdapterV2 runtime policy", () => {
     }),
   );
 
+  it.effect("lets a bot write its memory and sends its prompt as capped context", () =>
+    Effect.gen(function* () {
+      const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
+        nativeThreadId: "native-bot",
+        codexInput: [{ type: "text", text: "test" }],
+        runtimePolicy: {
+          runtimeMode: "auto-accept-edits",
+          interactionMode: "default",
+          cwd: "/work/app",
+          bot: {
+            instructions: "x".repeat(100_000),
+            memoryDir: "/bots/arthur/memory",
+            memoryIndexPath: "/bots/arthur/MEMORY.md",
+            skillsDir: "/bots/arthur/skills",
+          },
+        },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        hasYunooMcp: false,
+      });
+      assert.deepEqual(params.sandboxPolicy, {
+        type: "workspaceWrite",
+        writableRoots: ["/bots/arthur/memory", "/bots/arthur/MEMORY.md"],
+      });
+      assert.deepEqual(
+        Object.keys(params.additionalContext ?? {}),
+        Array.from({ length: 8 }, (_, index) => `yunoo_bot_0${index + 1}`),
+      );
+    }),
+  );
+
   it.effect("sends MCP app model context as untrusted Codex context", () =>
     Effect.gen(function* () {
       const policy = { runtimeMode: "full-access", interactionMode: "default", cwd: null } as const;

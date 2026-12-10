@@ -28,6 +28,7 @@ import {
   type RuntimeMode,
   type RuntimeRequestId,
   type ThreadGroup,
+  type BotId,
   type ThreadId,
   type ThreadToolOverrides,
   type ThreadEnvMode,
@@ -194,6 +195,8 @@ interface StartThreadBootstrap {
     readonly createdAt: string;
     /** The group the new thread starts in. */
     readonly group?: ThreadGroup;
+    /** The bot the task goes to. */
+    readonly botId?: BotId;
   };
   /**
    * Avoids a round trip to fetch thread metadata when preparing a worktree for a loaded thread.
@@ -879,6 +882,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
       interactionMode: input.interactionMode,
       workspaceStrategy,
       ...(bootstrap?.group === undefined ? {} : { group: bootstrap.group }),
+      ...(bootstrap?.botId === undefined ? {} : { botId: bootstrap.botId }),
       initialMessage: {
         messageId: input.message.messageId,
         text: input.message.text,
