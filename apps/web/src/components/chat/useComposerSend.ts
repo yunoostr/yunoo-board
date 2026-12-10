@@ -172,6 +172,7 @@ import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
 import { usePrimaryBots } from "~/state/bots";
+import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -844,11 +845,18 @@ export function useComposerSend(input: ComposerSendInput) {
       });
     // A direct "send annotation" writes the draft and sends in the same tick; the reference
     // must be in the text now, not after the next render.
+    const botMention =
+      isLocalDraftThread && !activeProjectIsScratch && primaryBots.environmentId === environmentId
+        ? takeComposerBotMention(promptAtSend, (id) =>
+            primaryBots.bots.some((bot) => bot.id === id),
+          )
+        : { prompt: promptAtSend, botId: null };
+    const launchBot = primaryBots.bots.find((bot) => bot.id === (botMention.botId ?? sendBotId));
     const draftPrompt = directAnnotation
-      ? ensureInlineContextReferences(promptAtSend, [
+      ? ensureInlineContextReferences(botMention.prompt, [
           previewAnnotationContextReference(directAnnotation.annotation),
         ])
-      : promptAtSend;
+      : botMention.prompt;
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
     const promptForSend = withReplyReference(draftPrompt, replyTo);
@@ -1623,7 +1631,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
-                      ...(sendBotId === undefined ? {} : { botId: sendBotId }),
+                      ...(launchBot === undefined ? {} : { botId: launchBot.id }),
                     },
                   }
                 : {

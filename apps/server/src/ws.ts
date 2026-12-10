@@ -2896,7 +2896,21 @@ export const layerWsRpc = (
                             }),
                         createdBy: "user",
                         creationSource: input.creationSource ?? "web",
-                      }),
+                      }).pipe(
+                        // A bot that takes a task on a project works on it from then on.
+                        Effect.tap(() =>
+                          input.botId === undefined
+                            ? Effect.void
+                            : bots.get(input.botId).pipe(
+                                Effect.flatMap((bot) =>
+                                  bot.projects.includes(input.projectId)
+                                    ? Effect.void
+                                    : bots.update({ id: bot.id, addProjects: [input.projectId] }),
+                                ),
+                                Effect.ignoreCause({ log: true }),
+                              ),
+                        ),
+                      ),
                     ),
                     Effect.provide(intakeContext),
                   ),

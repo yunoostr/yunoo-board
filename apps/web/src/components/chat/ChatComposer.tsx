@@ -62,6 +62,7 @@ import type { EnvironmentConnectionPresentation } from "@yunoo/client-runtime/co
 import { settlePromise, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { formatComposerBotMention } from "../../composer-bot-mentions";
 import { formatComposerModelMention } from "@yunoo/client-runtime/composer-model-mentions";
 import { isPasteAsTextShortcut } from "@yunoo/client-runtime/text-paste";
 import { scopedThreadKey, scopeThreadRef } from "@yunoo/client-runtime/environment";
@@ -506,6 +507,8 @@ export interface ChatComposerProps {
   terminalOpen: boolean;
   gitCwd: string | null;
   pullRequestProjectId: ProjectId | null;
+  /** The project a new thread's `@` menu offers bots for; null where a bot cannot take the task. */
+  botMentionProjectId: ProjectId | null;
   pullRequestRepository: string | null;
   threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
   onComposerOverlayHeightChange: (height: number) => void;
@@ -676,6 +679,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     gitCwd,
     pullRequestProjectId,
     pullRequestRepository,
+    botMentionProjectId,
     threadPullRequests,
     onComposerOverlayHeightChange,
     promptRef,
@@ -876,6 +880,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     cwd: gitCwd ?? undefined,
     projectId: activeProjectId ?? undefined,
+    botMentions: botMentionProjectId !== null,
     expandImage: (imageId: string) => {
       const preview =
         buildExpandedImagePreview(
@@ -1355,6 +1360,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     activeThreadId,
     pullRequestProjectId,
     pullRequestRepository,
+    botMentionProjectId,
     threadPullRequests,
     sideChatAvailable: props.sideChatAvailable === true,
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
@@ -2373,6 +2379,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         addComposerDraftThreadContexts(attachmentDraftTarget, [record], {
           appendReference: false,
         });
+        setComposerHighlightedItemId(null);
+      }
+      return;
+    }
+    if (item.type === "bot") {
+      if (trigger.kind !== "path") return;
+      const replacement = `${formatComposerBotMention(item.bot.id)} `;
+      const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
+        snapshot.value,
+        trigger.rangeEnd,
+        replacement,
+      );
+      const applied = applyPromptReplacement(trigger.rangeStart, replacementRangeEnd, replacement, {
+        expectedText: snapshot.value.slice(trigger.rangeStart, replacementRangeEnd),
+      });
+      if (applied) {
         setComposerHighlightedItemId(null);
       }
       return;

@@ -106,6 +106,7 @@ import {
   splitOrLiftListItem,
   surroundSelectionWithMark,
   stepCaretAcrossStyledEdge,
+  type IsKnownBot,
   type IsKnownModel,
   type SkillMeta,
 } from "~/composer-rich-text-doc";
@@ -137,6 +138,8 @@ import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineText";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
+import { usePrimaryBots } from "~/state/bots";
+import { BotMentionChip } from "./chat/BotMentionChip";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
 import { ContextChip } from "./ContextChip";
@@ -392,6 +395,43 @@ function ComposerModelNodeView({ node }: NodeViewProps) {
     </NodeViewWrapper>
   );
 }
+
+function ComposerBotNodeView({ node }: NodeViewProps) {
+  const actions = use(ComposerContextActionsContext);
+  return (
+    <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
+      <BotMentionChip
+        environmentId={actions.environmentId}
+        botId={String(node.attrs.botId)}
+        source={String(node.attrs.source)}
+      />
+    </NodeViewWrapper>
+  );
+}
+
+/** `bot:<id>` from the `@` menu; `source` is the exact prompt text. */
+const ComposerBotExtension = Node.create({
+  name: "composer-bot",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      botId: { default: "" },
+      source: { default: "" },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-composer-bot]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", { "data-composer-bot": "", ...HTMLAttributes }];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ComposerBotNodeView);
+  },
+});
 
 /** `model:<instance>/<model>` from the `@` menu; `source` is the exact prompt text. */
 const ComposerModelExtension = Node.create({
@@ -1029,6 +1069,7 @@ function createComposerExtensions(richText: boolean) {
     ComposerMentionExtension,
     ComposerSkillExtension,
     ComposerModelExtension,
+    ComposerBotExtension,
     ComposerCitationExtension,
     ComposerContextReferenceExtension,
     ComposerChipSelectionExtension,
@@ -1169,12 +1210,21 @@ function ComposerPromptEditorTiptapInner(
     importContextFragment,
   }));
 
-  const { environmentId } = use(ComposerContextActionsContext);
+  const { environmentId, botMentions } = use(ComposerContextActionsContext);
   const modelKeys = useAtomValue(modelMentionKeysAtom(environmentId ?? ""));
   // Stable so a skills or models refresh does not rerun the controlled-value effect.
   const skillLabelFor = useStableCallback((name: string) => composerSkillMeta(skills, name));
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
+  );
+  // Only a new thread's composer sends to a bot, and only the bots of this computer's server.
+  const primaryBots = usePrimaryBots();
+  const mentionableBotIds =
+    botMentions && primaryBots.environmentId === environmentId
+      ? primaryBots.bots.map((bot) => bot.id).join(" ")
+      : "";
+  const isKnownBot = useStableCallback((botId: string) =>
+    mentionableBotIds.split(" ").includes(botId),
   );
 
   const initialExpandedCursor = Math.max(0, Math.min(value.length, props.initialExpandedCursor));
@@ -1356,6 +1406,7 @@ function ComposerPromptEditorTiptapInner(
     const tokens = literalText ? [] : collectComposerPromptInlineTokens(`${text}\n`);
     const isChip = (token: (typeof tokens)[number] | undefined) =>
       token?.type === "mention" ||
+      (token?.type === "bot" && isKnownBot(token.botId)) ||
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
@@ -1383,7 +1434,14 @@ function ComposerPromptEditorTiptapInner(
       insertMarkdownParagraphs(
         text,
         skillLabelFor,
-        { styling: richText, blocks: !nested, literalText, literalLength, isKnownModel },
+        {
+          styling: richText,
+          blocks: !nested,
+          literalText,
+          literalLength,
+          isKnownModel,
+          isKnownBot,
+        },
         (content) => {
           editorInstance
             .chain()
@@ -1784,6 +1842,7 @@ function ComposerPromptEditorTiptapInner(
             updated.state.doc,
             skillLabelFor,
             isKnownModel,
+            isKnownBot,
           ).filter(({ node }) => node.isText);
           if (stale.length > 0) {
             replaceSkillChips(updated, stale);
@@ -1974,6 +2033,7 @@ function ComposerPromptEditorTiptapInner(
                   styling: richText,
                   literalText,
                   isKnownModel,
+                  isKnownBot,
                 }),
               ),
               plugins: editor.state.plugins,
@@ -1982,7 +2042,12 @@ function ComposerPromptEditorTiptapInner(
       if (restoresDraft) {
         // Answer edits were the last ones grouped, so the draft's next edit must start its own step.
         editor.view.dispatch(closeHistory(editor.state.tr));
-        const replacements = skillChipReplacements(editor.state.doc, skillLabelFor, isKnownModel);
+        const replacements = skillChipReplacements(
+          editor.state.doc,
+          skillLabelFor,
+          isKnownModel,
+          isKnownBot,
+        );
         if (replacements.length > 0) replaceSkillChips(editor, replacements);
       }
     } else if (initialSelection && value.length > 0) {
@@ -1994,6 +2059,7 @@ function ComposerPromptEditorTiptapInner(
               styling: richText,
               literalText,
               isKnownModel,
+              isKnownBot,
             }),
           ),
           plugins: editor.state.plugins,
@@ -2002,7 +2068,12 @@ function ComposerPromptEditorTiptapInner(
     } else if (previousSnapshot.value !== value) {
       saveCitationDraft(editor, previousSnapshot.value, draftKey);
       editor.commands.setContent(
-        buildDocJson(value, skillLabelFor, { styling: richText, literalText, isKnownModel }),
+        buildDocJson(value, skillLabelFor, {
+          styling: richText,
+          literalText,
+          isKnownModel,
+          isKnownBot,
+        }),
         {
           emitUpdate: false,
         },
@@ -2050,6 +2121,7 @@ function ComposerPromptEditorTiptapInner(
     richText,
     skillLabelFor,
     isKnownModel,
+    isKnownBot,
     value,
   ]);
 
@@ -2073,9 +2145,10 @@ function ComposerPromptEditorTiptapInner(
       editor.state.doc,
       (name) => composerSkillMeta(skills, name),
       (instanceId, model) => modelKeys.has(modelMentionKey(instanceId, model)),
+      (botId) => mentionableBotIds.split(" ").includes(botId),
     );
     if (replacements.length > 0) replaceSkillChips(editor, replacements);
-  }, [editor, literalText, modelKeys, skills]);
+  }, [editor, literalText, mentionableBotIds, modelKeys, skills]);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the mounted editor's visible text anchored while its DOM width changes
   useLayoutEffect(() => {
@@ -2343,6 +2416,7 @@ function insertMarkdownParagraphs(
     literalText?: boolean;
     literalLength?: number;
     isKnownModel?: IsKnownModel;
+    isKnownBot?: IsKnownBot;
   },
   insertContent: (content: JSONContent[] | JSONContent) => void,
 ): void {
