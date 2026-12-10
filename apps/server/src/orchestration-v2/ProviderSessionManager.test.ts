@@ -2619,6 +2619,7 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                   createdAt: "2026-12-10T00:00:00.000Z",
                   updatedAt: "2026-12-10T00:00:00.000Z",
                   instructions: "",
+                  folder: "/bots/arthur",
                 },
                 soulPath: "/bots/arthur/SOUL.md",
                 skillsDir: "/bots/arthur/skills",

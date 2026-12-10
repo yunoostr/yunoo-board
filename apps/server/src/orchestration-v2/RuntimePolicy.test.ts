@@ -204,6 +204,7 @@ const arthur: Bots.BotTask = {
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
     instructions: "Ship small pull requests.",
+    folder: "/bots/arthur",
   },
   soulPath: "/bots/arthur/SOUL.md",
   skillsDir: "/bots/arthur/skills",

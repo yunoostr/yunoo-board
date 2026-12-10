@@ -5417,6 +5417,7 @@ it.effect("launches a bot's task on the bot's model and permissions, in a new wo
             createdAt: "2026-12-10T00:00:00.000Z",
             updatedAt: "2026-12-10T00:00:00.000Z",
             instructions: "",
+            folder: "/bots/arthur",
           }),
       }),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
