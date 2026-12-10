@@ -4,6 +4,7 @@ import {
   resolveProviderSkillSourceKind,
   type ProviderSkillSourceKind,
 } from "@yunoo/client-runtime/providerSkills";
+import { Link } from "@tanstack/react-router";
 import {
   type Bot,
   type EnvironmentId,
@@ -134,6 +135,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   isLoading: boolean;
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
+  bot?: Bot | null;
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
@@ -214,6 +216,24 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
     };
   }, [props.listId]);
 
+  const botSlash = props.bot && props.triggerKind === "slash-command" ? props.bot : null;
+  const botGroups = botSlash
+    ? [
+        {
+          key: "skills",
+          label: gt`${{ name: botSlash.name }}'s skills`,
+          empty: botSlash.skills.length === 0,
+          items: props.items.filter((item) => item.type === "skill"),
+        },
+        {
+          key: "commands",
+          label: gt`Commands`,
+          empty: false,
+          items: props.items.filter((item) => item.type !== "skill"),
+        },
+      ].filter((group) => group.empty || group.items.length > 0)
+    : [{ key: "all", label: null, empty: false, items: props.items }];
+
   return (
     <Command
       autoHighlight={false}
@@ -252,31 +272,48 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
             className="min-h-0 scroll-pb-6"
             scrollAreaClassName="max-h-72"
           >
-            <CommandGroup>
-              {props.items.map((item) => (
-                <Fragment key={item.id}>
-                  {item.type === "bot" && item.heading ? (
-                    <div role="presentation" className="px-2 pt-1.5 pb-0.5">
-                      <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
-                      {item.heading.note ? (
-                        <p className="text-secondary-label text-xs">{item.heading.note}</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <ComposerCommandMenuItem
-                    optionId={composerSuggestionOptionId(props.listId, item.id)}
-                    item={item}
-                    triggerKind={props.triggerKind}
-                    resolvedTheme={props.resolvedTheme}
-                    isActive={props.activeItemId === item.id}
-                    descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
-                    onDescriptionDismissedChange={setDescriptionDismissed}
-                    onPointerHighlight={onPointerHighlight}
-                    onSelect={props.onSelect}
-                  />
-                </Fragment>
-              ))}
-            </CommandGroup>
+            {botGroups.map((group) => (
+              <CommandGroup key={group.key}>
+                {group.label ? <CommandGroupLabel>{group.label}</CommandGroupLabel> : null}
+                {group.empty ? (
+                  <p className="px-3 py-1.5 text-secondary-label text-xs">
+                    {gt`${{ name: props.bot?.name ?? "" }} has no skills yet`}{" "}
+                    {props.bot ? (
+                      <Link
+                        to="/settings/bots/$botId"
+                        params={{ botId: props.bot.id }}
+                        className="text-foreground underline underline-offset-2"
+                      >
+                        {gt`Add skill`}
+                      </Link>
+                    ) : null}
+                  </p>
+                ) : null}
+                {group.items.map((item) => (
+                  <Fragment key={item.id}>
+                    {item.type === "bot" && item.heading ? (
+                      <div role="presentation" className="px-2 pt-1.5 pb-0.5">
+                        <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
+                        {item.heading.note ? (
+                          <p className="text-secondary-label text-xs">{item.heading.note}</p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    <ComposerCommandMenuItem
+                      optionId={composerSuggestionOptionId(props.listId, item.id)}
+                      item={item}
+                      triggerKind={props.triggerKind}
+                      resolvedTheme={props.resolvedTheme}
+                      isActive={props.activeItemId === item.id}
+                      descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
+                      onDescriptionDismissedChange={setDescriptionDismissed}
+                      onPointerHighlight={onPointerHighlight}
+                      onSelect={props.onSelect}
+                    />
+                  </Fragment>
+                ))}
+              </CommandGroup>
+            ))}
           </CommandList>
         ) : (
           <div className="px-5 pt-3.5 pb-7">
