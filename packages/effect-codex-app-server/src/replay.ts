@@ -286,7 +286,7 @@ function normalizeThreadRequest(frame: unknown, ignoredConfigKeys: ReadonlySet<s
       ([key]) =>
         key !== "mcp_servers" &&
         !key.startsWith("mcp_servers.") &&
-        key !== "shell_environment_policy.set.YUNOO_THREAD_ID",
+        !(key.startsWith("shell_environment_policy.set.") && key.endsWith("_THREAD_ID")),
     ),
   );
   for (const key of ignoredConfigKeys) delete owned[key];

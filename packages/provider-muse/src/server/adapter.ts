@@ -1,3 +1,4 @@
+import { withLegacyEnv } from "@yunoo/shared/legacyEnv";
 import { MspError, type ProcessExit, type SendUserTurnOptions } from "@muse-code/sdk";
 import {
   MUSE_DEFAULT_MODEL,
@@ -1800,7 +1801,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
           {
             ...options.environment,
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
-            YUNOO_THREAD_ID: input.threadId,
+            ...withLegacyEnv({ YUNOO_THREAD_ID: input.threadId }),
           },
           mcpSession,
         );

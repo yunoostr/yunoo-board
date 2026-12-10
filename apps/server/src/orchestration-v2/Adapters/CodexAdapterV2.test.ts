@@ -1,3 +1,4 @@
+import { legacyEnvName } from "@yunoo/shared/legacyEnv";
 import { historyResponseItems } from "@yunoo/provider-core/server/handoffBudget";
 import {
   makeProviderTextDeltaCoalescer,
@@ -2785,6 +2786,8 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "features.concurrent_reasoning_summaries": true,
             "shell_environment_policy.set.YUNOO_THREAD_ID": `thread-${scenario}`,
             "mcp_servers.envprobe.env.YUNOO_THREAD_ID": `thread-${scenario}`,
+            [`shell_environment_policy.set.${legacyEnvName("YUNOO_THREAD_ID")}`]: `thread-${scenario}`,
+            [`mcp_servers.envprobe.env.${legacyEnvName("YUNOO_THREAD_ID")}`]: `thread-${scenario}`,
             "mcp_servers.t3-code": {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,

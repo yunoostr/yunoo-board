@@ -1,3 +1,4 @@
+import { withLegacyEnv } from "./legacyEnv.ts";
 import type { ProjectId, ProjectScript, ServerSettings } from "@yunoo/contracts";
 
 type ProjectScriptSettings = Pick<
@@ -46,10 +47,7 @@ export function projectScriptRuntimeEnv(
   if (input.worktreePath) {
     env.YUNOO_WORKTREE_PATH = input.worktreePath;
   }
-  if (input.extraEnv) {
-    return { ...env, ...input.extraEnv };
-  }
-  return env;
+  return withLegacyEnv(input.extraEnv ? { ...env, ...input.extraEnv } : env);
 }
 
 export function setupProjectScript(scripts: readonly ProjectScript[]): ProjectScript | null {

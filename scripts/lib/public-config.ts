@@ -4,6 +4,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
+import { applyLegacyEnv } from "@yunoo/shared/legacyEnv";
+
 export interface T3CodePublicConfig {
   readonly clerkPublishableKey: string | undefined;
   readonly clerkJwtTemplate: string | undefined;
@@ -167,5 +169,9 @@ function firstNonEmpty(sources: readonly Environment[], ...names: readonly strin
 }
 
 function readEnvFile(path: string): Record<string, string | undefined> {
-  return NodeFS.existsSync(path) ? NodeUtil.parseEnv(NodeFS.readFileSync(path, "utf8")) : {};
+  const env: Record<string, string | undefined> = NodeFS.existsSync(path)
+    ? NodeUtil.parseEnv(NodeFS.readFileSync(path, "utf8"))
+    : {};
+  applyLegacyEnv(env);
+  return env;
 }
