@@ -7,6 +7,7 @@ import { usePrimaryBots, usePrimaryBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
 import { BotAvatar } from "../bots/BotAvatar";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
+import { botComposerSkills } from "./composerBotItems";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useComposerMenuState } from "./useComposerMenuState";
@@ -34,15 +35,7 @@ export function useComposerBotSkills(bot: Bot | null): {
 } {
   const loadedSkills = usePrimaryBotSkills(bot?.id ?? null).data;
   if (bot === null) return { skills: null, loaded: true };
-  const skills = (loadedSkills ?? [])
-    .filter((skill) => skill.source === "bot" || bot.skills.includes(skill.name))
-    .map((skill) => ({
-      name: skill.name,
-      description: skill.description === "" ? undefined : skill.description,
-      path: skill.path,
-      enabled: true,
-    }));
-  return { skills, loaded: loadedSkills !== null };
+  return { skills: botComposerSkills(loadedSkills ?? [], bot), loaded: loadedSkills !== null };
 }
 
 export function useComposerBot(input: {

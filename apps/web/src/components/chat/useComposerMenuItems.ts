@@ -52,7 +52,7 @@ import {
   rankPullRequestMatches,
 } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
-import { matchComposerBotItems } from "./composerBotItems";
+import { matchComposerBotItems, splitBotSlashItems } from "./composerBotItems";
 import { matchComposerModelItems } from "./composerModelMentions";
 import type { ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -361,25 +361,24 @@ export function useComposerMenuItems({
         composerTrigger.rangeStart === 0,
       );
       const results = searchSlashCommandItems(slashCommandItems, query);
-      return botSkills
-        ? [
-            ...results.filter((item) => item.type === "skill"),
-            ...results.filter((item) => item.type !== "skill"),
-          ]
-        : results;
+      if (!botSkills) return results;
+      const split = splitBotSlashItems(results);
+      return [...split.skills, ...split.commands];
     }
     if (composerTrigger.kind === "skill") {
-      return searchProviderSkills(selectedProviderSkills, composerTrigger.query).map((skill) => ({
-        id: `skill:${selectedProvider}:${skill.name}`,
-        type: "skill" as const,
-        provider: selectedProvider,
-        skill,
-        label: formatProviderSkillDisplayName(skill),
-        description:
-          skill.shortDescription ??
-          skill.description ??
-          (skill.scope ? gt`${{ scope: skill.scope }} skill` : gt`Run provider skill`),
-      }));
+      return searchProviderSkills(botSkills ?? selectedProviderSkills, composerTrigger.query).map(
+        (skill) => ({
+          id: `skill:${selectedProvider}:${skill.name}`,
+          type: "skill" as const,
+          provider: selectedProvider,
+          skill,
+          label: formatProviderSkillDisplayName(skill),
+          description:
+            skill.shortDescription ??
+            skill.description ??
+            (skill.scope ? gt`${{ scope: skill.scope }} skill` : gt`Run provider skill`),
+        }),
+      );
     }
     if (
       composerTrigger.kind === "pull-request" &&

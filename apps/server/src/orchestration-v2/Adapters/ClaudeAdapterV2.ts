@@ -2936,7 +2936,6 @@ export function makeClaudeQueryOptions(input: {
   const additionalDirectories = [
     ...(input.cwd === null ? [] : [input.cwd]),
     ...(input.workspace?.extraRoots ?? []),
-    ...(input.bot === undefined ? [] : [input.bot.memoryDir]),
     ...(input.attachmentsDir === undefined ? [] : [input.attachmentsDir]),
     ...claudeLaunchArgDirectories(input.settings?.launchArgs),
   ];
@@ -2946,9 +2945,9 @@ export function makeClaudeQueryOptions(input: {
 }
 
 /**
- * A bot reads its own folder and writes its notes through the `remember` tool. `--add-dir` takes
- * only directories, so `memory/` is added and the files and skills get read rules; the rest of
- * the folder, such as `bot.json`, stays out of reach.
+ * A bot reads its own soul, memory and skills and writes its notes only through the `remember`
+ * tool, so none of them is an added directory (those are writable); the rest of the folder, such
+ * as `bot.json`, stays out of reach.
  */
 function claudeBotAllowedTools(
   bot: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"],
@@ -2957,6 +2956,7 @@ function claudeBotAllowedTools(
   return [
     `Read(${claudeAbsolutePathRule(bot.soulPath)})`,
     `Read(${claudeAbsolutePathRule(bot.memoryIndexPath)})`,
+    `Read(${claudeAbsolutePathRule(`${bot.memoryDir}/**`)})`,
     `Read(${claudeAbsolutePathRule(`${bot.skillsDir}/**`)})`,
   ];
 }

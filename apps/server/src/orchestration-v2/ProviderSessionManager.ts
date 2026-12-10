@@ -511,14 +511,32 @@ export const layerWithOptions = (
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const bots = yield* Effect.serviceOption(Bots.Bots);
       const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+      // ponytail: grows by one id per broken bot thread for the server's life.
+      const loggedBotSkillFailures = new Set<ThreadId>();
       /** A bot's thread sees only the bot's skills, so every other skill a provider found is off. */
       const withBotSkills = Effect.fn("ProviderSessionManagerV2.withBotSkills")(function* (
-        thread: { readonly botId?: BotId | undefined },
+        thread: { readonly id: ThreadId; readonly botId?: BotId | undefined },
         tools: McpProviderSessionTools,
       ) {
         if (thread.botId === undefined || Option.isNone(bots)) return tools;
-        const task = yield* bots.value.task(thread.botId).pipe(Effect.option);
-        if (Option.isNone(task)) return tools;
+        const botId = thread.botId;
+        const task = yield* bots.value.task(botId).pipe(
+          Effect.catch((cause) =>
+            Effect.gen(function* () {
+              if (!loggedBotSkillFailures.has(thread.id)) {
+                loggedBotSkillFailures.add(thread.id);
+                const log = cause._tag === "BotNotFoundError" ? Effect.logWarning : Effect.logError;
+                yield* log("A bot thread keeps every skill: its bot can't be read.", {
+                  threadId: thread.id,
+                  botId,
+                  cause,
+                });
+              }
+              return undefined;
+            }),
+          ),
+        );
+        if (task === undefined) return tools;
         const providers = Option.isNone(providerRegistry)
           ? []
           : yield* providerRegistry.value.getProviders;
@@ -529,7 +547,7 @@ export const layerWithOptions = (
         return agentTools(tools.servers, [
           ...tools.disabledSkills,
           ...botDisabledSkills(
-            task.value,
+            task,
             known.map((skill) => skill.name),
           ),
         ]);

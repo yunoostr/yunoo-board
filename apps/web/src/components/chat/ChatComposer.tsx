@@ -1345,6 +1345,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     draftId,
   });
   const composerBotSkills = useComposerBotSkills(composerBot);
+  const composerInlineSkills = composerBotSkills.skills ?? selectedProviderSkills;
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
     prompt.slice(0, composerTrigger.rangeStart).trim() === "" &&
@@ -4362,7 +4363,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {prompt.trim() ? (
                     <CollapsedComposerPromptPreview
                       prompt={prompt}
-                      skills={selectedProviderSkills}
+                      skills={composerInlineSkills}
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
@@ -4549,7 +4550,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     contextRecords={composerContextRecords}
                     buildContextClipboardFragment={buildContextClipboardFragmentStable}
                     importContextFragment={importContextFragmentStable}
-                    skills={selectedProviderSkills}
+                    skills={composerInlineSkills}
                     className={cn(showMobilePendingAnswerActions && "max-sm:pb-12")}
                     onChange={onPromptChangeStable}
                     onCommandKeyDown={onComposerCommandKeyStable}
