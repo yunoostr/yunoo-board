@@ -1,4 +1,4 @@
-import type { Bot, ProjectId } from "@yunoo/contracts";
+import type { Bot, BotSkill, ProjectId, ServerProviderSkill } from "@yunoo/contracts";
 import { foldSearchQuery } from "@yunoo/shared/paletteSearch";
 
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
@@ -45,4 +45,27 @@ export function matchComposerBotItems(input: {
       },
     ),
   ];
+}
+
+/** The skills a bot's thread offers: those of its own folder and the ones its `bot.json` enables. */
+export function botComposerSkills(
+  skills: ReadonlyArray<BotSkill>,
+  bot: Pick<Bot, "skills">,
+): ServerProviderSkill[] {
+  return skills
+    .filter((skill) => skill.source === "bot" || bot.skills.includes(skill.name))
+    .map((skill) => ({
+      name: skill.name,
+      description: skill.description === "" ? undefined : skill.description,
+      path: skill.path,
+      enabled: true,
+    }));
+}
+
+/** A bot's `/` menu lists its skills first, then the commands. */
+export function splitBotSlashItems<T extends { readonly type: string }>(items: ReadonlyArray<T>) {
+  return {
+    skills: items.filter((item) => item.type === "skill"),
+    commands: items.filter((item) => item.type !== "skill"),
+  };
 }

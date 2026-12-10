@@ -580,6 +580,27 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.provide(layerBots())),
   );
 
+  it.effect("refuses a new note past the cap but still updates an existing one", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const kept = yield* bots.remember(id, { topic: "Kept", content: "first" });
+      for (let index = 1; index < Bots.BOT_MEMORY_MAX_NOTES; index += 1) {
+        yield* fs.writeFileString(path.join(dir, "memory", `old-${index}.md`), "x");
+      }
+      const refused = yield* bots
+        .remember(id, { topic: "One more", content: "x" })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "BotMemoryRefusedError");
+      assert.include(refused.message, "Update an existing note");
+      yield* bots.remember(id, { topic: "Kept", content: "second" });
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, kept.file)), "second");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
   it.effect("refuses to write through a symlink that leaves memory/", () =>
     Effect.gen(function* () {
       const bots = yield* Bots.Bots;

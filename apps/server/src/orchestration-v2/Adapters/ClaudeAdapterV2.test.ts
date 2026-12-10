@@ -337,10 +337,11 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       cwd: "/workspace",
       bot,
     });
-    assert.deepEqual(options.additionalDirectories, ["/workspace", "/bots/arthur/memory"]);
+    assert.deepEqual(options.additionalDirectories, ["/workspace"]);
     assert.deepEqual(options.allowedTools, [
       "Read(//bots/arthur/SOUL.md)",
       "Read(//bots/arthur/MEMORY.md)",
+      "Read(//bots/arthur/memory/**)",
       "Read(//bots/arthur/skills/**)",
     ]);
     assert.include(

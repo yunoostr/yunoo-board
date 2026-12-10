@@ -120,6 +120,7 @@ export interface BotMemoryNote {
 
 const TOPIC_SLUG_MAX = 48;
 const SUMMARY_MAX = 160;
+export const BOT_MEMORY_MAX_NOTES = 500;
 const TRUNCATED_MARK = "\n[truncated]";
 
 const topicSlug = (topic: string) =>
@@ -393,6 +394,12 @@ const make = Effect.gen(function* () {
         yield* assertPlain(memoryDir, "memory");
         yield* assertPlain(path.join(memoryDir, name), path.join("memory", name));
         yield* assertPlain(path.join(dir, MEMORY_FILE), MEMORY_FILE);
+        const notes = yield* fs.readDirectory(memoryDir);
+        if (notes.length >= BOT_MEMORY_MAX_NOTES && !notes.includes(name)) {
+          return yield* new BotMemoryRefusedError({
+            message: `The memory already holds ${BOT_MEMORY_MAX_NOTES} notes. Update an existing note instead of adding a new one.`,
+          });
+        }
         const title = oneLine(note.topic).replace(/[[\]]/g, "");
         const summary = oneLine(note.summary ?? note.content).slice(0, SUMMARY_MAX);
         const line = `- ${date} [${title}](memory/${name}) : ${summary}`;

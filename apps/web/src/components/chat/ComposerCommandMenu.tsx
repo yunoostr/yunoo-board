@@ -40,6 +40,7 @@ import { usePrimaryBots } from "~/state/bots";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
+import { splitBotSlashItems } from "./composerBotItems";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
@@ -219,19 +220,20 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   }, [props.listId]);
 
   const botSlash = props.bot && props.triggerKind === "slash-command" ? props.bot : null;
+  const botSplit = splitBotSlashItems(props.items);
   const botGroups = botSlash
     ? [
         {
           key: "skills",
           label: gt`${{ name: botSlash.name }}'s skills`,
           empty: props.botSkillCount === 0,
-          items: props.items.filter((item) => item.type === "skill"),
+          items: botSplit.skills,
         },
         {
           key: "commands",
           label: gt`Commands`,
           empty: false,
-          items: props.items.filter((item) => item.type !== "skill"),
+          items: botSplit.commands,
         },
       ].filter((group) => group.empty || group.items.length > 0)
     : [{ key: "all", label: null, empty: false, items: props.items }];
