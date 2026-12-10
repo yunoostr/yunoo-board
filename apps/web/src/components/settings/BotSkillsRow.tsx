@@ -12,6 +12,8 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react";
 import { FolderInputIcon, PlusIcon, XIcon } from "lucide-react";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { useState } from "react";
 
 import { isElectron } from "~/env";
@@ -35,6 +37,8 @@ import {
 import { Input } from "../ui/input";
 import { BotFieldError, type BotSave } from "./BotFieldError";
 import { SettingsRow } from "./settingsLayout";
+
+const decodeSkillName = Schema.decodeOption(BotSkillName);
 
 const skillKey = (skill: BotSkill) => `${skill.source}:${skill.name}`;
 
@@ -73,11 +77,7 @@ function AddSkillDialog(props: {
 
   const toggle = async (skill: BotSkill, enabled: boolean) => {
     setError(
-      await props.save({
-        skills: enabled
-          ? [...bot.skills, skill.name]
-          : bot.skills.filter((candidate) => candidate !== skill.name),
-      }),
+      await props.save(enabled ? { addSkills: [skill.name] } : { removeSkills: [skill.name] }),
     );
   };
 
@@ -87,6 +87,7 @@ function AddSkillDialog(props: {
   };
 
   const submit = async () => {
+    if (pane === "new" && Option.isNone(parsedName)) return;
     setPending(true);
     setError(null);
     const result =
@@ -95,7 +96,7 @@ function AddSkillDialog(props: {
             environmentId: props.environmentId,
             input: {
               id: bot.id,
-              name: BotSkillName.make(name.trim()),
+              name: Option.getOrThrow(parsedName),
               description: description.trim(),
             },
           })
@@ -125,7 +126,8 @@ function AddSkillDialog(props: {
     }
   };
 
-  const nameValid = pane !== "new" || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name.trim());
+  const parsedName = decodeSkillName(name.trim());
+  const nameValid = pane !== "new" || Option.isSome(parsedName);
 
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
@@ -329,13 +331,7 @@ export function BotSkillsRow(props: { environmentId: EnvironmentId; bot: Bot; sa
                 type="button"
                 aria-label={gt`Remove ${{ name: skill }}`}
                 className="rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                onClick={async () =>
-                  setError(
-                    await props.save({
-                      skills: props.bot.skills.filter((other) => other !== skill),
-                    }),
-                  )
-                }
+                onClick={async () => setError(await props.save({ removeSkills: [skill] }))}
               >
                 <XIcon className="size-3" />
               </button>

@@ -7,6 +7,7 @@ import {
   ProviderInstanceId,
 } from "@yunoo/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -433,6 +434,104 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           .map(({ name, description }) => ({ name, description })),
         [{ name: "lint", description: "Run the linter" }],
       );
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps every change when skills and projects are toggled at once", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const bot = yield* bots.create({ name: "Arthur" });
+      yield* Effect.all(
+        [
+          bots.update({ id: bot.id, addSkills: ["a"] }),
+          bots.update({ id: bot.id, addSkills: ["b"] }),
+          bots.update({ id: bot.id, addProjects: [ProjectId.make("p1")] }),
+          bots.update({ id: bot.id, addProjects: [ProjectId.make("p2")] }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const both = yield* bots.get(bot.id);
+      assert.sameMembers([...both.skills], ["a", "b"]);
+      assert.sameMembers([...both.projects], ["p1", "p2"]);
+
+      yield* bots.update({
+        id: bot.id,
+        removeSkills: ["a"],
+        removeProjects: [ProjectId.make("p1")],
+        addSkills: ["b"],
+      });
+      const left = yield* bots.get(bot.id);
+      assert.deepStrictEqual(left.skills, ["b"]);
+      assert.deepStrictEqual(left.projects, [ProjectId.make("p2")]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("takes a new skill's folder back out when bot.json cannot be written", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(bot.id);
+      yield* fs.chmod(dir, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(dir, 0o755).pipe(Effect.ignore));
+      const error = yield* bots
+        .createSkill({ id: bot.id, name: BotSkillName.make("review"), description: "" })
+        .pipe(Effect.flip);
+      assert.strictEqual(error._tag, "BotStorageError");
+      assert.isFalse(yield* fs.exists(path.join(dir, "skills", "review")));
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps the executable bit of an imported file", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const source = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-mode-" });
+      const skill = path.join(source, "build");
+      yield* fs.makeDirectory(skill);
+      yield* fs.writeFileString(path.join(skill, "SKILL.md"), "x");
+      yield* fs.writeFileString(path.join(skill, "run.sh"), "echo hi\n");
+      yield* fs.chmod(path.join(skill, "run.sh"), 0o755);
+      yield* fs.chmod(path.join(skill, "SKILL.md"), 0o644);
+      const imported = yield* bots.importSkill({ id: bot.id, folder: skill });
+      const copied = path.dirname(imported.path);
+      assert.strictEqual((yield* fs.stat(path.join(copied, "run.sh"))).mode & 0o777, 0o755);
+      assert.strictEqual((yield* fs.stat(path.join(copied, "SKILL.md"))).mode & 0o777, 0o644);
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("refuses an imported folder with too many folders or too deep", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const source = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-shape-" });
+      const reason = (folder: string) =>
+        bots.importSkill({ id: bot.id, folder }).pipe(
+          Effect.flip,
+          Effect.map((error) =>
+            error._tag === "BotSkillRejectedError" ? error.reason : error._tag,
+          ),
+        );
+
+      const wide = path.join(source, "wide");
+      yield* fs.makeDirectory(wide);
+      yield* fs.writeFileString(path.join(wide, "SKILL.md"), "x");
+      for (let n = 0; n < 101; n += 1) yield* fs.makeDirectory(path.join(wide, `d${n}`));
+      assert.strictEqual(yield* reason(wide), "too-large");
+
+      const deep = path.join(source, "deep");
+      yield* fs.makeDirectory(path.join(deep, ...Array.from({ length: 9 }, () => "d")), {
+        recursive: true,
+      });
+      yield* fs.writeFileString(path.join(deep, "SKILL.md"), "x");
+      assert.strictEqual(yield* reason(deep), "too-large");
     }).pipe(Effect.scoped, Effect.provide(layerBots())),
   );
 });
