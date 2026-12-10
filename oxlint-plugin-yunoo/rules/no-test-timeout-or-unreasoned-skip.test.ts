@@ -33,7 +33,7 @@ describe(RULE, () => {
       // quarantine: #1234 flakes on Windows until the pty fix lands
       it.skip("pending", () => {});
 
-      // upstream issue 42
+      // https://github.com/yunoostr/yunoo-board/issues/42
       describe.only("focused", () => {});
     `,
   );
