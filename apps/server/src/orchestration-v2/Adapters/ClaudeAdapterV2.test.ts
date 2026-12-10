@@ -11,6 +11,7 @@ import { beforeEach, vi } from "vite-plus/test";
 import type {
   ElicitationRequest,
   ElicitationResult,
+  PermissionUpdate,
   Query as ClaudeQuery,
   SDKMessage,
   SDKResultMessage,
@@ -1002,6 +1003,56 @@ describe("ClaudeAdapterV2 session permissions", () => {
         destination: "session",
       },
     ]);
+  });
+
+  it("saves to the project exactly the allow rules it shows", () => {
+    const suggestions = [
+      { type: "setMode", mode: "acceptEdits", destination: "session" },
+      {
+        type: "addRules",
+        rules: [{ toolName: "Bash", ruleContent: "npm test:*" }, { toolName: "WebSearch" }],
+        behavior: "allow",
+        destination: "session",
+      },
+      { type: "addDirectories", directories: ["/tmp"], destination: "session" },
+    ] satisfies ReadonlyArray<PermissionUpdate>;
+    const shown = ClaudeAdapterV2.claudeApprovalPresentation({
+      permissionMode: "default",
+      prompt: "npm test",
+      callbackOptions: { suggestions },
+    }).projectRules;
+    assert.deepEqual(shown, ["Bash(npm test:*)", "WebSearch"]);
+
+    const result = ClaudeAdapterV2.permissionResultFromDecision({
+      toolName: "Bash",
+      decision: "acceptAlways",
+      toolInput: { command: "npm test" },
+      toolUseID: "tool-3",
+      suggestions,
+    });
+    assert.deepEqual(result.behavior === "allow" ? result.updatedPermissions : undefined, [
+      {
+        type: "addRules",
+        rules: [{ toolName: "Bash", ruleContent: "npm test:*" }, { toolName: "WebSearch" }],
+        behavior: "allow",
+        destination: "localSettings",
+      },
+    ]);
+
+    // An administrator's ceiling and Claude's own refusal both leave nothing to save.
+    for (const input of [
+      { managedCeiling: true, callbackOptions: { suggestions } },
+      { callbackOptions: { suggestions, suppressAlwaysAllowRule: true } },
+    ]) {
+      assert.equal(
+        ClaudeAdapterV2.claudeApprovalPresentation({
+          permissionMode: "default",
+          prompt: "npm test",
+          ...input,
+        }).projectRules,
+        undefined,
+      );
+    }
   });
 
   it("adds a whole-tool session rule when Claude offers no suggestion", () => {

@@ -1,0 +1,158 @@
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type InboxApprovalItem,
+  type ProviderApprovalDecision,
+} from "@yunoo/contracts";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import { T, useGT, useMessages } from "gt-react";
+import { useState } from "react";
+
+import { useEnvironmentScope } from "~/state/session";
+import { threadEnvironment } from "~/state/threads";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { ApprovalText } from "../chat/ApprovalText";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
+import { Button } from "../ui/button";
+
+function Field(props: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-xs font-medium text-muted-foreground">{props.label}</dt>
+      <dd className="min-w-0 text-sm">{props.children}</dd>
+    </div>
+  );
+}
+
+export function InboxApprovalDetail(props: {
+  item: InboxApprovalItem;
+  environmentId: EnvironmentId | null;
+  answered: boolean;
+  onSent: () => void;
+}) {
+  const { item, environmentId } = props;
+  const gt = useGT();
+  const m = useMessages();
+  const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const [responding, setResponding] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const answer = async (decision: ProviderApprovalDecision) => {
+    if (environmentId === null || !canRespond || responding || props.answered) return;
+    setConfirming(false);
+    setResponding(true);
+    setError(null);
+    props.onSent();
+    const result = await respond({
+      environmentId,
+      input: { threadId: item.threadId, requestId: item.requestId, decision },
+    });
+    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    setResponding(false);
+    const failure = squashAtomCommandFailure(result);
+    setError(failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`);
+  };
+
+  const disabled = environmentId === null || !canRespond || responding || props.answered;
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col gap-2">
+        <h3 className="text-sm font-medium">
+          <T>Command</T>
+        </h3>
+        <ApprovalText
+          text={item.command ?? item.requestKind}
+          className="rounded-lg border bg-muted/40 px-3 py-2"
+        />
+      </section>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <Field label={gt`Why`}>
+          {item.reason ?? (
+            <span className="text-muted-foreground">
+              <T>The agent gave no reason.</T>
+            </span>
+          )}
+        </Field>
+        <Field label={gt`Permission mode`}>{m(runtimeModeConfig[item.runtimeMode].label)}</Field>
+        <Field label={gt`Worktree`}>
+          {item.worktreePath === null ? (
+            <T>Project folder</T>
+          ) : (
+            <code className="break-all font-mono text-xs">{item.worktreePath}</code>
+          )}
+        </Field>
+      </dl>
+      {props.answered ? (
+        <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+          <T>Already handled</T>
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={disabled} onClick={() => void answer("accept")}>
+            <T>Approve</T>
+          </Button>
+          <Button variant="outline" disabled={disabled} onClick={() => void answer("decline")}>
+            <T>Deny</T>
+          </Button>
+          {item.projectRules === null ? null : (
+            <Button variant="outline" disabled={disabled} onClick={() => setConfirming(true)}>
+              <T>Always allow in this project</T>
+            </Button>
+          )}
+        </div>
+      )}
+      {error === null ? null : (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {item.projectRules === null ? null : (
+        <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
+          <AlertDialogPopup>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                <T>Always allow in this project?</T>
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                <T>
+                  This approves the request and saves the rules below to Claude Code's local
+                  settings for this project. What they match will no longer ask in any thread of
+                  this project.
+                </T>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <ul className="mx-6 mb-6 flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
+              {item.projectRules.map((rule) => (
+                <li key={rule}>
+                  <code className="break-all font-mono text-sm">{rule}</code>
+                </li>
+              ))}
+            </ul>
+            <AlertDialogFooter>
+              <AlertDialogClose render={<Button variant="outline" />}>
+                <T>Cancel</T>
+              </AlertDialogClose>
+              <Button onClick={() => void answer("acceptAlways")}>
+                <T>Save and approve</T>
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogPopup>
+        </AlertDialog>
+      )}
+    </div>
+  );
+}

@@ -89,6 +89,15 @@ export const ProviderApprovalPushHooks = Schema.Struct({
 });
 export type ProviderApprovalPushHooks = typeof ProviderApprovalPushHooks.Type;
 
+/**
+ * The permission rules `acceptAlways` saves to the project, in the provider's own syntax, e.g.
+ * `Bash(npm test:*)`. Only offered when the provider can keep them for the project.
+ */
+export const ProviderApprovalProjectRules = Schema.Array(TrimmedNonEmptyString).check(
+  Schema.isMinLength(1),
+);
+export type ProviderApprovalProjectRules = typeof ProviderApprovalProjectRules.Type;
+
 export const ProviderUserInputAnswers = Schema.Record(Schema.String, Schema.Unknown);
 export type ProviderUserInputAnswers = typeof ProviderUserInputAnswers.Type;
 

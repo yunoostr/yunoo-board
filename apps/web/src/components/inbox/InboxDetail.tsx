@@ -2,6 +2,7 @@ import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { T } from "gt-react";
 
 import { Button } from "../ui/button";
+import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
@@ -42,8 +43,16 @@ function InboxDetailBody(props: {
       return props.environmentId === null ? null : (
         <InboxPullRequestDetail item={item} environmentId={props.environmentId} bot={props.bot} />
       );
-    case "between-bots":
     case "approval":
+      return (
+        <InboxApprovalDetail
+          item={item}
+          environmentId={props.environmentId}
+          answered={props.answered}
+          onSent={props.onSent}
+        />
+      );
+    case "between-bots":
       return <InboxDetailPlaceholder item={item} />;
   }
 }

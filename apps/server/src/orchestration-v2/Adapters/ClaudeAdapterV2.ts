@@ -138,6 +138,7 @@ import {
   type ProviderApprovalFullAccessOverride,
   ProviderMcpSignInError,
   type ProviderApprovalOption,
+  type ProviderApprovalProjectRules,
   type ProviderApprovalPushHooks,
   ProviderDriverKind,
   type ProviderInstanceId,
@@ -5221,17 +5222,32 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
   { decision: "accept", label: "Approve" },
 ] satisfies ReadonlyArray<ProviderApprovalOption>;
 
+// Claude Code's own "don't ask again in this project": its suggested allow rules, kept in the
+// local settings it reads at the repository root, so every worktree of the project shares them.
+function projectPermissionUpdates(
+  suggestions: ReadonlyArray<PermissionUpdate> | undefined,
+): Array<PermissionUpdate> {
+  return (suggestions ?? []).flatMap((suggestion): Array<PermissionUpdate> =>
+    suggestion.type === "addRules" && suggestion.behavior === "allow"
+      ? [{ ...suggestion, destination: "localSettings" }]
+      : [],
+  );
+}
+
 export function claudeApprovalPresentation(input: {
   readonly permissionMode: PermissionMode;
   readonly prompt: string;
   readonly callbackOptions: Pick<
     Parameters<CanUseTool>[2],
-    "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
+    "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule" | "suggestions"
   >;
+  /** Under an administrator's ceiling no standing grant outlives the session. */
+  readonly managedCeiling?: boolean;
 }): {
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
+  readonly projectRules?: ProviderApprovalProjectRules;
 } {
   // The reason can carry terminal escapes from the CLI's own prompt renderer.
   const reason = NodeUtil.stripVTControlCharacters(
@@ -5246,12 +5262,25 @@ export function claudeApprovalPresentation(input: {
       : input.callbackOptions.matchedAskRule === undefined
         ? "provider_check"
         : "ask_rule";
+  const projectRules =
+    input.callbackOptions.suppressAlwaysAllowRule === true || input.managedCeiling === true
+      ? []
+      : projectPermissionUpdates(input.callbackOptions.suggestions).flatMap((update) =>
+          update.type === "addRules"
+            ? update.rules.map((rule) =>
+                rule.ruleContent === undefined
+                  ? rule.toolName
+                  : `${rule.toolName}(${rule.ruleContent})`,
+              )
+            : [],
+        );
   return {
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
     ...(input.callbackOptions.suppressAlwaysAllowRule === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
+    ...(projectRules.length === 0 ? {} : { projectRules }),
   };
 }
 
@@ -5282,6 +5311,16 @@ export function permissionResultFromDecision(input: {
             ),
           }
         : {}),
+    };
+  }
+  if (input.decision === "acceptAlways") {
+    return {
+      behavior: "allow",
+      updatedInput: input.toolInput,
+      toolUseID: input.toolUseID,
+      decisionClassification: "user_permanent",
+      updatedPermissions:
+        input.managedCeiling === true ? [] : projectPermissionUpdates(input.suggestions),
     };
   }
 
@@ -14387,6 +14426,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
               callbackOptions,
+              managedCeiling: context.input.runtimePolicy.maxRuntimeMode !== undefined,
             }),
           });
           const decision = yield* Deferred.make<ClaudeApprovalResponse, never>();

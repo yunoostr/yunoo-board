@@ -73,6 +73,7 @@ import {
   ProviderApprovalDecision,
   ProviderApprovalFullAccessOverride,
   ProviderApprovalPushHooks,
+  ProviderApprovalProjectRules,
   ProviderApprovalOption,
   ProviderInteractionMode,
   ProviderRequestKind,
@@ -2193,6 +2194,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
+    projectRules: Schema.optional(ProviderApprovalProjectRules),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3249,6 +3251,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     appName: Schema.optional(Schema.String),
     pushHooks: Schema.optional(ProviderApprovalPushHooks),
     options: Schema.optional(Schema.Array(ProviderApprovalOption)),
+    projectRules: Schema.optional(ProviderApprovalProjectRules),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

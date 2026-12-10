@@ -36,7 +36,7 @@ export function InboxPage() {
   const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxItem | null>(null);
   if (
     lastShown !== null &&
-    lastShown.kind === "question" &&
+    (lastShown.kind === "question" || lastShown.kind === "approval") &&
     lastShown.id !== selected?.id &&
     lastShown.id !== sentId &&
     answeredElsewhere === null &&
