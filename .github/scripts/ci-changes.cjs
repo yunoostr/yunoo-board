@@ -21,7 +21,7 @@ const RUNS_EVERYTHING = [
 // Includes cross-package reads absent from package.json dependencies.
 const EXTRA_OWNERS = [
   // Vite configs and tsconfigs of these apps import scripts/lib directly.
-  [/^scripts\/lib\//, ["@yunoo/desktop", "@yunoo/mobile", "@yunoo/web", "t3"]],
+  [/^scripts\/lib\//, ["@yunoo/desktop", "@yunoo/mobile", "@yunoo/web", "yunoo"]],
   // scripts/build-desktop-artifact.ts reads the GNOME extension manifest.
   [/^apps\/desktop\/gnome-extension\//, ["@yunoo/scripts"]],
   [/^native\/browser-secret\//, ["@yunoo/desktop"]],
@@ -46,18 +46,18 @@ const RUST = /^native\/(resource-monitor|kde-snap-shot|hyprland-snap-shot)\//;
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
   // Evals import the server's source to test its real model-facing text.
-  "@yunoo/evals": ["t3"],
+  "@yunoo/evals": ["yunoo"],
   "@yunoo/provider-pi": ["@yunoo/client-runtime"],
   "@yunoo/scripts": [
     "@yunoo/desktop",
     "@yunoo/mobile",
     "@yunoo/web",
-    "t3",
+    "yunoo",
     "@yunoo/provider-cursor",
   ],
 };
 // The server bundles the web build without importing it.
-const BUILD_ONLY_DEPS = { t3: ["@yunoo/web"] };
+const BUILD_ONLY_DEPS = { yunoo: ["@yunoo/web"] };
 
 // Startup, migration, settlement, and sidebar paths that decide whether an upgraded user's
 // threads show after launch. Build runs scripts/smoke-desktop-app.ts for them, so they do not
@@ -74,7 +74,7 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
-const OWN_TEST_JOB = new Set(["t3", "@yunoo/web", "@yunoo/monorepo"]);
+const OWN_TEST_JOB = new Set(["yunoo", "@yunoo/web", "@yunoo/monorepo"]);
 
 function readWorkspace() {
   const patterns = [];
@@ -179,13 +179,13 @@ function decide(files, packages, full) {
     affected: [...affected].sort(),
     outputs: {
       typecheck: affected.size > 0,
-      build: has("@yunoo/desktop") || has("t3") || has("@yunoo/web") || desktopLaunch,
+      build: has("@yunoo/desktop") || has("yunoo") || has("@yunoo/web") || desktopLaunch,
       desktop_launch: desktopLaunch,
       test: tested.length > 0,
       // Empty means every package the Test job covers.
       test_packages: everything ? "" : tested.map((pkg) => pkg.name).join(" "),
       test_web: has("@yunoo/web"),
-      test_server: has("t3"),
+      test_server: has("yunoo"),
     },
   };
 }

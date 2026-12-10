@@ -265,6 +265,30 @@ it.layer(NodeServices.layer)("yunoo uninstall launcher", (it) => {
   );
 });
 
+it.effect("uninstall also finds a launcher installed before the rename, named t3", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs
+      .makeTempDirectoryScoped({ prefix: "t3-uninstall-legacy-" })
+      .pipe(Effect.flatMap(fs.realPath));
+    const versionsDir = path.join(root, "runtime/versions");
+    const exe = path.join(versionsDir, "1.0.0/t3");
+    yield* fs.makeDirectory(path.dirname(exe), { recursive: true });
+    yield* fs.writeFileString(exe, "");
+    const launcher = path.join(root, "bin/t3");
+    yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
+    yield* fs.writeFileString(launcher, posixLauncherScript(exe), { mode: 0o755 });
+    yield* fs.writeFileString(path.join(root, "runtime/launchers"), `${launcher}\n`);
+
+    assert.deepStrictEqual(yield* findRecordedLaunchers(versionsDir), [launcher]);
+  }).pipe(
+    Effect.provideService(HostProcess.Platform, "linux"),
+    Effect.scoped,
+    Effect.provide(NodeServices.layer),
+  ),
+);
+
 it.live.runIf(HostProcess.Platform.defaultValue() === "win32")(
   "yunoo uninstall has cmd.exe remove the runtime directory with System32 tools, preserving spaces and literal environment-variable syntax",
   () =>

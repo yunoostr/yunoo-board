@@ -752,7 +752,11 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
   },
 );
 
-/** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/yunoo[.exe]`. */
+/** Launcher names an install can hold: `yunoo`, and `t3` from before the rename. */
+export const launcherCommandNames = (platform: NodeJS.Platform) =>
+  (["yunoo", "t3"] as const).map((name) => (platform === "win32" ? `${name}.cmd` : name));
+
+/** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/(yunoo|t3)[.exe]`. */
 export function isVersionExecutable(
   path: Path.Path,
   versionsDir: string,
@@ -760,7 +764,9 @@ export function isVersionExecutable(
 ): boolean {
   const relative = path.relative(versionsDir, path.resolve(candidate));
   // On another Windows drive, relative() returns the absolute path, like `D:\yunoo.exe`.
-  return !path.isAbsolute(relative) && /^(?!\.\.)[^\\/]+[\\/]yunoo(?:\.exe)?$/i.test(relative);
+  return (
+    !path.isAbsolute(relative) && /^(?!\.\.)[^\\/]+[\\/](?:yunoo|t3)(?:\.exe)?$/i.test(relative)
+  );
 }
 
 /** The executable a `yunoo.cmd` shim written by the install script or `yunoo update` runs. */
@@ -826,17 +832,16 @@ const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers"
       .pipe(Effect.orElseSucceed(() => ""));
     const cwd = yield* HostProcess.WorkingDirectory;
     const searchPath = environment["PATH"] ?? "";
+    const installBinDir =
+      environment["YUNOO_INSTALL_BIN_DIR"] ||
+      path.join(yield* HostProcess.HomeDirectory, ".local", "bin");
     const candidates = [
       // PATH first, resolved like the shell does: it decides which yunoo the user runs. An empty
       // entry of a nonempty PATH is the working directory; an empty PATH searches nothing.
-      ...(searchPath.length === 0 ? [] : searchPath.split(":")).map((directory) =>
-        path.resolve(cwd, directory || ".", "yunoo"),
+      ...(searchPath.length === 0 ? [] : searchPath.split(":")).flatMap((directory) =>
+        launcherCommandNames("linux").map((name) => path.resolve(cwd, directory || ".", name)),
       ),
-      path.join(
-        environment["YUNOO_INSTALL_BIN_DIR"] ||
-          path.join(yield* HostProcess.HomeDirectory, ".local", "bin"),
-        "yunoo",
-      ),
+      ...launcherCommandNames("linux").map((name) => path.join(installBinDir, name)),
       ...recorded.split(/\r?\n/),
     ].filter((candidate) => path.isAbsolute(candidate));
     for (const candidate of candidates) {
@@ -889,7 +894,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = yield* HostProcess.HomeDirectory;
-  const launcherName = platform === "win32" ? "yunoo.cmd" : "yunoo";
+  const launcherNames = launcherCommandNames(platform);
   const launchersFile = path.join(baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE);
   const recorded = (yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => "")))
     .split(/\r?\n/)
@@ -899,7 +904,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
     ...(environment["PATH"] ?? environment["Path"] ?? "").split(platform === "win32" ? ";" : ":"),
   ]
     .filter((directory) => path.isAbsolute(directory))
-    .map((directory) => path.join(directory, launcherName));
+    .flatMap((directory) => launcherNames.map((name) => path.join(directory, name)));
   const versionsDir = pinnedRuntimeVersionsDir(path, baseDir);
   const realVersionsDir = yield* fs
     .realPath(versionsDir)

@@ -12,7 +12,7 @@ vp i
 vp run build
 ```
 
-Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
+After updating from a release that installed the `t3` command, run `yunoo service install` once so the background service runs the `yunoo` executable. An old `t3` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
 
 Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, rebuild yunoo on the server's machine the same way.
 

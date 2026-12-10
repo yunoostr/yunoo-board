@@ -28,6 +28,7 @@ import {
   type BackupSpaceProbe,
   readServiceState,
   registerServiceTask,
+  repointServiceUnit,
   serviceLauncherIsRunning,
   serviceLauncherIsServing,
   serviceLauncherLockPath,
@@ -86,6 +87,28 @@ const writeSparseFile = (filePath: string, size: number) =>
     yield* fileSystem.writeFileString(filePath, "");
     yield* fileSystem.truncate(filePath, size);
   });
+
+it("repoints a unit that still runs t3 to yunoo, whatever its version", () => {
+  const systemd = "ExecStart=/home/me/.yunoo/runtime/versions/1.2.0/t3 __service-launcher\n";
+  assert.equal(
+    repointServiceUnit(systemd, "1.2.0"),
+    "ExecStart=/home/me/.yunoo/runtime/versions/1.2.0/yunoo __service-launcher\n",
+  );
+  const plist =
+    "<string>/Users/me/.yunoo/runtime/versions/1.0.0/t3</string>\n<string>__service-launcher</string>";
+  assert.equal(
+    repointServiceUnit(plist, "2.0.0"),
+    "<string>/Users/me/.yunoo/runtime/versions/2.0.0/yunoo</string>\n<string>__service-launcher</string>",
+  );
+  const task =
+    '<Arguments>--headless "C:\\h\\runtime\\versions\\1.0.0\\t3.exe" "__service-launcher"';
+  assert.equal(
+    repointServiceUnit(task, "2.0.0"),
+    '<Arguments>--headless "C:\\h\\runtime\\versions\\2.0.0\\yunoo.exe" "__service-launcher"',
+  );
+  const newer = "ExecStart=/h/runtime/versions/3.0.0/yunoo __service-launcher\n";
+  assert.equal(repointServiceUnit(newer, "2.0.0"), newer);
+});
 
 it("orders exact semantic versions without treating build metadata as precedence", () => {
   assert.equal(compareExactServiceVersions("1.2.3", "1.2.3"), 0);
