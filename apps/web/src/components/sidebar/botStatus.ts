@@ -1,15 +1,17 @@
 import type { BotId } from "@yunoo/contracts";
 
+import type { SidebarThreadSummary } from "../../types";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
 
-type BotThread = Parameters<typeof resolveThreadStatusPill>[0]["thread"];
+export type BotThread = SidebarThreadSummary;
+type BotThreadStatus = Parameters<typeof resolveThreadStatusPill>[0]["thread"];
 
 /** The threads a bot works on. Empty until threads carry the id of their bot. */
 export function botThreads(_botId: BotId): ReadonlyArray<BotThread> {
   return [];
 }
 
-export function summarizeBotThreads(threads: ReadonlyArray<BotThread>) {
+export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {
   let running = 0;
   let needsDecision = 0;
   for (const thread of threads) {
