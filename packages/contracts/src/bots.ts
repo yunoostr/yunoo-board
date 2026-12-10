@@ -69,10 +69,11 @@ export const Bot = Schema.Struct({
 });
 export type Bot = typeof Bot.Type;
 
-/** A bot with its instructions from `SOUL.md`. */
+/** A bot with its instructions from `SOUL.md` and the absolute path of its folder. */
 export const BotDetails = Schema.Struct({
   ...Bot.fields,
   instructions: Schema.String,
+  folder: Schema.String,
 });
 export type BotDetails = typeof BotDetails.Type;
 

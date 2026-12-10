@@ -45,14 +45,20 @@ const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
 const isBotId = Schema.is(BotId);
 
-const botIdFromName = (name: string) =>
-  name
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, 48)
-    .replace(/^-+|-+$/g, "") || "bot";
+// Windows cannot create a folder with one of these names, whatever the extension.
+const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+const botIdFromName = (name: string) => {
+  const slug =
+    name
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 48)
+      .replace(/^-+|-+$/g, "") || "bot";
+  return WINDOWS_RESERVED_NAME.test(slug) ? `${slug}-bot` : slug;
+};
 
 /** Reads the format from the bytes themselves; the data URL's declared type is the client's claim. */
 const pictureFile = (bytes: Uint8Array): (typeof BOT_AVATAR_FILES)[number] | undefined => {
@@ -203,7 +209,7 @@ const make = Effect.gen(function* () {
             : Effect.fail(storageError("read", id)(error)),
       }),
     );
-    return { ...bot, instructions };
+    return { ...bot, instructions, folder: botDir(id) };
   });
 
   const readMemory: Bots["Service"]["readMemory"] = Effect.fn("Bots.readMemory")(function* ({
@@ -287,8 +293,17 @@ const make = Effect.gen(function* () {
     return yield* locked(
       Effect.gen(function* () {
         const bot: Bot = { ...(yield* readBot(id)), ...fields, updatedAt: yield* nowIso };
-        if (instructions !== undefined) yield* writeAtomically(id, SOUL_FILE, instructions);
-        yield* writeAtomically(id, BOT_FILE, botJson(bot));
+        if (instructions === undefined) {
+          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+        } else {
+          const soulPath = path.join(botDir(id), SOUL_FILE);
+          const previous = yield* fs.readFileString(soulPath).pipe(Effect.orElseSucceed(() => ""));
+          yield* writeAtomically(id, SOUL_FILE, instructions);
+          // A failed call must leave the bot as it was, so SOUL.md goes back when bot.json fails.
+          yield* writeAtomically(id, BOT_FILE, botJson(bot)).pipe(
+            Effect.tapError(() => writeAtomically(id, SOUL_FILE, previous).pipe(Effect.ignore)),
+          );
+        }
         yield* publish({ type: "upserted", bot });
         return bot;
       }),

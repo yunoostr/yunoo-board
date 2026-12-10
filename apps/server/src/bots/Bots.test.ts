@@ -56,7 +56,11 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.strictEqual(created.id, "arthur");
 
       const read = yield* bots.get(created.id);
-      assert.deepStrictEqual(read, { ...created, instructions: "Ship small pull requests." });
+      assert.deepStrictEqual(read, {
+        ...created,
+        instructions: "Ship small pull requests.",
+        folder: yield* botFolder("arthur"),
+      });
 
       const dir = yield* botFolder("arthur");
       assert.deepStrictEqual((yield* fs.readDirectory(dir)).toSorted(), [
@@ -85,6 +89,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         role: "Code reviewer",
         updatedAt: updated.updatedAt,
         instructions: "Be kind.",
+        folder: yield* botFolder(created.id),
       });
     }).pipe(Effect.provide(layerBots())),
   );
@@ -100,6 +105,34 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         ["arthur", "arthur-2", "etienne-dupont"],
       );
     }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("suffixes ids that Windows reserves", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const ids = [];
+      for (const name of ["Con", "NUL", "com1", "Aux"]) ids.push((yield* bots.create({ name })).id);
+      assert.deepStrictEqual(ids, ["con-bot", "nul-bot", "com1-bot", "aux-bot"]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("leaves SOUL.md as it was when bot.json cannot be written", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur", instructions: "Before." });
+      const dir = yield* botFolder(id);
+      // bot.json read from a folder nobody can write to: its write fails, SOUL.md's does not.
+      const locked = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-locked-" });
+      yield* fs.rename(path.join(dir, "bot.json"), path.join(locked, "bot.json"));
+      yield* fs.symlink(path.join(locked, "bot.json"), path.join(dir, "bot.json"));
+      yield* fs.chmod(locked, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
+      const failed = yield* bots.update({ id, instructions: "After." }).pipe(Effect.flip);
+      assert.strictEqual(failed._tag, "BotStorageError");
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, "SOUL.md")), "Before.");
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
   );
 
   it.effect("accepts a small PNG and refuses large or other images", () =>

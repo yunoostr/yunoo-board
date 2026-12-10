@@ -1,0 +1,555 @@
+import { useAtomValue } from "@effect/atom-react";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import {
+  AuthOrchestrationOperateScope,
+  BOT_PICTURE_MAX_BYTES,
+  type Bot,
+  type BotId,
+  type BotSetPictureInput,
+  type BotUpdateInput,
+  type EnvironmentId,
+  ProviderDriverKind,
+  type RuntimeMode,
+  YUNOO_ACCESSORIES,
+  YUNOO_COLORS,
+} from "@yunoo/contracts";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages } from "gt-react";
+import { FolderOpenIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+
+import { isElectron } from "~/env";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
+import { getCustomModelOptionsByInstance } from "~/modelSelection";
+import {
+  getDefaultProviderInstanceModel,
+  providerInstanceEntriesFor,
+  resolveSelectableProviderInstanceEntry,
+} from "~/providerInstances";
+import { botEnvironment, usePrimaryBotDetails, usePrimaryBots } from "~/state/bots";
+import { useEnvironmentScope } from "~/state/session";
+import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
+import { shellEnvironment } from "~/state/shell";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { yunooCharacterUrl } from "~/assets/yunooCharacters";
+import { cn } from "~/lib/utils";
+import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
+import { TraitsPicker } from "../chat/TraitsPicker";
+import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
+import { BotAvatar } from "../bots/BotAvatar";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Textarea } from "../ui/textarea";
+import {
+  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
+import { useAutosave } from "./useAutosave";
+
+// Bots run on Claude or Codex for now.
+const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
+  ProviderDriverKind.make("claudeAgent"),
+  ProviderDriverKind.make("codex"),
+];
+
+const effortOptionId = (driverKind: ProviderDriverKind) =>
+  driverKind === "codex" ? "reasoningEffort" : "effort";
+
+function FieldError({ message }: { message: string | null }) {
+  return message === null ? null : (
+    <span role="alert" className="text-destructive">
+      {message}
+    </span>
+  );
+}
+
+function BotPictureControl(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  onChange: (picture: BotSetPictureInput["picture"]) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const input = useRef<HTMLInputElement>(null);
+  const [charactersOpen, setCharactersOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = props.bot.picture;
+
+  const choose = async (picture: BotSetPictureInput["picture"]) => {
+    setError(await props.onChange(picture));
+  };
+
+  const upload = (file: File | undefined) => {
+    if (file === undefined) return;
+    if (file.size > BOT_PICTURE_MAX_BYTES) {
+      setError(gt`The picture is larger than 2 MB.`);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") void choose({ kind: "image", dataUrl: reader.result });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <SettingsRow
+      title={gt`Picture`}
+      description={gt`A built-in character, or your own image.`}
+      status={<FieldError message={error} />}
+      control={
+        <>
+          <BotAvatar environmentId={props.environmentId} bot={props.bot} className="size-8" />
+          <Popover open={charactersOpen} onOpenChange={setCharactersOpen}>
+            <PopoverTrigger render={<Button size="sm" variant="outline" />}>
+              {gt`Characters`}
+            </PopoverTrigger>
+            <PopoverPopup align="end">
+              <div role="radiogroup" aria-label={gt`Characters`} className="grid grid-cols-8 gap-1">
+                {YUNOO_ACCESSORIES.flatMap((accessory) =>
+                  YUNOO_COLORS.map((color) => {
+                    const picture = { kind: "yunoo", accessory, color } as const;
+                    const selected =
+                      current.kind === "yunoo" &&
+                      current.accessory === accessory &&
+                      current.color === color;
+                    return (
+                      <button
+                        key={`${accessory}-${color}`}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={`${accessory} ${color}`}
+                        className={cn(
+                          "rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+                          selected && "bg-accent ring-2 ring-inset ring-ring/70",
+                        )}
+                        onClick={() => {
+                          setCharactersOpen(false);
+                          void choose(picture);
+                        }}
+                      >
+                        <img src={yunooCharacterUrl(picture)} alt="" className="size-8" />
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
+            </PopoverPopup>
+          </Popover>
+          <Button size="sm" variant="outline" onClick={() => input.current?.click()}>
+            <UploadIcon />
+            {gt`Upload image`}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={(event) => {
+              upload(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </>
+      }
+    />
+  );
+}
+
+function BotModelRow(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  save: (fields: Omit<BotUpdateInput, "id">) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const [error, setError] = useState<string | null>(null);
+  const settings = useEnvironmentSettings(props.environmentId);
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(props.environmentId)) ??
+    EMPTY_SERVER_PROVIDERS;
+  const entries = providerInstanceEntriesFor(providers, settings, null).filter((entry) =>
+    BOT_DRIVER_KINDS.includes(entry.driverKind),
+  );
+  const saved = props.bot.model;
+  const selectedEntry = entries.find((entry) => entry.instanceId === saved?.instanceId);
+  const entry = selectedEntry ?? resolveSelectableProviderInstanceEntry(entries, undefined);
+  const model =
+    selectedEntry === undefined
+      ? entry === undefined
+        ? ""
+        : (getDefaultProviderInstanceModel(providers, entry.instanceId) ?? "")
+      : saved!.model;
+  const effortId = entry === undefined ? "effort" : effortOptionId(entry.driverKind);
+  const modelOptions =
+    selectedEntry === undefined || props.bot.effort === null
+      ? []
+      : [{ id: effortId, value: props.bot.effort }];
+  const modelOptionsByInstance = getCustomModelOptionsByInstance(
+    settings,
+    providers,
+    entry?.instanceId,
+    model,
+  );
+  const save = async (fields: Omit<BotUpdateInput, "id">) => setError(await props.save(fields));
+
+  return (
+    <SettingsRow
+      title={gt`Model`}
+      description={gt`Model and effort for the bot's new tasks.`}
+      status={<FieldError message={error} />}
+      control={
+        entry === undefined ? (
+          <span className="text-xs text-muted-foreground">{gt`Claude and Codex are not set up.`}</span>
+        ) : (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <ProviderModelPicker
+              environmentId={props.environmentId}
+              activeInstanceId={entry.instanceId}
+              model={model}
+              lockedProvider={null}
+              instanceEntries={entries}
+              modelOptionsByInstance={modelOptionsByInstance}
+              isComposerOwned={false}
+              popupAlign="end"
+              triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+              onInstanceModelChange={(instanceId, nextModel) => {
+                if (instanceId === saved?.instanceId && nextModel === saved.model) return;
+                void save({ model: { instanceId, model: nextModel }, effort: null });
+              }}
+            />
+            {model === "" ? null : (
+              <TraitsPicker
+                provider={entry.driverKind}
+                instanceId={entry.instanceId}
+                models={entry.models}
+                model={model}
+                modelOptions={modelOptions}
+                allowPromptInjectedEffort={false}
+                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                onModelOptionsChange={(options) => {
+                  const effort = options?.find((option) => option.id === effortId)?.value;
+                  void save({
+                    model: { instanceId: entry.instanceId, model },
+                    effort: typeof effort === "string" ? effort : null,
+                  });
+                }}
+              />
+            )}
+          </div>
+        )
+      }
+    />
+  );
+}
+
+function BotPermissionsRow(props: {
+  bot: Bot;
+  save: (fields: Omit<BotUpdateInput, "id">) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [error, setError] = useState<string | null>(null);
+  const current = runtimeModeConfig[props.bot.permissions];
+  const CurrentIcon = current.icon;
+  return (
+    <SettingsRow
+      title={gt`Permissions`}
+      description={gt`How much the bot may do without asking.`}
+      status={<FieldError message={error} />}
+      control={
+        <Select
+          value={props.bot.permissions}
+          onValueChange={async (value: RuntimeMode | null) => {
+            if (value !== null) setError(await props.save({ permissions: value }));
+          }}
+        >
+          <SelectTrigger size="sm" aria-label={gt`Permissions`}>
+            <CurrentIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <SelectValue>{m(current.label)}</SelectValue>
+          </SelectTrigger>
+          <SelectPopup align="end" alignItemWithTrigger={false}>
+            {runtimeModeOptions.map((mode) => {
+              const option = runtimeModeConfig[mode];
+              const Icon = option.icon;
+              return (
+                <SelectItem key={mode} value={mode} className="min-w-64">
+                  <div className="grid gap-0.5">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                      {m(option.label)}
+                    </span>
+                    <span className="text-xs leading-4 text-muted-foreground">
+                      {m(option.description)}
+                    </span>
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectPopup>
+        </Select>
+      }
+    />
+  );
+}
+
+function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | null }) {
+  const gt = useGT();
+  const m = useMessages();
+  const openInEditor = useAtomCommand(shellEnvironment.openInEditor);
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const path = props.folder === null ? null : `${props.folder}/memory`;
+  const canReveal =
+    isElectron &&
+    canOperate &&
+    path !== null &&
+    serverConfig?.availableEditors.includes("file-manager") === true;
+  return (
+    <SettingsRow
+      title={gt`Memory folder`}
+      description={
+        path === null
+          ? gt`One file per topic and date, linked from MEMORY.md.`
+          : gt`${{ path }} holds one file per topic and date. MEMORY.md links each file.`
+      }
+      control={
+        canReveal && serverConfig && path !== null ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void openInEditor({
+                environmentId: props.environmentId,
+                input: { cwd: path, editor: "file-manager" },
+              })
+            }
+          >
+            <FolderOpenIcon />
+            {revealInFileExplorerLabelForOs(serverConfig.environment.platform.os, m)}
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot }) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const remove = useAtomCommand(botEnvironment.remove, { reportFailure: false });
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = props.bot.name;
+
+  const confirm = async () => {
+    setPending(true);
+    const result = await remove({
+      environmentId: props.environmentId,
+      input: { id: props.bot.id },
+    });
+    setPending(false);
+    if (result._tag === "Success") {
+      await navigate({ to: "/settings/bots" });
+      return;
+    }
+    setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not delete.`);
+  };
+
+  return (
+    <>
+      <SettingsRow
+        title={gt`Delete bot`}
+        description={gt`Moves the bot and its folder to the trash.`}
+        status={<FieldError message={error} />}
+        control={
+          <Button size="sm" variant="destructive-outline" onClick={() => setOpen(true)}>
+            <Trash2Icon />
+            {gt`Delete bot`}
+          </Button>
+        }
+      />
+      <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{gt`Delete ${{ name }}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {gt`Their folder moves to the trash in ~/.yunoo/bots/.trash.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button variant="destructive" disabled={pending} onClick={() => void confirm()}>
+              <T>Delete</T>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </>
+  );
+}
+
+function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
+  const gt = useGT();
+  const m = useMessages();
+  const { environmentId, bot } = props;
+  const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
+  const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
+  const details = usePrimaryBotDetails(bot.id);
+
+  const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
+    thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
+  const save = async (fields: Omit<BotUpdateInput, "id">) => {
+    const result = await update({ environmentId, input: { id: bot.id, ...fields } });
+    return result._tag === "Success" ? null : failure(result);
+  };
+
+  const name = useAutosave(bot.name, (value) =>
+    value.trim() === "" ? Promise.resolve(gt`Give the bot a name.`) : save({ name: value.trim() }),
+  );
+  const role = useAutosave(bot.role, (value) => save({ role: value.trim() }));
+
+  return (
+    <SettingsPageContainer className="gap-8">
+      <div className="flex items-center gap-4">
+        <BotAvatar environmentId={environmentId} bot={bot} className="size-12" />
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-semibold">{bot.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            {bot.role === "" ? "" : `${bot.role}. `}
+            {gt`Changes save as you type.`}
+          </p>
+        </div>
+      </div>
+      <SettingsSection id="bot-profile" title={gt`Profile`}>
+        <SettingsRow
+          title={gt`Name`}
+          description={gt`Their first name, shown in the sidebar and in threads.`}
+          status={<FieldError message={name.error} />}
+          control={
+            <Input
+              className="w-64 max-w-full"
+              aria-label={gt`Name`}
+              aria-invalid={name.error !== null}
+              value={name.value}
+              onChange={(event) => name.onChange(event.target.value)}
+              onBlur={name.onBlur}
+            />
+          }
+        />
+        <SettingsRow
+          title={gt`Role`}
+          description={gt`Their job on the team, shown under their name.`}
+          status={<FieldError message={role.error} />}
+          control={
+            <Input
+              className="w-64 max-w-full"
+              aria-label={gt`Role`}
+              aria-invalid={role.error !== null}
+              value={role.value}
+              onChange={(event) => role.onChange(event.target.value)}
+              onBlur={role.onBlur}
+            />
+          }
+        />
+        <BotPictureControl
+          environmentId={environmentId}
+          bot={bot}
+          onChange={async (picture) => {
+            const result = await setPicture({ environmentId, input: { id: bot.id, picture } });
+            return result._tag === "Success" ? null : failure(result);
+          }}
+        />
+        {details.data === null ? (
+          <SettingsRow title={gt`Instructions`} description={details.error ?? gt`Loading…`} />
+        ) : (
+          <BotInstructionsRow
+            initial={details.data.instructions}
+            name={bot.name}
+            save={(instructions) => save({ instructions })}
+          />
+        )}
+      </SettingsSection>
+      <SettingsSection id="bot-work" title={gt`Work`}>
+        <BotModelRow environmentId={environmentId} bot={bot} save={save} />
+        <BotPermissionsRow bot={bot} save={save} />
+      </SettingsSection>
+      <SettingsSection id="bot-memory" title={gt`Memory`}>
+        <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
+      </SettingsSection>
+      <SettingsSection id="bot-danger" title={gt`Danger`}>
+        <BotDeleteRow environmentId={environmentId} bot={bot} />
+      </SettingsSection>
+    </SettingsPageContainer>
+  );
+}
+
+function BotInstructionsRow(props: {
+  initial: string;
+  name: string;
+  save: (instructions: string) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const instructions = useAutosave(props.initial, props.save);
+  return (
+    <SettingsRow
+      title={gt`Instructions`}
+      description={gt`Who ${{ name: props.name }} is and how they work. Saved to SOUL.md and read at the start of every task.`}
+      status={<FieldError message={instructions.error} />}
+    >
+      <Textarea
+        className="my-2"
+        aria-label={gt`Instructions`}
+        rows={5}
+        value={instructions.value}
+        onChange={(event) => instructions.onChange(event.target.value)}
+        onBlur={instructions.onBlur}
+      />
+    </SettingsRow>
+  );
+}
+
+function Message({ children }: { children: ReactNode }) {
+  return (
+    <SettingsPageContainer>
+      <p className="text-sm text-muted-foreground">{children}</p>
+    </SettingsPageContainer>
+  );
+}
+
+export function BotSettingsPanel({ botId }: { botId: BotId }) {
+  const gt = useGT();
+  const { environmentId, bots, loaded } = usePrimaryBots();
+  const bot = bots.find((candidate) => candidate.id === botId);
+  if (environmentId === null || (!loaded && bot === undefined))
+    return <Message>{gt`Loading…`}</Message>;
+  if (bot === undefined) {
+    return (
+      <Message>
+        {gt`This bot does not exist.`}{" "}
+        <Link to="/settings/bots" className="underline">
+          {gt`Back to Bots`}
+        </Link>
+      </Message>
+    );
+  }
+  return <BotPanelBody key={bot.id} environmentId={environmentId} bot={bot} />;
+}

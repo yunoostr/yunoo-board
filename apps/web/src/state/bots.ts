@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigate } from "@tanstack/react-router";
+import { useGT } from "gt-react";
 import { createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { useEnvironmentQuery, useEnvironmentQueryData } from "./query";
+import { useAtomCommand } from "./use-atom-command";
 
-const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
+export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
 
 const NO_BOTS: ReadonlyArray<Bot> = [];
 
@@ -40,4 +43,19 @@ export function usePrimaryBotMemory(id: BotId, path: BotMemoryPath | null) {
       ? null
       : botEnvironment.memory({ environmentId, input: { id, path } }),
   );
+}
+
+/** Makes a bot with a placeholder name and opens its settings; null until the server is known. */
+export function useCreateBot(): (() => Promise<void>) | null {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const create = useAtomCommand(botEnvironment.create);
+  if (environmentId === null) return null;
+  return async () => {
+    const result = await create({ environmentId, input: { name: gt`New bot` } });
+    if (result._tag === "Success") {
+      await navigate({ to: "/settings/bots/$botId", params: { botId: result.value.id } });
+    }
+  };
 }

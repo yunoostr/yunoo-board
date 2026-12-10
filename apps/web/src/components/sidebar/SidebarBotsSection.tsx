@@ -3,7 +3,7 @@ import { PlusIcon } from "lucide-react";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
 import { cn } from "~/lib/utils";
-import { usePrimaryBots } from "~/state/bots";
+import { useCreateBot, usePrimaryBots } from "~/state/bots";
 import { BotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import { botThreads, summarizeBotThreads } from "./botStatus";
@@ -55,24 +55,23 @@ function BotRow(props: { environmentId: EnvironmentId | null; bot: Bot; onOpen: 
   );
 }
 
-export function SidebarBotsSection(props: {
-  onCreateBot: () => void;
-  onOpenBot: (bot: Bot) => void;
-}) {
+export function SidebarBotsSection(props: { onOpenBot: (bot: Bot) => void }) {
   const gt = useGT();
   const { environmentId, bots } = usePrimaryBots();
+  const createBot = useCreateBot();
+  const onCreateBot = () => void createBot?.();
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
         <h2>{gt`Bots`}</h2>
-        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={props.onCreateBot}>
+        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={onCreateBot}>
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
       {bots.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-2 py-1.5">
           <p className="text-sm text-sidebar-muted-foreground">{gt`No bots yet`}</p>
-          <Button size="xs" variant="outline" onClick={props.onCreateBot}>
+          <Button size="xs" variant="outline" onClick={onCreateBot}>
             {gt`Create a bot`}
           </Button>
         </div>

@@ -18,8 +18,8 @@ import {
   NativeAppIconReference,
   TurnItemId,
   EnvironmentThemeId,
-  BOT_AVATAR_FILES,
   BotId,
+  BotPicture,
 } from "@yunoo/contracts";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -132,6 +132,8 @@ const isPreviewDependencyPath = (filePath: string, path: Path.Path) =>
   !filePath.includes("\0") &&
   !filePath.split(/[\\/]/).some((segment) => segment.startsWith(".")) &&
   PREVIEW_ASSET_EXTENSIONS.has(path.extname(filePath).toLowerCase());
+
+const BotPictureFile = Schema.Struct({ picture: BotPicture });
 
 const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
@@ -1150,12 +1152,15 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       .realPath(path.join(config.botsDir, claims.botId))
       .pipe(Effect.orElseSucceed(() => null));
     if (botDir === null) return null;
-    for (const name of BOT_AVATAR_FILES) {
-      const avatarPath = path.join(botDir, name);
-      const file = yield* openMediaFile(avatarPath).pipe(Effect.orElseSucceed(() => null));
-      if (file) return { kind: "file", path: avatarPath, file } satisfies ResolvedAsset;
-    }
-    return null;
+    const picture = yield* fileSystem.readFileString(path.join(botDir, "bot.json")).pipe(
+      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(BotPictureFile))),
+      Effect.map((bot) => bot.picture),
+      Effect.orElseSucceed(() => null),
+    );
+    if (picture?.kind !== "image") return null;
+    const avatarPath = path.join(botDir, picture.file);
+    const file = yield* openMediaFile(avatarPath).pipe(Effect.orElseSucceed(() => null));
+    return file ? ({ kind: "file", path: avatarPath, file } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "environment-theme-background") {

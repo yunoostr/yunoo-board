@@ -239,6 +239,11 @@ describe("AssetAccess", () => {
       const { botsDir } = yield* ServerConfig.ServerConfig;
       yield* fs.makeDirectory(`${botsDir}/arthur`, { recursive: true });
       yield* fs.writeFileString(`${botsDir}/arthur/avatar.png`, "<script>alert(1)</script>");
+      yield* fs.writeFileString(`${botsDir}/arthur/avatar.jpg`, "not the one bot.json names");
+      yield* fs.writeFileString(
+        `${botsDir}/arthur/bot.json`,
+        JSON.stringify({ picture: { kind: "image", file: "avatar.png" } }),
+      );
       const resource = { _tag: "bot-avatar", botId: BotId.make("arthur") } as const;
       const result = yield* issueAssetUrl({ resource });
       const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);

@@ -4,6 +4,7 @@ import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
+  createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
@@ -40,7 +41,32 @@ export function createBotEnvironmentAtoms<R, E>(
         Stream.drop(1),
       ),
   });
+  // The server already writes one bot at a time; this keeps a field's saves in the order typed.
+  const concurrency = {
+    mode: "serial" as const,
+    key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
+  };
   return {
+    create: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:create",
+      tag: WS_METHODS.botsCreate,
+      concurrency,
+    }),
+    update: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:update",
+      tag: WS_METHODS.botsUpdate,
+      concurrency,
+    }),
+    setPicture: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:set-picture",
+      tag: WS_METHODS.botsSetPicture,
+      concurrency,
+    }),
+    remove: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:delete",
+      tag: WS_METHODS.botsDelete,
+      concurrency,
+    }),
     /** Every bot of the environment, kept current by `bots.subscribe`. */
     list,
     /** A bot with its instructions, read again whenever the list changes. */
