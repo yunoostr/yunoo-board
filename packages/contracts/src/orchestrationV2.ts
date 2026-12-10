@@ -2076,9 +2076,6 @@ const OrchestrationV2HandoffRequestFields = {
  */
 const OrchestrationV2LegacyFeedbackRequestFields = {
   type: Schema.Literal("feedback_request"),
-  preview: Schema.optionalKey(Schema.Unknown),
-  conversationTrace: Schema.optionalKey(Schema.Unknown),
-  feedbackStatus: Schema.optionalKey(Schema.Unknown),
 } as const;
 
 export const OrchestrationV2TurnItem = Schema.Union([
