@@ -35,6 +35,8 @@ import {
   MessageId,
   mcpClientScopes,
   ProjectId,
+  BotId,
+  type Bot,
   ThreadId,
   TurnItemId,
   ProviderDriverKind,
@@ -5365,11 +5367,93 @@ const haikuModels: ServerProvider["models"] = [
   },
 ];
 
-it.effect("launches a bot's task on the bot's model and permissions, in a new worktree", () =>
+const botLaunchProjectId = ProjectId.make("project:bot-launch");
+const botLaunchClaude = ProviderInstanceId.make("claude");
+const botLaunchProvider = {
+  instanceId: botLaunchClaude,
+  driver: ProviderDriverKind.make("claudeAgent"),
+  status: "ready",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-12-10T00:00:00.000Z",
+  version: "1.0.0",
+  slashCommands: [],
+  skills: [],
+  models: haikuModels,
+} as const satisfies ServerProvider;
+
+const botLaunchTime = DateTime.makeUnsafe("2026-12-10T00:00:00.000Z");
+
+const botLaunchProjection: OrchestrationV2ThreadProjection = {
+  thread: {
+    id: ThreadId.make("thread:bot-launch"),
+    projectId: botLaunchProjectId,
+    title: "Fix the signup form",
+    providerInstanceId: botLaunchClaude,
+    modelSelection: { instanceId: botLaunchClaude, model: "claude-haiku-5-5" },
+    runtimeMode: "auto-accept-edits",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    activeProviderThreadId: null,
+    lineage: {
+      parentThreadId: null,
+      relationshipToParent: null,
+      rootThreadId: ThreadId.make("thread:bot-launch"),
+    },
+    forkedFrom: null,
+    createdBy: "user",
+    creationSource: "web",
+    createdAt: botLaunchTime,
+    updatedAt: botLaunchTime,
+    archivedAt: null,
+    deletedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
+  },
+  runs: [],
+  attempts: [],
+  nodes: [],
+  messages: [],
+  turnItems: [],
+  visibleTurnItems: [],
+  checkpointScopes: [],
+  checkpoints: [],
+  plans: [],
+  subagents: [],
+  runtimeRequests: [],
+  contextHandoffs: [],
+  contextTransfers: [],
+  providerSessions: [],
+  providerThreads: [],
+  providerTurns: [],
+  updatedAt: botLaunchTime,
+};
+
+const arthur = {
+  id: BotId.make("arthur"),
+  name: "Arthur",
+  role: "",
+  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  projects: [],
+  model: { instanceId: botLaunchClaude, model: "claude-haiku-5-5" },
+  effort: "low",
+  permissions: "auto-accept-edits",
+  skills: [],
+  createdAt: "2026-12-10T00:00:00.000Z",
+  updatedAt: "2026-12-10T00:00:00.000Z",
+} as const satisfies Bot;
+
+/** Sends one bot launch through the RPC server and returns once it has answered. */
+const launchAsBot = (options: {
+  readonly providers: ReadonlyArray<ServerProvider>;
+  readonly launch: ThreadLaunchService.ThreadLaunchService["Service"]["launch"];
+  readonly addedProjects: Array<readonly [string, string]>;
+}) =>
   Effect.gen(function* () {
-    const launched = yield* Deferred.make<ThreadLaunchService.ThreadLaunchInput>();
-    const projectId = ProjectId.make("project:bot-launch");
-    const claude = ProviderInstanceId.make("claude");
+    const projectId = botLaunchProjectId;
     const scopes = [AuthOrchestrationOperateScope];
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
@@ -5386,56 +5470,22 @@ it.effect("launches a bot's task on the bot's model and permissions, in a new wo
         enqueueCommand: (effect) => effect,
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.succeed([
-          {
-            instanceId: claude,
-            driver: ProviderDriverKind.make("claudeAgent"),
-            status: "ready",
-            enabled: true,
-            installed: true,
-            auth: { status: "authenticated" },
-            checkedAt: "2026-12-10T00:00:00.000Z",
-            version: "1.0.0",
-            slashCommands: [],
-            skills: [],
-            models: haikuModels,
-          },
-        ]),
+        getProviders: Effect.succeed(options.providers),
       }),
       Layer.mock(Bots.Bots)({
-        get: (id) =>
-          Effect.succeed({
-            id,
-            name: "Arthur",
-            role: "",
-            picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
-            projects: [],
-            model: { instanceId: claude, model: "claude-haiku-5-5" },
-            effort: "low",
-            permissions: "auto-accept-edits",
-            skills: [],
-            createdAt: "2026-12-10T00:00:00.000Z",
-            updatedAt: "2026-12-10T00:00:00.000Z",
-            instructions: "",
-            folder: "/bots/arthur",
+        get: (id) => Effect.succeed({ ...arthur, id, instructions: "", folder: "/bots/arthur" }),
+        update: (input) =>
+          Effect.sync(() => {
+            options.addedProjects.push(
+              ...(input.addProjects ?? []).map((added) => [input.id, added] as const),
+            );
+            return { ...arthur, id: input.id, projects: input.addProjects ?? [] };
           }),
       }),
       Layer.mock(ThreadLaunchService.ThreadLaunchService)({
         resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
         checkWorktreeBase: () => Effect.void,
-        launch: (input) =>
-          Deferred.succeed(launched, input).pipe(
-            Effect.andThen(
-              Effect.fail(
-                new ThreadLaunchService.ThreadLaunchError({
-                  operation: "create-thread",
-                  commandId: input.commandId,
-                  projectId: input.projectId,
-                  cause: "stopped by the test",
-                }),
-              ),
-            ),
-          ),
+        launch: options.launch,
       }),
     );
     const responses = yield* Queue.unbounded<RpcMessage.FromServerEncoded>();
@@ -5492,17 +5542,67 @@ it.effect("launches a bot's task on the bot's model and permissions, in a new wo
       },
       headers: [],
     });
+    let response = yield* Queue.take(responses);
+    while (response._tag !== "Exit") response = yield* Queue.take(responses);
+  }).pipe(Effect.provide(Layer.fresh(layerOmittableShellTest)), Effect.scoped);
+
+it.effect("launches a bot's task on the bot's model and permissions, in a new worktree", () =>
+  Effect.gen(function* () {
+    const launched = yield* Deferred.make<ThreadLaunchService.ThreadLaunchInput>();
+    const addedProjects: Array<readonly [string, string]> = [];
+    yield* launchAsBot({
+      providers: [botLaunchProvider],
+      addedProjects,
+      launch: (input) =>
+        Deferred.succeed(launched, input).pipe(
+          Effect.as({
+            threadId: botLaunchProjection.thread.id,
+            projection: botLaunchProjection,
+            resumed: false,
+          }),
+        ),
+    });
 
     const input = yield* Deferred.await(launched);
     assert.deepStrictEqual(input.modelSelection, {
-      instanceId: claude,
+      instanceId: botLaunchClaude,
       model: "claude-haiku-5-5",
       options: [{ id: "effort", value: "low" }],
     });
     assert.strictEqual(input.runtimeMode, "auto-accept-edits");
     assert.deepStrictEqual(input.workspaceStrategy, { type: "worktree", baseRef: "main" });
     assert.strictEqual(input.botId, "arthur");
-  }).pipe(Effect.provide(Layer.fresh(layerOmittableShellTest)), Effect.scoped),
+    // The task started, so the bot now works on the project.
+    assert.deepStrictEqual(addedProjects, [["arthur", botLaunchProjectId]]);
+  }),
+);
+
+it.effect("adds nothing to the bot's projects when the launch is refused or fails", () =>
+  Effect.gen(function* () {
+    const refused: Array<readonly [string, string]> = [];
+    yield* launchAsBot({
+      providers: [],
+      addedProjects: refused,
+      launch: () => Effect.die("a refused bot never reaches the launch"),
+    });
+    assert.deepStrictEqual(refused, []);
+
+    const failed: Array<readonly [string, string]> = [];
+    yield* launchAsBot({
+      providers: [botLaunchProvider],
+      addedProjects: failed,
+      launch: (input) =>
+        Effect.fail(
+          new ThreadLaunchService.ThreadLaunchError({
+            operation: "create-thread",
+            commandId: input.commandId,
+            projectId: input.projectId,
+            cause: "stopped by the test",
+          }),
+        ),
+    });
+    assert.deepStrictEqual(failed, []);
+  }),
 );
 
 const serverConfigEventJsonCodec = Schema.toCodecJson(ServerConfigStreamEvent);
