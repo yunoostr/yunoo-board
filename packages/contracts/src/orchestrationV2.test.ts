@@ -32,6 +32,9 @@ import {
 const now = DateTime.makeUnsafe("2026-04-20T00:00:00.000Z");
 
 const decodeOrchestrationV2TurnItemJson = Schema.decodeUnknownSync(OrchestrationV2TurnItemJson);
+const decodeOrchestrationV2TurnItem = Schema.decodeUnknownSync(
+  Schema.toCodecJson(OrchestrationV2TurnItem),
+);
 const encodeOrchestrationV2TurnItemJson = Schema.encodeSync(OrchestrationV2TurnItemJson);
 const decodeOrchestrationV2ProviderThreadJson = Schema.decodeUnknownSync(
   OrchestrationV2ProviderThreadJson,
@@ -483,6 +486,29 @@ describe("background work kinds from older or newer servers", () => {
       }
       expect(item).toMatchObject({ source });
     }
+  });
+
+  it("decodes a feedback_request item stored before agent feedback was removed", () => {
+    const stored = {
+      ...storedNotification({ kind: "monitor" }),
+      type: "feedback_request",
+      preview: {
+        kind: "bug",
+        subject: "s",
+        expected: "e",
+        actual: "a",
+        workaround: "w",
+        trace: null,
+      },
+      feedbackStatus: "pending",
+    };
+    delete (stored as Partial<typeof stored>).outcome;
+    delete (stored as Partial<typeof stored>).summary;
+    delete (stored as Partial<typeof stored>).source;
+    expect(decodeOrchestrationV2TurnItemJson(stored)).toMatchObject({ type: "feedback_request" });
+    expect(decodeOrchestrationV2TurnItem(stored)).toMatchObject({
+      type: "feedback_request",
+    });
   });
 
   it("decodes a notification source kind from a newer server as generic background work", () => {

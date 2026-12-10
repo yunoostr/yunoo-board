@@ -2070,6 +2070,17 @@ const OrchestrationV2HandoffRequestFields = {
   acceptedLabel: Schema.optional(Schema.String),
 } as const;
 
+/**
+ * Agent feedback was removed. Conversations stored before that still hold these items, so they
+ * must decode. They are never produced or shown.
+ */
+const OrchestrationV2LegacyFeedbackRequestFields = {
+  type: Schema.Literal("feedback_request"),
+  preview: Schema.optionalKey(Schema.Unknown),
+  conversationTrace: Schema.optionalKey(Schema.Unknown),
+  feedbackStatus: Schema.optionalKey(Schema.Unknown),
+} as const;
+
 export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2279,6 +2290,10 @@ export const OrchestrationV2TurnItem = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
     ...OrchestrationV2LinkRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemBaseFields,
+    ...OrchestrationV2LegacyFeedbackRequestFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3328,6 +3343,10 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
     ...OrchestrationV2LinkRequestFields,
+  }),
+  Schema.Struct({
+    ...OrchestrationV2TurnItemJsonBaseFields,
+    ...OrchestrationV2LegacyFeedbackRequestFields,
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
