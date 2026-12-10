@@ -11885,6 +11885,91 @@
   "3159c4f6f80940f4": "Caixa de entrada",
   "c4ebc24c7dd7c9e0": "Você está em dia",
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",
+  "9289a7073069737f": "Nenhum comentário pendente",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " comentário pendente"],
+        "many": [["count"], " comentários pendentes"],
+        "other": [["count"], " comentários pendentes"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "“",
+    ["title"],
+    "” mescla ",
+    ["head"],
+    " em ",
+    ["base"],
+    " com ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "um fast-forward",
+        "merge": "um commit de merge",
+        "other": "um commit de merge",
+        "rebase": "um rebase",
+        "squash": "um squash"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "Esta pull request já foi mesclada.",
+  "769da2436855007c": "Esta pull request foi fechada sem ser mesclada.",
+  "e43f8d9fb449f4f5": "Esta pull request voltou a ser rascunho.",
+  "ad6d17509555f6cf": [
+    "Esta pull request tem conflitos com ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "Um check falhou, então esta pull request não está mais pronta para mesclar.",
+  "6c8c33f1048ef1bb": "Os checks estão rodando de novo. O merge abre quando passarem.",
+  "1942a9c3522f9a74": "Você não pode mesclar esta pull request daqui.",
+  "e6485aea7994eee9": [
+    "Pull request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Título",
+  "63793e941ce016f1": "Checks",
+  "e39a57514be028e9": "Revisão",
+  "2d92898eb1772bb9": "Sem revisão",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " em ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Resumo do bot",
+  "0af90fb4a61eb699": [
+    "Resumo de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "Mesclar #",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",

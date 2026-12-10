@@ -67,6 +67,7 @@ export const InboxPullRequestReadyItem = Schema.Struct({
   kind: Schema.Literal("pr-ready"),
   pullRequest: Schema.Struct({
     url: TrimmedNonEmptyString,
+    host: TrimmedNonEmptyString,
     repository: TrimmedNonEmptyString,
     number: PositiveInt,
     title: TrimmedNonEmptyString,

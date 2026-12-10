@@ -373,6 +373,39 @@ it.effect("forgets the state of items that left while the server was down", () =
   }).pipe(Effect.provide(layerStore)),
 );
 
+it.effect("keeps a merged pull request only when it was marked done", () =>
+  Effect.gen(function* () {
+    const pr = yield* createThread("merged", {
+      botId: BotId.make("bea"),
+      pullRequests: [pullRequest(1, "passing"), pullRequest(2, "passing")],
+    });
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.refreshThread(pr.threadId);
+    const doneId = InboxItemId.make(`pr-ready:${pr.threadId}:github.com:acme/app:1`);
+    yield* inbox.markDone({ ids: [doneId], done: true });
+
+    for (const number of [1, 2]) {
+      const link = pullRequest(number, "passing");
+      yield* apply({
+        id: EventId.make(`event:merged:${number}`),
+        type: "thread.pull-request-link-updated",
+        threadId: pr.threadId,
+        occurredAt: at,
+        payload: { ...link, snapshot: { ...link.snapshot!, state: "merged" } },
+      });
+    }
+    yield* inbox.refreshThread(pr.threadId);
+
+    const { items, badgeCount } = yield* inbox.list;
+    assert.deepStrictEqual(
+      items.map((item) => item.id),
+      [doneId],
+    );
+    assert.notStrictEqual(items[0]?.doneAt, null);
+    assert.strictEqual(badgeCount, 0);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
 it.effect("follows thread events again after the event stream fails", () =>
   Effect.scoped(
     Effect.gen(function* () {

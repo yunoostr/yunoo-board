@@ -11720,6 +11720,90 @@
   "3159c4f6f80940f4": "Inbox",
   "c4ebc24c7dd7c9e0": "You're all caught up",
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
+  "9289a7073069737f": "No unresolved comments",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " unresolved comment"],
+        "other": [["count"], " unresolved comments"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "“",
+    ["title"],
+    "” merges ",
+    ["head"],
+    " into ",
+    ["base"],
+    " using ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "a fast-forward",
+        "merge": "a merge commit",
+        "other": "a merge commit",
+        "rebase": "a rebase",
+        "squash": "a squash merge"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "This pull request is already merged.",
+  "769da2436855007c": "This pull request was closed without merging.",
+  "e43f8d9fb449f4f5": "This pull request is back to draft.",
+  "ad6d17509555f6cf": [
+    "This pull request conflicts with ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "A check failed, so this pull request is no longer ready to merge.",
+  "6c8c33f1048ef1bb": "Checks are running again. Merge opens once they pass.",
+  "1942a9c3522f9a74": "You cannot merge this pull request from here.",
+  "e6485aea7994eee9": [
+    "Pull request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Title",
+  "63793e941ce016f1": "Checks",
+  "e39a57514be028e9": "Review",
+  "2d92898eb1772bb9": "No review",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " into ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Summary from the bot",
+  "0af90fb4a61eb699": [
+    "Summary from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "Merge #",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",
