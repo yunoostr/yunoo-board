@@ -888,12 +888,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
 
   // A server whose descriptor names its shell flags is asked for the shell as soon as the
   // connection is prepared, while the socket opens and the config downloads. When the supervisor
-  // exposes an opening socket on a direct route, the socket pipelines the shell subscription
+  // exposes an opening socket, the socket pipelines the shell subscription
   // directly alongside initial config instead of racing a second HTTP snapshot on the same host.
   const canPipelineDirectSocket = (prepared: PreparedConnection | null) =>
     supervisor.openingSession !== undefined &&
     prepared !== null &&
-    prepared.target._tag !== "RelayConnectionTarget" &&
     descriptorShellIdentity(prepared.descriptor) !== null;
   const earlyLoad = yield* SynchronizedRef.make<EarlyShellLoad | null>(null);
   const useEarlyLoad = (prepared: PreparedConnection | null, claim?: RpcSession) =>

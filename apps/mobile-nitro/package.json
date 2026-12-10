@@ -24,7 +24,6 @@
     "@yunoo/client-runtime": "workspace:*",
     "@yunoo/contracts": "workspace:*",
     "@yunoo/shared": "workspace:*",
-    "app-t3clerk": "workspace:*",
     "app-t3highlights": "workspace:*",
     "app-t3markdown": "workspace:*",
     "app-t3platform": "workspace:*",

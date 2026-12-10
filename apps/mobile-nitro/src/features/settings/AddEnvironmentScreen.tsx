@@ -1,5 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
-import { hasRelayRoute } from "@yunoo/client-runtime/connection";
 import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
 import * as Cause from "effect/Cause";
 import { msg } from "gt-i18n";
@@ -11,10 +9,8 @@ import { Text, TextInput, View } from "nitro-ui-renderer";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { t3Platform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
-import { cloudAccountAtom, cloudAccountLoadedAtom } from "../../state/cloud.ts";
-import { connectPairingUrl, environmentPresentations } from "../../state/environments.ts";
+import { connectPairingUrl } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
-import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { NavigationBar } from "../../ui/NavigationBar.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
@@ -22,9 +18,7 @@ import { cameraPermission, QrScanner, requestCameraPermission } from "../../ui/Q
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { dismissKeyboard, showAlert } from "../../ui/uikit.ts";
-import { CloudEnvironmentRows } from "./EnvironmentRows.tsx";
 import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing.ts";
-import { openAccount } from "./T3ConnectProfilePage.tsx";
 
 const SCAN_CARD_HEIGHT = 250;
 const SCAN_RETICLE_SIZE = 150;
@@ -265,8 +259,6 @@ export function AddEnvironmentScreen() {
               )}
           </Text>
         </View>
-
-        <T3ConnectSection key="connect" />
       </ScrollPage>
     </View>
   );
@@ -299,36 +291,6 @@ function PairingInputRow(props: {
         onTextChanged={(change) => props.onChange(change.text)}
         layout={{ flex: 1, height: 48 }}
       />
-    </View>
-  );
-}
-
-/** "Or use the managed relay": the account's linked machines, or sign-in. */
-function T3ConnectSection() {
-  const theme = useTheme();
-  const m = useMessages();
-  const signedIn = useAtomValue(cloudAccountAtom) !== null;
-  const loaded = useAtomValue(cloudAccountLoadedAtom);
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const cloud = [...presentations.values()].filter((presentation) =>
-    hasRelayRoute(presentation.entry),
-  );
-  return (
-    <View layout={{ gap: 8 }}>
-      <Text fontSize={14} fontWeight="medium" color={theme.secondary} layout={{ paddingLeft: 16 }}>
-        {m(msg("Or use the managed relay"))}
-      </Text>
-      {signedIn ? (
-        <CloudEnvironmentRows connected={cloud} showHeader={false} />
-      ) : (
-        <GroupedSection>
-          <GroupedRow
-            title={m(msg`Sign in to ${{ product: "T3 Connect" }}`)}
-            subtitle={m(msg("Reach your machines from anywhere, no network setup."))}
-            {...(loaded ? { onPress: openAccount, chevron: true } : { tint: theme.tertiary })}
-          />
-        </GroupedSection>
-      )}
     </View>
   );
 }

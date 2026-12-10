@@ -18,15 +18,11 @@ Yes.
 
 ## How much does yunoo cost?
 
-Nothing. You pay your own model/agent providers. T3 Connect is not available in yunoo; use LAN or Tailscale.
+Nothing. You pay your own model/agent providers.
 
 ## Can I fork or redistribute yunoo?
 
 Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with T3 Tools, Inc. T3's names, logos and other trademarks belong to T3 Tools, Inc. and are not covered by the MIT license; see [TRADEMARK.md](../../TRADEMARK.md).
-
-## Can I connect more than 3 machines with T3 Connect?
-
-Yes. Link a paid T3 Chat account from your account menu → **T3 Chat → Link T3 Chat**: T3 Chat Pro raises the limit to 10 machines, and Premier raises it to 100. See [More machines with T3 Chat](./remote-access.md#more-machines-with-t3-chat).
 
 ## Why is my Claude 5-hour limit draining so fast?
 
@@ -34,15 +30,11 @@ Since v0.1.7, Claude in yunoo drains your 5-hour limit at the same rate as Claud
 
 ## How do I use yunoo remotely?
 
-Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via LAN or Tailscale (T3 Connect is not available in yunoo). See [Remote access](./remote-access.md).
+Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via LAN or Tailscale. See [Remote access](./remote-access.md).
 
 ## How do I use yunoo on my phone?
 
 The mobile app is not available in yunoo.
-
-## Why does T3 Connect keep disconnecting?
-
-T3 Connect is not available in yunoo. For connection problems, use LAN or Tailscale and check **Settings → Environments**.
 
 ## Will I get banned for using my subscription?
 

@@ -538,7 +538,7 @@ jobs:
         run: |
           changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           echo "browser=$(grep -qE '^apps/(web|server)/' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          if grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed" || grep -qx 'docs/user/t3-connect-troubleshooting.md' <<< "$changed"; then
+          if grep -qvE '^(docs/|[^/]+\.md$)' <<< "$changed"; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           else
             echo "docs_only=true" >> "$GITHUB_OUTPUT"

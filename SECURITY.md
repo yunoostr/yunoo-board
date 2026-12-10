@@ -7,8 +7,7 @@ The [security policy](.github/SECURITY.md) covers disclosure and safe harbor.
 The rest of this file is for agents and maintainers auditing yunoo or triaging
 reports. It defines who is trusted with what, which boundaries a real finding
 crosses, and what is intended. The reasoning behind each boundary lives in
-[environment auth](docs/internals/04_environment-auth.md),
-[T3 Connect](docs/internals/06_t3-connect.md), and
+[environment auth](docs/internals/04_environment-auth.md) and
 [remote environments](docs/internals/05_remote.md); read those before reporting
 in their area.
 

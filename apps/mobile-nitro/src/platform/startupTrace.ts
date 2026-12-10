@@ -7,21 +7,9 @@ let sink: StartupTraceSink | undefined;
 let liveShellSubmitted = false;
 let firstThreadRowsSubmitted = false;
 const submittedEnvironments = new Set<string>();
-const liveShellListeners = new Set<() => void>();
 
 export function setStartupTraceSink(next: StartupTraceSink): void {
   sink = next;
-}
-
-export function onLiveThreadShellSubmitted(listener: () => void): () => void {
-  if (liveShellSubmitted) {
-    listener();
-    return () => {};
-  }
-  liveShellListeners.add(listener);
-  return () => {
-    liveShellListeners.delete(listener);
-  };
 }
 
 export function markEnvironmentShellSubmitted(environmentId: string, registration: string): void {
@@ -45,8 +33,6 @@ export function markLiveThreadShellSubmitted(): void {
   liveShellSubmitted = true;
   submittedEnvironments.clear();
   sink?.markLiveThreadShellSubmitted();
-  for (const listener of liveShellListeners) listener();
-  liveShellListeners.clear();
 }
 
 export function startupTraceIsActive(): boolean {

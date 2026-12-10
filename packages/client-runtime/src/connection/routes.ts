@@ -16,29 +16,17 @@ import {
   BearerConnectionTarget,
   type ConnectionTarget,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export type ConnectionRouteKind =
-  | "relay"
-  | "loopback"
-  | "lan"
-  | "tailnet"
-  | "vpn"
-  | "public"
-  | "ssh";
-
-const RELAY_ROUTE_ID = "relay";
+export type ConnectionRouteKind = "loopback" | "lan" | "tailnet" | "vpn" | "public" | "ssh";
 
 export function connectionRouteId(target: ConnectionTarget): string {
   switch (target._tag) {
     case "PrimaryConnectionTarget":
       return "primary";
-    case "RelayConnectionTarget":
-      return RELAY_ROUTE_ID;
     case "BearerConnectionTarget":
     case "SshConnectionTarget":
       return target.connectionId;
@@ -79,8 +67,6 @@ function targetWithLabel(target: ConnectionTarget, label: string): ConnectionTar
       return new PrimaryConnectionTarget({ ...target, label });
     case "BearerConnectionTarget":
       return new BearerConnectionTarget({ ...target, label });
-    case "RelayConnectionTarget":
-      return new RelayConnectionTarget({ ...target, label });
     case "SshConnectionTarget":
       return new SshConnectionTarget({ ...target, label });
   }
@@ -128,8 +114,6 @@ function directAddressKind(hostname: string, tailscale = false) {
 
 export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind {
   switch (route.target._tag) {
-    case "RelayConnectionTarget":
-      return "relay";
     case "SshConnectionTarget":
       return "ssh";
     case "PrimaryConnectionTarget":
@@ -173,7 +157,6 @@ const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
   vpn: 2,
   public: 3,
   ssh: 4,
-  relay: 5,
 };
 
 export function insertRoute(
@@ -224,13 +207,9 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-const T3_CONNECT_NAME = "T3 Connect";
-
 /** @public */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mFallback): string {
   switch (connectionRouteKind(route)) {
-    case "relay":
-      return T3_CONNECT_NAME;
     case "loopback":
       return resolve(msg("This device"));
     case "lan":
@@ -262,17 +241,8 @@ export function connectionRouteAddress(route: ConnectionRoute): string | null {
   return routeHttpBaseUrl(route);
 }
 
-/** Learned routes alone must not make relay environments manually retryable. */
 export const hasSavedBearerRoute = (entry: ConnectionCatalogEntry) =>
   connectionRoutes(entry).some((r) => !isLearned(r) && r.target._tag === "BearerConnectionTarget");
-
-export function hasRelayRoute(
-  entry: Pick<ConnectionCatalogEntry, "target" | "alternateRoutes">,
-): boolean {
-  return [entry.target, ...(entry.alternateRoutes ?? []).map((route) => route.target)].some(
-    (target) => target._tag === "RelayConnectionTarget",
-  );
-}
 
 export function mergeLearnedRoutes(input: {
   readonly entry: ConnectionCatalogEntry;
@@ -284,20 +254,8 @@ export function mergeLearnedRoutes(input: {
   const { entry } = input;
   const active = input.activeRoute.target;
   const saved = connectionRoutes(entry);
-  if (active._tag !== "RelayConnectionTarget" && active._tag !== "BearerConnectionTarget") {
-    return null;
-  }
-  const activeProfile = Option.getOrNull(input.activeRoute.profile);
-  const authorization =
-    active._tag === "RelayConnectionTarget" ||
-    (activeProfile?._tag === "BearerConnectionProfile" &&
-      activeProfile.authorization === "t3-connect")
-      ? ("t3-connect" as const)
-      : undefined;
-  const sharedCredential =
-    authorization === undefined && active._tag === "BearerConnectionTarget"
-      ? credentialConnectionId(active.connectionId)
-      : undefined;
+  if (active._tag !== "BearerConnectionTarget") return null;
+  const sharedCredential = credentialConnectionId(active.connectionId);
   const reported = new Map<string, URL>();
   const tailscaleOrigins = new Set<string>();
   for (const endpoint of input.reported) {
@@ -340,7 +298,6 @@ export function mergeLearnedRoutes(input: {
     if (known.has(url.origin)) continue;
     if (
       url.protocol === "http:" &&
-      sharedCredential !== undefined &&
       !tailscaleOrigins.has(url.origin) &&
       !tokenAllowsPlainHttp(saved, sharedCredential)
     ) {
@@ -366,7 +323,6 @@ export function mergeLearnedRoutes(input: {
           httpBaseUrl,
           wsBaseUrl: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}/`,
           learned: true,
-          ...(authorization === undefined ? {} : { authorization }),
           ...(tailscaleOrigins.has(url.origin) ? { network: "tailscale" as const } : {}),
         }),
       ),
@@ -409,9 +365,7 @@ export function sendsTokenInClear(
   tailscale?: boolean,
 ): boolean {
   const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile" || profile.authorization === "t3-connect") {
-    return false;
-  }
+  if (profile?._tag !== "BearerConnectionProfile") return false;
   if ((tailscale ?? profile.network === "tailscale") || !profile.httpBaseUrl.startsWith("http:")) {
     return false;
   }
@@ -446,9 +400,7 @@ function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRout
         httpBaseUrl: profile.httpBaseUrl,
         wsBaseUrl: profile.wsBaseUrl,
         ...(profile.learned === undefined ? {} : { learned: profile.learned }),
-        ...(profile.authorization === undefined ? {} : { authorization: profile.authorization }),
         ...(tailscale ? { network: "tailscale" as const } : {}),
-        ...(profile.pairedOver === undefined ? {} : { pairedOver: profile.pairedOver }),
       }),
     ),
   };
@@ -457,11 +409,9 @@ function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRout
 function learnedConnectionId(
   environmentId: string,
   origin: string,
-  sharedCredential: string | undefined,
+  sharedCredential: string,
 ): string {
-  return sharedCredential === undefined
-    ? `learned:${environmentId}:${origin}`
-    : `learned:${environmentId}:${origin}@${sharedCredential}`;
+  return `learned:${environmentId}:${origin}@${sharedCredential}`;
 }
 
 export function credentialConnectionId(connectionId: string): string {
@@ -476,48 +426,10 @@ export function isLearned(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.learned === true;
 }
 
-export function isRelayLearnedRoute(route: ConnectionRoute): boolean {
-  const profile = Option.getOrNull(route.profile);
-  return (
-    profile?._tag === "BearerConnectionProfile" &&
-    profile.learned === true &&
-    profile.authorization === "t3-connect"
-  );
-}
-
-/** A route that signs in through T3 Connect, so a code minted over it belongs to that account. */
-export function signsInThroughConnect(route: ConnectionRoute | undefined): boolean {
-  return (
-    route !== undefined &&
-    (route.target._tag === "RelayConnectionTarget" || isRelayLearnedRoute(route))
-  );
-}
-
-export function isPairedOverConnect(route: ConnectionRoute): boolean {
-  const profile = Option.getOrNull(route.profile);
-  return profile?._tag === "BearerConnectionProfile" && profile.pairedOver === "t3-connect";
-}
-
-/**
- * What a T3 Connect sign-out leaves: no Connect route, nothing learned through it, and no
- * address paired with a code minted over it, so the next account inherits none of them.
- */
-export function routesAfterSignOut(
-  routes: ReadonlyArray<ConnectionRoute>,
-): ReadonlyArray<ConnectionRoute> {
-  return routes
-    .filter((route) => route.target._tag === "RelayConnectionTarget" || isPairedOverConnect(route))
-    .reduce(
-      (remaining, route) => routesAfterRemoving(remaining, connectionRouteId(route.target)),
-      routes,
-    );
-}
-
 /**
  * A learned route borrows the credential of the route it was learned over, so
- * it cannot outlive that route: removing T3 Connect also removes routes learned
- * through it, and removing a paired address removes routes that borrow its
- * token.
+ * it cannot outlive that route: removing a paired address removes routes that
+ * borrow its token.
  */
 export function routesAfterRemoving(
   routes: ReadonlyArray<ConnectionRoute>,
@@ -528,9 +440,6 @@ export function routesAfterRemoving(
   return routes.filter((route) => {
     if (route === removed) return false;
     if (!isLearned(route)) return true;
-    if (isRelayLearnedRoute(route)) {
-      return removed.target._tag !== "RelayConnectionTarget";
-    }
     return credentialConnectionId(connectionRouteId(route.target)) !== removedId;
   });
 }
@@ -563,11 +472,6 @@ export function pendingRouteOrder(
   const saved = new Set(savedIds);
   if (!pending.every((id) => saved.has(id))) return null;
   return pending.some((id, index) => id !== savedIds[index]) ? pending : null;
-}
-
-/** Whether a T3 Connect sign-out removes the whole environment. */
-export function removedWithRelay(entry: ConnectionCatalogEntry): boolean {
-  return routesAfterSignOut(connectionRoutes(entry)).length === 0;
 }
 
 export function sshTargetKey(target: DesktopSshEnvironmentTarget): string {

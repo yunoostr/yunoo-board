@@ -20,7 +20,6 @@ import { appAtomRegistry } from "../state/registry.ts";
 import { serverEnvironment } from "../state/server.ts";
 import { themeFor } from "../ui/theme.ts";
 import { republishAppShortcuts } from "../features/shortcuts/appShortcutsRuntime.ts";
-import { republishAgentActivityWidget } from "./agentActivityWidget.ts";
 import {
   buildSubscriptionUsageSnapshot,
   subscriptionUsageDeadlines,
@@ -158,8 +157,8 @@ export function WidgetSyncCoordinator() {
   ]);
 
   useEffect(() => {
-    republishAgentActivityWidget(resolve);
     republishAppShortcuts();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- shortcut titles follow the UI language.
   }, [resolve]);
 
   return null;

@@ -8,14 +8,6 @@ yunoo sends no product usage data and creates no anonymous install ID. It does n
 - **Model list**: The server fetches a JSON file of known models from `raw.githubusercontent.com/pingdotgg/t3code` and falls back to the bundled copy when it cannot. The request carries no identifier.
 - **Provider update checks**: With **Settings → Maintenance → Updates** on, the server asks each provider's package registry whether its CLI is behind. It never checks for a new yunoo.
 
-## Relay connection diagnostics
-
-T3 Connect sends connection timings, request paths, environment/thread IDs, and error types (no addresses, logs, or stack frames) to Axiom. Turn it off with `YUNOO_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1` before starting the server (`DO_NOT_TRACK=1` takes precedence; CI environments are off by default), with `YUNOO_OTEL_SDK_DISABLED` / `OTEL_SDK_DISABLED`, or with `"telemetry": false` in the [managed policy](./managed-policy.md#other-capabilities).
-
-## Agent activity for mobile notifications
-
-**Settings → Sharing & access → Publish agent activity** sends project/thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). Turn it off directly on the host if you don't want it.
-
 ## Export diagnostics to your own OpenTelemetry receiver
 
 Open **Settings → Maintenance → Diagnostics** (per environment) and enter OTLP HTTP endpoints (e.g. `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to verify connectivity.

@@ -17,39 +17,16 @@ afterEach(() => {
 describe("loadRepoEnv", () => {
   it("applies process, root local, and root precedence in that order", () => {
     const repoRoot = makeTemporaryDirectory();
-    NodeFS.writeFileSync(
-      NodePath.join(repoRoot, ".env"),
-      "YUNOO_CLERK_PUBLISHABLE_KEY=pk_root\nYUNOO_CLERK_JWT_TEMPLATE=template_root\nYUNOO_CLERK_CLI_OAUTH_CLIENT_ID=oauth_root\nYUNOO_RELAY_URL=https://root.example.test\n",
-    );
-    NodeFS.writeFileSync(
-      NodePath.join(repoRoot, ".env.local"),
-      "YUNOO_CLERK_PUBLISHABLE_KEY=pk_local\nYUNOO_CLERK_JWT_TEMPLATE=template_local\nYUNOO_CLERK_CLI_OAUTH_CLIENT_ID=oauth_local\nYUNOO_RELAY_URL=https://local.example.test\n",
-    );
+    NodeFS.writeFileSync(NodePath.join(repoRoot, ".env"), "YUNOO_MOBILE_VERSION=1.0.0\n");
+    NodeFS.writeFileSync(NodePath.join(repoRoot, ".env.local"), "YUNOO_MOBILE_VERSION=2.0.0\n");
 
-    expect(loadRepoEnv({ baseEnv: {}, repoRoot }).YUNOO_RELAY_URL).toBe(
-      "https://local.example.test",
-    );
+    expect(loadRepoEnv({ baseEnv: {}, repoRoot }).YUNOO_MOBILE_VERSION).toBe("2.0.0");
     expect(
       loadRepoEnv({
-        baseEnv: {
-          YUNOO_CLERK_PUBLISHABLE_KEY: "pk_ci",
-          YUNOO_CLERK_JWT_TEMPLATE: "template_ci",
-          YUNOO_CLERK_CLI_OAUTH_CLIENT_ID: "oauth_ci",
-          YUNOO_RELAY_URL: "https://ci.example.test",
-        },
+        baseEnv: { YUNOO_MOBILE_VERSION: "3.0.0" },
         repoRoot,
       }),
-    ).toMatchObject({
-      YUNOO_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      YUNOO_CLERK_CLI_OAUTH_CLIENT_ID: "oauth_ci",
-      VITE_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_ci",
-      YUNOO_CLERK_JWT_TEMPLATE: "template_ci",
-      VITE_CLERK_JWT_TEMPLATE: "template_ci",
-      EXPO_PUBLIC_CLERK_JWT_TEMPLATE: "template_ci",
-      YUNOO_RELAY_URL: "https://ci.example.test",
-      VITE_YUNOO_RELAY_URL: "https://ci.example.test",
-    });
+    ).toMatchObject({ YUNOO_MOBILE_VERSION: "3.0.0" });
   });
 });
 
