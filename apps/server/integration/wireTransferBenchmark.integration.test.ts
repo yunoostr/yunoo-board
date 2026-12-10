@@ -115,6 +115,7 @@ import * as ServerHttp from "../src/http.ts";
 import * as IssueService from "../src/issue/IssueService.ts";
 import * as IssueTrackerConnections from "../src/issue/IssueTrackerConnections.ts";
 import * as Keybindings from "../src/keybindings.ts";
+import * as Bots from "../src/bots/Bots.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
 import * as McpSignIn from "../src/mcpApps/McpSignIn.ts";
@@ -1063,6 +1064,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       const layerConfigAndAuth = Layer.mergeAll(
         Keybindings.layer,
+        Bots.layer,
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
         ServerLifecycleEvents.layer,
