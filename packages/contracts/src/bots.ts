@@ -129,6 +129,17 @@ export type BotSetPictureInput = typeof BotSetPictureInput.Type;
 export const BotIdInput = Schema.Struct({ id: BotId });
 export type BotIdInput = typeof BotIdInput.Type;
 
+export const BOT_MEMORY_MAX_CHARS = 256_000;
+
+/** The index or one note of the bot's memory: `memory/` is the only folder a read can reach. */
+export const BotMemoryPath = Schema.String.check(
+  Schema.isPattern(/^(?:MEMORY\.md|memory\/[A-Za-z0-9][A-Za-z0-9._-]*)$/),
+).pipe(Schema.brand("BotMemoryPath"));
+export type BotMemoryPath = typeof BotMemoryPath.Type;
+
+export const BotReadMemoryInput = Schema.Struct({ id: BotId, path: BotMemoryPath });
+export type BotReadMemoryInput = typeof BotReadMemoryInput.Type;
+
 /** The first event is the whole list; later ones are single changes. */
 export const BotEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: BotList }),

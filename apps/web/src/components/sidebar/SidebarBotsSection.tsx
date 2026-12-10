@@ -2,56 +2,12 @@ import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
-import { yunooCharacterUrl } from "~/assets/yunooCharacters";
-import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { useCreateBot, usePrimaryBots } from "~/state/bots";
+import { BotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import { botThreads, summarizeBotThreads } from "./botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
-
-const AVATAR_CLASS = "size-5 shrink-0 rounded-full object-cover";
-
-function BotImageAvatar(props: { environmentId: EnvironmentId; bot: Bot; className?: string }) {
-  const state = useAssetUrlState(
-    props.environmentId,
-    { _tag: "bot-avatar", botId: props.bot.id },
-    props.bot.updatedAt,
-  );
-  return state._tag === "Success" ? (
-    <img src={state.url} alt="" className={cn(AVATAR_CLASS, props.className)} />
-  ) : (
-    <span
-      aria-hidden
-      className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20", props.className)}
-    />
-  );
-}
-
-export function BotAvatar(props: {
-  environmentId: EnvironmentId | null;
-  bot: Bot;
-  className?: string;
-}) {
-  const { picture } = props.bot;
-  if (picture.kind === "image") {
-    return props.environmentId === null ? (
-      <span
-        aria-hidden
-        className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20", props.className)}
-      />
-    ) : (
-      <BotImageAvatar
-        environmentId={props.environmentId}
-        bot={props.bot}
-        {...(props.className === undefined ? {} : { className: props.className })}
-      />
-    );
-  }
-  return (
-    <img src={yunooCharacterUrl(picture)} alt="" className={cn(AVATAR_CLASS, props.className)} />
-  );
-}
 
 function BotRow(props: { environmentId: EnvironmentId | null; bot: Bot; onOpen: () => void }) {
   const gt = useGT();
@@ -64,7 +20,11 @@ function BotRow(props: { environmentId: EnvironmentId | null; bot: Bot; onOpen: 
         data-testid={`sidebar-bot-${props.bot.id}`}
         className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
       >
-        <BotAvatar environmentId={props.environmentId} bot={props.bot} />
+        <BotAvatar
+          environmentId={props.environmentId}
+          bot={props.bot}
+          className="size-5 bg-sidebar-muted-foreground/20"
+        />
         <span className="min-w-0 truncate font-medium">{props.bot.name}</span>
         {props.bot.role === "" ? null : (
           <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">

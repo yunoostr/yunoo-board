@@ -3029,6 +3029,7 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
+        [WS_METHODS.botsReadMemory]: (input) => bots.readMemory(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
         [WS_METHODS.botsUpdate]: (input) => bots.update(input),
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),

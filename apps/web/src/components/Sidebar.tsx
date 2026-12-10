@@ -283,7 +283,6 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
-import { constVoid } from "effect/Function";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import {
   joinableGroups,
@@ -3828,7 +3827,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <SidebarBotsSection onOpenBot={constVoid} />
+            <SidebarBotsSection
+              onOpenBot={(bot) => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/bots/$botId", params: { botId: bot.id } });
+              }}
+            />
           </SidebarGroup>
         }
       >

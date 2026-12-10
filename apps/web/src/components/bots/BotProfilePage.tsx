@@ -1,0 +1,427 @@
+import { Tabs } from "@base-ui/react/tabs";
+import { useNavigate } from "@tanstack/react-router";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
+import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
+import { useState, type ReactNode } from "react";
+
+import { isElectron } from "~/env";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { usePrimaryBotDetails, usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
+import { useProjects } from "~/state/entities";
+import ChatMarkdown from "../ChatMarkdown";
+import { runtimeModeConfig } from "../chat/runtimeModeConfig";
+import { botThreads, summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { SidebarInset } from "../ui/sidebar";
+import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
+import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { BotAvatar } from "./BotAvatar";
+import { botActivity, parseMemoryIndex, splitBotTasks, type MemoryEntry } from "./botProfile.logic";
+
+const TAB_CLASS =
+  "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
+const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
+const ROW_CLASS = "flex min-w-0 items-center justify-between gap-4 px-4 py-3 text-sm";
+
+function Muted({ children }: { readonly children: ReactNode }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
+function useShortDate() {
+  const locale = useLocale();
+  return (iso: string) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ""
+      : date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  };
+}
+
+function BotNotFound() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>
+          <T>Bot not found</T>
+        </EmptyTitle>
+        <EmptyDescription>
+          <T>This bot no longer exists.</T>
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+function ProfileTab({ bot }: { readonly bot: Bot }) {
+  const resolve = useMessages();
+  const details = usePrimaryBotDetails(bot.id);
+  const projects = useProjects();
+  const projectTitles = bot.projects.flatMap((id) => {
+    const title = projects.find((project) => project.id === id)?.title;
+    return title === undefined ? [] : [title];
+  });
+  const model =
+    bot.model === null
+      ? null
+      : [bot.model.model, bot.effort].filter((part) => part !== null).join(", ");
+  const none = (
+    <Muted>
+      <T>None</T>
+    </Muted>
+  );
+  return (
+    <div className={CARD_CLASS}>
+      <div className="flex flex-col gap-2 px-4 py-3 text-sm">
+        <div>
+          <div className="font-medium">
+            <T>Instructions</T>
+          </div>
+          {/* oxlint-disable-next-line yunoo/no-untranslated-copy -- a file name */}
+          <div className="text-xs text-muted-foreground">SOUL.md</div>
+        </div>
+        {details.data === null ? (
+          <Muted>{details.error ?? <T>Loading…</T>}</Muted>
+        ) : details.data.instructions.trim() === "" ? (
+          <Muted>
+            <T>No instructions yet</T>
+          </Muted>
+        ) : (
+          <ChatMarkdown text={details.data.instructions} cwd={undefined} parseRawHtml={false} />
+        )}
+      </div>
+      <div className={ROW_CLASS}>
+        <span className="font-medium">
+          <T>Projects</T>
+        </span>
+        <span className="flex flex-wrap justify-end gap-1.5">
+          {projectTitles.length === 0
+            ? none
+            : projectTitles.map((title) => (
+                <Badge key={title} variant="outline" size="control">
+                  {title}
+                </Badge>
+              ))}
+        </span>
+      </div>
+      <div className={ROW_CLASS}>
+        <span className="font-medium">
+          <T>Model</T>
+        </span>
+        {model === null ? (
+          <Muted>
+            <T>Default</T>
+          </Muted>
+        ) : (
+          <span>{model}</span>
+        )}
+      </div>
+      <div className={ROW_CLASS}>
+        <span className="font-medium">
+          <T>Permissions</T>
+        </span>
+        <span>{resolve(runtimeModeConfig[bot.permissions].label)}</span>
+      </div>
+      <div className={ROW_CLASS}>
+        <span className="font-medium">
+          <T>Skills</T>
+        </span>
+        <span className="flex flex-wrap justify-end gap-1.5">
+          {bot.skills.length === 0
+            ? none
+            : bot.skills.map((skill) => (
+                <Badge key={skill} variant="outline" size="control">
+                  {skill}
+                </Badge>
+              ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function TaskRow({ thread }: { readonly thread: BotThread }) {
+  const navigate = useNavigate();
+  const projects = useProjects();
+  const shortDate = useShortDate();
+  const project = projects.find((candidate) => candidate.id === thread.projectId);
+  return (
+    <li>
+      <button
+        type="button"
+        className={`${ROW_CLASS} w-full cursor-pointer text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none`}
+        onClick={() =>
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: { environmentId: thread.environmentId, threadId: thread.id },
+          })
+        }
+      >
+        <span className="min-w-0 truncate font-medium">{thread.title}</span>
+        <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+          {project === undefined ? null : <span className="truncate">{project.title}</span>}
+          <span>{shortDate(thread.updatedAt)}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function TaskGroup({
+  title,
+  threads,
+}: {
+  readonly title: ReactNode;
+  readonly threads: ReadonlyArray<BotThread>;
+}) {
+  if (threads.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+      <ul className={CARD_CLASS}>
+        {threads.map((thread) => (
+          <TaskRow key={thread.id} thread={thread} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
+  const { inProgress, done } = splitBotTasks(threads);
+  if (threads.length === 0) {
+    return (
+      <Empty size="compact">
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No tasks yet</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>Tasks this bot works on appear here.</T>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      <TaskGroup title={<T>In progress</T>} threads={inProgress} />
+      <TaskGroup title={<T>Done</T>} threads={done} />
+    </div>
+  );
+}
+
+function MemoryFile(props: { botId: BotId; path: BotMemoryPath; onBack: () => void }) {
+  const memory = usePrimaryBotMemory(props.botId, props.path);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <Button variant="ghost-muted" size="compact" onClick={props.onBack}>
+          <ArrowLeftIcon />
+          <T>Memory</T>
+        </Button>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{props.path}</span>
+      </div>
+      <div className="rounded-xl border bg-card px-4 py-3">
+        {memory.data === null ? (
+          <Muted>{memory.error ?? <T>Loading…</T>}</Muted>
+        ) : (
+          <ChatMarkdown text={memory.data} cwd={undefined} parseRawHtml={false} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MemoryTab({ botId }: { readonly botId: BotId }) {
+  const [openPath, setOpenPath] = useState<BotMemoryPath | null>(null);
+  const shortDate = useShortDate();
+  const index = usePrimaryBotMemory(botId, "MEMORY.md" as BotMemoryPath);
+  if (openPath !== null) {
+    return <MemoryFile botId={botId} path={openPath} onBack={() => setOpenPath(null)} />;
+  }
+  if (index.data === null) {
+    return <Muted>{index.error ?? <T>Loading…</T>}</Muted>;
+  }
+  const entries: ReadonlyArray<MemoryEntry> = parseMemoryIndex(index.data);
+  if (entries.length === 0) {
+    return (
+      <Empty size="compact">
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No memories yet</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>What this bot learns is kept here between tasks.</T>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <ul className={CARD_CLASS}>
+      {entries.map((entry) => (
+        <li key={entry.path}>
+          <button
+            type="button"
+            className={`${ROW_CLASS} w-full cursor-pointer text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none`}
+            onClick={() => setOpenPath(entry.path)}
+          >
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{entry.title}</span>
+              <span className="block truncate text-xs text-muted-foreground">{entry.path}</span>
+            </span>
+            {entry.date === null ? null : (
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {shortDate(entry.date)}
+              </span>
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ActivityTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
+  const shortDate = useShortDate();
+  const events = botActivity(threads);
+  if (events.length === 0) {
+    return (
+      <Empty size="compact">
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No activity yet</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>Tasks this bot starts and finishes appear here.</T>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <ul className={CARD_CLASS}>
+      {events.map((event) => (
+        <li key={event.key} className={ROW_CLASS}>
+          <span className="min-w-0 truncate">
+            <span className="text-muted-foreground">
+              {event.kind === "started" ? <T>Started</T> : <T>Finished</T>}
+            </span>{" "}
+            <span className="font-medium">{event.thread.title}</span>
+          </span>
+          <span className="shrink-0 text-xs text-muted-foreground">{shortDate(event.at)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null }) {
+  const { bot, environmentId } = props;
+  const gt = useGT();
+  const navigate = useNavigate();
+  const threads = botThreads(bot.id);
+  const { running } = summarizeBotThreads(threads);
+  const done = splitBotTasks(threads).done.length;
+  return (
+    <WorkspacePageContainer>
+      <div className="flex items-center gap-5">
+        <BotAvatar environmentId={environmentId} bot={bot} className="size-20 bg-muted" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-semibold">{bot.name}</h1>
+          <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {bot.role === "" ? null : <span>{bot.role}</span>}
+            {running > 0 ? <span>{gt`${{ count: running }} running`}</span> : null}
+            {done > 0 ? (
+              <span>
+                {gt`${plural(
+                  { count: done },
+                  {
+                    one: part`${{ count: done }} task done`,
+                    other: part`${{ count: done }} tasks done`,
+                  },
+                )}`}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => void navigate({ href: `/settings/bots/${bot.id}` })}
+        >
+          <PencilIcon />
+          <T>Edit</T>
+        </Button>
+      </div>
+      <Tabs.Root defaultValue="profile" className="flex flex-col gap-4">
+        <Tabs.List className="flex gap-5 border-b" aria-label={gt`Bot sections`}>
+          <Tabs.Tab value="profile" className={TAB_CLASS}>
+            <T>Profile</T>
+          </Tabs.Tab>
+          <Tabs.Tab value="tasks" className={TAB_CLASS}>
+            <T>Tasks</T>
+          </Tabs.Tab>
+          <Tabs.Tab value="memory" className={TAB_CLASS}>
+            <T>Memory</T>
+          </Tabs.Tab>
+          <Tabs.Tab value="activity" className={TAB_CLASS}>
+            <T>Activity</T>
+          </Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="profile" className="outline-none">
+          <ProfileTab bot={bot} />
+        </Tabs.Panel>
+        <Tabs.Panel value="tasks" className="outline-none">
+          <TasksTab threads={threads} />
+        </Tabs.Panel>
+        <Tabs.Panel value="memory" className="outline-none">
+          <MemoryTab botId={bot.id} />
+        </Tabs.Panel>
+        <Tabs.Panel value="activity" className="outline-none">
+          <ActivityTab threads={threads} />
+        </Tabs.Panel>
+      </Tabs.Root>
+    </WorkspacePageContainer>
+  );
+}
+
+export function BotProfilePage({ botId }: { readonly botId: string }) {
+  const gt = useGT();
+  const { environmentId, bots, loaded } = usePrimaryBots();
+  const bot = bots.find((candidate) => candidate.id === botId);
+  return (
+    <SidebarInset
+      {...workspaceAreaProps("bot-profile", 1)}
+      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
+    >
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+        <WorkspacePageHeader electron={isElectron} className="relative bg-background">
+          <WorkspaceBreadcrumb ariaLabel={gt`Bot breadcrumb`}>
+            <WorkspaceBreadcrumbItem>
+              <T>Bots</T>
+            </WorkspaceBreadcrumbItem>
+            {bot === undefined ? null : (
+              <>
+                <li aria-hidden="true" className="text-icon-muted">
+                  /
+                </li>
+                <WorkspaceBreadcrumbItem current>{bot.name}</WorkspaceBreadcrumbItem>
+              </>
+            )}
+          </WorkspaceBreadcrumb>
+        </WorkspacePageHeader>
+        <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+          {bot !== undefined ? (
+            <BotProfile key={bot.id} bot={bot} environmentId={environmentId} />
+          ) : loaded ? (
+            <BotNotFound />
+          ) : null}
+        </div>
+      </div>
+    </SidebarInset>
+  );
+}

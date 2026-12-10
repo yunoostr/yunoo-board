@@ -31,18 +31,22 @@ export const yunooCharacterFileName = ({ accessory, color }: BotYunooPicture) =>
 export function createBotEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  const list = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:bots:list",
+    tag: WS_METHODS.botsSubscribe,
+    transform: (events) =>
+      events.pipe(
+        Stream.scan((): ReadonlyArray<Bot> => [], applyBotEvent),
+        // The server sends the whole list first; the empty seed is not a state of its own.
+        Stream.drop(1),
+      ),
+  });
   // The server already writes one bot at a time; this keeps a field's saves in the order typed.
   const concurrency = {
     mode: "serial" as const,
     key: ({ environmentId }: { readonly environmentId: string }) => environmentId,
   };
   return {
-    /** One bot with its instructions and folder; the list does not carry them. */
-    get: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:bots:get",
-      tag: WS_METHODS.botsGet,
-      staleTimeMs: 0,
-    }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:create",
       tag: WS_METHODS.botsCreate,
@@ -64,15 +68,18 @@ export function createBotEnvironmentAtoms<R, E>(
       concurrency,
     }),
     /** Every bot of the environment, kept current by `bots.subscribe`. */
-    list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:bots:list",
-      tag: WS_METHODS.botsSubscribe,
-      transform: (events) =>
-        events.pipe(
-          Stream.scan((): ReadonlyArray<Bot> => [], applyBotEvent),
-          // The server sends the whole list first; the empty seed is not a state of its own.
-          Stream.drop(1),
-        ),
+    list,
+    /** A bot with its instructions, read again whenever the list changes. */
+    details: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:details",
+      tag: WS_METHODS.botsGet,
+      refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
+    }),
+    /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */
+    memory: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:memory",
+      tag: WS_METHODS.botsReadMemory,
+      staleTimeMs: 0,
     }),
   };
 }

@@ -1,6 +1,7 @@
 import {
   Bot,
   BOT_AVATAR_FILES,
+  BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
   BotId,
   BotFileInvalidError,
@@ -11,6 +12,7 @@ import {
   type BotDetails,
   type BotEvent,
   type BotList,
+  type BotReadMemoryInput,
   type BotPicture,
   type BotSetPictureInput,
   type BotUpdateInput,
@@ -91,6 +93,10 @@ export class Bots extends Context.Service<
     readonly get: (
       id: BotId,
     ) => Effect.Effect<BotDetails, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** `MEMORY.md` reads empty when absent; a note must exist. Nothing outside `memory/` is readable. */
+    readonly readMemory: (
+      input: BotReadMemoryInput,
+    ) => Effect.Effect<string, BotNotFoundError | BotStorageError>;
     readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
       input: BotUpdateInput,
@@ -204,6 +210,41 @@ const make = Effect.gen(function* () {
       }),
     );
     return { ...bot, instructions, folder: botDir(id) };
+  });
+
+  const readMemory: Bots["Service"]["readMemory"] = Effect.fn("Bots.readMemory")(function* ({
+    id,
+    path: file,
+  }) {
+    const realDir = yield* fs.realPath(botDir(id)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          Effect.fail(
+            error.reason._tag === "NotFound"
+              ? new BotNotFoundError({ id })
+              : storageError("read", id)(error),
+          ),
+      }),
+    );
+    const isIndex = file === "MEMORY.md";
+    const resolved = yield* fs.realPath(path.join(realDir, file)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          isIndex && error.reason._tag === "NotFound"
+            ? Effect.succeed(null)
+            : Effect.fail(storageError("read", id)(error)),
+      }),
+    );
+    if (resolved === null) return "";
+    // A symlink must not lead out of the bot's own memory.
+    const inside = isIndex
+      ? resolved === path.join(realDir, file)
+      : resolved.startsWith(path.join(realDir, "memory") + path.sep);
+    if (!inside) return yield* new BotNotFoundError({ id });
+    const content = yield* fs
+      .readFileString(resolved)
+      .pipe(Effect.mapError(storageError("read", id)));
+    return content.slice(0, BOT_MEMORY_MAX_CHARS);
   });
 
   const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input) {
@@ -330,6 +371,7 @@ const make = Effect.gen(function* () {
   return Bots.of({
     list,
     get,
+    readMemory,
     create,
     update,
     setPicture,

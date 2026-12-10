@@ -477,6 +477,7 @@ import {
   BotEvent,
   BotIdInput,
   BotList,
+  BotReadMemoryInput,
   BotSetPictureInput,
   BotUpdateInput,
 } from "./bots.ts";
@@ -692,6 +693,7 @@ export const WS_METHODS = {
 
   botsList: "bots.list",
   botsGet: "bots.get",
+  botsReadMemory: "bots.readMemory",
   botsCreate: "bots.create",
   botsUpdate: "bots.update",
   botsSetPicture: "bots.setPicture",
@@ -2609,6 +2611,12 @@ const WsBotsGetRpc = Rpc.make(WS_METHODS.botsGet, {
   error: BotRpcError,
 });
 
+const WsBotsReadMemoryRpc = Rpc.make(WS_METHODS.botsReadMemory, {
+  payload: BotReadMemoryInput,
+  success: Schema.String,
+  error: BotRpcError,
+});
+
 const WsBotsCreateRpc = Rpc.make(WS_METHODS.botsCreate, {
   payload: BotCreateInput,
   success: Bot,
@@ -2778,6 +2786,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,
+  WsBotsReadMemoryRpc,
   WsBotsCreateRpc,
   WsBotsUpdateRpc,
   WsBotsSetPictureRpc,

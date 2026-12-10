@@ -27,8 +27,7 @@ import {
   providerInstanceEntriesFor,
   resolveSelectableProviderInstanceEntry,
 } from "~/providerInstances";
-import { botEnvironment, usePrimaryBots } from "~/state/bots";
-import { useEnvironmentQuery } from "~/state/query";
+import { botEnvironment, usePrimaryBotDetails, usePrimaryBots } from "~/state/bots";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { shellEnvironment } from "~/state/shell";
@@ -39,7 +38,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
-import { BotAvatar } from "../sidebar/SidebarBotsSection";
+import { BotAvatar } from "../bots/BotAvatar";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -414,10 +413,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const { environmentId, bot } = props;
   const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
-  const details = useEnvironmentQuery(
-    botEnvironment.get({ environmentId, input: { id: bot.id } }),
-    m,
-  );
+  const details = usePrimaryBotDetails(bot.id);
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;

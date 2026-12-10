@@ -4,7 +4,7 @@ import { PlusIcon } from "lucide-react";
 
 import { useCreateBot, usePrimaryBots } from "~/state/bots";
 import { Button } from "../ui/button";
-import { BotAvatar } from "../sidebar/SidebarBotsSection";
+import { BotAvatar } from "../bots/BotAvatar";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 export function BotsSettings() {
