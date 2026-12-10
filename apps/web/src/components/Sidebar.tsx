@@ -284,6 +284,7 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -3826,6 +3827,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={threadSearchResults.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
+            />
+            <SidebarInboxEntry
+              onOpen={() => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/inbox" });
+              }}
             />
             <SidebarBotsSection
               onOpenBot={(bot) => {

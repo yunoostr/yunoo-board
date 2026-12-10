@@ -256,6 +256,10 @@
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"
     },
+    "./state/inbox": {
+      "types": "./src/state/inbox.ts",
+      "default": "./src/state/inbox.ts"
+    },
     "./state/assets": {
       "types": "./src/state/assets.ts",
       "default": "./src/state/assets.ts"
