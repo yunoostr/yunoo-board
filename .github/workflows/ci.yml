@@ -626,7 +626,7 @@ jobs:
         run: |
           required=(changes check_changed)
           if [[ "$(jq -r '.changes.outputs.sharded' <<< "$NEEDS")" == true ]]; then
-            required=(changes lint)
+            required=(changes lint build)
           fi
           failed=0
           for job in $(jq -r 'keys[]' <<< "$NEEDS"); do

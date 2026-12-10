@@ -118,6 +118,23 @@ describe("check:changed", () => {
     assert.isTrue(outputs.test_server);
     assert.isTrue(outputs.build);
   });
+
+  it("shards a pull request from 20 affected packages", () => {
+    const packages = Array.from({ length: 20 }, (_, index) => ({
+      name: `pkg${index}`,
+      dir: `packages/pkg${index}`,
+      hasTest: true,
+      deps: [],
+    }));
+    const sharded = (count: number) =>
+      decide(
+        packages.slice(0, count).map((pkg) => `${pkg.dir}/src/index.ts`),
+        packages,
+        false,
+      ).outputs.sharded;
+    assert.isFalse(sharded(19));
+    assert.isTrue(sharded(20));
+  });
 });
 
 // Hooks export GIT_DIR and GIT_INDEX_FILE, and user config or the default
