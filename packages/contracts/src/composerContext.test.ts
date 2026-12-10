@@ -95,7 +95,7 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
     pullRequest: {
       number: 42,
       title: "Improve context chips",
-      url: "upstream PR 42",
+      url: "https://github.com/yunoostr/yunoo-board/pull/42",
       headBranch: "feat/context-chips",
       baseBranch: "main",
       state: "open",

@@ -158,7 +158,7 @@ describe("parseAppLink", () => {
       ),
     ).toEqual({
       kind: "new-chat",
-      promptSearch: "prompt=Fix+the+bug&repo=pingdotgg%2Ft3code&provider=codex&model=gpt-5",
+      promptSearch: "prompt=Fix+the+bug&repo=yunoostr%2Fyunoo-board&provider=codex&model=gpt-5",
     });
     expect(parseAppLink("yunoo://threads/env-1/thread-1?prompt=Follow+up")).toEqual({
       kind: "thread",

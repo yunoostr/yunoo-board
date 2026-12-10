@@ -10946,7 +10946,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         host: "github.com",
         repository: "yunoostr/yunoo-board",
         number: 7,
-        url: "upstream PR 7",
+        url: "https://github.com/yunoostr/yunoo-board/pull/7",
         source: "agent" as const,
         linkedAt: DateTime.formatIso(at),
         snapshot: null,

@@ -21,7 +21,7 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     pr: {
       number: 42,
       title: "PR branch",
-      url: "upstream PR 42",
+      url: "https://github.com/yunoostr/yunoo-board/pull/42",
       baseRef: "main",
       headRef: "feature/current",
       state: "open",
@@ -34,7 +34,7 @@ function mergedFeaturePr(): NonNullable<VcsStatusResult["pr"]> {
   return {
     number: 42,
     title: "Feature PR",
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     baseRef: "main",
     headRef: "feature/current",
     state: "merged",
@@ -48,7 +48,7 @@ describe("resolveDisplayedThreadPr", () => {
     projectId: ProjectId.make("project-1"),
     repository: "yunoostr/yunoo-board",
     number: 42,
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
   };
   const provider = {
     kind: SourceControlProviderKind.make("github"),
@@ -109,7 +109,7 @@ describe("resolveDisplayedThreadPr", () => {
     const mainPr = {
       number: 99,
       title: "Unrelated main PR",
-      url: "upstream PR 99",
+      url: "https://github.com/yunoostr/yunoo-board/pull/99",
       baseRef: "develop",
       headRef: "main",
       state: "merged" as const,

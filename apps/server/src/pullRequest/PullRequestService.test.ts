@@ -764,7 +764,7 @@ it.effect("reads a repository once when several worktrees share it", () =>
           id: "p2",
           title: "yunoo worktree",
           workspaceRoot: "/b",
-          repository: "PingDotGG/Yunoo",
+          repository: "YunooStr/Yunoo-Board",
         }),
       ],
       providers: [

@@ -186,7 +186,14 @@ describe("browse navigation", () => {
 });
 
 describe("browse entry filtering", () => {
-  const entries = ["my-yunoo", "yunoo", "cotton", "Yunoo-old", ".yunoo", "docs"].map((name) => ({
+  const entries = [
+    "my-yunoo-board",
+    "yunoo-board",
+    "cotton",
+    "Yunoo-Board-old",
+    ".yunoo",
+    "docs",
+  ].map((name) => ({
     name,
     fullPath: `~/code/${name}`,
   }));
@@ -194,9 +201,9 @@ describe("browse entry filtering", () => {
     filterFilesystemBrowseEntries(entries, query).visibleEntries.map((entry) => entry.name);
 
   it("matches substrings and subsequences, best match first", () => {
-    expect(names("code")).toEqual(["yunoo", "Yunoo-old", "my-yunoo"]);
-    expect(names("yunooc")).toEqual(["yunoo", "Yunoo-old", "my-yunoo"]);
-    expect(names("tcd")).toEqual(["yunoo", "Yunoo-old", "my-yunoo"]);
+    expect(names("board")).toEqual(["yunoo-board", "Yunoo-Board-old", "my-yunoo-board"]);
+    expect(names("yunoob")).toEqual(["yunoo-board", "Yunoo-Board-old", "my-yunoo-board"]);
+    expect(names("ybd")).toEqual(["yunoo-board", "Yunoo-Board-old", "my-yunoo-board"]);
     expect(names("xyz")).toEqual([]);
   });
 });

@@ -4150,7 +4150,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           projectId,
           repository: "yunoostr/yunoo-board",
           number: 1,
-          url: "upstream PR 1",
+          url: "https://github.com/yunoostr/yunoo-board/pull/1",
         },
       });
       for (const [index, number] of [2, 2, 1, 3].entries()) {
@@ -4159,7 +4159,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`branch-pr-link-${index}`),
           threadId,
           host: "GitHub.com",
-          repository: "Pingdotgg/yunoo",
+          repository: "Yunoostr/yunoo-board",
           number,
           url: `https://github.com/yunoostr/yunoo-board/pull/${number}`,
           source: "manual",
@@ -4184,7 +4184,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         host: "github.com",
         repository: "yunoostr/yunoo-board",
         number: 4,
-        url: "upstream PR 4",
+        url: "https://github.com/yunoostr/yunoo-board/pull/4",
         source: "manual",
       });
       assert.isTrue((yield* maintenance.rebuild).valid);
@@ -4202,7 +4202,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         host: "github.com",
         repository: "yunoostr/yunoo-board",
         number: 1,
-        url: "upstream PR 1",
+        url: "https://github.com/yunoostr/yunoo-board/pull/1",
         source: "manual",
       });
       assert.deepEqual(yield* sources(), ["2:manual", "3:manual", "4:manual", "1:manual"]);
@@ -4251,7 +4251,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const key = {
         tracker: IssueTrackerKind.make("github"),
         host: "GitHub.com",
-        scope: "Pingdotgg/yunoo",
+        scope: "Yunoostr/yunoo-board",
         key: "42",
       };
       yield* orchestrator.dispatch({
@@ -4260,7 +4260,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         projectId,
-        url: "upstream issue 42",
+        url: "https://github.com/yunoostr/yunoo-board/issues/42",
         displayKey: "#42",
         title: "Issue links",
         source: "manual",
@@ -4274,7 +4274,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         host: "github.com",
         scope: "yunoostr/yunoo-board",
         projectId,
-        url: "upstream issue 42",
+        url: "https://github.com/yunoostr/yunoo-board/issues/42",
         displayKey: "#42",
         title: "Issue links, renamed",
         source: "agent",
@@ -4292,7 +4292,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         [
           {
             host: "github.com",
-            scope: "Pingdotgg/yunoo",
+            scope: "Yunoostr/yunoo-board",
             key: "42",
             source: "manual",
             title: "Issue links",
@@ -4331,7 +4331,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         worktreePath: null,
       });
       const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
-      const url = "upstream PR 7";
+      const url = "https://github.com/yunoostr/yunoo-board/pull/7";
       const watchOf = Effect.map(
         orchestrator.getThreadShell(threadId),
         (thread) => thread?.pullRequests?.[0]?.watch,
@@ -4461,7 +4461,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "upstream PR 7", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/7", source: "agent" },
           ...(until !== undefined && { until }),
         });
 
@@ -4628,7 +4628,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         watching: true,
-        link: { url: "upstream PR 7", source: "agent" },
+        link: { url: "https://github.com/yunoostr/yunoo-board/pull/7", source: "agent" },
       });
       const started = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch;
       assert.isDefined(started);
@@ -4740,7 +4740,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         repository: "yunoostr/yunoo-board",
         number: 7,
         watching: true,
-        link: { url: "upstream PR 7", source: "agent" as const },
+        link: { url: "https://github.com/yunoostr/yunoo-board/pull/7", source: "agent" as const },
       };
       const watched = Effect.map(
         orchestrator.getThreadShell(threadId),
@@ -4814,7 +4814,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           repository: "yunoostr/yunoo-board",
           number: 8,
           watching: true,
-          link: { url: "upstream PR 8", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/8", source: "agent" },
         });
         let disconnected = false;
         let passed = false;
@@ -4977,7 +4977,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         repository: "yunoostr/yunoo-board",
         number: 15,
         watching: true,
-        link: { url: "upstream PR 15", source: "agent" },
+        link: { url: "https://github.com/yunoostr/yunoo-board/pull/15", source: "agent" },
       });
       const reactor = yield* PullRequestWatchReactor.make.pipe(
         Effect.provide(
@@ -5228,7 +5228,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "upstream PR 16", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/16", source: "agent" },
         });
       yield* watch("start");
 
@@ -5362,7 +5362,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           commandId: CommandId.make(`pr-watch-start-link-${label}`),
           threadId,
           ...key,
-          url: "upstream PR 13",
+          url: "https://github.com/yunoostr/yunoo-board/pull/13",
           source: "manual",
         });
         yield* orchestrator.dispatch({
@@ -5483,7 +5483,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           repository: "yunoostr/yunoo-board",
           number: 12,
           watching: on,
-          link: { url: "upstream PR 12", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/12", source: "agent" },
         });
       yield* watch(true, "start");
 
@@ -5728,7 +5728,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           repository: "yunoostr/yunoo-board",
           number: 12,
           watching: on,
-          link: { url: "upstream PR 12", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/12", source: "agent" },
         });
       yield* watch(true, "start");
 
@@ -5859,7 +5859,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         threadId,
         ...key,
         watching: true,
-        link: { url: "upstream PR 14", source: "agent" },
+        link: { url: "https://github.com/yunoostr/yunoo-board/pull/14", source: "agent" },
       });
 
       // A docs-only push that path filters keep every workflow off.
@@ -5966,7 +5966,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "upstream PR 15", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/15", source: "agent" },
         });
 
         let checks: PullRequestDetail["checks"] = [
@@ -6150,7 +6150,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "upstream PR 16", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/16", source: "agent" },
         });
         yield* PubSub.publishAll(
           domainEvents,
@@ -6215,7 +6215,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           threadId,
           ...key,
           watching: true,
-          link: { url: "upstream PR 14", source: "agent" },
+          link: { url: "https://github.com/yunoostr/yunoo-board/pull/14", source: "agent" },
         });
 
         let reads = 0;
@@ -6323,7 +6323,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         repository: "yunoostr/yunoo-board",
         number: 7,
         watching: true,
-        link: { url: "upstream PR 7", source: "agent" },
+        link: { url: "https://github.com/yunoostr/yunoo-board/pull/7", source: "agent" },
       });
       let removal: PullRequestDetail["mergeQueueRemoval"];
       const host = Layer.mergeAll(
@@ -6413,7 +6413,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         worktreePath: null,
       });
       const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
-      const url = "upstream PR 7";
+      const url = "https://github.com/yunoostr/yunoo-board/pull/7";
       yield* orchestrator.dispatch({
         type: "thread.pull-request.link",
         commandId: CommandId.make(`pr-watch-wake-link-${mode}`),
@@ -6592,7 +6592,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       threadId,
       ...key,
       watching: true,
-      link: { url: "upstream PR 7", source: "agent" },
+      link: { url: "https://github.com/yunoostr/yunoo-board/pull/7", source: "agent" },
     });
     let watch = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch;
     assert.isDefined(watch);
@@ -6751,7 +6751,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
             commandId: CommandId.make(`${threadId}-relink`),
             threadId,
             ...key,
-            url: "upstream PR 7",
+            url: "https://github.com/yunoostr/yunoo-board/pull/7",
             source: "manual",
           });
         }
@@ -12023,7 +12023,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         worktreePath: null,
       });
       const key = { host: "github.com", repository: "yunoostr/yunoo-board" };
-      const repositoryWebUrl = "upstream PR 2";
+      const repositoryWebUrl = "https://github.com/yunoostr/yunoo-board/pull/2";
       for (const number of [1, 2]) {
         yield* orchestrator.dispatch({
           type: "thread.pull-request.link",
@@ -12037,8 +12037,8 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         });
       }
       const watchedLink = {
-        url: "upstream PR 3",
-        repositoryWebUrl: "upstream PR 3",
+        url: "https://github.com/yunoostr/yunoo-board/pull/3",
+        repositoryWebUrl: "https://github.com/yunoostr/yunoo-board/pull/3",
         source: "manual" as const,
       };
       yield* orchestrator.dispatch({
@@ -12078,7 +12078,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           kind: "native",
           id: "updated",
           number: 2,
-          url: "upstream PR 2",
+          url: "https://github.com/yunoostr/yunoo-board/pull/2",
           base: "main",
           layers: [],
         },

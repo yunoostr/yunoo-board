@@ -339,7 +339,7 @@ describe("fix findings handoff", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -419,7 +419,7 @@ describe("findings that cannot be attached", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -455,7 +455,7 @@ describe("one finding handed over on its own", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -500,7 +500,7 @@ describe("asking about a change rather than working on it", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -537,7 +537,7 @@ describe("asking about a change rather than working on it", () => {
 describe("adding a remark to the chat", () => {
   const pullRequest = {
     number: 42,
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
     reviewThreads: [],
   };
   const remark = (id: string, body: string): PullRequestComment => ({
@@ -562,7 +562,7 @@ describe("adding a remark to the chat", () => {
   });
 
   it("gives a GitHub review summary its link and the line comments it posted", () => {
-    const url = "upstream PR 42";
+    const url = "https://github.com/yunoostr/yunoo-board/pull/42";
     const review: PullRequestComment = {
       ...remark("r9", "One misplaced doc comment inline."),
       kind: "review",
@@ -799,7 +799,7 @@ describe("pull request panel context beside a thread", () => {
       projectId: "proj-a",
       repository: "yunoostr/yunoo-board",
       number: 10856,
-      url: "upstream PR 10856",
+      url: "https://github.com/yunoostr/yunoo-board/pull/10856",
     },
   };
 
@@ -1001,7 +1001,7 @@ describe("cached pull request detail", () => {
     });
     expect(pullRequestReferenceHostTarget(pr, github)).toEqual({
       provider: "github",
-      url: "upstream PR 49038",
+      url: "https://github.com/yunoostr/yunoo-board/pull/49038",
     });
     expect(pullRequestReferenceHostTarget({ ...pr, host: "github.com" }, github).provider).toBe(
       "github",

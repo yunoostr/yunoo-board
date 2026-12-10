@@ -45,12 +45,12 @@ describe("add project shared logic", () => {
 
   it("clones the repository when given a page URL copied from the browser", () => {
     for (const [pageUrl, pageRoute, repository] of [
-      ["https://github.com/yunoostr/yunoo-board/tree/main", "/tree/", "yunoo"],
+      ["https://github.com/yunoostr/yunoo-board/tree/main", "/tree/", "yunoo-board"],
       ["https://gitlab.com/gitlab-org/gitlab-runner/-/tree/main", "/-/", "gitlab-runner"],
-      ["https://git.cafe/yunoostr/yunoo-board/tree/main", "/tree/", "yunoo"],
+      ["https://git.cafe/yunoostr/yunoo-board/tree/main", "/tree/", "yunoo-board"],
       ["https://gitlab.example.test/g/p/-/blob/main/src/branch/x", "/-/", "p"],
       ["https://code.company.test/g/p/-/tree/main", "/-/", "p"],
-      ["https://github.com/yunoostr/yunoo-board/tree/release.git", "/tree/", "yunoo"],
+      ["https://github.com/yunoostr/yunoo-board/tree/release.git", "/tree/", "yunoo-board"],
     ] as const) {
       const cloneUrl = normalizePastedCloneUrl(pageUrl);
       expect(cloneUrl).not.toContain(pageRoute);

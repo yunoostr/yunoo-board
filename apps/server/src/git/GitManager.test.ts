@@ -1103,7 +1103,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 216,
                 title: "Saved branch PR",
-                url: "upstream PR 216",
+                url: "https://github.com/yunoostr/yunoo-board/pull/216",
                 baseRefName: "main",
                 headRefName: "feature/saved-branch",
                 headSha: "a".repeat(40),
@@ -1123,7 +1123,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(pullRequest).toMatchObject({
         number: 216,
         title: "Saved branch PR",
-        url: "upstream PR 216",
+        url: "https://github.com/yunoostr/yunoo-board/pull/216",
         baseRef: "main",
         headRef: "feature/saved-branch",
         headSha: "a".repeat(40),
@@ -1162,7 +1162,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 217,
                 title: "Deleted local branch PR",
-                url: "upstream PR 217",
+                url: "https://github.com/yunoostr/yunoo-board/pull/217",
                 baseRefName: "main",
                 headRefName: "feature/deleted-local-branch",
                 state: "merged",
@@ -1394,7 +1394,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 215,
                 title: "Merged branch was deleted",
-                url: "upstream PR 215",
+                url: "https://github.com/yunoostr/yunoo-board/pull/215",
                 baseRefName: "main",
                 headRefName: "feature/merged-branch-deleted",
                 state: "merged",
@@ -1412,7 +1412,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 215,
         title: "Merged branch was deleted",
-        url: "upstream PR 215",
+        url: "https://github.com/yunoostr/yunoo-board/pull/215",
         baseRef: "main",
         headRef: "feature/merged-branch-deleted",
         state: "merged",
@@ -1447,7 +1447,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   const squashMergedPr = (branch: string, headSha: string): FakeChangeRequest => ({
     number: 217,
     title: "Feature work",
-    url: "upstream PR 217",
+    url: "https://github.com/yunoostr/yunoo-board/pull/217",
     baseRefName: "main",
     headRefName: branch,
     headSha,
@@ -1669,7 +1669,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 1661,
                   title: "Fork PR from main",
-                  url: "upstream PR 1661",
+                  url: "https://github.com/yunoostr/yunoo-board/pull/1661",
                   baseRefName: "main",
                   headRefName: "main",
                   state: "open",
@@ -2915,7 +2915,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 2284,
             title: "Improve branch mismatch warnings",
-            url: "upstream PR 2284",
+            url: "https://github.com/yunoostr/yunoo-board/pull/2284",
             baseRefName: "main",
             headRefName: "yunoo/git-audit-stability",
             state: "open",
@@ -4207,7 +4207,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 1661,
                   title: "Fork PR with same branch name",
-                  url: "upstream PR 1661",
+                  url: "https://github.com/yunoostr/yunoo-board/pull/1661",
                   baseRefName: "main",
                   headRefName: "feature/no-fork-match",
                   state: "open",

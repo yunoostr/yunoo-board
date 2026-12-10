@@ -204,9 +204,9 @@ describe("chain selection and badge state", () => {
 describe("threadSearchPullRequests", () => {
   const branchPullRequest = {
     projectId: ProjectId.make("project"),
-    repository: "PingDotGG/Yunoo",
+    repository: "YunooStr/Yunoo-Board",
     number: 42,
-    url: "upstream PR 42",
+    url: "https://github.com/yunoostr/yunoo-board/pull/42",
   };
 
   it("drops a branch PR that duplicates a titled link", () => {
@@ -224,7 +224,7 @@ describe("threadSearchPullRequests", () => {
       {
         number: 42,
         title: "Fix login crash",
-        references: ["yunoostr/yunoo-board#42", "upstream PR 42"],
+        references: ["yunoostr/yunoo-board#42", "https://github.com/yunoostr/yunoo-board/pull/42"],
       },
     ]);
   });
@@ -253,7 +253,7 @@ describe("threadPullRequestSearchTerms", () => {
     });
     expect(terms).toContain("#12");
     expect(terms).toContain("yunoostr/yunoo-board#12");
-    expect(terms).toContain("upstream PR 12");
+    expect(terms).toContain("https://github.com/yunoostr/yunoo-board/pull/12");
     expect(terms).toContain("Fix login");
     expect(terms).toContain("#34");
     expect(terms.join(" ")).not.toContain("56");
@@ -340,7 +340,11 @@ describe("selectInlineLinkedPullRequests", () => {
       10, 11, 12, 13,
     ]);
 
-    const plan = selectInlineLinkedPullRequests(allLinks, "upstream PR 11/", "open_pr");
+    const plan = selectInlineLinkedPullRequests(
+      allLinks,
+      "https://github.com/yunoostr/yunoo-board/pull/11/",
+      "open_pr",
+    );
     expect(plan.inline.map((line) => line.link.number)).toEqual([11, 10, 12]);
     expect(plan.openCount).toBe(1);
     expect(plan.totalCount).toBe(4);
@@ -388,7 +392,7 @@ describe("selectInlineLinkedPullRequests", () => {
     for (const url of [
       "https://github.example.com/yunoostr/yunoo-board/pull/10",
       "https://github.com/other/repo/pull/10",
-      "upstream PR 11",
+      "https://github.com/yunoostr/yunoo-board/pull/11",
     ]) {
       expect(
         selectInlineLinkedPullRequests([suffixed], url, "open_pr").quickActionDuplicatesLinkedPr,

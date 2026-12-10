@@ -769,7 +769,7 @@ describe("V2 environment commands", () => {
       const link = {
         host: "github.com",
         repository: "yunoostr/yunoo-board",
-        url: "upstream PR 7",
+        url: "https://github.com/yunoostr/yunoo-board/pull/7",
         source: "agent" as const,
         linkedAt: "2026-10-05T00:00:00.000Z",
         snapshot: null,

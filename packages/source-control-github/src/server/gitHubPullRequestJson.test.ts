@@ -48,7 +48,7 @@ const user = (login: string, fields: Record<string, unknown> = {}) => ({
 const row = (fields: Record<string, unknown>) => ({
   number: 1,
   title: "Add the pull requests page",
-  url: "upstream PR 1",
+  url: "https://github.com/yunoostr/yunoo-board/pull/1",
   author: null,
   headRefName: "feat/page",
   baseRefName: "main",
@@ -355,7 +355,7 @@ describe("pull request detail decoding", () => {
           pullRequest: {
             number: 7,
             title: "Detail",
-            url: "upstream PR 7",
+            url: "https://github.com/yunoostr/yunoo-board/pull/7",
             body: "Body",
             state: "OPEN",
             isDraft: false,

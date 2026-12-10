@@ -44,7 +44,8 @@ const upstreamReference = (kind: string, number: string) =>
   `upstream ${kind === "pull" ? "PR" : "issue"} ${number}`;
 
 type Replacer = (substring: string, ...groups: Array<string>) => string;
-const SPECIFIC: ReadonlyArray<readonly [RegExp, string | Replacer]> = [
+// Prose (docs, eval cases, comments) cites upstream PRs and issues as text; code keeps a URL.
+const UPSTREAM_REFERENCES: ReadonlyArray<readonly [RegExp, Replacer]> = [
   [
     new RegExp(
       String.raw`\[([^\]]*)\]\(https://github\.com/${UPSTREAM}/(pull|issues)/(\d+)[^)]*\)`,
@@ -56,7 +57,19 @@ const SPECIFIC: ReadonlyArray<readonly [RegExp, string | Replacer]> = [
     new RegExp(String.raw`https://github\.com/${UPSTREAM}/(pull|issues)/(\d+)`, "g"),
     (_match, kind: string, number: string) => upstreamReference(kind, number),
   ],
-  [new RegExp(UPSTREAM, "g"), "yunoostr/yunoo-board"],
+  [
+    new RegExp(String.raw`//(.*)https://github\.com/${UPSTREAM}/(pull|issues)/(\d+)`, "g"),
+    (_match, before: string, kind: string, number: string) =>
+      `//${before}${upstreamReference(kind, number)}`,
+  ],
+];
+const isProse = (file: string) => /\.(md|ndjson)$|^evals\//.test(file);
+
+const SPECIFIC: ReadonlyArray<readonly [RegExp, string | Replacer]> = [
+  [
+    new RegExp(UPSTREAM, "gi"),
+    (match: string) => (match === UPSTREAM ? "yunoostr/yunoo-board" : "YunooStr/Yunoo-Board"),
+  ],
   // yunoo has no domain yet: links go to the repository, example addresses to example.com.
   [new RegExp(String.raw`https://${OLD}\.codes/(install\.(sh|ps1))`, "g"), `${RAW}/scripts/$1`],
   [
@@ -106,14 +119,16 @@ const isBase64Run = (text: string, index: number) => {
   // long identifiers have no `+`, `=` or digits besides the brand's own.
   return (
     run.length >= 60 &&
-    run.split("/").some((part) => part.length >= 30) &&
-    (/[+/=]/.test(run) || (run.match(/[0-9]/g)?.length ?? 0) >= 2)
+    ((run.match(/[0-9]/g)?.length ?? 0) >= 3 || /=/.test(run)) &&
+    (/[+=]/.test(run) || run.split("/").some((part) => part.length >= 30))
   );
 };
 
 /** Rewrites each old brand token in `text` to its yunoo spelling, keeping the casing style. */
-export function renameBrand(text: string): string {
+export function renameBrand(text: string, file = ""): string {
   let out = text.replaceAll(MODEL_LIST_URL, PLACEHOLDER);
+  const references = isProse(file) ? UPSTREAM_REFERENCES.slice(0, 2) : UPSTREAM_REFERENCES.slice(2);
+  for (const [pattern, replacement] of references) out = out.replace(pattern, replacement);
   for (const [pattern, replacement] of SPECIFIC) {
     out =
       typeof replacement === "string"
@@ -171,10 +186,12 @@ function main() {
           .map((line) => {
             if (!line.startsWith("+") || line.startsWith("+++")) return line;
             // Minified bundles reuse short names that look like the brand; only our `__` hooks move.
-            return line.length > 300 ? line.replaceAll(`__${OLD}`, "__yunoo") : renameBrand(line);
+            return line.length > 300
+              ? line.replaceAll(`__${OLD}`, "__yunoo")
+              : renameBrand(line, file);
           })
           .join("\n")
-      : renameBrand(before);
+      : renameBrand(before, file);
     if (after === before) continue;
     NodeFS.writeFileSync(path, after);
     changed++;

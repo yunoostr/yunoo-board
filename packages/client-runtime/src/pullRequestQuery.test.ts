@@ -86,9 +86,9 @@ describe("colon-namespaced labels typed as a search", () => {
   });
 
   it("leaves a pasted link alone rather than naming a label after its scheme", () => {
-    const parsed = parsePullRequestQuery("upstream PR 1");
+    const parsed = parsePullRequestQuery("https://github.com/yunoostr/yunoo-board/pull/1");
     expect(parsed.filters.labels).toBeUndefined();
-    expect(parsed.text).toBe("upstream PR 1");
+    expect(parsed.text).toBe("https://github.com/yunoostr/yunoo-board/pull/1");
   });
 });
 

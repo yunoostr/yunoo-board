@@ -22,7 +22,7 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
 
   it("reads a GitCafe pull request at its canonical /pull/ path and the older /pulls/ path", () => {
     for (const path of ["pull", "pulls"]) {
-      const url = `https://git.cafe/PingDotGG/Yunoo/${path}/23897`;
+      const url = `https://git.cafe/YunooStr/Yunoo-Board/${path}/23897`;
       expect(parse(url), path).toEqual({
         host: "git.cafe",
         repository: "yunoostr/yunoo-board",
@@ -154,13 +154,13 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
 });
 
 describe("sourceControlClients.isSameChangeRequest", () => {
-  const linked = "upstream PR 42";
+  const linked = "https://github.com/yunoostr/yunoo-board/pull/42";
 
   it("matches the same pull request whatever its case or trailing path", () => {
     expect(
       sourceControlClients.isSameChangeRequest(
         linked,
-        "https://github.com/PingDotGG/Yunoo/pull/42/files",
+        "https://github.com/YunooStr/Yunoo-Board/pull/42/files",
       ),
     ).toBe(true);
   });

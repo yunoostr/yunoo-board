@@ -19,12 +19,12 @@ describe("prompt-link-model", () => {
         repo: "yunoostr/yunoo-board",
         extra: "ignored",
       }),
-    ).toBe("prompt=Review+this&repo=pingdotgg%2Ft3code");
+    ).toBe("prompt=Review+this&repo=yunoostr%2Fyunoo-board");
     expect(
       promptLinkSearchFromQuery(
         new URLSearchParams("prompt=Hi&pr=yunoostr/yunoo-board/12&foo=bar"),
       ),
-    ).toBe("prompt=Hi&pr=pingdotgg%2Ft3code%2F12");
+    ).toBe("prompt=Hi&pr=yunoostr%2Fyunoo-board%2F12");
     expect(withoutPromptLinkParams({ prompt: "Hi", repo: "a/b", keep: 1 })).toEqual({ keep: 1 });
   });
 

@@ -50,7 +50,7 @@ const LIST_RESULT: PullRequestListResult = {
       repository: "yunoostr/yunoo-board",
       number: 1,
       title: "Add a pull requests page",
-      url: "upstream PR 1",
+      url: "https://github.com/yunoostr/yunoo-board/pull/1",
       author: { login: "octocat", name: null, avatarUrl: null },
       headBranch: "feat/page",
       baseBranch: "main",

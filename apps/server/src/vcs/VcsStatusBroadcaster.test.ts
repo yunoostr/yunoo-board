@@ -62,7 +62,7 @@ const remoteStatusWithPr: VcsStatusRemoteResult = {
   pr: {
     number: 2978,
     title: "[codex] Rewrite client connection architecture",
-    url: "upstream PR 2978",
+    url: "https://github.com/yunoostr/yunoo-board/pull/2978",
     baseRef: "main",
     headRef: "upstream-topic",
     state: "open",

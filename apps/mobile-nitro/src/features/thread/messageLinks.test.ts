@@ -25,7 +25,7 @@ describe("messageLinkTarget", () => {
       [
         "yunoo-thread://v2/env-there/thread-1",
         `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-there/thread-1`,
-        "upstream PR 49508",
+        "https://github.com/yunoostr/yunoo-board/pull/49508",
         "//example.com/docs",
         "http://localhost:3000/page",
         "http://0.0.0.0:5173",
@@ -46,7 +46,7 @@ describe("messageLinkTarget", () => {
     ).toEqual([
       "thread env-there thread-1",
       "thread env-there thread-1",
-      "web upstream PR 49508",
+      "web https://github.com/yunoostr/yunoo-board/pull/49508",
       "web https://example.com/docs",
       "loopback http://localhost:3000/page",
       "loopback http://localhost:5173/",

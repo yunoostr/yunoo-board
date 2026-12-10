@@ -180,9 +180,9 @@ describe("DesktopShellEnvironment", () => {
         const stateDir = yield* fs.makeTempDirectoryScoped();
         const cachePath = `${stateDir}/shell-environment-cache.json`;
         const inheritedPath =
-          "/tmp/.mount_Yunoo-Codold123/usr/bin:/launcher/bin:/opt/yunoo.AppDir/usr/bin";
-        const cachedPath = "/cached/bin:/tmp/.mount_Yunoo-Codcache1/usr/bin";
-        const discoveredPath = "/fresh/bin:/tmp/.mount_Yunoo-Codprobe1/usr/bin";
+          "/tmp/.mount_yunoo-old123/usr/bin:/launcher/bin:/opt/yunoo.AppDir/usr/bin";
+        const cachedPath = "/cached/bin:/tmp/.mount_yunoo-cache1/usr/bin";
+        const discoveredPath = "/fresh/bin:/tmp/.mount_yunoo-probe1/usr/bin";
         const retainedPath = "/tmp/tools:/tmp/.mount_Other123/usr/bin:/opt/yunoo.AppDir-backup/bin";
         const cleanInherited = scrub
           ? `/launcher/bin${runtime.APPDIR ? "" : ":/opt/yunoo.AppDir/usr/bin"}`

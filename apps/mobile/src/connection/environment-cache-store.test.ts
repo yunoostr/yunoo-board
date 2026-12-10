@@ -504,7 +504,7 @@ describe("mobile SQLite environment cache store", () => {
         host: "github.com",
         repository: "yunoostr/yunoo-board",
         number: 42,
-        url: "upstream PR 42",
+        url: "https://github.com/yunoostr/yunoo-board/pull/42",
         source: "agent",
         linkedAt: "2026-07-29T12:00:00.000Z",
         snapshot: null,

@@ -229,9 +229,9 @@ describe("scoreThreadSearch", () => {
           branch: "yunoo/diagnose-connect",
           projectTitle: "yunoo",
         }),
-        thread("Relay Tunnel Lifecycle Review", { projectTitle: "yunoo" }),
+        thread("yunoo Connect Tunnel Lifecycle Review", { projectTitle: "yunoo" }),
       ])[0],
-    ).toBe("Relay Tunnel Lifecycle Review");
+    ).toBe("yunoo Connect Tunnel Lifecycle Review");
     expect(
       rankTitles("yunoo", [
         thread("Fix sidebar lag", { ...busy, projectTitle: "yunoo", branch: "yunoo/sidebar" }),
@@ -263,8 +263,8 @@ describe("scoreThreadSearch", () => {
       [],
     );
     // Words with digits still forgive one.
-    expect(rankTitles("yunoocoed", [thread("yunoo perf audit"), thread("Other")])).toEqual([
-      "yunoo perf audit",
+    expect(rankTitles("s3bucekt", [thread("s3bucket perf audit"), thread("Other")])).toEqual([
+      "s3bucket perf audit",
     ]);
     expect(rankTitles("oath2", [thread("Fix oauth2 redirect")])).toEqual(["Fix oauth2 redirect"]);
     // A typo beats a mid-word accident: "ilde" is "idle", not the middle of "Builder".
@@ -499,14 +499,17 @@ describe("scoreThreadSearch with heavy use and loose input", () => {
       pullRequests: [
         {
           number: 22889,
-          references: ["yunoostr/yunoo-board#22889", "upstream PR 22889"],
+          references: [
+            "yunoostr/yunoo-board#22889",
+            "https://github.com/yunoostr/yunoo-board/pull/22889",
+          ],
         },
       ],
     });
     for (const query of [
-      "yunoo#22889",
+      "yunoo-board#22889",
       "github.com/yunoostr/yunoo-board/pull/22889",
-      "upstream PR 22889/files",
+      "https://github.com/yunoostr/yunoo-board/pull/22889/files",
       "5fe6f59c",
       "beebox",
     ]) {

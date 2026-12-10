@@ -243,7 +243,7 @@ it.layer(layerTest)("LegacyV1ThreadImporter", (it) => {
           '2026-01-04T00:00:00.000Z',
           '2026-01-02T00:00:00.000Z',
           'm',
-          '{"projectId":"project:legacy-import","repository":"yunoostr/yunoo-board","number":9000,"url":"upstream PR 9000"}',
+          '{"projectId":"project:legacy-import","repository":"yunoostr/yunoo-board","number":9000,"url":"https://github.com/yunoostr/yunoo-board/pull/9000"}',
           NULL
         )
       `;
@@ -335,11 +335,11 @@ it.layer(layerTest)("LegacyV1ThreadImporter", (it) => {
           thread_id, host, repository, number, url, source, linked_at, snapshot_json
         ) VALUES
           (${threadId}, 'github.com', 'yunoostr/yunoo-board', 9002,
-            'upstream PR 9002', 'created',
+            'https://github.com/yunoostr/yunoo-board/pull/9002', 'created',
             '2026-01-03T00:00:00.000Z',
             '{"state":"open","title":"Second PR","headBranch":"feature-two","baseBranch":"main","isDraft":false,"updatedAt":"2026-01-03T00:00:00.000Z","syncedAt":"2026-01-03T00:00:00.000Z"}'),
           (${threadId}, 'github.com', 'yunoostr/yunoo-board', 9003,
-            'upstream PR 9003', 'manual',
+            'https://github.com/yunoostr/yunoo-board/pull/9003', 'manual',
             '2026-01-04T00:00:00.000Z', NULL)
       `;
 
@@ -593,8 +593,8 @@ it.layer(layerTest)("LegacyV1ThreadImporter", (it) => {
           '2026-01-01T00:00:00.000Z',
           '2026-01-02T00:00:00.000Z',
           'm',
-          '{"projectId":"project:legacy-metadata-upgrade","repository":"yunoostr/yunoo-board","number":9000,"url":"upstream PR 9000"}',
-          '{"projectId":"project:legacy-metadata-upgrade","repository":"yunoostr/yunoo-board","number":9001,"url":"upstream PR 9001"}',
+          '{"projectId":"project:legacy-metadata-upgrade","repository":"yunoostr/yunoo-board","number":9000,"url":"https://github.com/yunoostr/yunoo-board/pull/9000"}',
+          '{"projectId":"project:legacy-metadata-upgrade","repository":"yunoostr/yunoo-board","number":9001,"url":"https://github.com/yunoostr/yunoo-board/pull/9001"}',
           'az'
         )
       `;

@@ -325,7 +325,7 @@ it.effect.each([false, true])(
                   baseUrl: "https://bitbucket.org",
                 },
                 remoteName: "upstream",
-                remoteUrl: "git@bitbucket.org:PingDotGG/Yunoo.git",
+                remoteUrl: "git@bitbucket.org:YunooStr/Yunoo-Board.git",
               },
             }
           : {}),

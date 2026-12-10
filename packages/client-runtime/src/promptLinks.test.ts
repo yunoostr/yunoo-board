@@ -125,7 +125,7 @@ describe("parseNewThreadLink", () => {
     for (const [pr, pullRequest] of [
       ["yunoostr/yunoo-board/42", yunoo],
       ["yunoostr/yunoo-board#42", yunoo],
-      ["upstream PR 42/files", yunoo],
+      ["https://github.com/yunoostr/yunoo-board/pull/42/files", yunoo],
       [
         "https://bitbucket.org/atlassian/python-bitbucket/pull-requests/7/overview",
         {
@@ -187,7 +187,7 @@ describe("findPromptLinkProjects", () => {
         repositoryIdentity: identity("github.com/yunoostr/yunoo-board", "github.com/me/yunoo"),
       },
       { id: "none", repositoryIdentity: null },
-      { id: "recent", repositoryIdentity: identity("github.com/PingDotGG/Yunoo") },
+      { id: "recent", repositoryIdentity: identity("github.com/YunooStr/Yunoo-Board") },
       { id: "older", repositoryIdentity: identity("github.com/yunoostr/yunoo-board") },
     ];
     const ids = (path: string) =>
