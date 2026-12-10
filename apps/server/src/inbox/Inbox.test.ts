@@ -30,6 +30,7 @@ import { TestClock } from "effect/testing";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as PreviewManager from "../preview/Manager.ts";
 import * as Inbox from "./Inbox.ts";
 
 const layerStore = ProjectionStore.layer.pipe(
@@ -268,7 +269,7 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
-it.effect("removes a question once it is answered in its thread", () =>
+it.effect("moves a question to Done with its outcome once it is answered in its thread", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const { question } = yield* seed;
@@ -288,16 +289,190 @@ it.effect("removes a question once it is answered in its thread", () =>
       yield* apply(answered);
       yield* inbox.handle(answered);
 
-      const [removed] = yield* pull;
-      assert.deepStrictEqual(removed, {
-        type: "removed",
-        id: InboxItemId.make(`question:${question.threadId}:request:question`),
-      });
+      const [event] = yield* pull;
+      assert.strictEqual(event?.type === "upserted" && event.item.outcome, "answered");
+      assert.strictEqual(
+        event?.type === "upserted" && event.item.doneAt,
+        "2026-12-10T09:00:00.000Z",
+      );
       const { items, badgeCount } = yield* inbox.list;
-      assert.deepStrictEqual(kinds(items), ["approval", "pr-ready"]);
+      assert.deepStrictEqual(kinds(items), ["approval", "pr-ready", "question"]);
+      assert.deepStrictEqual(
+        items
+          .filter((item) => item.doneAt === null)
+          .map((item) => item.kind)
+          .toSorted(),
+        ["approval", "pr-ready"],
+      );
       assert.strictEqual(badgeCount, 2);
     }),
   ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("keeps a decision taken in the thread after a restart, with what was decided", () =>
+  Effect.gen(function* () {
+    const { approval, pr } = yield* seed;
+    const first = yield* boot;
+    const decline = {
+      id: EventId.make("event:approval:declined"),
+      type: "runtime-request.updated" as const,
+      threadId: approval.threadId,
+      occurredAt: at,
+      payload: { ...request("approval", "command", "resolved"), decision: "decline" as const },
+    };
+    yield* apply(decline);
+    yield* first.handle(decline);
+    const open = pullRequest(1, "passing");
+    const merged = {
+      id: EventId.make("event:pr:merged"),
+      type: "thread.pull-request-link-updated" as const,
+      threadId: pr.threadId,
+      occurredAt: at,
+      payload: { ...open, snapshot: { ...open.snapshot!, state: "merged" as const } },
+    };
+    yield* apply(merged);
+    yield* first.handle(merged);
+
+    const second = yield* boot;
+    const { items, badgeCount } = yield* second.list;
+    const outcomes = items
+      .filter((item) => item.doneAt !== null)
+      .map((item) => [item.kind, item.outcome] as const)
+      .toSorted();
+    assert.deepStrictEqual(outcomes, [
+      ["approval", "denied"],
+      ["pr-ready", "merged"],
+    ]);
+    assert.strictEqual(badgeCount, 1);
+    yield* second.markDone({ ids: items.map((item) => item.id), done: false });
+    assert.strictEqual((yield* second.list).badgeCount, 1);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+const finishRun = Effect.fn(function* ({ threadId, runId, thread }: TestThread, text: string) {
+  yield* apply({
+    id: EventId.make(`event:${runId}:message`),
+    type: "message.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      createdBy: "agent",
+      creationSource: "provider",
+      id: MessageId.make(`message:${runId}:answer`),
+      threadId,
+      runId,
+      nodeId: null,
+      role: "assistant",
+      text,
+      attachments: [],
+      streaming: false,
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+  yield* apply({
+    id: EventId.make(`event:${runId}:completed`),
+    type: "run.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      id: runId,
+      threadId,
+      ordinal: 1,
+      providerInstanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make(`message:${runId}`),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "completed",
+      requestedAt: at,
+      startedAt: at,
+      completedAt: at,
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  });
+  return thread;
+});
+
+it.effect("lists a finished bot task as an unread update that never counts in the badge", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("finished", { botId: BotId.make("ada") });
+    yield* finishRun(ada, "Added the cache.\nIt uses SQLite.");
+    const noBot = yield* createThread("no-bot");
+    yield* finishRun(noBot, "Done without a bot.");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const { items, badgeCount } = yield* inbox.list;
+    assert.deepStrictEqual(kinds(items), ["task-done"]);
+    const [update] = items;
+    assert.strictEqual(
+      update?.kind === "task-done" && update.result,
+      "Added the cache.\nIt uses SQLite.",
+    );
+    assert.strictEqual(update?.summary, "Added the cache.");
+    assert.strictEqual(update?.readAt, null);
+    assert.strictEqual(badgeCount, 0);
+
+    yield* inbox.markRead({ ids: items.map((item) => item.id), read: true });
+    const after = yield* inbox.list;
+    assert.isTrue(after.items.every((item) => item.readAt !== null));
+    assert.strictEqual(after.badgeCount, 0);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("lists a ready preview of a bot thread until its tab closes", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("preview", { botId: BotId.make("ada") });
+    const inbox = yield* Inbox.Inbox;
+    const base = {
+      threadId: ada.threadId,
+      tabId: "tab-1",
+      createdAt: "2026-12-10T09:30:00.000Z",
+      serverEpoch: "epoch",
+      revision: 1,
+    };
+    const snapshot = (url: string) => ({
+      threadId: ada.threadId,
+      tabId: "tab-1",
+      navStatus: { _tag: "Success" as const, url, title: "Cache demo" },
+      canGoBack: false,
+      canGoForward: false,
+      updatedAt: base.createdAt,
+    });
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: {
+        ...snapshot("http://localhost:5173/"),
+        navStatus: { _tag: "Loading", url: "http://localhost:5173/", title: "" },
+      },
+    });
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: snapshot("http://localhost:5173/"),
+    });
+    const [ready] = (yield* inbox.list).items;
+    assert.strictEqual(ready?.kind === "preview-ready" && ready.url, "http://localhost:5173/");
+    assert.strictEqual(ready?.summary, "Cache demo");
+    assert.strictEqual((yield* inbox.list).badgeCount, 0);
+
+    yield* inbox.markRead({ ids: [ready!.id], read: true });
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: snapshot("http://localhost:5173/"),
+    });
+    assert.isNotNull((yield* inbox.list).items[0]?.readAt);
+
+    yield* inbox.handlePreview({ ...base, type: "closed" });
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
 it.effect("keeps read and done across a restart, and done items leave the badge", () =>
@@ -426,7 +601,8 @@ it.effect("follows thread events again after the event stream fails", () =>
             ),
           ),
       });
-      yield* Inbox.start.pipe(Effect.provide(eventSink));
+      const previews = Layer.mock(PreviewManager.PreviewManager)({ events: Stream.never });
+      yield* Inbox.start.pipe(Effect.provide(Layer.merge(eventSink, previews)));
       yield* TestClock.adjust("5 seconds");
       yield* Deferred.await(resumed);
       assert.strictEqual(yield* Ref.get(subscriptions), 2);
