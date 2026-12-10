@@ -6,7 +6,7 @@ import {
   revertCodexThreadAfterTurn,
   revertCodexThreadFromKnownTurns,
 } from "../../provider/CodexThreadRevert.ts";
-import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
+import { historyResponseItems } from "@yunoo/provider-core/server/handoffBudget";
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
 import {
@@ -20,7 +20,7 @@ import {
   completeCodexTurnTokenUsage,
   type CodexTurnTokenUsageState,
 } from "../../provider/CodexTurnTokenUsage.ts";
-import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
+import type { ManagedServerProvider } from "@yunoo/provider-core/server/snapshot";
 import type { CodexEffectiveRuntime } from "../../provider/CodexManagedRuntime.ts";
 import { classifyCodexManagedError } from "../../provider/CodexManagedErrors.ts";
 import {
@@ -54,23 +54,23 @@ import {
   isDelegatedAppThread,
   ThreadId,
   type TurnItemId,
-} from "@t3tools/contracts";
-import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
-import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
-import { AgentScope } from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@yunoo/contracts";
+import { imageMimeTypeFromBytes } from "@yunoo/shared/image";
+import { SKILL_MENTION_PATTERN } from "@yunoo/shared/composerInlineTokens";
+import { AgentScope } from "@yunoo/shared/AgentScope";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import {
   COMPUTER_USE_TOOL_SOURCE,
   dynamicToolSurface,
   dynamicToolTitle,
-} from "@t3tools/shared/toolActivity";
-import { getModelSelectionStringOptionValue, modelSelectionsEqual } from "@t3tools/shared/model";
-import { appendGeneratedImageEmbeds } from "@t3tools/shared/generatedImageMarkdown";
-import { parseSemver } from "@t3tools/shared/semver";
-import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
-import { mcpToolResultOutput } from "@t3tools/shared/toolOutput";
-import { oauthCallbackUrl } from "@t3tools/shared/oauthCallback";
+} from "@yunoo/shared/toolActivity";
+import { getModelSelectionStringOptionValue, modelSelectionsEqual } from "@yunoo/shared/model";
+import { appendGeneratedImageEmbeds } from "@yunoo/shared/generatedImageMarkdown";
+import { parseSemver } from "@yunoo/shared/semver";
+import { quoteGitPatchPath } from "@yunoo/shared/gitPatchPath";
+import { resolveSpawnCommand } from "@yunoo/shared/shell";
+import { mcpToolResultOutput } from "@yunoo/shared/toolOutput";
+import { oauthCallbackUrl } from "@yunoo/shared/oauthCallback";
 import type {
   ChatAttachment,
   OrchestrationV2AppThread,
@@ -98,7 +98,7 @@ import type {
   ProviderInstanceId,
   ResolvedMcpServer,
   RuntimeMode,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -129,7 +129,7 @@ import * as PortScanner from "../../preview/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
 import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
@@ -144,46 +144,46 @@ import {
   boundProviderEventForLogging,
   shouldPersistProviderEvent,
 } from "../../provider/EventNdjsonLogger.ts";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderEventLoggers from "@yunoo/provider-core/server/ProviderEventLoggers";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
-} from "@t3tools/provider-core/server/instanceEnvironment";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@yunoo/provider-core/server/instanceEnvironment";
+import * as McpProviderSession from "@yunoo/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
   MCP_APP_EXTENSION_ID,
   MCP_APP_MIME_TYPE,
   MCP_APP_OUTPUT_KEY,
   MCP_APP_RESOURCE_SCHEME,
-} from "@t3tools/shared/mcpApp";
+} from "@yunoo/shared/mcpApp";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriverCreateInput,
-} from "@t3tools/provider-core/server/adapterDriver";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { backgroundWorkNotification } from "@t3tools/provider-core/server/notification";
+} from "@yunoo/provider-core/server/adapterDriver";
+import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
+import { backgroundWorkNotification } from "@yunoo/provider-core/server/notification";
 import {
   makeProviderFailure,
   makeProviderFailureTurnItem,
   makeProviderRetryTurnItem,
   PROVIDER_RETRY_BUDGET_MS,
-} from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
+} from "@yunoo/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@yunoo/provider-core/server/selectionTransition";
 import {
   isProviderNativeImageAttachment,
   providerMessageTextWithAttachmentPaths,
-} from "@t3tools/provider-core/server/attachmentPrompt";
+} from "@yunoo/provider-core/server/attachmentPrompt";
 import {
   makeSubagentChildThread,
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { buildWorkspaceInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+} from "@yunoo/provider-core/server/subagentProjection";
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
+import { buildWorkspaceInstructions } from "@yunoo/provider-core/server/runtimeInstructions";
 
 const CODEX_PROVIDER = ProviderDriverKind.make("codex");
 const CODEX_CAPACITY_MAX_RETRIES = 5;

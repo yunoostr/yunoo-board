@@ -1,8 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { AUDIO_CPP_ESPEAK_DATA, AUDIO_CPP_VERSION, audioCppRuntime } from "@t3tools/audio-cpp";
-import { WORD_TIMING_MODEL_ID } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { AUDIO_CPP_ESPEAK_DATA, AUDIO_CPP_VERSION, audioCppRuntime } from "@yunoo/audio-cpp";
+import { WORD_TIMING_MODEL_ID } from "@yunoo/contracts";
+import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

@@ -1,18 +1,18 @@
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { getThreadListV2OrderedSection } from "@t3tools/client-runtime/state/thread-list";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
+import { threadRuntimeCanArchive } from "@yunoo/client-runtime/state/models";
+import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { getThreadListV2OrderedSection } from "@yunoo/client-runtime/state/thread-list";
 import {
   createPendingThreadOrder,
   createThreadMovePlanner,
   threadDropLifecycle,
   type ThreadMoveDestination,
-} from "@t3tools/client-runtime/state/thread-order";
-import { canSnooze, resolveCustomSnooze } from "@t3tools/client-runtime/state/thread-settled";
-import { pinOrderKeyBetween } from "@t3tools/client-runtime/state/thread-sort";
-import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/state/thread-order";
+import { canSnooze, resolveCustomSnooze } from "@yunoo/client-runtime/state/thread-settled";
+import { pinOrderKeyBetween } from "@yunoo/client-runtime/state/thread-sort";
+import * as ThreadUndo from "@yunoo/client-runtime/state/thread-undo";
+import { AuthOrchestrationOperateScope } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { msg, part, plural } from "gt-i18n";

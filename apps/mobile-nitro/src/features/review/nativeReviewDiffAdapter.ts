@@ -1,5 +1,5 @@
-import { cutLineNoteStart } from "@t3tools/shared/diffCutLines";
-import { diffChangeMarker, findDiffExcerpt } from "@t3tools/shared/diffExcerpt";
+import { cutLineNoteStart } from "@yunoo/shared/diffCutLines";
+import { diffChangeMarker, findDiffExcerpt } from "@yunoo/shared/diffExcerpt";
 import type {
   NativeReviewDiffFile,
   NativeReviewDiffRow,

@@ -1,18 +1,18 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import {
   isActiveSubagentStatus,
   type RuntimeSubagent,
   type SubagentWorkflowGroup,
-} from "@t3tools/client-runtime/state/subagentRuntime";
-import type { ThreadSubagentOverviewRow } from "@t3tools/client-runtime/state/thread-subagents";
+} from "@yunoo/client-runtime/state/subagentRuntime";
+import type { ThreadSubagentOverviewRow } from "@yunoo/client-runtime/state/thread-subagents";
 import {
   ThreadId,
   type EnvironmentId,
   type OrchestrationV2Subagent,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+} from "@yunoo/contracts";
+import { deriveSubagentElapsedMs } from "@yunoo/shared/orchestrationTiming";
+import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
 import { T, useGT, useMessages, select } from "gt-react-native";
 import { Fragment, useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";

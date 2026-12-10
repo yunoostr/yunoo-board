@@ -1,5 +1,5 @@
 import { resolveSidebarRowLayout, type SidebarRowLayout } from "../threadRowLayout.ts";
-import type { ThreadGroup } from "@t3tools/contracts";
+import type { ThreadGroup } from "@yunoo/contracts";
 import {
   legacyThreadPullRequestKey,
   resolveThreadCurrentPullRequestLink,

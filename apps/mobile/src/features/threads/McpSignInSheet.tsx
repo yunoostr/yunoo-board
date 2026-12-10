@@ -4,13 +4,13 @@ import {
   type EnvironmentId,
   type ProviderThreadId,
   type ThreadId,
-} from "@t3tools/contracts";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+} from "@yunoo/contracts";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+} from "@yunoo/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

@@ -1,23 +1,23 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { promptLinkSourceControl } from "@t3tools/client-runtime/prompt-links";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import { promptLinkSourceControl } from "@yunoo/client-runtime/prompt-links";
+import { sourceControlClients } from "@yunoo/client-runtime/source-control-clients";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
 import {
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
+} from "@yunoo/shared/composerContextReferences";
 import {
   type ModelSelection,
   repositoryGroupingKeyOf,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { trimMessageText } from "@t3tools/shared/model";
+} from "@yunoo/contracts";
+import { trimMessageText } from "@yunoo/shared/model";
 import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
   sanitizeLinkedPrompt,
-} from "@t3tools/shared/promptLinks";
+} from "@yunoo/shared/promptLinks";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";

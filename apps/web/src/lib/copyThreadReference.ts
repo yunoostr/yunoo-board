@@ -1,9 +1,9 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { ThreadReferenceCopyTarget } from "@t3tools/client-runtime/thread-reference";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import type { ThreadReferenceCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
+} from "@yunoo/shared/composerContextClipboard";
 import { msg } from "gt-react";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";

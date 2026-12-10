@@ -1,15 +1,15 @@
-import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
+import { resolveProviderProbeTimeoutMs } from "@yunoo/provider-core/server/snapshotProbe";
 import {
   type ModelCapabilities,
   ProviderDriverKind,
   type ProviderOptionDescriptor,
   type ServerProviderAuth,
   type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import type { KiroSettings } from "../settings.ts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { createModelCapabilities } from "@t3tools/shared/model";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { createModelCapabilities } from "@yunoo/shared/model";
+import { resolveSpawnCommand } from "@yunoo/shared/shell";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -35,7 +35,7 @@ import {
   type ServerProviderDraft,
   providerProbeEnvironment,
   spawnAndCollect,
-} from "@t3tools/provider-core/server/snapshotProbe";
+} from "@yunoo/provider-core/server/snapshotProbe";
 
 const KIRO_DRIVER_KIND = ProviderDriverKind.make("kiro");
 const KIRO_PRESENTATION = {

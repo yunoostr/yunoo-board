@@ -3,16 +3,16 @@ import {
   isAtomCommandInterrupted,
   isAtomCommandOutcomeUnknown,
   runAtomCommand,
-} from "@t3tools/client-runtime/state/runtime";
-import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
+} from "@yunoo/client-runtime/state/runtime";
+import { deriveThreadTitleSeed } from "@yunoo/client-runtime/operations";
 import {
   type CodexFeedbackSubmission,
   submitCodexFeedback,
-} from "@t3tools/client-runtime/state/threads";
+} from "@yunoo/client-runtime/state/threads";
 import {
   makeUnconfirmedSideChatForks,
   sideChatHasStarted,
-} from "@t3tools/client-runtime/unconfirmed-side-chat-fork";
+} from "@yunoo/client-runtime/unconfirmed-side-chat-fork";
 import {
   type ChatAttachment,
   CommandId,
@@ -22,10 +22,10 @@ import {
   type RuntimeMode,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
-import { stripAttachmentOnlyBootstrapPrompt } from "@t3tools/shared/composerContextReferences";
-import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
-import { hasProviderUsageLimits } from "@t3tools/shared/usageLimits";
+} from "@yunoo/contracts";
+import { stripAttachmentOnlyBootstrapPrompt } from "@yunoo/shared/composerContextReferences";
+import { orchestrationV2WorktreePending } from "@yunoo/shared/orchestrationV2ThreadError";
+import { hasProviderUsageLimits } from "@yunoo/shared/usageLimits";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 

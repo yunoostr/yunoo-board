@@ -1,4 +1,4 @@
-import type { ApplicationStoredEvent, ThreadId } from "@t3tools/contracts";
+import type { ApplicationStoredEvent, ThreadId } from "@yunoo/contracts";
 
 import {
   isSubagentTranscriptEvent,

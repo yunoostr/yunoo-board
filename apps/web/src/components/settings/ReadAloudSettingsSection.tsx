@@ -9,8 +9,8 @@ import {
   getSpeechSynthesisModels,
   linkSpeechSynthesisModels,
   removeSpeechSynthesisModel,
-} from "@t3tools/client-runtime/voice-input";
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+} from "@yunoo/client-runtime/voice-input";
+import type { PreparedConnection } from "@yunoo/client-runtime/connection";
 import {
   CloudSpeechSynthesisProvider,
   AuthFilesystemReadScope,
@@ -25,7 +25,7 @@ import {
   type SpeechSynthesisModelInstall,
   type SpeechSynthesisProvider,
   WORD_TIMING_MODEL_ID,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import {
   getClientSettings,
   useClientSettings,

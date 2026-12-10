@@ -1,8 +1,8 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { createDeviceEnvironmentAtoms } from "@t3tools/client-runtime/state/device";
-import { resolveDeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
+import { createDeviceEnvironmentAtoms } from "@yunoo/client-runtime/state/device";
+import { resolveDeviceHubAccess } from "@yunoo/client-runtime/state/deviceHubAccess";
+import type { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

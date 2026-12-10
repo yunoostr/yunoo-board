@@ -1,5 +1,5 @@
-import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
-import type { RunId } from "@t3tools/contracts";
+import type { ThreadFeedEntry } from "@yunoo/client-runtime/work-log/thread-feed";
+import type { RunId } from "@yunoo/contracts";
 
 export interface RunFoldExpansionState {
   readonly expandedRuns: ReadonlySet<RunId>;

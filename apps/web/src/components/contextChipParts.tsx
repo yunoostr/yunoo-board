@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, PullRequestContextMetadata } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { CircleDashedIcon, FilmIcon, ImageIcon } from "lucide-react";
 import {

@@ -7,20 +7,20 @@ import {
   type McpAppCallToolResult,
   type McpAppHost,
   type McpAppHostContext,
-} from "@t3tools/client-runtime/mcp-apps";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
-import { type EnvironmentId, ThreadId, type TurnItemId } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/mcp-apps";
+import { runAtomCommand, squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { turnItemDetailRevision } from "@yunoo/client-runtime/work-log/item-detail";
+import { type EnvironmentId, ThreadId, type TurnItemId } from "@yunoo/contracts";
 import {
   clampMcpAppHeight,
   mcpAppAllowAttribute,
   mcpAppFileName,
   mcpAppReferencesEqual,
   type McpAppReference,
-} from "@t3tools/shared/mcpApp";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
-import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
+} from "@yunoo/shared/mcpApp";
+import { parseThreadLinkHref } from "@yunoo/shared/threadLinks";
+import { mcpAppFromToolItem } from "@yunoo/shared/toolOutput";
 import * as Predicate from "effect/Predicate";
 import { msg } from "gt-i18n";
 import { AsyncResult } from "effect/reactivity";

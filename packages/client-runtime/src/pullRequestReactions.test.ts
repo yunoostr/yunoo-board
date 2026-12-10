@@ -1,4 +1,4 @@
-import { type PullRequestReaction, type PullRequestReactionContent } from "@t3tools/contracts";
+import { type PullRequestReaction, type PullRequestReactionContent } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

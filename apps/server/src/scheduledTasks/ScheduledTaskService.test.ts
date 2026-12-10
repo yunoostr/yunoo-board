@@ -11,7 +11,7 @@ import {
   type ScheduledTaskUpsertInput,
   SecretRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

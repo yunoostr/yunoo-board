@@ -12,11 +12,11 @@ import { THREAD_LIST_ROW_LAYOUT } from "../threads/threadListAnimations";
 import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
-import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import type { ThreadSelectionState } from "@t3tools/client-runtime/state/thread-selection";
-import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+} from "@yunoo/client-runtime/state/shell";
+import { pickableProjectGroups } from "@yunoo/client-runtime/state/project-grouping";
+import { threadSearchMatchKey } from "@yunoo/client-runtime/state/thread-search";
+import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
+import { type EnvironmentId, type SidebarProjectGroupingMode } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   use,

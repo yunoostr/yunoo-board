@@ -1,5 +1,5 @@
-import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
-import { routineSpan } from "@t3tools/shared/observability";
+import { safeDecodeURIComponent } from "@yunoo/shared/markdownLinks";
+import { routineSpan } from "@yunoo/shared/observability";
 import { characterEntities } from "character-entities";
 import { characterEntitiesLegacy } from "character-entities-legacy";
 import * as Cache from "effect/Cache";
