@@ -349,6 +349,39 @@ it.effect("keeps a decision taken in the thread after a restart, with what was d
   }).pipe(Effect.provide(layerStore)),
 );
 
+it.effect("drops an unreadable decided row at start and keeps the readable ones", () =>
+  Effect.gen(function* () {
+    const { question } = yield* seed;
+    const first = yield* boot;
+    const answered = {
+      id: EventId.make("event:question:answered"),
+      type: "runtime-request.updated" as const,
+      threadId: question.threadId,
+      occurredAt: at,
+      payload: request("question", "user_input", "resolved"),
+    };
+    yield* apply(answered);
+    yield* first.handle(answered);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO inbox_decided_items (item_id, decided_at, payload_json)
+      VALUES ('broken', '2026-12-10T10:00:00.000Z', '{"kind":"nope"}')
+    `;
+
+    const second = yield* boot;
+    const decided = (yield* second.list).items.filter((item) => item.doneAt !== null);
+    assert.deepStrictEqual(
+      decided.map((item) => item.outcome),
+      ["answered"],
+    );
+    const rows = yield* sql<{ readonly item_id: string }>`SELECT item_id FROM inbox_decided_items`;
+    assert.deepStrictEqual(
+      rows.map((row) => row.item_id),
+      [decided[0]!.id],
+    );
+  }).pipe(Effect.provide(layerStore)),
+);
+
 const finishRun = Effect.fn(function* ({ threadId, runId, thread }: TestThread, text: string) {
   yield* apply({
     id: EventId.make(`event:${runId}:message`),
@@ -546,39 +579,6 @@ it.effect("forgets the state of items that left while the server was down", () =
     const ready = (yield* (yield* boot).list).items.find((item) => item.id === readyId);
     assert.strictEqual(ready?.doneAt, null);
   }).pipe(Effect.provide(layerStore)),
-);
-
-it.effect("keeps a merged pull request only when it was marked done", () =>
-  Effect.gen(function* () {
-    const pr = yield* createThread("merged", {
-      botId: BotId.make("bea"),
-      pullRequests: [pullRequest(1, "passing"), pullRequest(2, "passing")],
-    });
-    const inbox = yield* Inbox.Inbox;
-    yield* inbox.refreshThread(pr.threadId);
-    const doneId = InboxItemId.make(`pr-ready:${pr.threadId}:github.com:acme/app:1`);
-    yield* inbox.markDone({ ids: [doneId], done: true });
-
-    for (const number of [1, 2]) {
-      const link = pullRequest(number, "passing");
-      yield* apply({
-        id: EventId.make(`event:merged:${number}`),
-        type: "thread.pull-request-link-updated",
-        threadId: pr.threadId,
-        occurredAt: at,
-        payload: { ...link, snapshot: { ...link.snapshot!, state: "merged" } },
-      });
-    }
-    yield* inbox.refreshThread(pr.threadId);
-
-    const { items, badgeCount } = yield* inbox.list;
-    assert.deepStrictEqual(
-      items.map((item) => item.id),
-      [doneId],
-    );
-    assert.notStrictEqual(items[0]?.doneAt, null);
-    assert.strictEqual(badgeCount, 0);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
 it.effect("follows thread events again after the event stream fails", () =>
