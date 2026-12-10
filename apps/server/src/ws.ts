@@ -151,6 +151,7 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as Inbox from "./inbox/Inbox.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -1943,6 +1944,7 @@ export const layerWsRpc = (
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const bots = yield* Bots.Bots;
+      const inbox = yield* Inbox.Inbox;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3104,6 +3106,10 @@ export const layerWsRpc = (
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),
         [WS_METHODS.botsDelete]: (input) => bots.remove(input.id),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
+        [WS_METHODS.inboxList]: (_input) => inbox.list,
+        [WS_METHODS.inboxSubscribe]: (_input) => inbox.events,
+        [WS_METHODS.inboxMarkRead]: (input) => inbox.markRead(input),
+        [WS_METHODS.inboxMarkDone]: (input) => inbox.markDone(input),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
