@@ -27,19 +27,18 @@ export function collectComposerBotMentions(
   }));
 }
 
-/** Takes the mentions of existing bots out of `prompt`; the first one is the bot that gets the task. */
+/** Takes the first mention of an existing bot out of `prompt`; the bot it names gets the task. Later ones stay as text. */
 export function takeComposerBotMention(
   prompt: string,
   isKnownBot: (botId: string) => boolean,
 ): { readonly prompt: string; readonly botId: BotId | null } {
-  const mentions = collectComposerBotMentions(prompt).filter((mention) =>
-    isKnownBot(mention.botId),
+  const mention = collectComposerBotMentions(prompt).find((candidate) =>
+    isKnownBot(candidate.botId),
   );
-  if (mentions.length === 0) return { prompt, botId: null };
-  let rest = prompt;
-  for (const mention of mentions.toReversed()) {
-    const end = rest[mention.end] === " " ? mention.end + 1 : mention.end;
-    rest = rest.slice(0, mention.start) + rest.slice(end);
-  }
-  return { prompt: rest, botId: mentions[0]!.botId as BotId };
+  if (mention === undefined) return { prompt, botId: null };
+  const end = prompt[mention.end] === " " ? mention.end + 1 : mention.end;
+  return {
+    prompt: prompt.slice(0, mention.start) + prompt.slice(end),
+    botId: mention.botId as BotId,
+  };
 }

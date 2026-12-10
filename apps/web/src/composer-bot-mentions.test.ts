@@ -6,13 +6,13 @@ import { takeComposerBotMention } from "./composer-bot-mentions";
 const known = (id: string) => id === "arthur" || id === "camille";
 
 describe("takeComposerBotMention", () => {
-  it("takes the mention out and returns the first bot", () => {
+  it("takes the first mention out, returns its bot and leaves the others as text", () => {
     expect(takeComposerBotMention("bot:arthur fix the signup form", known)).toEqual({
       prompt: "fix the signup form",
       botId: "arthur",
     });
     expect(takeComposerBotMention("ask bot:camille to review bot:arthur ", known)).toEqual({
-      prompt: "ask to review ",
+      prompt: "ask to review bot:arthur ",
       botId: "camille",
     });
   });

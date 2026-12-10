@@ -171,7 +171,7 @@ import type { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
-import { botEnvironment, usePrimaryBots } from "~/state/bots";
+import { usePrimaryBots } from "~/state/bots";
 import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
@@ -411,7 +411,6 @@ export function useComposerSend(input: ComposerSendInput) {
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
   const clientSettingsHydrated = useClientSettingsHydrated();
-  const updateBot = useAtomCommand(botEnvironment.update, { reportFailure: false });
   const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
     reportFailure: false,
   });
@@ -847,7 +846,7 @@ export function useComposerSend(input: ComposerSendInput) {
     // A direct "send annotation" writes the draft and sends in the same tick; the reference
     // must be in the text now, not after the next render.
     const botMention =
-      isLocalDraftThread && primaryBots.environmentId === environmentId
+      isLocalDraftThread && !activeProjectIsScratch && primaryBots.environmentId === environmentId
         ? takeComposerBotMention(promptAtSend, (id) =>
             primaryBots.bots.some((bot) => bot.id === id),
           )
@@ -1611,19 +1610,6 @@ export function useComposerSend(input: ComposerSendInput) {
       if (compactResult._tag === "Failure") {
         failure = compactResult;
       }
-    }
-
-    if (
-      failure === null &&
-      launchBot !== undefined &&
-      isLocalDraftThread &&
-      !launchBot.projects.includes(activeProject.id)
-    ) {
-      const added = await updateBot({
-        environmentId,
-        input: { id: launchBot.id, projects: [...launchBot.projects, activeProject.id] },
-      });
-      if (added._tag === "Failure") failure = added;
     }
 
     let backgroundDraftOpened = false;

@@ -1,14 +1,23 @@
+import type { EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 
 import { usePrimaryBots } from "~/state/bots";
 import { BotAvatar } from "../bots/BotAvatar";
 import { ContextChipPopover } from "../contextChipParts";
 
-/** The `bot:<id>` in a prompt; text again once the bot is gone. */
-export function BotMentionChip(props: { botId: string; source: string }) {
+/** The `bot:<id>` in a prompt; text again once the bot is gone or the composer is on another server. */
+export function BotMentionChip(props: {
+  environmentId: EnvironmentId | null;
+  botId: string;
+  source: string;
+}) {
   const gt = useGT();
-  const { environmentId, bots } = usePrimaryBots();
-  const bot = bots.find((candidate) => candidate.id === props.botId);
+  const primary = usePrimaryBots();
+  const { environmentId, bots } = primary;
+  const bot =
+    props.environmentId === environmentId
+      ? bots.find((candidate) => candidate.id === props.botId)
+      : undefined;
   if (!bot) return props.source;
   return (
     <ContextChipPopover

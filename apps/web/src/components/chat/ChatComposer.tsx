@@ -880,6 +880,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentId,
     cwd: gitCwd ?? undefined,
     projectId: activeProjectId ?? undefined,
+    botMentions: botMentionProjectId !== null,
     expandImage: (imageId: string) => {
       const preview =
         buildExpandedImagePreview(

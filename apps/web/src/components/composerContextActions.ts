@@ -5,6 +5,8 @@ export interface ComposerContextActions {
   environmentId: EnvironmentId | null;
   cwd?: string | undefined;
   projectId?: ProjectId | undefined;
+  /** True in a new thread's composer, the only one that can hand the message to a bot. */
+  botMentions?: boolean | undefined;
   expandImage: (imageId: string) => void;
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;
