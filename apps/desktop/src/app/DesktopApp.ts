@@ -7,6 +7,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { legacyHomeMigrationFailure } from "@yunoo/shared/legacyHome";
 import * as NetService from "@yunoo/shared/Net";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -205,6 +206,14 @@ const startLocalBackend = Effect.gen(function* () {
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const desktopWindow = yield* DesktopWindow.DesktopWindow;
   yield* logBootstrapInfo("bootstrap start");
+
+  const homeMigration = legacyHomeMigrationFailure();
+  if (homeMigration !== undefined) {
+    yield* (yield* ElectronDialog.ElectronDialog).showErrorBox(
+      m(msg("yunoo could not move your data")),
+      `${m(msg`Your data is still in ${{ legacy: homeMigration.legacy }}, unchanged, and yunoo uses it for now. Moving it to ${{ home: homeMigration.home }} is tried again on the next launch.`)}\n\n${homeMigration.error}`,
+    );
+  }
 
   const settings = yield* desktopSettings.get;
   const electronProtocol = yield* ElectronProtocol.ElectronProtocol;

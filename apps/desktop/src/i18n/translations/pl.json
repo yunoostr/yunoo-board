@@ -1,5 +1,13 @@
 {
   "29b1f1b424176cee": "Nie udało się uruchomić yunoo",
+  "8c717789012cf0ab": "yunoo nie mógł przenieść Twoich danych",
+  "dd234af27b61d00e": [
+    "Twoje dane nadal są w ",
+    ["legacy"],
+    ", bez zmian, i yunoo na razie z nich korzysta. Przeniesienie do ",
+    ["home"],
+    " zostanie ponowione przy następnym uruchomieniu."
+  ],
   "447da93fca4d689b": "Ten katalog domowy yunoo jest niedostępny",
   "db9dc58345583135": "Podaj główny adres URL działającego serwera deweloperskiego yunoo na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
