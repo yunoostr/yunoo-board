@@ -12907,6 +12907,15 @@
   "79d693f2b3cd0890": "Zawsze zezwalaj w tym projekcie",
   "164b0e03114102e5": "Zawsze zezwalać w tym projekcie?",
   "c504ad5d5e5bc615": "To zatwierdza prośbę i zapisuje poniższe reguły w lokalnych ustawieniach Claude Code dla tego projektu. O to, co obejmują, żaden wątek tego projektu nie będzie już pytać.",
+  "5c64f77df0136e3c": [
+    "Zapisane w",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Aby wycofać regułę, usuń ją z tego pliku."
+  ],
   "0c03020999ff6569": "Zapisz i zatwierdź",
   "ad8b1d4982e7f40f": "Szczegóły tej decyzji pojawią się wkrótce.",
   "ac3d04e35a4eb28b": "Ścieżka nawigacji skrzynki odbiorczej",

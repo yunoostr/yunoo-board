@@ -100,7 +100,10 @@ export function InboxPage() {
               bot={botFor(shown)}
               projectTitle={projectTitleFor(shown)}
               answered={answeredElsewhere !== null}
-              onSent={() => setSentId(shown.id)}
+              onSent={() => {
+                setSentId(shown.id);
+                setAnsweredElsewhere(null);
+              }}
               onOpenThread={() =>
                 environmentId === null
                   ? undefined

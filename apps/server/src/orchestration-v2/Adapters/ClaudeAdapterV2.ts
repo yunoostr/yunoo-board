@@ -5222,12 +5222,19 @@ const CLAUDE_NO_STANDING_GRANT_OPTIONS = [
   { decision: "accept", label: "Approve" },
 ] satisfies ReadonlyArray<ProviderApprovalOption>;
 
-// Claude Code's own "don't ask again in this project": its suggested allow rules, kept in the
-// local settings it reads at the repository root, so every worktree of the project shares them.
-function projectPermissionUpdates(
-  suggestions: ReadonlyArray<PermissionUpdate> | undefined,
-): Array<PermissionUpdate> {
-  return (suggestions ?? []).flatMap((suggestion): Array<PermissionUpdate> =>
+/**
+ * Claude Code's own "don't ask again in this project": its suggested allow rules, kept in the
+ * local settings it reads at the repository root, so every worktree of the project shares them.
+ * Computed once per request, so the rules shown are the rules an `acceptAlways` answer saves.
+ * None when Claude refuses a standing grant or under an administrator's ceiling.
+ */
+export function claudeProjectPermissionUpdates(input: {
+  readonly suggestions: ReadonlyArray<PermissionUpdate> | undefined;
+  readonly suppressAlwaysAllowRule: boolean | undefined;
+  readonly managedCeiling: boolean;
+}): ReadonlyArray<PermissionUpdate> {
+  if (input.suppressAlwaysAllowRule === true || input.managedCeiling) return [];
+  return (input.suggestions ?? []).flatMap((suggestion): Array<PermissionUpdate> =>
     suggestion.type === "addRules" && suggestion.behavior === "allow"
       ? [{ ...suggestion, destination: "localSettings" }]
       : [],
@@ -5239,10 +5246,13 @@ export function claudeApprovalPresentation(input: {
   readonly prompt: string;
   readonly callbackOptions: Pick<
     Parameters<CanUseTool>[2],
-    "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule" | "suggestions"
+    "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
   >;
-  /** Under an administrator's ceiling no standing grant outlives the session. */
-  readonly managedCeiling?: boolean;
+  /** From `claudeProjectPermissionUpdates`, with the local settings file Claude Code keeps them in. */
+  readonly project?: {
+    readonly updates: ReadonlyArray<PermissionUpdate>;
+    readonly file: string;
+  };
 }): {
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
@@ -5262,25 +5272,22 @@ export function claudeApprovalPresentation(input: {
       : input.callbackOptions.matchedAskRule === undefined
         ? "provider_check"
         : "ask_rule";
-  const projectRules =
-    input.callbackOptions.suppressAlwaysAllowRule === true || input.managedCeiling === true
-      ? []
-      : projectPermissionUpdates(input.callbackOptions.suggestions).flatMap((update) =>
-          update.type === "addRules"
-            ? update.rules.map((rule) =>
-                rule.ruleContent === undefined
-                  ? rule.toolName
-                  : `${rule.toolName}(${rule.ruleContent})`,
-              )
-            : [],
-        );
+  const projectRules = (input.project?.updates ?? []).flatMap((update) =>
+    update.type === "addRules"
+      ? update.rules.map((rule) =>
+          rule.ruleContent === undefined ? rule.toolName : `${rule.toolName}(${rule.ruleContent})`,
+        )
+      : [],
+  );
   return {
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
     ...(input.callbackOptions.suppressAlwaysAllowRule === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
-    ...(projectRules.length === 0 ? {} : { projectRules }),
+    ...(input.project === undefined || projectRules.length === 0
+      ? {}
+      : { projectRules: { rules: projectRules, file: input.project.file } }),
   };
 }
 
@@ -5293,15 +5300,19 @@ export function permissionResultFromDecision(input: {
   readonly feedback?: string;
   /** Under an administrator's ceiling, yunoo's mode is the only one; Claude cannot switch it. */
   readonly managedCeiling?: boolean;
+  /** From `claudeProjectPermissionUpdates`; without any, `acceptAlways` only accepts. */
+  readonly projectUpdates?: ReadonlyArray<PermissionUpdate>;
 }): PermissionResult {
-  if (input.decision === "accept" || input.decision === "acceptForSession") {
+  const projectUpdates = input.projectUpdates ?? [];
+  const decision =
+    input.decision === "acceptAlways" && projectUpdates.length === 0 ? "accept" : input.decision;
+  if (decision === "accept" || decision === "acceptForSession") {
     return {
       behavior: "allow",
       updatedInput: input.toolInput,
       toolUseID: input.toolUseID,
-      decisionClassification:
-        input.decision === "acceptForSession" ? "user_permanent" : "user_temporary",
-      ...(input.decision === "acceptForSession"
+      decisionClassification: decision === "acceptForSession" ? "user_permanent" : "user_temporary",
+      ...(decision === "acceptForSession"
         ? {
             updatedPermissions: toSessionPermissionUpdates(
               input.toolName,
@@ -5313,14 +5324,13 @@ export function permissionResultFromDecision(input: {
         : {}),
     };
   }
-  if (input.decision === "acceptAlways") {
+  if (decision === "acceptAlways") {
     return {
       behavior: "allow",
       updatedInput: input.toolInput,
       toolUseID: input.toolUseID,
       decisionClassification: "user_permanent",
-      updatedPermissions:
-        input.managedCeiling === true ? [] : projectPermissionUpdates(input.suggestions),
+      updatedPermissions: [...projectUpdates],
     };
   }
 
@@ -6714,6 +6724,15 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     },
   );
 
+  const claudeLocalSettingsFile = Effect.fn("ClaudeAdapterV2.claudeLocalSettingsFile")(function* (
+    cwd: string,
+  ) {
+    const directory = yield* claudeLocalSettingsDirectory(cwd).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    return path.join(directory, ".claude", "settings.local.json");
+  });
   const settingsFilesByPrecedence = Effect.fn("ClaudeAdapterV2.settingsFilesByPrecedence")(
     function* (cwd: string | null) {
       const localDirectory =
@@ -14416,6 +14435,20 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             callbackOptions.description ??
             callbackOptions.decisionReason ??
             summarizeClaudeToolRequest(toolName, nativeToolInput);
+          const managedCeiling = context.input.runtimePolicy.maxRuntimeMode !== undefined;
+          const cwd = context.input.runtimePolicy.cwd;
+          const projectUpdates =
+            cwd === undefined || cwd === null
+              ? []
+              : claudeProjectPermissionUpdates({
+                  suggestions: callbackOptions.suggestions,
+                  suppressAlwaysAllowRule: callbackOptions.suppressAlwaysAllowRule,
+                  managedCeiling,
+                });
+          const project =
+            projectUpdates.length === 0 || cwd === undefined || cwd === null
+              ? undefined
+              : { updates: projectUpdates, file: yield* claudeLocalSettingsFile(cwd) };
           const artifacts = yield* buildApprovalRequestArtifacts({
             context,
             nativeItemId: nativeRequestId,
@@ -14426,7 +14459,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
               callbackOptions,
-              managedCeiling: context.input.runtimePolicy.maxRuntimeMode !== undefined,
+              ...(project === undefined ? {} : { project }),
             }),
           });
           const decision = yield* Deferred.make<ClaudeApprovalResponse, never>();
@@ -14479,7 +14512,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...resolvedDecision,
             toolInput,
             toolUseID: callbackOptions.toolUseID,
-            managedCeiling: context.input.runtimePolicy.maxRuntimeMode !== undefined,
+            managedCeiling,
+            projectUpdates,
             ...(callbackOptions.suggestions === undefined
               ? {}
               : { suggestions: callbackOptions.suggestions }),

@@ -8,7 +8,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { useEnvironmentScope } from "~/state/session";
@@ -51,23 +51,26 @@ export function InboxApprovalDetail(props: {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // While our own answer is in flight, the item leaving the inbox is that answer, not another one.
+  const answered = props.answered && !responding;
+
   const answer = async (decision: ProviderApprovalDecision) => {
-    if (environmentId === null || !canRespond || responding || props.answered) return;
+    if (environmentId === null || !canRespond || responding || answered) return;
     setConfirming(false);
     setResponding(true);
     setError(null);
-    props.onSent();
     const result = await respond({
       environmentId,
       input: { threadId: item.threadId, requestId: item.requestId, decision },
     });
-    if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
+    if (result._tag === "Success") return props.onSent();
     setResponding(false);
+    if (isAtomCommandInterrupted(result)) return;
     const failure = squashAtomCommandFailure(result);
     setError(failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`);
   };
 
-  const disabled = environmentId === null || !canRespond || responding || props.answered;
+  const disabled = environmentId === null || !canRespond || responding || answered;
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">
@@ -96,7 +99,7 @@ export function InboxApprovalDetail(props: {
           )}
         </Field>
       </dl>
-      {props.answered ? (
+      {answered ? (
         <p role="status" className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
           <T>Already handled</T>
         </p>
@@ -135,13 +138,24 @@ export function InboxApprovalDetail(props: {
                 </T>
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <ul className="mx-6 mb-6 flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
-              {item.projectRules.map((rule) => (
-                <li key={rule}>
-                  <code className="break-all font-mono text-sm">{rule}</code>
-                </li>
-              ))}
-            </ul>
+            <div className="mx-6 mb-6 flex flex-col gap-3 text-sm">
+              <ul className="flex flex-col gap-1 rounded-lg border bg-muted/40 px-3 py-2">
+                {item.projectRules.rules.map((rule) => (
+                  <li key={rule}>
+                    <code className="break-all font-mono">{rule}</code>
+                  </li>
+                ))}
+              </ul>
+              <p className="wrap-anywhere text-muted-foreground">
+                <T>
+                  Saved in{" "}
+                  <Var>
+                    <code className="font-mono text-xs">{item.projectRules.file}</code>
+                  </Var>
+                  . To take a rule back, remove it from that file.
+                </T>
+              </p>
+            </div>
             <AlertDialogFooter>
               <AlertDialogClose render={<Button variant="outline" />}>
                 <T>Cancel</T>

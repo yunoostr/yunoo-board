@@ -11847,6 +11847,15 @@
   "79d693f2b3cd0890": "Permitir siempre en este proyecto",
   "164b0e03114102e5": "¿Permitir siempre en este proyecto?",
   "c504ad5d5e5bc615": "Esto aprueba la solicitud y guarda las reglas de abajo en la configuración local de Claude Code para este proyecto. Lo que cubran ya no se preguntará en ningún hilo de este proyecto.",
+  "5c64f77df0136e3c": [
+    "Se guarda en",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Para retirar una regla, quítala de ese archivo."
+  ],
   "0c03020999ff6569": "Guardar y aprobar",
   "ad8b1d4982e7f40f": "Los detalles de esta decisión llegarán pronto.",
   "ac3d04e35a4eb28b": "Ruta de navegación de la bandeja de entrada",
