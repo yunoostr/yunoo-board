@@ -1,0 +1,128 @@
+import * as Schema from "effect/Schema";
+
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  RuntimeRequestId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
+import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
+import { ProviderApprovalOption, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
+import { PullRequestReviewDecision } from "./pullRequest.ts";
+
+/** Derived from what the item points at, so the same decision keeps its id across restarts. */
+export const InboxItemId = TrimmedNonEmptyString.check(Schema.isMaxLength(1024)).pipe(
+  Schema.brand("InboxItemId"),
+);
+export type InboxItemId = typeof InboxItemId.Type;
+
+const InboxItemBase = {
+  id: InboxItemId,
+  threadId: ThreadId,
+  botId: Schema.NullOr(BotId),
+  projectId: ProjectId,
+  /** The thread's title: the task the decision belongs to. */
+  title: Schema.String,
+  /** One sentence taken from the item itself; empty when it has none. */
+  summary: Schema.String,
+  createdAt: IsoDateTime,
+  readAt: Schema.NullOr(IsoDateTime),
+  doneAt: Schema.NullOr(IsoDateTime),
+};
+
+export const InboxQuestionItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("question"),
+  requestId: RuntimeRequestId,
+  /** Each question's recommended options come first. */
+  questions: Schema.Array(OrchestrationV2UserInputQuestion),
+});
+export type InboxQuestionItem = typeof InboxQuestionItem.Type;
+
+export const InboxApprovalItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("approval"),
+  requestId: RuntimeRequestId,
+  requestKind: ProviderRequestKind,
+  /** The exact command or request text the agent asks to run. */
+  command: Schema.NullOr(Schema.String),
+  reason: Schema.NullOr(Schema.String),
+  worktreePath: Schema.NullOr(Schema.String),
+  runtimeMode: RuntimeMode,
+  options: Schema.Array(ProviderApprovalOption),
+});
+export type InboxApprovalItem = typeof InboxApprovalItem.Type;
+
+export const InboxPullRequestReadyItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("pr-ready"),
+  pullRequest: Schema.Struct({
+    url: TrimmedNonEmptyString,
+    repository: TrimmedNonEmptyString,
+    number: PositiveInt,
+    title: TrimmedNonEmptyString,
+    headBranch: TrimmedNonEmptyString,
+    baseBranch: TrimmedNonEmptyString,
+    reviewDecision: Schema.NullOr(PullRequestReviewDecision),
+    additions: Schema.NullOr(NonNegativeInt),
+    deletions: Schema.NullOr(NonNegativeInt),
+    changedFiles: Schema.NullOr(NonNegativeInt),
+  }),
+});
+export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;
+
+/** Reserved: nothing produces it until bots can disagree with each other. */
+export const InboxBetweenBotsItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("between-bots"),
+});
+
+export const InboxItem = Schema.Union([
+  InboxQuestionItem,
+  InboxApprovalItem,
+  InboxPullRequestReadyItem,
+  InboxBetweenBotsItem,
+]);
+export type InboxItem = typeof InboxItem.Type;
+
+export const InboxList = Schema.Struct({
+  items: Schema.Array(InboxItem),
+  badgeCount: NonNegativeInt,
+});
+export type InboxList = typeof InboxList.Type;
+
+/** Every item is a decision only the owner can take; one marked done no longer waits. */
+export const inboxBadgeCount = (items: ReadonlyArray<Pick<InboxItem, "doneAt">>) =>
+  items.filter((item) => item.doneAt === null).length;
+
+const InboxItemIds = Schema.Array(InboxItemId).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(500),
+);
+
+export const InboxMarkReadInput = Schema.Struct({ ids: InboxItemIds, read: Schema.Boolean });
+export type InboxMarkReadInput = typeof InboxMarkReadInput.Type;
+
+export const InboxMarkDoneInput = Schema.Struct({ ids: InboxItemIds, done: Schema.Boolean });
+export type InboxMarkDoneInput = typeof InboxMarkDoneInput.Type;
+
+/** The first event is the whole list; later ones are single changes. */
+export const InboxEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), list: InboxList }),
+  Schema.Struct({ type: Schema.Literal("upserted"), item: InboxItem }),
+  Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
+]);
+export type InboxEvent = typeof InboxEvent.Type;
+
+export class InboxStorageError extends Schema.TaggedError<InboxStorageError>()(
+  "InboxStorageError",
+  { operation: Schema.Literals(["read", "write"]), cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not ${this.operation} the inbox state.`;
+  }
+}

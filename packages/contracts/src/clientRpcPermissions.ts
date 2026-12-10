@@ -97,6 +97,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A skill is read by the bot's agents, and an import reads a folder of the server's machine.
   [WS_METHODS.botsCreateSkill]: AuthSettingsWriteScope,
   [WS_METHODS.botsImportSkill]: AuthSettingsWriteScope,
+  // Read and done are the owner's triage of decisions on threads, as visiting a thread is.
+  [WS_METHODS.inboxMarkRead]: AuthOrchestrationOperateScope,
+  [WS_METHODS.inboxMarkDone]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

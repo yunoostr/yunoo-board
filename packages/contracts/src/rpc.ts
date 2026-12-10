@@ -486,6 +486,13 @@ import {
   BotUpdateInput,
 } from "./bots.ts";
 import {
+  InboxEvent,
+  InboxList,
+  InboxMarkDoneInput,
+  InboxMarkReadInput,
+  InboxStorageError,
+} from "./inbox.ts";
+import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
   ProjectCloneListEvent,
@@ -706,6 +713,10 @@ export const WS_METHODS = {
   botsSetPicture: "bots.setPicture",
   botsDelete: "bots.delete",
   botsSubscribe: "bots.subscribe",
+  inboxList: "inbox.list",
+  inboxSubscribe: "inbox.subscribe",
+  inboxMarkRead: "inbox.markRead",
+  inboxMarkDone: "inbox.markDone",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -2672,6 +2683,31 @@ const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   stream: true,
 });
 
+const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
+
+const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
+  payload: Schema.Struct({}),
+  success: InboxList,
+  error: InboxRpcError,
+});
+
+const WsInboxSubscribeRpc = Rpc.make(WS_METHODS.inboxSubscribe, {
+  payload: Schema.Struct({}),
+  success: InboxEvent,
+  error: InboxRpcError,
+  stream: true,
+});
+
+const WsInboxMarkReadRpc = Rpc.make(WS_METHODS.inboxMarkRead, {
+  payload: InboxMarkReadInput,
+  error: InboxRpcError,
+});
+
+const WsInboxMarkDoneRpc = Rpc.make(WS_METHODS.inboxMarkDone, {
+  payload: InboxMarkDoneInput,
+  error: InboxRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2820,6 +2856,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetPictureRpc,
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
+  WsInboxListRpc,
+  WsInboxSubscribeRpc,
+  WsInboxMarkReadRpc,
+  WsInboxMarkDoneRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
