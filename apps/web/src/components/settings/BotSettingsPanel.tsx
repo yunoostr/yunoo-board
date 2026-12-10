@@ -5,7 +5,6 @@ import {
   AuthOrchestrationOperateScope,
   BOT_PICTURE_MAX_BYTES,
   type Bot,
-  type BotId,
   type BotSetPictureInput,
   type BotUpdateInput,
   type EnvironmentId,
@@ -59,6 +58,9 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
+import { BotFieldError, type BotSave } from "./BotFieldError";
+import { BotProjectsRow } from "./BotProjectsRow";
+import { BotSkillsRow } from "./BotSkillsRow";
 import { useAutosave } from "./useAutosave";
 
 // Bots run on Claude or Codex for now.
@@ -69,14 +71,6 @@ const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
 
 const effortOptionId = (driverKind: ProviderDriverKind) =>
   driverKind === "codex" ? "reasoningEffort" : "effort";
-
-function FieldError({ message }: { message: string | null }) {
-  return message === null ? null : (
-    <span role="alert" className="text-destructive">
-      {message}
-    </span>
-  );
-}
 
 function BotPictureControl(props: {
   environmentId: EnvironmentId;
@@ -110,7 +104,7 @@ function BotPictureControl(props: {
     <SettingsRow
       title={gt`Picture`}
       description={gt`A built-in character, or your own image.`}
-      status={<FieldError message={error} />}
+      status={<BotFieldError message={error} />}
       control={
         <>
           <BotAvatar environmentId={props.environmentId} bot={props.bot} className="size-8" />
@@ -171,11 +165,7 @@ function BotPictureControl(props: {
   );
 }
 
-function BotModelRow(props: {
-  environmentId: EnvironmentId;
-  bot: Bot;
-  save: (fields: Omit<BotUpdateInput, "id">) => Promise<string | null>;
-}) {
+function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotSave }) {
   const gt = useGT();
   const [error, setError] = useState<string | null>(null);
   const settings = useEnvironmentSettings(props.environmentId);
@@ -211,7 +201,7 @@ function BotModelRow(props: {
     <SettingsRow
       title={gt`Model`}
       description={gt`Model and effort for the bot's new tasks.`}
-      status={<FieldError message={error} />}
+      status={<BotFieldError message={error} />}
       control={
         entry === undefined ? (
           <span className="text-xs text-muted-foreground">{gt`Claude and Codex are not set up.`}</span>
@@ -257,10 +247,7 @@ function BotModelRow(props: {
   );
 }
 
-function BotPermissionsRow(props: {
-  bot: Bot;
-  save: (fields: Omit<BotUpdateInput, "id">) => Promise<string | null>;
-}) {
+function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
   const gt = useGT();
   const m = useMessages();
   const [error, setError] = useState<string | null>(null);
@@ -270,7 +257,7 @@ function BotPermissionsRow(props: {
     <SettingsRow
       title={gt`Permissions`}
       description={gt`How much the bot may do without asking.`}
-      status={<FieldError message={error} />}
+      status={<BotFieldError message={error} />}
       control={
         <Select
           value={props.bot.permissions}
@@ -348,7 +335,13 @@ function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | nu
   );
 }
 
-function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot }) {
+/** Bots are removed into `.trash` beside their own folders. */
+const trashFolderOf = (folder: string) => {
+  const cut = Math.max(folder.lastIndexOf("/"), folder.lastIndexOf("\\"));
+  return `${folder.slice(0, cut + 1)}.trash`;
+};
+
+function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: string | null }) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -357,6 +350,7 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const name = props.bot.name;
+  const trash = props.folder === null ? null : trashFolderOf(props.folder);
 
   const confirm = async () => {
     setPending(true);
@@ -377,7 +371,7 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot }) {
       <SettingsRow
         title={gt`Delete bot`}
         description={gt`Moves the bot and its folder to the trash.`}
-        status={<FieldError message={error} />}
+        status={<BotFieldError message={error} />}
         control={
           <Button size="sm" variant="destructive-outline" onClick={() => setOpen(true)}>
             <Trash2Icon />
@@ -390,7 +384,9 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot }) {
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Delete ${{ name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {gt`Their folder moves to the trash in ~/.yunoo/bots/.trash.`}
+              {trash === null
+                ? gt`Their folder moves to the trash.`
+                : gt`Their folder moves to the trash in ${{ path: trash }}.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -443,7 +439,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         <SettingsRow
           title={gt`Name`}
           description={gt`Their first name, shown in the sidebar and in threads.`}
-          status={<FieldError message={name.error} />}
+          status={<BotFieldError message={name.error} />}
           control={
             <Input
               className="w-64 max-w-full"
@@ -458,7 +454,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         <SettingsRow
           title={gt`Role`}
           description={gt`Their job on the team, shown under their name.`}
-          status={<FieldError message={role.error} />}
+          status={<BotFieldError message={role.error} />}
           control={
             <Input
               className="w-64 max-w-full"
@@ -491,12 +487,18 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
       <SettingsSection id="bot-work" title={gt`Work`}>
         <BotModelRow environmentId={environmentId} bot={bot} save={save} />
         <BotPermissionsRow bot={bot} save={save} />
+        <BotProjectsRow environmentId={environmentId} bot={bot} save={save} />
+        <BotSkillsRow environmentId={environmentId} bot={bot} save={save} />
       </SettingsSection>
       <SettingsSection id="bot-memory" title={gt`Memory`}>
         <BotMemoryRow environmentId={environmentId} folder={details.data?.folder ?? null} />
       </SettingsSection>
       <SettingsSection id="bot-danger" title={gt`Danger`}>
-        <BotDeleteRow environmentId={environmentId} bot={bot} />
+        <BotDeleteRow
+          environmentId={environmentId}
+          bot={bot}
+          folder={details.data?.folder ?? null}
+        />
       </SettingsSection>
     </SettingsPageContainer>
   );
@@ -513,7 +515,7 @@ function BotInstructionsRow(props: {
     <SettingsRow
       title={gt`Instructions`}
       description={gt`Who ${{ name: props.name }} is and how they work. Saved to SOUL.md and read at the start of every task.`}
-      status={<FieldError message={instructions.error} />}
+      status={<BotFieldError message={instructions.error} />}
     >
       <Textarea
         className="my-2"
@@ -535,7 +537,8 @@ function Message({ children }: { children: ReactNode }) {
   );
 }
 
-export function BotSettingsPanel({ botId }: { botId: BotId }) {
+/** `botId` comes from the address bar, so it may name no bot at all. */
+export function BotSettingsPanel({ botId }: { botId: string }) {
   const gt = useGT();
   const { environmentId, bots, loaded } = usePrimaryBots();
   const bot = bots.find((candidate) => candidate.id === botId);

@@ -5,5 +5,10 @@ export function settingsBotIdFromPath(pathname: string): string | null {
   const id = pathname.startsWith(BOT_DETAIL_PREFIX)
     ? pathname.slice(BOT_DETAIL_PREFIX.length).replace(/\/+$/, "")
     : "";
-  return id === "" ? null : decodeURIComponent(id);
+  if (id === "") return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
 }

@@ -62,6 +62,16 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSetPicture,
       concurrency,
     }),
+    createSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:create-skill",
+      tag: WS_METHODS.botsCreateSkill,
+      concurrency,
+    }),
+    importSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:import-skill",
+      tag: WS_METHODS.botsImportSkill,
+      concurrency,
+    }),
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:delete",
       tag: WS_METHODS.botsDelete,
@@ -73,6 +83,12 @@ export function createBotEnvironmentAtoms<R, E>(
     details: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:details",
       tag: WS_METHODS.botsGet,
+      refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
+    }),
+    /** The skills a bot can take; read again whenever the bot changes, as a new skill enables itself. */
+    skills: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:bots:skills",
+      tag: WS_METHODS.botsListSkills,
       refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
     }),
     /** `MEMORY.md` or one note, read on every visit: the bot writes them between visits. */
