@@ -16,8 +16,6 @@
   "ece7c59acc26a52f": "Rozwiązywanie delt",
   "72ff7998c0bc5796": "Checkout plików",
   "f999afca00c8768e": "Utknął",
-  "e9921c8441cc3c3e": "organization zarządza aktualizacjami yunoo.",
-  "c06c23eaed4badcd": "organization zarządza aktualizacjami yunoo. Instalować można tylko wersje stabilne.",
   "78f24f0bffc911e5": [["organization"], " ogranicza wątki do trybu Nadzorowany."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -137,82 +135,8 @@
     " na serwerze."
   ],
   "a279312cbf1d834e": "Oczekiwanie w pierwotnym wątku",
-  "ba8d5d38bac36bdf": "Wysłano",
   "d9fb5f81e4193e31": "Nie wysłano",
-  "f41c35d5ff8f3efe": "Zamknięto bez wysyłania",
-  "d71f604a01deec35": "Błąd",
-  "000365af57580164": "Mylące",
-  "a76918a50ac00025": "Brakująca funkcja",
-  "394b8854a9fa8262": "Błędna dokumentacja",
   "1ba73c78066f8f9d": "Inne",
-  "9dcc6e2b130570c0": "Rodzaj",
-  "54fd6e1ac343fa04": "Temat",
-  "4f7ce0311aa2eebb": "Oczekiwane",
-  "1e2bc318e2c6a87e": "Co się stało",
-  "5c8950f0d328c8dd": "Zrobił zamiast tego",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["speaker"], " · ", ["count"], " znaki"],
-        "many": [["speaker"], " · ", ["count"], " znaków"],
-        "one": [["speaker"], " · ", ["count"], " znak"],
-        "other": [["speaker"], " · ", ["count"], " znaków"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "Ty",
-  "a0ad371da6de2f3a": "Agent",
-  "0138afc38349e6f1": ["Tura ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Zarys: ",
-    [
-      "turns",
-      "plural",
-      {
-        "few": [["turns"], " ostatnie tury"],
-        "many": [["turns"], " ostatnich tur"],
-        "one": [["turns"], " ostatnia tura"],
-        "other": [["turns"], " ostatnich tur"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "brak tekstu wiadomości",
-        "few": ["tekst ostatnich ", ["textTurns"], " tur"],
-        "many": ["tekst ostatnich ", ["textTurns"], " tur"],
-        "one": "tekst ostatniej tury",
-        "other": ["tekst ostatnich ", ["textTurns"], " tur"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", skrócono, by zmieścić"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Dodaje tekst Twoich wiadomości i odpowiedzi agenta ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "few": ["z ostatnich ", ["textTurns"], " wymian"],
-        "many": ["z ostatnich ", ["textTurns"], " wymian"],
-        "one": "z ostatniej wymiany",
-        "other": ["z ostatnich ", ["textTurns"], " wymian"]
-      }
-    ],
-    "."
-  ],
-  "064af21492c230de": "Nie udało się wysłać odpowiedzi. Spróbuj ponownie.",
   "d07e2b7e8fb4477a": "Nie udało się wczytać pliku. Połącz się ponownie i spróbuj jeszcze raz.",
   "efae3b7c2acd13c8": "Anulowano podgląd.",
   "3e707505cd7d6d4c": "Strumieniowe podglądy plików są niedostępne w tym środowisku uruchomieniowym.",
@@ -3495,8 +3419,6 @@
   "9e0bfb0117e752dd": "Adres URL środowiska jest nieprawidłowy.",
   "78b74c9039fcde9a": "Edytować można tylko środowiska z zapisanym tokenem bearer.",
   "3aebd53b885b54da": "Zapisane poświadczenie bearer jest niedostępne.",
-  "bf0d0d5f328d86ae": "Zaktualizuj yunoo na host ręcznie; nie może zaktualizować się samodzielnie.",
-  "dbb81351b4aa0a1f": "host nie wrócił na zgodną wersję yunoo.",
   "967e098b5f1cd486": "Dostępne",
   "7ca97056e5a14fad": "Offline",
   "e5178e2feb17b236": "Łączenie...",
@@ -4052,61 +3974,6 @@
   "bc5b3e98befaf0e5": ["Środowisko ", ["environmentId"], " jest offline."],
   "a73d2c3ed489108b": ["Środowisko ", ["environmentId"], " jest zablokowane."],
   "c1600e511e771dce": ["Środowisko ", ["environmentId"], " nie jest połączone."],
-  "90164b8a5bf68c9f": [
-    "Nie udało się potwierdzić, że serwer wznowił działanie na t3@",
-    ["version"],
-    ". Połącz się ponownie, aby sprawdzić wynik aktualizacji."
-  ],
-  "0c081aa150cccda2": [
-    "Aktualizacja t3@",
-    ["version"],
-    " zakończyła się, zanim serwer przyjął restart."
-  ],
-  "a21dc78925a16ea3": "Aplikacja desktopowa wznowiła działanie bez instalowania przygotowanej aktualizacji.",
-  "a39fc2719a7760d6": ["Aktualizacja t3@", ["version"], " została zcommitowana."],
-  "94a4108f41bb9fa7": ["Aktualizacja t3@", ["version"], " została wycofana."],
-  "b0e78051d0f50f7d": ["Aktualizacja t3@", ["version"], " nie powiodła się."],
-  "271334d88b8554f9": "Aktualizacja serwera nie powiodła się.",
-  "65a0c52354e19a48": [
-    "To wydanie (",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
-    ") nie może samo zaktualizować się z toru ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
-    ". Przełącz tor aktualizacji z powrotem na ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
-    " albo użyj opcji Sprawdź obok ustawienia toru aktualizacji, aby ponowić przełączenie na ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Stable"
-      }
-    ],
-    "."
-  ],
-  "bea831d808c58a30": "Aktualizacja serwera nie powiodła się:",
   "7d58eea9b7b3617b": "Nie udało się zsynchronizować danych środowiska.",
   "1f18ce565b54190e": [
     [
@@ -6294,7 +6161,6 @@
   "dd4c9171aa1932db": "Kontekst przekazany",
   "93518930036bf744": "Wątek sforkowany",
   "680804065f42e3a9": "Utworzono wątek",
-  "40a7e6fe2f6fce24": "Opinia dla zespołu T3",
   "fd895c390f33d87d": "Przenieś ten wątek",
   "804788512db53b4b": ["Podłącz ", ["target"]],
   "3731506899160dae": "Wywołanie narzędzia",
@@ -8515,41 +8381,7 @@
   "9eb2dbf6073def42": "Zapisz",
   "bff2cac3aec08574": "Pobieranie…",
   "e0f68c2e11d6a0a1": "Ponowne uruchamianie…",
-  "b9a9dfcbe4b1749e": [["serverLabel"], " niezaktualizowany"],
-  "ec8df24926ead85a": ["Aktualizacja ", ["serverLabel"], " nie powiodła się"],
-  "29a18fcd5f9d57b0": [["serverLabel"], " zaktualizowany"],
-  "4b827101f8a6eebf": ["Aplikacja desktopowa ponownie uruchomiona na ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Połączono ponownie z t3@", ["version"], "."],
-  "90d7f42565532a9d": "Clipboard API jest niedostępne podczas kopiowania polecenia aktualizacji.",
-  "a44c52a5872e5f6a": "Nie udało się skopiować polecenia aktualizacji do schowka.",
-  "d301890d58e8e79d": "Clipboard API jest niedostępne podczas kopiowania polecenia ponownego uruchomienia.",
-  "2bf4d5fc40e2f0fa": "Nie udało się skopiować polecenia ponownego uruchomienia do schowka.",
-  "e49c69c485ea5c1c": "Zaktualizować aplikacje desktopowe yunoo na servers? Zostaną zamknięte i ponownie uruchomione na tych komputerach.",
-  "4b615738deb70c94": "Zaktualizuj wszystkie",
-  "fcd997c4fbc229c5": "Polecenie aktualizacji skopiowane",
-  "8b21f11b7c0996f8": "Polecenie ponownego uruchomienia skopiowane",
-  "9aebed060b7e8b35": [
-    "Uruchom `",
-    ["command"],
-    "` na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie t3 z Twoimi zwykłymi opcjami."
-  ],
-  "966bdcf0e0beaf09": [
-    "Zatrzymaj t3 na ",
-    ["serverLabel"],
-    ", a następnie uruchom ponownie z `",
-    ["command"],
-    "` używając tego samego podpolecenia i opcji. To nie aktualizuje zainstalowanego polecenia t3."
-  ],
-  "bb3c0629dd10fa7b": "Nie udało się skopiować polecenia aktualizacji",
-  "a8c68c77624e68d1": "Zaktualizować aplikację desktopową yunoo, która uruchamia serverLabel? Zostanie zamknięta i ponownie uruchomiona na tym komputerze.",
   "791034d8f578b489": "Skopiuj polecenie aktualizacji",
-  "e57d9acafee56822": "Skopiuj polecenie ponownego uruchomienia",
-  "bbcecf4812943489": "Zaktualizuj",
-  "0f653542ff9c0cae": [["action"], " dla ", ["serverLabel"]],
-  "f8725d62bc72896d": "Przełącz tory w sekcji O aplikacji → Tor aktualizacji",
-  "048a22fa4de22f96": "Zaktualizuj aplikację desktopową na tym komputerze, aby zaktualizować ten serwer.",
   "8df5e79b235d946a": ["Ponowne generowanie… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Wygeneruj ponownie tytuły (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Odepnij (", ["count"], ")"],
@@ -9347,47 +9179,6 @@
   "235efc13ab0959f1": ["Otwórz ", ["kind"], " ", ["label"], ": ", ["title"]],
   "d8b012879dd4aea8": ["Załącznik obrazu, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Niedostępny kontekst, ", ["label"]],
-  "37f1cbba3275d771": "Ta instalacja używa poprawnej architektury.",
-  "c4752865bafc86da": "Ten Mac ma Apple Silicon, ale yunoo nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
-  "91960481592b061b": "Ten Mac ma Apple Silicon, ale yunoo nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
-  "a81883936a45d43e": "Ten Mac ma Apple Silicon, ale yunoo nadal uruchamia wersję Intel pod Rosettą. Następna aktualizacja aplikacji zastąpi ją natywną wersją Apple Silicon.",
-  "58403ab5a809153d": [
-    "Aktualizacja ",
-    ["version"],
-    " nie została zastosowana. Kliknij, aby ponowić."
-  ],
-  "5bfbd8914c1139f8": ["Pobieranie ", ["version"], " nie powiodło się. Kliknij, aby ponowić."],
-  "2e6c772c4d4be938": "Dostępna aktualizacja gotowa do pobrania",
-  "0e1c64e5095b181a": ["Aktualizacja ", ["version"], " gotowa do pobrania"],
-  "c45575c537bfaa12": ["Pobieranie aktualizacji (", ["percent"], "%)"],
-  "2a93fc6963cb16d8": "Pobieranie aktualizacji",
-  "0290bf8141e1211f": ["Instalacja ", ["version"], " nie powiodła się. Kliknij, aby ponowić."],
-  "4028a06ca7011326": "Aktualizacja pobrana. Kliknij, aby ponownie uruchomić i zainstalować.",
-  "37c66d57c4c2cc2d": [
-    "Aktualizacja ",
-    ["version"],
-    " pobrana. Kliknij, aby ponownie uruchomić i zainstalować."
-  ],
-  "048f1619c9b7a71d": "Aktualizacja nie powiodła się",
-  "b80079f025b79057": [
-    "Ta wersja ",
-    ["build"],
-    " ignoruje wydania ",
-    ["track"],
-    ". Sprawdź tor aktualizacji w Ustawieniach, aby zakończyć przełączanie."
-  ],
-  "da7dbb06eb0521bc": "Aktualne",
-  "1d45e88138b4a837": "Aktualizacja gotowa do pobrania",
-  "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
-  "bba8a73a61094a91": "Zainstalować aktualizację version i ponownie uruchomić yunoo?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
-  "1f6fd668069d2a3e": "Zainstalować aktualizację i ponownie uruchomić yunoo?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
-  "592fa6b64e637926": "Automatyczne aktualizacje nie są dostępne w tej wersji.",
-  "21f3082feec7a4a3": "Aktualizacje niedostępne",
-  "785d723afe13e35d": "Sprawdź aktualizacje",
-  "f1db4339a19ab6c7": "Nie można otworzyć informacji o wydaniu",
-  "bb8efb117b692fd9": "Aktualizacja pobrana",
-  "cfd874b32f0c1855": "Czytaj więcej",
-  "9592253e7bd2bc04": "Uruchom aplikację ponownie z przycisku aktualizacji, aby ją zainstalować.",
   "d79fec3060cebf1f": "Uruchom",
   "4bd6d5c945dae995": "Testuj",
   "e31ab43e664b6759": "Lintuj",
@@ -10035,24 +9826,10 @@
   "ad42a5a54e037bcd": "Nie udało się sprawdzić konfiguracji przechwytywania",
   "b55661ec711116fa": "Wykrywanie hostów SSH desktopa jest niedostępne.",
   "ce1c7cc8780d4a14": "Nie udało się wykryć hostów SSH.",
-  "b7a347c64e32125e": [
-    "Nie udało się odczytać początkowego stanu aktualizacji desktopa po ",
-    ["count"],
-    " próbach."
-  ],
   "8911e168161fd65e": "Stan WSL desktopa jest niedostępny.",
   "540fd44cfe628730": "Nie udało się wczytać stanu WSL.",
   "857a246a038cdef7": "Projekt nie pojawił się w aplikacji desktopowej.",
-  "408c27891222a45e": [
-    "Organizacja ",
-    ["organization"],
-    " wyłączyła zbieranie danych o użytkowaniu produktu."
-  ],
   "004b2b37fbbf025e": ["Zarządzane przez ", ["organization"], "."],
-  "32fc030f2962f0cf": "Połącz się z tym serwerem, aby sprawdzić wydania.",
-  "14cba9a2080ebbc9": "Ten serwer nie obsługuje sprawdzania rejestru. Zaktualizuj go przed przełączeniem torów.",
-  "5d381e48fec89417": "Nie udało się sprawdzić rejestru npm tego środowiska. Sprawdź połączenie i ustawienia rejestru.",
-  "86fc7cdafcf9b958": "Połącz się z serwerem, aby sprawdzić wydania.",
   "b7aedb07ed89a954": "Nie udało się ustalić, czy to środowisko działa na tym komputerze.",
   "6f0b47519a5e3916": "Przekierowanie portów wymaga aplikacji desktopowej.",
   "e92a5ec017519378": [
@@ -10702,11 +10479,6 @@
   "2b36dc7c5be8ad4e": "Następne multimedia",
   "49e543f73bb88d18": "Połącz ponownie z tym środowiskiem i otwórz multimedia ponownie.",
   "d6b607cda6d4b09c": "Środowisko zwróciło nieprawidłowy adres URL multimediów.",
-  "4e0710d19dfc2e7e": "Wysłać ten raport zespołowi T3?",
-  "87d0ae0723ba75d1": "To wszystko, co opuszcza Twój komputer. Nic nie zostanie wysłane, dopóki nie naciśniesz Wyślij.",
-  "bf19826f81484328": "Dołącz rozmowę",
-  "ddb7e6f8ce99e657": "Tylko ktoś, kto może uruchamiać agentów na tym komputerze, może go wysłać lub odrzucić.",
-  "03c1eb603c112f47": "Nie wysyłaj",
   "653405e4ed498d9f": "Wyślij",
   "a2d36524ccd2b5fb": ["Wiersze ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "Zawartość pliku",
@@ -12265,72 +12037,6 @@
   "d68b45e475008816": [["text"], " Więcej w wątku."],
   "463fcb12d9b63828": "Nie udało się zastosować wyboru modelu",
   "7e29ccd5cb6fa639": ["Ten wybór modelu nie został zapisany. ", ["detail"]],
-  "47290c89be393cdb": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Aktualizowanie ", ["count"], " komputerów"],
-        "many": ["Aktualizowanie ", ["count"], " komputerów"],
-        "one": ["Aktualizowanie ", ["count"], " komputera"],
-        "other": ["Aktualizowanie ", ["count"], " komputerów"]
-      }
-    ]
-  ],
-  "347da191c68aa9ea": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Nie udało się zaktualizować ", ["count"], " komputerów"],
-        "many": ["Nie udało się zaktualizować ", ["count"], " komputerów"],
-        "one": ["Nie udało się zaktualizować ", ["count"], " komputera"],
-        "other": ["Nie udało się zaktualizować ", ["count"], " komputerów"]
-      }
-    ]
-  ],
-  "445a26f24b421c06": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Aktualizacja dostępna dla ", ["count"], " komputerów"],
-        "many": ["Aktualizacja dostępna dla ", ["count"], " komputerów"],
-        "one": ["Aktualizacja dostępna dla ", ["count"], " komputera"],
-        "other": ["Aktualizacja dostępna dla ", ["count"], " komputerów"]
-      }
-    ]
-  ],
-  "661ddbd3ed65717d": [["title"], ". Zobacz komputery"],
-  "e7c6cc381ebae7f4": ["Gotowy do aktualizacji do ", ["version"]],
-  "0a3e1d8a05d8e7be": "Połącz ponownie ten komputer, aby zaktualizować",
-  "09bd0b7845d159b5": [
-    [
-      "manual",
-      "plural",
-      {
-        "few": [["manual"], " wymagają ręcznej aktualizacji"],
-        "many": [["manual"], " wymaga ręcznej aktualizacji"],
-        "one": [["manual"], " wymaga ręcznej aktualizacji"],
-        "other": [["manual"], " wymaga ręcznej aktualizacji"]
-      }
-    ]
-  ],
-  "51b64611a8699826": "Ponów",
-  "fde0b8ee0bfb8838": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Zaktualizuj ", ["count"], " komputery"],
-        "many": ["Zaktualizuj ", ["count"], " komputerów"],
-        "one": ["Zaktualizuj ", ["count"], " komputer"],
-        "other": ["Zaktualizuj ", ["count"], " komputerów"]
-      }
-    ]
-  ],
-  "34c0716e0a543b58": "Zamknij powiadomienie o aktualizacji",
-  "fb8b1585e3724cda": "Wymagana ręczna aktualizacja",
   "9d12409279d83ea5": ["Nie udało się uruchomić skryptu \\\"", ["name"], "\\\"."],
   "0a58171324dc365f": "Nie udało się otworzyć podglądu",
   "d20f79d41609a48e": "Blok kodu w czacie",
@@ -12600,19 +12306,12 @@
   "652f4d960cad23e0": "Nie udało się połączyć ponownie.",
   "491887c4084c9d9a": "Nie udało się rozłączyć serwera",
   "edf6969e56e3b571": "Nie udało się rozłączyć.",
-  "bc57fdef2cf44507": ["serwer ", ["environment"]],
-  "313ee60250eb38f4": "serwer",
   "d64269d2c1506700": "Ukryj wątki tego serwera. Włącz go ponownie w Środowiskach.",
   "b06850d51cab5711": [["environment"], " czeka na zatwierdzenie tego urządzenia"],
   "a6528cf818473317": [["environment"], " ponownie się łączy"],
   "03f60bfa49fac05f": [["environment"], " jest offline"],
   "231ebd12f91c2ba1": "Ponów teraz",
   "79be67c8885af022": "Połącz ponownie",
-  "48ce6c77a1a4c1a7": ["Nie udało się zaktualizować serwera ", ["environment"]],
-  "58c3051c49053aca": ["Aktualizowanie serwera ", ["environment"]],
-  "4ed36b1c42bbf339": "Nie udało się zaktualizować serwera",
-  "8ebd39a6456ca0d9": "Aktualizowanie serwera",
-  "56f4a07d3a111330": "Ponów",
   "9d743826a077a1dd": "Rozłącz serwer",
   "ae38902a1e844e8a": "Nie udało się przełączyć checkoutu",
   "47858a23ae75e538": "Checkout przełączony, ale nie udało się zaktualizować wątku",
@@ -14244,25 +13943,6 @@
   ],
   "e91952ce5869d80c": "teraz",
   "216ab7514aea1d61": "Rozpocznij bez agenta",
-  "6d3148148a5103aa": [
-    "yunoo zbiera pseudonimowe dane o użytkowaniu produktu, aby ulepszać aplikację. Jak z tego zrezygnować, opisuje ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "polityka prywatności"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "Zobacz",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politykę prywatności"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Włącz",
   "867aad9fa51d58df": "Skonfiguruj wszystkie",
   "d45aa3e45e1f98e3": [
@@ -17688,9 +17368,6 @@
   "6d8afa770f773281": "Dodaj trasę bezpośrednią",
   "cc02b788b6488cf4": "Włącz dostęp do sieci, aby wykryć Tailscale.",
   "0c2a66276421595f": "Uruchom Tailscale, aby skonfigurować dostęp HTTPS przez MagicDNS.",
-  "7435b85fbb6eabfe": ["Pobieranie aktualizacji ", ["version"]],
-  "ebe3d7c09c1fc470": ["Pobrano aktualizację ", ["version"]],
-  "44493efcb69fb407": ["Dostępna aktualizacja ", ["version"]],
   "bc180ba81f137d59": "Dostępna aktualizacja",
   "9cbd84a5ede57a8d": "Wymagany jest host SSH lub alias.",
   "f3e39020b6a86231": "Port SSH musi mieścić się w zakresie od 1 do 65535.",
@@ -17793,9 +17470,6 @@
   "49811d498a77ce28": "Główne środowisko",
   "7174ec78d27b54d4": "Więcej akcji dla tego komputera",
   "32f50e2de26da758": "Wersja",
-  "7bc4713b617218c1": "serwer",
-  "a6fb12d3c1a0859c": "Ponów aktualizację",
-  "72dea87608e4858d": ["Zaktualizuj do ", ["version"]],
   "8989a7161d9ee018": "Pozwala innym urządzeniom otwierać lokalne serwery tego komputera: karty przeglądarki wczytane na urządzeniu, Otwórz na tym urządzeniu i przekierowanie portów. Wyłączone: karty przeglądarki streamują z tego komputera.",
   "5eb790ca0f90e09a": "Zezwól na tunel podglądu",
   "a353886ba6693ab7": "Autoryzowani klienci",
@@ -18770,11 +18444,7 @@
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
   "30744965b7824336": "Wyłączone",
-  "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
-  "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
-  "6142c695962d2e6d": "Gdy o to poprosisz, agenci pokazują Ci krótki raport o yunoo i wysyłają go zespołowi T3, jeśli wyrazisz zgodę.",
-  "b964ee36dc3bf066": "Agenci zgłaszają też samodzielnie napotkane problemy z yunoo, na przykład narzędzie yunoo, które zawiodło.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Grupuj wątki panelu bocznego w foldery projektów. Przypięte wątki zostają na górze, a Uśpione i Dokończone pod folderami.",
   "ccc1e5c173b087a2": "Nieciekawy panel boczny (grupowanie po projekcie)",
@@ -18799,8 +18469,6 @@
   "a9a30551ce8c448f": "Hosty urządzeń Simlock",
   "3cabff743f6b081d": "Na Macu nowe worktree są klonowane z checkoutu przechowywanego w folderze katalogu domowego yunoo, zamiast zapisywać każdy plik po kolei. Gdy nie jest to możliwe, używany jest zwykły checkout gita. Wyłączenie usuwa ten cache.",
   "eaa192350a5a77de": "Szybki checkout worktree",
-  "c883c4e2a030429c": "Wybrane komputery używają różnych trybów informacji zwrotnej agentów.",
-  "81db114dcfa23e26": "Informacje zwrotne agentów",
   "ec7623deed751c05": [
     "Udostępnij wątek gościowi, który ogląda go na żywo w przeglądarce i wysyła wiadomości przez Ciebie zatwierdzane. Wymaga T3 Connect: zaloguj się i powiąż ten komputer w",
     " ",
@@ -19860,9 +19528,7 @@
   "1c2db511899e1153": ["Dodaj go do agenta, np. claude mcp add --transport http t3 ", ["url"]],
   "2fb402f2177b704f": "Nie udało się skopiować adresu URL MCP",
   "98bf1d8f67015315": "Nie udało się skopiować Trace ID",
-  "5e7f506d8ccf54bb": "Ponowne uruchamianie",
   "5e0da5abb10c02b6": "Wyłączony",
-  "9d9a2dbc8c0ad072": ["Dostępna aktualizacja: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "Trasy",
   "079b2bbb90b80932": [
     [
@@ -19876,7 +19542,6 @@
       }
     ]
   ],
-  "9565d8ef18f1f25e": "Serwer label",
   "7c16da895b8f6c2a": "Zaktualizuj",
   "b0c86b3130480d20": ["Wyłącz ", ["label"]],
   "84cc62623bcaa084": ["Włącz ", ["label"]],
@@ -20306,37 +19971,6 @@
   "f3941fb9826ff5bc": "Status i komunikaty",
   "a6256e93c82bea1a": "Wszystko",
   "44f0287ad13c4ac1": "Nigdy",
-  "2fcaef7c15ea7ab2": "Nie udało się potwierdzić aktualizacji",
-  "a03f1edc7c67a30c": "Potwierdzenie aktualizacji nie powiodło się.",
-  "d37284be709c98cf": "Nie udało się zainstalować aktualizacji",
-  "922783a6b2755f58": "Instalacja nie powiodła się.",
-  "3ef224a6d1edb064": "Nie udało się sprawdzić aktualizacji",
-  "3bd99f4244a51051": "Sprawdzenie aktualizacji nie powiodło się.",
-  "a2574f8f3909bcee": "Pobierz",
-  "4785cb44c3a35f8c": "Aktualne",
-  "93a0de7f3ff8287b": "Sprawdź aktualizacje",
-  "68898ceffcc969e0": "Dostępna aktualizacja.",
-  "074d225fd9ccdd66": "Bieżąca wersja aplikacji.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Kompilacje Nightly nie są dostępne; przełącz się na Stable, aby nadal otrzymywać aktualizacje."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Kompilacje Nightly nie są dostępne."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " komputery nadal używają ", ["track"], "."],
-        "many": [["count"], " komputerów nadal używa ", ["track"], "."],
-        "one": [["count"], " komputer nadal używa ", ["track"], "."],
-        "other": [["count"], " komputerów nadal używa ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Przełącza tę aplikację i każdy połączony komputer, którego bazę danych obsługuje docelowe wydanie.",
-  "22ebda96e6e5d30b": "Kanał aktualizacji",
-  "8e331bd08e2e005e": "Przełącza kanał wydań aplikacji hostowanej.",
   "36c7621ada1896ee": "Elementy nawigacji",
   "660d62a2c17be79f": "Motyw",
   "0acdabe0cc54abe7": "Zgodnie z systemem",
@@ -20515,13 +20149,7 @@
   ],
   "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "4a135c644f240263": "Jak postępujemy z Twoimi danymi, w tym z pseudonimowymi danymi o użytkowaniu produktu, które zbiera yunoo.",
-  "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
   "2265ff84e6c88e77": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez yunoo.",
-  "e39a57514be028e9": "Przegląd",
-  "7c0512387c3a42ea": "Stable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Najnowsza",
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",
   "83ca942c7163904f": "Łącz pasujące repozytoria między środowiskami.",
   "609da998ca13521e": "Kolejność projektów w selektorze projektów na pasku bocznym i palecie poleceń.",
@@ -22050,32 +21678,6 @@
   "aa30e856573729b0": "Bloki kodu, diffy, podglądy plików i terminal.",
   "08b028810a47dcf4": "Typografia",
   "a1fdf30827883729": ["Rodzina ", ["title"]],
-  "f185179de4cad4e1": [
-    "Nie udało się znaleźć najnowszego wydania ",
-    ["label"],
-    " w rejestrze npm tego środowiska."
-  ],
-  "6809d46f90948c8f": "Sprawdzanie wydań…",
-  "9009d3dd5fa62bb6": ["Nie udało się przełączyć na ", ["label"]],
-  "c92ee2b4eb62994b": ["Ta aplikacja nic nie pobrała, ani ", ["version"], ", ani nowszego."],
-  "f33eefd0ed491c5f": [
-    "Ta aplikacja pobrała ",
-    ["downloaded"],
-    ", a nie ",
-    ["version"],
-    " lub nowszy."
-  ],
-  "203b0c7de6b8a59b": ["Przełączyć na ", ["label"], "?"],
-  "b12bea69716ccd10": "Aktualizacje tej aplikacji są tu wyłączone, więc przeinstaluj ją sam, aby przełączyć.",
-  "78152f1bfbf13926": "Jeśli yunoo nie otworzy się ponownie po restarcie, otwórz go jeszcze raz.",
-  "af1ffbe630449b72": ["Przełącz na ", ["label"]],
-  "3f2a49a89d19f97d": [
-    "Przełącz na ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "72c93eccca3a0af2": "Nie skonfigurowano żadnych źródeł użycia.",
   "2a942f0bc16dcc63": "Źródło limitów HTTP",
   "d0c48c036ea14b08": [["name"], " · Wyłączony"],
@@ -22538,8 +22140,6 @@
   "d5a157cc8a5c372f": "potwierdzenie aplikacja desktopowa wyjście bezpośrednie przytrzymaj podwójne kliknięcie naciśnij dwukrotnie",
   "2446344cc0192553": "generowane tytuły wątków kontrola wersji treść domyślny dostawca",
   "d503b7b5c884e329": "generowane tytuły wątków prompt własny styl nazewnictwo zmień nazwę wygeneruj ponownie",
-  "4a586e2689f2d497": "o programie sprawdź aktualizacje pobierz zainstaluj uaktualnij wydanie",
-  "44d8a71d6a8af6ff": "kanał wydań stable najnowszy nightly przedpremierowy",
   "57e546f4a6e5972e": "komenda t3",
   "53950e7deed2d40e": "cli terminal shell ścieżka instalacja wiersz poleceń",
   "91b2507cf21becbe": "Aplikacja mobilna",
@@ -22547,10 +22147,8 @@
   "85f5f7c3376675f8": "Strona powitalna",
   "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
   "c3bdc69d53bbc007": "Polityka prywatności",
-  "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
   "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
   "ed563ada609c0b4a": "logi trace'y procesy historia zasobów awarie spany cpu pamięć",
-  "6d39b0ef101b8992": "zgłoś błąd problem zespół t3 wyślij opinię agenci narzędzia automatycznie kiedy poproszę",
   "5201b8c26ff58c79": "skróty klawiszowe skróty komendy powiązania json",
   "fd99201d73f2bd1d": "okno przechwytywanie zrzut ekranu",
   "e3a45cb8f4591ace": "Dołącz tekst aplikacji",
@@ -22668,27 +22266,6 @@
         ]
       }
     ]
-  ],
-  "9ca6dc8dd0127c29": "Ścieżka aktualizacji nie została zmieniona.",
-  "62a91a077eb715c2": [
-    "Ta aplikacja znalazła ",
-    ["found"],
-    ", co jest starsze niż ",
-    ["version"],
-    ". Spróbuj ponownie za kilka minut."
-  ],
-  "0a00f9710fca6bfb": ["Ta aplikacja nie znalazła builda ", ["version"], " do zainstalowania."],
-  "041ee8b4635da2e2": ["Każda połączona maszyna ma już ", ["label"], "."],
-  "e8008eac68e87309": ["Żadna maszyna nie może teraz przejść na ", ["label"], "."],
-  "a771da0f0109a587": [
-    "Każda połączona maszyna ma już ",
-    ["label"],
-    ". To tylko zapisuje ścieżkę."
-  ],
-  "8e37da8f57090188": [
-    "Żadna maszyna nie może teraz przejść na ",
-    ["label"],
-    ". To tylko zapisuje ścieżkę."
   ],
   "1591611d81463719": "To połączenie nie może testować hostów urządzeń.",
   "abf442f5d96ccc55": "Nie udało się zapisać akcji projektu",
@@ -22981,444 +22558,8 @@
       }
     ]
   ],
-  "74285ef9addd8e87": ["uruchamia się ponownie za ", ["seconds"], " s"],
-  "c277f3ed47d88909": "ponowne uruchamianie",
-  "5d4ce58a69bafd3b": "pobieranie",
-  "2aed9f73e41e16ca": ["pobieranie ", ["percent"], "%"],
-  "fe1fbe68bd6d5208": "uruchamia się ponownie po serwerach",
-  "e821adbeb7085e2f": "Później",
-  "d6a3ce01f1a7330f": "Ta aplikacja",
-  "013b586a2034d312": "Zrestartuj, aby zaktualizować",
-  "bf51e139bf7b5f36": "Nie udało się pobrać aktualizacji",
-  "f2b9f0ec0a0cdd88": "Nie udało się rozpocząć pobierania aktualizacji",
-  "090e7070ddac5217": "Sprawdzanie aktualizacji…",
-  "8c7ca771b5379228": "Nie udało się zaktualizować wszystkiego",
-  "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
-  "27800417c1db21cd": "Informacje o wydaniu aktualizacji",
-  "9dd53d8800e2c835": "Wersja Intel na Apple Silicon",
-  "e5c53813e256fccc": "dziś",
-  "9775810a912ece0a": [["days"], " dni temu"],
-  "1e6116e85bb1f518": "Zobacz wydanie na GitHubie",
-  "bc16a7ddd4f105fc": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " kolejne zmiany na GitHubie"],
-        "many": [["count"], " kolejnych zmian na GitHubie"],
-        "one": [["count"], " kolejna zmiana na GitHubie"],
-        "other": [["count"], " kolejnych zmian na GitHubie"]
-      }
-    ]
-  ],
-  "384b3b4e3537cfde": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " starsze wydania na GitHubie"],
-        "many": [["count"], " starszych wydań na GitHubie"],
-        "one": [["count"], " starsze wydanie na GitHubie"],
-        "other": [["count"], " starszych wydań na GitHubie"]
-      }
-    ]
-  ],
-  "bf9b64067962d8fa": "Co się zmieniło",
-  "bfb881c6040ecffa": [
-    "Zmiany w ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "bd552766bcbbe3b3": "Aplikacja desktopowa",
-  "d34613bf880c6c24": "Nic do zaktualizowania",
-  "9f1635a2f4fa4dad": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Zaktualizować ", ["count"], " maszyny?"],
-        "many": ["Zaktualizować ", ["count"], " maszyn?"],
-        "one": ["Zaktualizować ", ["count"], " maszynę?"],
-        "other": ["Zaktualizować ", ["count"], " maszyn?"]
-      }
-    ]
-  ],
-  "f1eaa39a17043034": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " aktualizacje dostawców"],
-        "many": [["count"], " aktualizacji dostawców"],
-        "one": [["count"], " aktualizacja dostawcy"],
-        "other": [["count"], " aktualizacji dostawców"]
-      }
-    ]
-  ],
-  "531d6135bd5925a8": "Sprawdzanie dodatkowych…",
-  "5f1892b54fb11d35": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " pominięte"],
-        "many": [["count"], " pominiętych"],
-        "one": [["count"], " pominięty"],
-        "other": [["count"], " pominiętych"]
-      }
-    ]
-  ],
-  "3e1a1303f43f8f8d": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          ["count"],
-          " działające wątki zostaną przerwane i będą mogły zostać wznowione po restarcie."
-        ],
-        "many": [
-          ["count"],
-          " działających wątków zostanie przerwanych i będzie mogło zostać wznowionych po restarcie."
-        ],
-        "one": [
-          ["count"],
-          " działający wątek zostanie przerwany i będzie mógł zostać wznowiony po restarcie."
-        ],
-        "other": [
-          ["count"],
-          " działających wątków zostanie przerwanych i będzie mogło zostać wznowionych po restarcie."
-        ]
-      }
-    ]
-  ],
-  "e28909c9679de967": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " działające wątki zostaną przerwane."],
-        "many": [["count"], " działających wątków zostanie przerwanych."],
-        "one": [["count"], " działający wątek zostanie przerwany."],
-        "other": [["count"], " działających wątków zostanie przerwanych."]
-      }
-    ]
-  ],
-  "aca4c889e5db3cb9": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " będzie można wznowić po restarcie."],
-        "many": [["count"], " będzie można wznowić po restarcie."],
-        "one": [["count"], " będzie można wznowić po restarcie."],
-        "other": [["count"], " będzie można wznowić po restarcie."]
-      }
-    ]
-  ],
-  "14eb31f3eb6dda11": "Aktualizuj",
-  "c8bac68c57d8335f": [
-    "Serwery do",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "3d9a2f6b9c114039": "Dostawcy",
-  "f4baf8deafbb227d": "Pominięte",
-  "f938bb483eb3d189": "uruchamia się ponownie jako ostatni",
-  "0cf12975de33e3bd": "zaktualizuj yunoo na tym komputerze",
-  "4a537961b4c9ed6d": "niepołączony",
-  "b65827a0bb2842d9": "wymaga ręcznej aktualizacji",
-  "034c3b83bc55849a": ["na kanale ", ["channel"]],
-  "9e1ce5b0b20181ef": "wyłączone",
-  "f484d07028f10b3b": "wciąż się wczytuje",
-  "7ec0981306bb10d9": "brak uprawnień",
-  "2554fd24078d8752": "już się aktualizuje",
-  "936b24e87270b744": "Nightly",
-  "e0b83984bb26f730": "Stable",
-  "7cb1ccf72da24094": [
-    "jego serwer jest starszy niż sprawdzanie bazy danych; najpierw zaktualizuj go na ",
-    ["from"]
-  ],
-  "5bf1bff850b56ce0": [
-    ["version"],
-    " jest starsze niż sprawdzanie bazy danych; poczekaj na nowsze wydanie ",
-    ["to"]
-  ],
-  "666705b3d02b63b1": [
-    "jego baza danych zawiera zmiany, których ",
-    ["version"],
-    " jeszcze nie obsługuje; pozostań na ",
-    ["from"],
-    ", dopóki ",
-    ["to"],
-    " ich nie będzie miało"
-  ],
-  "5481d774ff388a5c": [
-    "Ta aplikacja nie może przełączyć: jej serwer jest starszy niż sprawdzanie bazy danych; najpierw zaktualizuj ją na ",
-    ["from"],
-    "."
-  ],
-  "60e720e394f3ad68": [
-    "Ta aplikacja nie może przełączyć: ",
-    ["version"],
-    " jest starsze niż sprawdzanie bazy danych; poczekaj na nowsze wydanie ",
-    ["to"],
-    "."
-  ],
-  "cd28639518a583e3": [
-    "Ta aplikacja nie może przełączyć: jej baza danych zawiera zmiany, których ",
-    ["version"],
-    " jeszcze nie obsługuje; pozostań na ",
-    ["from"],
-    ", dopóki ",
-    ["to"],
-    " ich nie będzie miało."
-  ],
-  "95e8a42009e3e264": "Ta aplikacja nie może przełączyć: jej serwer nie jest połączony, więc nie można sprawdzić jej bazy danych.",
-  "87bfe43f232120be": ["uruchom tam `", ["command"], "`"],
-  "57b3e781016d3dff": "uruchamia wersję preview",
-  "c046472a4d7893f5": "zmień kanał aktualizacji na tym komputerze",
-  "a939bb5278f574b8": "przełącz aplikację Mac na tym Macu",
-  "b901380bbc18e512": "<1 min",
-  "b3ca03ce18aecae6": ["Restart za ", ["seconds"], " s"],
-  "6b03a76101be7b38": ["Zaktualizowano ", ["done"], " z ", ["total"]],
-  "ec53e7669c2028c5": ["Pobieranie ", ["percent"], "%"],
-  "ad034b5017a756fd": ["Niepowodzenie: ", ["machine"]],
-  "dc8379827614781d": "aktualizowanie dostawców",
   "702991d004304b1c": "oczekiwanie",
-  "ff69810de5340bfb": "gotowe",
   "165a1c9ccc2ccb64": "niepowodzenie",
-  "34a97cfcb55a8a1b": ["Ta aplikacja: ", ["failure"]],
-  "ade9e9a774a9731d": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["machines"], " nadal się uruchamiają ponownie."],
-        "many": [["machines"], " nadal się uruchamia ponownie."],
-        "one": [["machines"], " nadal się uruchamia ponownie."],
-        "other": [["machines"], " nadal się uruchamia ponownie."]
-      }
-    ]
-  ],
-  "510fc278326d3020": [
-    "Zaktualizuj tę aplikację, ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ],
-    " i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "1bced8645b636cf9": [
-    "Zaktualizowano tę aplikację, ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ],
-    " i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "5a23363fdeebac94": [
-    "Zaktualizuj tę aplikację i ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ]
-  ],
-  "5310e4732b9b10c4": [
-    "Zaktualizowano tę aplikację i ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ]
-  ],
-  "b522a0f7e58274df": [
-    "Zaktualizuj tę aplikację i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "bde5b19a84d2c099": [
-    "Zaktualizowano tę aplikację i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "169f5097f7df38bc": [
-    "Zaktualizuj ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ],
-    " i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "50f2dbc80465fa2b": [
-    "Zaktualizowano ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ],
-    " i ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "a1add452670131e4": "Zaktualizuj tę aplikację",
-  "38cbf60286c00f12": "Zaktualizowano tę aplikację",
-  "a9349aae14b4e3be": [
-    "Zaktualizuj ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ]
-  ],
-  "3f5e485e9c58c003": [
-    "Zaktualizowano ",
-    [
-      "servers",
-      "plural",
-      {
-        "few": [["servers"], " serwery"],
-        "many": [["servers"], " serwerów"],
-        "one": [["servers"], " serwer"],
-        "other": [["servers"], " serwerów"]
-      }
-    ]
-  ],
-  "e1d8d85e5aa14824": [
-    "Zaktualizuj ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "8c02abf264b9f963": [
-    "Zaktualizowano ",
-    [
-      "providers",
-      "plural",
-      {
-        "few": [["providers"], " dostawców"],
-        "many": [["providers"], " dostawców"],
-        "one": [["providers"], " dostawcę"],
-        "other": [["providers"], " dostawców"]
-      }
-    ]
-  ],
-  "98fa843b3d894abe": ["Zaktualizuj ", ["items"]],
-  "e419a0d544b3220c": "Nie udało się rozpocząć aktualizacji",
-  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
-  "a7be9c004ebea0fa": ["Nie wróciła po ", ["minutes"], " minutach"],
-  "2d7f09fb99b5c4a9": "Aktualizacja nie została zastosowana",
-  "51d627888ed2880c": "yunoo jest nadal na current. Zainstaluj version ponownie z przycisku aktualizacji.",
-  "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
   "7370efcc114209eb": ["Nasycenie: ", ["label"]],
@@ -24710,5 +23851,10 @@
   "56a3cb02e961194c": "Brak subagentów",
   "1108860eb12b1a2c": "Proaktywnie otwieraj panele subagentów, pull requestów i zmian",
   "5343a6d5a58c9fee": "Najpierw otwieraj aktywnych subagentów i powiązane pull requesty. Poza tym otwieraj Zmiany dla edycji w co najmniej 3 plikach lub 50 wierszach.",
-  "03f05e395eb0ecad": "proaktywnie automatycznie otwórz subagenci agenci diff pull request pr prawy panel agent zakończenie"
+  "03f05e395eb0ecad": "proaktywnie automatycznie otwórz subagenci agenci diff pull request pr prawy panel agent zakończenie",
+  "6b5aa09ae863501a": ["Niezgodność wersji: ", ["serverVersion"], " → ", ["clientVersion"]],
+  "895370323ecd088c": "Aktualizacje pochodzą ze źródeł. Pobierz najnowsze zmiany z repozytorium i zbuduj ponownie.",
+  "f62679be23ad43cc": "o aplikacji wersja aktualizacja źródła przebuduj",
+  "e36a9e484510a94c": "Jak postępujemy z Twoimi danymi.",
+  "160dd590e8960ea9": "prywatność dane prawne"
 }

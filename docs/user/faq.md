@@ -64,7 +64,7 @@ No. yunoo focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider.
 
-yunoo sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `YUNOO_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
+yunoo sends no product usage data and does not check for updates. See [Data yunoo sends](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 

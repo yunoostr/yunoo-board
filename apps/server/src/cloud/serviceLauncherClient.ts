@@ -1,4 +1,3 @@
-import type { ServerSelfUpdateOutcome } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Cause from "effect/Cause";
@@ -27,6 +26,7 @@ import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   type ServiceLauncherChildMessage,
   type ServiceLauncherParentMessage,
+  type ServiceUpdateOutcome,
   type SupportedLauncherProtocol,
 } from "./serviceProtocol.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
@@ -124,7 +124,7 @@ export class ServiceLauncherClient extends Context.Service<
     /** Owned `t3` launchers move to the new runtime only when this start commits the trial. */
     readonly prepareTrial: (input: {
       readonly baseDir: string;
-    }) => Effect.Effect<ServerSelfUpdateOutcome | undefined, ServiceLauncherClientError>;
+    }) => Effect.Effect<ServiceUpdateOutcome | undefined, ServiceLauncherClientError>;
   }
 >()("t3/cloud/serviceLauncherClient") {}
 

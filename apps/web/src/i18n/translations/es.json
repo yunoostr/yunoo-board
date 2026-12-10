@@ -16,8 +16,6 @@
   "ece7c59acc26a52f": "Resolviendo deltas",
   "72ff7998c0bc5796": "Haciendo checkout de archivos",
   "f999afca00c8768e": "Detenido",
-  "e9921c8441cc3c3e": "organization gestiona las actualizaciones de yunoo.",
-  "c06c23eaed4badcd": "organization gestiona las actualizaciones de yunoo. Solo se pueden instalar versiones estables.",
   "78f24f0bffc911e5": [["organization"], " limita los hilos a Supervisado."],
   "3d01047596ba4f86": [["organization"], " limita los hilos a Aceptar ediciones automáticamente."],
   "82c17aed007413e9": [["organization"], " limita los hilos a Automático."],
@@ -128,74 +126,8 @@
     " en el servidor."
   ],
   "a279312cbf1d834e": "En espera en el hilo original",
-  "ba8d5d38bac36bdf": "Enviado",
   "d9fb5f81e4193e31": "No enviado",
-  "f41c35d5ff8f3efe": "Cerrado sin enviar",
-  "d71f604a01deec35": "Error",
-  "000365af57580164": "Confuso",
-  "a76918a50ac00025": "Función ausente",
-  "394b8854a9fa8262": "Documentación incorrecta",
   "1ba73c78066f8f9d": "Otros",
-  "9dcc6e2b130570c0": "Tipo",
-  "54fd6e1ac343fa04": "Asunto",
-  "4f7ce0311aa2eebb": "Resultado esperado",
-  "1e2bc318e2c6a87e": "Lo que ocurrió",
-  "5c8950f0d328c8dd": "Alternativa utilizada",
-  "e8dda92caec01b81": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["speaker"], " · ", ["count"], " carácter"],
-        "other": [["speaker"], " · ", ["count"], " caracteres"]
-      }
-    ]
-  ],
-  "aafff7419638bdb2": "Tú",
-  "a0ad371da6de2f3a": "Agente",
-  "0138afc38349e6f1": ["Turno ", ["turn"], " · ", ["what"]],
-  "002e57c78faf6dad": [
-    "Resumen de ",
-    [
-      "turns",
-      "plural",
-      {
-        "one": [["turns"], " turno reciente"],
-        "other": [["turns"], " turnos recientes"]
-      }
-    ],
-    ", ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "=0": "sin texto de mensajes",
-        "one": "con el texto de los mensajes del último turno",
-        "other": ["con el texto de los mensajes de los últimos ", ["textTurns"], " turnos"]
-      }
-    ],
-    [
-      "truncated",
-      "select",
-      {
-        "other": "",
-        "yes": ", acortado para ajustarse"
-      }
-    ]
-  ],
-  "3f8711cdeceda043": [
-    "Añade el texto de tus mensajes y de las respuestas del agente en ",
-    [
-      "textTurns",
-      "plural",
-      {
-        "one": "el último turno",
-        "other": ["los últimos ", ["textTurns"], " turnos"]
-      }
-    ],
-    "."
-  ],
-  "064af21492c230de": "No se pudo enviar tu respuesta. Inténtalo de nuevo.",
   "d07e2b7e8fb4477a": "No se pudo cargar el archivo. Vuelve a conectarte e inténtalo de nuevo.",
   "efae3b7c2acd13c8": "Vista previa cancelada.",
   "3e707505cd7d6d4c": "Las vistas previas de archivos en streaming no están disponibles en este entorno de ejecución.",
@@ -2841,8 +2773,6 @@
   "9e0bfb0117e752dd": "La URL del entorno no es válida.",
   "78b74c9039fcde9a": "Solo se pueden editar los entornos bearer guardados.",
   "3aebd53b885b54da": "La credencial bearer guardada no está disponible.",
-  "bf0d0d5f328d86ae": "Actualiza yunoo en host manualmente; no puede actualizarse solo.",
-  "dbb81351b4aa0a1f": "host no volvió con una versión compatible de yunoo.",
   "967e098b5f1cd486": "Disponible",
   "7ca97056e5a14fad": "Sin conexión",
   "e5178e2feb17b236": "Conectando...",
@@ -3387,61 +3317,6 @@
   "bc5b3e98befaf0e5": ["El entorno ", ["environmentId"], " está sin conexión."],
   "a73d2c3ed489108b": ["El entorno ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["El entorno ", ["environmentId"], " no está conectado."],
-  "90164b8a5bf68c9f": [
-    "No se pudo confirmar que el servidor se reanudara en t3@",
-    ["version"],
-    ". Vuelve a conectar para comprobar el resultado de la actualización."
-  ],
-  "0c081aa150cccda2": [
-    "La actualización a t3@",
-    ["version"],
-    " terminó antes de que el servidor aceptara el reinicio."
-  ],
-  "a21dc78925a16ea3": "La app de escritorio se reanudó sin instalar la actualización preparada.",
-  "a39fc2719a7760d6": ["La actualización a t3@", ["version"], " se aplicó."],
-  "94a4108f41bb9fa7": ["La actualización a t3@", ["version"], " se revirtió."],
-  "b0e78051d0f50f7d": ["La actualización a t3@", ["version"], " falló."],
-  "271334d88b8554f9": "Falló la actualización del servidor.",
-  "65a0c52354e19a48": [
-    "Esta compilación ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    " no puede actualizarse por sí sola desde el canal ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    ". Vuelve a poner el canal de actualizaciones en ",
-    [
-      "build",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    " o usa Revisar junto a Canal de actualizaciones para reintentar el cambio a ",
-    [
-      "saved",
-      "select",
-      {
-        "nightly": "Nightly",
-        "other": "Estable"
-      }
-    ],
-    "."
-  ],
-  "bea831d808c58a30": "Falló la actualización del servidor:",
   "7d58eea9b7b3617b": "No se pudieron sincronizar los datos del entorno.",
   "1f18ce565b54190e": [
     [
@@ -5581,7 +5456,6 @@
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
   "680804065f42e3a9": "Hilo creado",
-  "40a7e6fe2f6fce24": "Comentarios para el equipo de T3",
   "fd895c390f33d87d": "Mover este hilo",
   "804788512db53b4b": ["Vincular ", ["target"]],
   "3731506899160dae": "Llamada a herramienta",
@@ -7743,41 +7617,7 @@
   "9eb2dbf6073def42": "Guardar",
   "bff2cac3aec08574": "Descargando…",
   "e0f68c2e11d6a0a1": "Reiniciando…",
-  "b9a9dfcbe4b1749e": [["serverLabel"], " no actualizado"],
-  "ec8df24926ead85a": ["Falló la actualización de ", ["serverLabel"]],
-  "29a18fcd5f9d57b0": [["serverLabel"], " actualizado"],
-  "4b827101f8a6eebf": ["La app de escritorio se reinició con la versión ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Reconectado con t3@", ["version"], "."],
-  "90d7f42565532a9d": "La API del portapapeles no está disponible al copiar el comando de actualización.",
-  "a44c52a5872e5f6a": "No se pudo copiar el comando de actualización al portapapeles.",
-  "d301890d58e8e79d": "La API del portapapeles no está disponible al copiar el comando de reinicio.",
-  "2bf4d5fc40e2f0fa": "No se pudo copiar el comando de reinicio al portapapeles.",
-  "e49c69c485ea5c1c": "¿Actualizar las apps de escritorio de yunoo en servers? Se cerrarán y se volverán a abrir en esas máquinas.",
-  "4b615738deb70c94": "Actualizar todo",
-  "fcd997c4fbc229c5": "Comando de actualización copiado",
-  "8b21f11b7c0996f8": "Comando de reinicio copiado",
-  "9aebed060b7e8b35": [
-    "Ejecuta `",
-    ["command"],
-    "` en ",
-    ["serverLabel"],
-    " y reinicia t3 con tus opciones habituales."
-  ],
-  "966bdcf0e0beaf09": [
-    "Detén t3 en ",
-    ["serverLabel"],
-    " y vuelve a iniciarlo con `",
-    ["command"],
-    "` usando el mismo subcomando y las mismas opciones. Esto no actualiza un comando t3 instalado."
-  ],
-  "bb3c0629dd10fa7b": "No se pudo copiar el comando de actualización",
-  "a8c68c77624e68d1": "¿Actualizar la app de escritorio de yunoo que ejecuta serverLabel? Se cerrará y se volverá a abrir en esa máquina.",
   "791034d8f578b489": "Copiar comando de actualización",
-  "e57d9acafee56822": "Copiar comando de reinicio",
-  "bbcecf4812943489": "Actualizar",
-  "0f653542ff9c0cae": [["action"], " para ", ["serverLabel"]],
-  "f8725d62bc72896d": "Cambia de canal en Acerca de → Canal de actualizaciones",
-  "048a22fa4de22f96": "Actualiza la app de escritorio en esa máquina para actualizar este servidor.",
   "8df5e79b235d946a": ["Regenerando… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Regenerar títulos (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Desfijar (", ["count"], ")"],
@@ -8440,47 +8280,6 @@
   "235efc13ab0959f1": ["Abrir ", ["kind"], " ", ["label"], ": ", ["title"]],
   "d8b012879dd4aea8": ["Imagen adjunta, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexto no disponible, ", ["label"]],
-  "37f1cbba3275d771": "Esta instalación usa la arquitectura correcta.",
-  "c4752865bafc86da": "Este Mac tiene Apple Silicon, pero yunoo sigue ejecutando la versión para Intel con Rosetta. Descarga la actualización disponible para cambiar a la versión nativa para Apple Silicon.",
-  "91960481592b061b": "Este Mac tiene Apple Silicon, pero yunoo sigue ejecutando la versión para Intel con Rosetta. Reinicia para instalar la versión para Apple Silicon descargada.",
-  "a81883936a45d43e": "Este Mac tiene Apple Silicon, pero yunoo sigue ejecutando la versión para Intel con Rosetta. La próxima actualización de la app la sustituirá por la versión nativa para Apple Silicon.",
-  "58403ab5a809153d": [
-    "No se aplicó la actualización ",
-    ["version"],
-    ". Haz clic para reintentarlo."
-  ],
-  "5bfbd8914c1139f8": ["Falló la descarga de ", ["version"], ". Haz clic para reintentarlo."],
-  "2e6c772c4d4be938": "Actualización disponible lista para descargar",
-  "0e1c64e5095b181a": ["Actualización ", ["version"], " lista para descargar"],
-  "c45575c537bfaa12": ["Descargando actualización (", ["percent"], " %)"],
-  "2a93fc6963cb16d8": "Descargando actualización",
-  "0290bf8141e1211f": ["Falló la instalación de ", ["version"], ". Haz clic para reintentarlo."],
-  "4028a06ca7011326": "Actualización descargada. Haz clic para reiniciar e instalar.",
-  "37c66d57c4c2cc2d": [
-    "Actualización ",
-    ["version"],
-    " descargada. Haz clic para reiniciar e instalar."
-  ],
-  "048f1619c9b7a71d": "Falló la actualización",
-  "b80079f025b79057": [
-    "Esta compilación ",
-    ["build"],
-    " ignora las versiones ",
-    ["track"],
-    ". Revisa el canal de actualizaciones en Ajustes para terminar el cambio."
-  ],
-  "da7dbb06eb0521bc": "Actualizado",
-  "1d45e88138b4a837": "Actualización lista para descargar",
-  "f44a122983fb1952": "Actualización lista para instalar",
-  "bba8a73a61094a91": "¿Instalar la actualización version y reiniciar yunoo?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar.",
-  "1f6fd668069d2a3e": "¿Instalar la actualización y reiniciar yunoo?\n\nSe interrumpirán las tareas en curso. Asegúrate de estar listo antes de continuar.",
-  "592fa6b64e637926": "Las actualizaciones automáticas no están disponibles en esta compilación.",
-  "21f3082feec7a4a3": "Actualizaciones no disponibles",
-  "785d723afe13e35d": "Buscar actualizaciones",
-  "f1db4339a19ab6c7": "No se pueden abrir las notas de la versión",
-  "bb8efb117b692fd9": "Actualización descargada",
-  "cfd874b32f0c1855": "Más información",
-  "9592253e7bd2bc04": "Reinicia la app desde el botón de actualización para instalarla.",
   "d79fec3060cebf1f": "Reproducir",
   "4bd6d5c945dae995": "Probar",
   "e31ab43e664b6759": "Lint",
@@ -9078,20 +8877,10 @@
   "ad42a5a54e037bcd": "No se pudo comprobar la configuración de captura",
   "b55661ec711116fa": "La detección de hosts SSH del escritorio no está disponible.",
   "ce1c7cc8780d4a14": "No se pudieron detectar hosts SSH.",
-  "b7a347c64e32125e": [
-    "No se pudo leer el estado inicial de actualización del escritorio tras ",
-    ["count"],
-    " intentos."
-  ],
   "8911e168161fd65e": "El estado de WSL del escritorio no está disponible.",
   "540fd44cfe628730": "No se pudo cargar el estado de WSL.",
   "857a246a038cdef7": "El proyecto no apareció en la app de escritorio.",
-  "408c27891222a45e": [["organization"], " desactivó los datos de uso del producto."],
   "004b2b37fbbf025e": ["Gestionado por ", ["organization"], "."],
-  "32fc030f2962f0cf": "Conéctate a este servidor para comprobar las versiones.",
-  "14cba9a2080ebbc9": "Este servidor no permite consultas al registro. Actualízalo antes de cambiar de canal.",
-  "5d381e48fec89417": "No se pudo comprobar el registro npm de este entorno. Revisa la conexión y los ajustes del registro.",
-  "86fc7cdafcf9b958": "Conéctate a un servidor para comprobar las versiones.",
   "b7aedb07ed89a954": "No se pudo saber si este entorno se ejecuta en este equipo.",
   "6f0b47519a5e3916": "El reenvío de puertos necesita la app de escritorio.",
   "e92a5ec017519378": [
@@ -9721,11 +9510,6 @@
   "2b36dc7c5be8ad4e": "Elemento siguiente",
   "49e543f73bb88d18": "Vuelve a conectarte a este entorno y abre de nuevo el contenido.",
   "d6b607cda6d4b09c": "El entorno devolvió una URL de contenido no válida.",
-  "4e0710d19dfc2e7e": "¿Enviar este informe al equipo de T3?",
-  "87d0ae0723ba75d1": "Esto es todo lo que sale de tu máquina. No se envía nada hasta que pulses Enviar.",
-  "bf19826f81484328": "Incluir la conversación",
-  "ddb7e6f8ce99e657": "Solo quien pueda ejecutar agentes en esta máquina puede enviarlo o rechazarlo.",
-  "03c1eb603c112f47": "No enviar",
   "653405e4ed498d9f": "Enviar",
   "a2d36524ccd2b5fb": ["Líneas ", ["lineStart"], "–", ["lineEnd"]],
   "f63fb71a692af97e": "Contenido del archivo",
@@ -11238,62 +11022,6 @@
   "d68b45e475008816": [["text"], " Más en el hilo."],
   "463fcb12d9b63828": "No se pudo aplicar la selección de modelo",
   "7e29ccd5cb6fa639": ["No se guardó esta selección de modelo. ", ["detail"]],
-  "47290c89be393cdb": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Actualizando ", ["count"], " máquina"],
-        "other": ["Actualizando ", ["count"], " máquinas"]
-      }
-    ]
-  ],
-  "347da191c68aa9ea": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["No se pudo actualizar ", ["count"], " máquina"],
-        "other": ["No se pudieron actualizar ", ["count"], " máquinas"]
-      }
-    ]
-  ],
-  "445a26f24b421c06": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Actualización disponible para ", ["count"], " máquina"],
-        "other": ["Actualización disponible para ", ["count"], " máquinas"]
-      }
-    ]
-  ],
-  "661ddbd3ed65717d": [["title"], ". Ver máquinas"],
-  "e7c6cc381ebae7f4": ["Lista para actualizar a ", ["version"]],
-  "0a3e1d8a05d8e7be": "Vuelve a conectar esta máquina para actualizarla",
-  "09bd0b7845d159b5": [
-    [
-      "manual",
-      "plural",
-      {
-        "one": [["manual"], " necesita una actualización manual"],
-        "other": [["manual"], " necesitan una actualización manual"]
-      }
-    ]
-  ],
-  "51b64611a8699826": "Reintentar",
-  "fde0b8ee0bfb8838": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Actualizar ", ["count"], " máquina"],
-        "other": ["Actualizar ", ["count"], " máquinas"]
-      }
-    ]
-  ],
-  "34c0716e0a543b58": "Descartar el aviso de actualización",
-  "fb8b1585e3724cda": "Se necesita una actualización manual",
   "9d12409279d83ea5": ["No se pudo ejecutar el script \"", ["name"], "\"."],
   "0a58171324dc365f": "No se pudo abrir la vista previa",
   "d20f79d41609a48e": "Bloque de código del chat",
@@ -11537,19 +11265,12 @@
   "652f4d960cad23e0": "No se pudo volver a conectar.",
   "491887c4084c9d9a": "No se pudo desconectar el servidor",
   "edf6969e56e3b571": "No se pudo desconectar.",
-  "bc57fdef2cf44507": ["Servidor ", ["environment"]],
-  "313ee60250eb38f4": "servidor",
   "d64269d2c1506700": "Oculta los hilos de este servidor. Vuelve a activarlo en Entornos.",
   "b06850d51cab5711": [["environment"], " está esperando para aprobar este dispositivo"],
   "a6528cf818473317": [["environment"], " se está reconectando"],
   "03f60bfa49fac05f": [["environment"], " no tiene conexión"],
   "231ebd12f91c2ba1": "Reintentar ahora",
   "79be67c8885af022": "Volver a conectar",
-  "48ce6c77a1a4c1a7": ["No se pudo actualizar el servidor ", ["environment"]],
-  "58c3051c49053aca": ["Actualizando el servidor ", ["environment"]],
-  "4ed36b1c42bbf339": "No se pudo actualizar el servidor",
-  "8ebd39a6456ca0d9": "Actualizando el servidor",
-  "56f4a07d3a111330": "Reintentar",
   "9d743826a077a1dd": "Desconectar servidor",
   "ae38902a1e844e8a": "No se pudo cambiar de checkout",
   "47858a23ae75e538": "Se cambió el checkout, pero no se pudo actualizar el hilo",
@@ -13126,25 +12847,6 @@
   ],
   "e91952ce5869d80c": "ahora",
   "216ab7514aea1d61": "Empezar sin agente",
-  "6d3148148a5103aa": [
-    "yunoo recopila datos de uso del producto seudonimizados para mejorar la app. Para desactivarlo, consulta la ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "política de privacidad"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "Consulta la",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "política de privacidad"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Activar",
   "867aad9fa51d58df": "Configurar todos",
   "d45aa3e45e1f98e3": [
@@ -16298,9 +16000,6 @@
   "6d8afa770f773281": "Añadir ruta directa",
   "cc02b788b6488cf4": "Activa el acceso a la red para detectar Tailscale.",
   "0c2a66276421595f": "Inicia Tailscale para configurar el acceso HTTPS mediante MagicDNS.",
-  "7435b85fbb6eabfe": ["Descargando la actualización ", ["version"]],
-  "ebe3d7c09c1fc470": ["Actualización ", ["version"], " descargada"],
-  "44493efcb69fb407": ["Actualización ", ["version"], " disponible"],
   "bc180ba81f137d59": "Actualización disponible",
   "9cbd84a5ede57a8d": "El host o alias SSH es obligatorio.",
   "f3e39020b6a86231": "El puerto SSH debe estar entre 1 y 65535.",
@@ -16400,9 +16099,6 @@
   "49811d498a77ce28": "Entorno principal",
   "7174ec78d27b54d4": "Más acciones para esta máquina",
   "32f50e2de26da758": "Versión",
-  "7bc4713b617218c1": "servidor",
-  "a6fb12d3c1a0859c": "Reintentar actualización",
-  "72dea87608e4858d": ["Actualizar a ", ["version"]],
   "8989a7161d9ee018": "Permite que otros dispositivos abran los servidores locales de esta máquina: pestañas del navegador cargadas en el dispositivo, Abrir en este dispositivo y reenvío de puertos. Desactivado: las pestañas del navegador se transmiten desde esta máquina.",
   "5eb790ca0f90e09a": "Permitir el túnel de vista previa",
   "a353886ba6693ab7": "Clientes autorizados",
@@ -17343,11 +17039,7 @@
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
   "30744965b7824336": "Desactivado",
-  "67b629d0f2dcabdb": "Cuando lo pida",
   "7649181bd2173f19": "Automático",
-  "a0027242afc82925": "Los agentes no envían comentarios al equipo de T3.",
-  "6142c695962d2e6d": "Cuando lo pides, los agentes te muestran un breve informe sobre yunoo y lo envían al equipo de T3 si lo apruebas.",
-  "b964ee36dc3bf066": "Los agentes también informan por su cuenta de los problemas que encuentran en yunoo, como una herramienta de yunoo que falla.",
   "9d32746c0e493ffb": "Beta",
   "305873990baf4738": "Agrupa los hilos de la barra lateral en carpetas de proyecto. Los hilos fijados quedan arriba, y Pospuestos y Resueltos quedan debajo de las carpetas.",
   "ccc1e5c173b087a2": "Barra lateral simple (agrupar por proyecto)",
@@ -17372,8 +17064,6 @@
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
   "3cabff743f6b081d": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de yunoo en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "eaa192350a5a77de": "Checkout rápido de worktrees",
-  "c883c4e2a030429c": "Las máquinas seleccionadas usan distintos modos de comentarios de agentes.",
-  "81db114dcfa23e26": "Comentarios de agentes",
   "ec7623deed751c05": [
     "Comparte un hilo con un invitado que lo ve en directo en un navegador y envía mensajes que tú apruebas. Requiere T3 Connect: inicia sesión y vincula esta máquina en",
     " ",
@@ -18427,9 +18117,7 @@
   "1c2db511899e1153": ["Añádela a un agente, p. ej., claude mcp add --transport http t3 ", ["url"]],
   "2fb402f2177b704f": "No se pudo copiar la URL de MCP",
   "98bf1d8f67015315": "No se pudo copiar el ID de traza",
-  "5e7f506d8ccf54bb": "Reiniciando",
   "5e0da5abb10c02b6": "Apagado",
-  "9d9a2dbc8c0ad072": ["Actualización disponible: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "Rutas",
   "079b2bbb90b80932": [
     [
@@ -18441,7 +18129,6 @@
       }
     ]
   ],
-  "9565d8ef18f1f25e": "servidor label",
   "7c16da895b8f6c2a": "Actualizar",
   "b0c86b3130480d20": ["Apagar ", ["label"]],
   "84cc62623bcaa084": ["Encender ", ["label"]],
@@ -18861,35 +18548,6 @@
   "f3941fb9826ff5bc": "Estado y mensajes",
   "a6256e93c82bea1a": "Todo",
   "44f0287ad13c4ac1": "Nunca",
-  "2fcaef7c15ea7ab2": "No se pudo confirmar la actualización",
-  "a03f1edc7c67a30c": "Falló la confirmación de la actualización.",
-  "d37284be709c98cf": "No se pudo instalar la actualización",
-  "922783a6b2755f58": "Falló la instalación.",
-  "3ef224a6d1edb064": "No se pudo buscar actualizaciones",
-  "3bd99f4244a51051": "Falló la búsqueda de actualizaciones.",
-  "a2574f8f3909bcee": "Descargar",
-  "4785cb44c3a35f8c": "Actualizado",
-  "93a0de7f3ff8287b": "Buscar actualizaciones",
-  "68898ceffcc969e0": "Actualización disponible.",
-  "074d225fd9ccdd66": "Versión actual de la aplicación.",
-  "57c78e9c8d07f649": [
-    ["policy"],
-    " Las compilaciones Nightly no están disponibles; cambia a Stable para seguir recibiendo actualizaciones."
-  ],
-  "ca076b96fd7c5815": [["policy"], " Las compilaciones Nightly no están disponibles."],
-  "26ce9e63ab01b36f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " máquina aún ejecuta ", ["track"], "."],
-        "other": [["count"], " máquinas aún ejecutan ", ["track"], "."]
-      }
-    ]
-  ],
-  "f6e315143348a1ff": "Cambia esta app y todas las máquinas conectadas cuya base de datos admita la versión de destino.",
-  "22ebda96e6e5d30b": "Canal de actualizaciones",
-  "8e331bd08e2e005e": "Cambia el canal de versiones de la app alojada.",
   "36c7621ada1896ee": "Elementos de navegación",
   "660d62a2c17be79f": "Tema",
   "0acdabe0cc54abe7": "Seguir al sistema",
@@ -19068,13 +18726,7 @@
   ],
   "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
   "4caaafb5bd6e5556": "Legal",
-  "4a135c644f240263": "Cómo tratamos tus datos, incluidos los datos de uso del producto seudonimizados que recopila yunoo.",
-  "839480a750be0623": ["Cómo tratamos tus datos. ", ["telemetryOff"]],
   "2265ff84e6c88e77": "Avisos de las dependencias, recursos y herramientas opcionales que usa yunoo.",
-  "e39a57514be028e9": "Revisar",
-  "7c0512387c3a42ea": "Estable",
-  "3476687eaa175b32": "Nightly",
-  "0dde92a0e2d0258a": "Última",
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",
   "83ca942c7163904f": "Combina los repositorios coincidentes de distintos entornos.",
   "609da998ca13521e": "Orden de los proyectos en el selector de la barra lateral y en la paleta de comandos.",
@@ -20545,32 +20197,6 @@
   "aa30e856573729b0": "Bloques de código, diffs, vistas previas de archivos y la terminal.",
   "08b028810a47dcf4": "Tipografía",
   "a1fdf30827883729": ["Familia de ", ["title"]],
-  "f185179de4cad4e1": [
-    "No se encontró la última versión de ",
-    ["label"],
-    " en el registro npm de este entorno."
-  ],
-  "6809d46f90948c8f": "Comprobando versiones…",
-  "9009d3dd5fa62bb6": ["No se pudo cambiar a ", ["label"]],
-  "c92ee2b4eb62994b": ["Esta app no descargó nada, ni ", ["version"], " ni una más reciente."],
-  "f33eefd0ed491c5f": [
-    "Esta app descargó ",
-    ["downloaded"],
-    ", no ",
-    ["version"],
-    " ni una más reciente."
-  ],
-  "203b0c7de6b8a59b": ["¿Cambiar a ", ["label"], "?"],
-  "b12bea69716ccd10": "Las actualizaciones de esta app están desactivadas aquí, así que reinstálala tú para cambiar.",
-  "78152f1bfbf13926": "Si yunoo no se vuelve a abrir tras reiniciarse, ábrelo de nuevo.",
-  "af1ffbe630449b72": ["Cambiar a ", ["label"]],
-  "3f2a49a89d19f97d": [
-    "Cambiar a ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "72c93eccca3a0af2": "No hay fuentes de uso configuradas.",
   "2a942f0bc16dcc63": "Fuente de cuotas HTTP",
   "d0c48c036ea14b08": [["name"], " · Deshabilitado"],
@@ -21022,8 +20648,6 @@
   "d5a157cc8a5c372f": "confirmación app de escritorio salir directo mantener doble clic pulsar dos veces",
   "2446344cc0192553": "títulos de hilos generados control de versiones contenido proveedor predeterminado",
   "d503b7b5c884e329": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
-  "4a586e2689f2d497": "acerca de buscar actualizaciones descargar instalar actualizar versión",
-  "44d8a71d6a8af6ff": "canal de versiones estable latest nightly preliminar",
   "57e546f4a6e5972e": "Comando t3",
   "53950e7deed2d40e": "cli terminal shell ruta instalar línea de comandos",
   "91b2507cf21becbe": "App móvil",
@@ -21031,10 +20655,8 @@
   "85f5f7c3376675f8": "Página de bienvenida",
   "52cc0414cbdbfbcf": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos",
   "c3bdc69d53bbc007": "Política de privacidad",
-  "0c46d104588a93ed": "telemetría analítica datos de uso seguimiento legal desactivar",
   "4a235d1b7925d25e": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
   "ed563ada609c0b4a": "registros trazas procesos historial de recursos fallos spans cpu memoria",
-  "6d39b0ef101b8992": "informe error problema t3 equipo enviar comentarios agentes herramientas automático cuando lo pida",
   "5201b8c26ff58c79": "atajos de teclado teclas rápidas comandos combinaciones json",
   "fd99201d73f2bd1d": "ventana captura captura de pantalla",
   "e3a45cb8f4591ace": "Incluir el texto de la app",
@@ -21138,31 +20760,6 @@
         ]
       }
     ]
-  ],
-  "9ca6dc8dd0127c29": "El canal de actualizaciones no cambió.",
-  "62a91a077eb715c2": [
-    "Esta app encontró ",
-    ["found"],
-    ", que es anterior a ",
-    ["version"],
-    ". Inténtalo de nuevo en unos minutos."
-  ],
-  "0a00f9710fca6bfb": [
-    "Esta app no encontró ninguna compilación de ",
-    ["version"],
-    " que instalar."
-  ],
-  "041ee8b4635da2e2": ["Todas las máquinas conectadas ya están en ", ["label"], "."],
-  "e8008eac68e87309": ["Ninguna máquina puede cambiar a ", ["label"], " ahora."],
-  "a771da0f0109a587": [
-    "Todas las máquinas conectadas ya están en ",
-    ["label"],
-    ". Esto solo guarda el canal."
-  ],
-  "8e37da8f57090188": [
-    "Ninguna máquina puede cambiar a ",
-    ["label"],
-    " ahora. Esto solo guarda el canal."
   ],
   "1591611d81463719": "Esta conexión no puede probar los hosts de dispositivos.",
   "abf442f5d96ccc55": "No se pudieron guardar las acciones del proyecto",
@@ -21393,389 +20990,8 @@
       }
     ]
   ],
-  "74285ef9addd8e87": ["se reinicia en ", ["seconds"], " s"],
-  "c277f3ed47d88909": "reiniciando",
-  "5d4ce58a69bafd3b": "descargando",
-  "2aed9f73e41e16ca": ["descargando ", ["percent"], "%"],
-  "fe1fbe68bd6d5208": "se reinicia después de los servidores",
-  "e821adbeb7085e2f": "Más tarde",
-  "d6a3ce01f1a7330f": "Esta app",
-  "013b586a2034d312": "Reiniciar para actualizar",
-  "bf51e139bf7b5f36": "No se pudo descargar la actualización",
-  "f2b9f0ec0a0cdd88": "No se pudo iniciar la descarga de la actualización",
-  "090e7070ddac5217": "Buscando actualizaciones…",
-  "8c7ca771b5379228": "No se pudo actualizar todo",
-  "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
-  "27800417c1db21cd": "Notas de la versión de la actualización",
-  "9dd53d8800e2c835": "Compilación para Intel en Apple Silicon",
-  "e5c53813e256fccc": "hoy",
-  "9775810a912ece0a": ["hace ", ["days"], " d"],
-  "1e6116e85bb1f518": "Ver la versión en GitHub",
-  "bc16a7ddd4f105fc": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " cambio más en GitHub"],
-        "other": [["count"], " cambios más en GitHub"]
-      }
-    ]
-  ],
-  "384b3b4e3537cfde": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " versión anterior en GitHub"],
-        "other": [["count"], " versiones anteriores en GitHub"]
-      }
-    ]
-  ],
-  "bf9b64067962d8fa": "Novedades",
-  "bfb881c6040ecffa": [
-    "Cambios en ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "bd552766bcbbe3b3": "App de escritorio",
-  "d34613bf880c6c24": "Nada que actualizar",
-  "9f1635a2f4fa4dad": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["¿Actualizar ", ["count"], " máquina?"],
-        "other": ["¿Actualizar ", ["count"], " máquinas?"]
-      }
-    ]
-  ],
-  "f1eaa39a17043034": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " actualización de proveedor"],
-        "other": [["count"], " actualizaciones de proveedores"]
-      }
-    ]
-  ],
-  "531d6135bd5925a8": "Buscando más…",
-  "5f1892b54fb11d35": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " omitido"],
-        "other": [["count"], " omitidos"]
-      }
-    ]
-  ],
-  "3e1a1303f43f8f8d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Se interrumpirá ",
-          ["count"],
-          " hilo en ejecución, que podrá reanudarse tras el reinicio."
-        ],
-        "other": [
-          "Se interrumpirán ",
-          ["count"],
-          " hilos en ejecución, que podrán reanudarse tras el reinicio."
-        ]
-      }
-    ]
-  ],
-  "e28909c9679de967": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Se interrumpirá ", ["count"], " hilo en ejecución."],
-        "other": ["Se interrumpirán ", ["count"], " hilos en ejecución."]
-      }
-    ]
-  ],
-  "aca4c889e5db3cb9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " puede reanudarse después del reinicio."],
-        "other": [["count"], " pueden reanudarse después del reinicio."]
-      }
-    ]
-  ],
-  "14eb31f3eb6dda11": "Actualizar",
-  "c8bac68c57d8335f": [
-    "Servidores a",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "3d9a2f6b9c114039": "Proveedores",
-  "f4baf8deafbb227d": "Omitido",
-  "f938bb483eb3d189": "se reinicia el último",
-  "0cf12975de33e3bd": "actualiza yunoo en ese equipo",
-  "4a537961b4c9ed6d": "sin conexión",
-  "b65827a0bb2842d9": "requiere una actualización manual",
-  "034c3b83bc55849a": ["en el canal ", ["channel"]],
-  "9e1ce5b0b20181ef": "desactivado",
-  "f484d07028f10b3b": "aún cargando",
-  "7ec0981306bb10d9": "sin permiso",
-  "2554fd24078d8752": "ya se está actualizando",
-  "936b24e87270b744": "Nightly",
-  "e0b83984bb26f730": "Estable",
-  "7cb1ccf72da24094": [
-    "su servidor es anterior a las comprobaciones de base de datos; actualízalo primero en ",
-    ["from"]
-  ],
-  "5bf1bff850b56ce0": [
-    ["version"],
-    " es anterior a las comprobaciones de base de datos; espera a una versión ",
-    ["to"],
-    " más reciente"
-  ],
-  "666705b3d02b63b1": [
-    "su base de datos tiene cambios que ",
-    ["version"],
-    " aún no admite; quédate en ",
-    ["from"],
-    " hasta que ",
-    ["to"],
-    " los incluya"
-  ],
-  "5481d774ff388a5c": [
-    "Esta app no puede cambiar: su servidor es anterior a las comprobaciones de base de datos; actualízalo primero en ",
-    ["from"],
-    "."
-  ],
-  "60e720e394f3ad68": [
-    "Esta app no puede cambiar: ",
-    ["version"],
-    " es anterior a las comprobaciones de base de datos; espera a una versión más reciente de ",
-    ["to"],
-    "."
-  ],
-  "cd28639518a583e3": [
-    "Esta app no puede cambiar: su base de datos tiene cambios que ",
-    ["version"],
-    " aún no admite; quédate en ",
-    ["from"],
-    " hasta que ",
-    ["to"],
-    " los incluya."
-  ],
-  "95e8a42009e3e264": "Esta app no puede cambiar: su servidor no está conectado, así que no se puede comprobar su base de datos.",
-  "87bfe43f232120be": ["ejecuta `", ["command"], "` allí"],
-  "57b3e781016d3dff": "ejecuta una compilación preliminar",
-  "c046472a4d7893f5": "cambia el canal de actualizaciones en ese equipo",
-  "a939bb5278f574b8": "cambia la app de Mac en ese Mac",
-  "b901380bbc18e512": "<1 min",
-  "b3ca03ce18aecae6": ["Reiniciar en ", ["seconds"], " s"],
-  "6b03a76101be7b38": [["done"], " de ", ["total"], " actualizados"],
-  "ec53e7669c2028c5": ["Descargando ", ["percent"], "%"],
-  "ad034b5017a756fd": [["machine"], " falló"],
-  "dc8379827614781d": "actualizando proveedores",
   "702991d004304b1c": "esperando",
-  "ff69810de5340bfb": "hecho",
   "165a1c9ccc2ccb64": "falló",
-  "34a97cfcb55a8a1b": ["Esta app: ", ["failure"]],
-  "ade9e9a774a9731d": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["machines"], " aún se está reiniciando."],
-        "other": [["machines"], " aún se están reiniciando."]
-      }
-    ]
-  ],
-  "510fc278326d3020": [
-    "Actualizar esta app, ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ],
-    " y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "1bced8645b636cf9": [
-    "Se actualizaron esta app, ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ],
-    " y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "5a23363fdeebac94": [
-    "Actualizar esta app y ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ]
-  ],
-  "5310e4732b9b10c4": [
-    "Se actualizaron esta app y ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ]
-  ],
-  "b522a0f7e58274df": [
-    "Actualizar esta app y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "bde5b19a84d2c099": [
-    "Se actualizaron esta app y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "169f5097f7df38bc": [
-    "Actualizar ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ],
-    " y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "50f2dbc80465fa2b": [
-    "Se actualizaron ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ],
-    " y ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "a1add452670131e4": "Actualizar esta app",
-  "38cbf60286c00f12": "Se actualizó esta app",
-  "a9349aae14b4e3be": [
-    "Actualizar ",
-    [
-      "servers",
-      "plural",
-      {
-        "one": [["servers"], " servidor"],
-        "other": [["servers"], " servidores"]
-      }
-    ]
-  ],
-  "3f5e485e9c58c003": [
-    [
-      "servers",
-      "plural",
-      {
-        "one": ["Se actualizó ", ["servers"], " servidor"],
-        "other": ["Se actualizaron ", ["servers"], " servidores"]
-      }
-    ]
-  ],
-  "e1d8d85e5aa14824": [
-    "Actualizar ",
-    [
-      "providers",
-      "plural",
-      {
-        "one": [["providers"], " proveedor"],
-        "other": [["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "8c02abf264b9f963": [
-    [
-      "providers",
-      "plural",
-      {
-        "one": ["Se actualizó ", ["providers"], " proveedor"],
-        "other": ["Se actualizaron ", ["providers"], " proveedores"]
-      }
-    ]
-  ],
-  "98fa843b3d894abe": ["Actualizar ", ["items"]],
-  "e419a0d544b3220c": "No se pudo iniciar la actualización",
-  "ef55990f7990c126": [["machine"], ": ", ["failure"]],
-  "a7be9c004ebea0fa": ["No ha vuelto tras ", ["minutes"], " minutos"],
-  "2d7f09fb99b5c4a9": "No se aplicó la actualización",
-  "51d627888ed2880c": "yunoo sigue en current. Vuelve a instalar version desde el botón de actualizar.",
-  "9e415f0ae5ad30e1": "Actualización del proveedor interrumpida",
   "aed147971ae54e39": "No se pudo copiar",
   "6f1987ad33d55517": ["Saturación y brillo de ", ["label"]],
   "7370efcc114209eb": ["Saturación de ", ["label"]],
@@ -23069,5 +22285,10 @@
   "56a3cb02e961194c": "Aún no hay subagentes",
   "1108860eb12b1a2c": "Abrir los paneles de subagentes, pull requests y cambios de forma proactiva",
   "5343a6d5a58c9fee": "Abre primero los subagentes activos y las pull requests vinculadas. Si no hay, abre Cambios cuando se editan al menos 3 archivos o 50 líneas.",
-  "03f05e395eb0ecad": "proactivo abrir automáticamente subagentes agentes diff pull request pr panel derecho agente finalización"
+  "03f05e395eb0ecad": "proactivo abrir automáticamente subagentes agentes diff pull request pr panel derecho agente finalización",
+  "6b5aa09ae863501a": ["Versiones distintas: ", ["serverVersion"], " → ", ["clientVersion"]],
+  "895370323ecd088c": "Las actualizaciones vienen del código fuente. Trae los últimos cambios del repositorio y vuelve a compilar.",
+  "f62679be23ad43cc": "acerca versión actualizar fuente recompilar",
+  "e36a9e484510a94c": "Cómo tratamos tus datos.",
+  "160dd590e8960ea9": "privacidad datos legal"
 }

@@ -50,19 +50,6 @@ const DOC_RULES = [
       "Check security boundary changes against the trust model and real-finding criteria in SECURITY.md.",
   },
   {
-    files: "docs/internals/07_server-updates.md",
-    applyTo:
-      "apps/server/src/{serviceLauncher.ts,desktopUpdate/**,cloud/serviceSelectionLock.ts,orchestration-v2/ProviderRuntimeRecoveryService.ts,orchestration-v2/RestartContinuation.ts}",
-    instructions:
-      "Hold update, rollback, and restart-recovery changes to docs/internals/07_server-updates.md.",
-  },
-  {
-    files: "docs/internals/08_product-analytics.md",
-    applyTo: "{apps/server/src/telemetry,apps/server/src/feedback}/**/*.ts",
-    instructions:
-      "Hold analytics identity, attribution, and privacy boundaries to docs/internals/08_product-analytics.md.",
-  },
-  {
     files: "docs/internals/09_connection-runtime.md",
     applyTo: "packages/client-runtime/src/**/*.ts",
     instructions:

@@ -117,23 +117,16 @@ export const WINDOWS_POLICY_VALUES = {
   PreviewTunnel: { type: "boolean", path: ["limits", "previewTunnel"] },
   WorktreeLayoutCommands: { type: "boolean", path: ["limits", "worktreeLayoutCommands"] },
   ProviderInstances: { type: "json", path: ["limits", "providers", "instances"] },
-  UpdatesMode: { type: "string", path: ["limits", "updates", "mode"] },
-  UpdatesFeedUrl: { type: "string", path: ["limits", "updates", "feedUrl"] },
-  AllowNightly: { type: "boolean", path: ["limits", "updates", "allowNightly"] },
 } as const satisfies Record<
   string,
   { readonly type: "string" | "json" | "boolean"; readonly path: ReadonlyArray<string> }
 >;
 
 /** Subkeys of checkboxes: every value set to 1 is one entry of the list at `path`. */
+// A disabled policy still writes its checkboxes' falseValue; its own DWORD disambiguates it.
 export const WINDOWS_POLICY_LISTS = {
   Clients: ["limits", "clients"],
   AllowedDrivers: ["limits", "providers", "allowedDrivers"],
-} as const satisfies Record<string, ReadonlyArray<string>>;
-// A disabled policy still writes its checkboxes' falseValue; its own DWORD disambiguates it.
-export const WINDOWS_POLICY_GROUPS = {
-  ...WINDOWS_POLICY_LISTS,
-  Updates: ["limits", "updates"],
 } as const satisfies Record<string, ReadonlyArray<string>>;
 // An absolute path: an earlier PATH entry could otherwise answer that there is no policy.
 const PLUTIL = "/usr/bin/plutil";
@@ -384,7 +377,7 @@ function windowsPolicyDocument(
 ): { readonly document: unknown } | { readonly error: string } {
   // Registry names ignore case; a hand-written `organization` is still Organization.
   const canonical = new Map(
-    [...Object.keys(WINDOWS_POLICY_VALUES), ...Object.keys(WINDOWS_POLICY_GROUPS)].map((name) => [
+    [...Object.keys(WINDOWS_POLICY_VALUES), ...Object.keys(WINDOWS_POLICY_LISTS)].map((name) => [
       name.toLowerCase(),
       name,
     ]),
@@ -398,12 +391,12 @@ function windowsPolicyDocument(
   const lists = new Map<string, Array<string>>();
   const disabled: Array<ReadonlyArray<string>> = [];
   for (const value of values) {
-    if (value.key !== "" || !Object.hasOwn(WINDOWS_POLICY_GROUPS, value.name)) continue;
+    if (value.key !== "" || !Object.hasOwn(WINDOWS_POLICY_LISTS, value.name)) continue;
     const enabled = dwordBoolean(value);
     if (enabled === undefined) return { error: `${value.name} must be a DWORD of 0 or 1` };
     if (!enabled) {
-      disabled.push(WINDOWS_POLICY_GROUPS[value.name as keyof typeof WINDOWS_POLICY_GROUPS]);
-    } else if (Object.hasOwn(WINDOWS_POLICY_LISTS, value.name)) {
+      disabled.push(WINDOWS_POLICY_LISTS[value.name as keyof typeof WINDOWS_POLICY_LISTS]);
+    } else {
       lists.set(value.name, []);
     }
   }
@@ -427,7 +420,7 @@ function windowsPolicyDocument(
       }
       continue;
     }
-    if (Object.hasOwn(WINDOWS_POLICY_GROUPS, value.name)) continue;
+    if (Object.hasOwn(WINDOWS_POLICY_LISTS, value.name)) continue;
     if (!Object.hasOwn(WINDOWS_POLICY_VALUES, value.name)) {
       return { error: `${value.name} is not a yunoo policy value` };
     }

@@ -1,8 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  createOutdatedServerDescriptionCommand,
-  createOutdatedServerUpdateCommand,
-} from "@yunoo/client-runtime/state/outdatedServerUpdate";
 import { createServerEnvironmentAtoms } from "@yunoo/client-runtime/state/server";
 import { createEnvironmentSessionAtoms } from "@yunoo/client-runtime/state/session";
 import {
@@ -27,9 +23,6 @@ export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRunt
   ...serverConfigOptions,
   omitRefreshedProviders: true,
 });
-
-export const describeOutdatedServer = createOutdatedServerDescriptionCommand(connectionAtomRuntime);
-export const updateOutdatedServer = createOutdatedServerUpdateCommand(connectionAtomRuntime);
 
 /** Whether the host has answered and grants this session `scope`. */
 export function sessionHasScope(

@@ -237,9 +237,6 @@ describe("readManagedPolicy", () => {
               text("maxRuntimeMode", "auto-accept-edits"),
               dword("Telemetry", 0),
               text("Settings", '{"enableAgentBrowserAccess": {"value": false, "locked": true}}'),
-              text("UpdatesMode", "off"),
-              dword("AllowNightly", 1),
-              dword("Updates", 1),
               dword("Clients", 1),
               dword("AllowedDrivers", 1),
             ],
@@ -257,7 +254,6 @@ describe("readManagedPolicy", () => {
           limits: {
             maxRuntimeMode: "auto-accept-edits",
             telemetry: false,
-            updates: { mode: "off", allowNightly: true },
             clients: ["desktop", "local-browser", "remote"],
             providers: { allowedDrivers: ["codex", "claudeAgent", "UnknownDriver"] },
           },
@@ -272,14 +268,7 @@ describe("readManagedPolicy", () => {
       assert.deepStrictEqual(
         yield* document(
           policyKey(
-            [
-              organization,
-              dword("Clients", 0),
-              dword("AllowedDrivers", 0),
-              dword("Updates", 0),
-              dword("AllowNightly", 0),
-              dword("Telemetry", 0),
-            ],
+            [organization, dword("Clients", 0), dword("AllowedDrivers", 0), dword("Telemetry", 0)],
             disabledGroups,
           ),
         ),

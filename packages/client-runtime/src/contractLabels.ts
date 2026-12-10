@@ -6,7 +6,6 @@ import {
   type BrowserImportFailureReason,
   isRuntimeModeAbove,
   managedCapabilityDenial as contractsManagedCapabilityDenial,
-  managedUpdatesDenial as contractsManagedUpdatesDenial,
   type ManagedPolicySummary,
   type ProjectCloneSnapshot,
   type ProjectCloneStage,
@@ -71,28 +70,6 @@ export function projectCloneProgressSummary(
   if (snapshot.stalled) parts.push(resolve(msg({ context: "git clone progress" })`Stalled`));
   else if (snapshot.detail) parts.push(snapshot.detail);
   return parts.join(" · ");
-}
-
-/** @public */
-export function managedUpdatesMessage(organization: string, resolve: M = mFallback): string {
-  return resolve(msg`${{ organization }} manages yunoo updates.`);
-}
-
-/** @public */
-export function managedNightlyDeniedMessage(organization: string, resolve: M = mFallback): string {
-  return resolve(
-    msg`${{ organization }} manages yunoo updates. Only stable releases can be installed.`,
-  );
-}
-
-/** @public */
-export function managedUpdatesDenial(
-  summary: ManagedPolicySummary | undefined,
-  resolve: M = mFallback,
-): string | undefined {
-  return summary !== undefined && contractsManagedUpdatesDenial(summary) !== undefined
-    ? managedUpdatesMessage(summary.organization, resolve)
-    : undefined;
 }
 
 /** @public */
