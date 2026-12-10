@@ -86,7 +86,6 @@ try {
         XDG_DATA_HOME: NodePath.join(home, ".local/share"),
         YUNOO_HOME: t3Home,
         YUNOO_TELEMETRY_ENABLED: "false",
-        YUNOO_DISABLE_AUTO_UPDATE: "true",
       },
     },
   );

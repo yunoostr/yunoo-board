@@ -1,52 +1,34 @@
 # Updating yunoo
 
-> Automatic updates are not available in yunoo. Update by pulling the repository and rebuilding from source; the update button described below does not ship in yunoo builds.
+yunoo updates from source. There are no releases to download, no update button, and no update check. yunoo never contacts T3 Tools or the npm registry to look for a new version of itself.
 
-yunoo clients and servers can run on different machines and must share a compatible orchestration protocol. When a server or provider is behind, the sidebar update button and **Settings → Environments** handle updates.
+## Update from source
 
-## Update everything at once
+In your clone of [yunoostr/yunoo-board](https://github.com/yunoostr/yunoo-board):
 
-Click the **Update** button at the bottom of the sidebar (web or desktop) to update outdated providers, behind servers, and the desktop app in one step.
+```bash
+git pull
+vp i
+vp run build
+```
 
-- Hover to preview what will update; click while running to view per-machine progress or retry failures.
-- Confirmation dialogs show which machines are skipped (offline or manual-only) and how many active threads will pause/resume.
-- Choose **Later** on the desktop restart countdown to restart when ready.
+Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `t3 update` prints these steps.
 
-## Switch between Stable and Nightly
-
-In the desktop app, change **Settings → About → Update track** to switch connected machines together.
-
-- A switch is blocked if the machine's database has schema changes the target track doesn't support yet. macOS desktop apps must switch on that Mac.
+Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, rebuild yunoo on the server's machine the same way.
 
 ## Continue threads after restarts
 
-**Settings → Maintenance → Continue threads after restarts** is enabled by default. After an update, crash, or reboot (once yunoo starts again), supported active threads automatically resume—and threads waiting on subagents or monitors are woken and notified that background work stopped.
+**Settings → Maintenance → Continue threads after restarts** is enabled by default. After a crash or reboot (once yunoo starts again), supported active threads automatically resume, and threads waiting on subagents or monitors are woken and notified that background work stopped.
 
-- Threads waiting for your approval/answer/secret—or archived, snoozed, or settled—are not auto-resumed.
+- Threads waiting for your approval/answer/secret, or archived, snoozed, or settled, are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Updating from V1? Read [Threads from older yunoo versions](./thread-migration.md).
-
-## Update a connected server manually
-
-| Situation                           | Action                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Background service / desktop server | Click **Update server** in **Settings → Environments** (desktop hosts relaunch automatically). |
-| Package manager (Nix, AUR)          | Update via your package manager.                                                               |
-
-Each server checks npm/Homebrew/pnpm using its own local registry and proxy settings.
+- Coming from V1? Read [Threads from older yunoo versions](./thread-migration.md).
 
 ## Update providers
 
 Open **Settings → Providers** and click **Update now** on individual providers or **Update all** across connected environments. Running chats keep using their current CLI until they end; new sessions and model catalogs refresh automatically. (Provider update checks in **Settings → Maintenance** must be enabled to fetch model catalog updates.)
 
-## Mobile updates
-
-- Update connected environments and providers from **Settings → Environments** on mobile.
-- Update the mobile app via the App Store or Google Play (background over-the-air updates apply on next app switch and preserve drafts/queued messages).
-
 ## Troubleshooting
 
-- **Version mismatch**: Update whichever side (app or server) the connection notice names.
-- **Failed update**: Retry once; confirm you updated the host machine (not just the client) and that only one server owns the T3 home directory.
-- **macOS Alpha → Beta**: Open `/Applications/yunoo (Beta).app` manually and re-pin it to the Dock.
-- **Desktop won't start**: Use the recovery window's **Update** button, install the linked last-working version, or **Copy details** for a bug report.
+- **Version mismatch**: Rebuild whichever side (app or server) the connection notice names.
+- **Desktop won't start**: The recovery window shows the failure details. Use **Copy details** for a bug report, then pull and rebuild, or check out the last version that started.
