@@ -11,7 +11,12 @@ import {
 } from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
-import { ProviderApprovalOption, ProviderRequestKind, RuntimeMode } from "./providerPolicy.ts";
+import {
+  ProviderApprovalOption,
+  ProviderApprovalProjectRules,
+  ProviderRequestKind,
+  RuntimeMode,
+} from "./providerPolicy.ts";
 import { PullRequestReviewDecision } from "./pullRequest.ts";
 
 /** Derived from what the item points at, so the same decision keeps its id across restarts. */
@@ -59,6 +64,8 @@ export const InboxApprovalItem = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   runtimeMode: RuntimeMode,
   options: Schema.Array(ProviderApprovalOption),
+  /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */
+  projectRules: Schema.NullOr(ProviderApprovalProjectRules),
 });
 export type InboxApprovalItem = typeof InboxApprovalItem.Type;
 

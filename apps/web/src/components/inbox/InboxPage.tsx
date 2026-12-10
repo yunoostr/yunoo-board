@@ -36,7 +36,7 @@ export function InboxPage() {
   const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxItem | null>(null);
   if (
     lastShown !== null &&
-    lastShown.kind === "question" &&
+    (lastShown.kind === "question" || lastShown.kind === "approval") &&
     lastShown.id !== selected?.id &&
     lastShown.id !== sentId &&
     answeredElsewhere === null &&
@@ -100,7 +100,10 @@ export function InboxPage() {
               bot={botFor(shown)}
               projectTitle={projectTitleFor(shown)}
               answered={answeredElsewhere !== null}
-              onSent={() => setSentId(shown.id)}
+              onSent={() => {
+                setSentId(shown.id);
+                setAnsweredElsewhere(null);
+              }}
               onOpenThread={() =>
                 environmentId === null
                   ? undefined

@@ -97,6 +97,7 @@ function threadInboxItems(
         worktreePath: thread.worktreePath,
         runtimeMode: thread.runtimeMode,
         options: approval?.options ?? [],
+        projectRules: approval?.projectRules ?? null,
       });
     }
   }

@@ -11,6 +11,7 @@ import { beforeEach, vi } from "vite-plus/test";
 import type {
   ElicitationRequest,
   ElicitationResult,
+  PermissionUpdate,
   Query as ClaudeQuery,
   SDKMessage,
   SDKResultMessage,
@@ -1002,6 +1003,69 @@ describe("ClaudeAdapterV2 session permissions", () => {
         destination: "session",
       },
     ]);
+  });
+
+  it("saves to the project exactly the allow rules it shows", () => {
+    const suggestions = [
+      { type: "setMode", mode: "acceptEdits", destination: "session" },
+      {
+        type: "addRules",
+        rules: [{ toolName: "Bash", ruleContent: "npm test:*" }, { toolName: "WebSearch" }],
+        behavior: "allow",
+        destination: "session",
+      },
+      { type: "addDirectories", directories: ["/tmp"], destination: "session" },
+    ] satisfies ReadonlyArray<PermissionUpdate>;
+    const answerAlways = (request: {
+      suppressAlwaysAllowRule?: boolean;
+      managedCeiling?: boolean;
+    }) => {
+      const projectUpdates = ClaudeAdapterV2.claudeProjectPermissionUpdates({
+        suggestions,
+        suppressAlwaysAllowRule: request.suppressAlwaysAllowRule,
+        managedCeiling: request.managedCeiling === true,
+      });
+      const shown = ClaudeAdapterV2.claudeApprovalPresentation({
+        permissionMode: "default",
+        prompt: "npm test",
+        callbackOptions: { suppressAlwaysAllowRule: request.suppressAlwaysAllowRule === true },
+        project: { updates: projectUpdates, file: "/repo/.claude/settings.local.json" },
+      }).projectRules;
+      const result = ClaudeAdapterV2.permissionResultFromDecision({
+        toolName: "Bash",
+        decision: "acceptAlways",
+        toolInput: { command: "npm test" },
+        toolUseID: "tool-3",
+        suggestions,
+        projectUpdates,
+        managedCeiling: request.managedCeiling === true,
+      });
+      assert.equal(result.behavior, "allow");
+      return { shown, result: result.behavior === "allow" ? result : undefined };
+    };
+
+    const offered = answerAlways({});
+    assert.deepEqual(offered.shown, {
+      rules: ["Bash(npm test:*)", "WebSearch"],
+      file: "/repo/.claude/settings.local.json",
+    });
+    assert.deepEqual(offered.result?.updatedPermissions, [
+      {
+        type: "addRules",
+        rules: [{ toolName: "Bash", ruleContent: "npm test:*" }, { toolName: "WebSearch" }],
+        behavior: "allow",
+        destination: "localSettings",
+      },
+    ]);
+
+    // A request Claude refuses a standing grant for, or one under an administrator's ceiling,
+    // shows no rule, and an `acceptAlways` answer to it only accepts.
+    for (const request of [{ suppressAlwaysAllowRule: true }, { managedCeiling: true }]) {
+      const refused = answerAlways(request);
+      assert.equal(refused.shown, undefined);
+      assert.equal(refused.result?.updatedPermissions, undefined);
+      assert.equal(refused.result?.decisionClassification, "user_temporary");
+    }
   });
 
   it("adds a whole-tool session rule when Claude offers no suggestion", () => {
