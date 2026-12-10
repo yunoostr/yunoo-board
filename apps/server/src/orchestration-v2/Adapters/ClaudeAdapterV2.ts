@@ -2945,16 +2945,30 @@ export function makeClaudeQueryOptions(input: {
 }
 
 /**
- * A bot writes its notes in `memory/` (an added directory) and its index `MEMORY.md`, and reads
- * its own skills. `--add-dir` takes only directories, so the index and the skills get rules; the
- * rest of the bot's folder, such as `bot.json`, stays out of reach.
+ * A bot reads its own folder and writes its notes through the `remember` tool. `--add-dir` takes
+ * only directories, so `memory/` is added and the files and skills get read rules; the rest of
+ * the folder, such as `bot.json`, stays out of reach.
  */
 function claudeBotAllowedTools(
   bot: ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"],
 ): Array<string> {
   if (bot === undefined) return [];
-  // A leading `//` makes a Claude permission rule's path absolute.
-  return [`Edit(/${bot.memoryIndexPath})`, `Read(/${bot.skillsDir}/**)`];
+  return [
+    `Read(${claudeAbsolutePathRule(bot.soulPath)})`,
+    `Read(${claudeAbsolutePathRule(bot.memoryIndexPath)})`,
+    `Read(${claudeAbsolutePathRule(`${bot.skillsDir}/**`)})`,
+  ];
+}
+
+/**
+ * A Claude permission rule takes an absolute path with a leading `//`, and a Windows drive as
+ * `/c/...` (`C:\Users\me` is `//c/Users/me`): https://code.claude.com/docs/en/permissions.
+ */
+export function claudeAbsolutePathRule(absolutePath: string): string {
+  const posix = absolutePath
+    .replaceAll("\\", "/")
+    .replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`);
+  return `/${posix}`;
 }
 
 /**

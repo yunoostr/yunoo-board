@@ -109,7 +109,7 @@ export function botInstructions(task: BotTask): string {
     [
       "<memory>",
       `Your memory is ${memoryIndexPath}, an index with one dated line per note in ${memoryDir}, newest first. Read the notes that matter for this task.`,
-      `When you learn something worth keeping, write it to ${memoryDir}/YYYY-MM-DD-topic.md and add its dated line, linking to it, at the top of ${memoryIndexPath}.`,
+      "When you learn a preference, a decision or a lesson worth keeping, call the `remember` tool with a topic and the note. It writes the note and its line in the index. Do not edit these files yourself.",
       memoryIndex === ""
         ? "The index is empty."
         : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, memoryIndexPath),

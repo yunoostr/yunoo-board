@@ -203,6 +203,7 @@ export const layerFromProjectStore: Layer.Layer<
             : yield* bots.value.task(botId).pipe(
                 Effect.map((task) => ({
                   instructions: botInstructions(task),
+                  soulPath: task.soulPath,
                   memoryDir: task.memoryDir,
                   memoryIndexPath: task.memoryIndexPath,
                   skillsDir: task.skillsDir,

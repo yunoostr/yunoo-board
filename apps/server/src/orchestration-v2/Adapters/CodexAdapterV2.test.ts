@@ -267,7 +267,7 @@ describe("CodexAdapterV2 runtime policy", () => {
     }),
   );
 
-  it.effect("lets a bot write its memory and sends its prompt as capped context", () =>
+  it.effect("sends a bot's prompt as capped context and opens no folder of its own", () =>
     Effect.gen(function* () {
       const params = yield* CodexAdapterV2.buildCodexTurnStartParams({
         nativeThreadId: "native-bot",
@@ -278,6 +278,7 @@ describe("CodexAdapterV2 runtime policy", () => {
           cwd: "/work/app",
           bot: {
             instructions: "x".repeat(100_000),
+            soulPath: "/bots/arthur/SOUL.md",
             memoryDir: "/bots/arthur/memory",
             memoryIndexPath: "/bots/arthur/MEMORY.md",
             skillsDir: "/bots/arthur/skills",
@@ -288,7 +289,6 @@ describe("CodexAdapterV2 runtime policy", () => {
       });
       assert.deepEqual(params.sandboxPolicy, {
         type: "workspaceWrite",
-        writableRoots: ["/bots/arthur/memory", "/bots/arthur/MEMORY.md"],
       });
       assert.deepEqual(
         Object.keys(params.additionalContext ?? {}),
