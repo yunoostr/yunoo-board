@@ -31,3 +31,10 @@ export function selectedInboxItem(
   const ordered = groups.flatMap((group) => group.items);
   return ordered.find((item) => item.id === selectedId) ?? ordered[0] ?? null;
 }
+
+const RECOMMENDED_MARK = /\s*\(recommended\)/i;
+
+export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(label);
+
+/** The label without the "(Recommended)" mark the agent appends. */
+export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();

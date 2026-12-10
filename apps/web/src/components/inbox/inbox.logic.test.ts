@@ -9,7 +9,12 @@ import {
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupInboxItems, selectedInboxItem } from "./inbox.logic";
+import {
+  groupInboxItems,
+  isRecommendedOption,
+  optionTitle,
+  selectedInboxItem,
+} from "./inbox.logic";
 
 const itemId = Schema.decodeSync(InboxItemId);
 const threadId = Schema.decodeSync(ThreadId);
@@ -58,5 +63,13 @@ describe("selectedInboxItem", () => {
 
   it("shows nothing for an empty page", () => {
     expect(selectedInboxItem([], null)).toBeNull();
+  });
+});
+
+describe("recommended option", () => {
+  it("is told apart from its label", () => {
+    expect(isRecommendedOption("Strict schemas (Recommended)")).toBe(true);
+    expect(isRecommendedOption("UI flexibility")).toBe(false);
+    expect(optionTitle("Strict schemas (Recommended)")).toBe("Strict schemas");
   });
 });
