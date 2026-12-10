@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { BotId } from "./bots.ts";
 import { NonNegativeInt, ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
 import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
@@ -69,6 +70,7 @@ export const AssetResource = Schema.Union([
   // to a request that carries a credential, which the client has none of, so the server fetches
   // them with the credential the host's driver holds for the repository at `cwd`. `repository`
   // names the change request's repository, which can differ from the checkout at `cwd`.
+  Schema.TaggedStruct("bot-avatar", { botId: BotId }),
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
   }),

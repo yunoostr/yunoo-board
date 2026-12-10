@@ -18,6 +18,8 @@ export const YUNOO_COLORS = [
 export const YUNOO_ACCESSORIES = ["glasses", "headphones", "hardhat", "magnifier"] as const;
 export type YunooAccessory = (typeof YUNOO_ACCESSORIES)[number];
 
+export const BOT_AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as const;
+
 export const BOT_PICTURE_MAX_BYTES = 2 * 1024 * 1024;
 
 // The id names the bot's folder, so it must stay a plain slug: no separators, dots or spaces.
@@ -41,7 +43,7 @@ export const BotPicture = Schema.Union([
   BotYunooPicture,
   Schema.Struct({
     kind: Schema.Literal("image"),
-    file: Schema.Literals(["avatar.png", "avatar.jpg", "avatar.webp"]),
+    file: Schema.Literals(BOT_AVATAR_FILES),
   }),
 ]);
 export type BotPicture = typeof BotPicture.Type;

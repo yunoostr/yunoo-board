@@ -18,6 +18,8 @@ import {
   NativeAppIconReference,
   TurnItemId,
   EnvironmentThemeId,
+  BOT_AVATAR_FILES,
+  BotId,
 } from "@yunoo/contracts";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -185,6 +187,12 @@ const AssetClaimsSchema = Schema.Union([
     version: Schema.Literal(1),
     kind: Schema.Literal("native-app-icon"),
     app: NativeAppIconReference,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("bot-avatar"),
+    botId: BotId,
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -944,6 +952,16 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       imageDimensions = readImageDimensions(image.bytes);
       break;
     }
+    case "bot-avatar": {
+      claims = {
+        version: 1,
+        kind: "bot-avatar",
+        botId: input.resource.botId,
+        expiresAt,
+      };
+      fileName = `${input.resource.botId}-avatar`;
+      break;
+    }
     case "environment-theme-background": {
       // Published themes go to every client, so any client may read their backgrounds.
       claims = {
@@ -1121,6 +1139,23 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     return image ? ({ kind: "bytes", ...image } satisfies ResolvedAsset) : null;
+  }
+
+  if (claims.kind === "bot-avatar") {
+    const config = yield* ServerConfig.ServerConfig;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    // openMediaFile refuses any path that is not canonical, and the bots folder may be a symlink.
+    const botDir = yield* fileSystem
+      .realPath(path.join(config.botsDir, claims.botId))
+      .pipe(Effect.orElseSucceed(() => null));
+    if (botDir === null) return null;
+    for (const name of BOT_AVATAR_FILES) {
+      const avatarPath = path.join(botDir, name);
+      const file = yield* openMediaFile(avatarPath).pipe(Effect.orElseSucceed(() => null));
+      if (file) return { kind: "file", path: avatarPath, file } satisfies ResolvedAsset;
+    }
+    return null;
   }
 
   if (claims.kind === "environment-theme-background") {
