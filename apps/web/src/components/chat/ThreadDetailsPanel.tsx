@@ -326,7 +326,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         };
         return (
           <>
-            {botId === undefined ? null : <BotPanelBlock botId={botId} />}
+            {botId === undefined ? null : (
+              <BotPanelBlock environmentId={props.environmentId} botId={botId} />
+            )}
             <div className="group/details-items">
               <ThreadDetailsBlocks order={order} blocks={blocks} density={density} />
 

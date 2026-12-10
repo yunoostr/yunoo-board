@@ -3,8 +3,17 @@ import * as Schema from "effect/Schema";
 
 import { summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
 
-export const BOT_PROFILE_TABS = ["profile", "tasks", "memory", "activity"] as const;
+const BOT_PROFILE_TABS = ["profile", "tasks", "memory", "activity"] as const;
 export type BotProfileTab = (typeof BOT_PROFILE_TABS)[number];
+
+export function parseBotProfileSearch(
+  search: Record<string, string | number | boolean | null | undefined>,
+): {
+  readonly tab?: BotProfileTab;
+} {
+  const tab = BOT_PROFILE_TABS.find((candidate) => candidate === search.tab);
+  return tab === undefined ? {} : { tab };
+}
 
 export interface MemoryEntry {
   readonly title: string;

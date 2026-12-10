@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import type { BotId, BotMemoryPath } from "@yunoo/contracts";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 
 import { usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
@@ -9,13 +9,27 @@ import { parseMemoryIndex } from "./botProfile.logic";
 
 const LINK_CLASS = "cursor-pointer rounded-sm outline-none hover:underline focus-visible:underline";
 
-export function BotPanelBlock({ botId }: { readonly botId: BotId }) {
+export function BotPanelBlock(props: {
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+}) {
+  const primary = usePrimaryBots();
+  const bot = primary.bots.find((candidate) => candidate.id === props.botId);
+  if (primary.environmentId !== props.environmentId || bot === undefined) return null;
+  return <BotPanelContent environmentId={props.environmentId} bot={bot} />;
+}
+
+function BotPanelContent({
+  environmentId,
+  bot,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { environmentId, bots } = usePrimaryBots();
+  const botId = bot.id;
   const index = usePrimaryBotMemory(botId, "MEMORY.md" as BotMemoryPath);
-  const bot = bots.find((candidate) => candidate.id === botId);
-  if (bot === undefined) return null;
   const count = index.data === null ? null : parseMemoryIndex(index.data).length;
   const model = [bot.model?.model, bot.effort].filter((value) => value != null).join(", ");
   return (
