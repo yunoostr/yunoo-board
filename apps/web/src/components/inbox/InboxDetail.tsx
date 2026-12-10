@@ -1,0 +1,62 @@
+import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
+import { T } from "gt-react";
+
+import { Button } from "../ui/button";
+import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
+import { cn } from "~/lib/utils";
+
+function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
+  return (
+    <div className="rounded-xl border bg-card px-4 py-3 text-sm">
+      {item.summary === "" ? null : <p>{item.summary}</p>}
+      <p className="text-muted-foreground">
+        <T>The details of this decision are coming soon.</T>
+      </p>
+    </div>
+  );
+}
+
+/** One case per kind: the tickets that build a kind's detail replace its placeholder. */
+function InboxDetailBody({ item }: { readonly item: InboxItem }) {
+  switch (item.kind) {
+    case "between-bots":
+    case "pr-ready":
+    case "question":
+    case "approval":
+      return <InboxDetailPlaceholder item={item} />;
+  }
+}
+
+export function InboxDetail(props: {
+  item: InboxItem;
+  environmentId: EnvironmentId | null;
+  bot: Bot | undefined;
+  projectTitle: string | null;
+  onOpenThread: () => void;
+}) {
+  const { item } = props;
+  const kindLabel = useInboxKindLabel();
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
+      <header className="flex items-start gap-4">
+        <InboxItemAvatar environmentId={props.environmentId} bot={props.bot} className="size-12" />
+        <div className="min-w-0 flex-1">
+          <p className={cn("text-xs font-medium", INBOX_KIND_CLASS[item.kind])}>
+            {kindLabel(item.kind)}
+          </p>
+          <h2 className="text-lg font-semibold">{item.title}</h2>
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {props.bot === undefined ? null : <span>{props.bot.name}</span>}
+            {props.projectTitle === null ? null : <span>{props.projectTitle}</span>}
+            <InboxAge createdAt={item.createdAt} />
+          </p>
+        </div>
+        <Button variant="outline" onClick={props.onOpenThread}>
+          <T>Open thread</T>
+        </Button>
+      </header>
+      <InboxDetailBody item={item} />
+    </div>
+  );
+}
