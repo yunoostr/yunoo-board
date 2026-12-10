@@ -59,8 +59,9 @@ const SUMMARY_LIMIT = 200;
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
+const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
+
 interface FinishedRun {
-  readonly runId: string;
   readonly completedAt: string;
   readonly text: string;
 }
@@ -132,7 +133,7 @@ function threadInboxItems(
     items.push({
       ...base,
       ...marks,
-      id: itemId("task-done", thread.id, finished.runId),
+      id: itemId("task-done", thread.id),
       kind: "task-done",
       summary: clip(finished.text.split("\n", 1)[0] ?? "", SUMMARY_LIMIT),
       createdAt: finished.completedAt,
@@ -277,6 +278,7 @@ const make = Effect.gen(function* () {
           ),
         );
 
+  /** `running` while the thread's latest turn has not ended: its update stays as it was. */
   const readFinishedRun = Effect.fn("Inbox.readFinishedRun")(function* (
     thread: OrchestrationV2AppThread,
   ) {
@@ -287,6 +289,7 @@ const make = Effect.gen(function* () {
       latestRunLimit: 1,
     });
     const run = runs.at(-1);
+    if (run !== undefined && RUNNING.has(run.status)) return "running" as const;
     if (run?.status !== "completed" || run.completedAt === null) return null;
     const now = yield* DateTime.now;
     if (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(run.completedAt) > UPDATE_WINDOW_MS) {
@@ -297,7 +300,6 @@ const make = Effect.gen(function* () {
       recentMessageLimit: 1,
     });
     return {
-      runId: run.id,
       completedAt: DateTime.formatIso(run.completedAt),
       text: messages.at(-1)?.text.trim() ?? "",
     };
@@ -355,24 +357,19 @@ const make = Effect.gen(function* () {
           : yield* projections.getThreadRecords(threadId, ["turnItems"], {
               turnItemRequestIds: requestIds,
             });
+      const finished = yield* readFinishedRun(records.thread);
       const found = threadInboxItems(
         records.thread,
         records.runtimeRequests,
         turnItems,
-        yield* readFinishedRun(records.thread),
+        finished === "running" ? null : finished,
       );
       const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
-      // A thread's unread update keeps its id across turns, shows the latest result, and stays while the next turn runs.
-      const unreadUpdate = [...before.values()].find(
-        (item) => item.kind === "task-done" && withMarks(item).readAt === null,
-      );
-      const latest = found.find((item) => item.kind === "task-done");
-      const items =
-        unreadUpdate === undefined || !live
-          ? found
-          : latest === undefined
-            ? [...found, unreadUpdate]
-            : found.map((item) => (item === latest ? { ...latest, id: unreadUpdate.id } : item));
+      const kept =
+        finished === "running" && live
+          ? [...before.values()].filter((item) => item.kind === "task-done")
+          : [];
+      const items = [...found, ...kept];
       const listed = new Set(items.map((item) => item.id));
       const decisions = yield* readDecisions(
         records.thread,
@@ -455,6 +452,16 @@ const make = Effect.gen(function* () {
             yield* publish({ type: "upserted", item: next });
           }
           yield* forget(removed);
+          for (const item of after.values()) {
+            const previous = before.get(item.id);
+            if (
+              item.kind === "task-done" &&
+              previous?.kind === "task-done" &&
+              (previous.result !== item.result || previous.createdAt !== item.createdAt)
+            ) {
+              yield* forget([item.id]);
+            }
+          }
           for (const item of after.values()) {
             const previous = before.get(item.id);
             if (previous !== undefined && sameItem(previous, item)) {

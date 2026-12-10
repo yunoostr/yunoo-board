@@ -553,39 +553,43 @@ const previewEvent = (threadId: ThreadId, tabId: string) => {
   };
 };
 
-it.effect("keeps one unread update per thread, with the latest result, while turns run", () =>
+it.effect("keeps one update per thread, read until a new turn ends, across restarts", () =>
   Effect.gen(function* () {
     const ada = yield* createThread("turns", { botId: BotId.make("ada") });
-    const inbox = yield* Inbox.Inbox;
-    const firstId = { current: "" };
-    for (const turn of [1, 2, 3]) {
-      yield* finishRun(
-        { ...ada, runId: RunId.make(`run:turns:${turn}`) },
-        `Turn ${turn} done.`,
-        turn + 1,
+    const id = InboxItemId.make(`task-done:${ada.threadId}`);
+    const inbox = yield* boot;
+    const only = Effect.fn(function* (target: typeof inbox, summary: string, read: boolean) {
+      const { items } = yield* target.list;
+      assert.deepStrictEqual(
+        items.map((item) => [item.id, item.summary, item.readAt !== null]),
+        [[id, summary, read]],
       );
+    });
+    const turn = (number: number, ordinal: number) =>
+      finishRun(
+        { ...ada, runId: RunId.make(`run:turns:${number}`) },
+        `Turn ${number} done.`,
+        ordinal,
+      );
+    for (const number of [1, 2, 3]) {
+      yield* turn(number, number + 1);
       yield* inbox.refreshThread(ada.threadId);
-      const { items } = yield* inbox.list;
-      assert.strictEqual(items.length, 1);
-      assert.strictEqual(items[0]?.summary, `Turn ${turn} done.`);
-      if (turn === 1) firstId.current = items[0]!.id;
-      assert.strictEqual(items[0]?.id, firstId.current);
+      yield* only(inbox, `Turn ${number} done.`, false);
     }
 
-    const running = RunId.make("run:turns:running");
     yield* apply({
-      id: EventId.make("event:run:turns:running"),
+      id: EventId.make("event:run:turns:4:started"),
       type: "run.updated",
       threadId: ada.threadId,
       occurredAt: at,
       payload: {
-        id: running,
+        id: RunId.make("run:turns:4"),
         threadId: ada.threadId,
         ordinal: 5,
         providerInstanceId,
         modelSelection,
         providerThreadId: null,
-        userMessageId: MessageId.make("message:run:turns:running"),
+        userMessageId: MessageId.make("message:run:turns:4"),
         rootNodeId: null,
         activeAttemptId: null,
         status: "running",
@@ -597,20 +601,20 @@ it.effect("keeps one unread update per thread, with the latest result, while tur
       },
     });
     yield* inbox.refreshThread(ada.threadId);
-    const [kept] = (yield* inbox.list).items;
-    assert.strictEqual(kept?.id, firstId.current);
-    assert.strictEqual(kept?.summary, "Turn 3 done.");
-
-    yield* inbox.markRead({ ids: [kept!.id], read: true });
-    yield* finishRun({ ...ada, runId: RunId.make("run:turns:4") }, "Turn 4 done.", 6);
+    yield* only(inbox, "Turn 3 done.", false);
+    yield* turn(4, 5);
     yield* inbox.refreshThread(ada.threadId);
-    const { items } = yield* inbox.list;
-    assert.deepStrictEqual(
-      items.map((item) => item.summary),
-      ["Turn 4 done."],
-    );
-    assert.strictEqual(items[0]?.readAt, null);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+    yield* only(inbox, "Turn 4 done.", false);
+
+    yield* inbox.markRead({ ids: [id], read: true });
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 4 done.", true);
+    yield* only(yield* boot, "Turn 4 done.", true);
+
+    yield* turn(5, 6);
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 5 done.", false);
+  }).pipe(Effect.provide(layerStore)),
 );
 
 it.effect("retires the previews of an archived or deleted thread and skips delegated ones", () =>
