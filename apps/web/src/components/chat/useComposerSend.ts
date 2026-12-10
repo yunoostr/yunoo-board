@@ -171,6 +171,7 @@ import type { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
+import { usePrimaryBots } from "~/state/bots";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
 
@@ -397,6 +398,14 @@ export function useComposerSend(input: ComposerSendInput) {
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
   } = input;
+  const primaryBots = usePrimaryBots();
+  // A bot deleted while its draft was open is gone from the list; the task goes out as a plain one.
+  const sendBotId =
+    draftThread?.botId !== undefined &&
+    primaryBots.environmentId === environmentId &&
+    primaryBots.bots.some((bot) => bot.id === draftThread.botId)
+      ? draftThread.botId
+      : undefined;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
   const handleNewThread = useNewThreadHandler();
   const navigate = useNavigate();
@@ -1614,7 +1623,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       worktreePath: activeThread.worktreePath,
                       createdAt: activeThread.createdAt,
                       ...(sendGroup ? { group: sendGroup } : {}),
-                      ...(draftThread?.botId ? { botId: draftThread.botId } : {}),
+                      ...(sendBotId === undefined ? {} : { botId: sendBotId }),
                     },
                   }
                 : {
