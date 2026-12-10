@@ -1,9 +1,9 @@
-import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
+import type { Bot, EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { usePrimaryBots } from "~/state/bots";
+import { usePrimaryBots, usePrimaryBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
 import { BotAvatar } from "../bots/BotAvatar";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -25,6 +25,24 @@ export function useDraftBot(environmentId: EnvironmentId, draftId: DraftId | nul
   );
   if (botId === undefined || primary.environmentId !== environmentId) return null;
   return primary.bots.find((bot) => bot.id === botId) ?? null;
+}
+
+/** The skills `/` offers in a bot's thread: its own folder plus those enabled in `bot.json`. Null without a bot. */
+export function useComposerBotSkills(bot: Bot | null): {
+  skills: ReadonlyArray<ServerProviderSkill> | null;
+  loaded: boolean;
+} {
+  const loadedSkills = usePrimaryBotSkills(bot?.id ?? null).data;
+  if (bot === null) return { skills: null, loaded: true };
+  const skills = (loadedSkills ?? [])
+    .filter((skill) => skill.source === "bot" || bot.skills.includes(skill.name))
+    .map((skill) => ({
+      name: skill.name,
+      description: skill.description === "" ? undefined : skill.description,
+      path: skill.path,
+      enabled: true,
+    }));
+  return { skills, loaded: loadedSkills !== null };
 }
 
 export function useComposerBot(input: {

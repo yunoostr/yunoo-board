@@ -11,13 +11,13 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
-  Bot,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   PullRequestListInput,
   ServerProvider,
+  ServerProviderSkill,
   ThreadId,
   ThreadPullRequestLink,
 } from "@yunoo/contracts";
@@ -88,7 +88,7 @@ export function useComposerMenuItems({
   workspaceSkillsScanning,
   questionAttachmentTarget,
   modelMentions,
-  bot,
+  botSkills,
 }: {
   readonly composerTrigger: ComposerTrigger | null;
   readonly environmentId: EnvironmentId;
@@ -109,7 +109,7 @@ export function useComposerMenuItems({
   readonly showSkillsInSlashMenu: boolean;
   readonly workspaceSkillsScanning: boolean;
   readonly questionAttachmentTarget: DraftId | null;
-  readonly bot: Bot | null;
+  readonly botSkills: ReadonlyArray<ServerProviderSkill> | null;
   readonly modelMentions: {
     readonly instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
     readonly modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<ModelEsque>>;
@@ -325,12 +325,8 @@ export function useComposerMenuItems({
             ] as const)
           : []),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
-      const botSkillNames = bot && new Set(bot.skills.map((name) => name.toLowerCase()));
-      const slashMenuSkills = botSkillNames
-        ? getProviderSkillsForSlashMenu(selectedProviderSkills, true).filter((skill) =>
-            botSkillNames.has(skill.name.toLowerCase()),
-          )
-        : getProviderSkillsForSlashMenu(selectedProviderSkills, showSkillsInSlashMenu);
+      const slashMenuSkills =
+        botSkills ?? getProviderSkillsForSlashMenu(selectedProviderSkills, showSkillsInSlashMenu);
       const providerSlashCommandItems = getProviderSlashCommandsForSlashMenu(
         selectedProviderSlashCommands,
         selectedProviderSkills,
@@ -365,7 +361,7 @@ export function useComposerMenuItems({
         composerTrigger.rangeStart === 0,
       );
       const results = searchSlashCommandItems(slashCommandItems, query);
-      return botSkillNames
+      return botSkills
         ? [
             ...results.filter((item) => item.type === "skill"),
             ...results.filter((item) => item.type !== "skill"),

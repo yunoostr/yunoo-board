@@ -136,6 +136,8 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
   bot?: Bot | null;
+  /** Null while a bot's skills load. */
+  botSkillCount?: number | null;
   activeItemId: string | null;
   onHighlightedItemChange: (itemId: string | null) => void;
   onSelect: (item: ComposerCommandItem) => void;
@@ -222,7 +224,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
         {
           key: "skills",
           label: gt`${{ name: botSlash.name }}'s skills`,
-          empty: botSlash.skills.length === 0,
+          empty: props.botSkillCount === 0,
           items: props.items.filter((item) => item.type === "skill"),
         },
         {

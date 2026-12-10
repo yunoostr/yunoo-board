@@ -37,10 +37,12 @@ export function usePrimaryBotDetails(id: BotId) {
 }
 
 /** The skills the bot can take: its own folder, Claude Code, and its projects. */
-export function usePrimaryBotSkills(id: BotId) {
+export function usePrimaryBotSkills(id: BotId | null) {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   return useEnvironmentQuery(
-    environmentId === null ? null : botEnvironment.skills({ environmentId, input: { id } }),
+    environmentId === null || id === null
+      ? null
+      : botEnvironment.skills({ environmentId, input: { id } }),
   );
 }
 
