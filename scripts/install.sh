@@ -8,7 +8,7 @@
 #   YUNOO_CHANNEL           release train to follow: stable, nightly, or preview
 #                            (default: stable; preview is a maintainers' test train)
 #   YUNOO_VERSION           exact version to install (overrides YUNOO_CHANNEL)
-#   YUNOO_HOME              T3 home directory (default: ~/.t3)
+#   YUNOO_HOME              T3 home directory (default: ~/.yunoo)
 #   YUNOO_INSTALL_BIN_DIR   where the `t3` command goes (default: ~/.local/bin)
 #   YUNOO_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #
@@ -19,7 +19,7 @@ set -eu
 
 repo="pingdotgg/t3code"
 base_url="${YUNOO_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-t3_home="${YUNOO_HOME:-$HOME/.t3}"
+t3_home="${YUNOO_HOME:-$HOME/.yunoo}"
 case "$t3_home" in
   /*) ;;
   *)

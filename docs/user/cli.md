@@ -21,7 +21,7 @@ See [Install yunoo](./install.md#command-line) for installation (build from sour
 | Command                       | Description                                                                                                                                         |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 service`                  | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `t3 install` / `t3 uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.t3/userdata`).                                                                |
+| `t3 install` / `t3 uninstall` | Install or remove the `t3` launcher and background service (keeps `~/.yunoo/userdata`).                                                             |
 
 ## Threads, projects, and workflows
 

@@ -1,4 +1,5 @@
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { HOME_DIR_NAME, resolveDefaultHome } from "@yunoo/shared/legacyHome";
 import {
   buildEnvironmentCaptureCommand,
   extractEnvironmentValues,
@@ -301,8 +302,13 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { join, resolve } = yield* Path.Path;
-  if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
-  }
-  return resolve(yield* expandHomePath(raw.trim()));
+  const home = yield* HostProcess.HomeDirectory;
+  const baseDir =
+    !raw || raw.trim().length === 0
+      ? join(home, HOME_DIR_NAME)
+      : resolve(yield* expandHomePath(raw.trim()));
+  // SSH launches name the default home explicitly, and must migrate it too.
+  return baseDir === join(home, HOME_DIR_NAME)
+    ? yield* Effect.sync(() => resolveDefaultHome(home, join))
+    : baseDir;
 });

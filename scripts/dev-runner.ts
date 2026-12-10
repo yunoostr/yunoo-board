@@ -6,6 +6,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@yunoo/shared/Net";
 import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@yunoo/shared/devHome";
+import { resolveDefaultHome } from "@yunoo/shared/legacyHome";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { applyLegacyEnv } from "@yunoo/shared/legacyEnv";
 import { resolveSpawnCommand } from "@yunoo/shared/shell";
@@ -77,7 +78,7 @@ function backendLoopbackHost(host: string | undefined): string {
 }
 
 export const DEFAULT_T3_HOME = Effect.map(Effect.service(Path.Path), (path) =>
-  path.join(NodeOS.homedir(), ".t3"),
+  path.join(NodeOS.homedir(), ".yunoo"),
 );
 
 const MODE_ARGS = {
@@ -340,9 +341,9 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   };
 
   const path = yield* Path.Path;
-  // The server stores an explicit home's state in userdata, which for ~/.t3 is the live
-  // install. Left implicit, dev state goes to ~/.t3/dev.
-  const isLiveHome = resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".t3");
+  // The server stores an explicit home's state in userdata, which for ~/.yunoo is the live
+  // install. Left implicit, dev state goes to ~/.yunoo/dev.
+  const isLiveHome = resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".yunoo");
   if (configuredBaseDir !== undefined && !isLiveHome) {
     output.YUNOO_HOME = resolvedBaseDir;
   } else {
@@ -676,7 +677,12 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
         );
       }
     }
-    const source = path.join(yield* HostProcess.HomeDirectory, ".t3", "userdata", "statev2.sqlite");
+    const source = path.join(
+      yield* HostProcess.HomeDirectory,
+      ".yunoo",
+      "userdata",
+      "statev2.sqlite",
+    );
     // A V1 state.sqlite counts as data too: the server imports it only while
     // statev2.sqlite is missing, so seeding would hide it.
     if (
@@ -808,7 +814,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
 
   const hostEnvironment = yield* HostProcess.Environment;
   // A dev server started inside a worktree defaults to that worktree's own
-  // (gitignored) `.t3` — see @yunoo/shared/devHome for why this must
+  // (gitignored) `.yunoo` — see @yunoo/shared/devHome for why this must
   // outrank an ambient YUNOO_HOME. `--home-dir` still wins.
   const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
   // Trim before choosing: `--home-dir ""` is not a selection, and treating it
@@ -852,8 +858,11 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // Same state directory as the server's deriveServerPaths, so `dev:web` (no server) skips it.
   if (input.mode !== "dev:web") {
     const path = yield* Path.Path;
+    // The lock is the first write to the home, so moving ~/.t3 must happen before it.
     yield* acquireDevRunnerLock(
-      env.YUNOO_HOME ? path.join(env.YUNOO_HOME, "userdata") : path.join(baseDir, "dev"),
+      env.YUNOO_HOME
+        ? path.join(env.YUNOO_HOME, "userdata")
+        : path.join(resolveDefaultHome(yield* HostProcess.HomeDirectory, path.join), "dev"),
       `pid ${String(process.pid)}, ${input.mode}, server port ${String(env.YUNOO_PORT)}, web port ${String(env.PORT)}`,
     );
   }
@@ -1010,7 +1019,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   t3Home: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .t3 so dev state stays off the shared home.",
+      "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .yunoo so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1065,7 +1074,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   seed: Flag.Boolean("seed").pipe(
     Flag.withDescription(
-      "Seed an empty worktree database from ~/.t3 on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. On by default; --no-seed or YUNOO_DEV_SEED=0 skips it.",
+      "Seed an empty worktree database from ~/.yunoo on first start (read-only, via migrate-dev-db) if the source is at most 500 MiB. On by default; --no-seed or YUNOO_DEV_SEED=0 skips it.",
     ),
     Flag.withFallbackConfig(optionalBooleanConfig("YUNOO_DEV_SEED")),
   ),

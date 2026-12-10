@@ -1,5 +1,13 @@
 {
   "29b1f1b424176cee": "O yunoo não conseguiu iniciar",
+  "8c717789012cf0ab": "O yunoo não conseguiu mover seus dados",
+  "dd234af27b61d00e": [
+    "Seus dados continuam em ",
+    ["legacy"],
+    ", sem alterações, e o yunoo os usa por enquanto. A mudança para ",
+    ["home"],
+    " será tentada novamente na próxima inicialização."
+  ],
   "447da93fca4d689b": "Este yunoo home não está disponível",
   "db9dc58345583135": "Digite a URL raiz de um servidor de desenvolvimento do yunoo ativo neste dispositivo, na sua rede local ou na sua tailnet.",
   "be9c862bf6362cf6": "Digite o caminho completo de uma pasta de compilação com index.html.",

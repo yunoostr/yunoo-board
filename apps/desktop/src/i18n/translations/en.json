@@ -1,5 +1,13 @@
 {
   "29b1f1b424176cee": "yunoo failed to start",
+  "8c717789012cf0ab": "yunoo could not move your data",
+  "dd234af27b61d00e": [
+    "Your data is still in ",
+    ["legacy"],
+    ", unchanged, and yunoo uses it for now. Moving it to ",
+    ["home"],
+    " is tried again on the next launch."
+  ],
   "447da93fca4d689b": "This yunoo home is unavailable",
   "db9dc58345583135": "Enter the root URL of a running yunoo development server on this device, your LAN or your tailnet.",
   "be9c862bf6362cf6": "Enter the full path to a build folder containing index.html.",

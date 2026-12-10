@@ -1,5 +1,13 @@
 {
   "29b1f1b424176cee": "Échec du démarrage de yunoo",
+  "8c717789012cf0ab": "yunoo n’a pas pu déplacer vos données",
+  "dd234af27b61d00e": [
+    "Vos données sont toujours dans ",
+    ["legacy"],
+    ", intactes, et yunoo les utilise pour l’instant. Le déplacement vers ",
+    ["home"],
+    " sera retenté au prochain lancement."
+  ],
   "447da93fca4d689b": "Ce home yunoo n’est pas disponible",
   "db9dc58345583135": "Saisissez l’URL racine d’un serveur de développement yunoo actif sur cet appareil, votre réseau local ou votre tailnet.",
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",

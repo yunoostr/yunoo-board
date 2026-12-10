@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $repo = "pingdotgg/t3code"
 $baseUrl = if ($env:YUNOO_RELEASE_BASE_URL) { $env:YUNOO_RELEASE_BASE_URL.TrimEnd("/") } else { "https://github.com/$repo/releases/download" }
-$t3Home = if ($env:YUNOO_HOME) { $env:YUNOO_HOME } else { Join-Path $HOME ".t3" }
+$t3Home = if ($env:YUNOO_HOME) { $env:YUNOO_HOME } else { Join-Path $HOME ".yunoo" }
 $binDir = if ($env:YUNOO_INSTALL_BIN_DIR) { $env:YUNOO_INSTALL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
 # Absolute, so PATH never gets a folder that changes with the working directory.
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
