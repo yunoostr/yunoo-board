@@ -4,6 +4,7 @@ import { T } from "gt-react";
 import { Button } from "../ui/button";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
+import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { cn } from "~/lib/utils";
 
 function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
@@ -18,11 +19,25 @@ function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
 }
 
 /** One case per kind: the tickets that build a kind's detail replace its placeholder. */
-function InboxDetailBody({ item }: { readonly item: InboxItem }) {
+function InboxDetailBody(props: {
+  item: InboxItem;
+  environmentId: EnvironmentId | null;
+  answered: boolean;
+  onSent: () => void;
+}) {
+  const { item } = props;
   switch (item.kind) {
+    case "question":
+      return (
+        <InboxQuestionDetail
+          item={item}
+          environmentId={props.environmentId}
+          answered={props.answered}
+          onSent={props.onSent}
+        />
+      );
     case "between-bots":
     case "pr-ready":
-    case "question":
     case "approval":
       return <InboxDetailPlaceholder item={item} />;
   }
@@ -33,6 +48,8 @@ export function InboxDetail(props: {
   environmentId: EnvironmentId | null;
   bot: Bot | undefined;
   projectTitle: string | null;
+  answered: boolean;
+  onSent: () => void;
   onOpenThread: () => void;
 }) {
   const { item } = props;
@@ -56,7 +73,12 @@ export function InboxDetail(props: {
           <T>Open thread</T>
         </Button>
       </header>
-      <InboxDetailBody item={item} />
+      <InboxDetailBody
+        item={item}
+        environmentId={props.environmentId}
+        answered={props.answered}
+        onSent={props.onSent}
+      />
     </div>
   );
 }

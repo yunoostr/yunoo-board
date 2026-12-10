@@ -31,7 +31,24 @@ export function InboxPage() {
   const projectTitleFor = (item: InboxItem) =>
     projects.find((project) => project.id === item.projectId)?.title ?? null;
 
+  const [lastShown, setLastShown] = useState<InboxItem | null>(null);
+  const [sentId, setSentId] = useState<InboxItem["id"] | null>(null);
+  const [answeredElsewhere, setAnsweredElsewhere] = useState<InboxItem | null>(null);
+  if (
+    lastShown !== null &&
+    lastShown.kind === "question" &&
+    lastShown.id !== selected?.id &&
+    lastShown.id !== sentId &&
+    answeredElsewhere === null &&
+    !items.some((item) => item.id === lastShown.id)
+  ) {
+    setAnsweredElsewhere(lastShown);
+  }
+  if (selected !== null && selected !== lastShown) setLastShown(selected);
+  const shown = answeredElsewhere ?? selected;
+
   const open = (item: InboxItem) => {
+    setAnsweredElsewhere(null);
     setSelectedId(item.id);
     if (item.readAt === null && environmentId !== null) {
       void markRead({ environmentId, input: { ids: [item.id], read: true } });
@@ -51,7 +68,7 @@ export function InboxPage() {
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
-        {selected === null ? (
+        {shown === null ? (
           loaded ? (
             <Empty>
               <EmptyHeader>
@@ -70,24 +87,26 @@ export function InboxPage() {
               <InboxList
                 groups={groups}
                 environmentId={environmentId}
-                selectedId={selected.id}
+                selectedId={answeredElsewhere === null ? (selected?.id ?? null) : null}
                 botFor={botFor}
                 projectTitleFor={projectTitleFor}
                 onOpen={open}
               />
             </div>
             <InboxDetail
-              key={selected.id}
-              item={selected}
+              key={shown.id}
+              item={shown}
               environmentId={environmentId}
-              bot={botFor(selected)}
-              projectTitle={projectTitleFor(selected)}
+              bot={botFor(shown)}
+              projectTitle={projectTitleFor(shown)}
+              answered={answeredElsewhere !== null}
+              onSent={() => setSentId(shown.id)}
               onOpenThread={() =>
                 environmentId === null
                   ? undefined
                   : void navigate({
                       to: "/$environmentId/$threadId",
-                      params: { environmentId, threadId: selected.threadId },
+                      params: { environmentId, threadId: shown.threadId },
                     })
               }
             />
