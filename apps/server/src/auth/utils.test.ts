@@ -1,6 +1,11 @@
+import { LEGACY_SESSION_COOKIE_NAME } from "@yunoo/shared/legacyBrand";
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveAuthClientMetadata, resolveSessionCookieName } from "./utils.ts";
+import {
+  deriveAuthClientMetadata,
+  resolveLegacySessionCookieNames,
+  resolveSessionCookieName,
+} from "./utils.ts";
 
 describe("deriveAuthClientMetadata", () => {
   it("records the forwarded client address of a request proxied by Tailscale Serve", () => {
@@ -73,5 +78,34 @@ describe("session cookie isolation", () => {
     expect(first).toMatch(/^yunoo_session_[a-f0-9]{12}$/);
     expect(second).toMatch(/^yunoo_session_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
+  });
+
+  it("still reads each cookie form under its name from before the rename", () => {
+    const server = {
+      port: 3773,
+      instanceKey: "/srv/yunoo",
+      environmentId: "environment-one",
+      development: false,
+    };
+    const renamed = (input: Parameters<typeof resolveSessionCookieName>[0]) =>
+      resolveSessionCookieName(input).replace(/^yunoo_session/, LEGACY_SESSION_COOKIE_NAME);
+
+    const desktop = { ...server, mode: "desktop" as const, host: "127.0.0.1" };
+    expect(resolveLegacySessionCookieNames(desktop)).toEqual([
+      `${LEGACY_SESSION_COOKIE_NAME}_3773`,
+    ]);
+
+    const loopback = { ...server, mode: "web" as const, host: "127.0.0.1" };
+    expect(resolveLegacySessionCookieNames(loopback)).toEqual([renamed(loopback)]);
+    expect(renamed(loopback)).toMatch(
+      new RegExp(`^${LEGACY_SESSION_COOKIE_NAME}_3773_[a-f0-9]{12}$`),
+    );
+
+    const lan = { ...server, mode: "web" as const, host: "192.168.1.50" };
+    expect(resolveLegacySessionCookieNames(lan)).toEqual([
+      renamed(lan),
+      LEGACY_SESSION_COOKIE_NAME,
+    ]);
+    expect(renamed(lan)).toMatch(new RegExp(`^${LEGACY_SESSION_COOKIE_NAME}_[a-f0-9]{12}$`));
   });
 });

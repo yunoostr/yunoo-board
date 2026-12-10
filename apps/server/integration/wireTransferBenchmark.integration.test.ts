@@ -1513,7 +1513,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "wire-bench-session",
-          legacyCookieName: undefined,
+          legacyCookieNames: [],
           markConnected: () => Effect.void,
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,

@@ -8,23 +8,26 @@ import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 import { normalizeHostname } from "@yunoo/shared/hostClassification";
+import { LEGACY_SESSION_COOKIE_NAME } from "@yunoo/shared/legacyBrand";
 import * as Mac from "effect/crypto/Mac";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
 
 const SESSION_COOKIE_NAME = "yunoo_session";
 
-/** Cookies span ports; use separate names for servers sharing a hostname. */
-export function resolveSessionCookieName(input: {
+interface SessionCookieInput {
   readonly mode: "web" | "desktop";
   readonly port: number;
   readonly host: string | undefined;
   readonly instanceKey: string;
   readonly environmentId: string;
   readonly development: boolean;
-}): string {
+}
+
+/** What tells this server's cookie apart from another's on the same hostname. */
+function sessionCookieSuffix(input: SessionCookieInput): string {
   if (input.mode === "desktop") {
-    return `${SESSION_COOKIE_NAME}_${input.port}`;
+    return `_${input.port}`;
   }
 
   const instanceHash = NodeCrypto.createHash("sha256")
@@ -37,20 +40,26 @@ export function resolveSessionCookieName(input: {
     .slice(0, 12);
 
   if (!input.development && isRemoteReachableHost(input.host)) {
-    return `${SESSION_COOKIE_NAME}_${instanceHash}`;
+    return `_${instanceHash}`;
   }
 
-  return `${SESSION_COOKIE_NAME}_${input.port}_${instanceHash}`;
+  return `_${input.port}_${instanceHash}`;
 }
 
-export function resolveLegacySessionCookieName(input: {
-  readonly mode: "web" | "desktop";
-  readonly host: string | undefined;
-  readonly development: boolean;
-}): string | undefined {
+/** Cookies span ports; use separate names for servers sharing a hostname. */
+export function resolveSessionCookieName(input: SessionCookieInput): string {
+  return `${SESSION_COOKIE_NAME}${sessionCookieSuffix(input)}`;
+}
+
+/**
+ * Names a browser signed in before the rename may still send: today's name under the old prefix
+ * and, for a remote-reachable web server, the old unsuffixed name.
+ */
+export function resolveLegacySessionCookieNames(input: SessionCookieInput): ReadonlyArray<string> {
+  const renamed = `${LEGACY_SESSION_COOKIE_NAME}${sessionCookieSuffix(input)}`;
   return input.mode === "web" && !input.development && isRemoteReachableHost(input.host)
-    ? SESSION_COOKIE_NAME
-    : undefined;
+    ? [renamed, LEGACY_SESSION_COOKIE_NAME]
+    : [renamed];
 }
 
 /**
