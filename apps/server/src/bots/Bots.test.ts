@@ -1,4 +1,10 @@
-import { BOT_PICTURE_MAX_BYTES, type BotId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
+import {
+  BOT_PICTURE_MAX_BYTES,
+  BotMemoryPath,
+  type BotId,
+  ProjectId,
+  ProviderInstanceId,
+} from "@yunoo/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -7,6 +13,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
@@ -192,6 +199,50 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         { type: "upserted", bot: updated },
         { type: "removed", id: "camille" as BotId },
       ]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("reads the memory index and notes, and nothing outside memory/", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const read = (file: string) => bots.readMemory({ id, path: BotMemoryPath.make(file) });
+
+      assert.strictEqual(yield* read("MEMORY.md"), "");
+      yield* fs.writeFileString(path.join(dir, "MEMORY.md"), "- [Form](memory/form.md)\n");
+      yield* fs.writeFileString(path.join(dir, "memory", "form.md"), "Field names.");
+      assert.strictEqual(yield* read("MEMORY.md"), "- [Form](memory/form.md)\n");
+      assert.strictEqual(yield* read("memory/form.md"), "Field names.");
+      assert.strictEqual((yield* read("memory/gone.md").pipe(Effect.flip))._tag, "BotStorageError");
+
+      yield* fs.symlink(path.join(dir, "SOUL.md"), path.join(dir, "memory", "soul.md"));
+      assert.strictEqual(
+        (yield* read("memory/soul.md").pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+      assert.strictEqual(
+        (yield* bots
+          .readMemory({ id: "nobody" as BotId, path: BotMemoryPath.make("MEMORY.md") })
+          .pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+
+      const isPath = Schema.is(BotMemoryPath);
+      for (const refused of [
+        "bot.json",
+        "SOUL.md",
+        "memory/../bot.json",
+        "memory/a/b.md",
+        "../x/MEMORY.md",
+        "/etc/passwd",
+        "memory/.hidden",
+        "memory/",
+      ]) {
+        assert.isFalse(isPath(refused), refused);
+      }
     }).pipe(Effect.provide(layerBots())),
   );
 });

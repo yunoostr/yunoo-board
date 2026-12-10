@@ -133,6 +133,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.scheduledTasksGetWebhookDelivery]: "scheduledTasks",
   [WS_METHODS.botsList]: "bots",
   [WS_METHODS.botsGet]: "bots",
+  [WS_METHODS.botsReadMemory]: "bots",
   [WS_METHODS.botsCreate]: "bots",
   [WS_METHODS.botsUpdate]: "bots",
   [WS_METHODS.botsSetPicture]: "bots",
