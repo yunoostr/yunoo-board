@@ -80,14 +80,14 @@ xcrun simctl launch <udid> dev.yunoo.nitro.dev -NitroUIDevServerURL http://local
 ```
 
 It works like `apps/mobile`'s `mobile:install` (see that README for the cache, `--session`,
-`--prepare` and the `YUNOO_NATIVE_CLIENT_*` switches), with this app's own fingerprint:
+`--prepare` and `YUNOO_NATIVE_CLIENT_VERBOSE`), with this app's own fingerprint:
 `node scripts/native-fingerprint.ts <ios|android>` hashes `ios/` or `android/`, `Modules/` with the
 sources it links from `apps/mobile`, the SVGs under `src/` (a Debug app draws them from its own
 resources), `app.json`, the Nitro UI patches and the locked Nitro UI and Hermes versions. Any other
-change under `src/` or in a shared package keeps the fingerprint, and the installed app. On a miss the `Mobile Dev Client` workflow builds it once for everyone; a build on
-this machine goes to `.nitro/build`, so the next one is incremental.
+change under `src/` or in a shared package keeps the fingerprint, and the installed app. On a miss it builds on this machine,
+in `.nitro/build`, so the next build is incremental.
 
-Release builds compile part of the JavaScript into the binary, so they are not shared this way.
+Release builds compile part of the JavaScript into the binary, so they are not cached this way.
 `vp run typecheck` and `vp run test` are cached tasks: they replay when nothing they read changed.
 
 ## Building
