@@ -361,15 +361,18 @@ const make = Effect.gen(function* () {
         turnItems,
         yield* readFinishedRun(records.thread),
       );
-      // A thread that finishes turn after turn keeps its first update until it is read.
+      const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
+      // A thread's unread update keeps its id across turns, shows the latest result, and stays while the next turn runs.
       const unreadUpdate = [...before.values()].find(
         (item) => item.kind === "task-done" && withMarks(item).readAt === null,
       );
+      const latest = found.find((item) => item.kind === "task-done");
       const items =
-        unreadUpdate === undefined
+        unreadUpdate === undefined || !live
           ? found
-          : found.map((item) => (item.kind === "task-done" ? unreadUpdate : item));
-      const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
+          : latest === undefined
+            ? [...found, unreadUpdate]
+            : found.map((item) => (item === latest ? { ...latest, id: unreadUpdate.id } : item));
       const listed = new Set(items.map((item) => item.id));
       const decisions = yield* readDecisions(
         records.thread,

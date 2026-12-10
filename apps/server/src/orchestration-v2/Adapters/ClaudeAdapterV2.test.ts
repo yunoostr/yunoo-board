@@ -1030,6 +1030,7 @@ describe("ClaudeAdapterV2 session permissions", () => {
         permissionMode: "default",
         prompt: "npm test",
         callbackOptions: { suppressAlwaysAllowRule: request.suppressAlwaysAllowRule === true },
+        managedCeiling: request.managedCeiling === true,
         project: { updates: projectUpdates, file: "/repo/.claude/settings.local.json" },
       }).projectRules;
       const result = ClaudeAdapterV2.permissionResultFromDecision({
@@ -1066,6 +1067,23 @@ describe("ClaudeAdapterV2 session permissions", () => {
       assert.equal(refused.shown, undefined);
       assert.equal(refused.result?.updatedPermissions, undefined);
       assert.equal(refused.result?.decisionClassification, "user_temporary");
+    }
+  });
+
+  it("offers no standing grant when Claude refuses one or an administrator caps the mode", () => {
+    const options = (request: { suppressAlwaysAllowRule?: boolean; managedCeiling?: boolean }) =>
+      ClaudeAdapterV2.claudeApprovalPresentation({
+        permissionMode: "default",
+        prompt: "npm test",
+        callbackOptions: { suppressAlwaysAllowRule: request.suppressAlwaysAllowRule === true },
+        managedCeiling: request.managedCeiling === true,
+      }).options;
+    assert.equal(options({}), undefined);
+    for (const request of [{ suppressAlwaysAllowRule: true }, { managedCeiling: true }]) {
+      assert.deepEqual(
+        options(request)?.map((option) => option.decision),
+        ["decline", "accept"],
+      );
     }
   });
 

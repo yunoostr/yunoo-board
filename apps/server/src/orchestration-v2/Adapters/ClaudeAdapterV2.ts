@@ -5248,6 +5248,7 @@ export function claudeApprovalPresentation(input: {
     Parameters<CanUseTool>[2],
     "decisionReason" | "matchedAskRule" | "suppressAlwaysAllowRule"
   >;
+  readonly managedCeiling?: boolean;
   /** From `claudeProjectPermissionUpdates`, with the local settings file Claude Code keeps them in. */
   readonly project?: {
     readonly updates: ReadonlyArray<PermissionUpdate>;
@@ -5282,7 +5283,7 @@ export function claudeApprovalPresentation(input: {
   return {
     ...(reason === "" || reason === input.prompt ? {} : { reason }),
     ...(fullAccessOverride === undefined ? {} : { fullAccessOverride }),
-    ...(input.callbackOptions.suppressAlwaysAllowRule === true
+    ...(input.callbackOptions.suppressAlwaysAllowRule === true || input.managedCeiling === true
       ? { options: CLAUDE_NO_STANDING_GRANT_OPTIONS }
       : {}),
     ...(input.project === undefined || projectRules.length === 0
@@ -14460,6 +14461,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               permissionMode: context.queryPolicy.permissionMode,
               prompt,
               callbackOptions,
+              managedCeiling,
               ...(project === undefined ? {} : { project }),
             }),
           });
