@@ -239,6 +239,7 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
       const bot = yield* botFor("arthur");
       assert.isTrue(bot?.instructions.includes("You are Arthur, Web developer"));
       assert.isTrue(bot?.instructions.includes("Ship small pull requests."));
+      assert.equal(bot?.soulPath, "/bots/arthur/SOUL.md");
       assert.equal(bot?.memoryDir, "/bots/arthur/memory");
       assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
       assert.isUndefined(yield* botFor("deleted"));

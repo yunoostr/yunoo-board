@@ -310,9 +310,21 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     assert.isUndefined(options.extraArgs?.["dangerously-skip-permissions"]);
   });
 
-  it("lets a bot write its memory and read its skills, and nothing else in its folder", () => {
+  it("writes a Claude permission rule path the same way on Windows", () => {
+    assert.equal(
+      ClaudeAdapterV2.claudeAbsolutePathRule("/bots/arthur/SOUL.md"),
+      "//bots/arthur/SOUL.md",
+    );
+    assert.equal(
+      ClaudeAdapterV2.claudeAbsolutePathRule("C:\\Users\\me\\bots\\arthur\\skills/**"),
+      "//c/Users/me/bots/arthur/skills/**",
+    );
+  });
+
+  it("lets a bot read its soul, memory and skills, and nothing else in its folder", () => {
     const bot = {
       instructions: "<bot>\nYou are Arthur.\n</bot>",
+      soulPath: "/bots/arthur/SOUL.md",
       memoryDir: "/bots/arthur/memory",
       memoryIndexPath: "/bots/arthur/MEMORY.md",
       skillsDir: "/bots/arthur/skills",
@@ -326,7 +338,8 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
     });
     assert.deepEqual(options.additionalDirectories, ["/workspace", "/bots/arthur/memory"]);
     assert.deepEqual(options.allowedTools, [
-      "Edit(//bots/arthur/MEMORY.md)",
+      "Read(//bots/arthur/SOUL.md)",
+      "Read(//bots/arthur/MEMORY.md)",
       "Read(//bots/arthur/skills/**)",
     ]);
     assert.include(

@@ -977,10 +977,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
     const bot = input.runtimePolicy.bot;
-    const extraRoots = [
-      ...(input.runtimePolicy.workspace?.extraRoots ?? []),
-      ...(bot === undefined ? [] : [bot.memoryDir, bot.memoryIndexPath]),
-    ];
+    const extraRoots = input.runtimePolicy.workspace?.extraRoots ?? [];
     const sandboxPolicy =
       baseSandboxPolicy?.type === "workspaceWrite" && extraRoots.length > 0
         ? {

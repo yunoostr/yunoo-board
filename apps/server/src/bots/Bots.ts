@@ -106,6 +106,33 @@ const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string
   return { bytes, file };
 });
 
+export class BotMemoryRefusedError extends Schema.TaggedError<BotMemoryRefusedError>()(
+  "BotMemoryRefusedError",
+  { message: Schema.String },
+) {}
+
+/** What a bot may remember: a short topic, the note itself, and optionally the index line's summary. */
+export interface BotMemoryNote {
+  readonly topic: string;
+  readonly content: string;
+  readonly summary?: string | undefined;
+}
+
+const TOPIC_SLUG_MAX = 48;
+const SUMMARY_MAX = 160;
+const TRUNCATED_MARK = "\n[truncated]";
+
+const topicSlug = (topic: string) =>
+  topic
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, TOPIC_SLUG_MAX)
+    .replace(/^-+|-+$/g, "") || "note";
+
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
 /** What a bot's task needs from its folder. */
 export interface BotTask {
   readonly bot: BotDetails;
@@ -155,6 +182,17 @@ export class Bots extends Context.Service<
     ) => Effect.Effect<
       BotSkill,
       BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /**
+     * Writes `memory/<date>-<topic>.md` and puts its line at the top of `MEMORY.md`. A topic
+     * already noted today updates its file and line. Nothing outside `memory/` is touched.
+     */
+    readonly remember: (
+      id: BotId,
+      note: BotMemoryNote,
+    ) => Effect.Effect<
+      { readonly file: string },
+      BotNotFoundError | BotFileInvalidError | BotMemoryRefusedError | BotStorageError
     >;
     readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
@@ -308,10 +346,69 @@ const make = Effect.gen(function* () {
       ? resolved === path.join(realDir, file)
       : resolved.startsWith(path.join(realDir, "memory") + path.sep);
     if (!inside) return yield* new BotNotFoundError({ id });
-    const content = yield* fs
-      .readFileString(resolved)
-      .pipe(Effect.mapError(storageError("read", id)));
-    return content.slice(0, BOT_MEMORY_MAX_CHARS);
+    const info = yield* fs.stat(resolved).pipe(Effect.mapError(storageError("read", id)));
+    if (info.type !== "File") return yield* new BotNotFoundError({ id });
+    // Four bytes cover any character, and one more tells a file that goes on from one that ends here.
+    const limit = BOT_MEMORY_MAX_CHARS * 4;
+    const bytes = yield* Effect.scoped(
+      Effect.flatMap(fs.open(resolved), (handle) => handle.readAlloc(limit + 1)),
+    ).pipe(Effect.mapError(storageError("read", id)));
+    const raw = Option.getOrElse(bytes, () => new Uint8Array());
+    const text = new TextDecoder().decode(raw.subarray(0, limit));
+    return raw.byteLength > limit || text.length > BOT_MEMORY_MAX_CHARS
+      ? `${text.slice(0, BOT_MEMORY_MAX_CHARS)}${TRUNCATED_MARK}`
+      : text;
+  });
+
+  const remember: Bots["Service"]["remember"] = Effect.fn("Bots.remember")(function* (id, note) {
+    return yield* locked(
+      Effect.gen(function* () {
+        yield* readBot(id);
+        const date = DateTime.formatIsoDate(
+          yield* DateTime.nowInCurrentZone.pipe(Effect.provide(DateTime.layerCurrentZoneLocal)),
+        );
+        const name = `${date}-${topicSlug(note.topic)}.md`;
+        const dir = botDir(id);
+        const memoryDir = path.join(dir, "memory");
+        yield* fs.makeDirectory(memoryDir, { recursive: true });
+        // Both files are written through `writeFileStringAtomically`, which follows a symlink, so
+        // each must already sit where it says before anything is written.
+        const realDir = yield* fs.realPath(dir);
+        const assertPlain = (file: string, expected: string) =>
+          fs.realPath(file).pipe(
+            Effect.flatMap((real) =>
+              real === path.join(realDir, expected)
+                ? Effect.void
+                : Effect.fail(
+                    new BotMemoryRefusedError({
+                      message: `${expected} is outside the bot's memory.`,
+                    }),
+                  ),
+            ),
+            Effect.catchTags({
+              PlatformError: (error) =>
+                error.reason._tag === "NotFound" ? Effect.void : Effect.fail(error),
+            }),
+          );
+        yield* assertPlain(memoryDir, "memory");
+        yield* assertPlain(path.join(memoryDir, name), path.join("memory", name));
+        yield* assertPlain(path.join(dir, MEMORY_FILE), MEMORY_FILE);
+        const title = oneLine(note.topic).replace(/[[\]]/g, "");
+        const summary = oneLine(note.summary ?? note.content).slice(0, SUMMARY_MAX);
+        const line = `- ${date} [${title}](memory/${name}) : ${summary}`;
+        const index = yield* readOptional(id, MEMORY_FILE);
+        const others = index
+          .split("\n")
+          .filter((existing) => existing !== "" && !existing.includes(`](memory/${name})`));
+        yield* writeAtomically(id, path.join("memory", name), note.content);
+        yield* writeAtomically(id, MEMORY_FILE, `${[line, ...others].join("\n")}\n`);
+        return { file: `memory/${name}` };
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("write", id)(error)),
+        }),
+      ),
+    );
   });
 
   const scanSkills = Effect.fn("Bots.scanSkills")(function* (dir: string, source: BotSkillSource) {
@@ -472,6 +569,11 @@ const make = Effect.gen(function* () {
 
   const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id) {
     const bot = yield* get(id);
+    const memoryIndexPath = path.join(botDir(id), MEMORY_FILE);
+    // A bot's first task already has an index to read and, through `remember`, to grow.
+    if (!(yield* fs.exists(memoryIndexPath).pipe(Effect.mapError(storageError("read", id))))) {
+      yield* locked(writeAtomically(id, MEMORY_FILE, ""));
+    }
     const memoryIndex = yield* readOptional(id, MEMORY_FILE);
     const skillsDir = path.join(botDir(id), "skills");
     const entries = yield* fs.readDirectory(skillsDir).pipe(Effect.orElseSucceed(() => []));
@@ -489,7 +591,7 @@ const make = Effect.gen(function* () {
       soulPath: path.join(botDir(id), SOUL_FILE),
       skillsDir,
       memoryDir: path.join(botDir(id), "memory"),
-      memoryIndexPath: path.join(botDir(id), MEMORY_FILE),
+      memoryIndexPath,
       memoryIndex,
       skills,
     };
@@ -633,6 +735,7 @@ const make = Effect.gen(function* () {
     listSkills,
     createSkill,
     importSkill,
+    remember,
     create,
     update,
     setPicture,

@@ -1,4 +1,5 @@
 import {
+  BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
   BotMemoryPath,
   BotSkillName,
@@ -116,6 +117,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         order.toSorted((a, b) => a - b),
       );
       assert.isFalse(order.includes(-1));
+      assert.include(prompt, "call the `remember` tool");
       assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
         "prepare-pr",
       ]);
@@ -533,5 +535,118 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       yield* fs.writeFileString(path.join(deep, "SKILL.md"), "x");
       assert.strictEqual(yield* reason(deep), "too-large");
     }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("remembers a note and its index line, and a topic noted again updates both", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+
+      const first = yield* bots.remember(id, {
+        topic: "Signup form [v2]",
+        content: "Field names:\nemail, plan.",
+      });
+      yield* bots.remember(id, { topic: "Release notes", content: "Write them in English." });
+      const again = yield* bots.remember(id, {
+        topic: "signup form [v2]",
+        content: "Field names: email, plan, coupon.",
+        summary: "Signup fields",
+      });
+      assert.match(first.file, /^memory\/\d{4}-\d{2}-\d{2}-signup-form-v2\.md$/);
+      assert.strictEqual(again.file, first.file);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(dir, first.file)),
+        "Field names: email, plan, coupon.",
+      );
+      const lines = (yield* fs.readFileString(path.join(dir, "MEMORY.md"))).trimEnd().split("\n");
+      assert.strictEqual(lines.length, 2);
+      assert.match(
+        lines[0] ?? "",
+        /^- \d{4}-\d{2}-\d{2} \[signup form v2\]\(memory\/.+\.md\) : Signup fields$/,
+      );
+      assert.include(lines[1] ?? "", "[Release notes](memory/");
+      assert.include(lines[1] ?? "", ": Write them in English.");
+      assert.deepStrictEqual((yield* fs.readDirectory(path.join(dir, "memory"))).length, 2);
+
+      for (const topic of ["../../bot", "/etc/passwd", "..", "日本語"]) {
+        const { file } = yield* bots.remember(id, { topic, content: "x" });
+        assert.match(file, /^memory\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/);
+      }
+      assert.isFalse(yield* fs.exists(path.join(dir, "bot.json.md")));
+      assert.strictEqual((yield* bots.get(id)).name, "Arthur");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("refuses to write through a symlink that leaves memory/", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const outside = path.join(dir, "bot.json");
+      const before = yield* fs.readFileString(outside);
+      const first = yield* bots.remember(id, { topic: "Trap", content: "x" });
+      yield* fs.remove(path.join(dir, first.file));
+      yield* fs.symlink(outside, path.join(dir, first.file));
+      const refused = yield* bots
+        .remember(id, { topic: "Trap", content: "overwritten" })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "BotMemoryRefusedError");
+      assert.strictEqual(yield* fs.readFileString(outside), before);
+
+      yield* fs.remove(path.join(dir, "MEMORY.md"));
+      yield* fs.symlink(outside, path.join(dir, "MEMORY.md"));
+      yield* fs.remove(path.join(dir, first.file));
+      const indexRefused = yield* bots
+        .remember(id, { topic: "Other", content: "x" })
+        .pipe(Effect.flip);
+      assert.strictEqual(indexRefused._tag, "BotMemoryRefusedError");
+      assert.strictEqual(yield* fs.readFileString(outside), before);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("creates an empty MEMORY.md for a task when it is missing", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const index = path.join(yield* botFolder(id), "MEMORY.md");
+      yield* fs.remove(index);
+      const task = yield* bots.task(id);
+      assert.strictEqual(task.memoryIndex, "");
+      assert.strictEqual(yield* fs.readFileString(index), "");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("cuts a memory file at the limit and says so, and reads only regular files", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const read = (file: string) => bots.readMemory({ id, path: BotMemoryPath.make(file) });
+      yield* fs.writeFileString(
+        path.join(dir, "memory", "exact.md"),
+        "é".repeat(BOT_MEMORY_MAX_CHARS),
+      );
+      assert.strictEqual((yield* read("memory/exact.md")).length, BOT_MEMORY_MAX_CHARS);
+      yield* fs.writeFileString(
+        path.join(dir, "memory", "long.md"),
+        "é".repeat(BOT_MEMORY_MAX_CHARS + 1),
+      );
+      const cut = yield* read("memory/long.md");
+      assert.strictEqual(cut, `${"é".repeat(BOT_MEMORY_MAX_CHARS)}\n[truncated]`);
+      yield* fs.makeDirectory(path.join(dir, "memory", "folder.md"));
+      assert.strictEqual(
+        (yield* read("memory/folder.md").pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+    }).pipe(Effect.provide(layerBots())),
   );
 });
