@@ -3832,6 +3832,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/bots/$botId", params: { botId: bot.id } });
               }}
+              onOpenThread={(threadRef) => void navigateToThread(threadRef)}
             />
           </SidebarGroup>
         }
