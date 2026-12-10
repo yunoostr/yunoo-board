@@ -48,6 +48,7 @@ import {
 } from "../ui/alert-dialog";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
+import { useInboxShortcut } from "./useInboxShortcut";
 
 type NotReadyReason = "merged" | "closed" | "draft" | "conflict" | "failing" | "pending" | "denied";
 
@@ -166,6 +167,14 @@ export function InboxPullRequestDetail(props: {
       : reviewDecisionPresentation(pullRequest.reviewDecision);
   const checks = detail?.checks ?? [];
   const checksState = classifyPullRequestChecks(checks);
+
+  const startMerge = () => {
+    setArmedHead(detail?.headSha);
+    setConfirming(true);
+  };
+  useInboxShortcut("m", () => {
+    if (canMerge) startMerge();
+  });
 
   const merge = async () => {
     setConfirming(false);
@@ -294,13 +303,7 @@ export function InboxPullRequestDetail(props: {
         >
           <T>Open diff</T>
         </Button>
-        <Button
-          disabled={!canMerge}
-          onClick={() => {
-            setArmedHead(detail?.headSha);
-            setConfirming(true);
-          }}
-        >
+        <Button disabled={!canMerge} onClick={startMerge}>
           <PullRequestGlyph.merged aria-hidden />
           {actionPending ? gt`Merging...` : gt({ context: "verb, merges a pull request" })`Merge`}
         </Button>

@@ -53,6 +53,8 @@ export const InboxQuestionItem = Schema.Struct({
   ...InboxItemBase,
   kind: Schema.Literal("question"),
   requestId: RuntimeRequestId,
+  /** `not_resumable` when the provider can no longer take the answer, as in the thread. */
+  responseCapability: Schema.Literals(["live", "not_resumable"]),
   /** Each question's recommended options come first. */
   questions: Schema.Array(OrchestrationV2UserInputQuestion),
 });

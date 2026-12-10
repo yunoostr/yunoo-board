@@ -19,6 +19,7 @@ const requestId = Schema.decodeSync(RuntimeRequestId);
 
 const item = (id: string, createdAt: string, doneAt: string | null = null): InboxItem => ({
   kind: "question",
+  responseCapability: "live",
   id: itemId(id),
   threadId: threadId(`thread:${id}`),
   botId: null,
