@@ -121,6 +121,9 @@ export function InboxPage() {
               : (projectTitleFor(item) ?? gt`No project`),
         )
       : flatInboxGroups(visibleItems);
+  const visibleUnreadUpdates =
+    tab === "updates" ? visibleItems.filter((item) => item.readAt === null) : [];
+  const hiddenCount = tabItems.length - visibleItems.length;
   const selected = selectedInboxItem(groups, selectedId);
 
   const [lastShown, setLastShown] = useState<InboxItem | null>(null);
@@ -152,7 +155,7 @@ export function InboxPage() {
     if (environmentId === null) return;
     void markRead({
       environmentId,
-      input: { ids: unreadUpdates.map((update) => update.id), read: true },
+      input: { ids: visibleUnreadUpdates.map((update) => update.id), read: true },
     });
   };
 
@@ -234,7 +237,7 @@ export function InboxPage() {
                 options: INBOX_KIND_ORDER.map((kind) => ({ value: kind, label: kindLabel(kind) })),
               }}
               onTypes={(next) => setPreferences({ ...preferences, types: next })}
-              groupBy={preferences.groupBy}
+              groupBy={tab === "needs-you" ? preferences.groupBy : null}
               onGroupBy={(groupBy) => setPreferences({ ...preferences, groupBy })}
               filtered={hasInboxFilters(filters)}
               onClear={clearFilters}
@@ -244,7 +247,7 @@ export function InboxPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={unreadUpdates.length === 0}
+              disabled={visibleUnreadUpdates.length === 0}
               onClick={markAllRead}
             >
               <T>Mark all read</T>
@@ -275,7 +278,7 @@ export function InboxPage() {
           )
         ) : (
           <div className="flex min-h-0 flex-1">
-            <div className="w-80 shrink-0 overflow-y-auto border-r md:w-96">
+            <div className="flex w-80 shrink-0 flex-col overflow-y-auto border-r md:w-96">
               <InboxList
                 groups={groups}
                 headings={tab === "needs-you"}
@@ -285,6 +288,14 @@ export function InboxPage() {
                 projectTitleFor={projectTitleFor}
                 onOpen={open}
               />
+              {hiddenCount > 0 ? (
+                <div className="mt-auto flex items-center justify-between gap-2 border-t px-4 py-2 text-xs text-muted-foreground">
+                  <span>{gt`${{ count: hiddenCount }} hidden by filters`}</span>
+                  <Button variant="ghost" size="xs" onClick={clearFilters}>
+                    <T>Clear filters</T>
+                  </Button>
+                </div>
+              ) : null}
             </div>
             <InboxDetail
               key={shown.id}

@@ -979,31 +979,31 @@ describe("ClaudeAdapterV2 session permissions", () => {
       },
     ]);
 
-    // Under an administrator's ceiling a suggested mode switch is dropped; the rule stays.
-    const managed = ClaudeAdapterV2.permissionResultFromDecision({
-      toolName: "Edit",
-      decision: "acceptForSession",
-      toolInput: {},
-      toolUseID: "tool-2",
-      managedCeiling: true,
-      suggestions: [
-        { type: "setMode", mode: "acceptEdits", destination: "session" },
-        {
-          type: "addRules",
-          rules: [{ toolName: "Edit" }],
-          behavior: "allow",
-          destination: "session",
-        },
-      ],
-    });
-    assert.deepEqual(managed.behavior === "allow" ? managed.updatedPermissions : undefined, [
-      {
-        type: "addRules",
-        rules: [{ toolName: "Edit" }],
-        behavior: "allow",
-        destination: "session",
-      },
-    ]);
+    // A request Claude refuses a standing grant for, or one under an administrator's ceiling,
+    // only accepts, as `acceptAlways` does.
+    for (const refusal of [{ suppressAlwaysAllowRule: true }, { managedCeiling: true }]) {
+      const refused = ClaudeAdapterV2.permissionResultFromDecision({
+        toolName: "Edit",
+        decision: "acceptForSession",
+        toolInput: {},
+        toolUseID: "tool-2",
+        ...refusal,
+        suggestions: [
+          {
+            type: "addRules",
+            rules: [{ toolName: "Edit" }],
+            behavior: "allow",
+            destination: "session",
+          },
+        ],
+      });
+      assert.equal(refused.behavior, "allow");
+      assert.equal(refused.behavior === "allow" ? refused.updatedPermissions : "deny", undefined);
+      assert.equal(
+        refused.behavior === "allow" ? refused.decisionClassification : "deny",
+        "user_temporary",
+      );
+    }
   });
 
   it("saves to the project exactly the allow rules it shows", () => {

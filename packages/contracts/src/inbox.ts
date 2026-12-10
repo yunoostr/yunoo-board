@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import {
@@ -54,7 +55,9 @@ export const InboxQuestionItem = Schema.Struct({
   kind: Schema.Literal("question"),
   requestId: RuntimeRequestId,
   /** `not_resumable` when the provider can no longer take the answer, as in the thread. */
-  responseCapability: Schema.Literals(["live", "not_resumable"]),
+  responseCapability: Schema.Literals(["live", "not_resumable"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("live" as const)),
+  ),
   /** Each question's recommended options come first. */
   questions: Schema.Array(OrchestrationV2UserInputQuestion),
 });
@@ -72,7 +75,9 @@ export const InboxApprovalItem = Schema.Struct({
   runtimeMode: RuntimeMode,
   options: Schema.Array(ProviderApprovalOption),
   /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */
-  projectRules: Schema.NullOr(ProviderApprovalProjectRules),
+  projectRules: Schema.NullOr(ProviderApprovalProjectRules).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
 });
 export type InboxApprovalItem = typeof InboxApprovalItem.Type;
 

@@ -355,24 +355,34 @@ const make = Effect.gen(function* () {
           : yield* projections.getThreadRecords(threadId, ["turnItems"], {
               turnItemRequestIds: requestIds,
             });
-      const items = threadInboxItems(
+      const found = threadInboxItems(
         records.thread,
         records.runtimeRequests,
         turnItems,
         yield* readFinishedRun(records.thread),
       );
+      // A thread that finishes turn after turn keeps its first update until it is read.
+      const unreadUpdate = [...before.values()].find(
+        (item) => item.kind === "task-done" && withMarks(item).readAt === null,
+      );
+      const items =
+        unreadUpdate === undefined
+          ? found
+          : found.map((item) => (item.kind === "task-done" ? unreadUpdate : item));
+      const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
       const listed = new Set(items.map((item) => item.id));
       const decisions = yield* readDecisions(
         records.thread,
         [...before.values()].filter((item) => !listed.has(item.id)),
       );
-      return { items, decisions };
+      return { items, decisions, live };
     },
     Effect.catchTags({
       ProjectionStoreThreadNotFoundError: () =>
         Effect.succeed({
           items: [] as ReadonlyArray<InboxItem>,
           decisions: [] as ReadonlyArray<Decision>,
+          live: false,
         }),
     }),
   );
@@ -414,7 +424,13 @@ const make = Effect.gen(function* () {
       .withPermits(1)(
         Effect.gen(function* () {
           const before = byThread.get(threadId) ?? new Map<InboxItemId, InboxItem>();
-          const { items, decisions } = yield* readThread(threadId, before);
+          const { items, decisions, live } = yield* readThread(threadId, before);
+          if (!live) {
+            const stale = [...previews.values()].filter((item) => item.threadId === threadId);
+            for (const item of stale) previews.delete(item.id);
+            yield* forget(stale.map((item) => item.id));
+            for (const item of stale) yield* publish({ type: "removed", id: item.id });
+          }
           const after = new Map(items.map((item) => [item.id, item] as const));
           if (after.size === 0) byThread.delete(threadId);
           else byThread.set(threadId, after);
@@ -511,7 +527,12 @@ const make = Effect.gen(function* () {
       const { thread } = yield* projections.getThreadRecords(threadId, ["runtimeRequests"], {
         runtimeRequestStatuses: ["pending"],
       });
-      if (thread.botId === undefined || thread.archivedAt !== null || thread.deletedAt !== null) {
+      if (
+        thread.botId === undefined ||
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        isDelegatedAppThread(thread)
+      ) {
         return;
       }
       yield* lock.withPermits(1)(
