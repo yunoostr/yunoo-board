@@ -130,7 +130,10 @@ import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@yunoo/provider-core/server/pathExpansion";
-import { buildCodexAdditionalContext } from "../../provider/CodexDeveloperInstructions.ts";
+import {
+  buildCodexAdditionalContext,
+  buildCodexBotContext,
+} from "../../provider/CodexDeveloperInstructions.ts";
 import {
   describeMcpElicitation,
   toMcpElicitationResponse,
@@ -973,7 +976,11 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
       input.runtimePolicy.sandboxPolicy === undefined
         ? runtimeModeDefaults.sandboxPolicy
         : yield* decodeTurnSandboxPolicy(input.runtimePolicy.sandboxPolicy);
-    const extraRoots = input.runtimePolicy.workspace?.extraRoots ?? [];
+    const bot = input.runtimePolicy.bot;
+    const extraRoots = [
+      ...(input.runtimePolicy.workspace?.extraRoots ?? []),
+      ...(bot === undefined ? [] : [bot.memoryDir, bot.memoryIndexPath]),
+    ];
     const sandboxPolicy =
       baseSandboxPolicy?.type === "workspaceWrite" && extraRoots.length > 0
         ? {
@@ -1026,12 +1033,14 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapterV2.buildCodexTur
       workspaceInstructions === ""
         ? undefined
         : { yunoo_workspace: { kind: "application" as const, value: workspaceInstructions } };
+    const botContext = buildCodexBotContext(bot?.instructions);
     const additionalContext =
       yunooContext === undefined &&
       workspaceContext === undefined &&
+      Object.keys(botContext).length === 0 &&
       Object.keys(appContext).length === 0
         ? undefined
-        : { ...yunooContext, ...workspaceContext, ...appContext };
+        : { ...yunooContext, ...workspaceContext, ...botContext, ...appContext };
     return yield* decodeCodexTurnStartParams({
       threadId: input.nativeThreadId,
       input: input.codexInput,

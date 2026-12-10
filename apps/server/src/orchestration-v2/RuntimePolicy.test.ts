@@ -1,6 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
+  BotNotFoundError,
   type ManagedPolicySummary,
   type ModelSelection,
   type OrchestrationV2AppThread,
@@ -16,6 +18,7 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
+import * as Bots from "../bots/Bots.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProjectStore from "./ProjectStore.ts";
@@ -183,6 +186,62 @@ it.layer(layerTest)("RuntimePolicyV2", (it) => {
       assert.equal(yield* modeFor(grokInstanceId, "auto"), "auto");
       assert.equal(yield* modeFor(grokInstanceId, "full-access"), "full-access");
       assert.equal(yield* modeFor(providerInstanceId, "auto-accept-edits"), "auto-accept-edits");
+    }),
+  );
+});
+
+const arthur: Bots.BotTask = {
+  bot: {
+    id: BotId.make("arthur"),
+    name: "Arthur",
+    role: "Web developer",
+    picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+    projects: [],
+    model: null,
+    effort: null,
+    permissions: "auto-accept-edits",
+    skills: [],
+    createdAt: "2026-12-10T00:00:00.000Z",
+    updatedAt: "2026-12-10T00:00:00.000Z",
+    instructions: "Ship small pull requests.",
+    folder: "/bots/arthur",
+  },
+  soulPath: "/bots/arthur/SOUL.md",
+  skillsDir: "/bots/arthur/skills",
+  memoryDir: "/bots/arthur/memory",
+  memoryIndexPath: "/bots/arthur/MEMORY.md",
+  memoryIndex: "",
+  skills: [],
+};
+
+const layerWithBots = layerTest.pipe(
+  Layer.provide(
+    Layer.mock(Bots.Bots)({
+      task: (id) =>
+        id === arthur.bot.id ? Effect.succeed(arthur) : Effect.fail(new BotNotFoundError({ id })),
+    }),
+  ),
+);
+
+it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
+  it.effect("gives a bot thread the bot's prompt and memory, and a deleted bot's none", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const botFor = (botId: string) =>
+        policy
+          .resolve({
+            thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make(botId) },
+            modelSelection,
+          })
+          .pipe(Effect.map((resolved) => resolved.bot));
+
+      const bot = yield* botFor("arthur");
+      assert.isTrue(bot?.instructions.includes("You are Arthur, Web developer"));
+      assert.isTrue(bot?.instructions.includes("Ship small pull requests."));
+      assert.equal(bot?.memoryDir, "/bots/arthur/memory");
+      assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
+      assert.isUndefined(yield* botFor("deleted"));
     }),
   );
 });

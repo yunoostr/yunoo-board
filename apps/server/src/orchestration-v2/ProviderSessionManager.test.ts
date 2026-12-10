@@ -22,6 +22,9 @@ import {
   ThreadId,
   ServerSettingsError,
   type ThreadToolOverrides,
+  BotId,
+  BotNotFoundError,
+  type ServerProvider,
   type McpServerProjectOverrides,
   missingWorkspaceMessage,
   type ServerSettings as ServerSettingsType,
@@ -44,6 +47,8 @@ import { HttpServer } from "effect/http";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as Bots from "../bots/Bots.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as McpProviderSession from "@yunoo/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as McpGateway from "../mcp/McpGateway.ts";
@@ -311,6 +316,7 @@ function makeThreadCreatedEvent(input: {
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
+  readonly botId?: BotId;
 }) {
   return Effect.gen(function* () {
     const projectId =
@@ -352,6 +358,7 @@ function makeThreadCreatedEvent(input: {
       lastVisitedAt: null,
       deletedAt: null,
       ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+      ...(input.botId === undefined ? {} : { botId: input.botId }),
     };
     return {
       id: yield* input.idAllocator.allocate.event({ threadId: input.threadId }),
@@ -752,6 +759,7 @@ function layerTest(input: {
   readonly projectServiceLayer?: Layer.Layer<ProjectService.ProjectService>;
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
+  readonly botsLayer?: Layer.Layer<Bots.Bots | ProviderRegistry.ProviderRegistry>;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -872,6 +880,7 @@ function layerTest(input: {
           ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
           ...(input.projectServiceLayer === undefined ? [] : [input.projectServiceLayer]),
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
+          ...(input.botsLayer === undefined ? [] : [input.botsLayer]),
         ),
       ),
     ),
@@ -965,6 +974,8 @@ function runBrowserAccessScenario(input: {
   readonly settingsUnreadable?: boolean;
   readonly mcpServers?: ServerSettingsType["mcpServers"];
   readonly projectMcpServers?: McpServerProjectOverrides;
+  readonly botId?: BotId;
+  readonly botsLayer?: Layer.Layer<Bots.Bots | ProviderRegistry.ProviderRegistry>;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1001,6 +1012,7 @@ function runBrowserAccessScenario(input: {
               projectId,
               ...(input.delegatedBy === undefined ? {} : { delegatedBy: input.delegatedBy }),
               ...(input.toolOverrides === undefined ? {} : { toolOverrides: input.toolOverrides }),
+              ...(input.botId === undefined ? {} : { botId: input.botId }),
             }),
           ],
         });
@@ -1015,6 +1027,7 @@ function runBrowserAccessScenario(input: {
           idleTimeoutMs: 1_000,
           mcpConfigs,
           projectServiceLayer: layerProjectService,
+          ...(input.botsLayer === undefined ? {} : { botsLayer: input.botsLayer }),
           serverSettingsLayer: (input.settingsUnreadable === true
             ? unreadableSettings
             : (layer: ReturnType<typeof ServerSettings.layerTest>) => layer)(
@@ -2573,6 +2586,80 @@ it.effect(
         ),
       );
     }),
+);
+
+const skillsNamed = (...names: Array<string>): ServerProvider["skills"] =>
+  names.map((name) => ({ name, path: `/skills/${name}`, enabled: true }));
+const snapshotSkills: ServerProvider["workspaceSnapshots"] = [
+  {
+    cwd: "/project",
+    checkedAt: "2026-12-10T00:00:00.000Z",
+    slashCommands: [],
+    skills: skillsNamed("review", "deploy"),
+  },
+];
+
+it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", () =>
+  Effect.gen(function* () {
+    const botsLayer = Layer.mergeAll(
+      Layer.mock(Bots.Bots)({
+        task: (id) =>
+          id === "arthur"
+            ? Effect.succeed({
+                bot: {
+                  id: BotId.make("arthur"),
+                  name: "Arthur",
+                  role: "",
+                  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+                  projects: [],
+                  model: null,
+                  effort: null,
+                  permissions: "full-access",
+                  skills: ["grill-me"],
+                  createdAt: "2026-12-10T00:00:00.000Z",
+                  updatedAt: "2026-12-10T00:00:00.000Z",
+                  instructions: "",
+                  folder: "/bots/arthur",
+                },
+                soulPath: "/bots/arthur/SOUL.md",
+                skillsDir: "/bots/arthur/skills",
+                memoryDir: "/bots/arthur/memory",
+                memoryIndexPath: "/bots/arthur/MEMORY.md",
+                memoryIndex: "",
+                skills: [{ name: "review", path: "/bots/arthur/skills/review/SKILL.md" }],
+              })
+            : Effect.fail(new BotNotFoundError({ id })),
+      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed([
+          {
+            instanceId: modelSelection.instanceId,
+            driver: CODEX_DRIVER,
+            status: "ready",
+            enabled: true,
+            installed: true,
+            auth: { status: "authenticated" },
+            checkedAt: "2026-12-10T00:00:00.000Z",
+            version: "1.0.0",
+            slashCommands: [],
+            models: [],
+            skills: skillsNamed("grill-me", "prepare-pr"),
+            workspaceSnapshots: snapshotSkills,
+          },
+        ]),
+      }),
+    );
+    const scenario = (botId: string) =>
+      runBrowserAccessScenario({
+        enableAgentBrowserAccess: false,
+        projectOverride: false,
+        botId: BotId.make(botId),
+        botsLayer,
+      });
+    assert.deepEqual((yield* scenario("arthur"))?.tools?.disabledSkills, ["deploy", "prepare-pr"]);
+    // A deleted bot's thread goes on as a plain thread, with every skill.
+    assert.deepEqual((yield* scenario("deleted"))?.tools?.disabledSkills, []);
+  }),
 );
 
 it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", () =>

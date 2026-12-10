@@ -48,6 +48,10 @@ export const BotPicture = Schema.Union([
 ]);
 export type BotPicture = typeof BotPicture.Type;
 
+/**
+ * A Claude or Codex model for now: those are the providers that take a bot's prompt, skills and
+ * memory folder, and a task with another one is refused. `effort` must be one of its effort levels.
+ */
 export const BotModel = Schema.Struct({
   instanceId: ProviderInstanceId,
   model: TrimmedNonEmptyString,

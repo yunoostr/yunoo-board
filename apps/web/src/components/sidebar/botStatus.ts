@@ -1,4 +1,4 @@
-import type { BotId } from "@yunoo/contracts";
+import type { BotId, EnvironmentId } from "@yunoo/contracts";
 
 import type { SidebarThreadSummary } from "../../types";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
@@ -6,9 +6,19 @@ import { resolveThreadStatusPill } from "../Sidebar.logic";
 export type BotThread = SidebarThreadSummary;
 type BotThreadStatus = Parameters<typeof resolveThreadStatusPill>[0]["thread"];
 
-/** The threads a bot works on. Empty until threads carry the id of their bot. */
-export function botThreads(_botId: BotId): ReadonlyArray<BotThread> {
-  return [];
+/** The bot's threads in this environment, settled ones included; archived and deleted ones are out. */
+export function botThreads<
+  Thread extends Pick<BotThread, "environmentId" | "archivedAt" | "deletedAt"> & {
+    readonly source: { readonly botId?: BotId | undefined };
+  },
+>(threads: ReadonlyArray<Thread>, environmentId: EnvironmentId | null, botId: BotId) {
+  return threads.filter(
+    (thread) =>
+      thread.environmentId === environmentId &&
+      thread.source.botId === botId &&
+      thread.archivedAt === null &&
+      thread.deletedAt === null,
+  );
 }
 
 export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {

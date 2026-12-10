@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { usePrimaryBotDetails, usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
-import { useProjects } from "~/state/entities";
+import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import { botThreads, summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
@@ -324,7 +324,7 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null }) {
   const { bot, environmentId } = props;
   const gt = useGT();
   const navigate = useNavigate();
-  const threads = botThreads(bot.id);
+  const threads = botThreads(useVisibleThreadShells(), environmentId, bot.id);
   const { running } = summarizeBotThreads(threads);
   const done = splitBotTasks(threads).done.length;
   return (
