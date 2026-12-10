@@ -11799,6 +11799,90 @@
   "3159c4f6f80940f4": "Inkorg",
   "c4ebc24c7dd7c9e0": "Du är ikapp",
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",
+  "9289a7073069737f": "Inga olösta kommentarer",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " olöst kommentar"],
+        "other": [["count"], " olösta kommentarer"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "”",
+    ["title"],
+    "” slår ihop ",
+    ["head"],
+    " med ",
+    ["base"],
+    " med ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "en fast-forward",
+        "merge": "en merge-commit",
+        "other": "en merge-commit",
+        "rebase": "en rebase",
+        "squash": "en squash-merge"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "Den här pull requesten är redan sammanslagen.",
+  "769da2436855007c": "Den här pull requesten stängdes utan att slås ihop.",
+  "e43f8d9fb449f4f5": "Den här pull requesten är ett utkast igen.",
+  "ad6d17509555f6cf": [
+    "Den här pull requesten är i konflikt med ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "En check misslyckades, så den här pull requesten är inte längre redo att slås ihop.",
+  "6c8c33f1048ef1bb": "Checkarna körs igen. Sammanslagning blir möjlig när de går igenom.",
+  "1942a9c3522f9a74": "Du kan inte slå ihop den här pull requesten härifrån.",
+  "e6485aea7994eee9": [
+    "Pull request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Titel",
+  "63793e941ce016f1": "Checkar",
+  "e39a57514be028e9": "Granskning",
+  "2d92898eb1772bb9": "Ingen granskning",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in i ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Sammanfattning från boten",
+  "0af90fb4a61eb699": [
+    "Sammanfattning från ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "Slå ihop #",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",

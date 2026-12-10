@@ -11900,6 +11900,90 @@
   "3159c4f6f80940f4": "Boîte de réception",
   "c4ebc24c7dd7c9e0": "Vous êtes à jour",
   "f0e3133bccf7e0fa": "Rien n’attend votre décision.",
+  "9289a7073069737f": "Aucun commentaire non résolu",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " commentaire non résolu"],
+        "other": [["count"], " commentaires non résolus"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "« ",
+    ["title"],
+    " » fusionne ",
+    ["head"],
+    " dans ",
+    ["base"],
+    " par ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "avance rapide",
+        "merge": "un commit de merge",
+        "other": "un commit de merge",
+        "rebase": "un rebase",
+        "squash": "un squash"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "Cette pull request est déjà fusionnée.",
+  "769da2436855007c": "Cette pull request a été fermée sans être fusionnée.",
+  "e43f8d9fb449f4f5": "Cette pull request est repassée en brouillon.",
+  "ad6d17509555f6cf": [
+    "Cette pull request est en conflit avec ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "Un check a échoué, cette pull request n’est plus prête à être fusionnée.",
+  "6c8c33f1048ef1bb": "Les checks tournent à nouveau. Merge sera possible quand ils passeront.",
+  "1942a9c3522f9a74": "Vous ne pouvez pas fusionner cette pull request d’ici.",
+  "e6485aea7994eee9": [
+    "Pull request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Titre",
+  "63793e941ce016f1": "Checks",
+  "e39a57514be028e9": "Relecture",
+  "2d92898eb1772bb9": "Pas de relecture",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dans ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Résumé du bot",
+  "0af90fb4a61eb699": [
+    "Résumé de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "Fusionner #",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",

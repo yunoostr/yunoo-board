@@ -11940,6 +11940,90 @@
   "3159c4f6f80940f4": "Posteingang",
   "c4ebc24c7dd7c9e0": "Alles erledigt",
   "f0e3133bccf7e0fa": "Nichts wartet auf deine Entscheidung.",
+  "9289a7073069737f": "Keine offenen Kommentare",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " offener Kommentar"],
+        "other": [["count"], " offene Kommentare"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "„",
+    ["title"],
+    "“ führt ",
+    ["head"],
+    " mit ",
+    ["base"],
+    " zusammen, per ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "Fast-Forward",
+        "merge": "Merge-Commit",
+        "other": "Merge-Commit",
+        "rebase": "Rebase",
+        "squash": "Squash-Merge"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "Dieser Pull Request ist bereits gemergt.",
+  "769da2436855007c": "Dieser Pull Request wurde ohne Merge geschlossen.",
+  "e43f8d9fb449f4f5": "Dieser Pull Request ist wieder ein Entwurf.",
+  "ad6d17509555f6cf": [
+    "Dieser Pull Request hat Konflikte mit ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "Ein Check ist fehlgeschlagen, daher ist dieser Pull Request nicht mehr bereit zum Mergen.",
+  "6c8c33f1048ef1bb": "Die Checks laufen erneut. Mergen ist möglich, sobald sie bestehen.",
+  "1942a9c3522f9a74": "Du kannst diesen Pull Request hier nicht mergen.",
+  "e6485aea7994eee9": [
+    "Pull Request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Titel",
+  "63793e941ce016f1": "Checks",
+  "e39a57514be028e9": "Review",
+  "2d92898eb1772bb9": "Kein Review",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Zusammenfassung des Bots",
+  "0af90fb4a61eb699": [
+    "Zusammenfassung von ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "#",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " mergen?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",

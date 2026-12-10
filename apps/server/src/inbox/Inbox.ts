@@ -52,6 +52,7 @@ function threadInboxItems(
   thread: OrchestrationV2AppThread,
   pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
   requestItems: ReadonlyArray<OrchestrationV2TurnItem>,
+  isDone: (id: InboxItemId) => boolean,
 ): ReadonlyArray<InboxItem> {
   if (thread.archivedAt !== null || thread.deletedAt !== null) return [];
   const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
@@ -102,26 +103,28 @@ function threadInboxItems(
   if (thread.botId === undefined) return items;
   for (const link of thread.pullRequests ?? []) {
     const snapshot = link.snapshot;
-    if (
-      link.source === "stack-dismissed" ||
-      snapshot === null ||
-      snapshot.state !== "open" ||
-      snapshot.isDraft ||
-      snapshot.checksState !== "passing" ||
-      snapshot.mergeability === "conflicting"
-    ) {
-      continue;
-    }
+    // One id per pull request: read and done carry over to a new ready head unless the item left in between.
+    const id = itemId("pr-ready", thread.id, link.host, link.repository, link.number);
+    if (link.source === "stack-dismissed" || snapshot === null) continue;
+    // A pull request merged from the inbox is marked done first, so it stays listed as done.
+    const listed =
+      snapshot.state === "merged"
+        ? isDone(id)
+        : snapshot.state === "open" &&
+          !snapshot.isDraft &&
+          snapshot.checksState === "passing" &&
+          snapshot.mergeability !== "conflicting";
+    if (!listed) continue;
     items.push({
       ...base,
       ...marks,
-      // One id per pull request: read and done carry over to a new ready head unless the item left in between.
-      id: itemId("pr-ready", thread.id, link.host, link.repository, link.number),
+      id,
       kind: "pr-ready",
       summary: snapshot.title,
       createdAt: snapshot.updatedAt ?? link.linkedAt,
       pullRequest: {
         url: link.url,
+        host: link.host,
         repository: link.repository,
         number: link.number,
         title: snapshot.title,
@@ -213,7 +216,12 @@ const make = Effect.gen(function* () {
           : yield* projections.getThreadRecords(threadId, ["turnItems"], {
               turnItemRequestIds: requestIds,
             });
-      return threadInboxItems(records.thread, records.runtimeRequests, turnItems);
+      return threadInboxItems(
+        records.thread,
+        records.runtimeRequests,
+        turnItems,
+        (id) => (marks.get(id)?.doneAt ?? null) !== null,
+      );
     },
     Effect.catchTags({
       ProjectionStoreThreadNotFoundError: () => Effect.succeed<ReadonlyArray<InboxItem>>([]),

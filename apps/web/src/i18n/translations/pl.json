@@ -12902,6 +12902,92 @@
   "3159c4f6f80940f4": "Skrzynka odbiorcza",
   "c4ebc24c7dd7c9e0": "Wszystko załatwione",
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",
+  "9289a7073069737f": "Brak nierozwiązanych komentarzy",
+  "bcc9d5522b4692de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nierozwiązany komentarz"],
+        "few": [["count"], " nierozwiązane komentarze"],
+        "many": [["count"], " nierozwiązanych komentarzy"],
+        "other": [["count"], " nierozwiązanego komentarza"]
+      }
+    ]
+  ],
+  "5c5d4e3fb75a4ace": [
+    "„",
+    ["title"],
+    "” scala ",
+    ["head"],
+    " do ",
+    ["base"],
+    " przez ",
+    [
+      "method",
+      "select",
+      {
+        "fastForward": "fast-forward",
+        "merge": "commit scalający",
+        "other": "commit scalający",
+        "rebase": "rebase",
+        "squash": "squash"
+      }
+    ],
+    "."
+  ],
+  "3987822f66b144cc": "Ten pull request jest już scalony.",
+  "769da2436855007c": "Ten pull request został zamknięty bez scalenia.",
+  "e43f8d9fb449f4f5": "Ten pull request znów jest szkicem.",
+  "ad6d17509555f6cf": [
+    "Ten pull request ma konflikty z ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "907d24066d62445d": "Jeden z checków nie przeszedł, więc ten pull request nie jest już gotowy do scalenia.",
+  "6c8c33f1048ef1bb": "Checki znów działają. Scalenie będzie możliwe, gdy przejdą.",
+  "1942a9c3522f9a74": "Nie możesz scalić tego pull requesta stąd.",
+  "e6485aea7994eee9": [
+    "Pull request #",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3ac8ed47fe50bd34": "Tytuł",
+  "63793e941ce016f1": "Checki",
+  "e39a57514be028e9": "Recenzja",
+  "2d92898eb1772bb9": "Brak recenzji",
+  "c380cf74bf42acaf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " do ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "30e267719f2777c5": "Podsumowanie bota",
+  "0af90fb4a61eb699": [
+    "Podsumowanie od ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3db371ae513b3e69": [
+    "Scalić #",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
   "79b7449bf3dedc6c": "Other answer",
   "8de7a40d851b1df9": "Type your own answer",
   "25f457f910ba96b7": "Recommended",

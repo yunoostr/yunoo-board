@@ -3,6 +3,7 @@ import { T } from "gt-react";
 
 import { Button } from "../ui/button";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { INBOX_KIND_CLASS, useInboxKindLabel } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { cn } from "~/lib/utils";
@@ -22,6 +23,7 @@ function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
 function InboxDetailBody(props: {
   item: InboxItem;
   environmentId: EnvironmentId | null;
+  bot: Bot | undefined;
   answered: boolean;
   onSent: () => void;
 }) {
@@ -36,8 +38,11 @@ function InboxDetailBody(props: {
           onSent={props.onSent}
         />
       );
-    case "between-bots":
     case "pr-ready":
+      return props.environmentId === null ? null : (
+        <InboxPullRequestDetail item={item} environmentId={props.environmentId} bot={props.bot} />
+      );
+    case "between-bots":
     case "approval":
       return <InboxDetailPlaceholder item={item} />;
   }
@@ -76,6 +81,7 @@ export function InboxDetail(props: {
       <InboxDetailBody
         item={item}
         environmentId={props.environmentId}
+        bot={props.bot}
         answered={props.answered}
         onSent={props.onSent}
       />
