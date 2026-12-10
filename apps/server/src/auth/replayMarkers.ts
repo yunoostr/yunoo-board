@@ -11,7 +11,7 @@ import * as ServerConfig from "../config.ts";
 import { forkParked } from "../serverActivation.ts";
 import { DPOP_REPLAY_MARKER_PREFIX } from "./dpop.ts";
 
-// T3 Connect proofs left markers with these prefixes before it was removed; they still age out.
+// The cloud relay proofs left markers with these prefixes before it was removed; they still age out.
 const RETIRED_CLOUD_MARKER_PREFIXES = [
   "cloud-mint-nonce-",
   "cloud-mint-jti-",

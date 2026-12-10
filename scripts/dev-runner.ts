@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@yunoo/shared/Net";
-import { resolveGitWorktreePath, resolveWorktreeT3Home } from "@yunoo/shared/devHome";
+import { resolveGitWorktreePath, resolveWorktreeYunooHome } from "@yunoo/shared/devHome";
 import { resolveDefaultHome } from "@yunoo/shared/legacyHome";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { applyLegacyEnv } from "@yunoo/shared/legacyEnv";
@@ -77,7 +77,7 @@ function backendLoopbackHost(host: string | undefined): string {
   return normalized === "::1" || normalized === "::" ? "[::1]" : "127.0.0.1";
 }
 
-export const DEFAULT_T3_HOME = Effect.map(Effect.service(Path.Path), (path) =>
+export const DEFAULT_YUNOO_HOME = Effect.map(Effect.service(Path.Path), (path) =>
   path.join(NodeOS.homedir(), ".yunoo"),
 );
 
@@ -295,7 +295,7 @@ const resolveBaseDir = Effect.fn("dev-runner.resolveBaseDir")(function* (
     return path.resolve(configured);
   }
 
-  return yield* DEFAULT_T3_HOME;
+  return yield* DEFAULT_YUNOO_HOME;
 });
 
 interface CreateDevRunnerEnvInput {
@@ -303,7 +303,7 @@ interface CreateDevRunnerEnvInput {
   readonly baseEnv: NodeJS.ProcessEnv;
   readonly serverOffset: number;
   readonly webOffset: number;
-  readonly t3Home: string | undefined;
+  readonly yunooHome: string | undefined;
   readonly browser: boolean | undefined;
   readonly autoBootstrapProjectFromCwd: boolean | undefined;
   readonly logWebSocketEvents: boolean | undefined;
@@ -317,7 +317,7 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   baseEnv,
   serverOffset,
   webOffset,
-  t3Home,
+  yunooHome,
   browser,
   autoBootstrapProjectFromCwd,
   logWebSocketEvents,
@@ -327,7 +327,7 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
 }: CreateDevRunnerEnvInput): Effect.fn.Return<NodeJS.ProcessEnv, never, Path.Path> {
   const serverPort = port ?? BASE_SERVER_PORT + serverOffset;
   const webPort = BASE_WEB_PORT + webOffset;
-  const configuredBaseDir = t3Home?.trim() || undefined;
+  const configuredBaseDir = yunooHome?.trim() || undefined;
   const resolvedBaseDir = yield* resolveBaseDir(configuredBaseDir);
   const isDesktopMode = mode === "dev:desktop";
 
@@ -350,10 +350,10 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     delete output.YUNOO_HOME;
   }
 
-  // Managed T3 service shells leak launcher variables that make dev servers fail version checks.
+  // Managed yunoo service shells leak launcher variables that make dev servers fail version checks.
   // Dev-runner servers are never launcher-managed (serviceLauncherClient.ts resolveStartup).
-  delete output.T3_SERVICE_LAUNCHER_CONTEXT;
-  delete output.T3_BOOT_SERVICE_UNIT;
+  delete output.YUNOO_SERVICE_LAUNCHER_CONTEXT;
+  delete output.YUNOO_BOOT_SERVICE_UNIT;
 
   // Each worktree has its own state, so a dev server would count as a new
   // install of the developer's real accounts. Set it explicitly to opt in.
@@ -392,7 +392,7 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
     delete output.YUNOO_DEV_AUTH_TOKEN;
   }
 
-  // Agent shells inherit the parent T3 server's bind settings; only --host widens the dev server.
+  // Agent shells inherit the parent yunoo server's bind settings; only --host widens the dev server.
   delete output.YUNOO_LAN;
   if (!isDesktopMode && host !== undefined) {
     output.YUNOO_HOST = host;
@@ -716,7 +716,9 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
   if (input.mode !== "dev:web") {
     const crate = path.join(repoRoot, "native/resource-monitor");
     const binary =
-      (yield* HostProcess.Platform) === "win32" ? "t3-resource-monitor.exe" : "t3-resource-monitor";
+      (yield* HostProcess.Platform) === "win32"
+        ? "yunoo-resource-monitor.exe"
+        : "yunoo-resource-monitor";
     if (
       !(yield* exists(path.join(crate, "target/release", binary))) &&
       !(yield* exists(path.join(crate, "target/debug", binary)))
@@ -756,7 +758,7 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
 
 interface DevRunnerCliInput {
   readonly mode: DevMode;
-  readonly t3Home: string | undefined;
+  readonly yunooHome: string | undefined;
   readonly browser: boolean | undefined;
   readonly autoBootstrapProjectFromCwd: boolean | undefined;
   readonly logWebSocketEvents: boolean | undefined;
@@ -816,12 +818,12 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // A dev server started inside a worktree defaults to that worktree's own
   // (gitignored) `.yunoo` — see @yunoo/shared/devHome for why this must
   // outrank an ambient YUNOO_HOME. `--home-dir` still wins.
-  const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
+  const worktreeHome = yield* resolveWorktreeYunooHome(yield* HostProcess.WorkingDirectory);
   // Trim before choosing: `--home-dir ""` is not a selection, and treating it
   // as one would skip the worktree default and land on the shared home —
   // exactly the outcome this precedence exists to prevent.
-  const resolvedT3Home =
-    (input.t3Home?.trim() || undefined) ??
+  const resolvedYunooHome =
+    (input.yunooHome?.trim() || undefined) ??
     worktreeHome ??
     (hostEnvironment.YUNOO_HOME?.trim() || undefined);
   const env = yield* createDevRunnerEnv({
@@ -829,7 +831,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
     baseEnv: hostEnvironment,
     serverOffset,
     webOffset,
-    t3Home: resolvedT3Home,
+    yunooHome: resolvedYunooHome,
     browser: input.browser,
     autoBootstrapProjectFromCwd: input.autoBootstrapProjectFromCwd,
     logWebSocketEvents: input.logWebSocketEvents,
@@ -842,7 +844,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
     serverOffset !== offset || webOffset !== offset
       ? ` selectedOffset(server=${serverOffset},web=${webOffset})`
       : "";
-  const baseDir = env.YUNOO_HOME ?? (yield* DEFAULT_T3_HOME);
+  const baseDir = env.YUNOO_HOME ?? (yield* DEFAULT_YUNOO_HOME);
 
   yield* Effect.logInfo(
     `[dev-runner] mode=${input.mode} source=${source}${selectionSuffix} serverPort=${String(env.YUNOO_PORT)} webPort=${String(env.PORT)} baseDir=${baseDir}`,
@@ -858,7 +860,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // Same state directory as the server's deriveServerPaths, so `dev:web` (no server) skips it.
   if (input.mode !== "dev:web") {
     const path = yield* Path.Path;
-    // The lock is the first write to the home, so moving ~/.t3 must happen before it.
+    // The lock is the first write to the home, so moving ~/.yunoo must happen before it.
     yield* acquireDevRunnerLock(
       env.YUNOO_HOME
         ? path.join(env.YUNOO_HOME, "userdata")
@@ -1017,9 +1019,9 @@ const devRunnerCli = Command.make("dev-runner", {
   mode: Argument.Literals("mode", DEV_RUNNER_MODES).pipe(
     Argument.withDescription("Development mode to run."),
   ),
-  t3Home: Flag.String("home-dir").pipe(
+  yunooHome: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .yunoo so dev state stays off the shared home.",
+      "Explicit yunoo data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .yunoo so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1041,7 +1043,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   host: Flag.String("host").pipe(
     Flag.withDescription(
-      "Server host/interface override (forwards to YUNOO_HOST). Ambient YUNOO_HOST is ignored: agent shells inherit it from the T3 server that spawned them.",
+      "Server host/interface override (forwards to YUNOO_HOST). Ambient YUNOO_HOST is ignored: agent shells inherit it from the yunoo server that spawned them.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1049,7 +1051,7 @@ const devRunnerCli = Command.make("dev-runner", {
   port: Flag.Int("port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
     Flag.withDescription(
-      "Server port override (forwards to YUNOO_PORT). Ambient YUNOO_PORT is ignored: agent shells inherit it from the T3 server that spawned them.",
+      "Server port override (forwards to YUNOO_PORT). Ambient YUNOO_PORT is ignored: agent shells inherit it from the yunoo server that spawned them.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),

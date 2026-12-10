@@ -32,7 +32,7 @@ if (
     !IOS_BUNDLE_IDENTIFIER_PATTERN.test(personalTeamBundleIdentifier))
 ) {
   throw new Error(
-    "YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.t3code when YUNOO_IOS_PERSONAL_TEAM=1.",
+    "YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID must be a reverse-DNS identifier such as com.example.yunoo when YUNOO_IOS_PERSONAL_TEAM=1.",
   );
 }
 
@@ -65,24 +65,24 @@ const RELEASE_ASSETS = {
 
 const VARIANT_CONFIG = {
   development: {
-    appName: "T3 Code Dev",
-    scheme: "t3code-dev",
-    iosBundleIdentifier: "com.t3tools.t3code.dev",
-    androidPackage: "com.t3tools.t3code.dev",
+    appName: "yunoo Dev",
+    scheme: "yunoo-dev",
+    iosBundleIdentifier: "dev.yunoo.app.dev",
+    androidPackage: "dev.yunoo.app.dev",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
-    appName: "T3 Code Preview",
-    scheme: "t3code-preview",
-    iosBundleIdentifier: "com.t3tools.t3code.preview",
-    androidPackage: "com.t3tools.t3code.preview",
+    appName: "yunoo Preview",
+    scheme: "yunoo-preview",
+    iosBundleIdentifier: "dev.yunoo.app.preview",
+    androidPackage: "dev.yunoo.app.preview",
     assets: PREVIEW_ASSETS,
   },
   production: {
-    appName: "T3 Code",
-    scheme: "t3code",
-    iosBundleIdentifier: "com.t3tools.t3code",
-    androidPackage: "com.t3tools.t3code",
+    appName: "yunoo",
+    scheme: "yunoo",
+    iosBundleIdentifier: "dev.yunoo.app",
+    androidPackage: "dev.yunoo.app",
     assets: RELEASE_ASSETS,
   },
 } as const;
@@ -128,7 +128,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected T3 Code environments.",
+        description: "Subscription quotas from your connected yunoo environments.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -209,7 +209,7 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 const config: ExpoConfig = {
   name: variant.appName,
-  slug: "t3-code",
+  slug: "yunoo",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
   version: repoEnv.YUNOO_MOBILE_VERSION ?? "2.5.0",
@@ -220,12 +220,12 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
-  // T3 Code's over-the-air updates come from its own EAS project; yunoo builds ship none.
+  // yunoo's over-the-air updates come from its own EAS project; yunoo builds ship none.
   updates: { enabled: false },
   ios: {
     icon: variant.assets.iosIcon,
     supportsTablet: true,
-    requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
+    requireFullScreen: process.env.YUNOO_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     // Avoid Personal Team fallback: it cannot sign App Groups.
     appleTeamId: "ARK85ZXQ4Z",
@@ -242,16 +242,16 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow T3 Code to connect to T3 Code servers on your local network or tailnet.",
+        "Allow yunoo to connect to yunoo servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription:
-        "Allow T3 Code to save images and videos to your photo library.",
+        "Allow yunoo to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
       // Capture builds disable multitasking because iPadOS otherwise ignores orientation requests.
-      ...(process.env.T3_SHOWCASE_CAPTURE_BUILD === "1"
+      ...(process.env.YUNOO_SHOWCASE_CAPTURE_BUILD === "1"
         ? {
             "UISupportedInterfaceOrientations~ipad": [
               "UIInterfaceOrientationPortrait",
@@ -350,7 +350,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: "Allow yunoo to use your microphone for voice input.",
         recordAudioAndroid: true,
         enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
@@ -360,7 +360,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow T3 Code to use your camera to scan pairing QR codes and take photos to attach.",
+          "Allow yunoo to use your camera to scan pairing QR codes and take photos to attach.",
         microphonePermission: false,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -371,7 +371,7 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow T3 Code to use your microphone for voice input.",
+        microphonePermission: "Allow yunoo to use your microphone for voice input.",
       },
     ],
     [

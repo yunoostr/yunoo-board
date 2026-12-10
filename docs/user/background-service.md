@@ -24,21 +24,21 @@ New services bind to localhost only. Run `yunoo up --lan` (sets `YUNOO_LAN=true`
 
 ## Configure the service environment
 
-Add `KEY=VALUE` entries to `service.env` in your T3 home directory (`~/.yunoo/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
+Add `KEY=VALUE` entries to `service.env` in your yunoo home directory (`~/.yunoo/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
 
 ```dotenv
 YUNOO_PORT=3773
 YUNOO_HOST=127.0.0.1
 ```
 
-- `PATH`, `YUNOO_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- `PATH`, `YUNOO_HOME`, `YUNOO_BOOT_SERVICE_UNIT`, and `YUNOO_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
 - Run `yunoo service restart` after editing (and `chmod 600 ~/.yunoo/service.env` if it holds secrets).
 
 ## Platform support
 
 - **Linux**: Requires systemd user services with lingering enabled so yunoo starts at boot and survives logout.
-- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `yunoo` path in `~/Library/LaunchAgents/com.t3tools.t3code.service.plist`.
-- **Windows**: Runs windowless via Task Scheduler (`t3code-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `yunoo` path in `~/Library/LaunchAgents/dev.yunoo.app.service.plist`.
+- **Windows**: Runs windowless via Task Scheduler (`yunoo-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
 
 ## Keep the server responsive under memory pressure (Linux)
 
@@ -64,7 +64,7 @@ You can hide the notice until the problem clears, for an hour, or until tomorrow
 lasts only on that device, and a different problem always shows. A notice hidden
 until the problem clears also shows again if the problem comes back later, or if
 no device was connected to that machine for a while. The thread warning icons
-stay. A machine running an older T3
+stay. A machine running an older yunoo
 Code can't tell when a problem clears, so there only the timed choices are
 offered and a swipe hides the pill for an hour.
 
@@ -77,7 +77,7 @@ Run `yunoo service status` on the host to see the log path and health checks:
 | `linger-disabled`                      | Run `sudo loginctl enable-linger "$(id -un)"` (or `ssh -t your-server '...'`), then retry setup as your normal user. Never run yunoo as root. |
 | `linger-unavailable`                   | Check `loginctl show-user "$(id -un)" --property=Linger` and verify `systemd-logind`.                                                         |
 | `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                              |
-| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status t3code.service`, then run `yunoo service install`.                                                 |
+| `service-disabled` / `service-stopped` | Check the log and `systemctl --user status yunoo.service`, then run `yunoo service install`.                                                  |
 | `restart-pending`                      | Run `yunoo service restart` to switch to the newly installed version.                                                                         |
 
 ## Reclaim database space

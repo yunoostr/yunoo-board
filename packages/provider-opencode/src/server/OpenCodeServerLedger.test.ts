@@ -127,7 +127,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-ledger-" });
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-opencode-ledger-" });
       const orphan = yield* spawnGroup(SERVE_ARGS);
       yield* recordFromDeadServer(stateDir, orphan);
       expect(yield* fs.readDirectory(path.join(stateDir, "opencode-servers"))).toHaveLength(1);
@@ -145,7 +145,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-ledger-" });
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-opencode-ledger-" });
       const unrelated = yield* spawnGroup(SERVE_ARGS);
       yield* recordFromDeadServer(stateDir, unrelated);
       const entryPath = path.join(stateDir, "opencode-servers", `${unrelated.pid}.json`);
@@ -160,11 +160,11 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
-  it.live("leaves the servers of a running T3 server alone", () =>
+  it.live("leaves the servers of a running yunoo server alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-ledger-" });
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-opencode-ledger-" });
       const running = yield* OpenCodeServerLedger.make({ stateDir });
       const server = yield* spawnGroup(SERVE_ARGS);
       const forget = yield* running.track({ pid: server.pid, port: 4096, args: SERVE_ARGS });
@@ -186,7 +186,7 @@ describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-opencode-stop-" });
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-opencode-stop-" });
       const binaryPath = path.join(tempDir, "opencode");
       // The background child shares the leader's group. The leader reaps it before exiting, so no
       // zombie keeps the group alive under an init that does not reap. The trap is set after the

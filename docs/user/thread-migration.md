@@ -11,15 +11,15 @@ On your first V2 launch, yunoo automatically copies your V1 database (`state.sql
 
 Sending your first message starts a fresh provider session using the [portable handoff budget](./portable-handoffs.md). Omitted text remains saved in the thread and readable by the agent, though for long or critical threads it's worth restating key constraints—or starting a fresh thread with a short summary.
 
-## Data from T3 Code
+## Data from yunoo
 
-yunoo keeps its data in `~/.yunoo`. If you used T3 Code, the first launch copies `~/.t3` there and leaves `~/.t3` as it was, with a `MIGRATED_TO_YUNOO` file in it. Your threads, projects and settings come along.
+yunoo keeps its data in `~/.yunoo`. If you used yunoo, the first launch copies `~/.yunoo` there and leaves `~/.yunoo` as it was, with a `MIGRATED_TO_YUNOO` file in it. Your threads, projects and settings come along.
 
-- **Worktrees** created before the move stay in `~/.t3/worktrees`, because Git links them to their repository by path. Their threads keep working; new worktrees go to `~/.yunoo/worktrees`. Delete `~/.t3` only once you no longer need them.
-- **If `~/.yunoo` already holds data**, nothing is copied. If it holds anything besides the folders the installer creates (`bin`, `runtime` and similar), yunoo does not mix the two: it says which entries are in the way and keeps using `~/.t3` until you move them.
-- **If T3 Code is still running** on `~/.t3`, including its background service, nothing is copied until you quit it.
-- **If the copy fails** (full disk, permissions), yunoo says why and keeps using `~/.t3` for that run. It tries again on the next launch.
-- **A background service installed by T3 Code** has `~/.t3` written into its definition and keeps using it. Run `yunoo service uninstall`, then `yunoo service install` to move it to `~/.yunoo`.
+- **Worktrees** created before the move stay in `~/.yunoo/worktrees`, because Git links them to their repository by path. Their threads keep working; new worktrees go to `~/.yunoo/worktrees`. Delete `~/.yunoo` only once you no longer need them.
+- **If `~/.yunoo` already holds data**, nothing is copied. If it holds anything besides the folders the installer creates (`bin`, `runtime` and similar), yunoo does not mix the two: it says which entries are in the way and keeps using `~/.yunoo` until you move them.
+- **If yunoo is still running** on `~/.yunoo`, including its background service, nothing is copied until you quit it.
+- **If the copy fails** (full disk, permissions), yunoo says why and keeps using `~/.yunoo` for that run. It tries again on the next launch.
+- **A background service installed by yunoo** has `~/.yunoo` written into its definition and keeps using it. Run `yunoo service uninstall`, then `yunoo service install` to move it to `~/.yunoo`.
 
 ## Keeping a recovery copy
 

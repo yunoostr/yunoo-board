@@ -216,7 +216,7 @@ export const make = Effect.gen(function* () {
             proof_key_thumbprint IS NULL
             OR proof_key_thumbprint = ${proofKeyThumbprint}
           )
-          -- T3 Code builds left T3 Connect approval requests here; they are never spendable.
+          -- Older builds left cloud relay approval requests here; they are never spendable.
           AND requires_connect_approval = 0
           AND (${requestedScopes === undefined ? 1 : 0} OR EXISTS (
             SELECT 1

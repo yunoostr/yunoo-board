@@ -1,26 +1,27 @@
 /// <reference lib="dom" />
+import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./yunoo.ts";
 
 test(
   "Pasting a padded website link keeps its thread URL label",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    const linked = await t3.thread({
+  async ({ yunoo, app, browser, screen }) => {
+    const project = await yunoo.project("demo");
+    const linked = await yunoo.thread({
       project,
       title: "Release checklist",
       messages: ["Draft the checklist"],
     });
-    const target = await t3.thread({ project, title: "Release notes", messages: ["Start"] });
-    await t3.open(target);
+    const target = await yunoo.thread({ project, title: "Release notes", messages: ["Start"] });
+    await yunoo.open(target);
     const composer = screen.getByRole("textbox");
     await composer.tap();
 
     await browser.evaluate((threadId) => {
       const environment = window.location.pathname.split("/")[1];
-      const href = `https://app.t3.codes/threads/${environment}/${encodeURIComponent(threadId)}`;
+      const href = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/${environment}/${encodeURIComponent(threadId)}`;
       const clipboardData = new DataTransfer();
       clipboardData.setData(
         "text/plain",
@@ -37,6 +38,6 @@ test(
     await chip.first().waitFor();
     await app.screenshot("pasted-website-link");
     await expect(chip).toHaveCount(1);
-    await expect(composer.getByText(/\[https:\/\/app\.t3\.codes\/threads\//)).toBeVisible();
+    await expect(composer.getByText(/\[https:\/\/app\.yunoo\.codes\/threads\//)).toBeVisible();
   },
 );

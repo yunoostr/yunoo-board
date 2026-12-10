@@ -42,10 +42,8 @@
         "setup-worktree.ts",
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
-        // Run by hand to rename the package scope again.
-        "rename-scope.ts",
-        // Run by hand to rename the environment variable prefix again.
-        "rename-env.ts",
+        // Run by hand to rename the old brand again.
+        "rename-brand.ts",
         // release-smoke.ts runs it by path.
         "resolve-nightly-release.ts",
         "smoke-desktop-app.ts",
@@ -147,26 +145,13 @@
         "@yunoo/mobile-terminal-native",
       ],
     },
-    "apps/mobile/modules/t3-highlights": {
+    "apps/mobile/modules/yunoo-highlights": {
       // Nitrogen discovers HybridObject specifications by filename.
       "entry": ["src/*.nitro.ts!"],
     },
-    "apps/mobile/modules/t3-source-text": {
+    "apps/mobile/modules/yunoo-source-text": {
       // React Native codegen discovers component specifications by filename.
       "entry": ["src/*NativeComponent.ts!"],
-    },
-    "infra/task-cache": {
-      "ignore": ["vendor/**"],
-      // The bootstrap and Vite+ hook are loaded by shell/package configuration.
-      "entry": [
-        "alchemy.run.ts!",
-        "scripts/install.ts",
-        "scripts/install-ci.ts",
-        "src/runHook.ts",
-        "src/flush.ts",
-        "src/nativeRunHook.js",
-        "src/preload.mjs",
-      ],
     },
     "packages/*": {
       // These workspace packages are private to this monorepo.

@@ -149,7 +149,7 @@ const NOT_VISIBLE_REASON =
   "No client has this tab on screen: the user is not looking at this thread, or its browser panel shows something else. The tab stays in this thread's browser panel. If the user should see it, tell them to open it there; opening it again will not show it.";
 
 const DESKTOP_MISSED_WARNING =
-  "The desktop app did not take this tab, usually because no T3 Code window is open. It runs in T3's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the T3 Code window, then open the page again in a new tab (reuseExistingTab false).";
+  "The desktop app did not take this tab, usually because no yunoo window is open. It runs in yunoo's separate headless browser, which does not share the desktop app's sign-ins or cookies, and some sites refuse to sign in there. If the page needs the user's accounts, ask them to open the yunoo window, then open the page again in a new tab (reuseExistingTab false).";
 
 const sleepUntil = (deadline: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())));
@@ -447,7 +447,7 @@ interface ViewerState {
 }
 
 interface EncoderWindow {
-  __t3Recorder: {
+  __yunooRecorder: {
     cursor(x: number, y: number, click: boolean): void;
     frame(data: string, width: number): Promise<boolean>;
     stop(): Promise<{ mimeType: string | null; count: number; bytes: number }>;
@@ -660,7 +660,7 @@ const editingCommand = (key: string, modifiers: number) => {
   return command ? { commands: [command] } : null;
 };
 
-const TITLE_WORLD = "t3-preview-title";
+const TITLE_WORLD = "yunoo-preview-title";
 // Observe root replacement without subscribing to body subtree mutations.
 const titleChange = (reported: string) => `new Promise((resolve) => {
   const truncate = (title) => {
@@ -700,7 +700,7 @@ const titleChange = (reported: string) => `new Promise((resolve) => {
 })`;
 
 const CLIPBOARD_TEXT_LIMIT = 1024 * 1024;
-const CLIPBOARD_WORLD = "t3-preview-clipboard";
+const CLIPBOARD_WORLD = "yunoo-preview-clipboard";
 // Chromium shares its clipboard across contexts; capture real copy/cut keys in a page-inaccessible world instead.
 const CLIPBOARD_SCRIPT = `(() => {
   let keying = false;
@@ -1092,7 +1092,7 @@ const make = Effect.gen(function* () {
       const { frameTree } = await tab.cdp.send("Page.getFrameTree");
       const { executionContextId } = await tab.cdp.send("Page.createIsolatedWorld", {
         frameId: frameTree.frame.id,
-        worldName: "t3-preview-viewport",
+        worldName: "yunoo-preview-viewport",
       });
       const { result } = await tab.cdp.send("Runtime.evaluate", {
         expression: "({ width: innerWidth, height: innerHeight })",
@@ -1224,7 +1224,7 @@ const make = Effect.gen(function* () {
   const unloadDesktopPage = async (page: Page) => {
     const unloaded = Promise.withResolvers<void>();
     const timeout = setTimeout(unloaded.resolve, PAGE_CLOSE_GRACE_MS);
-    const binding = `__t3PreviewUnloaded${NodeCrypto.randomUUID().replaceAll("-", "")}`;
+    const binding = `__yunooPreviewUnloaded${NodeCrypto.randomUUID().replaceAll("-", "")}`;
     void (async () => {
       await page.exposeFunction(binding, unloaded.resolve);
       await page.evaluate((name) => {
@@ -2105,7 +2105,7 @@ const make = Effect.gen(function* () {
   const assertTabCapacity = (agentSessionId: string) => {
     if (atTabLimit(agentSessionId))
       throw new BrowserControlInterrupted({
-        message: `Too many server browser tabs are open (${AGENT_TAB_LIMIT} per agent session, ${SERVER_TAB_LIMIT} per server). Close one with t3_preview_close or reuse one from preview_status tabs.`,
+        message: `Too many server browser tabs are open (${AGENT_TAB_LIMIT} per agent session, ${SERVER_TAB_LIMIT} per server). Close one with yunoo_preview_close or reuse one from preview_status tabs.`,
         reason: "tabLimit",
       });
   };
@@ -2600,7 +2600,7 @@ const make = Effect.gen(function* () {
         if (firstFrame) {
           await encoder.evaluate(
             ([data, width]) =>
-              (globalThis as unknown as EncoderWindow).__t3Recorder.frame(data, width),
+              (globalThis as unknown as EncoderWindow).__yunooRecorder.frame(data, width),
             firstFrame,
           );
         }
@@ -2628,7 +2628,7 @@ const make = Effect.gen(function* () {
             const accepted = await encoder
               .evaluate(
                 ([data, width]) =>
-                  (globalThis as unknown as EncoderWindow).__t3Recorder.frame(data, width),
+                  (globalThis as unknown as EncoderWindow).__yunooRecorder.frame(data, width),
                 [next.data, width] as const,
               )
               .catch(() => true);
@@ -2753,14 +2753,14 @@ const make = Effect.gen(function* () {
             await recording.encoder
               .evaluate(
                 ([data, width]) =>
-                  (globalThis as unknown as EncoderWindow).__t3Recorder.frame(data, width),
+                  (globalThis as unknown as EncoderWindow).__yunooRecorder.frame(data, width),
                 finalFrame,
               )
               .catch(constVoid);
           }
         }
         const { mimeType, count, bytes } = await recording.encoder.evaluate(() =>
-          (globalThis as unknown as EncoderWindow).__t3Recorder.stop(),
+          (globalThis as unknown as EncoderWindow).__yunooRecorder.stop(),
         );
         // Checked before the transfer so an oversized video never lands in this process.
         if (bytes > PROVIDER_SEND_TURN_MAX_FILE_BYTES) {
@@ -2787,7 +2787,7 @@ const make = Effect.gen(function* () {
                 timeout: RECORDING_DOWNLOAD_TIMEOUT_MS,
               }),
               recording.encoder.evaluate(() =>
-                (globalThis as unknown as EncoderWindow).__t3Recorder.download(),
+                (globalThis as unknown as EncoderWindow).__yunooRecorder.download(),
               ),
             ]);
             await download.saveAs(stagedPath);
@@ -2803,7 +2803,7 @@ const make = Effect.gen(function* () {
           for (let index = 0; index < count; index += 1) {
             const chunk = await recording.encoder.evaluate(
               (chunkIndex) =>
-                (globalThis as unknown as EncoderWindow).__t3Recorder.chunk(chunkIndex),
+                (globalThis as unknown as EncoderWindow).__yunooRecorder.chunk(chunkIndex),
               index,
             );
             chunks.push(Buffer.from(chunk, "base64"));
@@ -2855,7 +2855,7 @@ const make = Effect.gen(function* () {
         void encoder
           ?.evaluate(
             ([px, py, click]) =>
-              (globalThis as unknown as EncoderWindow).__t3Recorder?.cursor(px, py, click),
+              (globalThis as unknown as EncoderWindow).__yunooRecorder?.cursor(px, py, click),
             [x, y, next === "click"] as const,
           )
           .catch(constVoid);
@@ -3272,7 +3272,7 @@ const make = Effect.gen(function* () {
           throw new ServerBrowserPage.ServerBrowserOperationError({
             tag: "PreviewAutomationExecutionError",
             message:
-              "The desktop did not draw the page at the new size. Show or restore the T3 Code window and try again.",
+              "The desktop did not draw the page at the new size. Show or restore the yunoo window and try again.",
           });
         }
         // Only a read after the draw, with no page resize or load during it, measures this resize.
@@ -4144,7 +4144,7 @@ const make = Effect.gen(function* () {
     (yield* PreviewBrowserHost.sandboxBlocked)
   ) {
     yield* Effect.logWarning(
-      `This host blocks the sandbox T3's browser runs in, so browser tabs and HTML previews will not start. Run \`${setupCommand}\` once to allow it.`,
+      `This host blocks the sandbox yunoo's browser runs in, so browser tabs and HTML previews will not start. Run \`${setupCommand}\` once to allow it.`,
     );
   }
 

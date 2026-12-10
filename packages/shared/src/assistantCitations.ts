@@ -8,7 +8,9 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-const CITATION_PROTOCOL = "t3-citation:";
+import { LEGACY_LINK_SCHEME_PREFIX, renamedLinkHref } from "./legacyBrand.ts";
+
+const CITATION_PROTOCOL = "yunoo-citation:";
 const CITATION_HREF_PREFIX = `${CITATION_PROTOCOL}//v1/`;
 // Percent encoding needs up to nine characters per UTF-16 code unit; 1k covers keys and offsets.
 export const MAX_CITATION_HREF_LENGTH =
@@ -19,7 +21,7 @@ export const MAX_CITATION_HREF_LENGTH =
       2 * ASSISTANT_CITATION_CONTEXT_LENGTH) +
   1_000;
 const CITATION_LINK = new RegExp(
-  String.raw`\[Assistant quote\]\((${CITATION_HREF_PREFIX}[^\s)]{1,${MAX_CITATION_HREF_LENGTH - CITATION_HREF_PREFIX.length}})\)`,
+  String.raw`\[Assistant quote\]\(((?:yunoo|${LEGACY_LINK_SCHEME_PREFIX})-citation://v1/[^\s)]{1,${MAX_CITATION_HREF_LENGTH - CITATION_HREF_PREFIX.length}})\)`,
   "g",
 );
 const decodeCitation = Schema.decodeUnknownOption(AssistantCitation);
@@ -56,6 +58,7 @@ export function formatAssistantCitationHref(citation: AssistantCitation): string
 }
 
 export function parseAssistantCitationHref(href: string): AssistantCitation | null {
+  href = renamedLinkHref(href);
   if (!href.startsWith(CITATION_HREF_PREFIX) || href.length > MAX_CITATION_HREF_LENGTH) {
     return null;
   }

@@ -184,7 +184,7 @@ index c226d16550bdb66acfe23c318cd2719a58445beb..e0d725a4b79902038c06b1ae1a98d1cd
 +    syncDuoSplitBehavior()
 +    syncInspectorWidth()
 +    NotificationCenter.default.post(
-+      name: Notification.Name("T3SplitDisplayModeChanged"), object: splitController)
++      name: Notification.Name("YunooSplitDisplayModeChanged"), object: splitController)
      let currentListeners = Array(collapsedListeners.values)
      for listener in currentListeners {
        do {
@@ -406,7 +406,7 @@ index c226d16550bdb66acfe23c318cd2719a58445beb..e0d725a4b79902038c06b1ae1a98d1cd
 +    if width.isFinite, abs(width - lastReportedPrimaryWidth) >= 0.5 {
 +      lastReportedPrimaryWidth = width
 +      NotificationCenter.default.post(
-+        name: Notification.Name("T3SplitDisplayModeChanged"), object: splitController)
++        name: Notification.Name("YunooSplitDisplayModeChanged"), object: splitController)
 +    }
      reportDisplayModeSoon()
    }
@@ -476,7 +476,7 @@ index c226d16550bdb66acfe23c318cd2719a58445beb..e0d725a4b79902038c06b1ae1a98d1cd
      guard !isCollapsed, let mode = SplitDisplayMode(splitController.displayMode), mode != displayMode else { return }
      displayMode = mode
 +    NotificationCenter.default.post(
-+      name: Notification.Name("T3SplitDisplayModeChanged"), object: splitController)
++      name: Notification.Name("YunooSplitDisplayModeChanged"), object: splitController)
      let currentListeners = Array(displayModeListeners.values)
      for listener in currentListeners {
        do {
@@ -552,7 +552,7 @@ index 261bc62209f17ba4ab25d13182aa0fde731b2ac1..45b05c36a1fb943c33f4b8358cdd56d8
  
    func attachTo(parent: any HybridViewControllerSpec) throws {
      let parentController = parent.viewController
-+    // T3 Code draws its own tab bar on iPad (T3UIKit's ComposeTab) and hides this one, but only
++    // yunoo draws its own tab bar on iPad (YunooUIKit's ComposeTab) and hides this one, but only
 +    // once it finds the controller. A split view that appears under the bar first keeps the bar's
 +    // height in its columns' safe area, and tabs remounted on screen appear before that.
 +    if #available(iOS 18.0, *), UIDevice.current.userInterfaceIdiom == .pad {
@@ -589,7 +589,7 @@ index 0000000000000000000000000000000000000000..407f4130da3c80e923e03b513c449840
 +}
 +
 +/**
-+ * Shared Android chrome state bridging T3UIKit theme/navigation preferences and nitro-ui-navigation
++ * Shared Android chrome state bridging YunooUIKit theme/navigation preferences and nitro-ui-navigation
 + * native containers (tabs, floating One UI pill, Material rail, split columns, and screen cards).
 + */
 +object AndroidNavigationChrome {
@@ -1497,7 +1497,7 @@ index 800bdfacee8b0420eda6e148b4ebd39a4ac08869..f95965ea4c15728dba3df48ab33fc356
 +      composeFab.alpha = if (AndroidNavigationChrome.hasConnections) 1f else 0.4f
 +      composeFab.isEnabled = AndroidNavigationChrome.hasConnections
 +      composeFab.contentDescription = AndroidNavigationChrome.composeTitle
-+      val resId = context.resources.getIdentifier("ic_t3_compose", "drawable", context.packageName)
++      val resId = context.resources.getIdentifier("ic_yunoo_compose", "drawable", context.packageName)
 +      if (resId != 0) {
 +        composeFabIcon.setImageResource(resId)
 +        composeFabIcon.setColorFilter(palette.actionFg)
@@ -1663,7 +1663,7 @@ index 800bdfacee8b0420eda6e148b4ebd39a4ac08869..f95965ea4c15728dba3df48ab33fc356
 +      setOnClickListener { setRailExpanded(!railExpanded) }
 +    }
 +    val menuIcon = ImageView(context).apply {
-+      val resId = context.resources.getIdentifier("ic_t3_menu", "drawable", context.packageName)
++      val resId = context.resources.getIdentifier("ic_yunoo_menu", "drawable", context.packageName)
 +      if (resId != 0) setImageResource(resId)
 +      setColorFilter(palette.railUnselected)
 +    }
@@ -1697,7 +1697,7 @@ index 800bdfacee8b0420eda6e148b4ebd39a4ac08869..f95965ea4c15728dba3df48ab33fc356
 +        }
 +      }
 +      val icon = ImageView(context).apply {
-+        val resId = context.resources.getIdentifier("ic_t3_compose", "drawable", context.packageName)
++        val resId = context.resources.getIdentifier("ic_yunoo_compose", "drawable", context.packageName)
 +        if (resId != 0) setImageResource(resId)
 +        setColorFilter(palette.actionFg)
 +      }
@@ -2057,7 +2057,7 @@ index effd689d515c635b6acb4899d56199d7b12f768f..1429f07c50cb0e3f5358e4e1eefdc058
 +    backListener = onBack
 +
 +    hasCustomToolbarTitle = (0 until toolbar.childCount).any { idx ->
-+      toolbar.getChildAt(idx).tag == "t3_custom_title"
++      toolbar.getChildAt(idx).tag == "yunoo_custom_title"
 +    }
 +    if (!hasCustomToolbarTitle) {
 +      toolbar.title = headerTitle(title.orEmpty(), tint)
@@ -2094,7 +2094,7 @@ index effd689d515c635b6acb4899d56199d7b12f768f..1429f07c50cb0e3f5358e4e1eefdc058
 +      }
 +      showToggle -> {
 +        val sidebarVisible = sidebarToggleState == true
-+        val iconName = if (sidebarVisible) "ic_t3_expand" else "ic_t3_sidebar_left"
++        val iconName = if (sidebarVisible) "ic_yunoo_expand" else "ic_yunoo_sidebar_left"
 +        val resId = context.resources.getIdentifier(iconName, "drawable", context.packageName)
 +        if (resId != 0) {
 +          toolbar.setNavigationIcon(resId)
@@ -2133,7 +2133,7 @@ index effd689d515c635b6acb4899d56199d7b12f768f..1429f07c50cb0e3f5358e4e1eefdc058
 +    val hasSubtitle = !currentSubtitle.isNullOrEmpty()
 +    for (i in 0 until toolbar.childCount) {
 +      val child = toolbar.getChildAt(i)
-+      if (child is TextView && child.tag != "t3_custom_title") {
++      if (child is TextView && child.tag != "yunoo_custom_title") {
 +        if (hasSubtitle && child.text == currentSubtitle) {
 +          child.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
 +          child.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -2212,7 +2212,7 @@ index 7172c64a884fa4a2a4fc9e09fa18da6716f00a50..63ed8351c647b9d5f01107adc2c12e0d
  export type { TabBarIcon, TabBarSymbol, TabNavigationOptions } from './TabNavigationOptions'
  export type { TabNavigationProp } from './TabNavigationProp'
  export { useSplitView, type SplitView } from './useSplitView'
-+// T3 Code: the stack and split parts, for apps/mobile-nitro's navigators that present routes as sheets.
++// yunoo: the stack and split parts, for apps/mobile-nitro's navigators that present routes as sheets.
 +export { createNavigatorFactory, NavigationProvider, useNavigationBuilder, type DefaultNavigatorOptions, type ParamListBase, type TypedNavigator } from '@react-navigation/core'
 +export { StackActions, StackRouter, type StackActionHelpers, type StackNavigationState, type StackRouterOptions } from '@react-navigation/routers'
 +export { NativeStackHost } from './NativeStackHost'

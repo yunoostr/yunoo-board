@@ -1,5 +1,5 @@
 import type { TerminalGrid, TerminalOutputState } from "@yunoo/client-runtime/state/terminal";
-import { T3TerminalView } from "app-t3terminal";
+import { YunooTerminalView } from "app-yunooterminal";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
 
@@ -24,11 +24,11 @@ interface NativeProps extends SharedViewProps {
 
 declare module "nitro-ui-renderer" {
   interface ViewDefinitionMap {
-    T3TerminalView: { view: T3TerminalView; props: NativeProps };
+    YunooTerminalView: { view: YunooTerminalView; props: NativeProps };
   }
 }
 
-const NativeTerminal = registerView("T3TerminalView", () => new T3TerminalView(), {
+const NativeTerminal = registerView("YunooTerminalView", () => new YunooTerminalView(), {
   ...viewPropsSetters,
   terminalKey: (view, value) => {
     view.terminalKey = value ?? "";
@@ -117,7 +117,7 @@ export function TerminalSurface(
     readonly accessory: ReadonlyArray<TerminalAccessoryItem>;
   },
 ) {
-  const [view, setView] = useState<T3TerminalView | null>(null);
+  const [view, setView] = useState<YunooTerminalView | null>(null);
   const writer = useRef<ReturnType<typeof createTerminalOutputWriter> | null>(null);
   const events = useRef<TerminalEvents>(props);
   // Native events read the latest handlers.
@@ -125,7 +125,7 @@ export function TerminalSurface(
     events.current = props;
   });
   // Stable, so a re-render does not detach and re-attach the view's listeners.
-  const [attach] = useState(() => (native: T3TerminalView | null) => {
+  const [attach] = useState(() => (native: YunooTerminalView | null) => {
     if (native === null) return;
     setView(native);
     native.setOnInput((data) => events.current.onInput(data));

@@ -2,14 +2,14 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { makeState, runPromise, test, WEB } from "./t3.ts";
+import { makeState, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "An open thread detects a Git repository initialized in the terminal",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ yunoo, app, screen }) => {
     const project = await runPromise(
       FileSystem.FileSystem.pipe(
         Effect.flatMap((fs) => fs.makeTempDirectory({ prefix: "scenario-git-init-" })),
@@ -17,12 +17,12 @@ test(
     );
     try {
       const added = await runPromise(
-        makeState(T3_HOME).cli(["project", "add", project, "--title", "demo"]),
+        makeState(YUNOO_HOME).cli(["project", "add", project, "--title", "demo"]),
       );
       const projectId = /Added project (\S+) /.exec(added.stdout)?.[1];
       if (!projectId) throw new Error("The fixture project was not added.");
-      t3.trackProject(projectId);
-      await t3.open();
+      yunoo.trackProject(projectId);
+      await yunoo.open();
       await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
       const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();

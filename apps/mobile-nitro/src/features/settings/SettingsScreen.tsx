@@ -115,7 +115,6 @@ function selectedSettingsRowId(detail: SelectedSplitDetail | null): string | nul
     case "Diagnostics":
     case "Licenses":
     case "LicenseDetail":
-    case "Legal":
       return "about";
     case "Archive":
       return "archive";

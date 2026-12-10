@@ -23,16 +23,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
     ["stable", "1.2.3", 1],
     ["preview", "1.2.4-preview.20261019.50", 0],
   ])("finds %s %s behind nightlies and %i HTTP 504s", async (channel, version, failures) => {
-    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-index-"));
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-index-"));
     const target = NodePath.join(root, "home/runtime/versions", version);
     const server = NodeHttp.createServer((request, response) => {
       if (failures-- > 0) return response.writeHead(504).end();
       const url = new URL(request.url ?? "/", "http://fixture");
       const body =
-        url.pathname === "/pingdotgg/t3code/releases/latest" &&
+        url.pathname === "/yunoostr/yunoo-board/releases/latest" &&
         request.headers.accept === "application/json"
           ? { tag_name: "v1.2.3" }
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
+          : url.pathname === "/repos/yunoostr/yunoo-board/releases"
             ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
                 url.searchParams.get("page") ?? ""
               ]
@@ -77,7 +77,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
         },
       );
       expect(code, output).toBe(0);
-      expect(output).toContain(`Installed T3 Code ${version}`);
+      expect(output).toContain(`Installed yunoo ${version}`);
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -120,7 +120,7 @@ async function installOver(input: {
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yunoo command", () => {
   it("replaces only this home's own launchers and prints a PATH command", async () => {
-    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-link-"));
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-link-"));
     try {
       const home = NodePath.join(root, "home");
       const binDir = NodePath.join(root, "bin");
@@ -160,7 +160,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
         NodePath.join(home, "runtime/versions/1.0.0/helper"),
       );
 
-      // An upgrade over an older version's link, written through a symlinked T3 home.
+      // An upgrade over an older version's link, written through a symlinked yunoo home.
       await NodeFSP.rm(link);
       await NodeFSP.symlink(NodePath.join(home, "runtime/versions/1.0.0/yunoo"), link);
       await NodeFSP.symlink(home, NodePath.join(root, "alias"));
@@ -196,7 +196,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run yunoo to use T3 Code here");
+      expect(slashed.output).toContain("Run yunoo to use yunoo here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -237,15 +237,15 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
   "install.ps1 yunoo command",
   () => {
     it("replaces only its own yunoo.cmd, also in non-ASCII and bracketed paths", async () => {
-      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-ps1-"));
+      const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-ps1-"));
       try {
         // Windows PowerShell 5.1 reads files as ANSI by default and expands wildcards in paths.
-        const home = NodePath.join(root, "José", ".t3");
+        const home = NodePath.join(root, "José", ".yunoo");
         const binDir = NodePath.join(root, "bin[yunoo]");
         const shim = NodePath.join(binDir, "yunoo.cmd");
         await NodeFSP.mkdir(binDir, { recursive: true });
 
-        const desktopShim = '@echo off\r\n"C:\\Program Files\\T3 Code\\T3 Code.exe" "x" %*\r\n';
+        const desktopShim = '@echo off\r\n"C:\\Program Files\\yunoo\\yunoo.exe" "x" %*\r\n';
         await NodeFSP.writeFile(shim, desktopShim);
         const foreign = await installOver({ script: "install.ps1", home, binDir });
         expect(foreign.code).not.toBe(0);
@@ -302,7 +302,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
         });
         expect(slashed.code, slashed.output).toBe(0);
-        expect(slashed.output).toContain("to use T3 Code here");
+        expect(slashed.output).toContain("to use yunoo here");
         // The same when the install folder itself is given with a trailing separator.
         const bothSlashed = await installOver({
           script: "install.ps1",
@@ -311,7 +311,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
         });
         expect(bothSlashed.code, bothSlashed.output).toBe(0);
-        expect(bothSlashed.output).toContain("to use T3 Code here");
+        expect(bothSlashed.output).toContain("to use yunoo here");
       } finally {
         await NodeFSP.rm(root, { recursive: true, force: true });
       }
@@ -333,10 +333,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
       );
       expect(availableTools.length).toBeGreaterThan(0);
       for (const checksumTool of availableTools) {
-        const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-checksum-"));
+        const root = await NodeFSP.mkdtemp(
+          NodePath.join(NodeOS.tmpdir(), "yunoo-install-checksum-"),
+        );
         const home = NodePath.join(root, homeName);
         const version = "1.2.3";
-        const stem = `t3-${version}-linux-${HostProcess.Architecture.defaultValue()}`;
+        const stem = `yunoo-${version}-linux-${HostProcess.Architecture.defaultValue()}`;
         const archiveName = `${stem}.tar.gz`;
         const server = NodeHttp.createServer();
         try {
@@ -424,7 +426,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed T3 Code");
+            expect(output).not.toContain("Installed yunoo");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {

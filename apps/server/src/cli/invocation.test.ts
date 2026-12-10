@@ -25,7 +25,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       Effect.provideService(HostProcess.Environment, { PATH: input.path ?? "", ...input.env }),
     );
 
-  const pathWithT3 = Effect.gen(function* () {
+  const pathWithYunoo = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const bin = yield* fs.makeTempDirectoryScoped();
@@ -46,7 +46,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         yield* rootCommand({
           node: "/home/theo/.local/node/bin/node",
           entry: "/home/theo/.local/lib/node_modules/yunoo/dist/bin.mjs",
-          path: yield* pathWithT3,
+          path: yield* pathWithYunoo,
         }),
       ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
     }),
@@ -61,15 +61,15 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       yield* fs.makeDirectory(path.dirname(shim), { recursive: true });
       yield* fs.writeFileString(shim, "#!/bin/sh\n", { mode: 0o755 });
       const desktop = {
-        node: "/tmp/.mount_T3abc/t3code",
-        entry: "/tmp/.mount_T3abc/resources/app.asar/apps/server/dist/bin.mjs",
+        node: "/tmp/.mount_Yunooabc/yunoo",
+        entry: "/tmp/.mount_Yunooabc/resources/app.asar/apps/server/dist/bin.mjs",
         env: { YUNOO_CLI_PATH: shim },
       };
 
       expect(yield* rootCommand(desktop)).toBe(`sudo '${shim}' browser setup`);
 
       // An unrelated `yunoo` on PATH, such as an older npm global, is another install's CLI.
-      expect(yield* rootCommand({ ...desktop, path: yield* pathWithT3 })).toBe(
+      expect(yield* rootCommand({ ...desktop, path: yield* pathWithYunoo })).toBe(
         `sudo '${shim}' browser setup`,
       );
 
@@ -82,21 +82,21 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
       expect(
         yield* rootCommand({
-          node: "/opt/t3/yunoo",
-          entry: "/opt/t3/yunoo",
+          node: "/opt/yunoo/yunoo",
+          entry: "/opt/yunoo/yunoo",
           executable: true,
         }),
-      ).toBe("sudo /opt/t3/yunoo browser setup");
+      ).toBe("sudo /opt/yunoo/yunoo browser setup");
 
       // A standalone executable started directly (systemd, no launcher) is still this install.
       expect(
         yield* rootCommand({
-          node: "/opt/t3/yunoo",
-          entry: "/opt/t3/yunoo",
+          node: "/opt/yunoo/yunoo",
+          entry: "/opt/yunoo/yunoo",
           executable: true,
-          path: yield* pathWithT3,
+          path: yield* pathWithYunoo,
         }),
-      ).toBe("sudo /opt/t3/yunoo browser setup");
+      ).toBe("sudo /opt/yunoo/yunoo browser setup");
 
       // A global npm launcher runs the downloaded executable; PATH's `yunoo` is that launcher.
       const prefix = path.join(home, "npm");
@@ -111,8 +111,8 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       yield* fs.symlink(npmLauncher, path.join(prefix, "bin/yunoo"));
       expect(
         yield* rootCommand({
-          node: "/home/theo/.t3/runtime/versions/1.0.0/yunoo",
-          entry: "/home/theo/.t3/runtime/versions/1.0.0/yunoo",
+          node: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
+          entry: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
           executable: true,
           path: path.join(prefix, "bin"),
           env: { YUNOO_NPM_LAUNCHER_PATH: npmLauncher },

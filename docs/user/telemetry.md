@@ -1,6 +1,6 @@
 # Data yunoo sends and diagnostics
 
-yunoo sends no product usage data and creates no anonymous install ID. It does not contact T3 Tools servers for analytics or updates. Prompts, responses, file contents, and credentials go from your machine to the provider you chose, and nowhere else.
+yunoo sends no product usage data and creates no anonymous install ID. It contacts no server for analytics or updates. Prompts, responses, file contents, and credentials go from your machine to the provider you chose, and nowhere else.
 
 ## What still leaves your machine
 

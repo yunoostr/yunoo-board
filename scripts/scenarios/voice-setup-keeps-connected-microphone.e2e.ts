@@ -2,7 +2,7 @@
 import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@yunoo/contracts";
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./yunoo.ts";
 
 declare global {
   interface Window {
@@ -18,9 +18,9 @@ declare global {
 test(
   "Voice setup keeps the current microphone after an older refresh finishes",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    const thread = await t3.thread({ project, title: "Voice notes", messages: ["first"] });
+  async ({ yunoo, app, browser, screen }) => {
+    const project = await yunoo.project("demo");
+    const thread = await yunoo.thread({ project, title: "Voice notes", messages: ["first"] });
 
     const model = {
       id: "scenario-speech",
@@ -103,7 +103,7 @@ test(
       };
     });
 
-    await t3.open(thread);
+    await yunoo.open(thread);
     const threadPath = new URL(await browser.url()).pathname;
     const voice = screen.getByRole("button", "Start voice input");
     await voice.tap();

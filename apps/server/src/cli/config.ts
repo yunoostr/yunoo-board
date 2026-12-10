@@ -46,7 +46,7 @@ const hostFlag = Flag.String("host").pipe(
 );
 export const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription(
-    "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME).",
+    "Explicit yunoo data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME).",
   ),
   Flag.optional,
 );
@@ -137,7 +137,7 @@ const EnvServerConfig = Config.all({
   ),
   port: Config.Port("YUNOO_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
   host: Config.String("YUNOO_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  t3Home: Config.String("YUNOO_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  yunooHome: Config.String("YUNOO_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devAllowedOrigins: Config.String("YUNOO_DEV_ALLOWED_ORIGINS").pipe(
     Config.withDefault(""),
@@ -329,11 +329,11 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     mode === "web" && devUrl !== undefined ? yield* DevAuthTokenConfig : undefined;
   const explicitBaseDir = resolveOptionPrecedence(
     normalizedFlags.baseDir,
-    Option.fromUndefinedOr(env.t3Home),
+    Option.fromUndefinedOr(env.yunooHome),
   ).pipe(Option.filter((value) => value.trim().length > 0));
   const baseDir = yield* resolveBaseDir(
     Option.getOrUndefined(
-      resolveOptionPrecedence(explicitBaseDir, Option.fromUndefinedOr(bootstrap?.t3Home)),
+      resolveOptionPrecedence(explicitBaseDir, Option.fromUndefinedOr(bootstrap?.yunooHome)),
     ),
   );
   const rawCwd = Option.isSome(normalizedFlags.cwd)
@@ -363,7 +363,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
         baseDir,
       ]);
       return yield* new CliError.UserError({
-        cause: `A T3 Code server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
+        cause: `A yunoo server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
       });
     }
   }
@@ -442,7 +442,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     }),
   );
   // Private networks only, so clients learn a LAN address and prefer it over
-  // T3 Connect. `yunoo service install` writes YUNOO_LAN=false for a new
+  // the cloud relay. `yunoo service install` writes YUNOO_LAN=false for a new
   // service; one installed before YUNOO_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
   const privateNetworkOnly =

@@ -35,9 +35,9 @@ const EXTRA_OWNERS = [
     /^apps\/mobile\/src\/features\/(browser\/preview-stream|devices\/device-stream)\.browser\.ts$/,
     ["@yunoo/mobile-nitro"],
   ],
-  [/^apps\/mobile\/modules\/(t3-highlights|t3-terminal)\//, ["@yunoo/mobile-nitro"]],
+  [/^apps\/mobile\/modules\/(yunoo-highlights|yunoo-terminal)\//, ["@yunoo/mobile-nitro"]],
   [
-    /^apps\/mobile\/modules\/t3-preview-tunnel\/ios\/T3SocksListener\.swift$/,
+    /^apps\/mobile\/modules\/yunoo-preview-tunnel\/ios\/YunooSocksListener\.swift$/,
     ["@yunoo/mobile-nitro"],
   ],
 ];

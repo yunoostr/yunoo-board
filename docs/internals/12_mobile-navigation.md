@@ -1,6 +1,6 @@
 # Mobile navigation
 
-> The mobile apps are not available in yunoo. This page documents the code inherited from T3 Code.
+> The mobile apps are not available in yunoo. This page documents the code inherited from yunoo.
 
 Home and thread routes share the [root native stack](../../apps/mobile/src/Stack.tsx) so UIKit
 animates headers within one navigation controller; the iPad sidebar has its own stack. See
@@ -40,7 +40,7 @@ behavior that is easy to break:
 ## Native media presentations
 
 - iOS uses AVKit for full-screen video, Quick Look for documents, and our own
-  [image viewer](../../apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift) for
+  [image viewer](../../apps/mobile/modules/yunoo-native-controls/ios/YunooNativeImageViewer.swift) for
   images (Quick Look drags images during swipe/dismiss). Do not layer a custom UIKit zoom transition
   over AVKit or Quick Look—it breaks AVKit's Close action and Quick Look's interactive dismiss.
 - Thumbnail registrations hold weak references and resolve promises only after dismissal so callers

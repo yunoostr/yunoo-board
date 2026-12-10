@@ -5,9 +5,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { makeState, rpcClient, runPromise, test, WEB } from "./yunoo.ts";
 
 const decodeThread = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ threadId: ThreadId })),
@@ -16,12 +16,12 @@ const decodeThread = Schema.decodeUnknownSync(
 test(
   "Continuing a restored worktree retries its failed setup",
   WEB,
-  async ({ t3, app, screen }) => {
-    const project = await t3.project("demo");
-    const { cli } = makeState(T3_HOME);
+  async ({ yunoo, app, screen }) => {
+    const project = await yunoo.project("demo");
+    const { cli } = makeState(YUNOO_HOME);
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl);
+        const client = yield* rpcClient(YUNOO_HOME, app.baseUrl);
         yield* client.subscribeServerConfig({}).pipe(
           Stream.filter((event) => {
             const providers =
@@ -59,7 +59,7 @@ test(
     const thread = decodeThread(started.stdout);
     const worktreePath = await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl);
+        const client = yield* rpcClient(YUNOO_HOME, app.baseUrl);
         const { thread: projection } = yield* client["orchestration.getThreadProjection"](thread);
         yield* client["server.updateSettings"]({
           patch: {
@@ -85,7 +85,7 @@ test(
     );
     await runPromise(run("git", ["worktree", "remove", worktreePath], { cwd: project }));
 
-    await t3.open(thread);
+    await yunoo.open(thread);
     const exists = (file: string) =>
       runPromise(
         Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(`${worktreePath}/${file}`)),

@@ -28,8 +28,8 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="t3nitro" />
-        <data android:scheme="t3nitro-dev" />
+        <data android:scheme="yunoonitro" />
+        <data android:scheme="yunoonitro-dev" />
       </intent-filter>
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
@@ -54,7 +54,7 @@
     </provider>
 
     <service
-      android:name="com.margelo.nitro.app.t3platform.T3FirebaseMessagingService"
+      android:name="com.margelo.nitro.app.yunooplatform.YunooFirebaseMessagingService"
       android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -86,7 +86,7 @@
     </receiver>
 
     <receiver
-      android:name=".T3WidgetExpiryReceiver"
+      android:name=".YunooWidgetExpiryReceiver"
       android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -94,11 +94,11 @@
     </receiver>
 
     <receiver
-      android:name="com.margelo.nitro.app.t3platform.T3AgentActivityDismissReceiver"
+      android:name="com.margelo.nitro.app.yunooplatform.YunooAgentActivityDismissReceiver"
       android:exported="false" />
 
     <receiver
-      android:name="com.margelo.nitro.app.t3platform.T3AgentActivityExpiryReceiver"
+      android:name="com.margelo.nitro.app.yunooplatform.YunooAgentActivityExpiryReceiver"
       android:exported="false" />
   </application>
 </manifest>

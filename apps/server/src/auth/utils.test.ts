@@ -1,6 +1,11 @@
+import { LEGACY_SESSION_COOKIE_NAME } from "@yunoo/shared/legacyBrand";
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveAuthClientMetadata, resolveSessionCookieName } from "./utils.ts";
+import {
+  deriveAuthClientMetadata,
+  resolveLegacySessionCookieNames,
+  resolveSessionCookieName,
+} from "./utils.ts";
 
 describe("deriveAuthClientMetadata", () => {
   it("records the forwarded client address of a request proxied by Tailscale Serve", () => {
@@ -33,7 +38,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "127.0.0.1",
-      instanceKey: "/tmp/t3-agent-one",
+      instanceKey: "/tmp/yunoo-agent-one",
       environmentId: "environment-one",
       development: true,
     });
@@ -41,13 +46,13 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "127.0.0.1",
-      instanceKey: "/tmp/t3-agent-two",
+      instanceKey: "/tmp/yunoo-agent-two",
       environmentId: "environment-two",
       development: true,
     });
 
-    expect(first).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_5775_[a-f0-9]{12}$/);
+    expect(first).toMatch(/^yunoo_session_5775_[a-f0-9]{12}$/);
+    expect(second).toMatch(/^yunoo_session_5775_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
   });
 
@@ -57,7 +62,7 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 3773,
       host: "192.168.1.50",
-      instanceKey: "/srv/t3-one",
+      instanceKey: "/srv/yunoo-one",
       environmentId: "environment-one",
       development: false,
     });
@@ -65,13 +70,42 @@ describe("session cookie isolation", () => {
       mode: "web",
       port: 5775,
       host: "192.168.1.50",
-      instanceKey: "/srv/t3-two",
+      instanceKey: "/srv/yunoo-two",
       environmentId: "environment-two",
       development: false,
     });
 
-    expect(first).toMatch(/^t3_session_[a-f0-9]{12}$/);
-    expect(second).toMatch(/^t3_session_[a-f0-9]{12}$/);
+    expect(first).toMatch(/^yunoo_session_[a-f0-9]{12}$/);
+    expect(second).toMatch(/^yunoo_session_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
+  });
+
+  it("still reads each cookie form under its name from before the rename", () => {
+    const server = {
+      port: 3773,
+      instanceKey: "/srv/yunoo",
+      environmentId: "environment-one",
+      development: false,
+    };
+    const renamed = (input: Parameters<typeof resolveSessionCookieName>[0]) =>
+      resolveSessionCookieName(input).replace(/^yunoo_session/, LEGACY_SESSION_COOKIE_NAME);
+
+    const desktop = { ...server, mode: "desktop" as const, host: "127.0.0.1" };
+    expect(resolveLegacySessionCookieNames(desktop)).toEqual([
+      `${LEGACY_SESSION_COOKIE_NAME}_3773`,
+    ]);
+
+    const loopback = { ...server, mode: "web" as const, host: "127.0.0.1" };
+    expect(resolveLegacySessionCookieNames(loopback)).toEqual([renamed(loopback)]);
+    expect(renamed(loopback)).toMatch(
+      new RegExp(`^${LEGACY_SESSION_COOKIE_NAME}_3773_[a-f0-9]{12}$`),
+    );
+
+    const lan = { ...server, mode: "web" as const, host: "192.168.1.50" };
+    expect(resolveLegacySessionCookieNames(lan)).toEqual([
+      renamed(lan),
+      LEGACY_SESSION_COOKIE_NAME,
+    ]);
+    expect(renamed(lan)).toMatch(new RegExp(`^${LEGACY_SESSION_COOKIE_NAME}_[a-f0-9]{12}$`));
   });
 });

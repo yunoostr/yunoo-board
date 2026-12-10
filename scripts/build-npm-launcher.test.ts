@@ -59,7 +59,7 @@ exit 7
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const key = `${yield* HostProcess.Platform}-${yield* HostProcess.Architecture}`;
-  const stem = `t3-${VERSION}-${key}`;
+  const stem = `yunoo-${VERSION}-${key}`;
   const archiveName = `${stem}.tar.gz`;
   yield* fs.makeDirectory(path.join(root, "release", stem, "node_modules/native"), {
     recursive: true,
@@ -121,7 +121,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
         // macOS temp directories sit under /var, a link to /private/var, and the launcher
         // reports the resolved path it runs from.
         const root = yield* fs.realPath(
-          yield* fs.makeTempDirectoryScoped({ prefix: "t3-npm-launcher-test-" }),
+          yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-npm-launcher-test-" }),
         );
         const output = yield* buildNpmLauncher({
           version: VERSION,
@@ -188,7 +188,7 @@ it.layer(NodeServices.layer)("build-npm-launcher", (it) => {
           ["--version|", `serve a b|${launcher}`, `--version|${launcher}`],
         );
 
-        yield* fs.writeFileString(path.join(versionDir, "yunoo"), "#!/t3-test-missing-loader\n");
+        yield* fs.writeFileString(path.join(versionDir, "yunoo"), "#!/yunoo-test-missing-loader\n");
         for (const _attempt of [1, 2]) {
           const cached = yield* run(process.execPath, [launcher, "serve"], { cwd: root, env });
           assert.equal(cached.exitCode, 1, cached.stderr);

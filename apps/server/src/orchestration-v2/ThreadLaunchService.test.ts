@@ -2198,9 +2198,9 @@ it.effect("creates a strong provider-thread mapping for an imported native sessi
 
 it.effect("shared intake preserves durable attachment bytes after a lost launch result", () => {
   const harness = makeHarness();
-  const layerFiles = ServerConfig.layerTest(process.cwd(), { prefix: "t3-message-intake-" }).pipe(
-    Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
-  );
+  const layerFiles = ServerConfig.layerTest(process.cwd(), {
+    prefix: "yunoo-message-intake-",
+  }).pipe(Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))));
   return Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const fs = yield* FileSystem.FileSystem;
@@ -2226,7 +2226,7 @@ it.effect("shared intake preserves durable attachment bytes after a lost launch 
       ...launchInput({ command: "intake-launch", thread: "intake-thread" }),
       initialMessage: {
         messageId: MessageId.make("intake-first"),
-        text: "First [file](t3-context://v1/file/intake-file)",
+        text: "First [file](yunoo-context://v1/file/intake-file)",
         context: {
           version: 1 as const,
           records: [
@@ -2484,7 +2484,7 @@ const withLayoutProject = <A, E>(
 ) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
   const layerGit = GitVcsDriver.layer.pipe(
-    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-launch-layout-" })),
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-launch-layout-" })),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
   const layerTaskFolders = layerTaskFoldersWithGit(state).pipe(
@@ -2496,7 +2496,7 @@ const withLayoutProject = <A, E>(
     const path = yield* Path.Path;
     const git = yield* GitVcsDriver.GitVcsDriver;
     const tmp = yield* fileSystem.realPath(
-      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-layout-" }),
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-launch-layout-" }),
     );
     const shop = path.join(tmp, "shop");
     const ran = path.join(tmp, "ran");
@@ -2513,7 +2513,7 @@ const withLayoutProject = <A, E>(
       path.join(shop, "yunoo.json"),
       JSON.stringify({
         worktreeLayout: {
-          create: `echo create >> "${ran}" && git worktree add -q -b "$T3_WORKTREE_BRANCH" "$T3_WORKTREE_PROJECT_PATH"`,
+          create: `echo create >> "${ran}" && git worktree add -q -b "$YUNOO_WORKTREE_BRANCH" "$YUNOO_WORKTREE_PROJECT_PATH"`,
         },
       }),
     );
@@ -2769,7 +2769,7 @@ const concurrentTaskFolderUses = [
 it.live.each(concurrentTaskFolderUses)("cancels task folder setup with %s", (concurrent) => {
   const state: TaskFoldersTestState = { workspaceRoot: "/unset", trackedFolders: [], thread: null };
   const layerGit = GitVcsDriver.layer.pipe(
-    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-launch-folders-" })),
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-launch-folders-" })),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
   const layerTaskFolders = layerTaskFoldersWithGit(state).pipe(
@@ -2786,7 +2786,7 @@ it.live.each(concurrentTaskFolderUses)("cancels task folder setup with %s", (con
         .pipe(Effect.map((result) => result.stdout.trim()));
     // A project folder that is not a repository, holding two that are.
     const shop = yield* fileSystem.realPath(
-      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-folders-" }),
+      yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-launch-folders-" }),
     );
     const repositories = [path.join(shop, "api"), path.join(shop, "web")];
     for (const folder of repositories) {
@@ -3197,7 +3197,7 @@ it.effect("runs a person's worktree request in a plain folder with nothing to ch
 );
 
 it.effect.each([
-  { name: "is missing", baseRef: "t3/renamed", startFromOrigin: false, origin: true },
+  { name: "is missing", baseRef: "yunoo/renamed", startFromOrigin: false, origin: true },
 ])("refuses a new worktree whose base ref $name", (testCase) =>
   Effect.gen(function* () {
     const harness = makeHarness({
@@ -3240,7 +3240,7 @@ it.effect("refuses a new worktree whose explicit branch already exists", () =>
     const git = yield* GitVcsDriver.GitVcsDriver;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "launch-branch-exists-" });
     const cwd = `${directory}/repo`;
-    const temporaryBranch = "t3code/0b5e7a1c-3f2d-4e8a-9b6c-1d2e3f4a5b6c";
+    const temporaryBranch = "yunoo/0b5e7a1c-3f2d-4e8a-9b6c-1d2e3f4a5b6c";
     yield* fs.makeDirectory(cwd);
     const command = (args: string[]) => git.execute({ operation: "launch-test", cwd, args });
     yield* command(["init", "-b", "main"]);

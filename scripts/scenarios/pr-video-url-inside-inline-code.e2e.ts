@@ -8,19 +8,24 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { environmentId, makeState, runPromise, test, WEB } from "./t3.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
+import { environmentId, makeState, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "A pull request description keeps a video URL literal inside inline code",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const workspace = await t3.project("Release");
+  async ({ yunoo, app, browser, screen }) => {
+    const workspace = await yunoo.project("Release");
     const origin = app.baseUrl!;
     const environment = await runPromise(environmentId(origin));
     const project = await runPromise(
       Effect.gen(function* () {
-        const issued = yield* makeState(T3_HOME).cli(["auth", "session", "issue", "--token-only"]);
+        const issued = yield* makeState(YUNOO_HOME).cli([
+          "auth",
+          "session",
+          "issue",
+          "--token-only",
+        ]);
         const { projects } = yield* HttpClient.execute(
           HttpClientRequest.get(`${origin}/api/projects`).pipe(
             HttpClientRequest.bearerToken(issued.stdout.trim()),
@@ -79,7 +84,7 @@ test(
     };
     // Open a previously viewed PR from the saved detail so the scenario needs no forge access.
     const host = new URL(detail.url).host;
-    await t3.open();
+    await yunoo.open();
     await browser.evaluate(
       async ({ environment, host, detailJson }) => {
         const { writePullRequestDetailSnapshot } = await import(
@@ -98,7 +103,7 @@ test(
       selectedEnvironmentId: environment,
       selectedHost: host,
     });
-    await t3.open(`/pull-requests?${query}`);
+    await yunoo.open(`/pull-requests?${query}`);
 
     const end = screen.getByText("End of description.", { exact: true });
     await end.waitFor();

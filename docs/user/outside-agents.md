@@ -13,13 +13,13 @@ Copy the environment's MCP URL from **Settings → Sharing & access** and add it
 
 - **Claude Code**:
   ```sh
-  claude mcp add --transport http t3 https://<environment-address>/mcp
-  claude mcp login t3   # add --no-browser on headless hosts
+  claude mcp add --transport http yunoo https://<environment-address>/mcp
+  claude mcp login yunoo   # add --no-browser on headless hosts
   ```
 - **Codex**:
   ```sh
-  codex mcp add t3 --url https://<environment-address>/mcp
-  codex mcp login t3    # add --no-browser on headless hosts
+  codex mcp add yunoo --url https://<environment-address>/mcp
+  codex mcp login yunoo    # add --no-browser on headless hosts
   ```
 - **ChatGPT / other OAuth MCP clients**: Add a custom remote MCP server pointing to `https://<environment-address>/mcp` with **OAuth** authentication (no client ID or secret needed).
 
@@ -33,10 +33,10 @@ The first time an outside agent connects, approve its sign-in page (from an alre
 
 ## Available tools and limits
 
-Tools that act as a running T3 thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `t3_worktree_handoff`) only work for agents running **inside** yunoo.
+Tools that act as a running yunoo thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `yunoo_worktree_handoff`) only work for agents running **inside** yunoo.
 
-- Use `t3_thread_launch` + `t3_thread_wait` / `t3_thread_read` to run and follow work.
-- Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `t3_thread_list`).
+- Use `yunoo_thread_launch` + `yunoo_thread_wait` / `yunoo_thread_read` to run and follow work.
+- Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `yunoo_thread_list`).
 - **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `YUNOO_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 ## Host scripts (`yunoo thread`)

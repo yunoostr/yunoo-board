@@ -25,6 +25,7 @@ import {
 } from "@yunoo/shared/cliRelease";
 
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import * as HttpObservability from "@yunoo/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
@@ -39,7 +40,7 @@ import {
 const PINNED_RUNTIME_DIR = "runtime";
 const PINNED_RUNTIME_INSTALL_TIMEOUT = Duration.minutes(10);
 const PINNED_RUNTIME_DOWNLOAD_STALL_TIMEOUT = Duration.minutes(1);
-const PINNED_RUNTIME_ARCHIVE_FILE = "t3-runtime-archive";
+const PINNED_RUNTIME_ARCHIVE_FILE = "yunoo-runtime-archive";
 // Separate layers share one install lock across this process.
 const pinnedRuntimeInstallLock = Semaphore.makeUnsafe(1);
 
@@ -752,11 +753,16 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
   },
 );
 
-/** Launcher names an install can hold: `yunoo`, and `t3` from before the rename. */
+/** Launcher names an install can hold: `yunoo`, and the one from before the rename. */
 export const launcherCommandNames = (platform: NodeJS.Platform) =>
-  (["yunoo", "t3"] as const).map((name) => (platform === "win32" ? `${name}.cmd` : name));
+  ["yunoo", LEGACY_LAUNCHER_NAME].map((name) => (platform === "win32" ? `${name}.cmd` : name));
 
-/** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/(yunoo|t3)[.exe]`. */
+const VERSION_EXECUTABLE = new RegExp(
+  String.raw`^(?!\.\.)[^\\/]+[\\/](?:yunoo|${LEGACY_LAUNCHER_NAME})(?:\.exe)?$`,
+  "i",
+);
+
+/** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/<launcher>[.exe]`. */
 export function isVersionExecutable(
   path: Path.Path,
   versionsDir: string,
@@ -764,9 +770,7 @@ export function isVersionExecutable(
 ): boolean {
   const relative = path.relative(versionsDir, path.resolve(candidate));
   // On another Windows drive, relative() returns the absolute path, like `D:\yunoo.exe`.
-  return (
-    !path.isAbsolute(relative) && /^(?!\.\.)[^\\/]+[\\/](?:yunoo|t3)(?:\.exe)?$/i.test(relative)
-  );
+  return !path.isAbsolute(relative) && VERSION_EXECUTABLE.test(relative);
 }
 
 /** The executable a `yunoo.cmd` shim written by the install script or `yunoo update` runs. */
@@ -876,7 +880,7 @@ export const writePosixLauncher = Effect.fn("cloud.pinned_runtime.write_posix_la
     const path = yield* Path.Path;
     const staging = yield* fs.makeTempFileScoped({
       directory: path.dirname(input.launcher),
-      prefix: ".t3-",
+      prefix: ".yunoo-",
     });
     yield* fs.writeFileString(staging, posixLauncherScript(input.executable));
     yield* fs.chmod(staging, 0o755);
@@ -921,7 +925,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
             Effect.map(windowsShimTarget),
             Effect.orElseSucceed(() => undefined),
           )
-        : // Fully resolved, through chained links and a symlinked T3 home alike.
+        : // Fully resolved, through chained links and a symlinked yunoo home alike.
           yield* fs.realPath(launcher).pipe(Effect.orElseSucceed(() => undefined));
     if (resolved === undefined) continue;
     const scriptTarget =
@@ -957,7 +961,7 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
 
 /**
  * Resolved executables rather than command lines: a server started through the `yunoo` symlink
- * shows up as `yunoo serve`, possibly from another T3 home that runs this home's runtimes. Windows
+ * shows up as `yunoo serve`, possibly from another yunoo home that runs this home's runtimes. Windows
  * has no symlink launcher, and its `yunoo.cmd` shim runs the absolute path, so command lines do there.
  */
 const runningExecutables = Effect.fn("cloud.pinned_runtime.running_executables")(function* () {
@@ -1082,7 +1086,7 @@ const selectUnusedRuntimes = Effect.fn("cloud.pinned_runtime.select_unused")(fun
     ...(yield* shellLauncherTargets(input.baseDir)),
     ...input.references,
   ].map(foldCase);
-  // Process executables are resolved, so they name the real path of a symlinked T3 home.
+  // Process executables are resolved, so they name the real path of a symlinked yunoo home.
   const realVersionsDir = yield* fs
     .realPath(versionsDir)
     .pipe(Effect.orElseSucceed(() => versionsDir));

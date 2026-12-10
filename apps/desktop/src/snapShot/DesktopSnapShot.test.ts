@@ -488,9 +488,9 @@ const layerTest = (
           DesktopEnvironment.DesktopEnvironment,
           DesktopEnvironment.DesktopEnvironment.of({
             platform,
-            displayName: "T3 Code (Dev)",
+            displayName: "yunoo (Dev)",
             stateDir: "/state",
-            linuxDesktopEntryName: "com.t3tools.T3Code.desktop",
+            linuxDesktopEntryName: "dev.yunoo.App.desktop",
             appRoot: "/repo",
             linuxApplicationsDir: "/test-data/applications",
           } as DesktopEnvironment.DesktopEnvironment["Service"]),
@@ -1185,7 +1185,7 @@ it.each([["darwin", "", "value", 650]] as const)(
 it.each([["com.google.Chrome", "Google Chrome – Profile"]])(
   "reads macOS %s page context with an accessibility title suffix",
   async (bundleId, suffix) => {
-    const title = "Issues · pingdotgg/t3code";
+    const title = "Issues · yunoostr/yunoo-board";
     const bounds = { x: 0, y: 33, width: 1470, height: 857 };
     const window = {
       role: "window",
@@ -1513,7 +1513,7 @@ it.effect.each([false])(
       platform: "macos",
       id: 42,
       title: "Setup",
-      owner: { name: "T3 Code", processId: 123, path: "/Applications/T3 Code.app" },
+      owner: { name: "yunoo", processId: 123, path: "/Applications/yunoo.app" },
       bounds: { x: 0, y: 0, width: 800, height: 600 },
     };
     activeWindowMock.mockReset().mockResolvedValue(active);
@@ -1530,7 +1530,7 @@ it.effect.each([false])(
           assert.equal(error.reason, "setup-failed");
           assert.equal(
             error.message,
-            'Could not capture a test snapshot. Capturing the window failed. macOS grants Screen Recording and Accessibility to each app separately. In System Settings, open Privacy & Security and check that "T3 Code (Dev)" is allowed for both.',
+            'Could not capture a test snapshot. Capturing the window failed. macOS grants Screen Recording and Accessibility to each app separately. In System Settings, open Privacy & Security and check that "yunoo (Dev)" is allowed for both.',
           );
         } else yield* service.setup("test-mac-capture");
         assert.equal(macCaptureMock.mock.calls.length, 1);

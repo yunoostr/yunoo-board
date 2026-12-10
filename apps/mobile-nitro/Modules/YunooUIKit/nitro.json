@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "yunoouikit"],
+  "apple": {
+    "moduleName": "YunooUIKit"
+  },
+  "android": {
+    "namespace": ["app", "yunoouikit"],
+    "cxxLibName": "YunooUIKit"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm"]
+}

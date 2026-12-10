@@ -59,7 +59,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
       unlistedThreadDetail: unlistedDetail,
       draftThreadExists: false,
     }) === "missing";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- closes the native window once its thread is deleted, archived or hidden by a tag filter
   useEffect(() => {
     if (gone) closeThreadPopout(threadRef);
   }, [gone, threadRef]);
@@ -77,7 +77,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
     (state) => state.userActionRevisionByThreadKey[popout.key] ?? 0,
   );
   const [panelActionsAtOpen] = useState(panelActions);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- returns the thread to the main window when the pop-out opens something in the right panel
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- returns the thread to the main window when the pop-out opens something in the right panel
   useEffect(() => {
     if (panelOpen && panelActions !== panelActionsAtOpen) returnToMainWindow();
   }, [panelActions, panelActionsAtOpen, panelOpen, returnToMainWindow]);
@@ -122,7 +122,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
 /** Draws each popped-out thread into its window. */
 export function ThreadPopoutHost() {
   const popouts = useThreadPopoutStore((state) => state.popouts);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- closes the native windows when a route without the app shell, such as /connect, unmounts this host
   useEffect(() => closeAllThreadPopouts, []);
   return popouts.map((popout) => <ThreadPopoutWindow key={popout.key} popout={popout} />);
 }

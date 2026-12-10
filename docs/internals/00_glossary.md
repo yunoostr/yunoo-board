@@ -14,7 +14,7 @@ Shared vocabulary across yunoo. Architecture and lifecycle constraints belong in
 | Worktree       | A separate Git checkout a thread can use instead of the project's main checkout.                  |
 | Thread         | The durable conversation and work history for a project. Survives provider process exits.         |
 | Turn           | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.   |
-| T3 home        | The base data directory. Runtime state normally lives under its `userdata` directory.             |
+| yunoo home     | The base data directory. Runtime state normally lives under its `userdata` directory.             |
 
 ## Orchestration
 

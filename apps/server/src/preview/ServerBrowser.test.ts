@@ -142,9 +142,9 @@ function makeSession(
       if (method === "Page.getFrameTree") return { frameTree: { frame: { id: "main" } } };
       if (method === "Page.createIsolatedWorld") {
         const worldContexts: Record<string, number> = {
-          "t3-preview-viewport": 9,
-          "t3-preview-title": 11,
-          "t3-preview": 1,
+          "yunoo-preview-viewport": 9,
+          "yunoo-preview-title": 11,
+          "yunoo-preview": 1,
         };
         return {
           executionContextId: worldContexts[(input as { worldName: string }).worldName] ?? 7,
@@ -564,7 +564,7 @@ const dependencies = Layer.mergeAll(
   }),
   PreviewAgentActivity.layer,
 ).pipe(
-  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-server-browser-" })),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-server-browser-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 const layer = ServerBrowser.layer.pipe(Layer.provideMerge(dependencies));
@@ -872,7 +872,7 @@ it.effect(
           input: {},
         });
 
-        expect(headlessTab.profileWarning).toContain("no T3 Code window");
+        expect(headlessTab.profileWarning).toContain("no yunoo window");
         expect(desktopTab.profileWarning).toBeUndefined();
 
         const events = yield* (yield* Manager.PreviewManager).subscribeEvents;
@@ -885,7 +885,7 @@ it.effect(
           operation: "status",
           input: {},
         });
-        expect(popup.profileWarning).toContain("no T3 Code window");
+        expect(popup.profileWarning).toContain("no yunoo window");
       }),
     ).pipe(Effect.provide(layer)),
 );
@@ -1033,7 +1033,7 @@ it.effect.each([{ truncated: false }])(
         let stagedPath: string | undefined;
         const download = Promise.withResolvers<{ saveAs: (path: string) => Promise<void> }>();
         const sandbox = NodeVM.createContext({
-          __t3Recorder: {
+          __yunooRecorder: {
             frame: async () => true,
             stop: async () => ({ mimeType: "video/webm", count: 1, bytes }),
             chunk: async () => {

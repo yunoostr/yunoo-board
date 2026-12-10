@@ -1,6 +1,6 @@
 # Contributing
 
-yunoo is an unofficial fork of T3 Code, built and maintained by a small team with a clear vision. We are explicitly NOT INTERESTED
+yunoo is an unofficial fork (see [Fork](README.md#fork)), built and maintained by a small team with a clear vision. We are explicitly NOT INTERESTED
 in new feature addition PRs from people outside of said team.
 
 We are much more bottlenecked by review capacity than we are creativity, tokens or code. It takes more
@@ -105,7 +105,7 @@ the old one.
 
 ## Forks and branding
 
-The source code is MIT licensed, so you are welcome to fork it. yunoo is itself an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with T3 Tools, Inc. The MIT license does not cover T3's trademarks; see [TRADEMARK.md](./TRADEMARK.md).
+The source code is MIT licensed, so you are welcome to fork it. yunoo is itself an unofficial fork; see [Fork](README.md#fork) for what it comes from and what the license covers.
 
 ## Setup
 

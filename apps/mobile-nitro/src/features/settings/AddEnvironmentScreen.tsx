@@ -7,7 +7,7 @@ import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { yunooPlatform } from "../../platform/native.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { connectPairingUrl } from "../../state/environments.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -42,7 +42,7 @@ export function AddEnvironmentScreen() {
       mountedRef.current = false;
     };
   }, []);
-  // A pairing link (`t3nitro://connections/new?pairingUrl=…`) fills the form; it never connects.
+  // A pairing link (`yunoonitro://connections/new?pairingUrl=…`) fills the form; it never connects.
   const linkedPairingUrl =
     (useRoute().params as SettingsRoutes["AddEnvironment"])?.pairingUrl ?? "";
   const [prefilledFrom, setPrefilledFrom] = useState(linkedPairingUrl);
@@ -92,7 +92,7 @@ export function AddEnvironmentScreen() {
       mNow(msg("Camera access was denied for this app. Open Settings to enable it.")),
       [{ title: mNow(msg("Cancel")), style: "cancel" }, { title: mNow(msg("Open Settings")) }],
     );
-    if (choice === 1) t3Platform().openAppSettings();
+    if (choice === 1) yunooPlatform().openAppSettings();
   };
 
   const onScan = (data: string) => {

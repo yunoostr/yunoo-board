@@ -18,7 +18,7 @@ import {
   toolOutputImageBlocks,
   toolOutputImages,
 } from "@yunoo/shared/toolOutput";
-import { resolveT3McpToolId } from "@yunoo/shared/t3McpToolPresentation";
+import { resolveYunooMcpToolId } from "@yunoo/shared/yunooMcpToolPresentation";
 import { replaceThreadLinks, threadLinkCandidates } from "@yunoo/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
 
@@ -28,7 +28,10 @@ export function threadReadTarget(
   item: OrchestrationV2TurnItem | undefined,
   sourceEnvironmentId: EnvironmentId,
 ) {
-  if (item?.type !== "dynamic_tool" || resolveT3McpToolId(item.toolName) !== "t3_thread_read") {
+  if (
+    item?.type !== "dynamic_tool" ||
+    resolveYunooMcpToolId(item.toolName) !== "yunoo_thread_read"
+  ) {
     return null;
   }
   const input = isRecord(item.input) ? item.input : undefined;

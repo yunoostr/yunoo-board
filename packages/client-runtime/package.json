@@ -240,9 +240,9 @@
       "types": "./src/voice-input/index.ts",
       "default": "./src/voice-input/index.ts"
     },
-    "./t3ToolSummary": {
-      "types": "./src/t3ToolSummary.ts",
-      "default": "./src/t3ToolSummary.ts"
+    "./yunooToolSummary": {
+      "types": "./src/yunooToolSummary.ts",
+      "default": "./src/yunooToolSummary.ts"
     },
     "./state/revisionedQuery": {
       "types": "./src/state/revisionedQuery.ts",

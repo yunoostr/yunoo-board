@@ -6,7 +6,6 @@ node_modules
 *.tsbuildinfo
 apps/*/dist
 apps/*/dist-exe
-infra/*/dist
 .astro
 packages/*/dist
 .env
@@ -14,7 +13,6 @@ packages/*/dist
 build/
 .logs/
 release/
-.t3
 .yunoo
 .idea/
 apps/web/.playwright

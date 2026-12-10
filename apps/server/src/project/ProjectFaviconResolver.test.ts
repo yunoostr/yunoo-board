@@ -9,13 +9,13 @@ import * as Tracer from "effect/Tracer";
 
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as ProjectFaviconResolver from "./ProjectFaviconResolver.ts";
-import * as T3ProjectFileLoader from "./T3ProjectFileLoader.ts";
+import * as YunooProjectFileLoader from "./YunooProjectFileLoader.ts";
 
 const layerTest = Layer.empty.pipe(
   Layer.provideMerge(
     ProjectFaviconResolver.layer.pipe(
       Layer.provide(WorkspacePaths.layer),
-      Layer.provide(T3ProjectFileLoader.layer),
+      Layer.provide(YunooProjectFileLoader.layer),
     ),
   ),
   Layer.provideMerge(NodeServices.layer),
@@ -24,7 +24,7 @@ const layerTest = Layer.empty.pipe(
 const makeTempDir = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   return yield* fileSystem.makeTempDirectoryScoped({
-    prefix: "t3code-project-favicon-",
+    prefix: "yunoo-project-favicon-",
   });
 });
 
@@ -80,7 +80,9 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
             (span) => span.status._tag === "Ended" && Exit.hasInterrupts(span.status.exit),
           ).length,
         ).toBe(0);
-        expect(probes.every((span) => span.attributes.get("t3.trace.routine") === true)).toBe(true);
+        expect(probes.every((span) => span.attributes.get("yunoo.trace.routine") === true)).toBe(
+          true,
+        );
       }),
     );
   });
@@ -102,12 +104,12 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
       }),
     );
 
-    it.effect("still reads a legacy t3.json iconPath when yunoo.json is absent", () =>
+    it.effect("still reads a legacy yunoo.json iconPath when yunoo.json is absent", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
         const path = yield* Path.Path;
         const cwd = yield* makeTempDir;
-        yield* writeTextFile(cwd, "t3.json", '{ "iconPath": "brand/mark.svg" }');
+        yield* writeTextFile(cwd, "yunoo.json", '{ "iconPath": "brand/mark.svg" }');
         yield* writeTextFile(cwd, "brand/mark.svg", "<svg>mark</svg>");
         yield* writeTextFile(cwd, "favicon.svg", "<svg>favicon</svg>");
 

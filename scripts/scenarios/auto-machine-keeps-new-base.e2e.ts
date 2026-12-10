@@ -2,20 +2,20 @@ import { expect } from "e2e";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
 import { run } from "./shell.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { makeState, rpcClient, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "Automatic routing keeps a base branch just created on the destination machine",
   WEB,
-  async ({ t3, app, screen, browser }) => {
+  async ({ yunoo, app, screen, browser }) => {
     const repository = {
       ".git/config": '[remote "origin"]\n\turl = https://github.com/scenario/demo.git\n',
       "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "worktree" }),
     };
-    await t3.project("demo", repository);
+    await yunoo.project("demo", repository);
     const configure = (home: string, origin: string) =>
       runPromise(
         Effect.scoped(
@@ -30,7 +30,7 @@ test(
           }),
         ),
       );
-    await configure(T3_HOME, app.baseUrl ?? "");
+    await configure(YUNOO_HOME, app.baseUrl ?? "");
     const second = makeState(SECOND_HOME);
     const server = startSecondServer(app.baseUrl ?? "");
     try {
@@ -62,7 +62,7 @@ test(
         ),
       );
 
-      await t3.open();
+      await yunoo.open();
       await screen
         .getByRole("combobox", /^Branch: (From )?main/)
         .first()

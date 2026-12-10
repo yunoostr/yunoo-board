@@ -122,7 +122,7 @@ const buildExeCmd = Command.make(
       yield* Effect.log("[cli] Building single-executable...");
       const target = Option.getOrUndefined(config.target);
       const spawnCommand = yield* resolveSpawnCommand("vp", ["pack"]);
-      const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-asset-" });
+      const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-cli-asset-" });
       const pack = (packMode: "bundle" | "1") =>
         runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
@@ -209,7 +209,7 @@ const publishCmd = Command.make(
 ).pipe(Command.withDescription("Publish the yunoo launcher to npm."));
 
 const cli = Command.make("cli").pipe(
-  Command.withDescription("T3 server build & publish CLI."),
+  Command.withDescription("yunoo server build & publish CLI."),
   Command.withSubcommands([buildCmd, buildExeCmd, publishCmd]),
 );
 

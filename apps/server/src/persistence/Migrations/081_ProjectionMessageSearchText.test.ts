@@ -8,18 +8,23 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../Migrations.ts";
 
 const createdAt = "2026-10-01T00:00:00.000Z";
-const quote = serializeAssistantCitation({
-  version: 1,
-  environmentId: EnvironmentId.make("environment:local"),
-  threadId: ThreadId.make("thread:quoted"),
-  messageId: MessageId.make("quoted-answer"),
-  text: "A lighthouse guides ships safely through the darkness.",
-  comment: "what are you talking about",
-  start: 0,
-  end: 54,
-  prefix: "beacon01",
-  suffix: "harbor",
-});
+// Messages this migration reads were written before the rename, with the old link scheme.
+const written = (markdown: string) => markdown.replace("yunoo-citation:", "t3-citation:");
+
+const quote = written(
+  serializeAssistantCitation({
+    version: 1,
+    environmentId: EnvironmentId.make("environment:local"),
+    threadId: ThreadId.make("thread:quoted"),
+    messageId: MessageId.make("quoted-answer"),
+    text: "A lighthouse guides ships safely through the darkness.",
+    comment: "what are you talking about",
+    start: 0,
+    end: 54,
+    prefix: "beacon01",
+    suffix: "harbor",
+  }),
+);
 const readable =
   "A lighthouse guides ships safely through the darkness.\nComment: what are you talking about";
 const indexed = (sql: SqlClient.SqlClient, phrase: string) =>
@@ -52,17 +57,19 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
         yield* insertMessage("unreadable", 20261001);
         yield* insertMessage(
           "accented",
-          serializeAssistantCitation({
-            version: 1,
-            environmentId: EnvironmentId.make("environment:local"),
-            threadId: ThreadId.make("thread:quoted"),
-            messageId: MessageId.make("quoted-answer"),
-            text: "The kittiwake's résumé",
-            start: 0,
-            end: 22,
-            prefix: "",
-            suffix: "",
-          }),
+          written(
+            serializeAssistantCitation({
+              version: 1,
+              environmentId: EnvironmentId.make("environment:local"),
+              threadId: ThreadId.make("thread:quoted"),
+              messageId: MessageId.make("quoted-answer"),
+              text: "The kittiwake's résumé",
+              start: 0,
+              end: 22,
+              prefix: "",
+              suffix: "",
+            }),
+          ),
         );
         yield* Effect.forEach(
           Array.from({ length: 501 }, (_, index) => `page-${String(index).padStart(3, "0")}`),

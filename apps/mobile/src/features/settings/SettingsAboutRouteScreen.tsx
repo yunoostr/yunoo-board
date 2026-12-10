@@ -50,7 +50,6 @@ function AppSettingsSection() {
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
       />
-      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
       <View className="flex-row items-center gap-4 p-4">
         <SymbolView
           name="info.circle"

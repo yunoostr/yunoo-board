@@ -1,6 +1,6 @@
 # yunoo docs
 
-yunoo is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code), not affiliated with T3 Tools, Inc. The mobile apps, T3 Connect and automatic updates are not available in yunoo.
+yunoo is an unofficial fork; see [Fork](../README.md#fork). The mobile apps, the cloud relay and automatic updates are not available in yunoo.
 
 ## Using yunoo
 

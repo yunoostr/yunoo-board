@@ -49,7 +49,7 @@ export function desktopFrontendPlugin(
   keyDirectory = NodePath.join(NodeOS.homedir(), ".yunoo", "frontend-keys"),
 ): Plugin {
   return {
-    name: "t3code:desktop-frontend",
+    name: "yunoo:desktop-frontend",
     apply: "serve",
     configureServer(server) {
       let identity: ReturnType<typeof worktreeKey> | undefined;
@@ -69,7 +69,7 @@ export function desktopFrontendPlugin(
         res.setHeader("Cache-Control", "no-store");
         res.setHeader(DESKTOP_FRONTEND_HEADER, instance);
         if (url === DESKTOP_FRONTEND_WATCH_PATH) {
-          server.config.logger.info(`[T3 Code] Frontend fingerprint ${fingerprint}`);
+          server.config.logger.info(`[yunoo] Frontend fingerprint ${fingerprint}`);
           res.setHeader(DESKTOP_FRONTEND_KEY, publicKey);
           res.setHeader(
             DESKTOP_FRONTEND_PROOF,

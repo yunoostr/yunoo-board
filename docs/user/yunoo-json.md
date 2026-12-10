@@ -2,7 +2,7 @@
 
 Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
 
-A repository that still has a `t3.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to silence the warning.
+A repository that still has a `yunoo.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to silence the warning.
 
 ## Inheritance order
 
@@ -22,7 +22,7 @@ There is no hosted JSON schema in yunoo. Example:
   "iconPath": "assets/logo.svg",
   "defaultThreadEnvMode": "worktree",
   "worktreeSubmodules": "top-level",
-  "worktreeSparsePatternsPath": ".t3/sparse-checkout",
+  "worktreeSparsePatternsPath": ".yunoo/sparse-checkout",
   "ignoreRepositories": ["vendor/big"],
   "scripts": [
     {
@@ -69,7 +69,7 @@ Import `yunoo.json` scripts or define local actions in **Settings â†’ Projects â
 | Field                 | Description                                                                                                                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                | Display name in the actions menu.                                                                                                                                                             |
-| `command`             | Shell command run in a T3 terminal at the project root.                                                                                                                                       |
+| `command`             | Shell command run in a yunoo terminal at the project root.                                                                                                                                    |
 | `icon`                | `"play"` (default), `"test"`, `"lint"`, `"configure"`, `"build"`, or `"debug"`.                                                                                                               |
 | `runOnWorktreeCreate` | Runs automatically when a new worktree is created. Skipped for agent-initiated worktrees below **Full access**.                                                                               |
 | `async`               | For `runOnWorktreeCreate` only: `true` (default) starts the agent immediately; `false` waits for the script to finish first.                                                                  |

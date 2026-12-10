@@ -1,6 +1,6 @@
 # yunoo
 
-**Unofficial fork of T3 Code, not affiliated with T3 Tools, Inc.**
+**Unofficial fork, not affiliated with the original project. See [Fork](#fork).**
 
 yunoo runs coding agents on your machine and gives them one fast interface. The direction of the project is a team of bots in a coding interface, where each bot has a role and they work together on the same project. This is under construction and not delivered yet.
 
@@ -19,7 +19,7 @@ vp run dev
 
 Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/operations/00_development.md#first-checkout) has ports and test data, and [Install yunoo](./docs/user/install.md#providers) has the steps for each agent.
 
-There is no packaged download yet. The mobile apps, T3 Connect and automatic updates are not available in yunoo.
+There is no packaged download yet. The mobile apps, the cloud relay and automatic updates are not available in yunoo.
 
 ## Documentation
 

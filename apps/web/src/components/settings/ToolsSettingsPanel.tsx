@@ -50,7 +50,7 @@ import {
   formatAgentSourcesDetail,
   gatewayOffImpact,
   groupMcpServers,
-  isAgentMcpServerInT3,
+  isAgentMcpServerInYunoo,
   mcpServerNote,
   sortAgentMcpServers,
   type McpServerGroup,
@@ -69,7 +69,7 @@ const SUBGRID_ROW =
 
 /**
  * Settings → Tools: the environment's own MCP servers, which every agent there gets, the sign-ins
- * T3 holds for them, and the servers agents load from their own configs, ready to add.
+ * yunoo holds for them, and the servers agents load from their own configs, ready to add.
  */
 export function ToolsSettingsPanel() {
   const gt = useGT();
@@ -463,7 +463,7 @@ function McpGatewayServerRow({
 
   const group = classifyMcpServerGroup(server);
   const offersSignIn = server.signIn === "signed-out" && server.unavailable === undefined;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sign-in a save asked for starts once the environment reports the new server's status
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the sign-in a save asked for starts once the environment reports the new server's status
   useEffect(() => {
     if (!signInNext) return;
     onSignInNextHandled();
@@ -916,7 +916,7 @@ function AgentMcpServerRows({
           <span />
         </div>
         {servers.map((server, index) => {
-          const added = isAgentMcpServerInT3(server, configs);
+          const added = isAgentMcpServerInYunoo(server, configs);
           const unsupported = server.transport === undefined;
           const quiet = added || unsupported;
           const compactSources = formatAgentSourcesCompact(server.sources);

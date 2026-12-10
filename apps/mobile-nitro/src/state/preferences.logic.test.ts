@@ -60,7 +60,7 @@ describe("decodePreferences", () => {
       followUpBehavior: "queue",
       composerEnterBehavior: "newline",
       projectGroupingMode: "repository_path",
-      threadListFilters: { environmentId: null, projectKey: "repo:github.com/t3/code" },
+      threadListFilters: { environmentId: null, projectKey: "repo:github.com/yunoo/code" },
       threadSearchHistory: ["flaky deploy", "sidebar"],
       pullRequestListFilters: {
         environmentId: null,
@@ -102,7 +102,7 @@ describe("decodePreferences", () => {
         keep: [],
       },
       threadListWorkingShelfExpanded: true,
-      threadListCollapsedProjectFolders: ["repo:github.com/t3/code"],
+      threadListCollapsedProjectFolders: ["repo:github.com/yunoo/code"],
       threadListSnoozedShelfExpanded: true,
       threadListSettledShelfExpanded: false,
       workflowQuestionKind: "approval",

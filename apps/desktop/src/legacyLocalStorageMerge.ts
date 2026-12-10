@@ -1,14 +1,16 @@
+import { renamedStorageKey } from "@yunoo/shared/legacyBrand";
+
 interface MergeStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-const PROMPT_STASH_KEY = "t3code:prompt-stash:v2";
-const COMPOSER_DRAFTS_KEY = "t3code:composer-drafts:v1";
+const PROMPT_STASH_KEY = "yunoo:prompt-stash:v2";
+const COMPOSER_DRAFTS_KEY = "yunoo:composer-drafts:v1";
 const NOT_IMPORTED_KEYS = new Set([
   // Identifies one running install to the server; two apps must not share it.
-  "t3.backgroundActivity.clientId",
-  "t3code:snap-shot-setup-resume:v1",
+  "yunoo.backgroundActivity.clientId",
+  "yunoo:snap-shot-setup-resume:v1",
 ]);
 /** Matches MAX_STASH_ENTRIES in apps/web/src/promptStashStore.ts. */
 const MAX_STASH_ENTRIES = 20;
@@ -81,13 +83,14 @@ export function mergeLegacyLocalStorage(
   legacyItems: Readonly<Record<string, string>>,
 ): boolean {
   let complete = true;
-  // Stash and drafts first, so a full quota costs layout state rather than prompts.
-  const keys = Object.keys(legacyItems).sort(
-    (left, right) => Number(isMergedKey(right)) - Number(isMergedKey(left)),
+  // The old profile still spells keys the way they were before the rename to yunoo.
+  const renamed = Object.entries(legacyItems).map(
+    ([key, value]) => [renamedStorageKey(key) ?? key, value] as const,
   );
-  for (const key of keys) {
+  // Stash and drafts first, so a full quota costs layout state rather than prompts.
+  renamed.sort(([left], [right]) => Number(isMergedKey(right)) - Number(isMergedKey(left)));
+  for (const [key, legacy] of renamed) {
     if (NOT_IMPORTED_KEYS.has(key)) continue;
-    const legacy = legacyItems[key]!;
     const current = storage.getItem(key);
     const next = current === null ? legacy : mergeValue(key, current, legacy);
     if (next === null || next === current) continue;

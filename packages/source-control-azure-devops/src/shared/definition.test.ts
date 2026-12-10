@@ -12,19 +12,19 @@ const parse = (url: string) => definition.parseChangeRequestUrl(new URL(url));
 
 describe("Azure DevOps change request URLs", () => {
   it("reads both hosted URL forms", () => {
-    expect(parse("https://dev.azure.com/acme/platform/_git/t3code/pullrequest/17")).toEqual({
+    expect(parse("https://dev.azure.com/acme/platform/_git/yunoo/pullrequest/17")).toEqual({
       host: "dev.azure.com",
-      repository: "acme/platform/_git/t3code",
+      repository: "acme/platform/_git/yunoo",
       number: 17,
-      repositoryUrl: "https://dev.azure.com/acme/platform/_git/t3code",
+      repositoryUrl: "https://dev.azure.com/acme/platform/_git/yunoo",
     });
-    expect(
-      parse("https://acme.visualstudio.com/platform/_git/t3code/pullrequest/17"),
-    ).toMatchObject({
-      host: "acme.visualstudio.com",
-      repository: "platform/_git/t3code",
-      number: 17,
-    });
+    expect(parse("https://acme.visualstudio.com/platform/_git/yunoo/pullrequest/17")).toMatchObject(
+      {
+        host: "acme.visualstudio.com",
+        repository: "platform/_git/yunoo",
+        number: 17,
+      },
+    );
   });
 
   it.each([
@@ -92,12 +92,12 @@ describe("Azure DevOps repository keys", () => {
 
   it("gives a repository the same key over SSH as over HTTPS", () => {
     for (const remote of [
-      "git@ssh.dev.azure.com:v3/T3Tools/Platform/T3Code",
-      "ssh://git@ssh.dev.azure.com:22/v3/T3Tools/Platform/T3Code",
-      "https://T3Tools@dev.azure.com/T3Tools/Platform/_git/T3Code",
+      "git@ssh.dev.azure.com:v3/yunoostr/Platform/Yunoo",
+      "ssh://git@ssh.dev.azure.com:22/v3/yunoostr/Platform/Yunoo",
+      "https://yunoostr@dev.azure.com/yunoostr/Platform/_git/Yunoo",
     ]) {
       expect(registry.repositoryKeyFromRemote(remote), remote).toBe(
-        "dev.azure.com/t3tools/platform/_git/t3code",
+        "dev.azure.com/yunoostr/platform/_git/yunoo",
       );
     }
   });

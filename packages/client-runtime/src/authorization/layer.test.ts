@@ -43,7 +43,7 @@ function recordedFetch(responses: ReadonlyArray<RecordedResponse>, descriptor?: 
   let responseIndex = 0;
   const fetchFn = ((input, init) => {
     calls.push([input, init ?? {}]);
-    if (descriptor !== undefined && String(input).endsWith("/.well-known/t3/environment")) {
+    if (descriptor !== undefined && String(input).endsWith("/.well-known/yunoo/environment")) {
       return Promise.resolve(Response.json(descriptor));
     }
     const response = responses[responseIndex++];
@@ -184,8 +184,8 @@ describe("RemoteEnvironmentAuthorization", () => {
       }
       expect(harness.fetch.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(
         directWebSocketHeaders
-          ? ["/.well-known/t3/environment"]
-          : ["/.well-known/t3/environment", "/api/auth/websocket-ticket/rpc"],
+          ? ["/.well-known/yunoo/environment"]
+          : ["/.well-known/yunoo/environment", "/api/auth/websocket-ticket/rpc"],
       );
     }),
   );
@@ -257,11 +257,11 @@ describe("RemoteEnvironmentAuthorization", () => {
       expect(harness.fetch.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
         "/api/auth/websocket-ticket/rpc",
         ...Array.from({ length: 4 }, () => [
-          "/.well-known/t3/environment",
+          "/.well-known/yunoo/environment",
           "/api/auth/websocket-ticket/rpc",
         ]).flat(),
         "/api/auth/websocket-ticket/rpc",
-        "/.well-known/t3/environment",
+        "/.well-known/yunoo/environment",
         "/api/auth/websocket-ticket/rpc",
       ]);
     }),

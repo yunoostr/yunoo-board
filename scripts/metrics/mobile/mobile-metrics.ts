@@ -69,7 +69,7 @@ const prepareBenchProject = (forge: FakeGitHub) =>
   Effect.fn("mobileMetrics.prepareProject")(function* (workspace: string) {
     const fs = yield* FileSystem.FileSystem;
     const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: workspace });
-    const author = ["-c", "user.email=bench@t3.codes", "-c", "user.name=bench"];
+    const author = ["-c", "user.email=bench@example.com", "-c", "user.name=bench"];
     yield* git(["branch", "-M", "main"]);
     yield* fs.makeDirectory(NodePath.join(workspace, "src"), { recursive: true });
     for (let index = 0; index < DIFF_FILES; index++)
@@ -112,7 +112,7 @@ const memorySample = Effect.fn("mobileMetrics.memory")(function* (
   label: string,
   out: string,
 ) {
-  const heap = yield* device.evaluate("__t3Behavior.heap()").pipe(
+  const heap = yield* device.evaluate("__yunooBehavior.heap()").pipe(
     Effect.map((value) => {
       // Older probes return the byte count itself.
       if (typeof value === "number") return value;
@@ -168,7 +168,7 @@ const measureOnce = Effect.fn("mobileMetrics.measureOnce")(function* (options: M
       ? SCROLL_HOME_THREAD_COUNT
       : 0,
     checkout: options.checkout,
-    metroEnv: options.renders ? { EXPO_PUBLIC_T3_RENDER_COUNTER: "1" } : {},
+    metroEnv: options.renders ? { EXPO_PUBLIC_YUNOO_RENDER_COUNTER: "1" } : {},
     build: options.build,
     environment: {
       serverEnv: forge.env,
@@ -192,7 +192,7 @@ const measureOnce = Effect.fn("mobileMetrics.measureOnce")(function* (options: M
     long: { id: session.longThread, title: session.longTitle },
   };
   const supported = yield* device
-    .evaluate("typeof __t3Behavior.perfStart")
+    .evaluate("typeof __yunooBehavior.perfStart")
     .pipe(Effect.orElseSucceed(() => "undefined"));
   if (supported !== "function") {
     const reason = "this checkout's behavior probe has no perf window";
@@ -257,7 +257,7 @@ const measureOnce = Effect.fn("mobileMetrics.measureOnce")(function* (options: M
     soak.push({ iteration, case: name, heapMB: at.heapMB, processMB: at.processMB });
     // What the app retains, so heap growth can be traced to atoms or mounted components.
     const retention = yield* device
-      .evaluate("__t3Behavior.retention()")
+      .evaluate("__yunooBehavior.retention()")
       .pipe(Effect.orElseSucceed(() => null));
     if (typeof retention === "string")
       yield* Effect.promise(() =>

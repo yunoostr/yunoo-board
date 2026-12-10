@@ -1,5 +1,6 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { LEGACY_BOOT_SERVICE } from "@yunoo/shared/legacyBrand";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -58,11 +59,11 @@ export {
   serviceUnitProgramOf as bootServiceProgramOf,
 } from "./serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
+const BOOT_SERVICE_NAME = "yunoo";
 export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
 // `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+// (dev.yunoo.app), so launchd and TCC records never collide.
+export const BOOT_SERVICE_LAUNCHD_LABEL = "dev.yunoo.app.service";
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -96,7 +97,7 @@ export interface BootServicePlan {
 }
 
 // systemd refuses an executable with a quote, backslash or control character even when
-// quoted. The executable lives under the T3 home, so this also catches a home with a newline.
+// quoted. The executable lives under the yunoo home, so this also catches a home with a newline.
 const systemdUnsafeValue = (plan: BootServicePlan) =>
   /[\x00-\x1f\x7f"'\\]/.test(plan.program[0] ?? "");
 
@@ -108,7 +109,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=T3 Code server",
+    "Description=yunoo server",
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
@@ -232,7 +233,7 @@ export function renderBootServiceTask(
   return [
     `<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">`,
     `  <RegistrationInfo>`,
-    `    <Description>T3 Code server</Description>`,
+    `    <Description>yunoo server</Description>`,
     `  </RegistrationInfo>`,
     `  <Triggers>`,
     `    <LogonTrigger>`,
@@ -311,7 +312,7 @@ const defaultSystemdUnitDir = (path: Path.Path, homeDir: string, xdgConfigHome: 
   );
 
 const scheduledTaskPath = (path: Path.Path, localAppData: string) =>
-  path.join(localAppData, "t3code", BOOT_SERVICE_TASK_FILE);
+  path.join(localAppData, "yunoo", BOOT_SERVICE_TASK_FILE);
 
 const launchdPlistPath = (path: Path.Path, homeDir: string) =>
   path.join(homeDir, "Library", "LaunchAgents", BOOT_SERVICE_PLIST_FILE);
@@ -637,7 +638,7 @@ export class BootServiceInstallError extends Schema.TaggedError<BootServiceInsta
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return "Could not set up the T3 Code background service.";
+    return "Could not set up the yunoo background service.";
   }
 }
 
@@ -660,15 +661,15 @@ export function formatBootServiceProblem(
 ): string {
   switch (problem) {
     case "user-manager-unavailable":
-      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run T3 with sudo.";
+      return "Cannot reach the systemd user manager. Run `systemctl --user status` in a login session for the service user. Install your distribution's systemd user-session support if it is missing; do not run yunoo with sudo.";
     case "linger-unavailable":
       return 'Cannot check whether this user can run services after logout. Run `loginctl show-user "$(id -un)" --property=Linger` and check that systemd-logind is available.';
     case "linger-disabled":
-      return 'Lingering is disabled. T3 Code will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
+      return 'Lingering is disabled. yunoo will stop when your last login session ends and will not start at boot. Run `sudo loginctl enable-linger "$(id -un)"` on this machine, then retry the service command as your normal user.';
     case "service-disabled":
       return `The service is not enabled to start automatically. Run \`${commands.install}\` to repair it.`;
     case "service-stopped":
-      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status t3code.service\`), then run \`${commands.install}\`.`;
+      return `The service is not running. Check the service log (on Linux, also \`systemctl --user status yunoo.service\`), then run \`${commands.install}\`.`;
     case "restart-pending":
       return `A newer version is installed but the service is still running the previous one. Run \`${commands.restart}\` to switch.`;
   }
@@ -718,7 +719,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   },
 ) {
   override get message(): string {
-    return `The T3 Code service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`yunoo service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
+    return `The yunoo service on this machine serves ${this.installedBaseDir}, not ${this.baseDir}. Pass ${formatBootServiceBaseDirOption(this.installedBaseDir)} to manage it, or run \`yunoo service uninstall ${formatBootServiceBaseDirOption(this.installedBaseDir)}\` first to move it; both data directories are kept.`;
   }
 
   // A refusal the user fixes by rerunning, so the CLI prints the message, not a stack trace.
@@ -732,7 +733,7 @@ export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootS
   { baseDir: Schema.String },
 ) {
   override get message(): string {
-    return `systemd cannot run T3 Code from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another T3 home with --base-dir.`;
+    return `systemd cannot run yunoo from ${JSON.stringify(this.baseDir)}: the path contains a quote, backslash or control character. Choose another yunoo home with --base-dir.`;
   }
 
   override get [CliError.userMessage]() {
@@ -756,7 +757,7 @@ export interface BootServiceStatus {
   readonly current: boolean;
   readonly installedVersion?: string;
   readonly installedBaseDir?: string;
-  /** Set when the installed unit serves a different T3 home than this CLI. */
+  /** Set when the installed unit serves a different yunoo home than this CLI. */
   readonly otherBaseDir?: string;
   readonly problems?: ReadonlyArray<BootServiceProblem>;
   readonly unitPath: string;
@@ -820,9 +821,15 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   // Root under sudo must not reach or start a separate root service.
   const rootUnderSudo =
     uid === 0 && (yield* Config.String("SUDO_USER").pipe(Config.withDefault(""))) !== "";
+  const serviceUnitName = yield* Config.String(SERVICE_UNIT_ENV).pipe(Config.withDefault(""));
   const runningInsideService = [BOOT_SERVICE_UNIT_FILE, BOOT_SERVICE_TASK_FILE].includes(
-    yield* Config.String(SERVICE_UNIT_ENV).pipe(Config.withDefault("")),
+    serviceUnitName,
   );
+  const runningInsideLegacyService = [
+    LEGACY_BOOT_SERVICE.systemdUnitFile,
+    `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
+    LEGACY_BOOT_SERVICE.taskFile,
+  ].includes(serviceUnitName);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const processRunner = yield* ProcessRunner.ProcessRunner;
@@ -881,7 +888,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }),
   );
   // During an update, the running CLI and a PATH inherited from the service name the runtime
-  // being replaced, possibly through another spelling of a symlinked T3 home. The service and
+  // being replaced, possibly through another spelling of a symlinked yunoo home. The service and
   // its agent shells should find the runtime it starts.
   const realVersionsDir = yield* canonicalPath(versionsDir);
   const pathDirectories = yield* Effect.forEach(
@@ -917,6 +924,10 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     systemRoot:
       (yield* windowsVariable("SystemRoot")) || (yield* windowsVariable("windir")) || "C:\\Windows",
   };
+  const legacyTaskName = LEGACY_BOOT_SERVICE.taskName(
+    yield* windowsVariable("USERDOMAIN"),
+    yield* windowsVariable("USERNAME"),
+  );
   // The unit is per user, so the launcher to stop is the one serving the installed unit's home.
   const launcherLockPath = (unit: Option.Option<string>) =>
     serviceLauncherLockPath(
@@ -1292,6 +1303,107 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const handOffRestart = (handoff: BootServiceHandoff) =>
     runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
 
+  /**
+   * Removes the unit a version from before the rename installed, on install and on uninstall, so
+   * at most one service remains. True when there was one. From inside that service the old unit is
+   * only disabled: stopping it would stop this install, and the new unit starts at the next boot or login.
+   */
+  const retireLegacyService = Effect.fn("cloud.boot_service.retire_legacy_service")(function* (
+    manager: BootServiceManager,
+  ) {
+    const legacyUnitPath =
+      manager.kind === "schtasks"
+        ? path.join(
+            windowsSession.localAppData,
+            LEGACY_BOOT_SERVICE.taskDirectory,
+            LEGACY_BOOT_SERVICE.taskFile,
+          )
+        : path.join(
+            path.dirname(manager.unitPath),
+            manager.kind === "systemd"
+              ? LEGACY_BOOT_SERVICE.systemdUnitFile
+              : `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
+          );
+    const legacyUnit = yield* fs
+      .readFile(legacyUnitPath)
+      .pipe(Effect.map(decodeServiceUnit), Effect.option);
+    if (Option.isNone(legacyUnit)) return false;
+    const installedBaseDir = yield* otherBaseDirOf(legacyUnit.value);
+    if (installedBaseDir !== undefined) {
+      return yield* new BootServiceOtherBaseDirError({ installedBaseDir, baseDir: input.baseDir });
+    }
+    const stop = !runningInsideLegacyService;
+    const legacyTask = ["/TN", legacyTaskName];
+    const steps: ReadonlyArray<BootServiceStep> =
+      manager.kind === "systemd"
+        ? [
+            {
+              step: "removing the service installed before the rename",
+              command: "systemctl",
+              args: [
+                "--user",
+                "disable",
+                ...(stop ? ["--now"] : []),
+                LEGACY_BOOT_SERVICE.systemdUnitFile,
+              ],
+              optional: true,
+              timeout: STOP_STEP_TIMEOUT,
+            },
+          ]
+        : manager.kind === "launchd"
+          ? stop
+            ? [
+                {
+                  step: "removing the launch agent installed before the rename",
+                  command: "launchctl",
+                  args: ["bootout", "--wait", `gui/${uid}/${LEGACY_BOOT_SERVICE.launchdLabel}`],
+                  optional: true,
+                  timeout: STOP_STEP_TIMEOUT,
+                },
+              ]
+            : []
+          : [
+              ...(stop
+                ? [
+                    {
+                      step: "stopping the scheduled task installed before the rename",
+                      run: runner.run({ command: schtasks, args: ["/End", ...legacyTask] }).pipe(
+                        Effect.ignore,
+                        Effect.andThen(
+                          Effect.tryPromise({
+                            try: (signal) =>
+                              waitForServiceLauncherExit(launcherLockPath(legacyUnit), signal),
+                            catch: (cause) =>
+                              new BootServiceCommandError({
+                                step: "stopping the scheduled task installed before the rename",
+                                cause,
+                              }),
+                          }),
+                        ),
+                      ),
+                      timeout: STOP_STEP_TIMEOUT,
+                    },
+                  ]
+                : []),
+              {
+                step: "removing the scheduled task installed before the rename",
+                command: schtasks,
+                args: ["/Delete", ...legacyTask, "/F"],
+                optional: true,
+              },
+            ];
+    yield* runSteps(steps);
+    yield* fs
+      .remove(legacyUnitPath, { force: true })
+      .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
+    yield* runSteps(manager.finalize);
+    yield* Effect.logInfo("removed the background service installed before the rename", {
+      unitPath: legacyUnitPath,
+      stopped: stop,
+    });
+    return true;
+  });
+
   const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
     readonly allowDowngrade?: boolean;
     readonly start?: boolean;
@@ -1315,6 +1427,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     });
     yield* refuseOtherBaseDir;
+    yield* retireLegacyService(manager);
     yield* fs
       .makeDirectory(input.logsDir, { recursive: true })
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
@@ -1387,7 +1500,8 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       .exists(unitPath)
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
     // Stop outside the selection lock: the launcher may be waiting to acquire it.
-    const start = options?.start !== false;
+    // A service from before the rename still runs this install; the new unit waits for the boot.
+    const start = options?.start !== false && !runningInsideLegacyService;
     if (installed && start && runningInsideService && manager.kind === "systemd") {
       // Stopping the unit from inside it kills this process before the start.
       // A transient unit runs the same install from outside, stop first, so it
@@ -1612,12 +1726,13 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
 
   const uninstall: BootService["Service"]["uninstall"] = Effect.gen(function* () {
     const manager = yield* requireManager;
+    const retiredLegacy = yield* retireLegacyService(manager);
     if (
       !(yield* fs
         .exists(unitPath)
         .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
     )
-      return false;
+      return retiredLegacy;
     yield* runSteps(manager.deactivate);
     yield* fs
       .remove(unitPath)

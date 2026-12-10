@@ -178,12 +178,12 @@ describe("LinearIssueTracker", () => {
   it.effect("lists a team's issues as summaries keyed by identifier", () =>
     Effect.gen(function* () {
       const { tracker, requests } = fakeLinear({
-        T3Viewer: () => ({
+        YunooViewer: () => ({
           viewer: JULIUS,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),
-        T3Issues: (variables) => {
+        YunooIssues: (variables) => {
           expect(variables.filter).toMatchObject({
             team: { key: { eq: "ENG" } },
             state: { type: { nin: ["completed", "canceled", "duplicate"] } },
@@ -244,7 +244,7 @@ describe("LinearIssueTracker", () => {
       // Linear's reset header is an absolute time in epoch milliseconds.
       const resetAt = 4_102_444_800_000;
       const limited = fakeLinear({
-        T3Issues: () =>
+        YunooIssues: () =>
           new Response(JSON.stringify({ errors: [{ message: "Rate limited" }] }), {
             status: 429,
             headers: {
@@ -269,12 +269,12 @@ describe("LinearIssueTracker", () => {
   it.effect("reads an issue with its comments, reactions, history and linked pull requests", () =>
     Effect.gen(function* () {
       const { tracker } = fakeLinear({
-        T3Viewer: () => ({
+        YunooViewer: () => ({
           viewer: JULIUS,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),
-        T3Issue: () => ({
+        YunooIssue: () => ({
           issue: issue("ENG-7", {
             comments: {
               nodes: [
@@ -378,19 +378,19 @@ describe("LinearIssueTracker", () => {
       const pageInfo = { hasNextPage: false, endCursor: null };
       const updates: Array<unknown> = [];
       const { tracker } = fakeLinear({
-        T3Viewer: () => ({
+        YunooViewer: () => ({
           viewer: JULIUS,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),
-        T3Issue: () => ({
+        YunooIssue: () => ({
           issue: {
             ...bareDetail("ENG-7"),
             labels: { nodes: labels.slice(0, 50) },
             allLabels: { nodes: labels },
           },
         }),
-        T3Team: () => ({
+        YunooTeam: () => ({
           teams: {
             nodes: [
               {
@@ -409,7 +409,7 @@ describe("LinearIssueTracker", () => {
           },
           issueLabels: { nodes: [], pageInfo },
         }),
-        T3IssueUpdate: (variables) => {
+        YunooIssueUpdate: (variables) => {
           updates.push(variables.input);
           return { issueUpdate: { success: true } };
         },
@@ -433,7 +433,7 @@ describe("LinearIssueTracker", () => {
       const updates: Array<Record<string, unknown>> = [];
       const { tracker } = fakeLinear(
         {
-          T3Team: () => ({
+          YunooTeam: () => ({
             teams: {
               nodes: [
                 {
@@ -456,7 +456,7 @@ describe("LinearIssueTracker", () => {
             },
             issueLabels: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
           }),
-          T3IssueUpdate: (variables) => {
+          YunooIssueUpdate: (variables) => {
             updates.push(variables);
             return { issueUpdate: { success: true } };
           },
@@ -470,7 +470,7 @@ describe("LinearIssueTracker", () => {
       expect(unauthenticated.reason).toBe("unauthenticated");
 
       const connected = fakeLinear({
-        T3Team: () => ({
+        YunooTeam: () => ({
           teams: {
             nodes: [
               {
@@ -493,8 +493,8 @@ describe("LinearIssueTracker", () => {
           },
           issueLabels: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
         }),
-        T3Issue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
-        T3IssueUpdate: (variables) => {
+        YunooIssue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
+        YunooIssueUpdate: (variables) => {
           updates.push(variables);
           return { issueUpdate: { success: true } };
         },

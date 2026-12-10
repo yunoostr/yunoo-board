@@ -81,7 +81,7 @@ function paint(canvas: HTMLCanvasElement, width: number, height: number) {
 export function DotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- canvas pixels follow the element size, an external system
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- canvas pixels follow the element size, an external system
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;

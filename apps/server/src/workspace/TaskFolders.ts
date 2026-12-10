@@ -1,3 +1,4 @@
+import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   GitCommandError,
   isRuntimeModeAbove,
@@ -18,15 +19,14 @@ import {
   type VcsCreateWorktreeResult,
   type WorkspaceLayoutCommandsResult,
   type WorktreeLayoutCommandKind,
-  LEGACY_T3_PROJECT_FILE_NAME,
-  T3_PROJECT_FILE_NAME,
+  YUNOO_PROJECT_FILE_NAME,
 } from "@yunoo/contracts";
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import { flattenTemporaryWorktreeBranchName, isTemporaryWorktreeBranch } from "@yunoo/shared/git";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { windowsSystem32Path } from "@yunoo/shared/windowsSystem";
 import * as KeyedLock from "@yunoo/shared/KeyedLock";
-import { parseT3ProjectFile } from "@yunoo/shared/t3ProjectFile";
+import { parseYunooProjectFile } from "@yunoo/shared/yunooProjectFile";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -290,7 +290,7 @@ export type ProjectCommands = "permitted" | "request-not-permitted" | "agent-bel
 export type ProjectCommandsNow = ProjectCommands | Effect.Effect<ProjectCommands>;
 
 /**
- * A layout command is the project owner's own code. A link paired below full access grants T3's
+ * A layout command is the project owner's own code. A link paired below full access grants yunoo's
  * tools only (see `mcp/linkOrigin.ts`), so work it started never runs one.
  */
 export const projectCommandsForLink = (
@@ -333,7 +333,7 @@ interface ClearedLayoutCommand {
 }
 
 const layoutRefusedDetail = (refusal: string) =>
-  `This project lays out its worktrees with its own command (worktreeLayout in ${T3_PROJECT_FILE_NAME}), ${refusal}`;
+  `This project lays out its worktrees with its own command (worktreeLayout in ${YUNOO_PROJECT_FILE_NAME}), ${refusal}`;
 
 const failureDetail = (cause: unknown) =>
   typeof cause === "object" &&
@@ -447,11 +447,11 @@ const make = Effect.gen(function* () {
 
   // A project that lays its own thread folder out says so in its `yunoo.json`.
   const projectFile = (projectRoot: string) =>
-    fileSystem.readFileString(path.join(projectRoot, T3_PROJECT_FILE_NAME)).pipe(
+    fileSystem.readFileString(path.join(projectRoot, YUNOO_PROJECT_FILE_NAME)).pipe(
       Effect.catch(() =>
-        fileSystem.readFileString(path.join(projectRoot, LEGACY_T3_PROJECT_FILE_NAME)),
+        fileSystem.readFileString(path.join(projectRoot, LEGACY_PROJECT_FILE_NAME)),
       ),
-      Effect.map(parseT3ProjectFile),
+      Effect.map(parseYunooProjectFile),
       Effect.orElseSucceed(() => null),
     );
   const worktreeLayout = (projectRoot: string) =>
@@ -554,12 +554,12 @@ const make = Effect.gen(function* () {
               ...hostEnvironment,
               // A `GIT_DIR` the server inherited would point the command's Git at another repository.
               ...VcsProcess.unsetInheritedRepositoryEnv(hostEnvironment, hostPlatform),
-              T3_PROJECT_ROOT: taskFolder.projectRoot,
-              T3_WORKTREE_ROOT: taskFolder.root,
-              T3_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
-              T3_WORKTREE_BRANCH: branch,
-              T3_WORKTREE_BASE: baseBranch ?? "",
-              T3_WORKTREE_REPOSITORIES: repositories.join("\n"),
+              YUNOO_PROJECT_ROOT: taskFolder.projectRoot,
+              YUNOO_WORKTREE_ROOT: taskFolder.root,
+              YUNOO_WORKTREE_PROJECT_PATH: taskFolder.projectPath,
+              YUNOO_WORKTREE_BRANCH: branch,
+              YUNOO_WORKTREE_BASE: baseBranch ?? "",
+              YUNOO_WORKTREE_REPOSITORIES: repositories.join("\n"),
             },
             timeoutMs: LAYOUT_COMMAND_TIMEOUT_MS,
           })

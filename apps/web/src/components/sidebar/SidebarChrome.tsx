@@ -59,6 +59,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     <div
       className={cn(
         "relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-3",
+        // oxlint-disable-next-line shadcn/no-unknown-classes -- drag-region is plain CSS in index.css: its child rules are not utilities.
         isElectron && "drag-region",
       )}
     >

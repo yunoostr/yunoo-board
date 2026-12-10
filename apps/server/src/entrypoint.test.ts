@@ -14,7 +14,8 @@ import { symlinksSupported } from "@yunoo/shared/testing/symlinks";
 const binPath = NodeURL.fileURLToPath(new URL("./bin.ts", import.meta.url));
 const isLinux = HostProcess.Platform.defaultValue() === "linux";
 
-const makeTempDir = () => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-entrypoint-test-"));
+const makeTempDir = () =>
+  NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-entrypoint-test-"));
 
 describe("isEntrypoint", () => {
   it("matches the entrypoint path when the runtime has no import.meta.main", () => {
@@ -65,7 +66,7 @@ describe("isEntrypoint", () => {
             'import * as NodeFS from "node:fs";',
             'process.on("exit", () => {',
             "  NodeFS.writeFileSync(",
-            "    process.env.T3_ENTRYPOINT_PROBE_OUT,",
+            "    process.env.YUNOO_ENTRYPOINT_PROBE_OUT,",
             "    JSON.stringify({",
             '      comm: NodeFS.readFileSync(`/proc/${process.pid}/comm`, "utf8").trim(),',
             '      cmdline: NodeFS.readFileSync(`/proc/${process.pid}/cmdline`, "utf8")',
@@ -85,7 +86,7 @@ describe("isEntrypoint", () => {
             encoding: "utf8",
             env: {
               ...process.env,
-              T3_ENTRYPOINT_PROBE_OUT: outputPath,
+              YUNOO_ENTRYPOINT_PROBE_OUT: outputPath,
             },
           },
         );

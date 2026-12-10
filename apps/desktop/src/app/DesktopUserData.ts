@@ -3,11 +3,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
+import { LEGACY_DESKTOP_USER_DATA_DIRS } from "@yunoo/shared/legacyBrand";
 
 export class DesktopUserDataInitializationError extends Schema.TaggedError<DesktopUserDataInitializationError>()(
   "DesktopUserDataInitializationError",
   {
-    operation: Schema.Literals(["inspect", "read", "create-directory", "write"]),
+    operation: Schema.Literals(["inspect", "read", "create-directory", "write", "copy"]),
     resourcePath: Schema.String,
     category: Schema.String,
     cause: Schema.Defect(),
@@ -31,6 +32,43 @@ export class DesktopUserDataInitializationError extends Schema.TaggedError<Deskt
   }
 }
 
+const COPIED_MARKER_FILE_NAME = "copied-from-renamed-profile";
+// Caches rebuild themselves, and a Singleton lock would make the copy look like a running app.
+const NOT_COPIED =
+  /^(Singleton|lockfile$|(Code |GPU|Dawn\w*|GrShader|Shader|GPUPersistent)?Cache$)/;
+
+/**
+ * Copies the profile the app kept before the rename into `to` once, so its Local Storage and
+ * IndexedDB (and the import markers they carry) follow the app. The old profile is kept.
+ */
+const copyRenamedUserData = Effect.fn("desktop.userData.copyRenamedUserData")(function* (input: {
+  readonly from: string;
+  readonly to: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const marker = path.join(input.to, COPIED_MARKER_FILE_NAME);
+  const fail =
+    (operation: DesktopUserDataInitializationError["operation"], resourcePath: string) =>
+    (cause: PlatformError.PlatformError) =>
+      DesktopUserDataInitializationError.fromFileSystem(cause, operation, resourcePath);
+  if (yield* fs.exists(marker).pipe(Effect.mapError(fail("inspect", marker)))) return;
+  if (!(yield* fs.exists(input.from).pipe(Effect.mapError(fail("inspect", input.from))))) return;
+  yield* fs
+    .makeDirectory(input.to, { recursive: true })
+    .pipe(Effect.mapError(fail("create-directory", input.to)));
+  for (const name of yield* fs
+    .readDirectory(input.from)
+    .pipe(Effect.mapError(fail("read", input.from)))) {
+    if (NOT_COPIED.test(name)) continue;
+    const source = path.join(input.from, name);
+    yield* fs
+      .copy(source, path.join(input.to, name), { overwrite: true, preserveTimestamps: true })
+      .pipe(Effect.mapError(fail("copy", source)));
+  }
+  yield* fs.writeFileString(marker, input.from).pipe(Effect.mapError(fail("write", marker)));
+});
+
 export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPath")(
   function* (input: {
     readonly appDataDirectory: string;
@@ -40,8 +78,16 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const names = input.isDevelopment
-      ? { current: "t3code-dev", legacy: "T3 Code (Dev)" }
-      : { current: "t3code-v2", legacy: "T3 Code (Alpha)" };
+      ? {
+          current: "yunoo-dev",
+          renamed: LEGACY_DESKTOP_USER_DATA_DIRS.development,
+          legacy: LEGACY_DESKTOP_USER_DATA_DIRS.v1Development,
+        }
+      : {
+          current: "yunoo",
+          renamed: LEGACY_DESKTOP_USER_DATA_DIRS.production,
+          legacy: LEGACY_DESKTOP_USER_DATA_DIRS.v1Production,
+        };
     const destinationPath = path.join(input.appDataDirectory, names.current);
     const legacyPath = path.join(input.appDataDirectory, names.legacy);
     const inspect = (resourcePath: string) =>
@@ -52,9 +98,12 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
             DesktopUserDataInitializationError.fromFileSystem(cause, "inspect", resourcePath),
           ),
         );
-    if (input.isDevelopment) {
-      return (yield* inspect(legacyPath)) ? legacyPath : destinationPath;
-    }
+    if (input.isDevelopment && (yield* inspect(legacyPath))) return legacyPath;
+    yield* copyRenamedUserData({
+      from: path.join(input.appDataDirectory, names.renamed),
+      to: destinationPath,
+    });
+    if (input.isDevelopment) return destinationPath;
     // Chromium databases require their own profile for each running version.
     if (input.platform !== "win32") return destinationPath;
     const destinationState = path.join(destinationPath, "Local State");
@@ -62,7 +111,7 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
     const legacyState = path.join(legacyPath, "Local State");
     const sourceState = (yield* inspect(legacyState))
       ? legacyState
-      : path.join(input.appDataDirectory, "t3code", "Local State");
+      : path.join(input.appDataDirectory, LEGACY_DESKTOP_USER_DATA_DIRS.v1Unnamed, "Local State");
     if (!(yield* inspect(sourceState))) return destinationPath;
     // Windows safeStorage keys live here. Copy only these preferences, never locked databases.
     const state = yield* fs

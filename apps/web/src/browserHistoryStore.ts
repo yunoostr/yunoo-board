@@ -1,3 +1,4 @@
+import { copyRenamedDatabase } from "./lib/renamedIndexedDb";
 import {
   scopedProjectKey,
   scopedThreadKey,
@@ -176,7 +177,7 @@ export function migratePersistedBrowserHistoryState(persistedState: unknown): {
   return { byProjectKey: evictExcessProjects(byProjectKey) };
 }
 
-const BROWSER_HISTORY_STORAGE_KEY = "t3code:browser-history:v1";
+const BROWSER_HISTORY_STORAGE_KEY = "yunoo:browser-history:v1";
 
 const MAX_PERSISTED_THREAD_MAPPINGS = 100;
 const PENDING_MAX_PER_THREAD = 10;
@@ -317,7 +318,11 @@ function openHistoryDatabase() {
   if (historyDatabase) return historyDatabase;
   const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(BROWSER_HISTORY_STORAGE_KEY, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(HISTORY_OBJECT_STORE);
+    let created = false;
+    request.onupgradeneeded = () => {
+      created = true;
+      request.result.createObjectStore(HISTORY_OBJECT_STORE);
+    };
     request.onsuccess = () => {
       const db = request.result;
       db.onclose = () => invalidateHistoryDatabase(opening);
@@ -325,7 +330,10 @@ function openHistoryDatabase() {
         invalidateHistoryDatabase(opening);
         db.close();
       };
-      resolve(db);
+      if (!created) return resolve(db);
+      void copyRenamedDatabase(db)
+        .catch(() => undefined)
+        .finally(() => resolve(db));
     };
     request.onerror = () => reject(request.error);
   });

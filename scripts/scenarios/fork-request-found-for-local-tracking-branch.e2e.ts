@@ -2,15 +2,15 @@ import { writeFakeCli } from "@yunoo/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "A branch tracking a local branch finds its fork merge request",
   WEB,
-  async ({ t3, app, screen }) => {
-    const project = await t3.project("demo", {
+  async ({ yunoo, app, screen }) => {
+    const project = await yunoo.project("demo", {
       "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
     });
     const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
@@ -57,7 +57,7 @@ test(
       target_project_id: 1,
     };
     writeFakeCli({
-      directory: `${T3_HOME}/bin`,
+      directory: `${YUNOO_HOME}/bin`,
       name: "glab",
       source: `
         const args = process.argv.slice(2);
@@ -75,10 +75,10 @@ test(
       `,
     });
 
-    const thread = await t3.thread({ project, title: "Fork feature", messages: ["Start"] });
-    await t3.open(thread);
+    const thread = await yunoo.thread({ project, title: "Fork feature", messages: ["Start"] });
+    await yunoo.open(thread);
     const status = await runPromise(
-      Effect.flatMap(rpcClient(T3_HOME, app.baseUrl ?? ""), (client) =>
+      Effect.flatMap(rpcClient(YUNOO_HOME, app.baseUrl ?? ""), (client) =>
         client["vcs.refreshStatus"]({ cwd: project }),
       ).pipe(Effect.scoped),
     );

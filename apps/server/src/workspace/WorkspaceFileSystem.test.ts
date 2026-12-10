@@ -31,7 +31,7 @@ const whitespaceFilePaths =
     ? [" report.txt"]
     : [" report.txt", "report.txt ", "\treport.txt\t", " "];
 
-const UNKNOWN_WORKSPACE_PREFIX = "t3code-unknown-workspace-";
+const UNKNOWN_WORKSPACE_PREFIX = "yunoo-unknown-workspace-";
 const layerKnownWorkspacesTest = Layer.mock(KnownWorkspaces.KnownWorkspaces)({
   assertContains: (cwd) =>
     cwd.includes(UNKNOWN_WORKSPACE_PREFIX)
@@ -52,7 +52,7 @@ const layerTest = Layer.empty.pipe(
   Layer.provideMerge(VcsDriverRegistry.layer.pipe(Layer.provide(VcsProcess.layer))),
   Layer.provideMerge(
     ServerConfig.ServerConfig.layerTest(process.cwd(), {
-      prefix: "t3-workspace-files-test-",
+      prefix: "yunoo-workspace-files-test-",
     }),
   ),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -61,7 +61,7 @@ const layerTest = Layer.empty.pipe(
 const makeTempDir = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   return yield* fileSystem.makeTempDirectoryScoped({
-    prefix: "t3code-workspace-files-",
+    prefix: "yunoo-workspace-files-",
   });
 });
 
@@ -353,14 +353,14 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
 
           const missing = yield* workspaceFileSystem.readFile({
             cwd,
-            relativePath: "_files/missing/t3.json",
+            relativePath: "_files/missing/yunoo.json",
             allowMissing: true,
           });
           expect(missing.exists).toBe(false);
         }),
     );
 
-    it.effect("reads a legacy t3.json only while yunoo.json is absent", () =>
+    it.effect("reads a legacy yunoo.json only while yunoo.json is absent", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
         const cwd = yield* makeTempDir;
@@ -369,7 +369,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
 
         expect((yield* read()).exists).toBe(false);
 
-        yield* writeTextFile(cwd, "t3.json", '{"iconPath":"old.svg"}');
+        yield* writeTextFile(cwd, "yunoo.json", '{"iconPath":"old.svg"}');
         expect(yield* read()).toMatchObject({
           relativePath: "yunoo.json",
           contents: '{"iconPath":"old.svg"}',

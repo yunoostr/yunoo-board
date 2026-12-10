@@ -118,8 +118,8 @@ describe("link round trips", () => {
       prompt: "Swear count & rating?",
       repository: {
         host: "bitbucket.org",
-        path: "pingdotgg/t3code",
-        url: "https://bitbucket.org/pingdotgg/t3code",
+        path: "yunoostr/yunoo-board",
+        url: "https://bitbucket.org/yunoostr/yunoo-board",
       },
       provider: "claudeAgent",
       model: "opus",
@@ -127,10 +127,12 @@ describe("link round trips", () => {
     const path = promptLinkAppPath(link);
     expect(link.startsWith("yunoo://new?")).toBe(true);
     expect(path).toBe(`/new${new URL(link).search}`);
-    expect(new URL(link).searchParams.get("repo")).toBe("https://bitbucket.org/pingdotgg/t3code");
+    expect(new URL(link).searchParams.get("repo")).toBe(
+      "https://bitbucket.org/yunoostr/yunoo-board",
+    );
     const parsed = parseNewThreadLink(new URL(link).search, {
       ...noSourceControl,
-      repository: (url) => ({ host: "bitbucket.org", path: "pingdotgg/t3code", url }),
+      repository: (url) => ({ host: "bitbucket.org", path: "yunoostr/yunoo-board", url }),
     });
     expect(parsed.ok && parsed.value.kind === "new" && parsed.value.prompt.text).toBe(
       "Swear count & rating?",

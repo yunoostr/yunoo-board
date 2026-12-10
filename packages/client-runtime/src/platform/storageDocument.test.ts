@@ -48,7 +48,7 @@ const BEARER_CREDENTIAL = new BearerConnectionCredential({
   token: "bearer-token",
 });
 describe("ConnectionCatalogDocument", () => {
-  it("drops T3 Connect routes and key-bound credentials a T3 Code build saved", () => {
+  it("drops cloud relay routes and key-bound credentials an older build saved", () => {
     const encode = Schema.encodeSync(ConnectionCatalogDocument);
     const saved = encode({
       ...EMPTY_CONNECTION_CATALOG_DOCUMENT,

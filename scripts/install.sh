@@ -1,14 +1,14 @@
 #!/bin/sh
-# Installs the T3 Code CLI from a GitHub Release archive. Needs only sh, tar,
+# Installs the yunoo CLI from a GitHub Release archive. Needs only sh, tar,
 # sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
 #
-#   curl -fsSL https://t3.codes/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.sh | sh
 #
 # Environment:
 #   YUNOO_CHANNEL           release train to follow: stable, nightly, or preview
 #                            (default: stable; preview is a maintainers' test train)
 #   YUNOO_VERSION           exact version to install (overrides YUNOO_CHANNEL)
-#   YUNOO_HOME              T3 home directory (default: ~/.yunoo)
+#   YUNOO_HOME              yunoo home directory (default: ~/.yunoo)
 #   YUNOO_INSTALL_BIN_DIR   where the `yunoo` command goes (default: ~/.local/bin)
 #   YUNOO_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #
@@ -17,20 +17,20 @@
 # instead of fetching the release again.
 set -eu
 
-repo="pingdotgg/t3code"
+repo="yunoostr/yunoo-board"
 base_url="${YUNOO_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-t3_home="${YUNOO_HOME:-$HOME/.yunoo}"
-case "$t3_home" in
+yunoo_home="${YUNOO_HOME:-$HOME/.yunoo}"
+case "$yunoo_home" in
   /*) ;;
   *)
     # Preserve cwd's trailing newlines; trim only pwd's newline and the sentinel.
-    t3_cwd="$(pwd -P && printf .)"
-    t3_home="${t3_cwd%??}/$t3_home"
+    yunoo_cwd="$(pwd -P && printf .)"
+    yunoo_home="${yunoo_cwd%??}/$yunoo_home"
     ;;
 esac
 bin_dir="${YUNOO_INSTALL_BIN_DIR:-$HOME/.local/bin}"
 # Trailing slashes would put `//` in the paths the yunoo command guard compares.
-while [ "${t3_home%/}" != "$t3_home" ] && [ "$t3_home" != / ]; do t3_home="${t3_home%/}"; done
+while [ "${yunoo_home%/}" != "$yunoo_home" ] && [ "$yunoo_home" != / ]; do yunoo_home="${yunoo_home%/}"; done
 while [ "${bin_dir%/}" != "$bin_dir" ] && [ "$bin_dir" != / ]; do bin_dir="${bin_dir%/}"; done
 # Absolute, so the PATH hint never adds a folder that changes with the working directory.
 case "$bin_dir" in /*) ;; *) bin_dir="$PWD/$bin_dir" ;; esac
@@ -55,7 +55,7 @@ step() {
 if "$interactive"; then
   printf '\n%s' "$bold" >&2
   printf '  %s\n' '██████████ ████████ ' >&2
-  printf '  %s\n' '    ███       ▄██▀       T3 Code' >&2
+  printf '  %s\n' '    ███       ▄██▀       yunoo' >&2
   printf '  %s%s     %sCLI installer%s\n' '    ███       ████▄ ' "$reset" "$muted" "$reset$bold" >&2
   printf '  %s\n' '    ███    ▄     ███' >&2
   printf '  %s\n' '    ███    ███████▀ ' >&2
@@ -171,7 +171,7 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 if [ "${platform}-${arch}" = darwin-x64 ]; then
-  fail "there is no yunoo CLI for Intel Macs. Install the desktop app from https://t3.codes/download, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
+  fail "there is no yunoo CLI for Intel Macs. Install the desktop app from https://github.com/yunoostr/yunoo-board#install, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
 fi
 command -v tar >/dev/null 2>&1 || fail "tar is required"
 if command -v sha256sum >/dev/null 2>&1; then
@@ -221,9 +221,9 @@ case "$version" in
     ;;
 esac
 
-stem="t3-${version}-${platform}-${arch}"
+stem="yunoo-${version}-${platform}-${arch}"
 archive="${stem}.tar.gz"
-versions_dir="${t3_home}/runtime/versions"
+versions_dir="${yunoo_home}/runtime/versions"
 target_dir="${versions_dir}/${version}"
 
 if [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
@@ -237,7 +237,7 @@ else
   trap 'printf "\n" >&2; exit 143' TERM
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s T3 Code %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
+  printf '  %sInstalling%s yunoo %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
   step "Downloading..."
   fetch_status=0
   fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
@@ -254,7 +254,7 @@ else
   actual="$(checksum "${staging}/${archive}")"
   [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
 
-  step "Extracting T3 Code..."
+  step "Extracting yunoo..."
   tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
   rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
   "${staging}/yunoo" --version >/dev/null || fail "the downloaded executable does not run"
@@ -281,7 +281,7 @@ launcher_script() {
   printf '%s%s%s' "$launcher_head" "${quoted%x}" "$launcher_tail"
 }
 # The executable an unedited launcher script at $1 runs; a user's own wrapper prints nothing.
-script_t3() {
+script_yunoo() {
   [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c < "$1")" -le 4096 ] || return 0
   contents="$(cat "$1"; printf x)"
   contents="${contents%x}"
@@ -295,7 +295,7 @@ script_t3() {
 # Replace only this home's own yunoo launchers: into its versions, or the desktop app's launcher.
 # Anything else (a user's script, a copied binary) belongs to someone else.
 # Exactly <versions>/<version>/yunoo ($1 under $2), never another program inside a version.
-version_t3() {
+version_yunoo() {
   case "$1" in "$2"/*) ;; *) return 1 ;; esac
   case "${1#"$2"/}" in */*/*) return 1 ;; */yunoo) return 0 ;; *) return 1 ;; esac
 }
@@ -308,26 +308,26 @@ if [ -e "${bin_dir}/yunoo" ] || [ -L "${bin_dir}/yunoo" ]; then
     existing="$(readlink "${bin_dir}/yunoo" 2>/dev/null || true)"
     case "$existing" in /*) ;; *) existing="${bin_dir}/${existing}" ;; esac
   else
-    existing="$(script_t3 "${bin_dir}/yunoo")"
+    existing="$(script_yunoo "${bin_dir}/yunoo")"
   fi
   if [ -n "$existing" ]; then
-    # Through a symlinked T3 home the path names the alias; resolve its folder to compare.
+    # Through a symlinked yunoo home the path names the alias; resolve its folder to compare.
     existing_dir="$(CDPATH='' cd -P -- "$(dirname -- "$existing")" 2>/dev/null && pwd || true)"
     # The text alone counts only without . or .. segments (a pruned version leaves a dangling path).
     case "$existing" in
       */./* | */../* | */. | */..) ;;
       *)
-        if version_t3 "$existing" "$versions_dir" || version_t3 "$existing" "$real_versions_dir" ||
-          [ "$existing" = "${t3_home}/bin/yunoo" ]; then owned=true; fi
+        if version_yunoo "$existing" "$versions_dir" || version_yunoo "$existing" "$real_versions_dir" ||
+          [ "$existing" = "${yunoo_home}/bin/yunoo" ]; then owned=true; fi
         ;;
     esac
-    if [ -n "$existing_dir" ] && version_t3 "${existing_dir}/${existing##*/}" "$real_versions_dir"; then
+    if [ -n "$existing_dir" ] && version_yunoo "${existing_dir}/${existing##*/}" "$real_versions_dir"; then
       owned=true
     fi
   fi
   "$owned" || fail "another yunoo is already at ${bin_dir}/yunoo. Remove it and run this again, or run ${target_dir}/yunoo directly."
 fi
-launcher_tmp="$(mktemp "${bin_dir}/.t3.XXXXXX")"
+launcher_tmp="$(mktemp "${bin_dir}/.yunoo.XXXXXX")"
 trap 'rm -f "$launcher_tmp"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -345,10 +345,10 @@ rm -f "$launcher_tmp"
 trap - EXIT
 # Pruning keeps what this launcher points at; a background service cannot see bin_dir otherwise.
 launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/yunoo"
-launchers="${t3_home}/runtime/launchers"
+launchers="${yunoo_home}/runtime/launchers"
 grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled T3 Code %s%s\n\n' "$green" "$version" "$reset" >&2
+printf '  %sInstalled yunoo %s%s\n\n' "$green" "$version" "$reset" >&2
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {
@@ -383,14 +383,14 @@ if [ -n "$path_rest" ]; then
 fi
 # A yunoo earlier on PATH runs instead; the PATH command adds this folder last.
 # A PATH entry with a trailing slash gives `dir//yunoo`.
-first_t3="$(command -v yunoo 2>/dev/null | tr -s / || true)"
-case "$first_t3" in "" | "${bin_dir}/yunoo") first_t3= ;; esac
-if [ -n "$first_t3" ]; then
+first_yunoo="$(command -v yunoo 2>/dev/null | tr -s / || true)"
+case "$first_yunoo" in "" | "${bin_dir}/yunoo") first_yunoo= ;; esac
+if [ -n "$first_yunoo" ]; then
   shown="$(printf '%sx' "${bin_dir}/yunoo" | sed "s/'/'\\\\''/g")"
-  printf "  Another yunoo at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
+  printf "  Another yunoo at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_yunoo" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %syunoo%s to use T3 Code here, or %syunoo up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %syunoo%s to use yunoo here, or %syunoo up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
     *)
       if [ -n "$path_command" ]; then
         printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %syunoo%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"

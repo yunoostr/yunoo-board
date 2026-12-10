@@ -12,7 +12,7 @@ import {
   type WorktreeSetupStage,
 } from "@yunoo/contracts";
 import { formatDuration } from "@yunoo/shared/orchestrationTimingCopy";
-import { T3UIKit } from "app-t3uikit";
+import { YunooUIKit } from "app-yunoouikit";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
@@ -130,9 +130,9 @@ const detailsAtom = Atom.make<(WorktreeSetupCardProps & { readonly session: numb
   null,
 ).pipe(Atom.keepAlive);
 let detailsSheet: ViewController | undefined;
-let detailsNative: T3UIKit | undefined;
+let detailsNative: YunooUIKit | undefined;
 let detailsSessions = 0;
-const uikit = () => (detailsNative ??= new T3UIKit());
+const uikit = () => (detailsNative ??= new YunooUIKit());
 
 export function syncWorktreeSetupDetails(props: WorktreeSetupCardProps | null) {
   const current = appAtomRegistry.get(detailsAtom);

@@ -1,4 +1,4 @@
-const LEGACY_ENV = /^(VITE_)?T3CODE_/;
+const LEGACY_ENV = /^(VITE_)?T3(CODE)?_/;
 const CURRENT_ENV = /^(VITE_)?YUNOO_/;
 
 /** The old spelling of a `YUNOO_` name, kept for one version. */

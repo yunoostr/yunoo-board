@@ -19,7 +19,7 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@yunoo/shared/serverSettings";
-import { T3UIKit } from "app-t3uikit";
+import { YunooUIKit } from "app-yunoouikit";
 import { Atom } from "effect/reactivity";
 import { msg } from "gt-i18n";
 import {
@@ -1093,8 +1093,8 @@ function ModelPickerContent() {
   );
 }
 
-let native: T3UIKit | undefined;
-const uikit = () => (native ??= new T3UIKit());
+let native: YunooUIKit | undefined;
+const uikit = () => (native ??= new YunooUIKit());
 let sheet: ViewController | undefined;
 
 const confirmModelSheet = () => sheetActions?.current.confirm();

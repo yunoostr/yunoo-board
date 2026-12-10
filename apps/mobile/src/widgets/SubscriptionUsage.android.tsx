@@ -63,9 +63,9 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
     moreInApp: {} as Record<string, string>,
   };
   const providers = props.providers ?? [
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
+    // oxlint-disable-next-line yunoo/no-untranslated-copy -- widget fallback until the app publishes translated text
     { name: "Codex", detail: "Open yunoo to connect", windows: [], expiresAt: 0, totalWindows: 0 },
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text
+    // oxlint-disable-next-line yunoo/no-untranslated-copy -- widget fallback until the app publishes translated text
     { name: "Claude", detail: "Open yunoo to connect", windows: [], expiresAt: 0, totalWindows: 0 },
   ];
 
@@ -225,7 +225,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
         {refill > 0 ? (
           <Box contentAlignment="centerEnd" modifiers={[fillMaxSize()]}>
             <Image
-              source={{ uri: "t3_widget_hatch" }}
+              source={{ uri: "yunoo_widget_hatch" }}
               tint={color}
               alpha={0.22}
               contentScale="fillBounds"
@@ -459,7 +459,7 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
           {shown.map(row)}
           {hidden > 0 ? (
             <Text color={colors.muted} maxLines={1} style={{ fontSize: 10 }}>
-              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text */}
+              {/* oxlint-disable-next-line yunoo/no-untranslated-copy -- widget fallback until the app publishes translated text */}
               {text.moreInApp[String(hidden)] ?? `${hidden} more in yunoo`}
             </Text>
           ) : null}

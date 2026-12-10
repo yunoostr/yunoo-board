@@ -12,7 +12,7 @@ import { Platform } from "nitro-ui-core";
 
 import * as Crypto from "../platform/crypto.ts";
 import { platformFetch } from "../platform/globals.ts";
-import { t3Platform } from "../platform/native.ts";
+import { yunooPlatform } from "../platform/native.ts";
 import { markStartupPhase, startupTraceIsActive } from "../platform/startupTrace.ts";
 import * as NitroWebSocket from "../platform/webSocket.ts";
 import * as BackgroundActivity from "./backgroundActivity.ts";
@@ -20,7 +20,7 @@ import * as ConnectionPlatform from "./platform.ts";
 import * as ConnectionStorage from "./storage.ts";
 
 const tracedConnectionRequests = new Map([
-  ["/.well-known/t3/environment", "Environment descriptor"],
+  ["/.well-known/yunoo/environment", "Environment descriptor"],
   ["/api/auth/session", "Auth session"],
   ["/api/auth/websocket-ticket", "WebSocket ticket"],
   ["/api/auth/websocket-ticket/rpc", "WebSocket ticket"],
@@ -85,11 +85,11 @@ const traceStartupFetch: typeof platformFetch = (input, init) => {
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   const pending = (() => {
     if (request === "Environment descriptor" && method === "GET") {
-      const ready = t3Platform().takePrefetchedGetSync(endpoint.href);
+      const ready = yunooPlatform().takePrefetchedGetSync(endpoint.href);
       if (ready !== undefined) {
         return Promise.resolve(makePrefetchedResponse(endpoint.href, ready));
       }
-      return t3Platform()
+      return yunooPlatform()
         .takePrefetchedGet(endpoint.href)
         .then((prefetched) =>
           prefetched === undefined

@@ -6,8 +6,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Stream from "effect/Stream";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { YUNOO_HOME } from "../e2e.config.ts";
+import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
 
 const PROBE = String.raw`import { writeFileSync } from "node:fs";
 const block = "Build output ".padEnd(72, ".").concat("\n").repeat(2048);
@@ -43,11 +43,15 @@ process.stdout.write("Press b to run the build\r\n");
 test(
   "A terminal program gets its cursor reply after a stalled connection catches up",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const cwd = await t3.project("demo", { "probe.mjs": PROBE });
-    const thread = await t3.thread({ project: cwd, title: "Terminal output", messages: ["hello"] });
+  async ({ yunoo, app, browser, screen }) => {
+    const cwd = await yunoo.project("demo", { "probe.mjs": PROBE });
+    const thread = await yunoo.thread({
+      project: cwd,
+      title: "Terminal output",
+      messages: ["hello"],
+    });
     const terminal = { threadId: ThreadId.make(thread.threadId), terminalId: DEFAULT_TERMINAL_ID };
-    const connect = rpcClient(T3_HOME, app.baseUrl ?? "");
+    const connect = rpcClient(YUNOO_HOME, app.baseUrl ?? "");
     await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -94,7 +98,7 @@ test(
       };
     });
 
-    await t3.open(thread);
+    await yunoo.open(thread);
     // Opens the probe's terminal; the drawer toggle can race the terminal list and start a shell.
     await screen.getByRole("button", "1 terminal process running. Open terminal").tap();
     const input = screen.getByLabel("Terminal input");

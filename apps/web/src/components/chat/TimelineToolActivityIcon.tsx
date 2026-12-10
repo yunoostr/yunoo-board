@@ -3,7 +3,7 @@ import { type ToolActivityIcon } from "@yunoo/contracts";
 import { toolActivityFaviconUrl } from "@yunoo/shared/favicon";
 import { getProjectFaviconCacheKey } from "@yunoo/shared/projectFavicon";
 import { use, useState } from "react";
-import { T3Wordmark } from "../T3Wordmark";
+import { YunooWordmark } from "../YunooWordmark";
 import {
   BotIcon,
   BrainIcon,
@@ -51,7 +51,7 @@ export type WorkEntryIconName =
   | "square-pen"
   | "terminal"
   | "pull-request"
-  | "t3-code"
+  | "yunoo"
   | "wrench"
   | "x"
   | "zap";
@@ -245,8 +245,8 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
       return <Code2Icon className={className} aria-hidden />;
     case "device":
       return <SmartphoneIcon className={className} aria-hidden />;
-    case "t3-code":
-      return <T3Wordmark className={className} aria-hidden />;
+    case "yunoo":
+      return <YunooWordmark className={className} aria-hidden />;
     case "check":
       return <CheckIcon className={className} aria-hidden />;
     case "list-todo":

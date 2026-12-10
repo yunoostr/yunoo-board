@@ -4,7 +4,7 @@
 
 No. A harness turns an LLM into an agent (tools, execution loop, and results)—like Claude Code's Agent SDK or Codex App Server. yunoo drives those harnesses through one fast interface; it does not work without at least one installed agent.
 
-Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://t3.gg/blog/post/what-is-a-harness))
+Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://yunoo.gg/blog/post/what-is-a-harness))
 
 ## Why use yunoo instead of Claude Code or the Codex app?
 
@@ -22,7 +22,7 @@ Nothing. You pay your own model/agent providers.
 
 ## Can I fork or redistribute yunoo?
 
-Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with T3 Tools, Inc. T3's names, logos and other trademarks belong to T3 Tools, Inc. and are not covered by the MIT license; see [TRADEMARK.md](../../TRADEMARK.md).
+Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork; [Fork](../../README.md#fork) says what it comes from and what the license does not cover.
 
 ## Why is my Claude 5-hour limit draining so fast?
 
@@ -52,7 +52,7 @@ Yes. Add another provider instance in **Settings → Providers** with its own en
 
 No. yunoo focuses on frontier coding agents.
 
-## Does my code go to T3 servers?
+## Does my code go to yunoo servers?
 
 No. Code and prompts go directly from your machine to your chosen provider.
 

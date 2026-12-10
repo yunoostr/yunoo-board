@@ -12,7 +12,7 @@ const packagedPolicy: MainWindowRequestHeaderPolicy = {
 };
 
 describe("RemoteRequestHeaders", () => {
-  it.each(["https://remote.example.com/.well-known/t3/environment"])(
+  it.each(["https://remote.example.com/.well-known/yunoo/environment"])(
     "strips Origin and Sec-Fetch-* on outbound main-window %s requests",
     (url) => {
       const headers = stripDesktopOriginHeaders(packagedPolicy, {

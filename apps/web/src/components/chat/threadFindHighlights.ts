@@ -4,8 +4,8 @@ import { THREAD_FIND_BLOCK_TAGS } from "@yunoo/shared/threadFindBlockTags";
 
 import { observeResize } from "~/lib/observeResize";
 
-const THREAD_FIND_HIGHLIGHT_NAME = "t3-thread-find";
-const THREAD_FIND_ACTIVE_HIGHLIGHT_NAME = "t3-thread-find-active";
+const THREAD_FIND_HIGHLIGHT_NAME = "yunoo-thread-find";
+const THREAD_FIND_ACTIVE_HIGHLIGHT_NAME = "yunoo-thread-find-active";
 
 const THREAD_FIND_TEXT_SELECTOR = "[data-thread-find-text]";
 const THREAD_FIND_IGNORE_SELECTOR = "[data-thread-find-ignore]";
@@ -215,7 +215,7 @@ export function useThreadFindHighlights(input: {
   // The observer repaints with whichever match is selected when text changes.
   const readSelection = useEffectEvent(() => ({ activeRowId, activeOccurrence, onActiveRange }));
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paints CSS Highlight ranges for the query, repainting on DOM mutations, and clears them on cleanup
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- paints CSS Highlight ranges for the query, repainting on DOM mutations, and clears them on cleanup
   useEffect(() => {
     const view = container?.ownerDocument.defaultView;
     const highlights = view?.CSS.highlights;
@@ -307,7 +307,7 @@ export function useThreadFindHighlights(input: {
 
   // onActiveRange is read at paint time: its identity follows the caller's
   // layout inputs, and repainting the active highlight for those is wasted work.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- repaints the active CSS Highlight range when the selected match changes
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- repaints the active CSS Highlight range when the selected match changes
   useEffect(() => {
     paintRef.current?.select({
       activeRowId,

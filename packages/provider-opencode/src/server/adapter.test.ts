@@ -150,7 +150,7 @@ const setUserTools = Effect.fn("setUserTools")(function* (
     threadId,
     providerSessionId: `mcp-${threadId}`,
     providerInstanceId: ProviderInstanceId.make("opencode-test"),
-    endpoint: "http://t3.invalid/mcp",
+    endpoint: "http://yunoo.invalid/mcp",
     authorizationHeader: "Bearer test",
     browserToolsAvailable: false,
     tools: { ...EMPTY_MCP_PROVIDER_SESSION_TOOLS, ...tools },
@@ -659,7 +659,7 @@ describe("OpenCodeAdapterV2", () => {
       const root = "ses_legacy_root";
       const child = "ses_legacy_child";
       const taskDeny = { permission: "task", pattern: "*", action: "deny" as const };
-      // Written by a T3 without the marker while the thread was supervised; then T3 restarted.
+      // Written by a yunoo without the marker while the thread was supervised; then yunoo restarted.
       const nativePermissions = new Map<string, ReturnType<typeof openCodePermissionRules>>([
         [child, [...openCodePermissionRules(supervised), taskDeny]],
       ]);
@@ -850,7 +850,7 @@ describe("OpenCodeAdapterV2", () => {
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),
   );
 
-  it.effect("adds the user's MCP servers only to an OpenCode server T3 started", () =>
+  it.effect("adds the user's MCP servers only to an OpenCode server yunoo started", () =>
     Effect.gen(function* () {
       const register = Effect.fn("register")(function* (suffix: string, owned: boolean) {
         const added: string[] = [];
@@ -882,7 +882,7 @@ describe("OpenCodeAdapterV2", () => {
         );
         return added;
       });
-      assert.deepEqual(yield* register("user-mcp-owned", true), ["t3-code", "reports"]);
+      assert.deepEqual(yield* register("user-mcp-owned", true), ["yunoo", "reports"]);
       // Another thread in the same directory would reach a server added to a shared one.
       assert.deepEqual(yield* register("user-mcp-external", false), []);
     }).pipe(Effect.provide(Layer.merge(IdAllocator.layer, McpProviderSessions.layer))),

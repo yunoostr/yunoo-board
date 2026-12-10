@@ -1,0 +1,20 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["YunooNativeControlsModule", "YunooKeyboardCommandsModule"],
+    "appDelegateSubscribers": [
+      "YunooWorkspaceOrientationSubscriber",
+      "YunooMenuDismissTouchGateSubscriber",
+      "YunooBackgroundGraceSubscriber"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.yunoonativecontrols.YunooNativeControlsModule",
+      "expo.modules.yunoonativecontrols.YunooWorkspaceNavigationModule",
+      "expo.modules.yunoonativecontrols.YunooKeyboardCommandsModule",
+      "expo.modules.yunoonativecontrols.YunooFoldPostureModule",
+      "expo.modules.yunoonativecontrols.YunooSecretInputModule"
+    ]
+  }
+}

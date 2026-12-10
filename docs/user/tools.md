@@ -3,7 +3,7 @@
 yunoo can add MCP servers to the agent sessions on an environment and hide skills from its
 agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to yunoo's secret store,
-never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
+never into settings.json. You can also edit the environment's `<yunoo-home>/userdata/settings.json`
 (`~/.yunoo/userdata/settings.json` by default) yourself. yunoo reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
@@ -70,8 +70,8 @@ With **Settings → Labs → MCP gateway** on, yunoo signs in to such servers it
 that gets your servers reaches them through yunoo, which keeps the sign-in out of the agent's
 config. With it off, only Claude and Codex use `oauth`; other agents connect without it.
 
-Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
-`t3-code-direct` are taken by yunoo's own servers.
+Set `"enabled": false` on a server to switch it off without removing it. The names `yunoo` and
+`yunoo-direct` are taken by yunoo's own servers.
 
 These servers come on top of the ones each agent loads from its own config, which yunoo never
 edits. Claude, Codex, Grok Build, OpenCode and the ACP agents (such as Kiro and Antigravity) get
