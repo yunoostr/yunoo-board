@@ -74,6 +74,10 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
+// A pull request touching this many packages runs the sharded jobs instead of
+// the single check:changed job, whose runtime grows with the number of changed files.
+const SHARD_THRESHOLD = 20;
+
 const OWN_TEST_JOB = new Set(["yunoo", "@yunoo/web", "@yunoo/monorepo"]);
 
 function readWorkspace() {
@@ -178,6 +182,7 @@ function decide(files, packages, full) {
   return {
     affected: [...affected].sort(),
     outputs: {
+      sharded: affected.size >= SHARD_THRESHOLD,
       typecheck: affected.size > 0,
       build: has("@yunoo/desktop") || has("yunoo") || has("@yunoo/web") || desktopLaunch,
       desktop_launch: desktopLaunch,
