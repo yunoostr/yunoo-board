@@ -58,3 +58,30 @@ export function buildCodexAdditionalContext(
     ...(tools ? { yunoo_tools: { kind: "application", value: tools } } : {}),
   };
 }
+
+/** A bot's instructions as numbered entries, each under Codex's per-entry cap. */
+export function buildCodexBotContext(
+  botInstructions: string | undefined,
+): Record<string, V2TurnStartParams__AdditionalContextEntry> {
+  if (botInstructions === undefined || botInstructions === "") return {};
+  const chunks: Array<string> = [];
+  let chunk = "";
+  let bytes = 0;
+  for (const char of botInstructions) {
+    const size = Buffer.byteLength(char, "utf8");
+    if (bytes + size > CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES) {
+      chunks.push(chunk);
+      chunk = "";
+      bytes = 0;
+    }
+    chunk += char;
+    bytes += size;
+  }
+  chunks.push(chunk);
+  return Object.fromEntries(
+    chunks.map((value, index) => [
+      `yunoo_bot_${String(index + 1).padStart(2, "0")}`,
+      { kind: "application" as const, value },
+    ]),
+  );
+}

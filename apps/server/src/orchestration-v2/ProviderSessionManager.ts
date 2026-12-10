@@ -19,6 +19,7 @@ import {
   ProviderSessionId,
   type RunId,
   ThreadId,
+  type BotId,
   type OrchestrationV2TurnItem,
   type ProviderThreadId,
   type ProviderTurnId,
@@ -57,6 +58,9 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as Bots from "../bots/Bots.ts";
+import { botDisabledSkills } from "../bots/botTask.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -505,6 +509,31 @@ export const layerWithOptions = (
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
+      const bots = yield* Effect.serviceOption(Bots.Bots);
+      const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+      /** A bot's thread sees only the bot's skills, so every other skill a provider found is off. */
+      const withBotSkills = Effect.fn("ProviderSessionManagerV2.withBotSkills")(function* (
+        thread: { readonly botId?: BotId | undefined },
+        tools: McpProviderSessionTools,
+      ) {
+        if (thread.botId === undefined || Option.isNone(bots)) return tools;
+        const task = yield* bots.value.task(thread.botId).pipe(Effect.option);
+        if (Option.isNone(task)) return tools;
+        const providers = Option.isNone(providerRegistry)
+          ? []
+          : yield* providerRegistry.value.getProviders;
+        const known = providers.flatMap((provider) => [
+          ...provider.skills,
+          ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
+        ]);
+        return agentTools(tools.servers, [
+          ...tools.disabledSkills,
+          ...botDisabledSkills(
+            task.value,
+            known.map((skill) => skill.name),
+          ),
+        ]);
+      });
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
@@ -591,7 +620,7 @@ export const layerWithOptions = (
                   tools: yield* withEnvironmentReferences(
                     threadId,
                     resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-                  ),
+                  ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools))),
                 };
             }
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
@@ -601,7 +630,7 @@ export const layerWithOptions = (
               tools: yield* withEnvironmentReferences(
                 threadId,
                 resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-              ),
+              ).pipe(Effect.flatMap((tools) => withBotSkills(thread, tools))),
             };
           }).pipe(
             Effect.catch((cause) =>

@@ -14,6 +14,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as Bots from "../bots/Bots.ts";
+import { botInstructions } from "../bots/botTask.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
@@ -144,6 +146,7 @@ export const layerFromProjectStore: Layer.Layer<
     // The same ceiling the orchestrator enforces, fixed for the server's life.
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
+    const bots = yield* Effect.serviceOption(Bots.Bots);
     return RuntimePolicyV2.of({
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
@@ -190,12 +193,26 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
+        const botId = input.thread.botId;
+        // A deleted bot leaves its threads readable; they go on as plain threads.
+        const bot =
+          botId === undefined || Option.isNone(bots)
+            ? undefined
+            : yield* bots.value.task(botId).pipe(
+                Effect.map(botInstructions),
+                Effect.catch((cause) =>
+                  Effect.logWarning("Could not read the thread's bot.", { botId, cause }).pipe(
+                    Effect.as(undefined),
+                  ),
+                ),
+              );
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
           ...(workspace === undefined || workspace.folders.length === 0 ? {} : { workspace }),
+          ...(bot === undefined ? {} : { botInstructions: bot }),
         });
       }),
     });

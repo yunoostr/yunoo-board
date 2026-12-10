@@ -151,6 +151,7 @@ import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts"
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Bots from "./bots/Bots.ts";
+import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -2843,15 +2844,23 @@ export const layerWsRpc = (
             Effect.andThen(
               startup
                 .enqueueCommand(
-                  threadLaunch.resolveClientWorkspaceStrategy(input).pipe(
-                    Effect.tap((workspaceStrategy) =>
+                  Effect.gen(function* () {
+                    if (input.botId === undefined) return input;
+                    return { ...input, ...botLaunch(yield* bots.get(input.botId), input) };
+                  }).pipe(
+                    Effect.flatMap((launch) =>
+                      threadLaunch
+                        .resolveClientWorkspaceStrategy(launch)
+                        .pipe(Effect.map((workspaceStrategy) => ({ launch, workspaceStrategy }))),
+                    ),
+                    Effect.tap(({ workspaceStrategy }) =>
                       threadLaunch.checkWorktreeBase({
                         commandId: input.commandId,
                         projectId: input.projectId,
                         workspaceStrategy,
                       }),
                     ),
-                    Effect.flatMap((workspaceStrategy) =>
+                    Effect.flatMap(({ launch, workspaceStrategy }) =>
                       ThreadMessageIntake.launchThread({
                         commandId: input.commandId,
                         ...(input.threadId === undefined ? {} : { threadId: input.threadId }),
@@ -2863,11 +2872,12 @@ export const layerWsRpc = (
                         ...(input.generateTitle === undefined
                           ? {}
                           : { generateTitle: input.generateTitle }),
-                        modelSelection: input.modelSelection,
-                        runtimeMode: input.runtimeMode,
+                        modelSelection: launch.modelSelection,
+                        runtimeMode: launch.runtimeMode,
                         interactionMode: input.interactionMode,
                         workspaceStrategy,
                         ...(input.group === undefined ? {} : { group: input.group }),
+                        ...(input.botId === undefined ? {} : { botId: input.botId }),
                         ...(input.initialMessage === undefined
                           ? {}
                           : {
@@ -2896,6 +2906,27 @@ export const layerWsRpc = (
                   })),
                   Effect.catchTags({
                     AttachmentClaimError: (cause) =>
+                      new OrchestrationV2ThreadLaunchError({
+                        commandId: input.commandId,
+                        projectId: input.projectId,
+                        message: cause.message,
+                        cause,
+                      }),
+                    BotNotFoundError: (cause) =>
+                      new OrchestrationV2ThreadLaunchError({
+                        commandId: input.commandId,
+                        projectId: input.projectId,
+                        message: cause.message,
+                        cause,
+                      }),
+                    BotFileInvalidError: (cause) =>
+                      new OrchestrationV2ThreadLaunchError({
+                        commandId: input.commandId,
+                        projectId: input.projectId,
+                        message: cause.message,
+                        cause,
+                      }),
+                    BotStorageError: (cause) =>
                       new OrchestrationV2ThreadLaunchError({
                         commandId: input.commandId,
                         projectId: input.projectId,
@@ -3493,13 +3524,30 @@ export const layerWsRpc = (
               { concurrency: "unbounded", discard: true },
             );
           }
-          return listAgentTools({
+          const tools = listAgentTools({
             settings: yield* serverSettings.getSettings,
             projectId,
             overrides: thread?.toolOverrides,
             providers: yield* providerRegistry.getProviders,
             cwd,
           });
+          const task =
+            thread?.botId === undefined
+              ? Option.none()
+              : yield* bots.task(thread.botId).pipe(Effect.option);
+          if (Option.isNone(task)) return tools;
+          const off = new Set(
+            botDisabledSkills(
+              task.value,
+              tools.skills.map((skill) => skill.name),
+            ),
+          );
+          return {
+            ...tools,
+            skills: tools.skills.map((skill) =>
+              off.has(skill.name) ? { ...skill, enabled: false } : skill,
+            ),
+          };
         }),
         [WS_METHODS.threadHandoffOptions]: ({ threadId }) =>
           Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": threadId }).pipe(
