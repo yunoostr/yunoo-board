@@ -8,6 +8,7 @@ import {
   type ComposerInlineToken,
 } from "@yunoo/shared/composerInlineTokens";
 import { markdownMathRanges } from "~/markdown/wordsHast";
+import { collectComposerBotMentions } from "./composer-bot-mentions";
 
 export type ComposerPromptSegment =
   | {
@@ -28,6 +29,11 @@ export type ComposerPromptSegment =
       type: "model";
       instanceId: string;
       model: string;
+      source: string;
+    }
+  | {
+      type: "bot";
+      botId: string;
       source: string;
     }
   | {
@@ -98,13 +104,30 @@ function collectModelTokens(text: string, inlineTokens: ReadonlyArray<ComposerIn
     .map((mention) => ({ ...mention, type: "model" as const }));
 }
 
+// Waits for whitespace like a model reference, so `bot:ar` cannot chip while typing `bot:arthur`.
+function collectBotTokens(text: string, inlineTokens: ReadonlyArray<ComposerInlineToken>) {
+  const mentions = collectComposerBotMentions(text).filter((mention) =>
+    /\s/.test(text[mention.end] ?? ""),
+  );
+  if (mentions.length === 0) return [];
+  const taken = [...inlineTokens, ...composerMathRanges(text, markdownMathRanges)];
+  return mentions
+    .filter(
+      (mention) => !taken.some((range) => mention.start < range.end && mention.end > range.start),
+    )
+    .map((mention) => ({ ...mention, type: "bot" as const }));
+}
+
 export function collectComposerPromptInlineTokens(text: string) {
   const inlineTokens = collectComposerInlineTokens(text, { findMath: markdownMathRanges });
-  const models = collectModelTokens(text, inlineTokens);
+  const mentions = [
+    ...collectModelTokens(text, inlineTokens),
+    ...collectBotTokens(text, inlineTokens),
+  ];
   const tokens =
-    models.length === 0
+    mentions.length === 0
       ? inlineTokens
-      : [...inlineTokens, ...models].sort((left, right) => left.start - right.start);
+      : [...inlineTokens, ...mentions].sort((left, right) => left.start - right.start);
   const citations = collectAssistantCitations(text);
   const references = collectComposerContextReferences(text);
   if (citations.length === 0 && references.length === 0) return tokens;
@@ -155,6 +178,8 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         path: match.value,
         source: match.source,
       });
+    } else if (match.type === "bot") {
+      segments.push({ type: "bot", botId: match.botId, source: match.source });
     } else if (match.type === "model") {
       segments.push({
         type: "model",

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { splitPromptIntoComposerSegments } from "./composer-editor-mentions";
+import { takeComposerBotMention } from "./composer-bot-mentions";
+
+const known = (id: string) => id === "arthur" || id === "camille";
+
+describe("takeComposerBotMention", () => {
+  it("takes the mention out and returns the first bot", () => {
+    expect(takeComposerBotMention("bot:arthur fix the signup form", known)).toEqual({
+      prompt: "fix the signup form",
+      botId: "arthur",
+    });
+    expect(takeComposerBotMention("ask bot:camille to review bot:arthur ", known)).toEqual({
+      prompt: "ask to review ",
+      botId: "camille",
+    });
+  });
+
+  it("leaves a bot that does not exist, and prompts without one, alone", () => {
+    expect(takeComposerBotMention("bot:ghost hi", known)).toEqual({
+      prompt: "bot:ghost hi",
+      botId: null,
+    });
+    expect(takeComposerBotMention("the robot:arthur", known).botId).toBeNull();
+  });
+});
+
+describe("bot mentions in the composer", () => {
+  it("becomes a chip once whitespace follows it", () => {
+    expect(splitPromptIntoComposerSegments("bot:arthur hi")[0]).toEqual({
+      type: "bot",
+      botId: "arthur",
+      source: "bot:arthur",
+    });
+    expect(splitPromptIntoComposerSegments("bot:arthur")).toEqual([
+      { type: "text", text: "bot:arthur" },
+    ]);
+  });
+});
