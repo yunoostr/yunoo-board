@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseMemoryIndex } from "./botProfile.logic";
+import { parseBotProfileSearch, parseMemoryIndex } from "./botProfile.logic";
 
 describe("parseMemoryIndex", () => {
   it("lists the lines that link to a note, with the date of the line or of the file", () => {
@@ -26,5 +26,13 @@ describe("parseMemoryIndex", () => {
         "- [Soul](SOUL.md)\n- [Up](memory/../bot.json)\n- [Web](https://example.com/a.md)",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("parseBotProfileSearch", () => {
+  it("keeps a known tab and drops a missing or unknown one", () => {
+    expect(parseBotProfileSearch({ tab: "memory" })).toEqual({ tab: "memory" });
+    expect(parseBotProfileSearch({})).toEqual({});
+    expect(parseBotProfileSearch({ tab: "nope" })).toEqual({});
   });
 });

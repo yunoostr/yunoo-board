@@ -1,0 +1,84 @@
+import { useNavigate } from "@tanstack/react-router";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
+import { part, plural, useGT } from "gt-react";
+
+import { usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
+import { Badge } from "../ui/badge";
+import { BotAvatar } from "./BotAvatar";
+import { parseMemoryIndex } from "./botProfile.logic";
+
+const LINK_CLASS = "cursor-pointer rounded-sm outline-none hover:underline focus-visible:underline";
+
+export function BotPanelBlock(props: {
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+}) {
+  const primary = usePrimaryBots();
+  const bot = primary.bots.find((candidate) => candidate.id === props.botId);
+  if (primary.environmentId !== props.environmentId || bot === undefined) return null;
+  return <BotPanelContent environmentId={props.environmentId} bot={bot} />;
+}
+
+function BotPanelContent({
+  environmentId,
+  bot,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const botId = bot.id;
+  const index = usePrimaryBotMemory(botId, "MEMORY.md" as BotMemoryPath);
+  const count = index.data === null ? null : parseMemoryIndex(index.data).length;
+  const model = [bot.model?.model, bot.effort].filter((value) => value != null).join(", ");
+  return (
+    <section
+      aria-label={gt`Bot`}
+      className="flex shrink-0 gap-3 border-b px-4 py-3"
+      data-testid="bot-panel-block"
+    >
+      <BotAvatar environmentId={environmentId} bot={bot} className="size-10 bg-muted" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+        <div className="min-w-0">
+          <button
+            type="button"
+            className={`${LINK_CLASS} block max-w-full truncate font-medium`}
+            onClick={() => void navigate({ to: "/bots/$botId", params: { botId } })}
+          >
+            {bot.name}
+          </button>
+          {bot.role === "" ? null : (
+            <div className="truncate text-xs text-muted-foreground">{bot.role}</div>
+          )}
+        </div>
+        {model === "" ? null : (
+          <div className="truncate text-xs text-muted-foreground">{model}</div>
+        )}
+        {bot.skills.length === 0 ? null : (
+          <div className="flex flex-wrap gap-1">
+            {bot.skills.map((skill) => (
+              <Badge key={skill} variant="outline" size="control">
+                {skill}
+              </Badge>
+            ))}
+          </div>
+        )}
+        {count === null ? null : (
+          <button
+            type="button"
+            className={`${LINK_CLASS} w-fit text-xs text-muted-foreground`}
+            onClick={() =>
+              void navigate({ to: "/bots/$botId", params: { botId }, search: { tab: "memory" } })
+            }
+          >
+            {gt`${plural(
+              { count },
+              { one: part`${{ count }} memory`, other: part`${{ count }} memories` },
+            )}`}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
