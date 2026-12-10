@@ -1,7 +1,6 @@
 import type { ManagedPolicyDocument } from "@yunoo/contracts";
 import {
   WINDOWS_POLICY_KEY,
-  WINDOWS_POLICY_GROUPS,
   WINDOWS_POLICY_LISTS,
   WINDOWS_POLICY_VALUES,
 } from "@yunoo/shared/managedPolicyFile";
@@ -150,30 +149,6 @@ const policies = (): ReadonlyArray<Policy> => [
     })),
   },
   {
-    id: "Updates",
-    title: "Updates",
-    help: "Off stops T3 Code from checking for updates, for machines that receive T3 Code through device management.\n\nA feed URL makes the desktop app update from your own mirror of the release feed instead of GitHub; it must be https. Unchecking nightly makes the nightly channel unavailable.\n\nDisabled or Not Configured: no restriction.",
-    elements: [
-      {
-        kind: "enum",
-        name: "UpdatesMode",
-        label: "Updates",
-        items: [
-          { value: "auto", label: "Automatic" },
-          { value: "off", label: "Off" },
-        ],
-        defaultItem: 0,
-      },
-      { kind: "text", name: "UpdatesFeedUrl", label: "Feed URL (optional)" },
-      {
-        kind: "checkbox",
-        name: "AllowNightly",
-        label: "Allow the nightly channel",
-        defaultChecked: true,
-      },
-    ],
-  },
-  {
     id: "Settings",
     title: "Managed settings (JSON)",
     help: 'Defaults and locks for server settings, as the "settings" object of a T3 Code policy. Each key is a setting path; each value is {"value": ..., "locked": true|false}.\n\nExample: {"enableAgentBrowserAccess": {"value": false, "locked": true}}\n\nRun "t3 policy check" on a policy file with the same object to validate it first.',
@@ -240,7 +215,7 @@ export function windowsAdmx(): string {
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>`;
     }
-    const grouped = Object.hasOwn(WINDOWS_POLICY_GROUPS, policy.id);
+    const grouped = Object.hasOwn(WINDOWS_POLICY_LISTS, policy.id);
     return `    ${head}${grouped ? ` valueName="${policy.id}"` : ""} presentation="$(presentation.${policy.id})">
       ${common}${grouped ? '\n      <enabledValue><decimal value="1" /></enabledValue>\n      <disabledValue><decimal value="0" /></disabledValue>' : ""}
       <elements>
