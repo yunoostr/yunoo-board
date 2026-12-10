@@ -57,9 +57,10 @@ import {
   settingsScopeEnvironmentLabels,
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
+import { BOT_DETAIL_PREFIX } from "./settingsBotPaths";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
-export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
+const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
   "/settings/appearance",
   "/settings/chat",
@@ -69,7 +70,12 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
+  // Bots live on this device's own server.
+  "/settings/bots",
 ]);
+
+export const isDeviceOnlySettingsPath = (pathname: string) =>
+  SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || pathname.startsWith(BOT_DETAIL_PREFIX);
 
 interface SettingsScopeMenuProps {
   readonly value: SettingsScopeSearch;
@@ -83,7 +89,7 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
-  if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
+  if (scope === null || isDeviceOnlySettingsPath(pathname)) return null;
   const props: SettingsScopeMenuProps = {
     value: scope.search,
     singleEnvironment: scope.singleEnvironment,

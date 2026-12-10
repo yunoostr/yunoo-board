@@ -3828,7 +3828,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <SidebarBotsSection onCreateBot={constVoid} onOpenBot={constVoid} />
+            <SidebarBotsSection onOpenBot={constVoid} />
           </SidebarGroup>
         }
       >

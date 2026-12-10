@@ -5,36 +5,52 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { yunooCharacterUrl } from "~/assets/yunooCharacters";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
-import { usePrimaryBots } from "~/state/bots";
+import { useCreateBot, usePrimaryBots } from "~/state/bots";
 import { Button } from "../ui/button";
 import { botThreads, summarizeBotThreads } from "./botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 const AVATAR_CLASS = "size-5 shrink-0 rounded-full object-cover";
 
-function BotImageAvatar(props: { environmentId: EnvironmentId; bot: Bot }) {
+function BotImageAvatar(props: { environmentId: EnvironmentId; bot: Bot; className?: string }) {
   const state = useAssetUrlState(
     props.environmentId,
     { _tag: "bot-avatar", botId: props.bot.id },
     props.bot.updatedAt,
   );
   return state._tag === "Success" ? (
-    <img src={state.url} alt="" className={AVATAR_CLASS} />
+    <img src={state.url} alt="" className={cn(AVATAR_CLASS, props.className)} />
   ) : (
-    <span aria-hidden className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20")} />
+    <span
+      aria-hidden
+      className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20", props.className)}
+    />
   );
 }
 
-function BotAvatar(props: { environmentId: EnvironmentId | null; bot: Bot }) {
+export function BotAvatar(props: {
+  environmentId: EnvironmentId | null;
+  bot: Bot;
+  className?: string;
+}) {
   const { picture } = props.bot;
   if (picture.kind === "image") {
     return props.environmentId === null ? (
-      <span aria-hidden className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20")} />
+      <span
+        aria-hidden
+        className={cn(AVATAR_CLASS, "bg-sidebar-muted-foreground/20", props.className)}
+      />
     ) : (
-      <BotImageAvatar environmentId={props.environmentId} bot={props.bot} />
+      <BotImageAvatar
+        environmentId={props.environmentId}
+        bot={props.bot}
+        {...(props.className === undefined ? {} : { className: props.className })}
+      />
     );
   }
-  return <img src={yunooCharacterUrl(picture)} alt="" className={AVATAR_CLASS} />;
+  return (
+    <img src={yunooCharacterUrl(picture)} alt="" className={cn(AVATAR_CLASS, props.className)} />
+  );
 }
 
 function BotRow(props: { environmentId: EnvironmentId | null; bot: Bot; onOpen: () => void }) {
@@ -79,24 +95,23 @@ function BotRow(props: { environmentId: EnvironmentId | null; bot: Bot; onOpen: 
   );
 }
 
-export function SidebarBotsSection(props: {
-  onCreateBot: () => void;
-  onOpenBot: (bot: Bot) => void;
-}) {
+export function SidebarBotsSection(props: { onOpenBot: (bot: Bot) => void }) {
   const gt = useGT();
   const { environmentId, bots } = usePrimaryBots();
+  const createBot = useCreateBot();
+  const onCreateBot = () => void createBot?.();
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
         <h2>{gt`Bots`}</h2>
-        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={props.onCreateBot}>
+        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={onCreateBot}>
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
       {bots.length === 0 ? (
         <div className="flex flex-col items-start gap-2 px-2 py-1.5">
           <p className="text-sm text-sidebar-muted-foreground">{gt`No bots yet`}</p>
-          <Button size="xs" variant="outline" onClick={props.onCreateBot}>
+          <Button size="xs" variant="outline" onClick={onCreateBot}>
             {gt`Create a bot`}
           </Button>
         </div>
