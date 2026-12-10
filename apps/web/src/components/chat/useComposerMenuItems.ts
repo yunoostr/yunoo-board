@@ -36,6 +36,7 @@ import {
 } from "@yunoo/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { usePrimaryBots } from "~/state/bots";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -50,6 +51,7 @@ import {
   rankPullRequestMatches,
 } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
+import { matchComposerBotItems } from "./composerBotItems";
 import { matchComposerModelItems } from "./composerModelMentions";
 import type { ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -72,6 +74,7 @@ export function useComposerMenuItems({
   activeThreadId,
   pullRequestProjectId,
   pullRequestRepository,
+  botMentionProjectId,
   threadPullRequests,
   sideChatAvailable,
   sideChatDisabledReason,
@@ -92,6 +95,7 @@ export function useComposerMenuItems({
   readonly activeThreadId: ThreadId | null;
   readonly pullRequestProjectId: ProjectId | null;
   readonly pullRequestRepository: string | null;
+  readonly botMentionProjectId: ProjectId | null;
   readonly threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
   readonly sideChatAvailable: boolean;
   readonly sideChatDisabledReason: string | null;
@@ -143,6 +147,20 @@ export function useComposerMenuItems({
     ...identity,
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
+  const primaryBots = usePrimaryBots();
+  const botItems =
+    isPathTrigger && botMentionProjectId !== null && primaryBots.environmentId === environmentId
+      ? matchComposerBotItems({
+          bots: primaryBots.bots,
+          projectId: botMentionProjectId,
+          query: pathTriggerQuery,
+          headings: {
+            project: gt`Bots on this project`,
+            other: gt`Other bots`,
+            noneOnProject: gt`No bot works on this project yet`,
+          },
+        })
+      : [];
   const workspaceEntries = useComposerPathSearch(
     {
       environmentId,
@@ -214,6 +232,7 @@ export function useComposerMenuItems({
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       return [
+        ...botItems,
         ...matchComposerThreadItems(
           {
             shells: environmentThreadShells,

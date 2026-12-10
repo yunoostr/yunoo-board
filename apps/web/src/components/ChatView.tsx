@@ -4330,6 +4330,11 @@ export default function ChatView(props: ChatViewProps) {
                                 pullRequestRepository={
                                   supportsPullRequests ? activeProjectRepository : null
                                 }
+                                botMentionProjectId={
+                                  draftId !== null && !activeProjectIsScratch
+                                    ? (activeProject?.id ?? null)
+                                    : null
+                                }
                                 threadPullRequests={
                                   (activeThreadShell ?? activeThread)?.pullRequests
                                 }

@@ -5,6 +5,7 @@ import {
   type ProviderSkillSourceKind,
 } from "@yunoo/client-runtime/providerSkills";
 import {
+  type Bot,
   type EnvironmentId,
   type EnvironmentMachineKind,
   type ProjectEntry,
@@ -25,20 +26,31 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { type ComposerSlashCommand, type ComposerTriggerKind } from "../../composer-logic";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
-import { Command, CommandGroup, CommandItem, CommandList } from "../ui/command";
+import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { BotAvatar } from "../bots/BotAvatar";
+import { usePrimaryBots } from "~/state/bots";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
 import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 
 export type ComposerCommandItem =
+  | {
+      id: string;
+      type: "bot";
+      bot: Bot;
+      /** Set on the first bot of a group. */
+      heading?: { title: string; note?: string };
+      label: string;
+      description: string;
+    }
   | {
       id: string;
       type: "path";
@@ -242,18 +254,27 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
           >
             <CommandGroup>
               {props.items.map((item) => (
-                <ComposerCommandMenuItem
-                  key={item.id}
-                  optionId={composerSuggestionOptionId(props.listId, item.id)}
-                  item={item}
-                  triggerKind={props.triggerKind}
-                  resolvedTheme={props.resolvedTheme}
-                  isActive={props.activeItemId === item.id}
-                  descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
-                  onDescriptionDismissedChange={setDescriptionDismissed}
-                  onPointerHighlight={onPointerHighlight}
-                  onSelect={props.onSelect}
-                />
+                <Fragment key={item.id}>
+                  {item.type === "bot" && item.heading ? (
+                    <div role="presentation" className="px-2 pt-1.5 pb-0.5">
+                      <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
+                      {item.heading.note ? (
+                        <p className="text-secondary-label text-xs">{item.heading.note}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <ComposerCommandMenuItem
+                    optionId={composerSuggestionOptionId(props.listId, item.id)}
+                    item={item}
+                    triggerKind={props.triggerKind}
+                    resolvedTheme={props.resolvedTheme}
+                    isActive={props.activeItemId === item.id}
+                    descriptionDismissed={props.activeItemId === item.id && descriptionDismissed}
+                    onDescriptionDismissedChange={setDescriptionDismissed}
+                    onPointerHighlight={onPointerHighlight}
+                    onSelect={props.onSelect}
+                  />
+                </Fragment>
               ))}
             </CommandGroup>
           </CommandList>
@@ -338,6 +359,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           theme={props.resolvedTheme}
         />
       ) : null}
+      {props.item.type === "bot" ? <ComposerBotItemIcon bot={props.item.bot} /> : null}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
@@ -400,6 +422,11 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     </CommandItem>
   );
 });
+
+function ComposerBotItemIcon(props: { bot: Bot }) {
+  const { environmentId } = usePrimaryBots();
+  return <BotAvatar environmentId={environmentId} bot={props.bot} className="size-5 bg-muted" />;
+}
 
 export function composerSuggestionOptionId(listId: string, itemId: string): string {
   // JSON escapes lone UTF-16 surrogates before URI encoding without losing identity.
