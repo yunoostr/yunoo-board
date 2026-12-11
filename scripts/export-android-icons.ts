@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Android masks a 72dp safe area inside 108dp; full-bleed backgrounds and a separate wordmark avoid double silhouettes/cropping.
+// Android masks a 72dp safe area inside 108dp; full-bleed backgrounds and a separate face layer avoid double silhouettes/cropping.
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -14,8 +14,10 @@ import sharp from "sharp";
 type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
-const TEXT = { x: 15.53, y: 37, width: 94.5, height: 57 };
-const WORDMARK_FRACTION = 0.48;
+// The 100-unit Pastille face spans 66 dp so its cheeks, the farthest points, stay inside Android's
+// 66 dp circular safe zone; the 128-unit decor layers use a slightly larger box, as on iOS.
+const FACE_SIZE = 256;
+const DECOR_SIZE = 272;
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
@@ -25,12 +27,8 @@ export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRender
   { layer: Schema.String, cause: Schema.Defect() },
 ) {}
 
-const wordmarkTransform = (size: number) => {
-  const scale = (size * WORDMARK_FRACTION) / TEXT.width;
-  const tx = (size - TEXT.width * scale) / 2 - TEXT.x * scale;
-  const ty = (size - TEXT.height * scale) / 2 - TEXT.y * scale;
-  return `translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${scale.toFixed(4)})`;
-};
+const centeredTransform = (size: number, box: number, grid: number) =>
+  `translate(${(size - box) / 2} ${(size - box) / 2}) scale(${box / grid})`;
 
 const canvasSvg = (size: number, inner: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" fill="none">${inner}</svg>`;
@@ -76,14 +74,25 @@ const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
   repositoryRoot: string,
   size: number,
 ) {
-  const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
-  const paths = text.match(/<path[^>]*\/>/g) ?? [];
+  const face = yield* readLayerSource(repositoryRoot, "prod", "face.svg");
+  const inner = face.replace(/^[\s\S]*?viewBox="0 0 100 100"[^>]*>/, "").replace(/<\/svg>\s*$/, "");
   return yield* rasterize(
     "foreground",
-    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),
+    canvasSvg(size, `<g transform="${centeredTransform(size, FACE_SIZE, 100)}">${inner}</g>`),
     size,
   );
 });
+
+// Themed icons keep only the alpha channel: two eyes, each with its glint cut out.
+const renderMonochrome = (size: number) =>
+  rasterize(
+    "monochrome",
+    canvasSvg(
+      size,
+      `<g transform="${centeredTransform(size, FACE_SIZE, 100)}"><mask id="glints"><rect width="100" height="100" fill="#fff"/><circle cx="27.6" cy="48.7" r="3.2" fill="#000"/><circle cx="65.6" cy="48.7" r="3.2" fill="#000"/></mask><g mask="url(#glints)" fill="#000"><ellipse cx="31" cy="55" rx="10.8" ry="16"/><ellipse cx="69" cy="55" rx="10.8" ry="16"/></g></g>`,
+    ),
+    size,
+  );
 
 const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBackground")(
   function* (repositoryRoot: string, size: number) {
@@ -94,7 +103,10 @@ const renderDevelopmentBackground = Effect.fn("androidIcons.renderDevelopmentBac
     const background = yield* rasterize("dev-background", fullBleed(paper), size);
     const overlay = yield* rasterize(
       "dev-annotations",
-      canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),
+      canvasSvg(
+        size,
+        `${defs}<g transform="${centeredTransform(size, DECOR_SIZE, 128)}">${body}</g>`,
+      ),
       size,
     );
     return yield* composite("dev-background", background, [{ input: overlay }]);
@@ -152,10 +164,9 @@ const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
-  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
   const outputs = [
-    ["android-icon-foreground.png", wordmark],
-    ["android-icon-mark.png", wordmark],
+    ["android-icon-foreground.png", yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS)],
+    ["android-icon-mark.png", yield* renderMonochrome(ADAPTIVE_CANVAS)],
     [
       "android-icon-background-dev.png",
       yield* renderDevelopmentBackground(repositoryRoot, ADAPTIVE_CANVAS),

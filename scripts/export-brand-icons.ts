@@ -25,9 +25,10 @@ const MAC_BODY_INSET = 100 / 1024;
 type Shape = "rounded" | "mac" | "square";
 type Marks = Record<keyof typeof MARK_PATHS, string>;
 
-// Pixel-grid drawings serve 32 px and below; the large drawing serves the rest.
+// Pixel-grid drawings serve 32 px and below (the 16 grid also serves 24, at 150%); the large
+// drawing serves the rest.
 const markFor = (marks: Marks, size: number) =>
-  size <= 16
+  size <= 24
     ? ([marks.tiny, MARK_GRID.tiny] as const)
     : size <= 32
       ? ([marks.small, MARK_GRID.small] as const)
@@ -60,7 +61,7 @@ async function renderAssets(marks: Marks) {
       render(1024),
       render(1024, "mac"),
       render(1024, "square"),
-      render(180),
+      render(180, "square"),
       render(192),
       render(512),
       render(16),

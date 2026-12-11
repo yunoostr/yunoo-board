@@ -8,22 +8,23 @@ The macOS PNG follows the classic safe area: an 824×824 body inset 100 pixels o
 
 The macOS icon has no native shadow: it is the flat 824×824 body only.
 
-The Icon Composer projects (`dev`, `nightly`, `prod` `app-icon.icon`) and `prod/logo.svg` are not used by the export anymore, but the mobile app still reads them (`iosIcon` in `apps/mobile/app.config.ts`, and the Android artwork script). They stay yunoo until a mobile ticket. The mobile `appIcon` does use the generated `*-ios-1024.png` files, so it is already yunoo.
+The Icon Composer projects (`dev`, `nightly`, `prod` `app-icon.icon`) are hand-kept: each has a `face.svg` layer (the Pastille's eyes and cheeks, from `yunoo-mark.svg`) over its own background. Production is a flat `#5b7cf6`; development (blueprint) and nightly (night sky and clouds) keep their decor so the channels stay apart on a home screen. `apps/mobile-nitro/ios/ReactNitro/AppIcon.icon` follows the same drawing. `apps/mobile/app.config.ts` reads them (`iosIcon`), and the mobile `appIcon` uses the generated `*-ios-1024.png` files. `prod/logo.svg` is not part of the export.
 
 Do not edit the generated PNG or ICO files directly.
 
 ## Android launcher artwork
 
 Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be
-used directly: their rounded-square silhouette gets framed again and the wordmark is cropped. The
-Android artwork is instead rendered from the same Icon Composer SVG sources by
-`vp run icons:export:android`:
+used directly. The Android artwork is rendered by `vp run icons:export:android` from the Icon
+Composer `face.svg` and the dev and nightly background layers:
 
-- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the shared
-  transparent wordmark, sized to stay inside the safe zone for both the adaptive foreground and
-  Android's monochrome themed icon
+- `apps/mobile/assets/android-icon-foreground.png`: the face, sized so its cheeks, the farthest
+  points, stay inside the 66dp circular safe zone.
+- `apps/mobile/assets/android-icon-mark.png`: the themed (monochrome) icon, two eyes with the
+  glints cut out, since Android tints only the alpha channel.
 - `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses a solid color.
+  artwork (blueprint grid and annotations; night sky and clouds). Production uses the solid
+  `#5b7cf6` set in `app.config.ts`.
 
 Rerun the export after changing a layer SVG.
 
