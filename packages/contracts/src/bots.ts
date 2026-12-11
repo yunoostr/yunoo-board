@@ -345,6 +345,12 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
 /** Messages two bots exchange before the owner decides whether they go on (owner decision). */
 export const BOT_EXCHANGE_MESSAGE_LIMIT = 4;
 
+/**
+ * Messages in one chain of tasks opened by mail, whatever the bots or threads, before the owner
+ * decides whether it goes on (owner decision).
+ */
+export const BOT_CHAIN_MESSAGE_LIMIT = 8;
+
 /** The owner's choice on an exchange that reached its limit. */
 export const BotExchangeDecisionInput = Schema.Union([
   Schema.Struct({ exchangeId: BotMessageId, decision: Schema.Literals(["continue", "stop"]) }),

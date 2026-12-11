@@ -36,6 +36,7 @@ import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
+import * as BotMail from "../../../bots/BotMail.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
@@ -73,6 +74,8 @@ const clientLaunchHarness = (input: {
   readonly callerThread?: OrchestrationV2ThreadShell;
   /** The calling thread is a bot's task. */
   readonly botTask?: true;
+  /** Threads that joined their caller's chain of bot tasks. */
+  readonly inherited?: Array<ThreadId>;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -207,6 +210,12 @@ const clientLaunchHarness = (input: {
       workspaceScanDirectory: Effect.succeed,
     }),
     Layer.mock(PeerForwarding.PeerForwarding)({}),
+    Layer.mock(BotMail.BotMail)({
+      inheritChain: ({ parentThreadId, threadId }) =>
+        Effect.sync(() => {
+          if (parentThreadId === input.callerThread?.id) input.inherited?.push(threadId);
+        }),
+    }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: () => Effect.succeed(false),
@@ -460,12 +469,14 @@ it.effect(
       const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
       const botThread = botTaskShell();
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const inherited: Array<ThreadId> = [];
       const { projectId, modelSelection, dependencies } = clientLaunchHarness({
         runtimeModeCeiling: "full-access",
         launched,
         workspaceRoot: repo,
         callerThread: botThread,
         botTask: true,
+        inherited,
       });
       const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
       for (const args of [
@@ -496,6 +507,7 @@ it.effect(
         "worktree",
       ]);
       expect(launched.map((launch) => launch.botId)).toEqual(["arthur", "arthur"]);
+      expect(inherited).toEqual(launched.map((launch) => launch.threadId));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

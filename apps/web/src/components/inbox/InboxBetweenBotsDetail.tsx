@@ -1,5 +1,6 @@
 import {
   AuthOrchestrationOperateScope,
+  BOT_CHAIN_MESSAGE_LIMIT,
   BOT_EXCHANGE_MESSAGE_LIMIT,
   type BotExchangeDecisionInput,
   type BotMessage,
@@ -121,7 +122,11 @@ export function InboxBetweenBotsDetail(props: {
   const answer = text.trim();
   return (
     <div className="flex flex-col gap-5">
-      {first === undefined ? null : (
+      {item.chainMessageCount !== undefined ? (
+        <p className="text-sm text-muted-foreground">
+          {gt`Bot tasks opened by mail from one another sent ${{ count: item.chainMessageCount }} messages in this chain. The next one waits for you.`}
+        </p>
+      ) : first === undefined ? null : (
         <p className="text-sm text-muted-foreground">
           {gt`${{ first: nameOf(first.fromBotId) }} and ${{ second: nameOf(first.toBotId) }} sent ${{ count: sent }} messages on this subject. The next one waits for you.`}
         </p>
@@ -149,7 +154,12 @@ export function InboxBetweenBotsDetail(props: {
             disabled={disabled}
             onClick={() => void send({ exchangeId: item.exchangeId, decision: "continue" })}
           >
-            {gt`Continue (${{ count: BOT_EXCHANGE_MESSAGE_LIMIT }} more)`}
+            {gt`Continue (${{
+              count:
+                item.chainMessageCount === undefined
+                  ? BOT_EXCHANGE_MESSAGE_LIMIT
+                  : BOT_CHAIN_MESSAGE_LIMIT,
+            }} more)`}
           </Button>
           <Button
             variant="outline"
@@ -162,7 +172,7 @@ export function InboxBetweenBotsDetail(props: {
         <p className="text-xs text-muted-foreground">
           <T>
             Your answer goes to both bots and resumes their tasks. Stop closes the exchange and
-            tells them both.
+            every bot task it led to, and tells both bots.
           </T>
         </p>
       </section>

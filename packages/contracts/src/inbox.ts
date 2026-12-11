@@ -114,6 +114,8 @@ export const InboxBetweenBotsItem = Schema.Struct({
   exchangeId: BotMessageId,
   /** The whole exchange, oldest first, held messages last; long bodies are clipped. */
   messages: Schema.Array(BotMessage),
+  /** Messages the chain of tasks opened by mail sent, when that chain is what holds this one. */
+  chainMessageCount: Schema.optionalKey(NonNegativeInt),
 });
 export type InboxBetweenBotsItem = typeof InboxBetweenBotsItem.Type;
 

@@ -21,6 +21,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as BotMail from "../../../bots/BotMail.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -596,6 +597,13 @@ const launchesThread = McpToolAccess.startsThreads(
         }),
       );
       const thread = result.projection.thread;
+      if (callerBotId !== undefined && caller !== undefined)
+        yield* BotMail.BotMail.pipe(
+          Effect.flatMap((mail) =>
+            mail.inheritChain({ parentThreadId: caller.id, threadId: thread.id }),
+          ),
+          Effect.mapError(unavailable),
+        );
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.

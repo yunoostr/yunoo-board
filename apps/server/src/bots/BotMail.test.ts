@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  BOT_CHAIN_MESSAGE_LIMIT,
   type BotDetails,
   BotId,
   BotMessageId,
@@ -19,6 +20,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
+import * as SqlClient from "effect/sql/SqlClient";
 import { McpSchema } from "effect/ai";
 
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
@@ -54,6 +56,7 @@ const bot = (id: string, name: string, role: string): BotDetails => ({
 });
 const arthur = bot("arthur", "Arthur", "Web developer");
 const camille = bot("camille", "Camille", "Reviewer");
+const lucas = bot("lucas", "Lucas", "Tester");
 
 const provider: ServerProvider = {
   instanceId: claude,
@@ -90,8 +93,9 @@ const harness = (
       decideBetweenBots: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
     }),
     Layer.mock(Bots.Bots)({
-      list: Effect.succeed({ bots: [team.arthur, team.camille], broken: [] }),
-      get: (id) => Effect.succeed(id === arthur.id ? team.arthur : team.camille),
+      list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),
+      get: (id) =>
+        Effect.succeed(id === arthur.id ? team.arthur : id === lucas.id ? lucas : team.camille),
       update: () => Effect.succeed(team.camille),
     }),
     Layer.mock(ThreadManagementService.ThreadManagementService)({
@@ -139,6 +143,7 @@ const harness = (
   );
   const layer = Layer.merge(services, SqlitePersistence.layerMemory);
   return {
+    botOf,
     launches,
     sends,
     held,
@@ -369,6 +374,7 @@ it.effect("holds the 5th message of an exchange for the owner, in the inbox", ()
     const item = test.held[0];
     assert.equal(item?.exchangeId, first.id);
     assert.equal(item?.threadId, arthurThread);
+    assert.isUndefined(item?.chainMessageCount);
     assert.deepStrictEqual(
       item?.messages.map((message) => message.status),
       ["answered", "answered", "answered", "delivered", "held"],
@@ -500,38 +506,145 @@ it.effect("runs a task opened by mail with the narrower permissions of the two b
   }).pipe(Effect.provide(test.layer));
 });
 
-it.effect(
-  "counts a new question from a thread in the exchange, and refuses one after a stop",
-  () => {
-    const test = harness();
-    return Effect.gen(function* () {
-      const mail = yield* test.boot;
-      const { first, task } = yield* exchangeOf(mail, 3);
-      const asked = yield* mail.send({ ...handoff, type: "question", subject: "Another thing" });
-      assert.equal(asked.message.exchangeId, first.id);
+it.effect("gives each new question its own exchange, even to the same bot", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const exchanges = new Set<BotMessageId>();
+    for (const subject of ["Which port?", "Which branch?", "Which reviewer?"]) {
+      const asked = yield* mail.send({ ...handoff, type: "question", subject });
+      const replied = yield* mail.send({
+        fromThreadId: asked.message.toThreadId ?? ThreadId.make("missing"),
+        to: "Arthur",
+        type: "reply",
+        subject: `Re: ${subject}`,
+        body: "Answered.",
+        inReplyTo: asked.message.id,
+      });
       assert.equal(asked.message.status, "delivered");
-      const reply = yield* mail.send({
-        fromThreadId: task,
+      assert.equal(replied.message.status, "delivered");
+      assert.equal(replied.exchangeMessageCount, 2);
+      exchanges.add(asked.message.exchangeId);
+    }
+    assert.equal(exchanges.size, 3);
+    assert.isEmpty(test.held);
+  }).pipe(Effect.provide(test.layer));
+});
+
+/** Each task opened by mail asks the next bot in the ring a fresh question. */
+const ring = (mail: BotMail.BotMail["Service"], count: number, from = arthurThread, first = 0) =>
+  Effect.gen(function* () {
+    const names = ["Camille", "Lucas", "Arthur"];
+    const sent: Array<BotMail.BotMailSendResult> = [];
+    let sender = from;
+    for (let index = 0; index < count; index++) {
+      const result = yield* mail.send({
+        ...handoff,
+        fromThreadId: sender,
+        to: names[(first + index) % names.length] ?? "Camille",
+        type: "question",
+        subject: `Step ${index + 1}`,
+      });
+      sent.push(result);
+      sender = result.message.toThreadId ?? sender;
+    }
+    return sent;
+  });
+
+it.effect("holds a ring of bot tasks at the chain limit, in the inbox", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const sent = yield* ring(mail, BOT_CHAIN_MESSAGE_LIMIT + 1);
+    assert.deepStrictEqual(
+      sent.map((result) => result.message.status),
+      [...Array.from({ length: BOT_CHAIN_MESSAGE_LIMIT }, () => "delivered"), "held"],
+    );
+    assert.deepStrictEqual(
+      sent.map((result) => result.exchangeMessageCount),
+      sent.map(() => 1),
+    );
+    const last = sent.at(-1)?.message;
+    assert.equal(test.held[0]?.exchangeId, last?.exchangeId);
+    assert.equal(test.held[0]?.threadId, last?.fromThreadId);
+    assert.equal(test.held[0]?.chainMessageCount, BOT_CHAIN_MESSAGE_LIMIT);
+    const sql = yield* SqlClient.SqlClient;
+    const depths = yield* sql<{ readonly depth: number }>`
+      SELECT depth FROM bot_chain_tasks ORDER BY depth
+    `;
+    assert.deepStrictEqual(
+      depths.map((row) => row.depth),
+      Array.from({ length: BOT_CHAIN_MESSAGE_LIMIT }, (_, index) => index + 1),
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("counts a task a chain task opens itself in the chain, across a restart", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const opened = ThreadId.make("thread:opened-by-camille");
+    test.botOf.set(opened, camille.id);
+    yield* mail.inheritChain({
+      parentThreadId: message.toThreadId ?? ThreadId.make("missing"),
+      threadId: opened,
+    });
+    yield* mail.inheritChain({ parentThreadId: plainThread, threadId: arthurThread });
+
+    const restarted = yield* test.boot;
+    const sent = yield* ring(restarted, BOT_CHAIN_MESSAGE_LIMIT, opened, 1);
+    assert.equal(sent.at(-2)?.message.status, "delivered");
+    assert.equal(sent.at(-1)?.message.status, "held");
+    const fresh = yield* restarted.send({ ...handoff, subject: "Unrelated" });
+    assert.equal(fresh.message.status, "delivered");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("stops the whole chain: its tasks can't ask again and owe no reply", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const sent = yield* ring(mail, BOT_CHAIN_MESSAGE_LIMIT + 1);
+    const held = sent.at(-1)?.message;
+    yield* mail.decide({
+      exchangeId: held?.exchangeId ?? BotMessageId.make("missing"),
+      decision: "stop",
+    });
+    assert.equal((yield* mail.get(held?.id ?? BotMessageId.make("missing")))?.status, "dropped");
+    assert.equal(test.decided[0]?.outcome, "stopped");
+    const first = sent[0]?.message;
+    assert.equal((yield* mail.get(first?.id ?? BotMessageId.make("missing")))?.status, "answered");
+
+    const told = test.sends.length;
+    yield* mail.handle(runCompleted(first?.toThreadId ?? ThreadId.make("missing")));
+    assert.lengthOf(test.sends, told);
+    const refused = yield* mail
+      .send({
+        ...handoff,
+        fromThreadId: sent[2]?.message.toThreadId ?? ThreadId.make("missing"),
+        to: "Lucas",
+        type: "question",
+        subject: "One more",
+      })
+      .pipe(Effect.flip);
+    assert.include(refused.message, "The user stopped this chain");
+
+    const restarted = yield* test.boot;
+    const again = yield* restarted
+      .send({
+        ...handoff,
+        fromThreadId: sent[4]?.message.toThreadId ?? ThreadId.make("missing"),
         to: "Arthur",
         type: "question",
-        subject: "Starting over",
-        body: "Fresh question.",
-      });
-      assert.equal(reply.message.status, "held");
-      assert.equal(reply.exchangeMessageCount, 5);
-
-      yield* mail.decide({ exchangeId: first.id, decision: "stop" });
-      assert.equal((yield* mail.get(asked.message.id))?.status, "answered");
-      const sent = test.sends.length;
-      yield* mail.handle(runCompleted(asked.message.toThreadId ?? ThreadId.make("missing")));
-      assert.lengthOf(test.sends, sent);
-      const refused = yield* mail
-        .send({ ...handoff, type: "question", subject: "Try again" })
-        .pipe(Effect.flip);
-      assert.include(refused.message, "The user stopped this exchange");
-    }).pipe(Effect.provide(test.layer));
-  },
-);
+        subject: "After the restart",
+      })
+      .pipe(Effect.flip);
+    assert.include(again.message, "The user stopped this chain");
+    const fresh = yield* restarted.send({ ...handoff, subject: "A new task for Camille" });
+    assert.equal(fresh.message.status, "delivered");
+  }).pipe(Effect.provide(test.layer));
+});
 
 it.effect("caps a task opened by mail with the sending task's own mode", () => {
   const test = harness({

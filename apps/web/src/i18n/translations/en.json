@@ -11792,6 +11792,11 @@
   "c81abe4d648e4c27": "Handoff",
   "8aa36bd095d8ae52": "Reply",
   "e91bed9e1f04dca8": "The exchange couldn't be updated.",
+  "8a810362c02d9175": [
+    "Bot tasks opened by mail from one another sent ",
+    ["count"],
+    " messages in this chain. The next one waits for you."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " and ",
@@ -11806,7 +11811,7 @@
   "1c222abac68ff49d": "Stop",
   "243165df04a9ec90": "Not delivered",
   "693bac748d057c89": "Answer myself",
-  "48cefcf6468f4ce0": "Your answer goes to both bots and resumes their tasks. Stop closes the exchange and tells them both.",
+  "684220113af23efe": "Your answer goes to both bots and resumes their tasks. Stop closes the exchange and every bot task it led to, and tells both bots.",
   "fc86ac14e1ee4b64": "The bot finished without a message.",
   "37f93cf8a394f529": "Search",
   "f6f09c89fcf00afc": "Search the inbox",

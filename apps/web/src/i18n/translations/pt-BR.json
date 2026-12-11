@@ -11957,6 +11957,11 @@
   "c81abe4d648e4c27": "Repasse",
   "8aa36bd095d8ae52": "Resposta",
   "e91bed9e1f04dca8": "Não foi possível atualizar a troca.",
+  "8a810362c02d9175": [
+    "Tarefas de bots abertas por correio umas pelas outras enviaram ",
+    ["count"],
+    " mensagens nesta cadeia. A próxima aguarda você."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " e ",
@@ -11971,7 +11976,7 @@
   "1c222abac68ff49d": "Parar",
   "243165df04a9ec90": "Não entregue",
   "693bac748d057c89": "Responder eu mesmo",
-  "48cefcf6468f4ce0": "Sua resposta vai para os dois bots e retoma as tarefas deles. Parar encerra a troca e avisa os dois.",
+  "684220113af23efe": "Sua resposta vai para os dois bots e retoma as tarefas deles. Parar encerra a troca e todas as tarefas de bots que vieram dela, e avisa os dois bots.",
   "fc86ac14e1ee4b64": "O bot terminou sem mensagem.",
   "37f93cf8a394f529": "Pesquisar",
   "f6f09c89fcf00afc": "Pesquisar na caixa de entrada",

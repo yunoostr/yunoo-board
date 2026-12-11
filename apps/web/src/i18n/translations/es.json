@@ -11914,6 +11914,11 @@
   "c81abe4d648e4c27": "Traspaso",
   "8aa36bd095d8ae52": "Respuesta",
   "e91bed9e1f04dca8": "No se pudo actualizar el intercambio.",
+  "8a810362c02d9175": [
+    "Tareas de bots abiertas por correo unas desde otras enviaron ",
+    ["count"],
+    " mensajes en esta cadena. El siguiente espera tu decisión."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " y ",
@@ -11928,7 +11933,7 @@
   "1c222abac68ff49d": "Detener",
   "243165df04a9ec90": "No entregado",
   "693bac748d057c89": "Responder yo",
-  "48cefcf6468f4ce0": "Tu respuesta llega a los dos bots y reanuda sus tareas. Detener cierra el intercambio y avisa a ambos.",
+  "684220113af23efe": "Tu respuesta llega a los dos bots y reanuda sus tareas. Detener cierra el intercambio y todas las tareas de bots que surgieron de él, y avisa a ambos bots.",
   "fc86ac14e1ee4b64": "El bot terminó sin mensaje.",
   "37f93cf8a394f529": "Buscar",
   "f6f09c89fcf00afc": "Buscar en la bandeja de entrada",

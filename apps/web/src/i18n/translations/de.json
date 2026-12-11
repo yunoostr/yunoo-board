@@ -12012,6 +12012,11 @@
   "c81abe4d648e4c27": "Übergabe",
   "8aa36bd095d8ae52": "Antwort",
   "e91bed9e1f04dca8": "Der Austausch konnte nicht aktualisiert werden.",
+  "8a810362c02d9175": [
+    "Per Nachricht voneinander geöffnete Bot-Aufgaben haben in dieser Kette ",
+    ["count"],
+    " Nachrichten geschickt. Die nächste wartet auf dich."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " und ",
@@ -12026,7 +12031,7 @@
   "1c222abac68ff49d": "Beenden",
   "243165df04a9ec90": "Nicht zugestellt",
   "693bac748d057c89": "Selbst antworten",
-  "48cefcf6468f4ce0": "Deine Antwort geht an beide Bots und setzt ihre Aufgaben fort. Beenden schließt den Austausch und informiert beide.",
+  "684220113af23efe": "Deine Antwort geht an beide Bots und setzt ihre Aufgaben fort. Beenden schließt den Austausch und jede daraus entstandene Bot-Aufgabe und informiert beide Bots.",
   "fc86ac14e1ee4b64": "Der Bot hat ohne Nachricht abgeschlossen.",
   "37f93cf8a394f529": "Suchen",
   "f6f09c89fcf00afc": "Posteingang durchsuchen",
