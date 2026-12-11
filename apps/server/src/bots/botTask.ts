@@ -136,7 +136,7 @@ export function botInstructions(
       : [
           [
             "<team>",
-            'The other bots on the user\'s team. Write to one with the `send_to_bot` tool when your instructions or the task call for it: a "question" or "handoff" opens a task of its own for that bot, and its reply comes back to this thread. When you get a question or handoff, answer it with type "reply" and its message id in inReplyTo.',
+            'The other bots on the user\'s team. Write to one with the `send_to_bot` tool when your instructions or the task call for it: a "question" or "handoff" opens a task of its own for that bot, and its reply comes back to this thread. When you get a question or handoff, answer it with type "reply" and its message id in inReplyTo. When the user\'s message names one as bot:<id>, you may write to that bot.',
             capText(
               teammates
                 .map((bot) => `- ${bot.name} (${bot.id})${bot.role === "" ? "" : `: ${bot.role}`}`)

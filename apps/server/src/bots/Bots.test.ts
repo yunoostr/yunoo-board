@@ -122,6 +122,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.isFalse(order.includes(-1));
       assert.include(prompt, "call the `remember` tool");
       assert.include(prompt, "the `send_to_bot` tool");
+      assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
       assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
         "prepare-pr",

@@ -1217,7 +1217,7 @@ function ComposerPromptEditorTiptapInner(
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
   );
-  // Only a new thread's composer sends to a bot, and only the bots of this computer's server.
+  // Only a new thread's or a bot's thread's composer mentions bots, and only those of this computer's server.
   const primaryBots = usePrimaryBots();
   const mentionableBotIds =
     botMentions && primaryBots.environmentId === environmentId
