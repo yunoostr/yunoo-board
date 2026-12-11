@@ -93,7 +93,8 @@ export type YunooMcpToolSummaryAction =
   | "device"
   | "html-preview"
   | "html-render"
-  | "send-to-user";
+  | "send-to-user"
+  | "send-to-bot";
 
 export interface YunooMcpToolDefinition {
   readonly displayName: string;
@@ -492,6 +493,7 @@ const YUNOO_MCP_TOOLS: Readonly<Record<string, YunooMcpToolDefinition>> = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
+  send_to_bot: tool(["Write", "Writing", "Wrote", "to a bot"], "send-to-bot"),
 };
 
 export const YUNOO_MCP_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(YUNOO_MCP_TOOLS));

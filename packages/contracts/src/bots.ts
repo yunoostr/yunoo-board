@@ -315,3 +315,22 @@ export const BotMessage = Schema.Struct({
   status: BotMessageStatus,
 });
 export type BotMessage = typeof BotMessage.Type;
+
+/** The first event is every message; later ones are single messages that were added or changed. */
+export const BotMailEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), messages: Schema.Array(BotMessage) }),
+  Schema.Struct({ type: Schema.Literal("upserted"), message: BotMessage }),
+]);
+export type BotMailEvent = typeof BotMailEvent.Type;
+
+const BOT_MAIL_THREAD_MESSAGE_PREFIX = "bot-mail:";
+
+/** The id of the thread message that carries a bot message to its recipient. */
+export const botMailThreadMessageId = (id: BotMessageId) =>
+  `${BOT_MAIL_THREAD_MESSAGE_PREFIX}${id}`;
+
+/** The bot message a thread message carries, or null when a person or an agent wrote it. */
+export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | null =>
+  messageId.startsWith(BOT_MAIL_THREAD_MESSAGE_PREFIX)
+    ? BotMessageId.make(messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length))
+    : null;

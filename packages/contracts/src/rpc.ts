@@ -479,6 +479,7 @@ import {
   BotIdInput,
   BotImportSkillInput,
   BotList,
+  BotMailEvent,
   BotReadMemoryInput,
   BotSetPictureInput,
   BotSkill,
@@ -713,6 +714,7 @@ export const WS_METHODS = {
   botsSetPicture: "bots.setPicture",
   botsDelete: "bots.delete",
   botsSubscribe: "bots.subscribe",
+  botMailSubscribe: "botMail.subscribe",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -2683,6 +2685,13 @@ const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   stream: true,
 });
 
+const WsBotMailSubscribeRpc = Rpc.make(WS_METHODS.botMailSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotMailEvent,
+  error: BotRpcError,
+  stream: true,
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -2856,6 +2865,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetPictureRpc,
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
+  WsBotMailSubscribeRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,

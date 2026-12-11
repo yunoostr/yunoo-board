@@ -1,6 +1,7 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { BotMailWaiting } from "./chat/BotMailWaiting";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import { DotField } from "./chat/DotField";
 import {
@@ -4185,6 +4186,7 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <BotMailWaiting threadId={activeThreadRef?.threadId ?? null} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

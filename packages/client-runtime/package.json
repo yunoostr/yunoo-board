@@ -252,6 +252,10 @@
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"
     },
+    "./state/botMail": {
+      "types": "./src/state/botMail.ts",
+      "default": "./src/state/botMail.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"

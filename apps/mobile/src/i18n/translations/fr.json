@@ -5615,6 +5615,30 @@
       }
     ]
   ],
+  "bd0a34e712f49292": ["Réponse à ", ["bot"]],
+  "4b8075216edb4c47": ["Question posée à ", ["bot"]],
+  "d20700beb2747150": ["Tâche confiée à ", ["bot"]],
+  "151c77a158b0e14a": ["Écriture à ", ["bot"], " impossible"],
+  "4de12cb1f016e827": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Message envoyé à ", ["count"], " bot"],
+        "other": ["Messages envoyés à des bots (", ["count"], ")"]
+      }
+    ]
+  ],
+  "a80100cb3e0d8e3e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Écriture à ", ["count"], " bot impossible"],
+        "other": ["Écriture à des bots impossible (", ["count"], ")"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",

@@ -5919,6 +5919,30 @@
       }
     ]
   ],
+  "bd0a34e712f49292": ["Replied to ", ["bot"]],
+  "4b8075216edb4c47": ["Asked ", ["bot"]],
+  "d20700beb2747150": ["Sent a handoff to ", ["bot"]],
+  "151c77a158b0e14a": ["Tried to write to ", ["bot"]],
+  "4de12cb1f016e827": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote to ", ["count"], " bot"],
+        "other": ["Wrote to bots ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a80100cb3e0d8e3e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write to ", ["count"], " bot"],
+        "other": ["Tried to write to bots ", ["count"], " times"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",

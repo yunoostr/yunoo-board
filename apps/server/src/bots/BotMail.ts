@@ -4,6 +4,8 @@ import {
   BotMessageId,
   BotMessageLinks,
   type BotMessageType,
+  botMailThreadMessageId,
+  type BotMailEvent,
   CommandId,
   MessageId,
   type OrchestrationV2DomainEvent,
@@ -14,6 +16,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -63,8 +66,6 @@ const StoredBotMessage = Schema.Struct({
 const decodeStored = Schema.decodeEffect(StoredBotMessage);
 const encodeLinks = Schema.encodeEffect(Schema.fromJsonString(BotMessageLinks));
 
-const deliveryId = (id: BotMessageId) => `bot-mail:${id}`;
-
 const sameName = (a: string, b: string) =>
   a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
 
@@ -108,6 +109,8 @@ export class BotMail extends Context.Service<
       input: BotMailSendInput,
     ) => Effect.Effect<BotMailSendResult, BotMailRefusedError | BotMailError>;
     readonly get: (id: BotMessageId) => Effect.Effect<BotMessage | null, BotMailError>;
+    /** Every message first, then each one that is added or changes. */
+    readonly events: Stream.Stream<BotMailEvent, BotMailError>;
     /** Messages in one exchange: a chain of replies between two bots. */
     readonly exchangeMessageCount: (
       exchangeId: BotMessageId,
@@ -127,6 +130,7 @@ const make = Effect.gen(function* () {
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const random = yield* SecureRandom.SecureRandom;
   const replies = yield* Semaphore.make(1);
+  const changes = yield* PubSub.unbounded<BotMailEvent>();
 
   const storageError = <E>(cause: E) =>
     new BotMailError({ message: "The bot mail store failed.", cause });
@@ -153,6 +157,19 @@ const make = Effect.gen(function* () {
       >`SELECT ${columns} FROM bot_messages WHERE message_id = ${id}`,
     ).pipe(Effect.map((found) => found[0] ?? null));
 
+  const events: BotMail["Service"]["events"] = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(changes);
+      const messages = yield* rows(
+        sql<
+          typeof StoredBotMessage.Encoded
+        >`SELECT ${columns} FROM bot_messages ORDER BY created_at, message_id`,
+      );
+      const first: BotMailEvent = { type: "snapshot", messages };
+      return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+    }),
+  );
+
   const exchangeMessageCount: BotMail["Service"]["exchangeMessageCount"] = (exchangeId) =>
     sql<{ readonly count: number }>`
       SELECT COUNT(*) AS count FROM bot_messages WHERE exchange_id = ${exchangeId}
@@ -160,6 +177,8 @@ const make = Effect.gen(function* () {
       Effect.map((found) => found[0]?.count ?? 0),
       Effect.mapError(storageError),
     );
+
+  const publish = (message: BotMessage) => PubSub.publish(changes, { type: "upserted", message });
 
   const insert = (message: BotMessage) =>
     encodeLinks(message.links).pipe(
@@ -191,8 +210,8 @@ const make = Effect.gen(function* () {
   const deliver = Effect.fn("BotMail.deliver")(function* (message: BotMessage) {
     const from = yield* readBot(message.fromBotId);
     const text = botMessageText(message, from);
-    const commandId = CommandId.make(deliveryId(message.id));
-    const messageId = MessageId.make(deliveryId(message.id));
+    const commandId = CommandId.make(botMailThreadMessageId(message.id));
+    const messageId = MessageId.make(botMailThreadMessageId(message.id));
     const failed = <E>(cause: E) =>
       new BotMailError({
         message: `The message couldn't reach ${message.toBotId}: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -228,8 +247,12 @@ const make = Effect.gen(function* () {
         yield* sql`
           UPDATE bot_messages SET status = 'answered' WHERE message_id = ${message.inReplyTo}
         `.pipe(Effect.mapError(storageError));
+        const answered = yield* get(message.inReplyTo);
+        if (answered !== null) yield* publish(answered);
       }
-      return { ...message, status: "delivered" as const };
+      const delivered = { ...message, status: "delivered" as const };
+      yield* publish(delivered);
+      return delivered;
     }
     const sender = yield* threads
       .getThreadShell(message.fromThreadId)
@@ -286,7 +309,9 @@ const make = Effect.gen(function* () {
         .update({ id: recipient.id, addProjects: [projectId] })
         .pipe(Effect.ignoreCause({ log: true }));
     }
-    return { ...message, toThreadId: launched.threadId, status: "delivered" as const };
+    const delivered = { ...message, toThreadId: launched.threadId, status: "delivered" as const };
+    yield* publish(delivered);
+    return delivered;
   });
 
   /** Stores then delivers; a message that could not be delivered is taken back out. */
@@ -452,7 +477,7 @@ const make = Effect.gen(function* () {
     Effect.catchCause((cause) => Effect.logWarning("catching up bot mail failed", { cause })),
   );
 
-  return BotMail.of({ send, get, exchangeMessageCount, handle, catchUp });
+  return BotMail.of({ send, get, events, exchangeMessageCount, handle, catchUp });
 });
 
 export const layer = Layer.effect(BotMail, make);
