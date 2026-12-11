@@ -5444,7 +5444,7 @@ const arthur = {
   id: BotId.make("arthur"),
   name: "Arthur",
   role: "",
-  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
   projects: [],
   model: { instanceId: botLaunchClaude, model: "claude-haiku-5-5" },
   effort: "low",

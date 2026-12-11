@@ -48,7 +48,7 @@ const arthur: BotDetails = {
   id: arthurId,
   name: "Arthur",
   role: "Web developer",
-  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
   projects: [app],
   model: null,
   effort: null,

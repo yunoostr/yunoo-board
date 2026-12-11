@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
   IsoDateTime,
@@ -11,7 +12,7 @@ import { ProviderInstanceId } from "./providerInstance.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 
 export const YUNOO_COLORS = [
-  "#5b7cf6",
+  "#38a8f5",
   "#3fb8a1",
   "#f08a3c",
   "#e05a9c",
@@ -20,6 +21,22 @@ export const YUNOO_COLORS = [
   "#e5534b",
   "#e9e4da",
 ] as const;
+
+/** The blue bots used before the sky blue: still read from old `bot.json` files, shown as sky blue. */
+const LEGACY_BLUE = "#5b7cf6";
+
+const BotColor = Schema.Literals([...YUNOO_COLORS, LEGACY_BLUE]).pipe(
+  Schema.decodeTo(
+    Schema.toType(Schema.Literals(YUNOO_COLORS)),
+    SchemaTransformation.transform<
+      (typeof YUNOO_COLORS)[number],
+      (typeof YUNOO_COLORS)[number] | typeof LEGACY_BLUE
+    >({
+      decode: (color) => (color === LEGACY_BLUE ? YUNOO_COLORS[0] : color),
+      encode: (color) => color,
+    }),
+  ),
+);
 
 export const YUNOO_ACCESSORIES = [
   "glasses",
@@ -64,7 +81,7 @@ const BotRole = TrimmedString.check(Schema.isMaxLength(120));
 
 export const BotYunooPicture = Schema.Struct({
   kind: Schema.Literal("yunoo"),
-  color: Schema.Literals(YUNOO_COLORS),
+  color: BotColor,
   accessory: Schema.Literals(YUNOO_ACCESSORIES),
 });
 export type BotYunooPicture = typeof BotYunooPicture.Type;

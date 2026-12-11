@@ -303,7 +303,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         const created = yield* bots.create({ name: "Camille", role: "Designer" });
         assert.deepStrictEqual(created.picture, {
           kind: "yunoo",
-          color: "#5b7cf6",
+          color: "#38a8f5",
           accessory: "beret",
         });
         const updated = yield* bots.update({ id: created.id, role: "Backend developer" });
