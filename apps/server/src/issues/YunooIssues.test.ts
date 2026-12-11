@@ -93,6 +93,12 @@ it.effect("creates, updates and comments an issue, and keeps it all after a rest
     assert.equal(created.identifier, "YUN-1");
     assert.equal(created.status, "backlog");
     assert.deepStrictEqual(created.labels, ["bug"]);
+    yield* issues.create({ projectId: app, title: "Other", labels: ["ui"] }, owner);
+    yield* issues.create({ projectId: app, title: "Unlabeled" }, owner);
+    const listed = (labels: ReadonlyArray<string>) =>
+      issues.list({ labels }, owner).pipe(Effect.map((found) => found.map((issue) => issue.title)));
+    assert.sameMembers(yield* listed(["bug", "ui"]), ["Sidebar flickers", "Other"]);
+    assert.lengthOf(yield* listed([]), 3);
 
     yield* TestClock.adjust("1 minute");
     const updated = yield* issues.update(

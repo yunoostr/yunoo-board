@@ -11,6 +11,7 @@ import {
   parseLabels,
   safePullRequestUrl,
   sameYunooIssueFilters,
+  stopsBotTask,
 } from "./yunooIssues.logic";
 
 const decodeIssueId = Schema.decodeSync(YunooIssueId);
@@ -133,5 +134,18 @@ describe("issueTimeline", () => {
       [change("a1", "2026-12-10T09:00:00.000Z"), change("a2", "2026-12-10T11:00:00.000Z")],
     );
     expect(timeline.map((item) => item.entry.id)).toEqual(["a1", "c1", "a2"]);
+  });
+});
+
+describe("stopsBotTask", () => {
+  const worked = issue("worked", { assignee: { type: "bot", botId: decodeBotId("arthur") } });
+  it("is true when closing an open issue a bot works on", () => {
+    expect(stopsBotTask(worked, "done")).toBe(true);
+    expect(stopsBotTask(worked, "canceled")).toBe(true);
+  });
+  it("is false for other moves, closed issues and issues without a bot", () => {
+    expect(stopsBotTask(worked, "in_review")).toBe(false);
+    expect(stopsBotTask({ ...worked, status: "done" }, "canceled")).toBe(false);
+    expect(stopsBotTask(issue("mine", { assignee: { type: "owner" } }), "done")).toBe(false);
   });
 });

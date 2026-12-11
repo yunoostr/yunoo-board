@@ -130,6 +130,8 @@ export const InboxIssuePlanItem = Schema.Struct({
   identifier: Schema.String,
   /** The plan comment, clipped. */
   plan: Schema.String,
+  /** The planning run ended without a plan: there is nothing to approve, only to ask again. */
+  failed: Schema.optionalKey(Schema.Boolean),
 });
 export type InboxIssuePlanItem = typeof InboxIssuePlanItem.Type;
 

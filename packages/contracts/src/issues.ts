@@ -130,7 +130,7 @@ export const YunooIssueListInput = Schema.Struct({
   status: Schema.optionalKey(Schema.Array(YunooIssueStatus)),
   priority: Schema.optionalKey(Schema.Array(YunooIssuePriority)),
   assignee: Schema.optionalKey(Schema.NullOr(YunooIssueActor)),
-  /** An issue matches when it has every label listed. */
+  /** An issue matches when it has at least one of the labels listed. */
   labels: Schema.optionalKey(Labels),
 });
 export type YunooIssueListInput = typeof YunooIssueListInput.Type;

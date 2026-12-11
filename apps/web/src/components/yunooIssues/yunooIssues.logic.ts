@@ -76,6 +76,13 @@ export function issueMatchesFilters(issue: YunooIssue, filters: YunooIssueFilter
   );
 }
 
+/** Closing an issue stops the task of the bot assigned to it. */
+export const stopsBotTask = (issue: YunooIssue, status: YunooIssueStatus): boolean =>
+  issue.assignee?.type === "bot" &&
+  (status === "done" || status === "canceled") &&
+  issue.status !== "done" &&
+  issue.status !== "canceled";
+
 /** Two sets of filters are the same when each facet holds the same values, in any order. */
 export function sameYunooIssueFilters(left: YunooIssueFilters, right: YunooIssueFilters): boolean {
   return YUNOO_ISSUE_FACETS.every((facet) => {

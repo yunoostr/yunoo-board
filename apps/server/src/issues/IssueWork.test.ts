@@ -70,7 +70,9 @@ const provider: ServerProvider = {
 };
 
 /** A fake server around real issue and task stores: launches, messages and the inbox are recorded. */
-const harness = () => {
+const harness = (
+  options: { readonly maxRuntimeMode?: RuntimeMode; readonly bot?: BotDetails } = {},
+) => {
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const interrupts: Array<ThreadId> = [];
@@ -88,14 +90,24 @@ const harness = () => {
       decideHeld: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
     }),
     Layer.mock(Bots.Bots)({
-      get: () => Effect.succeed(arthur),
+      get: () => Effect.succeed(options.bot ?? arthur),
       update: () => Effect.succeed(arthur),
     }),
     Layer.mock(ProjectService.ProjectService)({
       getShell: (projectId) =>
         Effect.succeedSome({ id: projectId, title: "Yunoo board" } as OrchestrationProjectShell),
     }),
-    Layer.mock(ServerSettings.ServerSettingsService)({}),
+    Layer.mock(ServerSettings.ServerSettingsService)(
+      options.maxRuntimeMode === undefined
+        ? {}
+        : {
+            managedPolicy: {
+              organization: "Acme",
+              lockedSettings: [],
+              limits: { maxRuntimeMode: options.maxRuntimeMode },
+            },
+          },
+    ),
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([provider]) }),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
       resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
@@ -216,7 +228,7 @@ it.effect(
         .pipe(Effect.flip);
       assert.equal(refused.reason, "refused");
 
-      const link = (number: number, source: "created" | "manual", linkedAt: string) => ({
+      const link = (number: number, source: "created" | "agent" | "manual", linkedAt: string) => ({
         host: "github.com",
         repository: "acme/app",
         number,
@@ -228,15 +240,20 @@ it.effect(
       });
       const linked = () =>
         work.handle({ type: "thread.pull-request-link-updated", threadId } as never);
-      // Approved at two minutes: an earlier pull request, or one the user linked, is not the task's.
+      // A pull request the user linked, or one the bot only watched while it planned, is not the task's.
       test.pullRequests.set(threadId, [
-        link(5, "created", "1970-01-01T00:01:00.000Z"),
+        link(5, "agent", "1970-01-01T00:01:00.000Z"),
         link(6, "manual", "1970-01-01T00:03:00.000Z"),
       ]);
       yield* linked();
       assert.equal((yield* issues.get(created.id, owner)).issue.pullRequestUrl, null);
+      // One the bot opened while it planned, and reused after the approval, is.
       const url = "https://github.com/acme/app/pull/7";
-      test.pullRequests.set(threadId, [link(7, "created", "1970-01-01T00:03:00.000Z")]);
+      test.pullRequests.set(threadId, [
+        link(5, "agent", "1970-01-01T00:01:00.000Z"),
+        link(6, "manual", "1970-01-01T00:03:00.000Z"),
+        link(7, "created", "1970-01-01T00:01:00.000Z"),
+      ]);
       yield* linked();
       const reviewed = (yield* issues.get(created.id, owner)).issue;
       assert.deepStrictEqual([reviewed.status, reviewed.pullRequestUrl], ["in_review", url]);
@@ -340,7 +357,17 @@ it.effect(
       const threadId = test.launches[0]?.threadId;
       if (threadId === undefined) return assert.fail("the task has no thread");
       yield* work.handle(test.runEnds(threadId, "", "failed"));
-      assert.include(test.held.at(-1)?.plan, "failed before I posted a plan");
+      assert.equal(test.held.at(-1)?.failed, true);
+      const noPlan = yield* work
+        .decidePlan({ id: created.id, decision: "approve" })
+        .pipe(Effect.flip);
+      assert.equal(noPlan.reason, "refused");
+      assert.lengthOf(test.modes, 0);
+
+      yield* TestClock.adjust("1 minute");
+      yield* work.decidePlan({ id: created.id, decision: "request-changes", text: "Try again." });
+      yield* work.handle(test.runEnds(threadId, "Plan: retry.", "completed"));
+      assert.equal(test.held.at(-1)?.failed, undefined);
 
       test.failSend.on = true;
       const refused = yield* work
@@ -348,14 +375,14 @@ it.effect(
         .pipe(Effect.flip);
       assert.equal(refused.reason, "refused");
       assert.deepStrictEqual(test.modes, ["auto-accept-edits", "approval-required"]);
-      assert.lengthOf(test.decided, 0);
+      assert.lengthOf(test.decided, 1);
       assert.equal((yield* issues.get(created.id, owner)).issue.status, "backlog");
 
       test.failSend.on = false;
       yield* work.decidePlan({ id: created.id, decision: "approve" });
       assert.deepStrictEqual(
         test.decided.map((entry) => entry.outcome),
-        ["approved"],
+        ["changes-requested", "approved"],
       );
 
       const done = yield* issues.update({ id: created.id, status: "done" }, owner);
@@ -366,3 +393,22 @@ it.effect(
     }).pipe(Effect.provide(SqlitePersistence.layerMemory));
   },
 );
+
+it.effect("raises an approved task to the bot's mode under the administrator's ceiling", () => {
+  const test = harness({
+    maxRuntimeMode: "auto-accept-edits",
+    bot: { ...arthur, permissions: "full-access" },
+  });
+  return Effect.gen(function* () {
+    const { work, issues } = yield* test.boot;
+    const created = yield* issues.create({ projectId: app, title: "Capped" }, owner);
+    yield* work.sync(yield* issues.update({ id: created.id, assignee: arthurActor }, owner), {
+      start: true,
+    });
+    const threadId = test.launches[0]?.threadId;
+    if (threadId === undefined) return assert.fail("the task has no thread");
+    yield* work.handle(test.runEnds(threadId, "Plan: cap it."));
+    yield* work.decidePlan({ id: created.id, decision: "approve" });
+    assert.deepStrictEqual(test.modes, ["auto-accept-edits"]);
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory));
+});
