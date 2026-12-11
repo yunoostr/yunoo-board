@@ -15,6 +15,7 @@ import {
   botThreads,
   botsWaitedOn,
   isWaiting,
+  needsDecision as threadNeedsDecision,
   summarizeBotThreads,
 } from "./botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
@@ -65,10 +66,24 @@ function BotRow(props: {
             ) : null}
             <span
               role="img"
-              aria-label={running > 0 ? gt`Working` : waiting ? gt`Waiting` : gt`Idle`}
+              aria-label={
+                needsDecision > 0
+                  ? gt`Waiting for you`
+                  : running > 0
+                    ? gt`Working`
+                    : waiting
+                      ? gt`Waiting`
+                      : gt`Idle`
+              }
               className={cn(
                 "size-2 rounded-full",
-                running > 0 ? "bg-success" : waiting ? "bg-info" : "bg-sidebar-muted-foreground/40",
+                needsDecision > 0
+                  ? "bg-warning"
+                  : running > 0
+                    ? "bg-success"
+                    : waiting
+                      ? "bg-info"
+                      : "bg-sidebar-muted-foreground/40",
               )}
             />
             {props.threads.length === 0 ? null : <span aria-hidden className="size-4" />}
@@ -110,7 +125,15 @@ function BotRow(props: {
                   <ThreadRowLeadingStatus thread={thread} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate">{thread.title}</span>
-                    {isWaiting(thread, waitedOn) ? (
+                    {threadNeedsDecision(thread) ? (
+                      <span
+                        data-testid={`sidebar-bot-thread-decision-${thread.id}`}
+                        className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
+                      >
+                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+                        {gt`Waiting for you`}
+                      </span>
+                    ) : isWaiting(thread, waitedOn) ? (
                       <span
                         data-testid={`sidebar-bot-thread-waiting-${thread.id}`}
                         className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"

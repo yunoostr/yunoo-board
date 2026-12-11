@@ -516,10 +516,12 @@ it.effect("a bot's task cannot be bound to a project's main checkout", () =>
     const fileSystem = yield* FileSystem.FileSystem;
     const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const packageDir = `${repo}/packages/app`;
+    yield* fileSystem.makeDirectory(packageDir, { recursive: true });
     const { projectId, modelSelection, dependencies } = clientLaunchHarness({
       runtimeModeCeiling: "full-access",
       launched,
-      workspaceRoot: repo,
+      workspaceRoot: packageDir,
       callerThread: botTaskShell(),
       botTask: true,
     });
@@ -537,7 +539,7 @@ it.effect("a bot's task cannot be bound to a project's main checkout", () =>
         McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
       ),
     );
-    for (const worktreePath of [repo, link]) {
+    for (const worktreePath of [packageDir, repo, link]) {
       const result = (yield* toolkit
         .handle("yunoo_thread_launch", {
           projectId,

@@ -259,6 +259,33 @@ it.effect("streams every message first, then each message that is added or chang
   }).pipe(Effect.provide(test.layer));
 });
 
+it.effect("starts a connection from the recent messages and the ones still waiting", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO bot_messages (
+        message_id, exchange_id, type, from_bot_id, from_thread_id, to_bot_id, to_thread_id,
+        subject, body, links_json, in_reply_to, status, created_at, chain_id, chain_depth
+      )
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
+      SELECT 'old-' || i, 'old-' || i, 'reply', ${message.fromBotId}, ${message.fromThreadId},
+        ${message.toBotId}, NULL, 'Old', '', '{}', NULL, 'answered',
+        '2026-01-01T00:00:00.000Z', 'old-' || i, 1
+      FROM n
+    `;
+    const [first] = Array.from(yield* Stream.runCollect(Stream.take(mail.events, 1)));
+    const received = first?.type === "snapshot" ? first.messages : [];
+    assert.lengthOf(received, 201);
+    assert.include(
+      received.map((entry) => entry.id),
+      message.id,
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
 it.effect("refuses an unknown recipient, itself and a thread without a bot", () => {
   const test = harness();
   return Effect.gen(function* () {

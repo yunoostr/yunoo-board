@@ -172,6 +172,9 @@ export class BotMail extends Context.Service<
   }
 >()("yunoo/bots/BotMail") {}
 
+/** A connection starts from these and the messages still waiting, not from the whole history. */
+const SNAPSHOT_RECENT_MESSAGES = 200;
+
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const bots = yield* Bots.Bots;
@@ -214,9 +217,15 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(changes);
       const messages = yield* rows(
-        sql<
-          typeof StoredBotMessage.Encoded
-        >`SELECT ${columns} FROM bot_messages ORDER BY created_at, message_id`,
+        sql<typeof StoredBotMessage.Encoded>`
+          SELECT ${columns} FROM bot_messages
+          WHERE status IN ('sent', 'delivered', 'held')
+            OR message_id IN (
+              SELECT message_id FROM bot_messages
+              ORDER BY created_at DESC, message_id DESC LIMIT ${SNAPSHOT_RECENT_MESSAGES}
+            )
+          ORDER BY created_at, message_id
+        `,
       );
       const first: BotMailEvent = { type: "snapshot", messages };
       return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));

@@ -441,7 +441,24 @@ const launchesThread = McpToolAccess.startsThreads(
         const fileSystem = yield* FileSystem.FileSystem;
         const real = (path: string) =>
           fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => path));
-        if ((yield* real(workspaceStrategy.worktreePath)) === (yield* real(project.workspaceRoot)))
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        // A project in a subfolder of a repository still has the repository's checkout as its main one.
+        const topLevel = yield* git
+          .execute({
+            operation: "mcp.mainCheckout",
+            cwd: project.workspaceRoot,
+            args: ["rev-parse", "--show-toplevel"],
+            allowNonZeroExit: true,
+            timeoutMs: 5_000,
+          })
+          .pipe(Effect.orElseSucceed(() => null));
+        const mainCheckouts = new Set([
+          yield* real(project.workspaceRoot),
+          ...(topLevel?.exitCode === 0 && topLevel.stdout.trim().length > 0
+            ? [yield* real(topLevel.stdout.trim())]
+            : []),
+        ]);
+        if (mainCheckouts.has(yield* real(workspaceStrategy.worktreePath)))
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,

@@ -10,6 +10,7 @@ import {
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -136,6 +137,7 @@ export const layerEnforcingCeiling: Layer.Layer<
 export const layerFromProjectStore: Layer.Layer<
   RuntimePolicyV2,
   never,
+  | FileSystem.FileSystem
   | Path.Path
   | ProjectStore.ProjectStoreV2
   | ProviderInstanceRegistry.ProviderInstanceRegistry
@@ -154,7 +156,10 @@ export const layerFromProjectStore: Layer.Layer<
     const bots = yield* Effect.serviceOption(Bots.Bots);
     const config = yield* ServerConfig.ServerConfig;
     const path = yield* Path.Path;
-    const scratchRoot = ManagedProjectFolders.scratchFolderRoot(config.baseDir, path);
+    const fileSystem = yield* FileSystem.FileSystem;
+    const real = (target: string) =>
+      fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => path.resolve(target)));
+    const scratchRoot = yield* real(ManagedProjectFolders.scratchFolderRoot(config.baseDir, path));
     // ponytail: grows by one id per broken bot thread for the server's life.
     const loggedBotFailures = new Set<ThreadId>();
     return RuntimePolicyV2.of({
@@ -212,12 +217,16 @@ export const layerFromProjectStore: Layer.Layer<
                 Effect.flatMap(([task, team]) =>
                   Effect.forEach(task.bot.projects, (projectId) =>
                     projects.get(projectId).pipe(
-                      Effect.map((found) =>
-                        Option.isNone(found) ||
-                        found.value.archivedAt !== null ||
-                        path.resolve(found.value.workspaceRoot) === scratchRoot
-                          ? Option.none()
-                          : Option.some({ id: projectId, title: found.value.title }),
+                      Effect.flatMap((found) =>
+                        Option.isNone(found) || found.value.archivedAt !== null
+                          ? Effect.succeedNone
+                          : real(found.value.workspaceRoot).pipe(
+                              Effect.map((root) =>
+                                root === scratchRoot
+                                  ? Option.none()
+                                  : Option.some({ id: projectId, title: found.value.title }),
+                              ),
+                            ),
                       ),
                       Effect.orElseSucceed(() => Option.none()),
                     ),
