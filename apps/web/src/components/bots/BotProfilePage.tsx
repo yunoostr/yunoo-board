@@ -317,7 +317,13 @@ function MemoryTab({ botId }: { readonly botId: BotId }) {
   );
 }
 
-const MAIL_STATE_VARIANT = { sent: "outline", waiting: "warning", answered: "success" } as const;
+const MAIL_STATE_VARIANT = {
+  sent: "outline",
+  waiting: "warning",
+  answered: "success",
+  held: "warning",
+  dropped: "outline",
+} as const;
 
 function MailRow({
   entry,
@@ -344,6 +350,8 @@ function MailRow({
     sent: gt`Sent`,
     waiting: gt`Waiting`,
     answered: gt`Answered`,
+    held: gt`Waiting for you`,
+    dropped: gt`Not delivered`,
   }[state];
   const content = (
     <>

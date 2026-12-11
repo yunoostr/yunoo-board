@@ -82,10 +82,14 @@ function botActivity(threads: ReadonlyArray<BotThread>): ReadonlyArray<BotActivi
   return events.toSorted((a, b) => newestFirst(a.at, b.at));
 }
 
-export type MailState = "sent" | "waiting" | "answered";
+export type MailState = "sent" | "waiting" | "answered" | "held" | "dropped";
 
-/** A reply is an answer; a question or handoff waits for one once the recipient has it. */
+/**
+ * A reply is an answer; a question or handoff waits for one once the recipient has it. A message
+ * past its exchange's limit waits for the owner, and stays undelivered if the owner stops it.
+ */
 export function botMailState(message: Pick<BotMessage, "type" | "status">): MailState {
+  if (message.status === "held" || message.status === "dropped") return message.status;
   if (message.type === "reply" || message.status === "answered") return "answered";
   return message.status === "sent" ? "sent" : "waiting";
 }

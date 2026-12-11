@@ -154,7 +154,6 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
-import * as BotMail from "./bots/BotMail.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import * as Workflows from "./workflows/Workflows.ts";
@@ -1950,7 +1949,6 @@ export const layerWsRpc = (
       const bots = yield* Bots.Bots;
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
-      const botMail = yield* BotMail.BotMail;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
