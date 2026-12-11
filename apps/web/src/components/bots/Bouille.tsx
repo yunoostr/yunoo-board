@@ -16,22 +16,29 @@ export type BouilleState = (typeof BOUILLE_STATES)[number];
 const SYMBOL_MIN_SIZE = 32;
 
 const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
-const toHex = (c: ReadonlyArray<number>) =>
-  `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
-
-/** f > 0 lightens towards white, f < 0 darkens towards black. */
-const shade = (hex: string, f: number) =>
-  toHex(channels(hex).map((v) => (f >= 0 ? v + (255 - v) * f : v * (1 + f))));
 
 const desaturate = (hex: string, amount: number) => {
   const c = channels(hex);
   const grey = c[0]! * 0.3 + c[1]! * 0.59 + c[2]! * 0.11;
-  return toHex(c.map((v) => v + (grey - v) * amount));
+  return `#${c
+    .map((v) =>
+      Math.round(v + (grey - v) * amount)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 };
 
+const BODY = "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z";
+const INK = "#121318";
+const CHEEK = "#ff8fb1";
+
+/** The accessory drops out below this size, as in the brand mockup. */
+const ACCESSORY_MIN_SIZE = 28;
+
 const EYES = [
-  { side: "l", x: 37, y: 54 },
-  { side: "r", x: 63, y: 54 },
+  { side: "l", x: 37 },
+  { side: "r", x: 63 },
 ] as const;
 
 const BADGES = {
@@ -41,17 +48,14 @@ const BADGES = {
   error: "#ff5d5d",
 } as const;
 
-// Per-state face: brow rotation (degrees, mirrored on the right) and lift, pupil offset.
-const FACES = {
-  idle: { browTilt: 0, browLift: 0, pupil: [0, 0] },
-  working: { browTilt: 14, browLift: 1.6, pupil: [0, 1.5] },
-  waiting: { browTilt: 0, browLift: -2.6, pupil: [0, -3.3] },
-  done: { browTilt: 0, browLift: -1.6, pupil: [0, 0] },
-  error: { browTilt: -16, browLift: 0, pupil: [0, 2] },
-} as const satisfies Record<
-  BouilleState,
-  { browTilt: number; browLift: number; pupil: readonly [number, number] }
->;
+// Emotion lives in the eyes: a vertical scale and a lift of the whole pair.
+const EYE_SHAPES = {
+  idle: { scaleY: 1, lift: 0 },
+  working: { scaleY: 0.72, lift: 1.5 },
+  waiting: { scaleY: 1.12, lift: -2.5 },
+  done: { scaleY: 1, lift: 0 },
+  error: { scaleY: 0.6, lift: 2 },
+} as const satisfies Record<BouilleState, { scaleY: number; lift: number }>;
 
 function Accessory(props: { accessory: BouilleAccessory }) {
   switch (props.accessory) {
@@ -190,8 +194,8 @@ function BadgeSymbol(props: { state: Exclude<BouilleState, "idle"> }) {
 }
 
 /**
- * Static drawing of a bot's face. It animates nothing: an engine moves the parts it needs by
- * their ids (`<id>-eye-l`, `-pupil-l`, `-lid-l`, `-brow-l`, and the `r` twins).
+ * Static, flat drawing of a bot's face. It animates nothing: an engine moves the parts it needs
+ * by their ids (`<id>-eyes` for the pair, `<id>-eye-l` / `-eye-r` for each eye).
  */
 export function Bouille(props: {
   color: string;
@@ -202,11 +206,9 @@ export function Bouille(props: {
 }) {
   const uid = useId();
   const { state } = props;
-  const face = FACES[state];
+  const shape = EYE_SHAPES[state];
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
-  const ink = shade(color, -0.62);
   const closed = state === "done";
-  const gradient = `${uid}-body`;
 
   return (
     <svg
@@ -218,80 +220,30 @@ export function Bouille(props: {
       aria-hidden
       data-state={state}
     >
-      <defs>
-        <radialGradient id={gradient} cx=".36" cy=".3" r=".85">
-          <stop offset="0" stopColor={shade(color, 0.38)} />
-          <stop offset=".55" stopColor={color} />
-          <stop offset="1" stopColor={shade(color, -0.34)} />
-        </radialGradient>
-      </defs>
-      <ellipse cx="50" cy="95" rx="30" ry="3.6" fill="#000" opacity=".35" />
-      <path
-        fill={`url(#${gradient})`}
-        d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z"
-      />
-      <ellipse
-        cx="31"
-        cy="30"
-        rx="10"
-        ry="5"
-        transform="rotate(-32 31 30)"
-        fill="#fff"
-        opacity=".28"
-      />
-      {EYES.map(({ side, x, y }) => {
-        const sign = side === "l" ? 1 : -1;
-        const tilt = state === "error" ? -face.browTilt * sign : face.browTilt * sign;
-        return (
-          <g key={side}>
-            <g
-              id={`${uid}-eye-${side}`}
-              transform={`translate(${x} ${y})${state === "error" ? ` rotate(${14 * -sign})` : ""}`}
-            >
-              {closed ? null : <ellipse rx="8.2" ry="9.6" fill="#fbf8f2" />}
-              <g
-                id={`${uid}-pupil-${side}`}
-                transform={`translate(${face.pupil[0]} ${face.pupil[1]})`}
-              >
-                {closed ? null : (
-                  <>
-                    <ellipse rx="4.5" ry="5.8" fill="#151515" />
-                    <circle cx="-1.5" cy="-2.2" r="1.4" fill="#fff" />
-                  </>
-                )}
-              </g>
-              <ellipse
-                id={`${uid}-lid-${side}`}
-                rx="8.4"
-                ry="9.8"
-                fill={color}
-                transform={`scale(1 ${closed ? 1 : 0})`}
+      <path d={BODY} fill={color} />
+      <g id={`${uid}-eyes`}>
+        {EYES.map(({ side, x }) => (
+          <g key={side} id={`${uid}-eye-${side}`}>
+            {closed ? (
+              <path
+                d={`M${x - 5.5} 57 Q${x} 49 ${x + 5.5} 57`}
+                fill="none"
+                stroke={INK}
+                strokeWidth="3.2"
+                strokeLinecap="round"
               />
-              {closed ? (
-                <path
-                  d="M-5 2 Q0 -6 5 2"
-                  fill="none"
-                  stroke="#151515"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                />
-              ) : null}
-            </g>
-            <path
-              id={`${uid}-brow-${side}`}
-              d={`M${x - 6} ${y - 14} Q${x} ${y - 17} ${x + 6} ${y - 14}`}
-              transform={`translate(0 ${face.browLift}) rotate(${tilt} ${x} ${y - 15})`}
-              fill="none"
-              stroke={ink}
-              strokeWidth="2.6"
-              strokeLinecap="round"
-            />
+            ) : (
+              <g transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}>
+                <ellipse rx="5.7" ry="8.4" fill={INK} />
+                <circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff" />
+              </g>
+            )}
           </g>
-        );
-      })}
-      <ellipse cx="23" cy="69" rx="5.2" ry="3" fill="#ff8fb1" opacity={closed ? 0.9 : 0.5} />
-      <ellipse cx="77" cy="69" rx="5.2" ry="3" fill="#ff8fb1" opacity={closed ? 0.9 : 0.5} />
-      <Accessory accessory={props.accessory} />
+        ))}
+      </g>
+      <ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill={CHEEK} opacity=".9" />
+      <ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill={CHEEK} opacity=".9" />
+      {props.size >= ACCESSORY_MIN_SIZE ? <Accessory accessory={props.accessory} /> : null}
       {state === "error" ? (
         <path d="M86 34 C89 39 90 42 87.5 44 C85 45.5 82.5 43 84 39 Z" fill="#9fd8ff" />
       ) : null}
