@@ -1,0 +1,234 @@
+import { expect, it } from "vite-plus/test";
+
+import { type BouilleEnv, type BouilleNode, createBouilleEngine } from "./bouilleEngine";
+
+const style = () => ({ transform: "", opacity: "" });
+
+function makeWorld() {
+  let now = 0;
+  let nextId = 1;
+  const frames = new Map<number, { at: number; run: () => void }>();
+  const timers = new Map<number, { at: number; run: () => void }>();
+  const world = {
+    reduced: false,
+    hidden: false,
+    frameCount: 0,
+    pointerListeners: new Set<(x: number, y: number) => void>(),
+    visibility: new Map<BouilleNode["root"], (visible: boolean) => void>(),
+    changes: new Set<() => void>(),
+  };
+  const env: BouilleEnv = {
+    now: () => now,
+    requestFrame: (run) => {
+      frames.set(nextId, { at: Math.ceil((now + 1) / 16) * 16, run });
+      return nextId++;
+    },
+    cancelFrame: (id) => void frames.delete(id),
+    setTimer: (run, ms) => {
+      timers.set(nextId, { at: now + ms, run });
+      return nextId++;
+    },
+    clearTimer: (id) => void timers.delete(id),
+    random: () => 0.5,
+    reducedMotion: () => world.reduced,
+    hidden: () => world.hidden,
+    onReducedMotionChange: (l) => (world.changes.add(l), () => world.changes.delete(l)),
+    onVisibilityChange: (l) => (world.changes.add(l), () => world.changes.delete(l)),
+    onPointerMove: (l) => (world.pointerListeners.add(l), () => world.pointerListeners.delete(l)),
+    observeVisible: (root, l) => (
+      world.visibility.set(root, l),
+      () => world.visibility.delete(root)
+    ),
+  };
+  /** Runs frames at 60 Hz and timers on time until `ms` have passed. */
+  const advance = (ms: number) => {
+    const end = now + ms;
+    while (now < end) {
+      const due = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+      const frameAt = Math.min(Infinity, ...[...frames.values()].map((f) => f.at));
+      const next = Math.min(end, frameAt, due ? due[1].at : Infinity);
+      now = Math.max(now, next);
+      if (due && due[1].at <= now) {
+        timers.delete(due[0]);
+        due[1].run();
+      } else if (now === frameAt) {
+        const [id, frame] = [...frames.entries()].find(([, f]) => f.at === frameAt)!;
+        frames.delete(id);
+        world.frameCount++;
+        frame.run();
+      }
+    }
+  };
+  const move = (x: number, y: number) => world.pointerListeners.forEach((l) => l(x, y));
+  return { env, world, advance, move };
+}
+
+function makeNode(left = 0, top = 0, size = 80) {
+  const listeners = new Map<string, () => void>();
+  const part = () => ({ style: style() });
+  const node = {
+    root: {
+      style: style(),
+      getBoundingClientRect: () => ({ left, top, width: size, height: size }),
+      addEventListener: (type: string, l: () => void) => void listeners.set(type, l),
+      removeEventListener: (type: string) => void listeners.delete(type),
+    },
+    body: part(),
+    eyes: part(),
+    eyeL: part(),
+    eyeR: part(),
+    cheeks: [part()],
+    open: [part()],
+    joy: [part()],
+  } satisfies BouilleNode;
+  return { node, fire: (type: string) => listeners.get(type)?.() };
+}
+
+const setup = (size = 80, state: "idle" | "working" | "waiting" | "done" | "error" = "idle") => {
+  const w = makeWorld();
+  const engine = createBouilleEngine(w.env);
+  const { node, fire } = makeNode(0, 0, size);
+  engine.track(node);
+  engine.update(node, { size, state });
+  w.world.visibility.get(node.root)?.(true);
+  return { ...w, engine, node, fire };
+};
+
+const blinks = (node: BouilleNode, advance: (ms: number) => void, ms: number) => {
+  let count = 0;
+  let wasShut = false;
+  for (let t = 0; t < ms; t += 8) {
+    advance(8);
+    const shut =
+      node.eyeL.style.transform.includes("0.08") ||
+      /, 0\.[0-2]\d*\)/.test(node.eyeL.style.transform);
+    if (shut && !wasShut) count++;
+    wasShut = shut;
+  }
+  return count;
+};
+
+it("paints nothing once everything is at rest", () => {
+  const { world, advance, move, node } = setup();
+  move(300, 40);
+  advance(3000);
+  expect(node.eyes.style.transform).not.toBe("");
+  const frames = world.frameCount;
+  advance(1000);
+  expect(world.frameCount).toBe(frames);
+});
+
+it("settles the gaze towards the cursor without drifting past it", () => {
+  const { advance, move, node } = setup();
+  move(400, 40);
+  advance(1500);
+  const rest = node.eyes.style.transform;
+  advance(500);
+  expect(node.eyes.style.transform).toBe(rest);
+  const x = Number(/translate\((-?[\d.]+)px/.exec(rest)![1]);
+  expect(x).toBeGreaterThan(0);
+  expect(x).toBeLessThanOrEqual(3.2);
+  expect(Number(/translate\((-?[\d.]+)px/.exec(node.body.style.transform)![1])).toBeLessThan(x);
+});
+
+it("blinks every 2 to 6 seconds on a large bouille", () => {
+  const { advance, node } = setup(80);
+  const count = blinks(node, advance, 60_000);
+  expect(count).toBeGreaterThanOrEqual(10);
+  expect(count).toBeLessThanOrEqual(30);
+});
+
+it("keeps a 20 px bouille still until the mouse moves", () => {
+  const { advance, move, world, node } = setup(20);
+  advance(100);
+  const frames = world.frameCount;
+  expect(blinks(node, advance, 20_000)).toBe(0);
+  expect(world.frameCount).toBe(frames);
+  move(200, 0);
+  expect(blinks(node, advance, 1500)).toBeGreaterThanOrEqual(0);
+  expect(world.frameCount).toBeGreaterThan(frames);
+});
+
+it("runs one loop and one pointer listener for ten bouilles", () => {
+  const w = makeWorld();
+  const engine = createBouilleEngine(w.env);
+  const nodes = Array.from({ length: 10 }, (_, i) => makeNode(i * 90, 0).node);
+  for (const node of nodes) {
+    engine.track(node);
+    engine.update(node, { size: 80, state: "idle" });
+    w.world.visibility.get(node.root)?.(true);
+  }
+  expect(w.world.pointerListeners.size).toBe(1);
+  w.move(500, 500);
+  w.advance(16);
+  const before = w.world.frameCount;
+  w.advance(16);
+  expect(w.world.frameCount - before).toBe(1);
+});
+
+it("runs nothing off-screen, in a hidden tab or under reduced motion", () => {
+  const { world, advance, move, node, engine } = setup();
+  advance(100);
+  world.visibility.get(node.root)?.(false);
+  const settledFrames = world.frameCount;
+  move(300, 0);
+  advance(10_000);
+  expect(world.frameCount).toBe(settledFrames);
+  world.visibility.get(node.root)?.(true);
+  advance(100);
+  const shown = world.frameCount;
+  world.hidden = true;
+  world.changes.forEach((l) => l());
+  advance(10_000);
+  expect(world.frameCount).toBe(shown);
+  world.hidden = false;
+  world.reduced = true;
+  world.changes.forEach((l) => l());
+  move(0, 300);
+  advance(10_000);
+  expect(world.frameCount).toBe(shown);
+  expect(node.eyes.style.transform).toBe("");
+  engine.update(node, { size: 80, state: "waiting" });
+  advance(10_000);
+  expect(world.frameCount).toBe(shown);
+});
+
+it("squishes and shows the happy eyes on a click, then winks on repeated clicks", () => {
+  const { advance, node, fire } = setup();
+  fire("click");
+  advance(100);
+  expect(node.joy[0]!.style.opacity).toBe("1");
+  advance(1500);
+  expect(node.joy[0]!.style.opacity).toBe("");
+  fire("click");
+  advance(100);
+  fire("click");
+  advance(100);
+  fire("click");
+  advance(50);
+  expect(node.eyeR.style.transform).toMatch(/, 0\.\d+\)$/);
+});
+
+it("hops every 4 s while waiting and not at all for a state that lasts one render", () => {
+  const { advance, node, engine } = setup(80, "idle");
+  engine.update(node, { size: 80, state: "waiting" });
+  engine.update(node, { size: 80, state: "idle" });
+  advance(10_000);
+  expect(node.root.style.transform).toMatch(/^translateY\(0%\)/);
+  engine.update(node, { size: 80, state: "waiting" });
+  advance(4050);
+  expect(node.root.style.transform).not.toMatch(/^translateY\(0%\)/);
+});
+
+it("breathes only when large and active, and stops on a 20 px bouille", () => {
+  const big = setup(80, "working");
+  big.advance(2000);
+  const a = big.node.root.style.transform;
+  big.advance(500);
+  expect(big.node.root.style.transform).not.toBe(a);
+  const small = setup(20, "working");
+  small.advance(2000);
+  const still = small.node.root.style.transform;
+  small.advance(2000);
+  expect(small.node.root.style.transform).toBe(still);
+});

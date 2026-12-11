@@ -1,4 +1,6 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
+
+import { type BouilleNode, bouilleEngine } from "./bouilleEngine";
 
 export const BOUILLE_ACCESSORIES = [
   "headphones",
@@ -193,9 +195,31 @@ function BadgeSymbol(props: { state: Exclude<BouilleState, "idle"> }) {
   }
 }
 
+const PART = { transformBox: "fill-box", transformOrigin: "center" } as const;
+
+const parts = (svg: SVGSVGElement): BouilleNode | null => {
+  const one = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
+  const all = (name: string) => [...svg.querySelectorAll<SVGElement>(`[data-part="${name}"]`)];
+  const body = one("body");
+  const eyes = one("eyes");
+  const eyeL = one("eye-l");
+  const eyeR = one("eye-r");
+  if (!body || !eyes || !eyeL || !eyeR) return null;
+  return {
+    root: svg,
+    body,
+    eyes,
+    eyeL,
+    eyeR,
+    cheeks: all("cheek"),
+    open: all("open"),
+    joy: all("joy"),
+  };
+};
+
 /**
- * Static, flat drawing of a bot's face. It animates nothing: an engine moves the parts it needs
- * by their ids (`<id>-eyes` for the pair, `<id>-eye-l` / `-eye-r` for each eye).
+ * Flat drawing of a bot's face. `bouilleEngine` animates it through its `data-part` groups; with
+ * `prefers-reduced-motion` it draws the same still picture.
  */
 export function Bouille(props: {
   color: string;
@@ -209,9 +233,23 @@ export function Bouille(props: {
   const shape = EYE_SHAPES[state];
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const closed = state === "done";
+  const ref = useRef<SVGSVGElement>(null);
+  const { size } = props;
+
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
+  useEffect(() => {
+    const node = ref.current && parts(ref.current);
+    return node ? bouilleEngine.track(node) : undefined;
+  }, []);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
+  useEffect(() => {
+    const node = ref.current && parts(ref.current);
+    if (node) bouilleEngine.update(node, { size, state });
+  }, [size, state]);
 
   return (
     <svg
+      ref={ref}
       viewBox="0 0 100 100"
       width={props.size}
       height={props.size}
@@ -219,34 +257,69 @@ export function Bouille(props: {
       overflow="visible"
       aria-hidden
       data-state={state}
+      style={{ transformOrigin: "50% 85%" }}
     >
-      <path d={BODY} fill={color} />
-      <g id={`${uid}-eyes`}>
-        {EYES.map(({ side, x }) => (
-          <g key={side} id={`${uid}-eye-${side}`}>
-            {closed ? (
-              <path
-                d={`M${x - 5.5} 57 Q${x} 49 ${x + 5.5} 57`}
-                fill="none"
-                stroke={INK}
-                strokeWidth="3.2"
-                strokeLinecap="round"
-              />
-            ) : (
-              <g transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}>
-                <ellipse rx="5.7" ry="8.4" fill={INK} />
-                <circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff" />
-              </g>
-            )}
-          </g>
-        ))}
+      <g data-part="body">
+        <path d={BODY} fill={color} />
+        <g id={`${uid}-eyes`} data-part="eyes">
+          {EYES.map(({ side, x }) => (
+            <g key={side} id={`${uid}-eye-${side}`} data-part={`eye-${side}`} style={PART}>
+              {closed ? (
+                <path
+                  d={`M${x - 5.5} 57 Q${x} 49 ${x + 5.5} 57`}
+                  fill="none"
+                  stroke={INK}
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+              ) : (
+                <>
+                  <g
+                    data-part="open"
+                    transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}
+                  >
+                    <ellipse rx="5.7" ry="8.4" fill={INK} />
+                    <circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff" />
+                  </g>
+                  <path
+                    data-part="joy"
+                    opacity="0"
+                    d={`M${x - 5.5} 57 Q${x} 49 ${x + 5.5} 57`}
+                    fill="none"
+                    stroke={INK}
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
+            </g>
+          ))}
+        </g>
+        <ellipse
+          data-part="cheek"
+          style={PART}
+          cx="23"
+          cy="70"
+          rx="4.5"
+          ry="2.5"
+          fill={CHEEK}
+          opacity=".9"
+        />
+        <ellipse
+          data-part="cheek"
+          style={PART}
+          cx="77"
+          cy="70"
+          rx="4.5"
+          ry="2.5"
+          fill={CHEEK}
+          opacity=".9"
+        />
+        {props.size >= ACCESSORY_MIN_SIZE ? <Accessory accessory={props.accessory} /> : null}
+        {state === "error" ? (
+          <path d="M86 34 C89 39 90 42 87.5 44 C85 45.5 82.5 43 84 39 Z" fill="#9fd8ff" />
+        ) : null}
       </g>
-      <ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill={CHEEK} opacity=".9" />
-      <ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill={CHEEK} opacity=".9" />
-      {props.size >= ACCESSORY_MIN_SIZE ? <Accessory accessory={props.accessory} /> : null}
-      {state === "error" ? (
-        <path d="M86 34 C89 39 90 42 87.5 44 C85 45.5 82.5 43 84 39 Z" fill="#9fd8ff" />
-      ) : null}
       {state === "idle" ? null : (
         <g data-testid="bouille-badge">
           <circle
