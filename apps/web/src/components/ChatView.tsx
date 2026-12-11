@@ -3,7 +3,7 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { BotMailWaiting } from "./chat/BotMailWaiting";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { DotField } from "./chat/DotField";
+import { GrainField } from "./chat/GrainField";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -3895,7 +3895,7 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
-      {embedded ? null : <DotField />}
+      {embedded ? null : <GrainField />}
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
