@@ -14,6 +14,7 @@ import { useState } from "react";
 import { inboxEnvironment } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
@@ -21,7 +22,7 @@ export function InboxIssuePlan(props: { item: InboxIssuePlanItem }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
       <p className="text-xs font-medium text-muted-foreground">{props.item.identifier}</p>
-      <p className="mt-1 whitespace-pre-wrap break-words">{props.item.plan}</p>
+      <ChatMarkdown text={props.item.plan} cwd={undefined} parseRawHtml={false} />
     </div>
   );
 }

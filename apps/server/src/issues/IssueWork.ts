@@ -166,7 +166,13 @@ const make = Effect.gen(function* () {
     botId: task.botId,
     projectId: issue.projectId,
     title: issue.title,
-    summary: clip((task.plan ?? "").trim().split("\n", 1)[0] ?? "", SUMMARY_LIMIT),
+    summary: clip(
+      (task.plan ?? "")
+        .replace(/[*_`#>]/g, "")
+        .trim()
+        .split("\n", 1)[0] ?? "",
+      SUMMARY_LIMIT,
+    ),
     createdAt: task.plannedAt ?? task.roundStartedAt,
     readAt: null,
     doneAt: null,
