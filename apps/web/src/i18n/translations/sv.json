@@ -20382,6 +20382,7 @@
   "98dcbd6627771439": [["count"], " väntar på dig"],
   "c5c0b8034990687e": ["Visa ", ["name"], "s uppgifter"],
   "1d0b50b4adbb1bce": ["Dölj ", ["name"], "s uppgifter"],
+  "30926fb78ab7cdc4": ["Väntar på ", ["names"]],
   "3888550b6f06a08c": "Skapa en bot",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",

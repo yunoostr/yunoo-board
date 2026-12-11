@@ -20317,6 +20317,7 @@
   "98dcbd6627771439": [["count"], " waiting for you"],
   "c5c0b8034990687e": ["Show ", ["name"], "'s tasks"],
   "1d0b50b4adbb1bce": ["Hide ", ["name"], "'s tasks"],
+  "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "3888550b6f06a08c": "Create a bot",
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
