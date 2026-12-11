@@ -1,4 +1,4 @@
-import type { Bot, EnvironmentId, YunooIssue } from "@yunoo/contracts";
+import type { Bot, EnvironmentId, ThreadId, YunooIssue } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
@@ -10,17 +10,19 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { botThreads } from "../sidebar/botStatus";
 import { safePullRequestUrl } from "./yunooIssues.logic";
 
-/** What the assigned bot has so far: its latest task in the issue's project and the linked pull request. */
+/** What the assigned bot has so far: the task the issue started for it and the linked pull request. */
 export function YunooIssueBotWork(props: {
   readonly issue: YunooIssue;
   readonly bot: Bot;
   readonly environmentId: EnvironmentId | null;
+  /** The task of the issue's latest `task` activity entry. */
+  readonly threadId: ThreadId | null;
 }) {
   const gt = useGT();
   const { issue, bot } = props;
-  const task = botThreads(useVisibleThreadShells(), props.environmentId, bot.id)
-    .filter((thread) => thread.projectId === issue.projectId)
-    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+  const task = botThreads(useVisibleThreadShells(), props.environmentId, bot.id).find(
+    (thread) => thread.id === props.threadId,
+  );
   const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
 
   return (
