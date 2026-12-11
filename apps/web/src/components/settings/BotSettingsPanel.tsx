@@ -13,6 +13,7 @@ import {
   YUNOO_ACCESSORIES,
   YUNOO_COLORS,
 } from "@yunoo/contracts";
+import { suggestAccessory } from "@yunoo/shared/botAccessory";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { FolderOpenIcon, Trash2Icon, UploadIcon } from "lucide-react";
@@ -159,6 +160,58 @@ function BotPictureControl(props: {
               event.target.value = "";
             }}
           />
+        </>
+      }
+    />
+  );
+}
+
+function BotCharacterRow(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  onChange: (picture: BotSetPictureInput["picture"]) => Promise<string | null>;
+}) {
+  const gt = useGT();
+  const [error, setError] = useState<string | null>(null);
+  const canEdit = useAtomValue(botEnvironment.setPicture.permissionAtom(props.environmentId));
+  const { picture } = props.bot;
+  if (picture.kind !== "yunoo") return null;
+  const suggested = suggestAccessory(props.bot.role);
+
+  return (
+    <SettingsRow
+      title={gt`Character`}
+      description={gt`Changing the role does not change it.`}
+      status={<BotFieldError message={error} />}
+      control={
+        <>
+          <BotAvatar environmentId={props.environmentId} bot={props.bot} className="size-12" />
+          <div role="radiogroup" aria-label={gt`Character`} className="flex gap-1">
+            {YUNOO_ACCESSORIES.map((accessory) => {
+              const option = { ...picture, accessory };
+              const selected = picture.accessory === accessory;
+              return (
+                <button
+                  key={accessory}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={accessory}
+                  disabled={!canEdit}
+                  className={cn(
+                    "flex w-14 flex-col items-center gap-0.5 rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50",
+                    selected && "bg-accent ring-2 ring-inset ring-ring/70",
+                  )}
+                  onClick={async () => setError(await props.onChange(option))}
+                >
+                  <img src={yunooCharacterUrl(option)} alt="" className="size-8" />
+                  <span className="h-3 text-3xs leading-3 text-muted-foreground">
+                    {accessory === suggested ? gt`Suggested` : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </>
       }
     />
@@ -467,6 +520,14 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
           }
         />
         <BotPictureControl
+          environmentId={environmentId}
+          bot={bot}
+          onChange={async (picture) => {
+            const result = await setPicture({ environmentId, input: { id: bot.id, picture } });
+            return result._tag === "Success" ? null : failure(result);
+          }}
+        />
+        <BotCharacterRow
           environmentId={environmentId}
           bot={bot}
           onChange={async (picture) => {
