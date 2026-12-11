@@ -1,4 +1,5 @@
 import {
+  type InboxBetweenBotsItem,
   type InboxEvent,
   InboxItem,
   InboxItemId,
@@ -199,6 +200,9 @@ export class Inbox extends Context.Service<
     readonly refreshThread: (threadId: ThreadId) => Effect.Effect<void>;
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     readonly handlePreview: (event: PreviewEvent) => Effect.Effect<void>;
+    /** Bot mail owns these: it puts an exchange held at its limit, then the owner's decision. */
+    readonly putBetweenBots: (item: InboxBetweenBotsItem) => Effect.Effect<void>;
+    readonly decideBetweenBots: (id: InboxItemId, outcome: InboxOutcome) => Effect.Effect<void>;
     /** Every active thread that may hold an item. */
     readonly rebuild: Effect.Effect<void>;
   }
@@ -213,6 +217,7 @@ const make = Effect.gen(function* () {
   const marks = new Map<InboxItemId, Marks>();
   const decided = new Map<InboxItemId, InboxItem>();
   const previews = new Map<InboxItemId, InboxItem>();
+  const betweenBots = new Map<InboxItemId, InboxItem>();
 
   const decidedRows = yield* sql<{ readonly item_id: string; readonly payload_json: string }>`
     SELECT item_id, payload_json FROM inbox_decided_items ORDER BY decided_at DESC LIMIT ${MAX_DECIDED}
@@ -262,7 +267,11 @@ const make = Effect.gen(function* () {
     return mark === undefined ? item : { ...item, ...mark };
   };
   const allItems = () =>
-    [...[...byThread.values()].flatMap((items) => [...items.values()]), ...previews.values()]
+    [
+      ...[...byThread.values()].flatMap((items) => [...items.values()]),
+      ...previews.values(),
+      ...betweenBots.values(),
+    ]
       .map(withMarks)
       .concat([...decided.values()])
       .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -487,7 +496,10 @@ const make = Effect.gen(function* () {
   const forgetLeftovers = lock.withPermits(1)(
     Effect.suspend(() => {
       const present = new Set(allItems().map((item) => item.id));
-      return forget([...marks.keys()].filter((id) => !present.has(id)));
+      // Bot mail puts its held exchanges back after a restart, maybe after this build.
+      return forget(
+        [...marks.keys()].filter((id) => !present.has(id) && !id.startsWith("between-bots:")),
+      );
     }),
   );
 
@@ -573,6 +585,31 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const putBetweenBots: Inbox["Service"]["putBetweenBots"] = (item) =>
+    lock.withPermits(1)(
+      Effect.suspend(() => {
+        betweenBots.set(item.id, item);
+        return publish({ type: "upserted", item: withMarks(item) });
+      }),
+    );
+
+  const decideBetweenBots: Inbox["Service"]["decideBetweenBots"] = (id, outcome) =>
+    lock.withPermits(1)(
+      Effect.gen(function* () {
+        const item = betweenBots.get(id);
+        if (item === undefined) return;
+        betweenBots.delete(id);
+        const next: InboxItem = {
+          ...withMarks(item),
+          doneAt: DateTime.formatIso(yield* DateTime.now),
+          outcome,
+        };
+        yield* recordDecided(next);
+        yield* forget([id]);
+        yield* publish({ type: "upserted", item: next });
+      }),
+    );
+
   const mark = Effect.fn("Inbox.mark")(function* (
     ids: ReadonlyArray<InboxItemId>,
     field: keyof Marks,
@@ -628,6 +665,8 @@ const make = Effect.gen(function* () {
     refreshThread,
     handle,
     handlePreview,
+    putBetweenBots,
+    decideBetweenBots,
     rebuild,
   });
 });

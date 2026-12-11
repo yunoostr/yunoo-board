@@ -23,7 +23,7 @@ export function applyBotMailEvent(
   }
 }
 
-/** What a thread sent that nobody has answered yet: a question or handoff with no reply to it. */
+/** What a thread sent and delivered that nobody has answered yet: a question or handoff with no reply. */
 export function unansweredMessagesFrom(
   messages: ReadonlyArray<BotMessage>,
   threadId: ThreadId,
@@ -31,7 +31,11 @@ export function unansweredMessagesFrom(
   const answered = new Set(messages.flatMap((message) => message.inReplyTo ?? []));
   return messages.filter(
     (message) =>
-      message.fromThreadId === threadId && message.type !== "reply" && !answered.has(message.id),
+      message.fromThreadId === threadId &&
+      message.type !== "reply" &&
+      message.status !== "held" &&
+      message.status !== "dropped" &&
+      !answered.has(message.id),
   );
 }
 

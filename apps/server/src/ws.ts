@@ -38,6 +38,7 @@ import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import {
   AcpRegistryOperationError,
+  BotExchangeDecisionError,
   CommandId,
   authScopeResponse,
   AuthAccessStreamError,
@@ -3117,6 +3118,18 @@ export const layerWsRpc = (
         [WS_METHODS.inboxSubscribe]: (_input) => inbox.events,
         [WS_METHODS.inboxMarkRead]: (input) => inbox.markRead(input),
         [WS_METHODS.inboxMarkDone]: (input) => inbox.markDone(input),
+        [WS_METHODS.botsDecideExchange]: (input) =>
+          botMail.decide(input).pipe(
+            Effect.mapError(
+              (error) =>
+                new BotExchangeDecisionError({
+                  message:
+                    error._tag === "BotMailRefusedError"
+                      ? error.message
+                      : "The exchange couldn't be updated.",
+                }),
+            ),
+          ),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

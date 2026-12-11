@@ -62,5 +62,10 @@ export function createInboxEnvironmentAtoms<R, E>(
       label: "environment-data:inbox:mark-done",
       tag: WS_METHODS.inboxMarkDone,
     }),
+    /** Continue, stop, or answer an exchange two bots paused at their message limit. */
+    decideBetweenBots: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:inbox:decide-between-bots",
+      tag: WS_METHODS.botsDecideExchange,
+    }),
   };
 }

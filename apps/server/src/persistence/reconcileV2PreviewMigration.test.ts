@@ -115,6 +115,7 @@ describe("V2 preview upgrade", () => {
         [134, "InboxItemStates"],
         [135, "InboxDecidedItems"],
         [136, "BotMessages"],
+        [137, "BotExchanges"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);

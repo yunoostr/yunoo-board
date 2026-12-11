@@ -45,6 +45,10 @@ export function useInboxOutcomeLabel() {
         return gt`Approved`;
       case "denied":
         return gt`Denied`;
+      case "continued":
+        return gt`Continued`;
+      case "stopped":
+        return gt`Stopped`;
     }
   };
 }

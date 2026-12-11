@@ -476,6 +476,8 @@ import {
   BotDetails,
   BotError,
   BotEvent,
+  BotExchangeDecisionError,
+  BotExchangeDecisionInput,
   BotIdInput,
   BotImportSkillInput,
   BotList,
@@ -715,6 +717,7 @@ export const WS_METHODS = {
   botsDelete: "bots.delete",
   botsSubscribe: "bots.subscribe",
   botMailSubscribe: "botMail.subscribe",
+  botsDecideExchange: "bots.decideExchange",
   inboxList: "inbox.list",
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
@@ -2692,6 +2695,11 @@ const WsBotMailSubscribeRpc = Rpc.make(WS_METHODS.botMailSubscribe, {
   stream: true,
 });
 
+const WsBotsDecideExchangeRpc = Rpc.make(WS_METHODS.botsDecideExchange, {
+  payload: BotExchangeDecisionInput,
+  error: Schema.Union([BotExchangeDecisionError, EnvironmentAuthorizationError]),
+});
+
 const InboxRpcError = Schema.Union([InboxStorageError, EnvironmentAuthorizationError]);
 
 const WsInboxListRpc = Rpc.make(WS_METHODS.inboxList, {
@@ -2866,6 +2874,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
   WsBotMailSubscribeRpc,
+  WsBotsDecideExchangeRpc,
   WsInboxListRpc,
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,

@@ -286,7 +286,14 @@ export type BotMessageId = typeof BotMessageId.Type;
 export const BotMessageType = Schema.Literals(["question", "handoff", "reply"]);
 export type BotMessageType = typeof BotMessageType.Type;
 
-export const BotMessageStatus = Schema.Literals(["sent", "delivered", "answered"]);
+/** `held` waits for the owner once an exchange reaches its limit; `dropped` was never delivered. */
+export const BotMessageStatus = Schema.Literals([
+  "sent",
+  "delivered",
+  "answered",
+  "held",
+  "dropped",
+]);
 export type BotMessageStatus = typeof BotMessageStatus.Type;
 
 export const BotMessageLinks = Schema.Struct({
@@ -334,3 +341,22 @@ export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | nu
   messageId.startsWith(BOT_MAIL_THREAD_MESSAGE_PREFIX)
     ? BotMessageId.make(messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length))
     : null;
+
+/** Messages two bots exchange before the owner decides whether they go on (owner decision). */
+export const BOT_EXCHANGE_MESSAGE_LIMIT = 4;
+
+/** The owner's choice on an exchange that reached its limit. */
+export const BotExchangeDecisionInput = Schema.Union([
+  Schema.Struct({ exchangeId: BotMessageId, decision: Schema.Literals(["continue", "stop"]) }),
+  Schema.Struct({
+    exchangeId: BotMessageId,
+    decision: Schema.Literal("answer"),
+    text: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+  }),
+]);
+export type BotExchangeDecisionInput = typeof BotExchangeDecisionInput.Type;
+
+export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDecisionError>()(
+  "BotExchangeDecisionError",
+  { message: Schema.String },
+) {}

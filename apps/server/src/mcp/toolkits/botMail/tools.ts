@@ -1,4 +1,5 @@
 import {
+  BOT_EXCHANGE_MESSAGE_LIMIT,
   BotMessageId,
   BotMessageLinks,
   BotMessageStatus,
@@ -14,8 +15,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const SendToBotTool = Tool.make("send_to_bot", {
-  description:
-    'Write to another bot on the user\'s team. A "question" or "handoff" opens a task of its own for that bot with your message, and its reply comes back to this thread as a new message. Answer a message you received with type "reply" and its id in inReplyTo.',
+  description: `Write to another bot on the user's team. A "question" or "handoff" opens a task of its own for that bot with your message, and its reply comes back to this thread as a new message. Answer a message you received with type "reply" and its id in inReplyTo. After ${BOT_EXCHANGE_MESSAGE_LIMIT} messages in one exchange, the next one waits for the user (status "held"): end your turn, the user answers or lets you go on.`,
   parameters: Schema.Struct({
     to: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)).annotate({
       description: "The bot's name or id.",

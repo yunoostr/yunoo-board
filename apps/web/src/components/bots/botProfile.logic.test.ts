@@ -85,6 +85,7 @@ describe("botActivityFeed", () => {
     expect(botMailState({ ...handoff, status: "answered" })).toBe("answered");
     expect(botMailState({ ...handoff, status: "sent" })).toBe("sent");
     expect(botMailState(reply)).toBe("answered");
+    expect(botMailState({ ...reply, status: "held" })).toBe("held");
   });
 
   it("shows an exchange to both bots, with the other bot and the bot's own thread", () => {
