@@ -127,6 +127,7 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -688,6 +689,10 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.effectDiscard(Inbox.start).pipe(
     Layer.provideMerge(Inbox.layer),
     Layer.provide(Layer.merge(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink)),
+  ),
+  Layer.effectDiscard(BotMail.start).pipe(
+    Layer.provideMerge(BotMail.layer),
+    Layer.provide(RuntimeLayer.layerEventSink),
   ),
   Layer.effectDiscard(
     Effect.gen(function* () {

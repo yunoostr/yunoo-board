@@ -200,9 +200,12 @@ export const layerFromProjectStore: Layer.Layer<
         const bot =
           botId === undefined || Option.isNone(bots)
             ? undefined
-            : yield* bots.value.task(botId).pipe(
-                Effect.map((task) => ({
-                  instructions: botInstructions(task),
+            : yield* Effect.all([bots.value.task(botId), bots.value.list]).pipe(
+                Effect.map(([task, team]) => ({
+                  instructions: botInstructions(
+                    task,
+                    team.bots.filter((other) => other.id !== botId),
+                  ),
                   soulPath: task.soulPath,
                   memoryDir: task.memoryDir,
                   memoryIndexPath: task.memoryIndexPath,

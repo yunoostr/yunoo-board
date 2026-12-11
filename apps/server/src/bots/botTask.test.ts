@@ -107,9 +107,9 @@ it.effect("refuses a bot on another provider, or with an effort its model lacks"
 );
 
 it("keeps the first lines that fit and points to the file", () => {
-  assert.equal(capText("short", 100, "/f"), "short");
+  assert.equal(capText("short", 100, "read /f"), "short");
   assert.equal(
-    capText("one\ntwo\nthree", 9, "/bots/a/MEMORY.md"),
+    capText("one\ntwo\nthree", 9, "read /bots/a/MEMORY.md"),
     "one\ntwo\n[truncated, read /bots/a/MEMORY.md]",
   );
 });
