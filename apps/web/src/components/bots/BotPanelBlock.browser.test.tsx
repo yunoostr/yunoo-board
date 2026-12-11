@@ -8,7 +8,7 @@ const bot = {
   id: "arthur" as BotId,
   name: "Arthur",
   role: "Reviewer",
-  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
   projects: [],
   model: null,
   effort: null,

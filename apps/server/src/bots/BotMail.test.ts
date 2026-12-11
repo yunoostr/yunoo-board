@@ -44,7 +44,7 @@ const bot = (id: string, name: string, role: string): BotDetails => ({
   id: BotId.make(id),
   name,
   role,
-  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
   projects: [project],
   model: { instanceId: claude, model: "claude-haiku-4-5" },
   effort: null,

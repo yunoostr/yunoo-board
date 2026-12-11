@@ -2610,7 +2610,7 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                   id: BotId.make("arthur"),
                   name: "Arthur",
                   role: "",
-                  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+                  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
                   projects: [],
                   model: null,
                   effort: null,

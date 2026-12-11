@@ -11,7 +11,7 @@ const bot = (id: string, createdAt: string, name = id): Bot => ({
   id: decodeBotId(id),
   name,
   role: "",
-  picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
   projects: [],
   model: null,
   effort: null,

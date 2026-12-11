@@ -5,6 +5,7 @@ import {
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
   BotMessageId,
+  BotYunooPicture,
   BotSkillName,
 } from "./bots.ts";
 
@@ -25,4 +26,13 @@ it("reads a bot message id out of a thread message id, and returns null for one 
   assert.isNull(botMailIdFromThreadMessage("message-1"));
   assert.isNull(botMailIdFromThreadMessage("bot-mail:"));
   assert.isNull(botMailIdFromThreadMessage(`bot-mail:${"a".repeat(129)}`));
+});
+
+it("reads the old blue of a bot picture as sky blue and keeps the other colors", () => {
+  const decode = Schema.decodeUnknownSync(BotYunooPicture);
+  const picture = { kind: "yunoo", accessory: "glasses" };
+  assert.equal(decode({ ...picture, color: "#5b7cf6" }).color, "#38a8f5");
+  assert.equal(decode({ ...picture, color: "#38a8f5" }).color, "#38a8f5");
+  assert.equal(decode({ ...picture, color: "#3fb8a1" }).color, "#3fb8a1");
+  assert.throws(() => decode({ ...picture, color: "#000000" }));
 });

@@ -620,7 +620,7 @@ const make = Effect.gen(function* () {
           role: input.role ?? "",
           picture: input.picture ?? {
             kind: "yunoo",
-            color: "#5b7cf6",
+            color: "#38a8f5",
             accessory: suggestAccessory(input.role ?? ""),
           },
           projects: input.projects ?? [],
