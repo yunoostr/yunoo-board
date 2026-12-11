@@ -496,6 +496,20 @@ import {
   InboxStorageError,
 } from "./inbox.ts";
 import {
+  YunooIssue,
+  YunooIssueComment,
+  YunooIssueCommentInput,
+  YunooIssueCreateInput,
+  YunooIssueDetail,
+  YunooIssueError,
+  YunooIssueEvent,
+  YunooIssueGetInput,
+  YunooIssueList,
+  YunooIssueListInput,
+  YunooIssueSetProjectKeyInput,
+  YunooIssueUpdateInput,
+} from "./issues.ts";
+import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
   ProjectCloneListEvent,
@@ -722,6 +736,14 @@ export const WS_METHODS = {
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
   inboxMarkDone: "inbox.markDone",
+  yunooIssuesList: "yunooIssues.list",
+  yunooIssuesSubscribe: "yunooIssues.subscribe",
+  yunooIssuesGet: "yunooIssues.get",
+  yunooIssuesCreate: "yunooIssues.create",
+  yunooIssuesUpdate: "yunooIssues.update",
+  yunooIssuesComment: "yunooIssues.comment",
+  yunooIssuesDelete: "yunooIssues.delete",
+  yunooIssuesSetProjectKey: "yunooIssues.setProjectKey",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -2725,6 +2747,57 @@ const WsInboxMarkDoneRpc = Rpc.make(WS_METHODS.inboxMarkDone, {
   error: InboxRpcError,
 });
 
+const YunooIssueRpcError = Schema.Union([YunooIssueError, EnvironmentAuthorizationError]);
+
+const WsYunooIssuesListRpc = Rpc.make(WS_METHODS.yunooIssuesList, {
+  payload: YunooIssueListInput,
+  success: YunooIssueList,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesSubscribeRpc = Rpc.make(WS_METHODS.yunooIssuesSubscribe, {
+  payload: Schema.Struct({}),
+  success: YunooIssueEvent,
+  error: YunooIssueRpcError,
+  stream: true,
+});
+
+const WsYunooIssuesGetRpc = Rpc.make(WS_METHODS.yunooIssuesGet, {
+  payload: YunooIssueGetInput,
+  success: YunooIssueDetail,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesCreateRpc = Rpc.make(WS_METHODS.yunooIssuesCreate, {
+  payload: YunooIssueCreateInput,
+  success: YunooIssue,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesUpdateRpc = Rpc.make(WS_METHODS.yunooIssuesUpdate, {
+  payload: YunooIssueUpdateInput,
+  success: YunooIssue,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesCommentRpc = Rpc.make(WS_METHODS.yunooIssuesComment, {
+  payload: YunooIssueCommentInput,
+  success: YunooIssueComment,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesDeleteRpc = Rpc.make(WS_METHODS.yunooIssuesDelete, {
+  payload: YunooIssueGetInput,
+  success: YunooIssue,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesSetProjectKeyRpc = Rpc.make(WS_METHODS.yunooIssuesSetProjectKey, {
+  payload: YunooIssueSetProjectKeyInput,
+  success: YunooIssueList,
+  error: YunooIssueRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2879,6 +2952,14 @@ export const WsRpcGroup = RpcGroup.make(
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,
   WsInboxMarkDoneRpc,
+  WsYunooIssuesListRpc,
+  WsYunooIssuesSubscribeRpc,
+  WsYunooIssuesGetRpc,
+  WsYunooIssuesCreateRpc,
+  WsYunooIssuesUpdateRpc,
+  WsYunooIssuesCommentRpc,
+  WsYunooIssuesDeleteRpc,
+  WsYunooIssuesSetProjectKeyRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
