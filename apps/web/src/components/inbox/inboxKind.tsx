@@ -5,6 +5,7 @@ import type { InboxOutcome } from "@yunoo/contracts";
 import type { InboxKind } from "./inbox.logic";
 
 export const INBOX_KIND_CLASS: Record<InboxKind, string> = {
+  "issue-plan": "text-info-foreground",
   "between-bots": "text-purple-600 dark:text-purple-400",
   "pr-ready": "text-success-foreground",
   question: "text-info-foreground",
@@ -17,6 +18,8 @@ export function useInboxKindLabel() {
   const gt = useGT();
   return (kind: InboxKind) => {
     switch (kind) {
+      case "issue-plan":
+        return gt`Plans to approve`;
       case "between-bots":
         return gt`Between bots`;
       case "pr-ready":
@@ -49,6 +52,8 @@ export function useInboxOutcomeLabel() {
         return gt`Continued`;
       case "stopped":
         return gt`Stopped`;
+      case "changes-requested":
+        return gt`Changes requested`;
     }
   };
 }

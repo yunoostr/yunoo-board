@@ -4,6 +4,7 @@ import { T } from "gt-react";
 import { Button } from "../ui/button";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetweenBotsDetail";
+import { InboxIssuePlan, InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
@@ -54,6 +55,16 @@ function InboxDecidedBody(props: {
           {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
         </p>
         <InboxBetweenBotsMessages item={item} environmentId={props.environmentId} />
+      </div>
+    );
+  }
+  if (item.kind === "issue-plan") {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm font-medium">
+          {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
+        </p>
+        <InboxIssuePlan item={item} />
       </div>
     );
   }
@@ -122,6 +133,14 @@ function InboxDetailBody(props: {
           item={item}
           environmentId={props.environmentId}
           answered={props.answered}
+          onSent={props.onSent}
+        />
+      );
+    case "issue-plan":
+      return (
+        <InboxIssuePlanDetail
+          item={item}
+          environmentId={props.environmentId}
           onSent={props.onSent}
         />
       );

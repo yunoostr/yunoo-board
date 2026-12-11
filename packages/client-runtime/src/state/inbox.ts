@@ -67,5 +67,10 @@ export function createInboxEnvironmentAtoms<R, E>(
       label: "environment-data:inbox:decide-between-bots",
       tag: WS_METHODS.botsDecideExchange,
     }),
+    /** Approve the plan a bot posted on its issue, or ask for changes. */
+    decideIssuePlan: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:inbox:decide-issue-plan",
+      tag: WS_METHODS.yunooIssuesDecidePlan,
+    }),
   };
 }
