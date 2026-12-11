@@ -138,6 +138,9 @@ type Instance = {
   joyUntil: number;
   joyShown: boolean;
   clicks: Array<number>;
+  /** Centre of the root, measured once per frame that needs it. */
+  centre: { x: number; y: number } | null;
+  painted: Map<object, string>;
   stop: () => void;
 };
 
@@ -147,7 +150,8 @@ const breathing = (inst: Instance) =>
   (inst.hover || inst.state === "working" || inst.state === "waiting");
 
 export function createBouilleEngine(env: BouilleEnv) {
-  const instances = new Map<BouilleNode, Instance>();
+  // Keyed by the root element: the node's parts object is rebuilt on every lookup.
+  const instances = new Map<BouilleNode["root"], Instance>();
   let frameId = 0;
   let timerId = 0;
   let last = 0;
@@ -176,6 +180,7 @@ export function createBouilleEngine(env: BouilleEnv) {
       part.style.opacity = "";
     }
     inst.joyShown = false;
+    inst.painted.clear();
   };
 
   const retarget = (inst: Instance) => {
@@ -190,9 +195,9 @@ export function createBouilleEngine(env: BouilleEnv) {
       inst.targetY = 0;
       return;
     }
-    const rect = inst.node.root.getBoundingClientRect();
-    const dx = pointer.x - (rect.left + rect.width / 2);
-    const dy = pointer.y - (rect.top + rect.height / 2);
+    if (!inst.centre) return;
+    const dx = pointer.x - inst.centre.x;
+    const dy = pointer.y - inst.centre.y;
     const k = 1 / (Math.hypot(dx, dy) + GAZE_SOFTNESS);
     inst.targetX = Math.max(-1, Math.min(1, dx * k)) * GAZE_X;
     inst.targetY = Math.max(-1, Math.min(1, dy * k)) * GAZE_Y;
@@ -223,13 +228,19 @@ export function createBouilleEngine(env: BouilleEnv) {
     inst.joyShown ||
     now < inst.joyUntil;
 
+  const put = (inst: Instance, part: Styled, value: string) => {
+    if (inst.painted.get(part) === value) return;
+    inst.painted.set(part, value);
+    part.style.transform = value;
+  };
+
   const paint = (inst: Instance, now: number) => {
     const { node } = inst;
     const gx = inst.gazeX.x;
     const gy = inst.gazeY.x;
-    node.body.style.transform = `translate(${BODY_SHARE * gx}px, ${BODY_SHARE * gy}px)`;
+    put(inst, node.body, `translate(${BODY_SHARE * gx}px, ${BODY_SHARE * gy}px)`);
     const eyeShare = 1 - BODY_SHARE;
-    node.eyes.style.transform = `translate(${eyeShare * gx}px, ${eyeShare * gy}px)`;
+    put(inst, node.eyes, `translate(${eyeShare * gx}px, ${eyeShare * gy}px)`);
 
     const hover = inst.hoverAmount.x;
     const blinkP = playing(inst.blinkStart, now, BLINK_MS);
@@ -237,9 +248,9 @@ export function createBouilleEngine(env: BouilleEnv) {
     const shut = (p: number | null) => (p === null ? 1 : 1 - 0.92 * Math.sin(Math.PI * p));
     const widen = 1 + 0.12 * hover;
     const blink = shut(blinkP);
-    node.eyeL.style.transform = `scale(${widen}, ${widen * blink})`;
-    node.eyeR.style.transform = `scale(${widen}, ${widen * blink * shut(winkP)})`;
-    for (const cheek of node.cheeks) cheek.style.transform = `scale(${1 + 0.2 * hover})`;
+    put(inst, node.eyeL, `scale(${widen}, ${widen * blink})`);
+    put(inst, node.eyeR, `scale(${widen}, ${widen * blink * shut(winkP)})`);
+    for (const cheek of node.cheeks) put(inst, cheek, `scale(${1 + 0.2 * hover})`);
 
     const joy = now < inst.joyUntil;
     if (joy !== inst.joyShown) {
@@ -254,7 +265,11 @@ export function createBouilleEngine(env: BouilleEnv) {
     const hop = hopP === null ? 0 : -12 * Math.sin(Math.PI * hopP);
     const breathe = 1 + 0.02 * inst.breath.x * Math.sin((2 * Math.PI * now) / BREATH_PERIOD_MS);
     const grow = 1 + 0.06 * hover;
-    node.root.style.transform = `translateY(${squish.lift + hop}%) scale(${squish.sx * grow}, ${squish.sy * grow * breathe})`;
+    put(
+      inst,
+      node.root,
+      `translateY(${squish.lift + hop}%) scale(${squish.sx * grow}, ${squish.sy * grow * breathe})`,
+    );
   };
 
   const schedule = () => {
@@ -281,6 +296,14 @@ export function createBouilleEngine(env: BouilleEnv) {
     if (!running()) return;
     const now = env.now();
     const seconds = Math.min(now - last, 100) / 1000;
+    // Every layout read comes before any style write.
+    if (pointerDirty) {
+      for (const inst of instances.values()) {
+        if (!inst.visible) continue;
+        const rect = inst.node.root.getBoundingClientRect();
+        inst.centre = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+    }
     for (const inst of instances.values()) {
       if (!inst.visible) continue;
       stepEvents(inst, now);
@@ -378,13 +401,15 @@ export function createBouilleEngine(env: BouilleEnv) {
         joyUntil: -1,
         joyShown: false,
         clicks: [],
+        centre: null,
+        painted: new Map(),
         stop: () => {
           stopObserving();
           node.root.removeEventListener("pointerenter", enter);
           node.root.removeEventListener("pointerleave", leave);
           node.root.removeEventListener("click", click);
           clear(inst);
-          instances.delete(node);
+          instances.delete(node.root);
           if (instances.size === 0) {
             cancel();
             for (const off of detach) off();
@@ -392,20 +417,20 @@ export function createBouilleEngine(env: BouilleEnv) {
           }
         },
       };
-      instances.set(node, inst);
-      retarget(inst);
+      instances.set(node.root, inst);
+      pointerDirty = true;
       return inst.stop;
     },
     /** A state that lasts one render never plays: the first hop is a full interval away. */
     update(node: BouilleNode, options: { size: number; state: BouilleState }) {
-      const inst = instances.get(node);
+      const inst = instances.get(node.root);
       if (!inst) return;
       if (options.state === "waiting" && inst.state !== "waiting") {
         inst.hopAt = env.now() + WAIT_HOP_EVERY_MS;
       }
       inst.size = options.size;
       inst.state = options.state;
-      retarget(inst);
+      pointerDirty = true;
       wake();
     },
   };
