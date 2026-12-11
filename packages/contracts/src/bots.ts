@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, ProjectId, TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TrimmedString,
+} from "./baseSchemas.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 
@@ -271,3 +277,41 @@ export const BotError = Schema.Union([
   BotStorageError,
 ]);
 export type BotError = typeof BotError.Type;
+
+export const BotMessageId = TrimmedNonEmptyString.check(Schema.isMaxLength(128)).pipe(
+  Schema.brand("BotMessageId"),
+);
+export type BotMessageId = typeof BotMessageId.Type;
+
+export const BotMessageType = Schema.Literals(["question", "handoff", "reply"]);
+export type BotMessageType = typeof BotMessageType.Type;
+
+export const BotMessageStatus = Schema.Literals(["sent", "delivered", "answered"]);
+export type BotMessageStatus = typeof BotMessageStatus.Type;
+
+export const BotMessageLinks = Schema.Struct({
+  pullRequestUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
+  projectId: Schema.optionalKey(ProjectId),
+  threadId: Schema.optionalKey(ThreadId),
+});
+export type BotMessageLinks = typeof BotMessageLinks.Type;
+
+/** Mail between two bots. A question or handoff opens a task at the recipient; a reply goes back to the thread that sent what it answers. */
+export const BotMessage = Schema.Struct({
+  id: BotMessageId,
+  type: BotMessageType,
+  fromBotId: BotId,
+  fromThreadId: ThreadId,
+  toBotId: BotId,
+  /** The task opened at the recipient, or the thread a reply goes back to; null until a task opens. */
+  toThreadId: Schema.NullOr(ThreadId),
+  subject: TrimmedNonEmptyString,
+  body: Schema.String,
+  links: BotMessageLinks,
+  inReplyTo: Schema.NullOr(BotMessageId),
+  /** The first message of its chain of replies: every message of one exchange shares it. */
+  exchangeId: BotMessageId,
+  createdAt: IsoDateTime,
+  status: BotMessageStatus,
+});
+export type BotMessage = typeof BotMessage.Type;

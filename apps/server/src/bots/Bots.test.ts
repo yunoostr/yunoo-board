@@ -104,13 +104,16 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         task.skills.map((skill) => skill.name),
         ["review"],
       );
-      const prompt = botInstructions(task);
+      const prompt = botInstructions(task, [
+        { id: "camille" as BotId, name: "Camille", role: "Reviewer" },
+      ]);
       const order = [
         "You are Arthur, Web developer",
         "Ship small pull requests.",
         task.memoryIndexPath,
         "2026-12-10 [signup]",
         path.join(dir, "skills", "review", "SKILL.md"),
+        "- Camille (camille): Reviewer",
       ].map((text) => prompt.indexOf(text));
       assert.deepStrictEqual(
         order,
@@ -118,6 +121,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       );
       assert.isFalse(order.includes(-1));
       assert.include(prompt, "call the `remember` tool");
+      assert.include(prompt, "the `send_to_bot` tool");
+      assert.notInclude(botInstructions(task, []), "<team>");
       assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
         "prepare-pr",
       ]);

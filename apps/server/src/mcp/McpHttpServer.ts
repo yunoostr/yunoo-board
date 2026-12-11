@@ -70,6 +70,8 @@ import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
 import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
+import * as BotMailHandlers from "./toolkits/botMail/handlers.ts";
+import { BotMailToolkit } from "./toolkits/botMail/tools.ts";
 import * as MemoryHandlers from "./toolkits/memory/handlers.ts";
 import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
@@ -1370,6 +1372,8 @@ const layerIssuesToolkit = toolkitRegistration(IssuesToolkit, IssuesHandlers.lay
 
 const layerMemoryToolkit = toolkitRegistration(MemoryToolkit, MemoryHandlers.layer);
 
+const layerBotMailToolkit = toolkitRegistration(BotMailToolkit, BotMailHandlers.layer);
+
 const layerDeviceStandardToolkitRegistration = toolkitRegistration(
   DeviceStandardToolkit,
   DeviceHandlers.layerStandard,
@@ -1429,6 +1433,7 @@ export const layerTools = Layer.mergeAll(
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerMemoryToolkit,
+  layerBotMailToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,

@@ -83,9 +83,10 @@ export const botLaunch = Effect.fn("botLaunch")(function* (
 
 const SOUL_MAX_BYTES = 12_000;
 const MEMORY_INDEX_MAX_BYTES = 6_000;
+const TEAM_MAX_BYTES = 4_000;
 
-/** The first lines of `text` that fit in `maxBytes`, then a line pointing to the whole file. */
-export function capText(text: string, maxBytes: number, file: string): string {
+/** The first lines of `text` that fit in `maxBytes`, then a line saying where the rest is. */
+export function capText(text: string, maxBytes: number, rest: string): string {
   if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
   let kept = "";
   let bytes = 0;
@@ -95,24 +96,29 @@ export function capText(text: string, maxBytes: number, file: string): string {
     kept += `${line}\n`;
     bytes += size;
   }
-  return `${kept}[truncated, read ${file}]`;
+  return `${kept}[truncated, ${rest}]`;
 }
 
-/** Name and role, then `SOUL.md`, then `MEMORY.md` with where the notes live. */
-export function botInstructions(task: BotTask): string {
+/** Name and role, then `SOUL.md`, `MEMORY.md` with where the notes live, and the other bots. */
+export function botInstructions(
+  task: BotTask,
+  teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
+): string {
   const { bot, memoryDir, memoryIndexPath } = task;
   const soul = bot.instructions.trim();
   const memoryIndex = task.memoryIndex.trim();
   const sections = [
     `You are ${bot.name}${bot.role === "" ? "" : `, ${bot.role}`}, a bot on the user's team in yunoo. The user gave you this task.`,
-    ...(soul === "" ? [] : [`<soul>\n${capText(soul, SOUL_MAX_BYTES, task.soulPath)}\n</soul>`]),
+    ...(soul === ""
+      ? []
+      : [`<soul>\n${capText(soul, SOUL_MAX_BYTES, `read ${task.soulPath}`)}\n</soul>`]),
     [
       "<memory>",
       `Your memory is ${memoryIndexPath}, an index with one dated line per note in ${memoryDir}, newest first. Read the notes that matter for this task.`,
       "When you learn a preference, a decision or a lesson worth keeping, call the `remember` tool with a topic and the note. It writes the note and its line in the index. Do not edit these files yourself.",
       memoryIndex === ""
         ? "The index is empty."
-        : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, memoryIndexPath),
+        : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, `read ${memoryIndexPath}`),
       "</memory>",
     ].join("\n"),
     ...(task.skills.length === 0
@@ -123,6 +129,22 @@ export function botInstructions(task: BotTask): string {
             "Your own skills. Read a skill's file before you use it:",
             ...task.skills.map((skill) => `- ${skill.name}: ${skill.path}`),
             "</own_skills>",
+          ].join("\n"),
+        ]),
+    ...(teammates.length === 0
+      ? []
+      : [
+          [
+            "<team>",
+            'The other bots on the user\'s team. Write to one with the `send_to_bot` tool when your instructions or the task call for it: a "question" or "handoff" opens a task of its own for that bot, and its reply comes back to this thread. When you get a question or handoff, answer it with type "reply" and its message id in inReplyTo.',
+            capText(
+              teammates
+                .map((bot) => `- ${bot.name} (${bot.id})${bot.role === "" ? "" : `: ${bot.role}`}`)
+                .join("\n"),
+              TEAM_MAX_BYTES,
+              "the other bots are left out",
+            ),
+            "</team>",
           ].join("\n"),
         ]),
   ];
