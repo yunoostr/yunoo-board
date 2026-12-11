@@ -11,35 +11,48 @@ import sharp from "sharp";
 import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "./lib/brand-assets.ts";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 
-const MARK_PATH = "apps/web/src/assets/yunoo-mark.svg";
-const MARK_VIEW_BOX = "4.5 3.5 55 55";
-const CORNER_RADIUS = 0.2237;
-const MARK_FRACTION = 0.6;
+const MARK_PATHS = {
+  large: "apps/web/src/assets/yunoo-mark.svg",
+  small: "apps/web/src/assets/yunoo-mark-small.svg",
+  tiny: "apps/web/src/assets/yunoo-mark-16.svg",
+} as const;
+const MARK_GRID = { large: 100, small: 32, tiny: 16 } as const;
+const MARK_BLUE = "#5b7cf6";
 const MAC_BODY_INSET = 100 / 1024;
 
 type Shape = "rounded" | "mac" | "square";
+type Marks = Record<keyof typeof MARK_PATHS, string>;
 
-function iconSvg(markSvg: string, size: number, shape: Shape) {
+// Pixel-grid drawings serve 32 px and below; the large drawing serves the rest.
+const markFor = (marks: Marks, size: number) =>
+  size <= 16
+    ? ([marks.tiny, MARK_GRID.tiny] as const)
+    : size <= 32
+      ? ([marks.small, MARK_GRID.small] as const)
+      : ([marks.large, MARK_GRID.large] as const);
+
+function iconSvg(marks: Marks, size: number, shape: Shape) {
   const inset = shape === "mac" ? size * MAC_BODY_INSET : 0;
   const body = size - inset * 2;
-  const radius = shape === "square" ? 0 : body * CORNER_RADIUS;
-  const mark = body * MARK_FRACTION;
-  const markOffset = inset + (body - mark) / 2;
+  const [markSvg, grid] = markFor(marks, size);
   const nestedMark = markSvg.replace(
     /<svg[^>]*>/,
-    `<svg x="${markOffset}" y="${markOffset}" width="${mark}" height="${mark}" viewBox="${MARK_VIEW_BOX}">`,
+    `<svg x="${inset}" y="${inset}" width="${body}" height="${body}" viewBox="0 0 ${grid} ${grid}">`,
   );
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect x="${inset}" y="${inset}" width="${body}" height="${body}" rx="${radius}" fill="#000"/>${nestedMark}</svg>`;
+  // iOS rounds the corners itself, so its icon must be an opaque square.
+  const square =
+    shape === "square" ? `<rect width="${size}" height="${size}" fill="${MARK_BLUE}"/>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${square}${nestedMark}</svg>`;
 }
 
-const renderIcon = (markSvg: string, size: number, shape: Shape = "rounded") =>
-  sharp(Buffer.from(iconSvg(markSvg, size, shape)), { density: 72 * Math.max(1, 1024 / size) })
+const renderIcon = (marks: Marks, size: number, shape: Shape = "rounded") =>
+  sharp(Buffer.from(iconSvg(marks, size, shape)), { density: 72 * Math.max(1, 1024 / size) })
     .resize(size, size)
     .png({ compressionLevel: 9 })
     .toBuffer();
 
-async function renderAssets(markSvg: string) {
-  const render = (size: number, shape: Shape = "rounded") => renderIcon(markSvg, size, shape);
+async function renderAssets(marks: Marks) {
+  const render = (size: number, shape: Shape = "rounded") => renderIcon(marks, size, shape);
   const [universal, mac, ios, appleTouch, icon192, icon512, favicon16, favicon32] =
     await Promise.all([
       render(1024),
@@ -104,8 +117,12 @@ const main = Effect.fn("exportBrandIcons")(function* (checkOnly: boolean) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = yield* path.fromFileUrl(new URL("..", import.meta.url));
-  const markSvg = yield* fs.readFileString(path.join(repositoryRoot, MARK_PATH));
-  const generated = yield* Effect.promise(() => renderAssets(markSvg));
+  const marks: Marks = {
+    large: yield* fs.readFileString(path.join(repositoryRoot, MARK_PATHS.large)),
+    small: yield* fs.readFileString(path.join(repositoryRoot, MARK_PATHS.small)),
+    tiny: yield* fs.readFileString(path.join(repositoryRoot, MARK_PATHS.tiny)),
+  };
+  const generated = yield* Effect.promise(() => renderAssets(marks));
 
   if (checkOnly) {
     const stale: string[] = [];
