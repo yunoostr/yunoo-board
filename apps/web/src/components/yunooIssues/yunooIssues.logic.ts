@@ -3,6 +3,8 @@ import type {
   YunooIssueActor,
   YunooIssueAssigneeFilter,
   YunooIssueFilters,
+  YunooIssueActivity,
+  YunooIssueComment,
   YunooIssuePriority,
   YunooIssueStatus,
 } from "@yunoo/contracts";
@@ -145,4 +147,30 @@ export function parseLabels(text: string): ReadonlyArray<string> {
         .filter((label) => label !== ""),
     ),
   ];
+}
+
+/** The link as given when it is an http or https URL; anything else, such as `javascript:`, is not a link. */
+export function safePullRequestUrl(value: string | null): string | null {
+  if (value === null) return null;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "http:" || protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export type YunooIssueTimelineEntry =
+  | { readonly kind: "comment"; readonly entry: YunooIssueComment }
+  | { readonly kind: "activity"; readonly entry: YunooIssueActivity };
+
+/** Comments and changes in one list, oldest first. */
+export function issueTimeline(
+  comments: ReadonlyArray<YunooIssueComment>,
+  activity: ReadonlyArray<YunooIssueActivity>,
+): ReadonlyArray<YunooIssueTimelineEntry> {
+  return [
+    ...comments.map((entry) => ({ kind: "comment" as const, entry })),
+    ...activity.map((entry) => ({ kind: "activity" as const, entry })),
+  ].toSorted((left, right) => left.entry.createdAt.localeCompare(right.entry.createdAt));
 }

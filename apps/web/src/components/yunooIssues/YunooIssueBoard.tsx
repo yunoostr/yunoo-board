@@ -7,6 +7,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { Link } from "@tanstack/react-router";
 import type { Bot, EnvironmentId, YunooIssue, YunooIssueStatus } from "@yunoo/contracts";
 import { useState } from "react";
 
@@ -42,7 +43,13 @@ function Card(props: {
           />
         </span>
       </div>
-      <span className="line-clamp-2 font-medium">{issue.title}</span>
+      <Link
+        to="/yunoo-issues/$issueId"
+        params={{ issueId: issue.id }}
+        className="line-clamp-2 font-medium hover:underline"
+      >
+        {issue.title}
+      </Link>
       {issue.labels.length > 0 ? (
         <span className="flex flex-wrap gap-1">
           {issue.labels.slice(0, 3).map((label) => (

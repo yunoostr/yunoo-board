@@ -1,0 +1,77 @@
+import type { Bot, EnvironmentId, YunooIssue } from "@yunoo/contracts";
+import { Link } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import { MessageSquareIcon } from "lucide-react";
+
+import { useVisibleThreadShells } from "~/state/entities";
+import { RelativeTime } from "../RelativeTime";
+import { BotAvatar } from "../bots/BotAvatar";
+import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { botThreads } from "../sidebar/botStatus";
+import { safePullRequestUrl } from "./yunooIssues.logic";
+
+/** What the assigned bot has so far: its latest task in the issue's project and the linked pull request. */
+export function YunooIssueBotWork(props: {
+  readonly issue: YunooIssue;
+  readonly bot: Bot;
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const { issue, bot } = props;
+  const task = botThreads(useVisibleThreadShells(), props.environmentId, bot.id)
+    .filter((thread) => thread.projectId === issue.projectId)
+    .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
+  const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
+
+  return (
+    <section
+      data-testid="yunoo-issue-bot-work"
+      aria-label={gt`${{ name: bot.name }}'s work`}
+      className="rounded-lg border"
+    >
+      <h2 className="flex items-center gap-2 border-b px-3 py-2 text-sm font-medium">
+        <BotAvatar environmentId={props.environmentId} bot={bot} className="size-5 bg-muted" />
+        {gt`${{ name: bot.name }}'s work`}
+      </h2>
+      <ul className="divide-y text-sm">
+        <li className="flex items-center gap-2 px-3 py-2">
+          <MessageSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          {task === undefined ? (
+            <span className="text-muted-foreground">{gt`No task started yet`}</span>
+          ) : (
+            <>
+              <Link
+                to="/$environmentId/$threadId"
+                params={{ environmentId: task.environmentId, threadId: task.id }}
+                className="min-w-0 flex-1 truncate font-medium hover:underline"
+              >
+                {task.title}
+              </Link>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                <RelativeTime timestamp={task.updatedAt} />
+              </span>
+            </>
+          )}
+        </li>
+        <li className="flex items-center gap-2 px-3 py-2">
+          <PullRequestGlyph.pullRequest
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground"
+          />
+          {pullRequestUrl === null ? (
+            <span className="text-muted-foreground">{gt`No pull request linked yet`}</span>
+          ) : (
+            <a
+              href={pullRequestUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="min-w-0 flex-1 truncate font-medium hover:underline"
+            >
+              {pullRequestUrl}
+            </a>
+          )}
+        </li>
+      </ul>
+    </section>
+  );
+}
