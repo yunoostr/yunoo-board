@@ -95,7 +95,7 @@ export function YunooIssueFilterBar(props: {
     ),
     chip("assignee", gt`Assignee`, filters.assignee.map(actorName)),
     chip("createdBy", gt`Created by`, filters.createdBy.map(actorName)),
-    chip("labels", gt`Labels`, filters.labels),
+    chip("labels", gt`Labels (any of)`, filters.labels),
     chip(
       "projectIds",
       gt`Project`,
@@ -204,7 +204,7 @@ export function YunooIssueFilterBar(props: {
           {props.labels.length === 0 ? null : (
             <MenuSub>
               <MenuSubTrigger>
-                <T>Labels</T>
+                <T>Labels (any of)</T>
               </MenuSubTrigger>
               <MenuSubPopup className="max-h-80">
                 {props.labels.map((label) => (

@@ -9,9 +9,11 @@ import type {
   YunooIssueUpdateInput,
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
+import { useBlocker } from "@tanstack/react-router";
 import { ExternalLinkIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
+import { requestConfirmDialog } from "~/confirmDialog";
 import { usePrimaryInbox } from "~/state/inbox";
 import { usePrimaryYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -28,6 +30,7 @@ import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssueBotWork } from "./YunooIssueBotWork";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useAutosavedText } from "./useAutosavedText";
+import { useConfirmYunooIssueStatus } from "./useConfirmYunooIssueStatus";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import {
   YUNOO_ISSUE_PRIORITY_ORDER,
@@ -86,6 +89,7 @@ function Properties(
   const gt = useGT();
   const labels = useYunooIssueLabels();
   const { issue, bots, patch } = props;
+  const confirmStatus = useConfirmYunooIssueStatus(bots);
   const [labelText, setLabelText] = useState<string | null>(null);
   const [pullRequestText, setPullRequestText] = useState<string | null>(null);
 
@@ -105,7 +109,10 @@ function Properties(
           items={labels.status}
           onValueChange={(value) => {
             const status = YUNOO_ISSUE_STATUSES.find((entry) => entry === value);
-            if (status !== undefined && status !== issue.status) void patch({ status });
+            if (status === undefined || status === issue.status) return;
+            void confirmStatus(issue, status).then((confirmed) => {
+              if (confirmed) void patch({ status });
+            });
           }}
         >
           <SelectTrigger size="sm" variant="ghost" aria-label={gt`Status`} className="w-full">
@@ -371,6 +378,17 @@ export function YunooIssueDetail(props: DetailProps) {
   );
   const description = useAutosavedText(issue.description, (text) => patch({ description: text }));
   const [editing, setEditing] = useState(false);
+  const unsaved = title.failed || description.failed;
+  // Leaving with text that never reached the server, by a link or by closing the tab, asks first.
+  useBlocker({
+    shouldBlockFn: async () =>
+      unsaved &&
+      !(await (requestConfirmDialog(
+        gt`Leave without saving? The changes to this issue that failed to save are lost.`,
+        { variant: "destructive" },
+      ) ?? Promise.resolve(false))),
+    enableBeforeUnload: () => unsaved,
+  });
   const { assignee } = issue;
   const assignedBot =
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;

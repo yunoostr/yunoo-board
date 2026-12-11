@@ -16,6 +16,7 @@ import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { usePrimaryBots } from "~/state/bots";
 import { useProjects } from "~/state/entities";
+import { requestConfirmDialog } from "~/confirmDialog";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { usePrimaryYunooIssues, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
@@ -34,6 +35,7 @@ import { YunooIssueDetail } from "./YunooIssueDetail";
 import { YunooIssueFilterBar } from "./YunooIssueFilterBar";
 import { YunooIssueRow } from "./YunooIssueRow";
 import { YunooIssueStatusIcon } from "./YunooIssueIcons";
+import { useConfirmYunooIssueStatus } from "./useConfirmYunooIssueStatus";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import {
   DEFAULT_YUNOO_ISSUE_VIEWS,
@@ -105,8 +107,9 @@ export function YunooIssuesPage(props: { readonly issueId?: string }) {
     if (canCreate) setCreating(true);
   };
   useInboxShortcut("c", openCreate);
+  const confirmStatus = useConfirmYunooIssueStatus(bots);
   const move = async (issue: YunooIssue, status: YunooIssueStatus) => {
-    if (environmentId !== null) {
+    if (environmentId !== null && (await confirmStatus(issue, status))) {
       await update({ environmentId, input: { id: issue.id, status } });
     }
   };
@@ -217,8 +220,14 @@ export function YunooIssuesPage(props: { readonly issueId?: string }) {
                     variant="outline"
                     size="sm"
                     className="ms-auto"
-                    onClick={() => {
-                      if (environmentId !== null) {
+                    onClick={async () => {
+                      if (environmentId === null) return;
+                      const confirmed = await requestConfirmDialog(
+                        gt`Delete the view ${{ name: savedView.name }}?
+The issues stay as they are.`,
+                        { variant: "destructive" },
+                      );
+                      if (confirmed === true) {
                         void deleteView({ environmentId, input: { id: savedView.id } });
                       }
                     }}

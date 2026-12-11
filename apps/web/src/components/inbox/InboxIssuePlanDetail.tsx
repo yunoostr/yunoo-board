@@ -53,11 +53,14 @@ export function InboxIssuePlanDetail(props: {
   };
 
   const disabled = environmentId === null || !canDecide || deciding;
+  const failed = item.failed === true;
   const changes = text.trim();
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-muted-foreground">
-        {gt`The bot posted this plan on ${{ identifier: item.identifier }} and waits for your go-ahead before it changes anything.`}
+        {failed
+          ? gt`The bot's planning run on ${{ identifier: item.identifier }} ended without a plan. Ask for changes to have it plan again.`
+          : gt`The bot posted this plan on ${{ identifier: item.identifier }} and waits for your go-ahead before it changes anything.`}
       </p>
       <InboxIssuePlan item={item} />
       <section className="flex flex-col gap-2">
@@ -70,7 +73,7 @@ export function InboxIssuePlanDetail(props: {
         />
         <div className="flex flex-wrap gap-2">
           <Button
-            disabled={disabled}
+            disabled={disabled || failed}
             onClick={() => void send({ id: item.issueId, decision: "approve" })}
           >
             <T>Approve plan</T>
