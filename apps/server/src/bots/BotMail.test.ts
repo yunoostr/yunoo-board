@@ -362,7 +362,9 @@ it.effect("delivers the held message and four more when the owner continues", ()
     const { first, last, task } = yield* exchangeOf(mail, 5);
     yield* mail.decide({ exchangeId: first.id, decision: "continue" });
     assert.equal((yield* mail.get(last.message.id))?.status, "delivered");
-    assert.equal(test.sends.at(-1)?.threadId, task);
+    assert.equal(test.sends.at(-2)?.threadId, task);
+    assert.equal(test.sends.at(-1)?.threadId, arthurThread);
+    assert.include(test.sends.at(-1)?.text, "your message was delivered");
     assert.deepStrictEqual(test.decided, [{ id: test.held[0]?.id ?? "", outcome: "continued" }]);
     const more = (from: ThreadId, to: string, inReplyTo: BotMessageId) =>
       mail.send({ fromThreadId: from, to, type: "reply", subject: "Re", body: "…", inReplyTo });

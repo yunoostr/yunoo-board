@@ -36,6 +36,57 @@ function useMessageTypeLabel() {
   };
 }
 
+/** The whole exchange, oldest first; a held message shows it was not delivered. */
+export function InboxBetweenBotsMessages(props: {
+  item: InboxBetweenBotsItem;
+  environmentId: EnvironmentId | null;
+}) {
+  const { item, environmentId } = props;
+  const typeLabel = useMessageTypeLabel();
+  const { bots } = usePrimaryBots();
+  const botFor = (id: BotMessage["fromBotId"]) => bots.find((bot) => bot.id === id);
+  const nameOf = (id: BotMessage["fromBotId"]) => botFor(id)?.name ?? id;
+  return (
+    <ol className="flex flex-col gap-3">
+      {item.messages.map((message) => {
+        const held = message.status === "held";
+        return (
+          <li
+            key={message.id}
+            className={cn(
+              "flex gap-3 rounded-xl border bg-card px-4 py-3 text-sm",
+              held && "border-dashed",
+            )}
+          >
+            <InboxItemAvatar
+              environmentId={environmentId}
+              bot={botFor(message.fromBotId)}
+              className="size-8"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{nameOf(message.fromBotId)}</span>
+                <span>→ {nameOf(message.toBotId)}</span>
+                <span>{typeLabel(message.type)}</span>
+                <InboxAge createdAt={message.createdAt} />
+                {held ? (
+                  <span className="rounded-sm bg-warning/8 px-1.5 py-0.5 font-medium text-warning-foreground dark:bg-warning/16">
+                    <T>Not delivered</T>
+                  </span>
+                ) : null}
+              </p>
+              {message.subject === item.title ? null : (
+                <p className="mt-1 font-medium">{message.subject}</p>
+              )}
+              <p className="mt-1 whitespace-pre-wrap break-words">{message.body}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function InboxBetweenBotsDetail(props: {
   item: InboxBetweenBotsItem;
   environmentId: EnvironmentId | null;
@@ -43,7 +94,6 @@ export function InboxBetweenBotsDetail(props: {
 }) {
   const { item, environmentId } = props;
   const gt = useGT();
-  const typeLabel = useMessageTypeLabel();
   const { bots } = usePrimaryBots();
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideBetweenBots, { reportFailure: false });
@@ -51,8 +101,7 @@ export function InboxBetweenBotsDetail(props: {
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const botFor = (id: BotMessage["fromBotId"]) => bots.find((bot) => bot.id === id);
-  const nameOf = (id: BotMessage["fromBotId"]) => botFor(id)?.name ?? id;
+  const nameOf = (id: BotMessage["fromBotId"]) => bots.find((bot) => bot.id === id)?.name ?? id;
   const first = item.messages[0];
   const sent = item.messages.filter((message) => message.status !== "held").length;
 
@@ -77,43 +126,7 @@ export function InboxBetweenBotsDetail(props: {
           {gt`${{ first: nameOf(first.fromBotId) }} and ${{ second: nameOf(first.toBotId) }} sent ${{ count: sent }} messages on this subject. The next one waits for you.`}
         </p>
       )}
-      <ol className="flex flex-col gap-3">
-        {item.messages.map((message) => {
-          const held = message.status === "held";
-          return (
-            <li
-              key={message.id}
-              className={cn(
-                "flex gap-3 rounded-xl border bg-card px-4 py-3 text-sm",
-                held && "border-dashed",
-              )}
-            >
-              <InboxItemAvatar
-                environmentId={environmentId}
-                bot={botFor(message.fromBotId)}
-                className="size-8"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">{nameOf(message.fromBotId)}</span>
-                  <span>→ {nameOf(message.toBotId)}</span>
-                  <span>{typeLabel(message.type)}</span>
-                  <InboxAge createdAt={message.createdAt} />
-                  {held ? (
-                    <span className="rounded-sm bg-warning/8 px-1.5 py-0.5 font-medium text-warning-foreground dark:bg-warning/16">
-                      <T>Not delivered</T>
-                    </span>
-                  ) : null}
-                </p>
-                {message.subject === item.title ? null : (
-                  <p className="mt-1 font-medium">{message.subject}</p>
-                )}
-                <p className="mt-1 whitespace-pre-wrap break-words">{message.body}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <InboxBetweenBotsMessages item={item} environmentId={environmentId} />
       <section className="flex flex-col gap-2">
         <Textarea
           aria-label={gt`Your answer`}

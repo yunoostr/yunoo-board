@@ -3,7 +3,7 @@ import { T } from "gt-react";
 
 import { Button } from "../ui/button";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
-import { InboxBetweenBotsDetail } from "./InboxBetweenBotsDetail";
+import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetweenBotsDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
@@ -41,8 +41,22 @@ function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem 
 }
 
 /** What was decided, read only: the actions of a decision are gone once it is taken. */
-function InboxDecidedBody({ item }: { readonly item: InboxItem }) {
+function InboxDecidedBody(props: {
+  readonly item: InboxItem;
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const { item } = props;
   const outcomeLabel = useInboxOutcomeLabel();
+  if (item.kind === "between-bots") {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm font-medium">
+          {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
+        </p>
+        <InboxBetweenBotsMessages item={item} environmentId={props.environmentId} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
       <p className="font-medium">
@@ -81,7 +95,9 @@ function InboxDetailBody(props: {
   onSent: () => void;
 }) {
   const { item } = props;
-  if (item.doneAt !== null) return <InboxDecidedBody item={item} />;
+  if (item.doneAt !== null) {
+    return <InboxDecidedBody item={item} environmentId={props.environmentId} />;
+  }
   switch (item.kind) {
     case "question":
       return (

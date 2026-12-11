@@ -649,6 +649,16 @@ const make = Effect.gen(function* () {
         if (answered !== null) yield* publish(answered);
       }
     }
+    const latestThread = new Map<Bot["id"], ThreadId>();
+    for (const message of item.messages) {
+      latestThread.set(message.fromBotId, message.fromThreadId);
+      if (message.toThreadId !== null) latestThread.set(message.toBotId, message.toThreadId);
+    }
+    const team = yield* bots.list.pipe(Effect.mapError(storageError));
+    const peerOf = (botId: Bot["id"]) => {
+      const other = [...latestThread.keys()].find((id) => id !== botId);
+      return team.bots.find((bot) => bot.id === other)?.name ?? "the other bot";
+    };
     if (input.decision === "continue") {
       for (const message of held) {
         yield* deliver({ ...message, status: "sent" }).pipe(
@@ -660,18 +670,20 @@ const make = Effect.gen(function* () {
           ),
         );
       }
-    } else {
-      const latestThread = new Map<Bot["id"], ThreadId>();
-      for (const message of item.messages) {
-        latestThread.set(message.fromBotId, message.fromThreadId);
-        if (message.toThreadId !== null) latestThread.set(message.toBotId, message.toThreadId);
+      // The sender was told its message waits for me; without this it never learns it went out.
+      for (const threadId of new Set(held.map((message) => message.fromThreadId))) {
+        const sender = held.find((message) => message.fromThreadId === threadId)?.fromBotId;
+        const peer = sender === undefined ? "the other bot" : peerOf(sender);
+        yield* tellBot(
+          item.id,
+          threadId,
+          `I let your exchange with ${peer} about "${item.title}" go on: your message was delivered. Wait for ${peer}'s reply; you have ${BOT_EXCHANGE_MESSAGE_LIMIT} more messages before I check again.`,
+        );
       }
-      const team = yield* bots.list.pipe(Effect.mapError(storageError));
-      const nameOf = (id: Bot["id"]) => team.bots.find((bot) => bot.id === id)?.name ?? id;
+    } else {
       const answer = input.decision === "answer" ? input.text : null;
       for (const [botId, threadId] of latestThread) {
-        const other = [...latestThread.keys()].find((id) => id !== botId);
-        const peer = other === undefined ? "the other bot" : nameOf(other);
+        const peer = peerOf(botId);
         yield* tellBot(
           item.id,
           threadId,
