@@ -37,7 +37,7 @@ function BotRow(props: {
   const [collapsed, setCollapsed] = useState(false);
   const { running, needsDecision } = summarizeBotThreads(props.threads);
   const waiting = props.threads.some((thread) => isWaiting(thread, props.waitedOn(thread)));
-  const mood = useBotMood(props.allThreads, props.allThreads.flatMap(props.waitedOn));
+  const mood = useBotMood(props.allThreads);
   return (
     <li className="list-none" data-mood={mood}>
       <div className="relative flex items-center">

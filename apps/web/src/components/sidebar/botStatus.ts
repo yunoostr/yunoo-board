@@ -61,40 +61,30 @@ export type BotMood = "idle" | "working" | "waiting" | "done" | "error";
 /** How long "done" and "error" show before the bot goes back to idle; a starting value, tune with use. */
 const BOT_MOOD_LINGER_MS = 2 * 60 * 1000;
 
-/** The most recent run that just ended: when it ended and whether it failed. */
-function lastSettledRun(threads: ReadonlyArray<BotThreadStatus>) {
-  let last: { readonly endedAt: number; readonly failed: boolean } | null = null;
+/** When each of the bot's runs that ended in the last two minutes lapses, and whether it failed. */
+function freshRuns(threads: ReadonlyArray<BotThreadStatus>, now: number) {
+  const fresh: Array<{ readonly expiresAt: number; readonly failed: boolean }> = [];
   for (const { latestRun } of threads) {
     if (latestRun?.status !== "completed" && latestRun?.status !== "failed") continue;
-    const endedAt = Date.parse(latestRun.completedAt ?? "");
-    if (Number.isNaN(endedAt) || (last !== null && endedAt <= last.endedAt)) continue;
-    last = { endedAt, failed: latestRun.status === "failed" };
+    const expiresAt = Date.parse(latestRun.completedAt ?? "") + BOT_MOOD_LINGER_MS;
+    if (expiresAt > now) fresh.push({ expiresAt, failed: latestRun.status === "failed" });
   }
-  return last;
+  return fresh;
 }
 
-/**
- * What the bot's face shows. A bot waiting on another bot stays idle here; only the sidebar dot
- * shows it, so `waitedOn` is not read.
- */
-export function botMood(
-  threads: ReadonlyArray<BotThreadStatus>,
-  _waitedOn: ReadonlyArray<string>,
-  now = Date.now(),
-): BotMood {
-  const settled = lastSettledRun(threads);
-  const fresh = settled !== null && now - settled.endedAt < BOT_MOOD_LINGER_MS;
-  if (fresh && settled.failed) return "error";
+/** What the bot's face shows. A bot waiting on another bot stays idle here; only the sidebar dot shows it. */
+export function botMood(threads: ReadonlyArray<BotThreadStatus>, now = Date.now()): BotMood {
+  const fresh = freshRuns(threads, now);
+  if (fresh.some((run) => run.failed)) return "error";
   if (threads.some(needsDecision)) return "waiting";
   if (threads.some((thread) => resolveThreadStatusPill({ thread })?.pulse === true)) {
     return "working";
   }
-  return fresh ? "done" : "idle";
+  return fresh.length > 0 ? "done" : "idle";
 }
 
-/** Milliseconds until the bot's "done" or "error" lapses, or null when nothing is pending. */
-export function botMoodExpiresIn(threads: ReadonlyArray<BotThreadStatus>, now = Date.now()) {
-  const settled = lastSettledRun(threads);
-  const left = settled === null ? 0 : settled.endedAt + BOT_MOOD_LINGER_MS - now;
-  return left > 0 ? left : null;
+/** When the next "done" or "error" lapses (epoch ms), or null when none is showing. */
+export function botMoodExpiresAt(threads: ReadonlyArray<BotThreadStatus>, now = Date.now()) {
+  const fresh = freshRuns(threads, now);
+  return fresh.length === 0 ? null : Math.min(...fresh.map((run) => run.expiresAt));
 }

@@ -12,7 +12,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   botMood,
-  botMoodExpiresIn,
+  botMoodExpiresAt,
   botsWaitedOn,
   botThreads,
   isWaiting,
@@ -167,16 +167,24 @@ describe("botMood", () => {
     ["a done run and a working thread", [ended("completed", 1_000), working], "working"],
   ] as const;
   it.each(cases)("%s", (_name, threads, expected) => {
-    expect(botMood(threads, [], now)).toBe(expected);
+    expect(botMood(threads, now)).toBe(expected);
   });
 
-  it("keeps a bot that waits on another bot idle", () => {
-    expect(botMood([idle], ["Arthur"], now)).toBe("idle");
+  it("shows a fresh failure even when another thread ended well after it", () => {
+    expect(botMood([ended("failed", 90_000), ended("completed", 1_000)], now)).toBe("error");
   });
 
-  it("only arms a timer while done or error is showing", () => {
-    expect(botMoodExpiresIn([idle, working], now)).toBeNull();
-    expect(botMoodExpiresIn([ended("completed", 300_000)], now)).toBeNull();
-    expect(botMoodExpiresIn([ended("completed", 20_000)], now)).toBe(100_000);
+  it("drops a cancelled or interrupted run to idle", () => {
+    const run = ended("completed", 1_000).latestRun;
+    expect(botMood([{ ...idle, latestRun: { ...run, status: "cancelled" } }], now)).toBe("idle");
+    expect(botMood([{ ...idle, latestRun: { ...run, status: "interrupted" } }], now)).toBe("idle");
+  });
+
+  it("only arms a timer while done or error is showing, at the nearest lapse", () => {
+    expect(botMoodExpiresAt([idle, working], now)).toBeNull();
+    expect(botMoodExpiresAt([ended("completed", 300_000)], now)).toBeNull();
+    expect(botMoodExpiresAt([ended("completed", 20_000), ended("failed", 90_000)], now)).toBe(
+      now + 30_000,
+    );
   });
 });
