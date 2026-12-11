@@ -23,7 +23,8 @@ export default Effect.gen(function* () {
       round INTEGER NOT NULL,
       round_started_at TEXT NOT NULL,
       plan TEXT,
-      planned_at TEXT
+      planned_at TEXT,
+      approved_at TEXT
     ) WITHOUT ROWID
   `;
 });

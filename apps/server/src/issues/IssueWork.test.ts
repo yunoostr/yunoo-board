@@ -10,6 +10,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
   type ThreadId,
+  type RuntimeMode,
   type ThreadPullRequestLink,
   type YunooIssueActor,
 } from "@yunoo/contracts";
@@ -75,7 +76,9 @@ const harness = () => {
   const interrupts: Array<ThreadId> = [];
   const held: Array<InboxIssuePlanItem> = [];
   const decided: Array<{ id: string; outcome: InboxOutcome }> = [];
-  const finished = new Set<ThreadId>();
+  const ended = new Map<ThreadId, string>();
+  const modes: Array<RuntimeMode> = [];
+  const failSend = { on: false };
   const answer = new Map<ThreadId, string>();
   const pullRequests = new Map<ThreadId, ReadonlyArray<ThreadPullRequestLink>>();
   const failLaunch = { on: false };
@@ -107,10 +110,17 @@ const harness = () => {
       getThreadShell: (id) =>
         Effect.succeed({ ...liveThreadShell(id), pullRequests: pullRequests.get(id) ?? [] }),
       sendToThread: (input) =>
-        Effect.sync(() => {
-          sends.push(input);
-          finished.delete(input.threadId);
-        }).pipe(Effect.as({} as never)),
+        failSend.on
+          ? Effect.die(new Error("The provider is down."))
+          : Effect.sync(() => {
+              sends.push(input);
+              ended.delete(input.threadId);
+            }).pipe(Effect.as({} as never)),
+      dispatch: (command) =>
+        Effect.sync(
+          () =>
+            void (command.type === "thread.runtime-mode.set" && modes.push(command.runtimeMode)),
+        ).pipe(Effect.as({} as never)),
       interruptThread: (input) =>
         Effect.sync(() => void interrupts.push(input.threadId)).pipe(
           Effect.as({ type: "no_active_run" as const }),
@@ -121,7 +131,7 @@ const harness = () => {
             (requestedAt) =>
               ({
                 messages: [{ text: answer.get(threadId) ?? "" }],
-                runs: [{ status: finished.has(threadId) ? "completed" : "running", requestedAt }],
+                runs: [{ status: ended.get(threadId) ?? "running", requestedAt }],
               }) as never,
           ),
         ),
@@ -138,12 +148,24 @@ const harness = () => {
     })),
   );
   /** The bot's run ends, after it said `text` in its thread. */
-  const runEnds = (threadId: ThreadId, text = "") => {
-    finished.add(threadId);
+  const runEnds = (threadId: ThreadId, text = "", status = "completed") => {
+    ended.set(threadId, status);
     answer.set(threadId, text);
-    return { type: "run.updated", threadId, payload: { status: "completed" } } as never;
+    return { type: "run.updated", threadId, payload: { status } } as never;
   };
-  return { boot, launches, sends, interrupts, held, decided, runEnds, pullRequests, failLaunch };
+  return {
+    boot,
+    launches,
+    sends,
+    interrupts,
+    held,
+    decided,
+    modes,
+    runEnds,
+    pullRequests,
+    failLaunch,
+    failSend,
+  };
 };
 
 it.effect(
@@ -160,6 +182,7 @@ it.effect(
       const threadId = launch?.threadId;
       if (threadId === undefined) return assert.fail("the task has no thread");
       assert.equal(launch?.botId, arthurId);
+      assert.equal(launch?.runtimeMode, "approval-required");
       assert.include(launch?.initialMessage?.text, "YUN-1");
 
       yield* TestClock.adjust("1 minute");
@@ -187,25 +210,34 @@ it.effect(
         ["changes-requested", "approved"],
       );
       assert.equal((yield* issues.get(created.id, owner)).issue.status, "in_progress");
+      assert.deepStrictEqual(test.modes, ["auto-accept-edits"]);
       const refused = yield* work
         .decidePlan({ id: created.id, decision: "approve" })
         .pipe(Effect.flip);
       assert.equal(refused.reason, "refused");
 
-      const url = "https://github.com/acme/app/pull/7";
+      const link = (number: number, source: "created" | "manual", linkedAt: string) => ({
+        host: "github.com",
+        repository: "acme/app",
+        number,
+        url: `https://github.com/acme/app/pull/${number}`,
+        source,
+        linkedAt,
+        snapshot: null,
+        stack: null,
+      });
+      const linked = () =>
+        work.handle({ type: "thread.pull-request-link-updated", threadId } as never);
+      // Approved at two minutes: an earlier pull request, or one the user linked, is not the task's.
       test.pullRequests.set(threadId, [
-        {
-          host: "github.com",
-          repository: "acme/app",
-          number: 7,
-          url,
-          source: "created",
-          linkedAt: "2026-12-11T00:00:00.000Z",
-          snapshot: null,
-          stack: null,
-        },
+        link(5, "created", "1970-01-01T00:01:00.000Z"),
+        link(6, "manual", "1970-01-01T00:03:00.000Z"),
       ]);
-      yield* work.handle({ type: "thread.pull-request-link-updated", threadId } as never);
+      yield* linked();
+      assert.equal((yield* issues.get(created.id, owner)).issue.pullRequestUrl, null);
+      const url = "https://github.com/acme/app/pull/7";
+      test.pullRequests.set(threadId, [link(7, "created", "1970-01-01T00:03:00.000Z")]);
+      yield* linked();
       const reviewed = (yield* issues.get(created.id, owner)).issue;
       assert.deepStrictEqual([reviewed.status, reviewed.pullRequestUrl], ["in_review", url]);
 
@@ -291,6 +323,46 @@ it.effect(
         start: true,
       });
       assert.lengthOf(test.launches, 2);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory));
+  },
+);
+
+it.effect(
+  "reports a plan run that ended without a plan, keeps the decision when the bot can't hear it, and stops with the issue",
+  () => {
+    const test = harness();
+    return Effect.gen(function* () {
+      const { work, issues } = yield* test.boot;
+      const created = yield* issues.create({ projectId: app, title: "Flaky" }, owner);
+      yield* work.sync(yield* issues.update({ id: created.id, assignee: arthurActor }, owner), {
+        start: true,
+      });
+      const threadId = test.launches[0]?.threadId;
+      if (threadId === undefined) return assert.fail("the task has no thread");
+      yield* work.handle(test.runEnds(threadId, "", "failed"));
+      assert.include(test.held.at(-1)?.plan, "failed before I posted a plan");
+
+      test.failSend.on = true;
+      const refused = yield* work
+        .decidePlan({ id: created.id, decision: "approve" })
+        .pipe(Effect.flip);
+      assert.equal(refused.reason, "refused");
+      assert.deepStrictEqual(test.modes, ["auto-accept-edits", "approval-required"]);
+      assert.lengthOf(test.decided, 0);
+      assert.equal((yield* issues.get(created.id, owner)).issue.status, "backlog");
+
+      test.failSend.on = false;
+      yield* work.decidePlan({ id: created.id, decision: "approve" });
+      assert.deepStrictEqual(
+        test.decided.map((entry) => entry.outcome),
+        ["approved"],
+      );
+
+      const done = yield* issues.update({ id: created.id, status: "done" }, owner);
+      yield* work.sync(done, { start: true });
+      assert.deepStrictEqual(test.interrupts, [threadId]);
+      const last = (yield* issues.get(created.id, owner)).activity.at(-1)?.change;
+      assert.equal(last?.field === "task" && last.state, "stopped");
     }).pipe(Effect.provide(SqlitePersistence.layerMemory));
   },
 );

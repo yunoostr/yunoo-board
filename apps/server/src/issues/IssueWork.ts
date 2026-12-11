@@ -5,6 +5,7 @@ import {
   InboxItemId,
   MessageId,
   type OrchestrationV2DomainEvent,
+  type RuntimeMode,
   ThreadId,
   type YunooIssue,
   type YunooIssueActor,
@@ -29,6 +30,7 @@ import type * as Statement from "effect/sql/Statement";
 import * as Bots from "../bots/Bots.ts";
 import { botLaunch } from "../bots/botTask.ts";
 import * as Inbox from "../inbox/Inbox.ts";
+import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -51,10 +53,16 @@ interface Task {
   readonly roundStartedAt: string;
   readonly plan: string | null;
   readonly plannedAt: string | null;
+  readonly approvedAt: string | null;
 }
 
 const OWNER: YunooIssueActor = { type: "owner" };
 const CLOSED = new Set<YunooIssue["status"]>(["done", "canceled"]);
+/** The plan phase reads and comments; an edit or a command waits for the owner's approval. */
+const PLAN_MODE: RuntimeMode = "approval-required";
+const ENDED_WITHOUT_PLAN = new Set<string>(["failed", "cancelled", "interrupted"]);
+/** Only a pull request the task opened, not one it read or the user linked by hand. */
+const OPENED_BY_TASK = new Set<string>(["created", "agent"]);
 const PLAN_LIMIT = 4000;
 const SUMMARY_LIMIT = 200;
 const clip = (text: string, limit: number) =>
@@ -135,7 +143,8 @@ const make = Effect.gen(function* () {
 
   const columns = sql`
     issue_id AS "issueId", bot_id AS "botId", thread_id AS "threadId", stage, round,
-    round_started_at AS "roundStartedAt", plan, planned_at AS "plannedAt"
+    round_started_at AS "roundStartedAt", plan, planned_at AS "plannedAt",
+    approved_at AS "approvedAt"
   `;
   const tasks = (where: Statement.Fragment) =>
     stored(sql<Task>`SELECT ${columns} FROM yunoo_issue_tasks ${where}`);
@@ -157,12 +166,20 @@ const make = Effect.gen(function* () {
         createdBy: "user",
         creationSource: "server",
       })
-      .pipe(
-        Effect.asVoid,
-        Effect.catchCause((cause) =>
-          Effect.logWarning("telling a bot about its issue failed", { issueId: issue.id, cause }),
-        ),
-      );
+      .pipe(Effect.asVoid);
+
+  /** Through the orchestrator, so the administrator's mode limits still apply. */
+  const setMode = (task: Task, runtimeMode: RuntimeMode) =>
+    random.uuidV4().pipe(
+      Effect.flatMap((id) =>
+        threads.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make(`issue-task-mode:${id}`),
+          threadId: task.threadId,
+          runtimeMode,
+        }),
+      ),
+    );
 
   const planItem = (task: Task, issue: YunooIssue): InboxIssuePlanItem => ({
     id: planItemId(task),
@@ -206,7 +223,12 @@ const make = Effect.gen(function* () {
     }
     const resolved = yield* botLaunch(
       bot,
-      { modelSelection: base, runtimeMode: bot.permissions, workspaceStrategy: { type: "root" } },
+      {
+        modelSelection: base,
+        runtimeMode: bot.permissions,
+        workspaceStrategy: { type: "root" },
+        ceiling: PLAN_MODE,
+      },
       yield* providers.getProviders,
     );
     const id = yield* random.uuidV4();
@@ -259,14 +281,18 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const stop = Effect.fn("IssueWork.stop")(function* (task: Task, issue: YunooIssue) {
+  const stop = Effect.fn("IssueWork.stop")(function* (
+    task: Task,
+    issue: YunooIssue,
+    reason: string,
+  ) {
     yield* stored(sql`DELETE FROM yunoo_issue_tasks WHERE issue_id = ${task.issueId}`);
     yield* threads
       .interruptThread({
         projectId: issue.projectId,
         commandId: CommandId.make(`issue-task-stop:${task.threadId}:${yield* random.uuidV4()}`),
         threadId: task.threadId,
-        reason: "The bot was unassigned from the issue.",
+        reason,
       })
       .pipe(Effect.ignoreCause({ log: true }));
     if (task.stage === "awaiting_approval") yield* inbox.decideHeld(planItemId(task), "stopped");
@@ -285,7 +311,11 @@ const make = Effect.gen(function* () {
           const assigned = issue.assignee?.type === "bot" ? issue.assignee.botId : null;
           const before = assignees.get(issue.id);
           assignees.set(issue.id, assigned);
-          if (task !== null && task.botId !== assigned) yield* stop(task, issue);
+          if (task !== null && task.botId !== assigned) {
+            yield* stop(task, issue, "The bot was unassigned from the issue.");
+          } else if (task !== null && CLOSED.has(issue.status)) {
+            yield* stop(task, issue, `The issue was marked ${issue.status}.`);
+          }
           if (
             options.start &&
             assigned !== null &&
@@ -343,6 +373,17 @@ const make = Effect.gen(function* () {
     return { issue: detail.issue, plan: answer };
   });
 
+  /** The owner hears of it on the issue and in the inbox, where asking for changes tries again. */
+  const endedWithoutPlan = Effect.fn("IssueWork.endedWithoutPlan")(function* (
+    task: Task,
+    status: string,
+  ) {
+    const note = `My planning run ${status === "failed" ? "failed" : "was stopped"} before I posted a plan. Ask for changes to have me plan again.`;
+    yield* issues.comment({ id: task.issueId, body: note }, botActor(task));
+    const { issue } = yield* issues.get(task.issueId, OWNER);
+    return { issue, plan: note };
+  });
+
   const check = Effect.fn("IssueWork.check")(
     function* (task: Task) {
       switch (task.stage) {
@@ -351,13 +392,15 @@ const make = Effect.gen(function* () {
             latestRunLimit: 1,
           });
           const run = runs.at(-1);
-          if (
-            run?.status !== "completed" ||
-            DateTime.formatIso(run.requestedAt) < task.roundStartedAt
-          ) {
+          if (run === undefined || DateTime.formatIso(run.requestedAt) < task.roundStartedAt) {
             return;
           }
-          const posted = yield* postedPlan(task);
+          const posted =
+            run.status === "completed"
+              ? yield* postedPlan(task)
+              : ENDED_WITHOUT_PLAN.has(run.status)
+                ? yield* endedWithoutPlan(task, run.status)
+                : null;
           if (posted === null) return;
           const plannedAt = yield* now;
           yield* stored(sql`
@@ -376,8 +419,14 @@ const make = Effect.gen(function* () {
         case "working": {
           const shell = yield* threads.getThreadShell(task.threadId);
           if (shell === null) return;
+          const approvedAt = task.approvedAt;
           const link = threadPullRequestsOf(shell)
-            .filter((candidate) => candidate.source !== "stack-dismissed")
+            .filter(
+              (candidate) =>
+                OPENED_BY_TASK.has(candidate.source) &&
+                approvedAt !== null &&
+                candidate.linkedAt >= approvedAt,
+            )
             .at(-1);
           if (link === undefined) return;
           const { issue } = yield* issues.get(task.issueId, OWNER);
@@ -408,7 +457,8 @@ const make = Effect.gen(function* () {
   );
 
   const handle: IssueWork["Service"]["handle"] = (event) =>
-    (event.type === "run.updated" && event.payload.status === "completed") ||
+    (event.type === "run.updated" &&
+      (event.payload.status === "completed" || ENDED_WITHOUT_PLAN.has(event.payload.status))) ||
     event.type === "thread.pull-request-link-updated"
       ? lock.withPermits(1)(
           tasks(sql`WHERE thread_id = ${event.threadId}`).pipe(
@@ -432,25 +482,59 @@ const make = Effect.gen(function* () {
       if (task === null || task.stage !== "awaiting_approval") {
         return yield* refuse("No plan on this issue waits for your answer.");
       }
+      // Until the bot hears the answer the decision is not taken: the owner can give it again.
+      const undo = stored(sql`
+        UPDATE yunoo_issue_tasks
+        SET stage = 'awaiting_approval', round = ${task.round},
+          round_started_at = ${task.roundStartedAt}, plan = ${task.plan},
+          planned_at = ${task.plannedAt}, approved_at = NULL
+        WHERE issue_id = ${task.issueId}
+      `);
+      const unresumed = <E>(cause: Cause.Cause<E>) =>
+        Effect.logWarning("resuming a bot's task on an issue failed", {
+          issueId: issue.id,
+          cause,
+        }).pipe(
+          Effect.andThen(undo),
+          Effect.andThen(refuse("The bot's task couldn't be resumed. Try again.")),
+        );
       if (input.decision === "approve") {
-        yield* setStage(task, "working");
+        const bot = yield* bots
+          .get(task.botId)
+          .pipe(Effect.mapError(() => refuse("The assigned bot no longer exists.")));
+        yield* stored(sql`
+          UPDATE yunoo_issue_tasks SET stage = 'working', approved_at = ${yield* now}
+          WHERE issue_id = ${task.issueId}
+        `);
+        if (runtimeModeRank(bot.permissions) > runtimeModeRank(PLAN_MODE)) {
+          yield* setMode(task, bot.permissions).pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("an issue task keeps its plan mode", { issueId: issue.id, cause }),
+            ),
+          );
+        }
+        yield* tell(task, issue, `approved:${task.round}`, approvedText(issue)).pipe(
+          Effect.catchCause((cause) =>
+            setMode(task, PLAN_MODE).pipe(Effect.ignore, Effect.andThen(unresumed(cause))),
+          ),
+        );
         if (issue.status !== "in_progress") {
           yield* issues.update({ id: issue.id, status: "in_progress" }, botActor(task));
         }
         yield* inbox.decideHeld(planItemId(task), "approved");
-        yield* tell(task, issue, `approved:${task.round}`, approvedText(issue));
         return;
       }
-      yield* issues.comment({ id: issue.id, body: input.text }, OWNER);
-      const round = task.round + 1;
       yield* stored(sql`
         UPDATE yunoo_issue_tasks
-        SET stage = 'planning', round = ${round}, round_started_at = ${yield* now},
+        SET stage = 'planning', round = ${task.round + 1}, round_started_at = ${yield* now},
           plan = NULL, planned_at = NULL
         WHERE issue_id = ${task.issueId}
       `);
+      yield* tell(task, issue, `changes:${task.round}`, changesText(issue, input.text)).pipe(
+        Effect.catchCause(unresumed),
+      );
+      yield* issues.comment({ id: issue.id, body: input.text }, OWNER);
       yield* inbox.decideHeld(planItemId(task), "changes-requested");
-      yield* tell(task, issue, `changes:${task.round}`, changesText(issue, input.text));
     },
     lock.withPermits(1),
   );
