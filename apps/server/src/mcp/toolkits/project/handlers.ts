@@ -21,6 +21,7 @@ import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as BotMail from "../../../bots/BotMail.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -536,6 +537,12 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      // Before the launch, so a failure leaves no thread behind and a retry with the same key writes it.
+      if (callerBotId !== undefined && caller !== undefined)
+        yield* BotMail.BotMail.pipe(
+          Effect.flatMap((mail) => mail.inheritChain({ parentThreadId: caller.id, threadId })),
+          Effect.mapError(unavailable),
+        );
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,

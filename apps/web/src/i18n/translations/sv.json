@@ -11871,6 +11871,11 @@
   "c81abe4d648e4c27": "Överlämning",
   "8aa36bd095d8ae52": "Svar",
   "e91bed9e1f04dca8": "Utbytet kunde inte uppdateras.",
+  "46d0c7b79e6ae43a": [
+    "Botar öppnade uppgifter åt varandra via post och skickade ",
+    ["count"],
+    " meddelanden i den här kedjan. Nästa väntar på dig."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " och ",
@@ -11885,7 +11890,7 @@
   "1c222abac68ff49d": "Stoppa",
   "243165df04a9ec90": "Inte levererat",
   "693bac748d057c89": "Svara själv",
-  "48cefcf6468f4ce0": "Ditt svar går till båda botarna och återupptar deras uppgifter. Stoppa avslutar utbytet och meddelar båda.",
+  "684220113af23efe": "Ditt svar går till båda botarna och återupptar deras uppgifter. Stoppa avslutar utbytet och varje botuppgift som det ledde till, och meddelar båda botarna.",
   "fc86ac14e1ee4b64": "Boten blev klar utan meddelande.",
   "37f93cf8a394f529": "Sök",
   "f6f09c89fcf00afc": "Sök i inkorgen",

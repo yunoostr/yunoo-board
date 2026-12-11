@@ -11972,6 +11972,11 @@
   "c81abe4d648e4c27": "Transfert",
   "8aa36bd095d8ae52": "Réponse",
   "e91bed9e1f04dca8": "L’échange n’a pas pu être mis à jour.",
+  "46d0c7b79e6ae43a": [
+    "Des bots se sont ouvert des tâches par courrier et ont envoyé ",
+    ["count"],
+    " messages dans cette chaîne. Le suivant attend votre décision."
+  ],
   "bf744966f6dd8f47": [
     ["first"],
     " et ",
@@ -11986,7 +11991,7 @@
   "1c222abac68ff49d": "Arrêter",
   "243165df04a9ec90": "Non distribué",
   "693bac748d057c89": "Répondre moi-même",
-  "48cefcf6468f4ce0": "Votre réponse part aux deux bots et relance leurs tâches. Arrêter clôt l’échange et les prévient tous les deux.",
+  "684220113af23efe": "Votre réponse part aux deux bots et relance leurs tâches. Arrêter clôt l’échange et toutes les tâches de bots qui en découlent, et prévient les deux bots.",
   "fc86ac14e1ee4b64": "Le bot a terminé sans message.",
   "37f93cf8a394f529": "Rechercher",
   "f6f09c89fcf00afc": "Rechercher dans la boîte de réception",
