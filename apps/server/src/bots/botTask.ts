@@ -9,6 +9,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import type { BotTask } from "./Bots.ts";
 
 export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejectedError>()(
@@ -25,13 +26,17 @@ const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
 /** The ids Claude and Codex give their effort setting, for models that don't mark it. */
 const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(["effort", "reasoningEffort"]);
 
-/** A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. */
+/**
+ * A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. A
+ * `ceiling` narrows the permissions, as another bot's for a task it opened.
+ */
 export const botLaunch = Effect.fn("botLaunch")(function* (
   bot: Bot,
   input: {
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: RuntimeMode;
     readonly workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy;
+    readonly ceiling?: RuntimeMode;
   },
   providers: ReadonlyArray<ServerProvider>,
 ) {
@@ -78,7 +83,11 @@ export const botLaunch = Effect.fn("botLaunch")(function* (
       ? strategy
       : // Like delegate_task: a new worktree from the branch the user is on.
         { type: "worktree", baseRef: strategy.branch ?? "HEAD" };
-  return { modelSelection, runtimeMode: bot.permissions, workspaceStrategy };
+  const runtimeMode =
+    input.ceiling !== undefined && runtimeModeRank(input.ceiling) < runtimeModeRank(bot.permissions)
+      ? input.ceiling
+      : bot.permissions;
+  return { modelSelection, runtimeMode, workspaceStrategy };
 });
 
 const SOUL_MAX_BYTES = 12_000;

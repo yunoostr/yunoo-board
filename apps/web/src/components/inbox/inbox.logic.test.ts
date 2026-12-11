@@ -1,5 +1,6 @@
 import {
   BotId,
+  BotMessageId,
   type InboxItem,
   InboxItemId,
   IsoDateTime,
@@ -44,7 +45,12 @@ const question = (id: string): InboxItem => ({
   responseCapability: "live" as const,
   questions: [],
 });
-const betweenBots = (id: string): InboxItem => ({ ...base(id), kind: "between-bots" });
+const betweenBots = (id: string): InboxItem => ({
+  ...base(id),
+  kind: "between-bots",
+  exchangeId: BotMessageId.make(id),
+  messages: [],
+});
 
 const labelOf = (item: InboxItem) => item.kind;
 const ids = (items: ReadonlyArray<InboxItem>) => items.map((item) => item.id);

@@ -3,22 +3,12 @@ import { T } from "gt-react";
 
 import { Button } from "../ui/button";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
+import { InboxBetweenBotsDetail } from "./InboxBetweenBotsDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { cn } from "~/lib/utils";
-
-function InboxDetailPlaceholder({ item }: { readonly item: InboxItem }) {
-  return (
-    <div className="rounded-xl border bg-card px-4 py-3 text-sm">
-      {item.summary === "" ? null : <p>{item.summary}</p>}
-      <p className="text-muted-foreground">
-        <T>The details of this decision are coming soon.</T>
-      </p>
-    </div>
-  );
-}
 
 function InboxTaskDoneBody({ result }: { readonly result: string }) {
   return (
@@ -83,7 +73,6 @@ function InboxDecidedBody({ item }: { readonly item: InboxItem }) {
   );
 }
 
-/** One case per kind: the tickets that build a kind's detail replace its placeholder. */
 function InboxDetailBody(props: {
   item: InboxItem;
   environmentId: EnvironmentId | null;
@@ -121,7 +110,13 @@ function InboxDetailBody(props: {
         />
       );
     case "between-bots":
-      return <InboxDetailPlaceholder item={item} />;
+      return (
+        <InboxBetweenBotsDetail
+          item={item}
+          environmentId={props.environmentId}
+          onSent={props.onSent}
+        />
+      );
   }
 }
 

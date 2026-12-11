@@ -117,6 +117,7 @@ import * as IssueTrackerConnections from "../src/issue/IssueTrackerConnections.t
 import * as Keybindings from "../src/keybindings.ts";
 import * as BotMail from "../src/bots/BotMail.ts";
 import * as Bots from "../src/bots/Bots.ts";
+import * as BotMail from "../src/bots/BotMail.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";

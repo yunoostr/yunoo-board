@@ -214,6 +214,7 @@ import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
+import * as BotMail from "./bots/BotMail.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";

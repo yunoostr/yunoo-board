@@ -10,7 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { BotId } from "./bots.ts";
+import { BotId, BotMessage, BotMessageId } from "./bots.ts";
 import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
 import {
   ProviderApprovalOption,
@@ -26,7 +26,14 @@ export const InboxItemId = TrimmedNonEmptyString.check(Schema.isMaxLength(1024))
 );
 export type InboxItemId = typeof InboxItemId.Type;
 
-export const InboxOutcome = Schema.Literals(["merged", "answered", "approved", "denied"]);
+export const InboxOutcome = Schema.Literals([
+  "merged",
+  "answered",
+  "approved",
+  "denied",
+  "continued",
+  "stopped",
+]);
 export type InboxOutcome = typeof InboxOutcome.Type;
 
 const InboxItemBase = {
@@ -100,11 +107,15 @@ export const InboxPullRequestReadyItem = Schema.Struct({
 });
 export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;
 
-/** Reserved: nothing produces it until bots can disagree with each other. */
+/** Two bots reached their message limit: the thread is the one whose next message waits. */
 export const InboxBetweenBotsItem = Schema.Struct({
   ...InboxItemBase,
   kind: Schema.Literal("between-bots"),
+  exchangeId: BotMessageId,
+  /** The whole exchange, oldest first, held messages last; long bodies are clipped. */
+  messages: Schema.Array(BotMessage),
 });
+export type InboxBetweenBotsItem = typeof InboxBetweenBotsItem.Type;
 
 /** An update, not a decision: a bot finished its task. `summary` is its first line. */
 export const InboxTaskDoneItem = Schema.Struct({

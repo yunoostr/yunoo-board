@@ -686,12 +686,14 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
-  Layer.effectDiscard(Inbox.start).pipe(
-    Layer.provideMerge(Inbox.layer),
-    Layer.provide(Layer.merge(ProjectionStoreV2.layer, RuntimeLayer.layerEventSink)),
-  ),
   Layer.effectDiscard(BotMail.start).pipe(
     Layer.provideMerge(BotMail.layer),
+    Layer.provideMerge(
+      Layer.effectDiscard(Inbox.start).pipe(
+        Layer.provideMerge(Inbox.layer),
+        Layer.provide(ProjectionStoreV2.layer),
+      ),
+    ),
     Layer.provide(RuntimeLayer.layerEventSink),
   ),
   Layer.effectDiscard(
