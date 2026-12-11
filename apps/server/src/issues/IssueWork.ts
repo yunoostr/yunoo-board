@@ -563,13 +563,18 @@ export const start = Effect.gen(function* () {
   yield* forkParked(
     retried(
       "following issue assignees",
-      Stream.runForEach(issues.events, (event) =>
-        event.type === "snapshot"
-          ? Effect.forEach(event.issues, (issue) => work.sync(issue, { start: false }), {
+      Stream.runForEach(issues.events, (event) => {
+        switch (event.type) {
+          case "snapshot":
+            return Effect.forEach(event.issues, (issue) => work.sync(issue, { start: false }), {
               discard: true,
-            })
-          : work.sync(event.issue, { start: true }),
-      ),
+            });
+          case "upserted":
+            return work.sync(event.issue, { start: true });
+          case "views":
+            return Effect.void;
+        }
+      }),
     ),
   );
   yield* forkParked(
