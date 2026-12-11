@@ -129,6 +129,13 @@ async function renderAssets(marks: Marks) {
     generated.set(universalPath, universal);
   }
   for (const [path, contents] of webAndWindows) generated.set(path, contents);
+  // The docs and marketing sites keep their own copies of the favicon set.
+  for (const dir of ["apps/docs/public", "apps/marketing/public"]) {
+    generated.set(`${dir}/apple-touch-icon.png`, appleTouch);
+    generated.set(`${dir}/favicon.ico`, ico);
+  }
+  generated.set("apps/marketing/public/favicon-16x16.png", favicon16);
+  generated.set("apps/marketing/public/favicon-32x32.png", favicon32);
   for (const override of DEVELOPMENT_PUBLIC_ICON_OVERRIDES) {
     generated.set(override.targetRelativePath, generated.get(override.sourceRelativePath)!);
   }
