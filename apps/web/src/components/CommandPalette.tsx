@@ -1904,13 +1904,24 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:issues",
       searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
-      title: gt`Open issues`,
+      title: gt`Open tracker issues`,
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
       },
     });
   }
+
+  actionItems.push({
+    kind: "action",
+    value: "action:yunoo-issues",
+    searchTerms: ["issues", "issue", "tasks", "bots", "backlog", "todo"],
+    title: gt`Open issues`,
+    icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/yunoo-issues" });
+    },
+  });
 
   if (workflowsReachable) {
     actionItems.push({
