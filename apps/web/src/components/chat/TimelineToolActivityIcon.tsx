@@ -3,7 +3,7 @@ import { type ToolActivityIcon } from "@yunoo/contracts";
 import { toolActivityFaviconUrl } from "@yunoo/shared/favicon";
 import { getProjectFaviconCacheKey } from "@yunoo/shared/projectFavicon";
 import { use, useState } from "react";
-import { YunooWordmark } from "../YunooWordmark";
+import { YunooMark } from "../YunooMark";
 import {
   BotIcon,
   BrainIcon,
@@ -246,7 +246,7 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
     case "device":
       return <SmartphoneIcon className={className} aria-hidden />;
     case "yunoo":
-      return <YunooWordmark className={className} aria-hidden />;
+      return <YunooMark className={className} aria-hidden />;
     case "check":
       return <CheckIcon className={className} aria-hidden />;
     case "list-todo":

@@ -70,7 +70,7 @@ import { cn } from "~/lib/utils";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
-import { YunooWordmark } from "../YunooWordmark";
+import { YunooMark } from "../YunooMark";
 
 export type { HandoffTimelineRun } from "@yunoo/client-runtime/handoff";
 
@@ -157,7 +157,7 @@ export function V2LifecycleRow(props: {
     return (
       <WorkLogRow
         data-v2-item-type={item.type}
-        icon={<YunooWordmark className="size-4 text-icon-muted" aria-hidden />}
+        icon={<YunooMark className="size-4" aria-hidden />}
         label={
           item.title ? (
             <T>
