@@ -7,7 +7,12 @@ import { useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { usePrimaryBotDetails, usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
+import {
+  usePrimaryBotDetails,
+  usePrimaryBotMail,
+  usePrimaryBotMemory,
+  usePrimaryBots,
+} from "~/state/bots";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
@@ -16,13 +21,18 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
 import {
-  botActivity,
+  botActivityFeed,
+  filterBotActivity,
   parseMemoryIndex,
+  type ActivityDirection,
+  type ActivityKind,
+  type BotActivityEntry,
   splitBotTasks,
   type BotProfileTab,
   type MemoryEntry,
@@ -44,6 +54,21 @@ function useShortDate() {
     return Number.isNaN(date.getTime())
       ? ""
       : date.toLocaleDateString(locale, { month: "short", day: "numeric" });
+  };
+}
+
+function useShortDateTime() {
+  const locale = useLocale();
+  return (iso: string) => {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime())
+      ? ""
+      : date.toLocaleString(locale, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        });
   };
 }
 
@@ -292,10 +317,106 @@ function MemoryTab({ botId }: { readonly botId: BotId }) {
   );
 }
 
-function ActivityTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
-  const shortDate = useShortDate();
-  const events = botActivity(threads);
-  if (events.length === 0) {
+const MAIL_STATE_VARIANT = { sent: "outline", waiting: "warning", answered: "success" } as const;
+
+function MailRow({
+  entry,
+  botName,
+  environmentId,
+}: {
+  readonly entry: Extract<BotActivityEntry, { readonly direction: string }>;
+  readonly botName: string;
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const shortDateTime = useShortDateTime();
+  const { message, state, threadId } = entry;
+  const label = {
+    "sent:question": gt`Sent a question to ${{ name: botName }}`,
+    "sent:handoff": gt`Sent a handoff to ${{ name: botName }}`,
+    "sent:reply": gt`Sent a reply to ${{ name: botName }}`,
+    "received:question": gt`Received a question from ${{ name: botName }}`,
+    "received:handoff": gt`Received a handoff from ${{ name: botName }}`,
+    "received:reply": gt`Received a reply from ${{ name: botName }}`,
+  }[`${entry.direction}:${entry.kind}`];
+  const stateLabel = {
+    sent: gt`Sent`,
+    waiting: gt`Waiting`,
+    answered: gt`Answered`,
+  }[state];
+  const content = (
+    <>
+      <span className="min-w-0">
+        <span className="block truncate text-xs text-muted-foreground">{label}</span>
+        <span className="block truncate font-medium">{message.subject}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
+        <Badge variant={MAIL_STATE_VARIANT[state]} size="control">
+          {stateLabel}
+        </Badge>
+        <span>{shortDateTime(entry.at)}</span>
+      </span>
+    </>
+  );
+  if (threadId === null || environmentId === null) {
+    return <li className={ROW_CLASS}>{content}</li>;
+  }
+  return (
+    <li>
+      <button
+        type="button"
+        className={`${ROW_CLASS} w-full cursor-pointer text-left hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none`}
+        onClick={() =>
+          void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } })
+        }
+      >
+        {content}
+      </button>
+    </li>
+  );
+}
+
+function ActivityFilter<Value extends string>(props: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: ReadonlyArray<{ readonly value: Value; readonly label: string }>;
+  readonly onChange: (value: Value) => void;
+}) {
+  return (
+    <ToggleGroup
+      aria-label={props.label}
+      value={[props.value]}
+      onValueChange={(next) => {
+        const chosen = props.options.find((option) => option.value === next[0]);
+        if (chosen !== undefined) props.onChange(chosen.value);
+      }}
+    >
+      {props.options.map((option) => (
+        <Toggle key={option.value} value={option.value}>
+          {option.label}
+        </Toggle>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function ActivityTab(props: {
+  readonly bot: Bot;
+  readonly environmentId: EnvironmentId | null;
+  readonly threads: ReadonlyArray<BotThread>;
+}) {
+  const gt = useGT();
+  const shortDateTime = useShortDateTime();
+  const { messages } = usePrimaryBotMail();
+  const { bots } = usePrimaryBots();
+  const [direction, setDirection] = useState<ActivityDirection>("all");
+  const [kind, setKind] = useState<ActivityKind>("all");
+  const entries = botActivityFeed(props.threads, messages, props.bot.id);
+  const shown = filterBotActivity(entries, { direction, kind });
+  const nameOf = (id: BotId) =>
+    bots.find((candidate) => candidate.id === id)?.name ?? gt`a deleted bot`;
+  if (entries.length === 0) {
     return (
       <Empty size="compact">
         <EmptyHeader>
@@ -303,26 +424,71 @@ function ActivityTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }
             <T>No activity yet</T>
           </EmptyTitle>
           <EmptyDescription>
-            <T>Tasks this bot starts and finishes appear here.</T>
+            <T>
+              Tasks this bot starts and finishes, and its messages with other bots, appear here.
+            </T>
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
     );
   }
   return (
-    <ul className={CARD_CLASS}>
-      {events.map((event) => (
-        <li key={event.key} className={ROW_CLASS}>
-          <span className="min-w-0 truncate">
-            <span className="text-muted-foreground">
-              {event.kind === "started" ? <T>Started</T> : <T>Finished</T>}
-            </span>{" "}
-            <span className="font-medium">{event.thread.title}</span>
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground">{shortDate(event.at)}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ActivityFilter
+          label={gt`Direction`}
+          value={direction}
+          onChange={setDirection}
+          options={[
+            { value: "all", label: gt`All` },
+            { value: "sent", label: gt`Sent` },
+            { value: "received", label: gt`Received` },
+          ]}
+        />
+        <ActivityFilter
+          label={gt`Type`}
+          value={kind}
+          onChange={setKind}
+          options={[
+            { value: "all", label: gt`All types` },
+            { value: "task", label: gt`Tasks` },
+            { value: "question", label: gt`Questions` },
+            { value: "handoff", label: gt`Handoffs` },
+            { value: "reply", label: gt`Replies` },
+          ]}
+        />
+      </div>
+      {shown.length === 0 ? (
+        <Muted>
+          <T>Nothing matches these filters.</T>
+        </Muted>
+      ) : (
+        <ul className={CARD_CLASS}>
+          {shown.map((entry) =>
+            entry.kind === "task" ? (
+              <li key={entry.key} className={ROW_CLASS}>
+                <span className="min-w-0 truncate">
+                  <span className="text-muted-foreground">
+                    {entry.event.kind === "started" ? <T>Started</T> : <T>Finished</T>}
+                  </span>{" "}
+                  <span className="font-medium">{entry.event.thread.title}</span>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {shortDateTime(entry.at)}
+                </span>
+              </li>
+            ) : (
+              <MailRow
+                key={entry.key}
+                entry={entry}
+                botName={nameOf(entry.otherBotId)}
+                environmentId={props.environmentId}
+              />
+            ),
+          )}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -388,7 +554,7 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab:
           <MemoryTab botId={bot.id} />
         </Tabs.Panel>
         <Tabs.Panel value="activity" className="outline-none">
-          <ActivityTab threads={threads} />
+          <ActivityTab bot={bot} environmentId={environmentId} threads={threads} />
         </Tabs.Panel>
       </Tabs.Root>
     </WorkspacePageContainer>
