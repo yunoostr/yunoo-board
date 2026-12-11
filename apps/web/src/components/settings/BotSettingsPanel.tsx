@@ -38,6 +38,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
+import { Bouille } from "../bots/Bouille";
 import { BotAvatar } from "../bots/BotAvatar";
 import {
   AlertDialog,
@@ -177,18 +178,24 @@ function BotCharacterRow(props: {
   const { picture } = props.bot;
   if (picture.kind !== "yunoo") return null;
   const suggested = suggestAccessory(props.bot.role);
+  const names = {
+    headphones: gt`Headphones`,
+    glasses: gt`Glasses`,
+    hardhat: gt`Hard hat`,
+    beret: gt`Beret`,
+    magnifier: gt`Magnifier`,
+  } as const;
 
   return (
     <SettingsRow
       title={gt`Character`}
-      description={gt`Changing the role does not change it.`}
+      description={gt`Changing the role keeps this character.`}
       status={<BotFieldError message={error} />}
       control={
         <>
-          <BotAvatar environmentId={props.environmentId} bot={props.bot} className="size-12" />
+          <Bouille color={picture.color} accessory={picture.accessory} state="idle" size={48} />
           <div role="radiogroup" aria-label={gt`Character`} className="flex gap-1">
             {YUNOO_ACCESSORIES.map((accessory) => {
-              const option = { ...picture, accessory };
               const selected = picture.accessory === accessory;
               return (
                 <button
@@ -196,16 +203,18 @@ function BotCharacterRow(props: {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={accessory}
+                  aria-label={
+                    accessory === suggested ? gt`${names[accessory]} (suggested)` : names[accessory]
+                  }
                   disabled={!canEdit}
                   className={cn(
                     "flex w-14 flex-col items-center gap-0.5 rounded-md p-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50",
                     selected && "bg-accent ring-2 ring-inset ring-ring/70",
                   )}
-                  onClick={async () => setError(await props.onChange(option))}
+                  onClick={async () => setError(await props.onChange({ ...picture, accessory }))}
                 >
-                  <img src={yunooCharacterUrl(option)} alt="" className="size-8" />
-                  <span className="h-3 text-3xs leading-3 text-muted-foreground">
+                  <Bouille color={picture.color} accessory={accessory} state="idle" size={32} />
+                  <span aria-hidden className="h-3 text-3xs leading-3 text-muted-foreground">
                     {accessory === suggested ? gt`Suggested` : ""}
                   </span>
                 </button>
