@@ -19,12 +19,15 @@ import {
   summarizeBotThreads,
 } from "./botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { useBotMood } from "./useBotMood";
 
 function BotRow(props: {
   environmentId: EnvironmentId | null;
   bot: Bot;
   /** The bot's threads still in progress. */
   threads: ReadonlyArray<BotThread>;
+  /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
+  allThreads: ReadonlyArray<BotThread>;
   /** The names of the bots a thread waits on. */
   waitedOn: (thread: BotThread) => ReadonlyArray<string>;
   onOpen: () => void;
@@ -34,8 +37,9 @@ function BotRow(props: {
   const [collapsed, setCollapsed] = useState(false);
   const { running, needsDecision } = summarizeBotThreads(props.threads);
   const waiting = props.threads.some((thread) => isWaiting(thread, props.waitedOn(thread)));
+  const mood = useBotMood(props.allThreads, props.allThreads.flatMap(props.waitedOn));
   return (
-    <li className="list-none">
+    <li className="list-none" data-mood={mood}>
       <div className="relative flex items-center">
         <button
           type="button"
@@ -190,6 +194,7 @@ export function SidebarBotsSection(props: {
               key={bot.id}
               environmentId={environmentId}
               bot={bot}
+              allThreads={botThreads(threads, environmentId, bot.id)}
               threads={botThreads(threads, environmentId, bot.id).filter(
                 (thread) => thread.settledAt === null,
               )}
