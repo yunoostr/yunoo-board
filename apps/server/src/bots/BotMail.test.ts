@@ -8,6 +8,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  type RuntimeMode,
   type ServerProvider,
   ThreadId,
 } from "@yunoo/contracts";
@@ -75,6 +76,10 @@ const harness = (
   const botOf = new Map<ThreadId, BotId>([[arthurThread, arthur.id]]);
   const lastAnswer = new Map<ThreadId, string>();
   const latestRun = new Map<ThreadId, string>();
+  /** A steer that restarts a run gives the thread a newer run id. */
+  const latestRunId = new Map<ThreadId, string>();
+  const threadMode = new Map<ThreadId, RuntimeMode>();
+  const gone = new Set<ThreadId>();
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const held: Array<InboxBetweenBotsItem> = [];
@@ -91,18 +96,27 @@ const harness = (
     }),
     Layer.mock(ThreadManagementService.ThreadManagementService)({
       getThreadShell: (id) =>
-        Effect.succeed({
-          ...liveThreadShell(id),
-          projectId: project,
-          branch: "feature",
-          ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
-        }),
+        Effect.succeed(
+          gone.has(id)
+            ? null
+            : {
+                ...liveThreadShell(id, { runtimeMode: threadMode.get(id) ?? "full-access" }),
+                projectId: project,
+                branch: "feature",
+                ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
+              },
+        ),
       sendToThread: (input) =>
         Effect.sync(() => void sends.push(input)).pipe(Effect.as({} as never)),
       getThreadRecords: (threadId) =>
         Effect.succeed({
           messages: [{ text: lastAnswer.get(threadId) ?? "" }],
-          runs: [{ status: latestRun.get(threadId) ?? "running" }],
+          runs: [
+            {
+              id: latestRunId.get(threadId) ?? "run:1",
+              status: latestRun.get(threadId) ?? "running",
+            },
+          ],
         } as never),
     }),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
@@ -124,7 +138,19 @@ const harness = (
     Effect.map((context) => Context.get(context, BotMail.BotMail)),
   );
   const layer = Layer.merge(services, SqlitePersistence.layerMemory);
-  return { launches, sends, held, decided, lastAnswer, latestRun, boot, layer };
+  return {
+    launches,
+    sends,
+    held,
+    decided,
+    lastAnswer,
+    latestRun,
+    latestRunId,
+    threadMode,
+    gone,
+    boot,
+    layer,
+  };
 };
 
 const handoff = {
@@ -136,8 +162,8 @@ const handoff = {
   links: { pullRequestUrl: "https://github.com/acme/app/pull/12" },
 } as const;
 
-const runEnded = (threadId: ThreadId, status: string) =>
-  ({ type: "run.updated", threadId, payload: { status } }) as never;
+const runEnded = (threadId: ThreadId, status: string, id = "run:1") =>
+  ({ type: "run.updated", threadId, payload: { id, status } }) as never;
 const runCompleted = (threadId: ThreadId) => runEnded(threadId, "completed");
 
 /** Arthur's handoff, then replies back and forth until `count` messages were sent. */
@@ -439,18 +465,18 @@ it.effect("sends the owner's answer to both bots and lets them go on", () => {
   }).pipe(Effect.provide(test.layer));
 });
 
-it.effect("replies for a task that fails, is cancelled or is interrupted", () => {
-  const test = harness();
-  return Effect.gen(function* () {
-    const mail = yield* test.boot;
-    for (const status of ["failed", "cancelled", "interrupted"]) {
-      const { message } = yield* mail.send({ ...handoff, subject: status });
+it.effect("replies for a task that fails, is cancelled or is interrupted", () =>
+  Effect.forEach(["failed", "cancelled", "interrupted"], (status) => {
+    const test = harness();
+    return Effect.gen(function* () {
+      const mail = yield* test.boot;
+      const { message } = yield* mail.send(handoff);
       yield* mail.handle(runEnded(message.toThreadId ?? ThreadId.make("missing"), status));
       assert.include(test.sends.at(-1)?.text, `${status} before it could reply`);
       assert.equal((yield* mail.get(message.id))?.status, "answered");
-    }
-  }).pipe(Effect.provide(test.layer));
-});
+    }).pipe(Effect.provide(test.layer));
+  }),
+);
 
 it.effect("frames the sender's body as another bot's message, not the user's", () => {
   const test = harness();
@@ -471,5 +497,75 @@ it.effect("runs a task opened by mail with the narrower permissions of the two b
   return Effect.gen(function* () {
     yield* (yield* test.boot).send(handoff);
     assert.equal(test.launches[0]?.runtimeMode, "approval-required");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect(
+  "counts a new question from a thread in the exchange, and refuses one after a stop",
+  () => {
+    const test = harness();
+    return Effect.gen(function* () {
+      const mail = yield* test.boot;
+      const { first, task } = yield* exchangeOf(mail, 3);
+      const asked = yield* mail.send({ ...handoff, type: "question", subject: "Another thing" });
+      assert.equal(asked.message.exchangeId, first.id);
+      assert.equal(asked.message.status, "delivered");
+      const reply = yield* mail.send({
+        fromThreadId: task,
+        to: "Arthur",
+        type: "question",
+        subject: "Starting over",
+        body: "Fresh question.",
+      });
+      assert.equal(reply.message.status, "held");
+      assert.equal(reply.exchangeMessageCount, 5);
+
+      yield* mail.decide({ exchangeId: first.id, decision: "stop" });
+      assert.equal((yield* mail.get(asked.message.id))?.status, "answered");
+      const sent = test.sends.length;
+      yield* mail.handle(runCompleted(asked.message.toThreadId ?? ThreadId.make("missing")));
+      assert.lengthOf(test.sends, sent);
+      const refused = yield* mail
+        .send({ ...handoff, type: "question", subject: "Try again" })
+        .pipe(Effect.flip);
+      assert.include(refused.message, "The user stopped this exchange");
+    }).pipe(Effect.provide(test.layer));
+  },
+);
+
+it.effect("caps a task opened by mail with the sending task's own mode", () => {
+  const test = harness({
+    arthur: { ...arthur, permissions: "full-access" },
+    camille: { ...camille, permissions: "full-access" },
+  });
+  test.threadMode.set(arthurThread, "approval-required");
+  return Effect.gen(function* () {
+    yield* (yield* test.boot).send(handoff);
+    assert.equal(test.launches[0]?.runtimeMode, "approval-required");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("sends no reply for a run that a steer restarted", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const task = message.toThreadId ?? ThreadId.make("missing");
+    test.latestRunId.set(task, "run:2");
+    yield* mail.handle(runEnded(task, "cancelled", "run:1"));
+    assert.isEmpty(test.sends);
+    assert.equal((yield* mail.get(message.id))?.status, "delivered");
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("drops a held message whose sending thread is gone", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { last } = yield* exchangeOf(mail, 5);
+    test.gone.add(arthurThread);
+    yield* (yield* test.boot).catchUp;
+    assert.equal((yield* mail.get(last.message.id))?.status, "dropped");
+    assert.lengthOf(test.held, 1);
   }).pipe(Effect.provide(test.layer));
 });

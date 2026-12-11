@@ -29,6 +29,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Inbox from "../inbox/Inbox.ts";
+import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -298,7 +299,11 @@ const make = Effect.gen(function* () {
       {
         modelSelection: sender.modelSelection,
         runtimeMode: recipient.permissions,
-        ceiling: from.permissions,
+        // The sending task may already run below its bot's permissions, as one opened by mail does.
+        ceiling:
+          runtimeModeRank(sender.runtimeMode) < runtimeModeRank(from.permissions)
+            ? sender.runtimeMode
+            : from.permissions,
         workspaceStrategy:
           projectId === sender.projectId && sender.branch !== null
             ? { type: "root", branch: sender.branch }
@@ -376,31 +381,45 @@ const make = Effect.gen(function* () {
 
   /** The inbox item of an exchange waiting for the owner, or null when nothing is held. */
   const heldItem = Effect.fn("BotMail.heldItem")(function* (exchangeId: BotMessageId) {
-    const messages = yield* exchangeMessages(exchangeId);
-    const held = messages.find((message) => message.status === "held");
-    if (held === undefined) return null;
-    const shell = yield* threads
-      .getThreadShell(held.fromThreadId)
-      .pipe(Effect.orElseSucceed(() => null));
-    if (shell === null) return null;
-    const item: InboxBetweenBotsItem = {
-      id: InboxItemId.make(`between-bots:${exchangeId}:${held.id}`),
-      kind: "between-bots",
-      threadId: held.fromThreadId,
-      botId: held.fromBotId,
-      projectId: shell.projectId,
-      title: messages[0]?.subject ?? held.subject,
-      summary: clip(held.body.trim().split("\n", 1)[0] ?? "", 200),
-      createdAt: held.createdAt,
-      readAt: null,
-      doneAt: null,
-      exchangeId,
-      messages: messages.map((message) => ({
-        ...message,
-        body: clip(message.body, BODY_PREVIEW_LIMIT),
-      })),
-    };
-    return item;
+    let messages = yield* exchangeMessages(exchangeId);
+    for (const held of messages.filter((message) => message.status === "held")) {
+      const shell = yield* threads
+        .getThreadShell(held.fromThreadId)
+        .pipe(Effect.mapError(storageError));
+      if (shell !== null && shell.deletedAt === null) {
+        return heldInboxItem(exchangeId, held, shell.projectId, messages);
+      }
+      // Nobody can answer for a thread that is gone, and its message would hold the exchange forever.
+      yield* sql`UPDATE bot_messages SET status = 'dropped' WHERE message_id = ${held.id}`.pipe(
+        Effect.mapError(storageError),
+      );
+      yield* publish({ ...held, status: "dropped" });
+      messages = messages.filter((message) => message.id !== held.id);
+    }
+    return null;
+  });
+
+  const heldInboxItem = (
+    exchangeId: BotMessageId,
+    held: BotMessage,
+    projectId: InboxBetweenBotsItem["projectId"],
+    messages: ReadonlyArray<BotMessage>,
+  ): InboxBetweenBotsItem => ({
+    id: InboxItemId.make(`between-bots:${exchangeId}:${held.id}`),
+    kind: "between-bots",
+    threadId: held.fromThreadId,
+    botId: held.fromBotId,
+    projectId,
+    title: messages[0]?.subject ?? held.subject,
+    summary: clip(held.body.trim().split("\n", 1)[0] ?? "", 200),
+    createdAt: held.createdAt,
+    readAt: null,
+    doneAt: null,
+    exchangeId,
+    messages: messages.map((message) => ({
+      ...message,
+      body: clip(message.body, BODY_PREVIEW_LIMIT),
+    })),
   });
 
   const showHeld = (exchangeId: BotMessageId) =>
@@ -461,6 +480,21 @@ const make = Effect.gen(function* () {
         Effect.uninterruptible,
       );
 
+  /**
+   * The latest exchange this thread already has with that bot. A new question joins it, so it
+   * can't start a fresh count or get around a stop.
+   */
+  const exchangeOfThread = (threadId: ThreadId, botId: Bot["id"]) =>
+    sql<{ readonly exchangeId: BotMessageId }>`
+      SELECT exchange_id AS "exchangeId" FROM bot_messages
+      WHERE (from_thread_id = ${threadId} AND to_bot_id = ${botId})
+        OR (to_thread_id = ${threadId} AND from_bot_id = ${botId})
+      ORDER BY created_at DESC LIMIT 1
+    `.pipe(
+      Effect.map((found) => found[0]?.exchangeId ?? null),
+      Effect.mapError(storageError),
+    );
+
   const send: BotMail["Service"]["send"] = Effect.fn("BotMail.send")(function* (input) {
     const shell = yield* threads
       .getThreadShell(input.fromThreadId)
@@ -515,7 +549,7 @@ const make = Effect.gen(function* () {
       body: input.body,
       links: input.links ?? {},
       inReplyTo: replied?.id ?? null,
-      exchangeId: replied?.exchangeId ?? id,
+      exchangeId: replied?.exchangeId ?? (yield* exchangeOfThread(input.fromThreadId, to.id)) ?? id,
       createdAt: DateTime.formatIso(yield* DateTime.now),
       status: "sent",
     });
@@ -571,9 +605,20 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  /** A run that a steer interrupted and restarted is not the task ending: a newer run follows it. */
+  const replyIfLatestRun = (threadId: ThreadId, runId: string, status: FinishedStatus) =>
+    threads.getThreadRecords(threadId, ["runs"], { latestRunLimit: 1 }).pipe(
+      Effect.flatMap(({ runs }) =>
+        runs.at(-1)?.id === runId ? replyFromFinishedTask(threadId, status) : Effect.void,
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("reading a bot task's latest run failed", { threadId, cause }),
+      ),
+    );
+
   const handle: BotMail["Service"]["handle"] = (event) =>
     event.type === "run.updated" && isFinished(event.payload.status)
-      ? replyFromFinishedTask(event.threadId, event.payload.status)
+      ? replyIfLatestRun(event.threadId, event.payload.id, event.payload.status)
       : Effect.void;
 
   /** Posts the owner's words in a bot's latest thread of the exchange, which resumes it. */
@@ -626,10 +671,20 @@ const make = Effect.gen(function* () {
                 UPDATE bot_messages SET status = ${input.decision === "continue" ? "sent" : "dropped"}
                 WHERE message_id IN ${sql.in(heldIds)}
               `;
-              // A reply the owner answered instead still settles what it answered.
-              const answered = held.flatMap((message) =>
-                message.type === "reply" && message.inReplyTo !== null ? [message.inReplyTo] : [],
-              );
+              // A reply the owner answered instead still settles what it answered; after a stop,
+              // nothing waits for a reply, or each run end would retry a refused one.
+              const answered = [
+                ...held.flatMap((message) =>
+                  message.type === "reply" && message.inReplyTo !== null ? [message.inReplyTo] : [],
+                ),
+                ...(input.decision === "stop"
+                  ? item.messages.flatMap((message) =>
+                      message.type !== "reply" && message.status === "delivered"
+                        ? [message.id]
+                        : [],
+                    )
+                  : []),
+              ];
               if (input.decision !== "continue" && answered.length > 0) {
                 yield* sql`
                   UPDATE bot_messages SET status = 'answered' WHERE message_id IN ${sql.in(answered)}
@@ -643,10 +698,9 @@ const make = Effect.gen(function* () {
     );
     const { item, held } = taken;
     if (input.decision !== "continue") {
-      for (const message of held) {
-        yield* publish({ ...message, status: "dropped" });
-        const answered = message.inReplyTo === null ? null : yield* get(message.inReplyTo);
-        if (answered !== null) yield* publish(answered);
+      for (const message of held) yield* publish({ ...message, status: "dropped" });
+      for (const message of yield* exchangeMessages(input.exchangeId)) {
+        if (message.status === "answered") yield* publish(message);
       }
     }
     const latestThread = new Map<Bot["id"], ThreadId>();
