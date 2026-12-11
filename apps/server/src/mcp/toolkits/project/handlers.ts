@@ -537,6 +537,12 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      // Before the launch, so a failure leaves no thread behind and a retry with the same key writes it.
+      if (callerBotId !== undefined && caller !== undefined)
+        yield* BotMail.BotMail.pipe(
+          Effect.flatMap((mail) => mail.inheritChain({ parentThreadId: caller.id, threadId })),
+          Effect.mapError(unavailable),
+        );
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -597,13 +603,6 @@ const launchesThread = McpToolAccess.startsThreads(
         }),
       );
       const thread = result.projection.thread;
-      if (callerBotId !== undefined && caller !== undefined)
-        yield* BotMail.BotMail.pipe(
-          Effect.flatMap((mail) =>
-            mail.inheritChain({ parentThreadId: caller.id, threadId: thread.id }),
-          ),
-          Effect.mapError(unavailable),
-        );
       const run = result.projection.runs.find((run) => run.userMessageId === messageId);
       // A retry leaves the thread's group to the user. One that raced the first call only
       // shows as resumed.

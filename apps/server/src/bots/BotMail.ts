@@ -7,6 +7,7 @@ import {
   BotMessageId,
   BotMessageLinks,
   type BotMessageType,
+  botMailIdFromThreadMessage,
   botMailThreadMessageId,
   type BotMailEvent,
   CommandId,
@@ -89,6 +90,10 @@ const linkLines = (links: BotMessageLinks) => [
   ...(links.threadId === undefined ? [] : [`- Thread: ${links.threadId}`]),
 ];
 
+const BETWEEN_BOTS_ITEM_PREFIX = "between-bots:";
+const OWNER_MESSAGE_PREFIX = "owner:";
+const OWNER_DECISION_PREFIX = `${OWNER_MESSAGE_PREFIX}${BETWEEN_BOTS_ITEM_PREFIX}`;
+
 const BODY_PREVIEW_LIMIT = 4000;
 const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
@@ -145,7 +150,10 @@ export class BotMail extends Context.Service<
     readonly exchangeMessageCount: (
       exchangeId: BotMessageId,
     ) => Effect.Effect<number, BotMailError>;
-    /** A task a chain task opens itself joins its chain, so its messages count there too. */
+    /**
+     * A task that a thread in a chain opens itself (a chain task, or a turn a bot woke) joins that
+     * chain, so its messages count there too.
+     */
     readonly inheritChain: (input: {
       readonly parentThreadId: ThreadId;
       readonly threadId: ThreadId;
@@ -422,11 +430,39 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * A reply stays in the chain of what it answers, a chain task writes in its own chain, and a
+   * A chain task's own chain; otherwise, for the turn under way, the chain of the bot message that
+   * woke it. A turn the user started belongs to no chain.
+   */
+  const chainOfThread = Effect.fn("BotMail.chainOfThread")(function* (threadId: ThreadId) {
+    const task = yield* chainOfTask(threadId);
+    if (task !== null) return task;
+    const runId = (yield* threads.getThreadShell(threadId).pipe(Effect.mapError(storageError)))
+      ?.activeRunId;
+    if (runId === null || runId === undefined) return null;
+    const { runs } = yield* threads
+      .getThreadRecords(threadId, ["runs"], { runIds: [runId] })
+      .pipe(Effect.mapError(storageError));
+    const startedBy = runs.find((run) => run.id === runId)?.userMessageId ?? "";
+    const wokenBy = botMailIdFromThreadMessage(startedBy);
+    // The owner's answer on a held exchange resumes the turn inside that exchange's chain.
+    const decidedOn = startedBy.startsWith(OWNER_DECISION_PREFIX)
+      ? BotMessageId.make(startedBy.slice(OWNER_DECISION_PREFIX.length).split(":", 1)[0] ?? "")
+      : null;
+    if (wokenBy === null && decidedOn === null) return null;
+    const [woken] = yield* sql<{ readonly id: string }>`
+      SELECT chain_id AS "id" FROM bot_messages
+      WHERE ${wokenBy === null ? sql`exchange_id = ${decidedOn}` : sql`message_id = ${wokenBy}`}
+      LIMIT 1
+    `.pipe(Effect.mapError(storageError));
+    return woken === undefined ? null : ({ id: woken.id, depth: 0 } satisfies Chain);
+  });
+
+  /**
+   * A reply stays in the chain of what it answers, a thread in a chain writes in it, and a
    * question from any other thread starts a chain.
    */
   const chainOf = Effect.fn("BotMail.chainOf")(function* (message: BotMessage) {
-    const task = yield* chainOfTask(message.fromThreadId);
+    const task = yield* chainOfThread(message.fromThreadId);
     const replied =
       message.inReplyTo === null
         ? undefined
@@ -447,12 +483,17 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError),
     );
 
-  const inheritChain: BotMail["Service"]["inheritChain"] = ({ parentThreadId, threadId }) =>
-    sql`
-      INSERT INTO bot_chain_tasks (thread_id, chain_id, depth)
-      SELECT ${threadId}, chain_id, depth FROM bot_chain_tasks WHERE thread_id = ${parentThreadId}
-      ON CONFLICT (thread_id) DO NOTHING
-    `.pipe(Effect.asVoid, Effect.mapError(storageError));
+  const inheritChain: BotMail["Service"]["inheritChain"] = Effect.fn("BotMail.inheritChain")(
+    function* ({ parentThreadId, threadId }) {
+      const chain = yield* chainOfThread(parentThreadId);
+      if (chain === null) return;
+      yield* sql`
+        INSERT INTO bot_chain_tasks (thread_id, chain_id, depth)
+        VALUES (${threadId}, ${chain.id}, ${chain.depth})
+        ON CONFLICT (thread_id) DO NOTHING
+      `.pipe(Effect.mapError(storageError));
+    },
+  );
 
   const exchangeMessages = (exchangeId: BotMessageId) =>
     rows(
@@ -499,7 +540,7 @@ const make = Effect.gen(function* () {
     projectId: InboxBetweenBotsItem["projectId"],
     messages: ReadonlyArray<BotMessage>,
   ): InboxBetweenBotsItem => ({
-    id: InboxItemId.make(`between-bots:${exchangeId}:${held.id}`),
+    id: InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${exchangeId}:${held.id}`),
     kind: "between-bots",
     threadId: held.fromThreadId,
     botId: held.fromBotId,
@@ -718,9 +759,9 @@ const make = Effect.gen(function* () {
           ? Effect.void
           : threads.sendToThread({
               projectId: shell.projectId,
-              commandId: CommandId.make(`owner:${itemId}:${threadId}`),
+              commandId: CommandId.make(`${OWNER_MESSAGE_PREFIX}${itemId}:${threadId}`),
               threadId,
-              messageId: MessageId.make(`owner:${itemId}:${threadId}`),
+              messageId: MessageId.make(`${OWNER_MESSAGE_PREFIX}${itemId}:${threadId}`),
               text,
               attachments: [],
               mode: "auto",

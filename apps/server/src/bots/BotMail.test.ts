@@ -9,6 +9,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RunId,
   type RuntimeMode,
   type ServerProvider,
   ThreadId,
@@ -82,6 +83,8 @@ const harness = (
   /** A steer that restarts a run gives the thread a newer run id. */
   const latestRunId = new Map<ThreadId, string>();
   const threadMode = new Map<ThreadId, RuntimeMode>();
+  /** The message that started each thread's current turn: a reply delivered there wakes it. */
+  const turnMessage = new Map<ThreadId, string>();
   const gone = new Set<ThreadId>();
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
@@ -104,14 +107,20 @@ const harness = (
           gone.has(id)
             ? null
             : {
-                ...liveThreadShell(id, { runtimeMode: threadMode.get(id) ?? "full-access" }),
+                ...liveThreadShell(id, {
+                  runtimeMode: threadMode.get(id) ?? "full-access",
+                  activeRunId: RunId.make(latestRunId.get(id) ?? "run:1"),
+                }),
                 projectId: project,
                 branch: "feature",
                 ...(botOf.has(id) ? { botId: botOf.get(id) } : {}),
               },
         ),
       sendToThread: (input) =>
-        Effect.sync(() => void sends.push(input)).pipe(Effect.as({} as never)),
+        Effect.sync(() => {
+          sends.push(input);
+          turnMessage.set(input.threadId, input.messageId);
+        }).pipe(Effect.as({} as never)),
       getThreadRecords: (threadId) =>
         Effect.succeed({
           messages: [{ text: lastAnswer.get(threadId) ?? "" }],
@@ -119,6 +128,7 @@ const harness = (
             {
               id: latestRunId.get(threadId) ?? "run:1",
               status: latestRun.get(threadId) ?? "running",
+              userMessageId: turnMessage.get(threadId) ?? "message:user",
             },
           ],
         } as never),
@@ -144,6 +154,7 @@ const harness = (
   const layer = Layer.merge(services, SqlitePersistence.layerMemory);
   return {
     botOf,
+    turnMessage,
     launches,
     sends,
     held,
@@ -645,6 +656,75 @@ it.effect("stops the whole chain: its tasks can't ask again and owe no reply", (
     assert.equal(fresh.message.status, "delivered");
   }).pipe(Effect.provide(test.layer));
 });
+
+it.effect("counts what a thread sends in a turn a bot's reply woke in that reply's chain", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const first = yield* mail.send({ ...handoff, type: "question", subject: "Which port?" });
+    yield* mail.send({
+      fromThreadId: first.message.toThreadId ?? ThreadId.make("missing"),
+      to: "Arthur",
+      type: "reply",
+      subject: "Re: Which port?",
+      body: "3000.",
+      inReplyTo: first.message.id,
+    });
+    const again = yield* mail.send({ ...handoff, type: "question", subject: "And the host?" });
+    const sql = yield* SqlClient.SqlClient;
+    const chains = yield* sql<{ readonly chainId: string; readonly count: number }>`
+      SELECT chain_id AS "chainId", COUNT(*) AS count FROM bot_messages GROUP BY chain_id
+    `;
+    assert.deepStrictEqual(chains, [{ chainId: first.message.id, count: 3 }]);
+    assert.notEqual(again.message.exchangeId, first.message.exchangeId);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect(
+  "holds a thread that asks again after every reply, stops it, and frees a turn the user starts",
+  () => {
+    const test = harness();
+    return Effect.gen(function* () {
+      const mail = yield* test.boot;
+      const sent: Array<BotMail.BotMailSendResult> = [];
+      for (let round = 0; round < 5; round++) {
+        const asked = yield* mail.send({
+          ...handoff,
+          type: "question",
+          subject: `Round ${round + 1}`,
+        });
+        sent.push(asked);
+        if (asked.message.status === "held") break;
+        yield* mail.send({
+          fromThreadId: asked.message.toThreadId ?? ThreadId.make("missing"),
+          to: "Arthur",
+          type: "reply",
+          subject: `Re: Round ${round + 1}`,
+          body: "Ask me again.",
+          inReplyTo: asked.message.id,
+        });
+      }
+      const held = sent.at(-1)?.message;
+      assert.equal(sent.length, 5);
+      assert.equal(held?.status, "held");
+      assert.equal(test.held[0]?.chainMessageCount, BOT_CHAIN_MESSAGE_LIMIT);
+
+      yield* mail.decide({
+        exchangeId: held?.exchangeId ?? BotMessageId.make("missing"),
+        decision: "stop",
+      });
+      assert.match(test.turnMessage.get(arthurThread) ?? "", /^owner:between-bots:/);
+      const refused = yield* mail
+        .send({ ...handoff, type: "question", subject: "One more round" })
+        .pipe(Effect.flip);
+      assert.include(refused.message, "The user stopped this chain");
+
+      test.turnMessage.set(arthurThread, "message:user-2");
+      const fresh = yield* mail.send({ ...handoff, type: "question", subject: "New work" });
+      assert.equal(fresh.message.status, "delivered");
+    }).pipe(Effect.provide(test.layer));
+  },
+);
 
 it.effect("caps a task opened by mail with the sending task's own mode", () => {
   const test = harness({
