@@ -108,6 +108,12 @@ export class YunooIssues extends Context.Service<
       ref: string,
       actor: YunooIssueActor,
     ) => Effect.Effect<YunooIssue, YunooIssueError>;
+    /** Adds an activity entry that no field change makes, as a bot's task starting. */
+    readonly record: (
+      id: YunooIssueId,
+      actor: YunooIssueActor,
+      change: YunooIssueChange,
+    ) => Effect.Effect<void, YunooIssueError>;
     readonly setProjectKey: (
       input: YunooIssueSetProjectKeyInput,
     ) => Effect.Effect<ReadonlyArray<YunooIssue>, YunooIssueError>;
@@ -162,7 +168,9 @@ const make = Effect.gen(function* () {
     const found = yield* issues(
       identifier === null
         ? sql`WHERE i.issue_id = ${ref}`
-        : sql`WHERE p.issue_key = ${identifier[1]} AND i.number = ${Number(identifier[2])}`,
+        : sql`WHERE i.number = ${Number(identifier[2])} AND i.project_id = (
+            SELECT project_id FROM yunoo_issue_project_keys WHERE issue_key = ${identifier[1]}
+          )`,
     );
     return found[0] ?? (yield* notFound(`There is no issue ${ref}.`));
   });
@@ -216,7 +224,7 @@ const make = Effect.gen(function* () {
   const freeKey = Effect.fn("YunooIssues.freeKey")(function* (name: string) {
     const base = defaultProjectKey(name);
     const taken = yield* sql<{ readonly key: string }>`
-      SELECT issue_key AS "key" FROM yunoo_issue_projects WHERE issue_key LIKE ${`${base}%`}
+      SELECT issue_key AS "key" FROM yunoo_issue_project_keys WHERE issue_key LIKE ${`${base}%`}
     `;
     const keys = new Set(taken.map((row) => row.key));
     let key = base;
@@ -287,9 +295,14 @@ const make = Effect.gen(function* () {
               SELECT 1 FROM yunoo_issue_projects WHERE project_id = ${input.projectId}
             `;
           if (known.length === 0) {
+            const key = yield* freeKey(name);
             yield* sql`
                 INSERT INTO yunoo_issue_projects (project_id, issue_key, last_number)
-                VALUES (${input.projectId}, ${yield* freeKey(name)}, 0)
+                VALUES (${input.projectId}, ${key}, 0)
+              `;
+            yield* sql`
+                INSERT INTO yunoo_issue_project_keys (issue_key, project_id)
+                VALUES (${key}, ${input.projectId})
               `;
           }
           yield* sql`
@@ -416,23 +429,53 @@ const make = Effect.gen(function* () {
     return created;
   }, writes.withPermits(1));
 
+  const record = Effect.fn("YunooIssues.record")(function* (
+    id: YunooIssueId,
+    actor: YunooIssueActor,
+    change: YunooIssueChange,
+  ) {
+    const issue = yield* find(id);
+    const entry = { id: yield* newId, actor, change, createdAt: yield* now };
+    yield* stored(
+      sql.withTransaction(
+        Effect.andThen(
+          insertEntry(issue.id, entry),
+          sql`UPDATE yunoo_issues SET updated_at = ${entry.createdAt} WHERE issue_id = ${issue.id}`,
+        ),
+      ),
+    );
+    yield* publish({ ...issue, updatedAt: entry.createdAt });
+  }, writes.withPermits(1));
+
   const setProjectKey = Effect.fn("YunooIssues.setProjectKey")(function* (
     input: YunooIssueSetProjectKeyInput,
   ) {
     yield* projectName(input.projectId);
     const owner = yield* stored(
       sql<{ readonly projectId: string }>`
-          SELECT project_id AS "projectId" FROM yunoo_issue_projects WHERE issue_key = ${input.key}
+          SELECT project_id AS "projectId" FROM yunoo_issue_project_keys
+          WHERE issue_key = ${input.key}
         `,
     );
     if (owner[0] !== undefined && owner[0].projectId !== input.projectId) {
-      return yield* refuse(`Another project already uses the key ${input.key}.`);
+      return yield* refuse(`Another project uses or used the key ${input.key}.`);
     }
-    yield* stored(sql`
-        INSERT INTO yunoo_issue_projects (project_id, issue_key, last_number)
-        VALUES (${input.projectId}, ${input.key}, 0)
-        ON CONFLICT (project_id) DO UPDATE SET issue_key = excluded.issue_key
-      `);
+    yield* stored(
+      sql.withTransaction(
+        Effect.andThen(
+          sql`
+            INSERT INTO yunoo_issue_projects (project_id, issue_key, last_number)
+            VALUES (${input.projectId}, ${input.key}, 0)
+            ON CONFLICT (project_id) DO UPDATE SET issue_key = excluded.issue_key
+          `,
+          sql`
+            INSERT INTO yunoo_issue_project_keys (issue_key, project_id)
+            VALUES (${input.key}, ${input.projectId})
+            ON CONFLICT (issue_key) DO NOTHING
+          `,
+        ),
+      ),
+    );
     const renamed = yield* issues(sql`WHERE i.project_id = ${input.projectId} ${NEWEST_FIRST}`);
     yield* Effect.forEach(renamed, publish);
     return renamed;
@@ -491,6 +534,7 @@ const make = Effect.gen(function* () {
     remove: Effect.fn("YunooIssues.remove")(function* (ref: string, actor: YunooIssueActor) {
       return yield* update({ id: YunooIssueId.make(ref), status: "canceled" }, actor);
     }),
+    record,
     setProjectKey,
     views,
     saveView,

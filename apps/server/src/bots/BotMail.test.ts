@@ -92,8 +92,8 @@ const harness = (
   const decided: Array<{ id: string; outcome: InboxOutcome }> = [];
   const services = Layer.mergeAll(
     Layer.mock(Inbox.Inbox)({
-      putBetweenBots: (item) => Effect.sync(() => void held.push(item)),
-      decideBetweenBots: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
+      putHeld: (item) => Effect.sync(() => void (item.kind === "between-bots" && held.push(item))),
+      decideHeld: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
     }),
     Layer.mock(Bots.Bots)({
       list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),

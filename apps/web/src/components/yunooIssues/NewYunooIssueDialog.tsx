@@ -23,11 +23,24 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import {
+  Select,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
-import { YUNOO_ISSUE_PRIORITY_ORDER, YUNOO_ISSUE_STATUSES, parseLabels } from "./yunooIssues.logic";
+import {
+  YUNOO_ISSUE_PRIORITY_ORDER,
+  YUNOO_ISSUE_STATUSES,
+  assigneeBots,
+  parseLabels,
+} from "./yunooIssues.logic";
 
 const UNASSIGNED = "none";
 const OWNER = "owner";
@@ -66,11 +79,23 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
   );
   const [pending, setPending] = useState(false);
 
+  const { inProject, others } = assigneeBots(props.bots, projectId);
   const assigneeItems: Record<string, string> = {
     [UNASSIGNED]: gt`Unassigned`,
-    [OWNER]: gt`Me`,
     ...Object.fromEntries(props.bots.map((bot) => [botValue(bot), bot.name])),
+    [OWNER]: gt`Me`,
   };
+  const botGroup = (label: string, bots: ReadonlyArray<Bot>) =>
+    bots.length === 0 ? null : (
+      <SelectGroup>
+        <SelectGroupLabel>{label}</SelectGroupLabel>
+        {bots.map((bot) => (
+          <SelectItem key={bot.id} value={botValue(bot)}>
+            {bot.name}
+          </SelectItem>
+        ))}
+      </SelectGroup>
+    );
   const toActor = (value: string): YunooIssueActor | null => {
     if (value === OWNER) return { type: "owner" };
     const bot = props.bots.find((candidate) => botValue(candidate) === value);
@@ -194,11 +219,10 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectPopup>
-                    {Object.entries(assigneeItems).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value={UNASSIGNED}>{assigneeItems[UNASSIGNED]}</SelectItem>
+                    {botGroup(gt`Bots on this project`, inProject)}
+                    {botGroup(gt`Other bots, added to the project`, others)}
+                    <SelectItem value={OWNER}>{assigneeItems[OWNER]}</SelectItem>
                   </SelectPopup>
                 </Select>
               </Label>

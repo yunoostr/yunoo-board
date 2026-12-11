@@ -1,6 +1,7 @@
 import type {
   Bot,
   EnvironmentId,
+  InboxIssuePlanItem,
   ProjectId,
   YunooIssue,
   YunooIssueActivity,
@@ -11,6 +12,7 @@ import { T, useGT } from "gt-react";
 import { ExternalLinkIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
+import { usePrimaryInbox } from "~/state/inbox";
 import { usePrimaryYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { useAtomCommand } from "~/state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
@@ -21,6 +23,8 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
+import { InboxIssuePlanDetail } from "../inbox/InboxIssuePlanDetail";
+import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssueBotWork } from "./YunooIssueBotWork";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useAutosavedText } from "./useAutosavedText";
@@ -32,10 +36,6 @@ import {
   parseLabels,
   safePullRequestUrl,
 } from "./yunooIssues.logic";
-
-const UNASSIGNED = "none";
-const OWNER = "owner";
-const botValue = (bot: Bot) => `bot:${bot.id}`;
 
 interface DetailProps {
   readonly issue: YunooIssue;
@@ -89,30 +89,6 @@ function Properties(
   const [labelText, setLabelText] = useState<string | null>(null);
   const [pullRequestText, setPullRequestText] = useState<string | null>(null);
 
-  const assigneeItems: Record<string, string> = {
-    [UNASSIGNED]: gt`Unassigned`,
-    ...Object.fromEntries(
-      bots
-        .toSorted(
-          (left, right) =>
-            Number(right.projects.includes(issue.projectId)) -
-            Number(left.projects.includes(issue.projectId)),
-        )
-        .map((bot) => [botValue(bot), bot.name]),
-    ),
-    [OWNER]: gt`Me`,
-  };
-  const assigneeValue =
-    issue.assignee === null
-      ? UNASSIGNED
-      : issue.assignee.type === "owner"
-        ? OWNER
-        : `bot:${issue.assignee.botId}`;
-  const toActor = (value: string): YunooIssueActor | null => {
-    if (value === OWNER) return { type: "owner" };
-    const bot = bots.find((candidate) => botValue(candidate) === value);
-    return bot === undefined ? null : { type: "bot", botId: bot.id };
-  };
   const project = props.projects.find((candidate) => candidate.id === issue.projectId);
   const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
   const pullRequestShown = pullRequestText ?? issue.pullRequestUrl ?? "";
@@ -178,26 +154,12 @@ function Properties(
         </Select>
       </Property>
       <Property label={gt`Assignee`}>
-        <Select
-          value={assigneeValue}
-          items={assigneeItems}
-          onValueChange={(value) => {
-            if (typeof value === "string" && value !== assigneeValue) {
-              void patch({ assignee: toActor(value) });
-            }
-          }}
-        >
-          <SelectTrigger size="sm" variant="ghost" aria-label={gt`Assignee`} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectPopup>
-            {Object.entries(assigneeItems).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        <YunooIssueAssigneeMenu
+          issue={issue}
+          environmentId={props.environmentId}
+          bots={bots}
+          withName
+        />
       </Property>
       <Property label={gt`Labels`}>
         <Input
@@ -279,6 +241,10 @@ function ActivityLine(props: {
         return change.to === null
           ? gt`${{ actor }} unlinked the pull request`
           : gt`${{ actor }} linked a pull request`;
+      case "task":
+        return change.state === "started"
+          ? gt`${{ actor }} started working on the issue`
+          : gt`${{ actor }} stopped working on the issue`;
     }
   })();
   return (
@@ -408,6 +374,11 @@ export function YunooIssueDetail(props: DetailProps) {
   const { assignee } = issue;
   const assignedBot =
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;
+  const activity = usePrimaryYunooIssueDetail(issue.id).data?.activity ?? [];
+  const task = activity.findLast((entry) => entry.change.field === "task")?.change;
+  const plan = usePrimaryInbox().items.find(
+    (item): item is InboxIssuePlanItem => item.kind === "issue-plan" && item.issueId === issue.id,
+  );
 
   return (
     <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
@@ -466,7 +437,17 @@ export function YunooIssueDetail(props: DetailProps) {
               issue={issue}
               bot={assignedBot}
               environmentId={props.environmentId}
+              threadId={task?.field === "task" ? task.threadId : null}
             />
+          )}
+          {plan === undefined ? null : (
+            <section aria-label={gt`Plan to approve`} className="rounded-lg border p-3">
+              <InboxIssuePlanDetail
+                item={plan}
+                environmentId={props.environmentId}
+                onSent={() => undefined}
+              />
+            </section>
           )}
           <Timeline {...props} />
         </div>

@@ -12,7 +12,7 @@ import type { Bot, EnvironmentId, YunooIssue, YunooIssueStatus } from "@yunoo/co
 import { useState } from "react";
 
 import { cn } from "~/lib/utils";
-import { Assignee } from "./YunooIssueRow";
+import { Assignee } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import { YUNOO_ISSUE_STATUSES, groupIssuesByStatus } from "./yunooIssues.logic";

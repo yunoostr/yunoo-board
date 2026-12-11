@@ -10,6 +10,7 @@ import {
   type YunooIssueActor,
   YunooIssueId,
   YunooIssueProjectKey,
+  YunooIssueUpdateInput,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -17,6 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -165,8 +167,37 @@ it.effect("numbers each project's issues in turn and never reuses a deleted numb
       .setProjectKey({ projectId: site, key: YunooIssueProjectKey.make("APP") })
       .pipe(Effect.flip);
     assert.equal(taken.reason, "refused");
+    const old = yield* restarted.get("YUN-1", owner);
+    assert.equal(old.issue.identifier, "APP-1");
+    const reused = yield* restarted
+      .setProjectKey({ projectId: site, key: YunooIssueProjectKey.make("YUN") })
+      .pipe(Effect.flip);
+    assert.equal(reused.reason, "refused");
   }).pipe(Effect.provide(layer)),
 );
+
+it.effect("numbers issues created at the same time without a gap or a twin", () =>
+  Effect.gen(function* () {
+    const issues = yield* boot;
+    const created = yield* Effect.forEach(
+      Array.from({ length: 8 }, (_, index) => index),
+      (index) => issues.create({ projectId: app, title: `Issue ${index}` }, owner),
+      { concurrency: "unbounded" },
+    );
+    assert.sameMembers(
+      created.map((issue) => issue.number),
+      [1, 2, 3, 4, 5, 6, 7, 8],
+    );
+  }).pipe(Effect.provide(layer)),
+);
+
+it("links only http and https pull requests", () => {
+  const accepts = Schema.is(YunooIssueUpdateInput);
+  const id = YunooIssueId.make("YUN-1");
+  assert.isTrue(accepts({ id, pullRequestUrl: "https://github.com/acme/app/pull/1" }));
+  assert.isFalse(accepts({ id, pullRequestUrl: "javascript:alert(1)" }));
+  assert.isFalse(accepts({ id, pullRequestUrl: "file:///etc/passwd" }));
+});
 
 it.effect("streams every issue first, then each one that is added or changes", () =>
   Effect.gen(function* () {

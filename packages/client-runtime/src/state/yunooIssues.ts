@@ -70,6 +70,7 @@ export function createYunooIssueEnvironmentAtoms<R, E>(
       label: "environment-data:yunoo-issues:create",
       tag: WS_METHODS.yunooIssuesCreate,
     }),
+    /** Assigning a bot starts its task on the issue; unassigning it stops the task. */
     update: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:yunoo-issues:update",
       tag: WS_METHODS.yunooIssuesUpdate,

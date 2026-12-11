@@ -1,53 +1,13 @@
 import type { Bot, EnvironmentId, YunooIssue } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { UserIcon } from "lucide-react";
 
 import { RelativeTime } from "../RelativeTime";
-import { BotAvatar } from "../bots/BotAvatar";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import { safePullRequestUrl } from "./yunooIssues.logic";
-
-export function Assignee(props: {
-  readonly environmentId: EnvironmentId | null;
-  readonly assignee: YunooIssue["assignee"];
-  readonly bots: ReadonlyArray<Bot>;
-}) {
-  const gt = useGT();
-  const { assignee } = props;
-  if (assignee === null) {
-    return (
-      <span
-        role="img"
-        aria-label={gt`Unassigned`}
-        className="flex size-5 items-center justify-center rounded-full border border-dashed text-muted-foreground"
-      >
-        <UserIcon aria-hidden className="size-3" />
-      </span>
-    );
-  }
-  if (assignee.type === "owner") {
-    return (
-      <span
-        role="img"
-        aria-label={gt`Assigned to me`}
-        className="flex size-5 items-center justify-center rounded-full bg-primary text-3xs font-semibold text-primary-foreground"
-      >
-        {gt`Me`.slice(0, 2)}
-      </span>
-    );
-  }
-  const bot = props.bots.find((candidate) => candidate.id === assignee.botId);
-  return bot === undefined ? (
-    <span role="img" aria-label={assignee.botId} className="size-5 rounded-full bg-muted" />
-  ) : (
-    <span role="img" aria-label={bot.name} className="flex">
-      <BotAvatar environmentId={props.environmentId} bot={bot} className="size-5 bg-muted" />
-    </span>
-  );
-}
 
 export function YunooIssueRow(props: {
   readonly issue: YunooIssue;
@@ -116,7 +76,13 @@ export function YunooIssueRow(props: {
           <RelativeTime timestamp={issue.createdAt} />
         </span>
       )}
-      <Assignee environmentId={props.environmentId} assignee={issue.assignee} bots={props.bots} />
+      <span className="relative z-10 flex">
+        <YunooIssueAssigneeMenu
+          issue={issue}
+          environmentId={props.environmentId}
+          bots={props.bots}
+        />
+      </span>
     </li>
   );
 }

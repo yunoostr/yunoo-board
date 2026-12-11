@@ -4,6 +4,7 @@ export type InboxKind = InboxItem["kind"];
 
 /** The order of the groups when grouped by type. */
 export const INBOX_KIND_ORDER = [
+  "issue-plan",
   "between-bots",
   "pr-ready",
   "question",

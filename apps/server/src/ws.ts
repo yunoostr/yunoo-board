@@ -155,6 +155,7 @@ import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import * as Workflows from "./workflows/Workflows.ts";
@@ -1952,6 +1953,7 @@ export const layerWsRpc = (
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
       const yunooIssues = yield* YunooIssues.YunooIssues;
+      const issueWork = yield* IssueWork.IssueWork;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3133,6 +3135,7 @@ export const layerWsRpc = (
           yunooIssues.setProjectKey(input).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSaveView]: (input) => yunooIssues.saveView(input),
         [WS_METHODS.yunooIssuesDeleteView]: (input) => yunooIssues.deleteView(input.id),
+        [WS_METHODS.yunooIssuesDecidePlan]: (input) => issueWork.decidePlan(input),
         [WS_METHODS.botsDecideExchange]: (input) =>
           botMail.decide(input).pipe(
             Effect.mapError(

@@ -1,4 +1,6 @@
 import type {
+  Bot,
+  ProjectId,
   YunooIssue,
   YunooIssueActor,
   YunooIssueAssigneeFilter,
@@ -8,6 +10,14 @@ import type {
   YunooIssuePriority,
   YunooIssueStatus,
 } from "@yunoo/contracts";
+
+/** The Assignee choices: the project's bots first, then the others, which join it when picked. */
+export function assigneeBots(bots: ReadonlyArray<Bot>, projectId: ProjectId | null) {
+  return {
+    inProject: bots.filter((bot) => projectId !== null && bot.projects.includes(projectId)),
+    others: bots.filter((bot) => projectId === null || !bot.projects.includes(projectId)),
+  };
+}
 
 export const NO_YUNOO_ISSUE_FILTERS: YunooIssueFilters = {
   status: [],
