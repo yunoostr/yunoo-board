@@ -295,6 +295,22 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.provide(layerBots())),
   );
 
+  it.effect(
+    "proposes the accessory from the role at creation and keeps it when the role changes",
+    () =>
+      Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const created = yield* bots.create({ name: "Camille", role: "Designer" });
+        assert.deepStrictEqual(created.picture, {
+          kind: "yunoo",
+          color: "#5b7cf6",
+          accessory: "beret",
+        });
+        const updated = yield* bots.update({ id: created.id, role: "Backend developer" });
+        assert.deepStrictEqual(updated.picture, created.picture);
+      }).pipe(Effect.provide(layerBots())),
+  );
+
   it.effect("reads the memory index and notes, and nothing outside memory/", () =>
     Effect.gen(function* () {
       const bots = yield* Bots.Bots;

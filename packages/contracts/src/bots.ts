@@ -21,7 +21,13 @@ export const YUNOO_COLORS = [
   "#e9e4da",
 ] as const;
 
-export const YUNOO_ACCESSORIES = ["glasses", "headphones", "hardhat", "magnifier"] as const;
+export const YUNOO_ACCESSORIES = [
+  "glasses",
+  "headphones",
+  "hardhat",
+  "magnifier",
+  "beret",
+] as const;
 export type YunooAccessory = (typeof YUNOO_ACCESSORIES)[number];
 
 export const BOT_AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as const;
