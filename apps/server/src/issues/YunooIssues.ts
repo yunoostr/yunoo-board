@@ -256,7 +256,9 @@ const make = Effect.gen(function* () {
         (input.status === undefined || input.status.includes(issue.status)) &&
         (input.priority === undefined || input.priority.includes(issue.priority)) &&
         (input.assignee === undefined || sameActor(input.assignee, issue.assignee)) &&
-        (input.labels ?? []).every((label) => issue.labels.includes(label)),
+        (input.labels === undefined ||
+          input.labels.length === 0 ||
+          input.labels.some((label) => issue.labels.includes(label))),
     );
   });
 
