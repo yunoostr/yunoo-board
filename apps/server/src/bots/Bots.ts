@@ -31,6 +31,7 @@ import {
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { suggestAccessory } from "@yunoo/shared/botAccessory";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -617,7 +618,11 @@ const make = Effect.gen(function* () {
           id: id as BotId,
           name: input.name,
           role: input.role ?? "",
-          picture: input.picture ?? { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+          picture: input.picture ?? {
+            kind: "yunoo",
+            color: "#5b7cf6",
+            accessory: suggestAccessory(input.role ?? ""),
+          },
           projects: input.projects ?? [],
           model: input.model ?? null,
           effort: input.effort ?? null,

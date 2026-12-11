@@ -76,6 +76,8 @@ const ACCESSORY_SVG: Record<YunooAccessory, string> = {
     '<path d="M13 27 Q14 13 32 12.5 Q50 13 51 27 Z" fill="#f5c542"/><rect x="9.5" y="25.5" width="45" height="4.2" rx="2.1" fill="#e0ad22"/><rect x="29.6" y="13" width="4.8" height="13" rx="2.2" fill="#e8b628"/>',
   magnifier:
     '<circle cx="39.5" cy="38" r="7.4" fill="#ffffff" fill-opacity=".14" stroke="#d6a640" stroke-width="2.2"/><path d="M44.8 43.6 L51.5 50.5" stroke="#8a5a2b" stroke-width="3.4" stroke-linecap="round"/>',
+  beret:
+    '<path d="M12 27 Q10 13 30 11.5 Q50 11 52 26 Q32 22 12 27 Z" fill="#c23b4a"/><circle cx="34" cy="10.5" r="2" fill="#a02f3c"/>',
 };
 
 const GAZE: Record<YunooAccessory, number> = {
@@ -83,6 +85,7 @@ const GAZE: Record<YunooAccessory, number> = {
   headphones: 0.6,
   hardhat: -0.5,
   magnifier: 0.8,
+  beret: 0,
 };
 
 export function renderYunoo(color: string, accessory: YunooAccessory) {
