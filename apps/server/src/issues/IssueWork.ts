@@ -63,8 +63,6 @@ const CLOSED = new Set<YunooIssue["status"]>(["done", "canceled"]);
 /** The plan phase reads and comments; an edit or a command waits for the owner's approval. */
 const PLAN_MODE: RuntimeMode = "approval-required";
 const ENDED_WITHOUT_PLAN = new Set<string>(["failed", "cancelled", "interrupted"]);
-/** Only a pull request the task opened, not one it read or the user linked by hand. */
-const OPENED_BY_TASK = new Set<string>(["created", "agent"]);
 const NO_PLAN =
   "The planning run ended before the bot posted a plan. Ask for changes to have it plan again.";
 const PLAN_LIMIT = 4000;
@@ -424,9 +422,16 @@ const make = Effect.gen(function* () {
         case "working": {
           const shell = yield* threads.getThreadShell(task.threadId);
           if (shell === null) return;
-          const link = threadPullRequestsOf(shell)
-            .filter((candidate) => OPENED_BY_TASK.has(candidate.source))
-            .at(-1);
+          const { approvedAt } = task;
+          const links = threadPullRequestsOf(shell);
+          const link =
+            links.findLast((candidate) => candidate.source === "created") ??
+            links.findLast(
+              (candidate) =>
+                candidate.source === "agent" &&
+                approvedAt !== null &&
+                candidate.linkedAt >= approvedAt,
+            );
           if (link === undefined) return;
           const { issue } = yield* issues.get(task.issueId, OWNER);
           yield* issues.update(

@@ -228,7 +228,7 @@ it.effect(
         .pipe(Effect.flip);
       assert.equal(refused.reason, "refused");
 
-      const link = (number: number, source: "created" | "manual", linkedAt: string) => ({
+      const link = (number: number, source: "created" | "agent" | "manual", linkedAt: string) => ({
         host: "github.com",
         repository: "acme/app",
         number,
@@ -240,13 +240,17 @@ it.effect(
       });
       const linked = () =>
         work.handle({ type: "thread.pull-request-link-updated", threadId } as never);
-      // A pull request the user linked is not the task's.
-      test.pullRequests.set(threadId, [link(6, "manual", "1970-01-01T00:03:00.000Z")]);
+      // A pull request the user linked, or one the bot only watched while it planned, is not the task's.
+      test.pullRequests.set(threadId, [
+        link(5, "agent", "1970-01-01T00:01:00.000Z"),
+        link(6, "manual", "1970-01-01T00:03:00.000Z"),
+      ]);
       yield* linked();
       assert.equal((yield* issues.get(created.id, owner)).issue.pullRequestUrl, null);
       // One the bot opened while it planned, and reused after the approval, is.
       const url = "https://github.com/acme/app/pull/7";
       test.pullRequests.set(threadId, [
+        link(5, "agent", "1970-01-01T00:01:00.000Z"),
         link(6, "manual", "1970-01-01T00:03:00.000Z"),
         link(7, "created", "1970-01-01T00:01:00.000Z"),
       ]);
