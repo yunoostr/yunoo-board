@@ -1,4 +1,5 @@
 import type { Bot, EnvironmentId, YunooIssue } from "@yunoo/contracts";
+import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { UserIcon } from "lucide-react";
 
@@ -7,6 +8,7 @@ import { BotAvatar } from "../bots/BotAvatar";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
+import { safePullRequestUrl } from "./yunooIssues.logic";
 
 export function Assignee(props: {
   readonly environmentId: EnvironmentId | null;
@@ -51,14 +53,19 @@ export function YunooIssueRow(props: {
   readonly issue: YunooIssue;
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyArray<Bot>;
+  readonly selected: boolean;
+  /** Narrow list beside the detail: only what identifies the issue. */
+  readonly compact: boolean;
 }) {
   const gt = useGT();
   const labels = useYunooIssueLabels();
   const { issue } = props;
+  const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
   return (
     <li
       data-testid="yunoo-issue-row"
-      className="flex h-10 items-center gap-3 border-b border-border/50 px-4 text-sm hover:bg-accent/40 [content-visibility:auto] [contain-intrinsic-block-size:40px]"
+      aria-current={props.selected ? "true" : undefined}
+      className="relative flex h-10 items-center gap-3 border-b border-border/50 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent [content-visibility:auto] [contain-intrinsic-block-size:40px]"
     >
       <span className="flex">
         <YunooIssuePriorityIcon priority={issue.priority} />
@@ -71,8 +78,14 @@ export function YunooIssueRow(props: {
         <YunooIssueStatusIcon status={issue.status} />
         <span className="sr-only">{labels.status[issue.status]}</span>
       </span>
-      <span className="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
-      {issue.labels.length > 0 ? (
+      <Link
+        to="/yunoo-issues/$issueId"
+        params={{ issueId: issue.id }}
+        className="min-w-0 flex-1 truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+      >
+        {issue.title}
+      </Link>
+      {!props.compact && issue.labels.length > 0 ? (
         <span className="hidden shrink-0 items-center gap-1 sm:flex">
           {issue.labels.slice(0, 3).map((label) => (
             <span
@@ -87,20 +100,22 @@ export function YunooIssueRow(props: {
           ) : null}
         </span>
       ) : null}
-      {issue.pullRequestUrl === null ? null : (
+      {pullRequestUrl === null ? null : (
         <a
-          href={issue.pullRequestUrl}
+          href={pullRequestUrl}
           target="_blank"
           rel="noreferrer"
           aria-label={gt`Open the pull request of ${{ identifier: issue.identifier }}`}
-          className="shrink-0 text-muted-foreground hover:text-foreground"
+          className="relative z-10 shrink-0 text-muted-foreground hover:text-foreground"
         >
           <PullRequestGlyph.pullRequest aria-hidden className="size-4" />
         </a>
       )}
-      <span className="hidden w-16 shrink-0 text-end text-xs text-muted-foreground sm:block">
-        <RelativeTime timestamp={issue.createdAt} />
-      </span>
+      {props.compact ? null : (
+        <span className="hidden w-16 shrink-0 text-end text-xs text-muted-foreground sm:block">
+          <RelativeTime timestamp={issue.createdAt} />
+        </span>
+      )}
       <Assignee environmentId={props.environmentId} assignee={issue.assignee} bots={props.bots} />
     </li>
   );

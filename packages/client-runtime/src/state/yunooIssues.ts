@@ -10,6 +10,7 @@ import { Atom } from "effect/reactivity";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
   createEnvironmentRpcCommand,
+  createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
 
@@ -46,17 +47,24 @@ export function applyYunooIssueEvent(
 export function createYunooIssueEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  const list = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:yunoo-issues:list",
+    tag: WS_METHODS.yunooIssuesSubscribe,
+    transform: (events) =>
+      events.pipe(
+        Stream.scan(() => EMPTY_YUNOO_ISSUES_STATE, applyYunooIssueEvent),
+        // The server sends every issue first; the empty seed is not a state of its own.
+        Stream.drop(1),
+      ),
+  });
   return {
-    /** Every issue of the environment, kept current by `yunooIssues.subscribe`. */
-    list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:yunoo-issues:list",
-      tag: WS_METHODS.yunooIssuesSubscribe,
-      transform: (events) =>
-        events.pipe(
-          Stream.scan(() => EMPTY_YUNOO_ISSUES_STATE, applyYunooIssueEvent),
-          // The server sends every issue first; the empty seed is not a state of its own.
-          Stream.drop(1),
-        ),
+    /** Every issue and saved view of the environment, kept current by `yunooIssues.subscribe`. */
+    list,
+    /** An issue with its comments and activity, read again whenever any issue changes. */
+    detail: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:yunoo-issues:detail",
+      tag: WS_METHODS.yunooIssuesGet,
+      refreshTrigger: ({ environmentId }) => list({ environmentId, input: {} }),
     }),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:yunoo-issues:create",
@@ -65,6 +73,10 @@ export function createYunooIssueEnvironmentAtoms<R, E>(
     update: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:yunoo-issues:update",
       tag: WS_METHODS.yunooIssuesUpdate,
+    }),
+    comment: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:yunoo-issues:comment",
+      tag: WS_METHODS.yunooIssuesComment,
     }),
     saveView: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:yunoo-issues:save-view",

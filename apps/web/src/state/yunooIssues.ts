@@ -4,11 +4,11 @@ import {
   type YunooIssuesState,
   createYunooIssueEnvironmentAtoms,
 } from "@yunoo/client-runtime/state/yunooIssues";
-import type { EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentId, YunooIssueId } from "@yunoo/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
-import { useEnvironmentQueryData } from "./query";
+import { useEnvironmentQuery, useEnvironmentQueryData } from "./query";
 
 export const yunooIssueEnvironment = createYunooIssueEnvironmentAtoms(connectionAtomRuntime);
 
@@ -23,4 +23,14 @@ export function usePrimaryYunooIssues(): YunooIssuesState & {
     environmentId === null ? null : yunooIssueEnvironment.list({ environmentId, input: {} }),
   );
   return { environmentId, ...(state ?? EMPTY_YUNOO_ISSUES_STATE), loaded: state !== null };
+}
+
+/** The issue with its comments and activity; null `id` reads nothing. */
+export function usePrimaryYunooIssueDetail(id: YunooIssueId | null) {
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  return useEnvironmentQuery(
+    environmentId === null || id === null
+      ? null
+      : yunooIssueEnvironment.detail({ environmentId, input: { id } }),
+  );
 }

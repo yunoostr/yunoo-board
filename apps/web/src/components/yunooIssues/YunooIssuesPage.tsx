@@ -7,8 +7,10 @@ import {
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { cn } from "~/lib/utils";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -28,6 +30,7 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { NewYunooIssueDialog } from "./NewYunooIssueDialog";
 import { SaveYunooIssueViewDialog } from "./SaveYunooIssueViewDialog";
 import { YunooIssueBoard } from "./YunooIssueBoard";
+import { YunooIssueDetail } from "./YunooIssueDetail";
 import { YunooIssueFilterBar } from "./YunooIssueFilterBar";
 import { YunooIssueRow } from "./YunooIssueRow";
 import { YunooIssueStatusIcon } from "./YunooIssueIcons";
@@ -50,7 +53,7 @@ const DEFAULT_PREFERENCES: typeof PagePreferences.Type = {
   display: "list",
 };
 
-export function YunooIssuesPage() {
+export function YunooIssuesPage(props: { readonly issueId?: string }) {
   const gt = useGT();
   const statusLabels = useYunooIssueLabels().status;
   const { environmentId, issues, views, loaded } = usePrimaryYunooIssues();
@@ -91,6 +94,9 @@ export function YunooIssuesPage() {
     (tab) => sameYunooIssueFilters(tab.filters, filters) && (tab.display ?? display) === display,
   );
   const savedView = views.find((view) => `view:${view.id}` === current?.id);
+  const selected = issues.find(
+    (issue) => issue.id === props.issueId || issue.identifier === props.issueId,
+  );
   const labels = [...new Set(issues.flatMap((issue) => issue.labels))].toSorted();
   const filtered = issues.filter((issue) => issueMatchesFilters(issue, filters));
   const groups = groupIssuesByStatus(filtered);
@@ -117,9 +123,23 @@ export function YunooIssuesPage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
         <WorkspacePageHeader electron={isElectron} className="relative bg-background">
           <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
-            <WorkspaceBreadcrumbItem current>
-              <T>Issues</T>
+            <WorkspaceBreadcrumbItem current={selected === undefined}>
+              {selected === undefined ? (
+                <T>Issues</T>
+              ) : (
+                <Link to="/yunoo-issues">
+                  <T>Issues</T>
+                </Link>
+              )}
             </WorkspaceBreadcrumbItem>
+            {selected === undefined ? null : (
+              <>
+                <li aria-hidden="true" className="text-icon-muted">
+                  /
+                </li>
+                <WorkspaceBreadcrumbItem current>{selected.identifier}</WorkspaceBreadcrumbItem>
+              </>
+            )}
           </WorkspaceBreadcrumb>
           <Button size="sm" className="ms-auto" disabled={!canCreate} onClick={openCreate}>
             <PlusIcon aria-hidden />
@@ -127,144 +147,187 @@ export function YunooIssuesPage() {
             <Kbd>C</Kbd>
           </Button>
         </WorkspacePageHeader>
-        <div className="flex flex-col gap-2 border-b px-4 py-2">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <ToggleGroup
-              aria-label={gt`Issue views`}
-              value={current === undefined ? [] : [current.id]}
-              onValueChange={(next) => {
-                const tab = tabs.find((entry) => entry.id === next[0]);
-                if (tab !== undefined) {
-                  setPreferences({ filters: tab.filters, display: tab.display ?? display });
-                }
-              }}
-            >
-              {tabs.map((tab) => (
-                <Toggle key={tab.id} value={tab.id}>
-                  {tab.name}
-                </Toggle>
-              ))}
-            </ToggleGroup>
-            <ToggleGroup
-              className="ms-auto"
-              aria-label={gt`Display`}
-              value={[display]}
-              onValueChange={(next) => {
-                const value = YunooIssueDisplay.literals.find((entry) => entry === next[0]);
-                if (value !== undefined) setPreferences({ filters, display: value });
-              }}
-            >
-              <Toggle value="list" aria-label={gt`List`}>
-                <ListIcon aria-hidden />
-                <T>List</T>
-              </Toggle>
-              <Toggle value="board" aria-label={gt`Board`}>
-                <LayoutGridIcon aria-hidden />
-                <T>Board</T>
-              </Toggle>
-            </ToggleGroup>
+        <div className="flex min-h-0 flex-1">
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-col",
+              props.issueId === undefined
+                ? "flex-1"
+                : "hidden md:flex md:w-[26rem] md:shrink-0 md:border-e",
+            )}
+          >
+            <div className="flex flex-col gap-2 border-b px-4 py-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <ToggleGroup
+                  aria-label={gt`Issue views`}
+                  value={current === undefined ? [] : [current.id]}
+                  onValueChange={(next) => {
+                    const tab = tabs.find((entry) => entry.id === next[0]);
+                    if (tab !== undefined) {
+                      setPreferences({ filters: tab.filters, display: tab.display ?? display });
+                    }
+                  }}
+                >
+                  {tabs.map((tab) => (
+                    <Toggle key={tab.id} value={tab.id}>
+                      {tab.name}
+                    </Toggle>
+                  ))}
+                </ToggleGroup>
+                {props.issueId !== undefined ? null : (
+                  <ToggleGroup
+                    className="ms-auto"
+                    aria-label={gt`Display`}
+                    value={[display]}
+                    onValueChange={(next) => {
+                      const value = YunooIssueDisplay.literals.find((entry) => entry === next[0]);
+                      if (value !== undefined) setPreferences({ filters, display: value });
+                    }}
+                  >
+                    <Toggle value="list" aria-label={gt`List`}>
+                      <ListIcon aria-hidden />
+                      <T>List</T>
+                    </Toggle>
+                    <Toggle value="board" aria-label={gt`Board`}>
+                      <LayoutGridIcon aria-hidden />
+                      <T>Board</T>
+                    </Toggle>
+                  </ToggleGroup>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <YunooIssueFilterBar
+                  filters={filters}
+                  onChange={(next) => setPreferences({ filters: next, display })}
+                  bots={bots}
+                  projects={projects}
+                  labels={labels}
+                />
+                {hasYunooIssueFilters(filters) ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPreferences({ filters: NO_YUNOO_ISSUE_FILTERS, display })}
+                  >
+                    <T>Clear filters</T>
+                  </Button>
+                ) : null}
+                {savedView !== undefined ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ms-auto"
+                    onClick={() => {
+                      if (environmentId !== null) {
+                        void deleteView({ environmentId, input: { id: savedView.id } });
+                      }
+                    }}
+                  >
+                    <T>Delete view</T>
+                  </Button>
+                ) : current === undefined && environmentId !== null ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ms-auto"
+                    onClick={() => setSaving(true)}
+                  >
+                    <T>Save as view</T>
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            {!loaded ? (
+              <div className="flex flex-1 items-center justify-center">
+                <Spinner size="lg" tone="muted" />
+              </div>
+            ) : filtered.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {issues.length === 0 ? <T>No issues yet</T> : <T>No issues match</T>}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {issues.length === 0 ? (
+                      canCreate ? (
+                        <T>Create the first issue, then hand it to a bot.</T>
+                      ) : (
+                        <T>Add a project first: every issue belongs to one.</T>
+                      )
+                    ) : (
+                      <T>Remove a filter or pick another view to see the others.</T>
+                    )}
+                  </EmptyDescription>
+                </EmptyHeader>
+                {issues.length === 0 ? (
+                  <Button size="sm" disabled={!canCreate} onClick={openCreate}>
+                    <PlusIcon aria-hidden />
+                    <T>New issue</T>
+                  </Button>
+                ) : null}
+              </Empty>
+            ) : display === "board" && props.issueId === undefined ? (
+              <YunooIssueBoard
+                issues={filtered}
+                environmentId={environmentId}
+                bots={bots}
+                onMove={move}
+              />
+            ) : (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {groups.map((group) => (
+                  <section key={group.status} aria-label={statusLabels[group.status]}>
+                    <h2 className="flex h-9 items-center gap-2 border-b bg-muted/40 px-4 text-sm font-medium">
+                      <YunooIssueStatusIcon status={group.status} />
+                      {statusLabels[group.status]}
+                      <span className="tabular-nums text-muted-foreground">
+                        {group.issues.length}
+                      </span>
+                    </h2>
+                    <ul>
+                      {group.issues.map((issue) => (
+                        <YunooIssueRow
+                          key={issue.id}
+                          issue={issue}
+                          environmentId={environmentId}
+                          bots={bots}
+                          selected={issue.id === selected?.id}
+                          compact={props.issueId !== undefined}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <YunooIssueFilterBar
-              filters={filters}
-              onChange={(next) => setPreferences({ filters: next, display })}
+          {props.issueId === undefined ? null : selected !== undefined && environmentId !== null ? (
+            <YunooIssueDetail
+              key={selected.id}
+              issue={selected}
+              environmentId={environmentId}
               bots={bots}
               projects={projects}
-              labels={labels}
             />
-            {hasYunooIssueFilters(filters) ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setPreferences({ filters: NO_YUNOO_ISSUE_FILTERS, display })}
-              >
-                <T>Clear filters</T>
-              </Button>
-            ) : null}
-            {savedView !== undefined ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="ms-auto"
-                onClick={() => {
-                  if (environmentId !== null) {
-                    void deleteView({ environmentId, input: { id: savedView.id } });
-                  }
-                }}
-              >
-                <T>Delete view</T>
-              </Button>
-            ) : current === undefined && environmentId !== null ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="ms-auto"
-                onClick={() => setSaving(true)}
-              >
-                <T>Save as view</T>
-              </Button>
-            ) : null}
-          </div>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center justify-center">
+              {loaded ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      <T>Issue not found</T>
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      <T>It may have been removed. Pick another one from the list.</T>
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <Spinner size="lg" tone="muted" />
+              )}
+            </div>
+          )}
         </div>
-        {!loaded ? (
-          <div className="flex flex-1 items-center justify-center">
-            <Spinner size="lg" tone="muted" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>
-                {issues.length === 0 ? <T>No issues yet</T> : <T>No issues match</T>}
-              </EmptyTitle>
-              <EmptyDescription>
-                {issues.length === 0 ? (
-                  canCreate ? (
-                    <T>Create the first issue, then hand it to a bot.</T>
-                  ) : (
-                    <T>Add a project first: every issue belongs to one.</T>
-                  )
-                ) : (
-                  <T>Remove a filter or pick another view to see the others.</T>
-                )}
-              </EmptyDescription>
-            </EmptyHeader>
-            {issues.length === 0 ? (
-              <Button size="sm" disabled={!canCreate} onClick={openCreate}>
-                <PlusIcon aria-hidden />
-                <T>New issue</T>
-              </Button>
-            ) : null}
-          </Empty>
-        ) : display === "board" ? (
-          <YunooIssueBoard
-            issues={filtered}
-            environmentId={environmentId}
-            bots={bots}
-            onMove={move}
-          />
-        ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {groups.map((group) => (
-              <section key={group.status} aria-label={statusLabels[group.status]}>
-                <h2 className="flex h-9 items-center gap-2 border-b bg-muted/40 px-4 text-sm font-medium">
-                  <YunooIssueStatusIcon status={group.status} />
-                  {statusLabels[group.status]}
-                  <span className="tabular-nums text-muted-foreground">{group.issues.length}</span>
-                </h2>
-                <ul>
-                  {group.issues.map((issue) => (
-                    <YunooIssueRow
-                      key={issue.id}
-                      issue={issue}
-                      environmentId={environmentId}
-                      bots={bots}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
       </div>
       {environmentId === null ? null : (
         <>

@@ -7,7 +7,9 @@ import {
   NO_YUNOO_ISSUE_FILTERS,
   groupIssuesByStatus,
   issueMatchesFilters,
+  issueTimeline,
   parseLabels,
+  safePullRequestUrl,
   sameYunooIssueFilters,
 } from "./yunooIssues.logic";
 
@@ -97,5 +99,39 @@ describe("groupIssuesByStatus", () => {
 describe("parseLabels", () => {
   it("splits on commas and drops blanks and repeats", () => {
     expect(parseLabels(" bug, ui,, bug ,")).toEqual(["bug", "ui"]);
+  });
+});
+
+describe("safePullRequestUrl", () => {
+  it("keeps http and https links only", () => {
+    expect(safePullRequestUrl("https://github.com/a/b/pull/1")).toBe(
+      "https://github.com/a/b/pull/1",
+    );
+    expect(safePullRequestUrl("http://localhost:3000/pr/2")).toBe("http://localhost:3000/pr/2");
+    expect(safePullRequestUrl("javascript:alert(1)")).toBeNull();
+    expect(safePullRequestUrl("not a url")).toBeNull();
+    expect(safePullRequestUrl(null)).toBeNull();
+  });
+});
+
+describe("issueTimeline", () => {
+  it("mixes comments and changes by date", () => {
+    const comment = (id: string, createdAt: string) => ({
+      id,
+      author: { type: "owner" as const },
+      body: id,
+      createdAt: decodeDate(createdAt),
+    });
+    const change = (id: string, createdAt: string) => ({
+      id,
+      actor: { type: "owner" as const },
+      change: { field: "status" as const, from: "todo" as const, to: "done" as const },
+      createdAt: decodeDate(createdAt),
+    });
+    const timeline = issueTimeline(
+      [comment("c1", "2026-12-10T10:00:00.000Z")],
+      [change("a1", "2026-12-10T09:00:00.000Z"), change("a2", "2026-12-10T11:00:00.000Z")],
+    );
+    expect(timeline.map((item) => item.entry.id)).toEqual(["a1", "c1", "a2"]);
   });
 });
