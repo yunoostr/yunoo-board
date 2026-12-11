@@ -11,6 +11,7 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import type {
+  Bot,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -52,7 +53,11 @@ import {
   rankPullRequestMatches,
 } from "../pullRequest/pullRequestList.logic";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
-import { matchComposerBotItems, splitBotSlashItems } from "./composerBotItems";
+import {
+  matchComposerBotItems,
+  matchComposerBotThreadItems,
+  splitBotSlashItems,
+} from "./composerBotItems";
 import { matchComposerModelItems } from "./composerModelMentions";
 import type { ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -76,6 +81,7 @@ export function useComposerMenuItems({
   pullRequestProjectId,
   pullRequestRepository,
   botMentionProjectId,
+  threadBot,
   threadPullRequests,
   sideChatAvailable,
   sideChatDisabledReason,
@@ -98,6 +104,8 @@ export function useComposerMenuItems({
   readonly pullRequestProjectId: ProjectId | null;
   readonly pullRequestRepository: string | null;
   readonly botMentionProjectId: ProjectId | null;
+  /** The bot whose thread this is; `@` then offers its projects and the other bots. */
+  readonly threadBot: Bot | null;
   readonly threadPullRequests: ReadonlyArray<ThreadPullRequestLink> | undefined;
   readonly sideChatAvailable: boolean;
   readonly sideChatDisabledReason: string | null;
@@ -151,8 +159,21 @@ export function useComposerMenuItems({
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
   const primaryBots = usePrimaryBots();
+  const botsHere = primaryBots.environmentId === environmentId;
+  const botThreadItems =
+    isPathTrigger && threadBot !== null && botsHere
+      ? matchComposerBotThreadItems({
+          bot: threadBot,
+          bots: primaryBots.bots,
+          projects,
+          environmentId,
+          query: pathTriggerQuery,
+          searchTarget: { environmentId, cwd: gitCwd, query: pathTriggerQuery.trim() },
+          headings: { projects: gt`Projects`, bots: gt`Bots` },
+        })
+      : [];
   const botItems =
-    isPathTrigger && botMentionProjectId !== null && primaryBots.environmentId === environmentId
+    isPathTrigger && botMentionProjectId !== null && botsHere
       ? matchComposerBotItems({
           bots: primaryBots.bots,
           projectId: botMentionProjectId,
@@ -235,6 +256,7 @@ export function useComposerMenuItems({
     if (!composerTrigger) return [];
     if (composerTrigger.kind === "path") {
       return [
+        ...botThreadItems,
         ...botItems,
         ...matchComposerThreadItems(
           {
@@ -264,11 +286,14 @@ export function useComposerMenuItems({
           modelOptionsByInstance: modelMentions.modelOptionsByInstance,
           query: composerTrigger.query,
         }),
-        ...matchComposerProjectItems({
-          projects,
-          environmentId,
-          query: composerTrigger.query,
-        }).map((item) => ({
+        ...(threadBot !== null
+          ? []
+          : matchComposerProjectItems({
+              projects,
+              environmentId,
+              query: composerTrigger.query,
+            })
+        ).map((item) => ({
           ...item,
           pathKind: "directory" as const,
           searchTarget: { environmentId, cwd: gitCwd, query: composerTrigger.query.trim() },

@@ -59,6 +59,10 @@ export type ComposerCommandItem =
       path: string;
       pathKind: ProjectEntry["kind"];
       searchTarget: ComposerPathSearchTarget;
+      /** Written into the prompt in place of the file link, for a bot thread's project. */
+      insert?: string;
+      /** Set on the first project of a bot thread's group. */
+      heading?: { title: string; note?: string };
       label: string;
       description: string;
     }
@@ -295,7 +299,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 ) : null}
                 {group.items.map((item) => (
                   <Fragment key={item.id}>
-                    {item.type === "bot" && item.heading ? (
+                    {(item.type === "bot" || item.type === "path") && item.heading ? (
                       <div role="presentation" className="px-2 pt-1.5 pb-0.5">
                         <CommandGroupLabel>{item.heading.title}</CommandGroupLabel>
                         {item.heading.note ? (

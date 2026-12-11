@@ -3,6 +3,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  BotId,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
@@ -40,8 +41,17 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../../vcs/VcsProcess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as ProjectHandlers from "./handlers.ts";
 import { ProjectToolkit } from "./tools.ts";
+
+const botTaskShell = (): OrchestrationV2ThreadShell => ({
+  ...liveThreadShell(ThreadId.make("thread:bot")),
+  projectId: ProjectId.make("project:client-target"),
+  providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+  modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus" },
+  botId: BotId.make("arthur"),
+});
 
 const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
@@ -61,6 +71,8 @@ const clientLaunchHarness = (input: {
   readonly refusedByCeiling?: true;
   /** A thread making the call, instead of a client. */
   readonly callerThread?: OrchestrationV2ThreadShell;
+  /** The calling thread is a bot's task. */
+  readonly botTask?: true;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -122,7 +134,11 @@ const clientLaunchHarness = (input: {
             }
           : undefined,
       issuedAt: 0,
-      capabilities: new Set(["orchestration" as const]),
+      capabilities: new Set(
+        input.botTask === true
+          ? (["orchestration", "bot-memory"] as const)
+          : (["orchestration"] as const),
+      ),
     }),
     Layer.mock(ThreadManagement.ThreadManagementService)({
       // A thread exists once a launch started it.
@@ -434,6 +450,121 @@ it.effect("a worker launched by a thread starts with that thread's tool override
 
     expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
   }),
+);
+
+it.effect(
+  "a bot's task launches in a worktree of its own, never in a project's main checkout",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
+      const botThread = botTaskShell();
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+        workspaceRoot: repo,
+        callerThread: botThread,
+        botTask: true,
+      });
+      const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+      for (const args of [
+        ["init", "-b", "main"],
+        ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+      ]) {
+        yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
+      }
+      const toolkit = yield* ProjectToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+            Layer.provide(dependencies),
+          ),
+        ),
+      );
+      for (const workspaceStrategy of [undefined, { type: "root" as const }]) {
+        yield* toolkit
+          .handle("yunoo_thread_launch", {
+            projectId,
+            title: "Work",
+            modelSelection,
+            ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
+          })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+      }
+      expect(launched.map((launch) => launch.workspaceStrategy.type)).toEqual([
+        "worktree",
+        "worktree",
+      ]);
+      expect(launched.map((launch) => launch.botId)).toEqual(["arthur", "arthur"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a bot's task cannot be bound to a project's main checkout", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+      workspaceRoot: repo,
+      callerThread: botTaskShell(),
+      botTask: true,
+    });
+    const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+    for (const args of [
+      ["init", "-b", "main"],
+      ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+    ]) {
+      yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
+    }
+    const link = `${repo}-link`;
+    yield* fileSystem.symlink(repo, link);
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    for (const worktreePath of [repo, link]) {
+      const result = (yield* toolkit
+        .handle("yunoo_thread_launch", {
+          projectId,
+          title: "Work",
+          modelSelection,
+          workspaceStrategy: { type: "existing_worktree", worktreePath },
+        })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies))).at(-1)?.result;
+      expect(result, worktreePath).toMatchObject({ code: "invalid_request" });
+    }
+    expect(launched).toHaveLength(0);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("a bot's task cannot start a worktree where the project has no commit", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "yunoo-bot-launch-" });
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+      workspaceRoot: repo,
+      botTask: true,
+      callerThread: botTaskShell(),
+    });
+    const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provide(dependencies));
+    yield* git.execute({ operation: "test.setupRepo", cwd: repo, args: ["init", "-b", "main"] });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const result = (yield* toolkit
+      .handle("yunoo_thread_launch", { projectId, title: "Work", modelSelection })
+      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies))).at(-1)?.result;
+    expect(result).toMatchObject({ code: "invalid_request" });
+    expect(launched).toHaveLength(0);
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("a launch with a model its provider does not advertise creates no thread", () =>

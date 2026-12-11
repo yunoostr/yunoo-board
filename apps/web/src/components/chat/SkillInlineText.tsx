@@ -10,6 +10,8 @@ import { SKILL_CHIP_ICON_SVG } from "../composerInlineChip";
 import { ContextChipPopover } from "../contextChipParts";
 import { Button } from "../ui/button";
 import { PopoverClose } from "../ui/popover";
+import { collectComposerBotMentions } from "../../composer-bot-mentions";
+import { BotMentionChip } from "./BotMentionChip";
 import { ModelMentionChip } from "./ModelMentionChip";
 
 function SkillInlineText(props: {
@@ -44,6 +46,20 @@ function SkillInlineText(props: {
           environmentId={props.environmentId}
           instanceId={mention.instanceId}
           model={mention.model}
+          source={mention.source}
+        />
+      ),
+    });
+  }
+  for (const mention of collectComposerBotMentions(props.text)) {
+    chips.push({
+      start: mention.start,
+      end: mention.end,
+      node: (
+        <BotMentionChip
+          key={`${mention.start}:bot`}
+          environmentId={props.environmentId}
+          mentionId={mention.mentionId}
           source={mention.source}
         />
       ),

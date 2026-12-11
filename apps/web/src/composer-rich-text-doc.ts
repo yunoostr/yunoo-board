@@ -58,7 +58,7 @@ import { markdownMathRanges } from "~/markdown/wordsHast";
 export type SkillMeta = { label: string; description: string | null };
 
 export type IsKnownModel = (instanceId: string, model: string) => boolean;
-export type IsKnownBot = (botId: string) => boolean;
+export type IsKnownBot = (mentionId: string) => boolean;
 
 interface ChipResolver {
   skill: (name: string) => SkillMeta | null;
@@ -852,10 +852,10 @@ function atomJsonForSegment(
     };
   }
   if (segment.type === "bot") {
-    if (!chips.bot(segment.botId)) return null;
+    if (!chips.bot(segment.mentionId)) return null;
     return {
       type: "composer-bot",
-      attrs: { botId: segment.botId, source: segment.source },
+      attrs: { mentionId: segment.mentionId, source: segment.source },
     };
   }
   if (segment.type === "citation") {
@@ -1865,12 +1865,12 @@ export interface SkillChipReplacement {
 }
 
 function isStaleChip(node: ProseMirrorNode, chips: ChipResolver): boolean {
-  const { skillName, instanceId, model, botId } = node.attrs as Record<string, unknown>;
+  const { skillName, instanceId, model, mentionId } = node.attrs as Record<string, unknown>;
   if (node.type.name === "composer-skill") {
     return typeof skillName === "string" && skillName !== "" && !chips.skill(skillName);
   }
   if (node.type.name === "composer-model") return !chips.model(String(instanceId), String(model));
-  if (node.type.name === "composer-bot") return !chips.bot(String(botId));
+  if (node.type.name === "composer-bot") return !chips.bot(String(mentionId));
   return false;
 }
 

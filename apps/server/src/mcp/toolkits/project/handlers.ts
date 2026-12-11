@@ -1,5 +1,6 @@
 import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
+  type BotId,
   CommandId,
   linkOriginIsFenced,
   MessageId,
@@ -200,6 +201,12 @@ const defaultWorktreeStrategy = Effect.fn("mcp.defaultWorktreeStrategy")(functio
   if (branch.length === 0) return yield* unreadable;
   return { type: "worktree" as const, baseRef: branch };
 });
+
+/** A bot's task that names no workspace, or `root`, would run in the project's main checkout. */
+const asksForMainCheckout = (
+  botId: BotId | undefined,
+  strategy: OrchestrationV2ThreadLaunchWorkspaceStrategy | undefined,
+) => botId !== undefined && (strategy === undefined || strategy.type === "root");
 
 /** A fixed-length id, so a long key fits in the scratch folder name derived from it. */
 const launchCommandId = Effect.fn("mcp.launchCommandId")(function* (
@@ -419,17 +426,49 @@ const launchesThread = McpToolAccess.startsThreads(
                 (settings) => resolveProjectSettings(settings, projectId, project).settings,
               ),
             );
+      // A bot never works in a project's main checkout: its task there gets a worktree of its own.
+      const callerBotId =
+        caller !== undefined && scope.capabilities.has("bot-memory")
+          ? (yield* context.threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
+              ?.botId
+          : undefined;
+      if (
+        callerBotId !== undefined &&
+        project !== undefined &&
+        workspaceStrategy?.type === "existing_worktree"
+      ) {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const real = (path: string) =>
+          fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => path));
+        if ((yield* real(workspaceStrategy.worktreePath)) === (yield* real(project.workspaceRoot)))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,
+          });
+      }
+      const botNeedsWorktree =
+        project !== undefined && asksForMainCheckout(callerBotId, workspaceStrategy);
+      const botWorktree =
+        botNeedsWorktree && project !== undefined
+          ? yield* defaultWorktreeStrategy(project.workspaceRoot)
+          : undefined;
+      if (botNeedsWorktree && botWorktree === undefined)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: `A bot works in a worktree of its own, and "${project?.title ?? "this project"}" has no Git commit to start one from. No thread was created.`,
+        });
       // An outside caller that names no workspace follows the new-threads-in-a-worktree
       // default, as the composer does.
       const requestedStrategy =
-        workspaceStrategy === undefined &&
+        botWorktree ??
+        (workspaceStrategy === undefined &&
         caller === undefined &&
         project !== undefined &&
         projectSettings !== undefined &&
         (projectSettings.defaultThreadEnvMode ??
           (yield* projectFileThreadEnvMode(project.workspaceRoot))) === "worktree"
           ? yield* defaultWorktreeStrategy(project.workspaceRoot)
-          : workspaceStrategy;
+          : workspaceStrategy);
       // An omitted startFromOrigin follows the new-worktree setting, as the composer and
       // yunoo_worktree_handoff do. Otherwise a stale local branch silently becomes the base.
       const strategy =
@@ -522,6 +561,7 @@ const launchesThread = McpToolAccess.startsThreads(
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
               },
             }),
+        ...(callerBotId === undefined ? {} : { botId: callerBotId }),
         createdBy: "agent",
         creationSource: "mcp",
         ...(linkOrigin === undefined ? {} : { linkOrigin }),

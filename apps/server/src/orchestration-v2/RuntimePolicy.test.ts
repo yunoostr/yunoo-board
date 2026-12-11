@@ -15,12 +15,14 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as Bots from "../bots/Bots.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -99,12 +101,40 @@ const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)(
     Effect.succeed(input.worktreePath === null ? trackedWorkspace : noWorkspace),
 });
 
+const projectRecord = (
+  overrides: { readonly title?: string; readonly archivedAt?: string | null } = {},
+) => ({
+  projectId,
+  title: overrides.title ?? "Project",
+  workspaceRoot: "/project-root",
+  defaultModelSelection: null,
+  defaultThreadEnvMode: null,
+  hasCustomTitle: false,
+  autoPull: false,
+  faviconPath: null,
+  projectIcon: null,
+  scripts: [],
+  trackedFolders: [],
+  pinnedAt: null,
+  archivedAt: overrides.archivedAt ?? null,
+  createdAt: "2026-06-21T00:00:00.000Z",
+  updatedAt: "2026-06-21T00:00:00.000Z",
+  deletedAt: null,
+});
+
+const layerDefaultProjectStore = Layer.mock(ProjectStore.ProjectStoreV2)({
+  get: () => Effect.succeedSome(projectRecord()),
+});
+
 const layerWithPolicy = (
   policy?: ManagedPolicySummary,
   layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
+  layerProjectStore: Layer.Layer<ProjectStore.ProjectStoreV2> = layerDefaultProjectStore,
 ) =>
   RuntimePolicy.layerFromProjectStore.pipe(
     Layer.provide(ServerSettings.layerTest({}, policy)),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), "/tmp/yunoo-runtime-policy")),
+    Layer.provide(NodeServices.layer),
     Layer.provide(layerWorkspaceFolders),
     Layer.provide(
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
@@ -115,29 +145,7 @@ const layerWithPolicy = (
         subscribeChanges: Effect.never,
       }),
     ),
-    Layer.provide(
-      Layer.mock(ProjectStore.ProjectStoreV2)({
-        get: () =>
-          Effect.succeedSome({
-            projectId,
-            title: "Project",
-            workspaceRoot: "/project-root",
-            defaultModelSelection: null,
-            defaultThreadEnvMode: null,
-            hasCustomTitle: false,
-            autoPull: false,
-            faviconPath: null,
-            projectIcon: null,
-            scripts: [],
-            trackedFolders: [],
-            pinnedAt: null,
-            archivedAt: null,
-            createdAt: "2026-06-21T00:00:00.000Z",
-            updatedAt: "2026-06-21T00:00:00.000Z",
-            deletedAt: null,
-          }),
-      }),
-    ),
+    Layer.provide(layerProjectStore),
   );
 
 const layerTest = layerWithPolicy();
@@ -249,6 +257,52 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
       assert.equal(bot?.memoryDir, "/bots/arthur/memory");
       assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
       assert.isUndefined(yield* botFor("deleted"));
+    }),
+  );
+});
+
+const projectsOfArthur = ["live", "archived", "scratch", "missing"].map((name) =>
+  ProjectId.make(`project:${name}`),
+);
+const layerBotProjects = layerWithPolicy(
+  undefined,
+  layerWorkspaceFoldersTest,
+  Layer.mock(ProjectStore.ProjectStoreV2)({
+    get: (id) =>
+      Effect.succeedSome(
+        id === "project:archived"
+          ? projectRecord({ title: "Old", archivedAt: "2026-06-22T00:00:00.000Z" })
+          : id === "project:scratch"
+            ? {
+                ...projectRecord({ title: "Scratch" }),
+                workspaceRoot: "/tmp/yunoo-runtime-policy/scratch",
+              }
+            : projectRecord({ title: "Live" }),
+      ).pipe(Effect.map((found) => (id === "project:missing" ? Option.none() : found))),
+  }),
+).pipe(
+  Layer.provide(
+    Layer.mock(Bots.Bots)({
+      task: () => Effect.succeed({ ...arthur, bot: { ...arthur.bot, projects: projectsOfArthur } }),
+      list: Effect.succeed({ bots: [arthur.bot], broken: [] }),
+    }),
+  ),
+);
+
+it.layer(layerBotProjects)("RuntimePolicyV2 lists a bot's projects", (it) => {
+  it.effect("leaves out archived, scratch and missing ones", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolved = yield* policy.resolve({
+        thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make("arthur") },
+        modelSelection,
+      });
+      const instructions = resolved.bot?.instructions ?? "";
+      assert.include(instructions, "- Live (project:live)");
+      assert.notInclude(instructions, "project:archived");
+      assert.notInclude(instructions, "project:scratch");
+      assert.notInclude(instructions, "project:missing");
     }),
   );
 });

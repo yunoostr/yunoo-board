@@ -139,6 +139,7 @@ import { FileTagChipContent } from "./chat/FileTagChip";
 import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineText";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
 import { usePrimaryBots } from "~/state/bots";
+import { useProjects } from "~/state/entities";
 import { BotMentionChip } from "./chat/BotMentionChip";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
 import { getTimelinePageScrollKey } from "./chat/pageScrollController";
@@ -402,14 +403,14 @@ function ComposerBotNodeView({ node }: NodeViewProps) {
     <NodeViewWrapper as="span" className={CHIP_NODE_SELECTION_CLASS_NAME}>
       <BotMentionChip
         environmentId={actions.environmentId}
-        botId={String(node.attrs.botId)}
+        mentionId={String(node.attrs.mentionId)}
         source={String(node.attrs.source)}
       />
     </NodeViewWrapper>
   );
 }
 
-/** `bot:<id>` from the `@` menu; `source` is the exact prompt text. */
+/** `bot:<id>` or `project:<id>` from the `@` menu; `source` is the exact prompt text. */
 const ComposerBotExtension = Node.create({
   name: "composer-bot",
   group: "inline",
@@ -418,7 +419,7 @@ const ComposerBotExtension = Node.create({
   selectable: true,
   addAttributes() {
     return {
-      botId: { default: "" },
+      mentionId: { default: "" },
       source: { default: "" },
     };
   },
@@ -1210,21 +1211,29 @@ function ComposerPromptEditorTiptapInner(
     importContextFragment,
   }));
 
-  const { environmentId, botMentions } = use(ComposerContextActionsContext);
+  const { environmentId, botMentions, projectMentions } = use(ComposerContextActionsContext);
   const modelKeys = useAtomValue(modelMentionKeysAtom(environmentId ?? ""));
   // Stable so a skills or models refresh does not rerun the controlled-value effect.
   const skillLabelFor = useStableCallback((name: string) => composerSkillMeta(skills, name));
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
   );
-  // Only a new thread's composer sends to a bot, and only the bots of this computer's server.
+  // Only a new thread's or a bot's thread's composer mentions bots, and only those of this computer's server.
   const primaryBots = usePrimaryBots();
   const mentionableBotIds =
     botMentions && primaryBots.environmentId === environmentId
       ? primaryBots.bots.map((bot) => bot.id).join(" ")
       : "";
-  const isKnownBot = useStableCallback((botId: string) =>
-    mentionableBotIds.split(" ").includes(botId),
+  const projects = useProjects();
+  const mentionableProjectIds = projectMentions
+    ? projects
+        .filter((project) => project.environmentId === environmentId)
+        .map((project) => project.id)
+        .join(" ")
+    : "";
+  const mentionableIds = `${mentionableBotIds} ${mentionableProjectIds}`;
+  const isKnownBot = useStableCallback((mentionId: string) =>
+    mentionableIds.split(" ").includes(mentionId),
   );
 
   const initialExpandedCursor = Math.max(0, Math.min(value.length, props.initialExpandedCursor));
@@ -1406,7 +1415,7 @@ function ComposerPromptEditorTiptapInner(
     const tokens = literalText ? [] : collectComposerPromptInlineTokens(`${text}\n`);
     const isChip = (token: (typeof tokens)[number] | undefined) =>
       token?.type === "mention" ||
-      (token?.type === "bot" && isKnownBot(token.botId)) ||
+      (token?.type === "bot" && isKnownBot(token.mentionId)) ||
       (token?.type === "skill" && skillLabelFor(token.value) !== null) ||
       (token?.type === "model" && isKnownModel(token.instanceId, token.model));
     const lastToken = tokens.at(-1);
@@ -2145,10 +2154,10 @@ function ComposerPromptEditorTiptapInner(
       editor.state.doc,
       (name) => composerSkillMeta(skills, name),
       (instanceId, model) => modelKeys.has(modelMentionKey(instanceId, model)),
-      (botId) => mentionableBotIds.split(" ").includes(botId),
+      (mentionId) => mentionableIds.split(" ").includes(mentionId),
     );
     if (replacements.length > 0) replaceSkillChips(editor, replacements);
-  }, [editor, literalText, mentionableBotIds, modelKeys, skills]);
+  }, [editor, literalText, mentionableIds, modelKeys, skills]);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the mounted editor's visible text anchored while its DOM width changes
   useLayoutEffect(() => {

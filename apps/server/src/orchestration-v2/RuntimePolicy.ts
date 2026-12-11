@@ -12,6 +12,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as Bots from "../bots/Bots.ts";
@@ -20,6 +21,8 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
+import * as ServerConfig from "../config.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 
 export class RuntimePolicyResolveError extends Schema.TaggedError<RuntimePolicyResolveError>()(
@@ -133,8 +136,10 @@ export const layerEnforcingCeiling: Layer.Layer<
 export const layerFromProjectStore: Layer.Layer<
   RuntimePolicyV2,
   never,
+  | Path.Path
   | ProjectStore.ProjectStoreV2
   | ProviderInstanceRegistry.ProviderInstanceRegistry
+  | ServerConfig.ServerConfig
   | ServerSettings.ServerSettingsService
   | WorkspaceFolders.WorkspaceFolders
 > = Layer.effect(
@@ -147,6 +152,9 @@ export const layerFromProjectStore: Layer.Layer<
     const { managedPolicy } = yield* ServerSettings.ServerSettingsService;
     const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    const config = yield* ServerConfig.ServerConfig;
+    const path = yield* Path.Path;
+    const scratchRoot = ManagedProjectFolders.scratchFolderRoot(config.baseDir, path);
     // ponytail: grows by one id per broken bot thread for the server's life.
     const loggedBotFailures = new Set<ThreadId>();
     return RuntimePolicyV2.of({
@@ -201,10 +209,33 @@ export const layerFromProjectStore: Layer.Layer<
           botId === undefined || Option.isNone(bots)
             ? undefined
             : yield* Effect.all([bots.value.task(botId), bots.value.list]).pipe(
-                Effect.map(([task, team]) => ({
+                Effect.flatMap(([task, team]) =>
+                  Effect.forEach(task.bot.projects, (projectId) =>
+                    projects.get(projectId).pipe(
+                      Effect.map((found) =>
+                        Option.isNone(found) ||
+                        found.value.archivedAt !== null ||
+                        path.resolve(found.value.workspaceRoot) === scratchRoot
+                          ? Option.none()
+                          : Option.some({ id: projectId, title: found.value.title }),
+                      ),
+                      Effect.orElseSucceed(() => Option.none()),
+                    ),
+                  ).pipe(
+                    Effect.map((found) => ({
+                      task,
+                      team,
+                      projects: found.flatMap((project) =>
+                        Option.isSome(project) ? [project.value] : [],
+                      ),
+                    })),
+                  ),
+                ),
+                Effect.map(({ task, team, projects: botProjects }) => ({
                   instructions: botInstructions(
                     task,
                     team.bots.filter((other) => other.id !== botId),
+                    botProjects,
                   ),
                   soulPath: task.soulPath,
                   memoryDir: task.memoryDir,

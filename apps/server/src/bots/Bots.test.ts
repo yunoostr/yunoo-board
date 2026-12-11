@@ -122,7 +122,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.isFalse(order.includes(-1));
       assert.include(prompt, "call the `remember` tool");
       assert.include(prompt, "the `send_to_bot` tool");
+      assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
+      assert.notInclude(botInstructions(task, []), "<projects>");
+      const withProjects = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }]);
+      assert.include(withProjects, "- yunoo-board (p-1)");
+      assert.include(withProjects, "Never edit a project's main checkout");
       assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
         "prepare-pr",
       ]);

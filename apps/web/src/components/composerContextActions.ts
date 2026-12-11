@@ -5,8 +5,10 @@ export interface ComposerContextActions {
   environmentId: EnvironmentId | null;
   cwd?: string | undefined;
   projectId?: ProjectId | undefined;
-  /** True in a new thread's composer, the only one that can hand the message to a bot. */
+  /** True where `bot:<id>` is a mention: a new thread, which hands the message to that bot, or a bot's thread, where it names a bot to write to. */
   botMentions?: boolean | undefined;
+  /** True in a bot's thread, where `project:<id>` names one of its projects. */
+  projectMentions?: boolean | undefined;
   expandImage: (imageId: string) => void;
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;

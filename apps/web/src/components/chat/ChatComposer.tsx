@@ -877,11 +877,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const openPrLink = useOpenPrLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
+  const { bot: composerBot } = useComposerBot({
+    environmentId,
+    routeKind,
+    routeThreadRef,
+    draftId,
+  });
+  const threadBot = routeKind === "server" ? composerBot : null;
   const composerContextActions = {
     environmentId,
     cwd: gitCwd ?? undefined,
     projectId: activeProjectId ?? undefined,
-    botMentions: botMentionProjectId !== null,
+    botMentions: botMentionProjectId !== null || threadBot !== null,
+    projectMentions: threadBot !== null,
     expandImage: (imageId: string) => {
       const preview =
         buildExpandedImagePreview(
@@ -1338,12 +1346,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerEnvironmentContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const { bot: composerBot } = useComposerBot({
-    environmentId,
-    routeKind,
-    routeThreadRef,
-    draftId,
-  });
   const composerBotSkills = useComposerBotSkills(composerBot);
   const composerInlineSkills = composerBotSkills.skills ?? selectedProviderSkills;
   const compactSlashCommandAvailable =
@@ -1370,6 +1372,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     pullRequestProjectId,
     pullRequestRepository,
     botMentionProjectId,
+    threadBot,
     threadPullRequests,
     sideChatAvailable: props.sideChatAvailable === true,
     sideChatDisabledReason: props.sideChatDisabledReason ?? null,
@@ -2254,7 +2257,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (!trigger) return;
     if (item.type === "path") {
       if (!isPathSuggestionCurrent(item.searchTarget, trigger, environmentId, gitCwd)) return;
-      const replacement = `${serializeComposerFileLink(item.path)} `;
+      const replacement = `${item.insert ?? serializeComposerFileLink(item.path)} `;
       const replacementRangeEnd = extendReplacementRangeForTrailingSpace(
         snapshot.value,
         trigger.rangeEnd,

@@ -33,7 +33,7 @@ export type ComposerPromptSegment =
     }
   | {
       type: "bot";
-      botId: string;
+      mentionId: string;
       source: string;
     }
   | {
@@ -179,7 +179,7 @@ function splitPromptTextIntoComposerSegments(text: string): ComposerPromptSegmen
         source: match.source,
       });
     } else if (match.type === "bot") {
-      segments.push({ type: "bot", botId: match.botId, source: match.source });
+      segments.push({ type: "bot", mentionId: match.mentionId, source: match.source });
     } else if (match.type === "model") {
       segments.push({
         type: "model",

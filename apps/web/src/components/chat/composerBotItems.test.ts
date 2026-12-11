@@ -1,7 +1,12 @@
-import type { BotSkill } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId, type Bot, type BotSkill } from "@yunoo/contracts";
+import type { ComposerProjectCandidate } from "@yunoo/client-runtime/composerThreadItems";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botComposerSkills, splitBotSlashItems } from "./composerBotItems";
+import {
+  botComposerSkills,
+  matchComposerBotThreadItems,
+  splitBotSlashItems,
+} from "./composerBotItems";
 
 const skill = (name: string, source: BotSkill["source"]) =>
   ({ name, description: "", path: `/${name}/SKILL.md`, source }) as BotSkill;
@@ -31,5 +36,60 @@ describe("splitBotSlashItems", () => {
     const split = splitBotSlashItems(items);
     expect(split.skills.map((item) => item.id)).toEqual(["b", "d"]);
     expect(split.commands.map((item) => item.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("matchComposerBotThreadItems", () => {
+  const environmentId = EnvironmentId.make("env");
+  const bot = (id: string, projects: ProjectId[]): Bot => ({
+    id: BotId.make(id),
+    name: id,
+    role: "",
+    picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+    projects,
+    model: null,
+    effort: null,
+    permissions: "approval-required",
+    skills: [],
+    createdAt: "2026-12-11T10:00:00.000Z",
+    updatedAt: "2026-12-11T10:00:00.000Z",
+  });
+  const project = (id: string, archivedAt: string | null = null): ComposerProjectCandidate => ({
+    id: ProjectId.make(id),
+    environmentId,
+    title: id,
+    workspaceRoot: `/work/${id}`,
+    archivedAt,
+  });
+  const run = (query: string) =>
+    matchComposerBotThreadItems({
+      bot: bot("arthur", [ProjectId.make("a"), ProjectId.make("b"), ProjectId.make("gone")]),
+      bots: [bot("arthur", []), bot("camille", [])],
+      projects: [project("a"), project("b"), project("other"), project("gone", "x")],
+      environmentId,
+      query,
+      searchTarget: { environmentId, cwd: null, query },
+      headings: { projects: "Projects", bots: "Bots" },
+    });
+
+  it("lists the bot's live projects, then the other bots, each group under its heading", () => {
+    const items = run("");
+    expect(items.map((item) => item.id)).toEqual(["project:env:a", "project:env:b", "bot:camille"]);
+    expect(items.map((item) => ("heading" in item ? item.heading?.title : undefined))).toEqual([
+      "Projects",
+      undefined,
+      "Bots",
+    ]);
+  });
+
+  it("names a project by its id, never by the folder of its main checkout", () => {
+    const [first] = run("");
+    expect(first).toMatchObject({ type: "path", insert: "project:a" });
+    expect(first && "insert" in first ? first.insert : "").not.toContain("/work");
+  });
+
+  it("filters both groups by the query", () => {
+    expect(run("cam").map((item) => item.id)).toEqual(["bot:camille"]);
+    expect(run("b").map((item) => item.id)).toEqual(["project:env:b"]);
   });
 });

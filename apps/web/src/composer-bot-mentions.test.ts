@@ -26,11 +26,25 @@ describe("takeComposerBotMention", () => {
   });
 });
 
+describe("project mentions", () => {
+  it("are never taken as the bot to launch", () => {
+    expect(takeComposerBotMention("project:31d0d885-a40c hi", () => true).botId).toBeNull();
+  });
+
+  it("become a chip like a bot once whitespace follows them", () => {
+    expect(splitPromptIntoComposerSegments("do it in project:31d0d885-a40c now")[1]).toEqual({
+      type: "bot",
+      mentionId: "31d0d885-a40c",
+      source: "project:31d0d885-a40c",
+    });
+  });
+});
+
 describe("bot mentions in the composer", () => {
   it("becomes a chip once whitespace follows it", () => {
     expect(splitPromptIntoComposerSegments("bot:arthur hi")[0]).toEqual({
       type: "bot",
-      botId: "arthur",
+      mentionId: "arthur",
       source: "bot:arthur",
     });
     expect(splitPromptIntoComposerSegments("bot:arthur")).toEqual([
