@@ -432,6 +432,20 @@ const launchesThread = McpToolAccess.startsThreads(
           ? (yield* context.threads.getThreadShell(caller.id).pipe(Effect.mapError(unavailable)))
               ?.botId
           : undefined;
+      if (
+        callerBotId !== undefined &&
+        project !== undefined &&
+        workspaceStrategy?.type === "existing_worktree"
+      ) {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const real = (path: string) =>
+          fileSystem.realPath(path).pipe(Effect.orElseSucceed(() => path));
+        if ((yield* real(workspaceStrategy.worktreePath)) === (yield* real(project.workspaceRoot)))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,
+          });
+      }
       const botNeedsWorktree =
         project !== undefined && asksForMainCheckout(callerBotId, workspaceStrategy);
       const botWorktree =
