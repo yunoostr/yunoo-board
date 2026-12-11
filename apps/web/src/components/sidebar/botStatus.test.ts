@@ -1,7 +1,15 @@
-import { BotId, EnvironmentId, ProviderInstanceId } from "@yunoo/contracts";
+import {
+  type Bot,
+  BotId,
+  type BotMessage,
+  BotMessageId,
+  EnvironmentId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botThreads, summarizeBotThreads } from "./botStatus";
+import { botsWaitedOn, botThreads, isWaiting, summarizeBotThreads } from "./botStatus";
 
 const idle = {
   hasActionableProposedPlan: false,
@@ -63,5 +71,50 @@ describe("botThreads", () => {
       "open",
       "settled",
     ]);
+  });
+});
+
+describe("botsWaitedOn", () => {
+  const arthur = ThreadId.make("arthur-task");
+  const camille = BotId.make("camille");
+  const team = [
+    { id: BotId.make("arthur"), name: "Arthur" },
+    { id: camille, name: "Camille" },
+  ] satisfies ReadonlyArray<Pick<Bot, "id" | "name">>;
+  const message = (fields: Partial<BotMessage>) =>
+    ({
+      id: BotMessageId.make("m1"),
+      type: "handoff",
+      fromBotId: BotId.make("arthur"),
+      fromThreadId: arthur,
+      toBotId: camille,
+      inReplyTo: null,
+      ...fields,
+    }) as BotMessage;
+
+  it("names the bot a thread sent a request to until it replies", () => {
+    const handoff = message({});
+    const reply = message({
+      id: BotMessageId.make("m2"),
+      type: "reply",
+      inReplyTo: handoff.id,
+      fromBotId: camille,
+      toBotId: BotId.make("arthur"),
+    });
+    expect(botsWaitedOn([handoff], team, arthur)).toEqual(["Camille"]);
+    expect(botsWaitedOn([handoff, reply], team, arthur)).toEqual([]);
+    expect(botsWaitedOn([handoff], team, ThreadId.make("other"))).toEqual([]);
+    expect(botsWaitedOn([message({ toBotId: BotId.make("gone") })], team, arthur)).toEqual([]);
+  });
+
+  it("lists each bot once, whatever the number of messages", () => {
+    const sent = [message({}), message({ id: BotMessageId.make("m2"), type: "question" })];
+    expect(botsWaitedOn(sent, team, arthur)).toEqual(["Camille"]);
+  });
+
+  it("does not call a working thread waiting", () => {
+    expect(isWaiting(idle, ["Camille"])).toBe(true);
+    expect(isWaiting(working, ["Camille"])).toBe(false);
+    expect(isWaiting(idle, [])).toBe(false);
   });
 });

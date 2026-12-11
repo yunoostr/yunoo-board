@@ -1,4 +1,5 @@
-import type { BotId, EnvironmentId } from "@yunoo/contracts";
+import { unansweredMessagesFrom } from "@yunoo/client-runtime/state/botMail";
+import type { Bot, BotId, BotMessage, EnvironmentId, ThreadId } from "@yunoo/contracts";
 
 import type { SidebarThreadSummary } from "../../types";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
@@ -33,3 +34,19 @@ export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {
   }
   return { running, needsDecision };
 }
+
+/** Names of the bots this thread wrote to that have not answered yet. */
+export function botsWaitedOn(
+  messages: ReadonlyArray<BotMessage>,
+  bots: ReadonlyArray<Pick<Bot, "id" | "name">>,
+  threadId: ThreadId,
+): ReadonlyArray<string> {
+  const names = unansweredMessagesFrom(messages, threadId).flatMap(
+    (message) => bots.find((bot) => bot.id === message.toBotId)?.name ?? [],
+  );
+  return [...new Set(names)];
+}
+
+/** A thread that is working is not waiting: it may still be writing after it sent the message. */
+export const isWaiting = (thread: BotThreadStatus, waitedOn: ReadonlyArray<string>) =>
+  waitedOn.length > 0 && resolveThreadStatusPill({ thread })?.pulse !== true;
