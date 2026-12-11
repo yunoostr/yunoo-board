@@ -11871,8 +11871,8 @@
   "c81abe4d648e4c27": "Överlämning",
   "8aa36bd095d8ae52": "Svar",
   "e91bed9e1f04dca8": "Utbytet kunde inte uppdateras.",
-  "8a810362c02d9175": [
-    "Botuppgifter som öppnats av varandra via post skickade ",
+  "46d0c7b79e6ae43a": [
+    "Botar öppnade uppgifter åt varandra via post och skickade ",
     ["count"],
     " meddelanden i den här kedjan. Nästa väntar på dig."
   ],

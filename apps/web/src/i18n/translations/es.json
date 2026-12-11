@@ -11914,8 +11914,8 @@
   "c81abe4d648e4c27": "Traspaso",
   "8aa36bd095d8ae52": "Respuesta",
   "e91bed9e1f04dca8": "No se pudo actualizar el intercambio.",
-  "8a810362c02d9175": [
-    "Tareas de bots abiertas por correo unas desde otras enviaron ",
+  "46d0c7b79e6ae43a": [
+    "Los bots se abrieron tareas por correo unos a otros y enviaron ",
     ["count"],
     " mensajes en esta cadena. El siguiente espera tu decisión."
   ],

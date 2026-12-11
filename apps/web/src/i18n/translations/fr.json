@@ -11972,8 +11972,8 @@
   "c81abe4d648e4c27": "Transfert",
   "8aa36bd095d8ae52": "Réponse",
   "e91bed9e1f04dca8": "L’échange n’a pas pu être mis à jour.",
-  "8a810362c02d9175": [
-    "Des tâches de bots ouvertes par courrier les unes après les autres ont envoyé ",
+  "46d0c7b79e6ae43a": [
+    "Des bots se sont ouvert des tâches par courrier et ont envoyé ",
     ["count"],
     " messages dans cette chaîne. Le suivant attend votre décision."
   ],

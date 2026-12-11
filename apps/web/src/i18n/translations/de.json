@@ -12012,8 +12012,8 @@
   "c81abe4d648e4c27": "Übergabe",
   "8aa36bd095d8ae52": "Antwort",
   "e91bed9e1f04dca8": "Der Austausch konnte nicht aktualisiert werden.",
-  "8a810362c02d9175": [
-    "Per Nachricht voneinander geöffnete Bot-Aufgaben haben in dieser Kette ",
+  "46d0c7b79e6ae43a": [
+    "Bots haben einander per Nachricht Aufgaben geöffnet und in dieser Kette ",
     ["count"],
     " Nachrichten geschickt. Die nächste wartet auf dich."
   ],

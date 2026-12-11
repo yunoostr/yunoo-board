@@ -124,7 +124,7 @@ export function InboxBetweenBotsDetail(props: {
     <div className="flex flex-col gap-5">
       {item.chainMessageCount !== undefined ? (
         <p className="text-sm text-muted-foreground">
-          {gt`Bot tasks opened by mail from one another sent ${{ count: item.chainMessageCount }} messages in this chain. The next one waits for you.`}
+          {gt`Bots opened tasks for one another by mail and sent ${{ count: item.chainMessageCount }} messages in this chain. The next one waits for you.`}
         </p>
       ) : first === undefined ? null : (
         <p className="text-sm text-muted-foreground">

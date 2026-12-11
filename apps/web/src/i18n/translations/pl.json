@@ -12974,8 +12974,8 @@
   "c81abe4d648e4c27": "Przekazanie",
   "8aa36bd095d8ae52": "Odpowiedź",
   "e91bed9e1f04dca8": "Nie udało się zaktualizować wymiany.",
-  "8a810362c02d9175": [
-    "Zadania botów otwierane przez siebie nawzajem pocztą wysłały w tym łańcuchu wiadomości: ",
+  "46d0c7b79e6ae43a": [
+    "Boty otwierały sobie nawzajem zadania pocztą i wysłały w tym łańcuchu wiadomości: ",
     ["count"],
     ". Następna czeka na Ciebie."
   ],

@@ -11792,8 +11792,8 @@
   "c81abe4d648e4c27": "Handoff",
   "8aa36bd095d8ae52": "Reply",
   "e91bed9e1f04dca8": "The exchange couldn't be updated.",
-  "8a810362c02d9175": [
-    "Bot tasks opened by mail from one another sent ",
+  "46d0c7b79e6ae43a": [
+    "Bots opened tasks for one another by mail and sent ",
     ["count"],
     " messages in this chain. The next one waits for you."
   ],

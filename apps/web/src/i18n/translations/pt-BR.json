@@ -11957,8 +11957,8 @@
   "c81abe4d648e4c27": "Repasse",
   "8aa36bd095d8ae52": "Resposta",
   "e91bed9e1f04dca8": "Não foi possível atualizar a troca.",
-  "8a810362c02d9175": [
-    "Tarefas de bots abertas por correio umas pelas outras enviaram ",
+  "46d0c7b79e6ae43a": [
+    "Os bots abriram tarefas uns para os outros por correio e enviaram ",
     ["count"],
     " mensagens nesta cadeia. A próxima aguarda você."
   ],
