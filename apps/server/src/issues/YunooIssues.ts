@@ -15,6 +15,8 @@ import {
   YunooIssue as YunooIssueSchema,
   type YunooIssueSetProjectKeyInput,
   type YunooIssueUpdateInput,
+  YunooIssueView,
+  type YunooIssueViewSaveInput,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -57,6 +59,13 @@ const StoredEntry = Schema.Struct({
   createdAt: Schema.String,
 });
 const decodeEntries = Schema.decodeEffect(Schema.Array(StoredEntry));
+
+const StoredView = Schema.Struct({
+  ...YunooIssueView.fields,
+  filters: Schema.fromJsonString(YunooIssueView.fields.filters),
+});
+const decodeViews = Schema.decodeEffect(Schema.Array(StoredView));
+const encodeFilters = Schema.encodeEffect(Schema.fromJsonString(YunooIssueView.fields.filters));
 
 const sameActor = Schema.toEquivalence(Schema.NullOr(YunooIssueActor));
 const IDENTIFIER = /^([A-Z][A-Z0-9]*)-(\d+)$/;
@@ -102,7 +111,13 @@ export class YunooIssues extends Context.Service<
     readonly setProjectKey: (
       input: YunooIssueSetProjectKeyInput,
     ) => Effect.Effect<ReadonlyArray<YunooIssue>, YunooIssueError>;
-    /** Every issue first, then each one that is added or changes. */
+    /** Every saved view, oldest first. */
+    readonly views: Effect.Effect<ReadonlyArray<YunooIssueView>, YunooIssueError>;
+    readonly saveView: (
+      input: YunooIssueViewSaveInput,
+    ) => Effect.Effect<YunooIssueView, YunooIssueError>;
+    readonly deleteView: (id: string) => Effect.Effect<YunooIssueView, YunooIssueError>;
+    /** Every issue and view first, then each one that is added or changes. */
     readonly events: Stream.Stream<YunooIssueEvent, YunooIssueError>;
   }
 >()("yunoo/issues/YunooIssues") {}
@@ -423,11 +438,47 @@ const make = Effect.gen(function* () {
     return renamed;
   }, writes.withPermits(1));
 
+  const views = stored(
+    sql<typeof StoredView.Encoded>`
+      SELECT view_id AS "id", name, filters_json AS "filters", display, created_at AS "createdAt"
+      FROM yunoo_issue_views ORDER BY created_at, view_id
+    `.pipe(Effect.flatMap(decodeViews)),
+  );
+  const publishViews = Effect.flatMap(views, (all) =>
+    PubSub.publish(changes, { type: "views", views: all }),
+  );
+
+  const saveView = Effect.fn("YunooIssues.saveView")(function* (input: YunooIssueViewSaveInput) {
+    const view: YunooIssueView = {
+      id: yield* newId,
+      name: input.name,
+      filters: input.filters,
+      display: input.display,
+      createdAt: yield* now,
+    };
+    const filters = yield* stored(encodeFilters(view.filters));
+    yield* stored(sql`
+      INSERT INTO yunoo_issue_views (view_id, name, filters_json, display, created_at)
+      VALUES (${view.id}, ${view.name}, ${filters}, ${view.display}, ${view.createdAt})
+    `);
+    yield* publishViews;
+    return view;
+  }, writes.withPermits(1));
+
+  const deleteView = Effect.fn("YunooIssues.deleteView")(function* (id: string) {
+    const found = (yield* views).find((view) => view.id === id);
+    if (found === undefined) return yield* notFound(`There is no view ${id}.`);
+    yield* stored(sql`DELETE FROM yunoo_issue_views WHERE view_id = ${id}`);
+    yield* publishViews;
+    return found;
+  }, writes.withPermits(1));
+
   const events: YunooIssues["Service"]["events"] = Stream.unwrap(
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(changes);
       const first: YunooIssueEvent = { type: "snapshot", issues: yield* issues(NEWEST_FIRST) };
-      return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+      const saved: YunooIssueEvent = { type: "views", views: yield* views };
+      return Stream.make(first, saved).pipe(Stream.concat(Stream.fromSubscription(subscription)));
     }),
   );
 
@@ -441,6 +492,9 @@ const make = Effect.gen(function* () {
       return yield* update({ id: YunooIssueId.make(ref), status: "canceled" }, actor);
     }),
     setProjectKey,
+    views,
+    saveView,
+    deleteView,
     events,
   });
 });

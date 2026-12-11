@@ -166,10 +166,53 @@ export const YunooIssueSetProjectKeyInput = Schema.Struct({
 });
 export type YunooIssueSetProjectKeyInput = typeof YunooIssueSetProjectKeyInput.Type;
 
-/** A deleted issue is canceled, not removed, so changes are only ever upserts. */
+/** `bots` stands for every bot at once; the filter then keeps working when bots come and go. */
+export const YunooIssueAssigneeFilter = Schema.Union([
+  YunooIssueActor,
+  Schema.Struct({ type: Schema.Literal("bots") }),
+]);
+export type YunooIssueAssigneeFilter = typeof YunooIssueAssigneeFilter.Type;
+
+/** An issue stays when it matches one value of every facet that lists any. */
+export const YunooIssueFilters = Schema.Struct({
+  status: Schema.Array(YunooIssueStatus),
+  priority: Schema.Array(YunooIssuePriority),
+  assignee: Schema.Array(YunooIssueAssigneeFilter),
+  createdBy: Schema.Array(YunooIssueActor),
+  labels: Labels,
+  projectIds: Schema.Array(ProjectId),
+});
+export type YunooIssueFilters = typeof YunooIssueFilters.Type;
+
+export const YunooIssueDisplay = Schema.Literals(["list", "board"]);
+export type YunooIssueDisplay = typeof YunooIssueDisplay.Type;
+
+/** A named set of filters and a display, kept by the server next to the default views. */
+export const YunooIssueView = Schema.Struct({
+  id: Schema.String,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(80)),
+  filters: YunooIssueFilters,
+  display: YunooIssueDisplay,
+  createdAt: IsoDateTime,
+});
+export type YunooIssueView = typeof YunooIssueView.Type;
+
+export const YunooIssueViewSaveInput = Schema.Struct({
+  name: YunooIssueView.fields.name,
+  filters: YunooIssueFilters,
+  display: YunooIssueDisplay,
+});
+export type YunooIssueViewSaveInput = typeof YunooIssueViewSaveInput.Type;
+
+export const YunooIssueViewDeleteInput = Schema.Struct({ id: Schema.String });
+export type YunooIssueViewDeleteInput = typeof YunooIssueViewDeleteInput.Type;
+
+/** A deleted issue is canceled, not removed, so issue changes are only ever upserts. */
 export const YunooIssueEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), issues: Schema.Array(YunooIssue) }),
   Schema.Struct({ type: Schema.Literal("upserted"), issue: YunooIssue }),
+  /** Every saved view, oldest first; sent after the snapshot and whenever a view is saved or deleted. */
+  Schema.Struct({ type: Schema.Literal("views"), views: Schema.Array(YunooIssueView) }),
 ]);
 export type YunooIssueEvent = typeof YunooIssueEvent.Type;
 

@@ -2,7 +2,14 @@ import { BotId, IsoDateTime, ProjectId, type YunooIssue, YunooIssueId } from "@y
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupIssuesByStatus, issueInView, parseLabels } from "./yunooIssues.logic";
+import {
+  DEFAULT_YUNOO_ISSUE_VIEWS,
+  NO_YUNOO_ISSUE_FILTERS,
+  groupIssuesByStatus,
+  issueMatchesFilters,
+  parseLabels,
+  sameYunooIssueFilters,
+} from "./yunooIssues.logic";
 
 const decodeIssueId = Schema.decodeSync(YunooIssueId);
 const decodeProjectId = Schema.decodeSync(ProjectId);
@@ -27,23 +34,50 @@ const issue = (id: string, overrides: Partial<YunooIssue> = {}): YunooIssue => (
   ...overrides,
 });
 
-describe("issueInView", () => {
+describe("issueMatchesFilters", () => {
   const todo = issue("todo");
   const done = issue("done", { status: "done" });
   const backlog = issue("backlog", { status: "backlog" });
   const botIssue = issue("bot", {
     status: "in_review",
+    priority: "urgent",
+    labels: ["bug"],
     assignee: { type: "bot", botId: decodeBotId("arthur") },
   });
-  const all = [todo, done, backlog, botIssue];
+  const mine = issue("mine", { priority: "urgent", assignee: { type: "owner" } });
+  const all = [todo, done, backlog, botIssue, mine];
+  const titles = (filters: Partial<typeof NO_YUNOO_ISSUE_FILTERS>) =>
+    all
+      .filter((entry) => issueMatchesFilters(entry, { ...NO_YUNOO_ISSUE_FILTERS, ...filters }))
+      .map((entry) => entry.title);
 
-  it("keeps the issues each view is for", () => {
-    const ids = (view: Parameters<typeof issueInView>[1]) =>
-      all.filter((entry) => issueInView(entry, view)).map((entry) => entry.title);
-    expect(ids("all")).toEqual(["todo", "done", "backlog", "bot"]);
-    expect(ids("active")).toEqual(["todo", "bot"]);
-    expect(ids("backlog")).toEqual(["backlog"]);
-    expect(ids("bots")).toEqual(["bot"]);
+  it("keeps the issues each default view is for", () => {
+    const view = (key: string) =>
+      titles(DEFAULT_YUNOO_ISSUE_VIEWS.find((entry) => entry.key === key)?.filters ?? {});
+    expect(view("all")).toEqual(["todo", "done", "backlog", "bot", "mine"]);
+    expect(view("active")).toEqual(["todo", "bot", "mine"]);
+    expect(view("backlog")).toEqual(["backlog"]);
+    expect(view("bots")).toEqual(["bot"]);
+  });
+
+  it("matches one value of each facet, with Me and the bots apart", () => {
+    expect(titles({ priority: ["urgent"] })).toEqual(["bot", "mine"]);
+    expect(titles({ priority: ["urgent"], assignee: [{ type: "owner" }] })).toEqual(["mine"]);
+    expect(titles({ assignee: [{ type: "bot", botId: decodeBotId("arthur") }] })).toEqual(["bot"]);
+    expect(titles({ assignee: [{ type: "owner" }, { type: "bots" }] })).toEqual(["bot", "mine"]);
+    expect(titles({ labels: ["bug", "ui"] })).toEqual(["bot"]);
+    expect(
+      titles({ createdBy: [{ type: "owner" }], projectIds: [decodeProjectId("other")] }),
+    ).toEqual([]);
+  });
+});
+
+describe("sameYunooIssueFilters", () => {
+  it("ignores the order of the values", () => {
+    const left = { ...NO_YUNOO_ISSUE_FILTERS, status: ["todo", "done"] as const };
+    expect(sameYunooIssueFilters(left, { ...left, status: ["done", "todo"] })).toBe(true);
+    expect(sameYunooIssueFilters(left, { ...left, status: ["todo"] })).toBe(false);
+    expect(sameYunooIssueFilters(left, NO_YUNOO_ISSUE_FILTERS)).toBe(false);
   });
 });
 

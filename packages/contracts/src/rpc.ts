@@ -508,6 +508,9 @@ import {
   YunooIssueListInput,
   YunooIssueSetProjectKeyInput,
   YunooIssueUpdateInput,
+  YunooIssueView,
+  YunooIssueViewDeleteInput,
+  YunooIssueViewSaveInput,
 } from "./issues.ts";
 import {
   ProjectCloneActionInput,
@@ -744,6 +747,8 @@ export const WS_METHODS = {
   yunooIssuesComment: "yunooIssues.comment",
   yunooIssuesDelete: "yunooIssues.delete",
   yunooIssuesSetProjectKey: "yunooIssues.setProjectKey",
+  yunooIssuesSaveView: "yunooIssues.saveView",
+  yunooIssuesDeleteView: "yunooIssues.deleteView",
 
   pullRequestsList: "pullRequests.list",
   pullRequestsListStats: "pullRequests.listStats",
@@ -2798,6 +2803,18 @@ const WsYunooIssuesSetProjectKeyRpc = Rpc.make(WS_METHODS.yunooIssuesSetProjectK
   error: YunooIssueRpcError,
 });
 
+const WsYunooIssuesSaveViewRpc = Rpc.make(WS_METHODS.yunooIssuesSaveView, {
+  payload: YunooIssueViewSaveInput,
+  success: YunooIssueView,
+  error: YunooIssueRpcError,
+});
+
+const WsYunooIssuesDeleteViewRpc = Rpc.make(WS_METHODS.yunooIssuesDeleteView, {
+  payload: YunooIssueViewDeleteInput,
+  success: YunooIssueView,
+  error: YunooIssueRpcError,
+});
+
 const WsSecretsAnswerRequestRpc = Rpc.make(WS_METHODS.secretsAnswerRequest, {
   payload: SecretRequestAnswerInput,
   error: Schema.Union([SecretRequestError, EnvironmentAuthorizationError]),
@@ -2960,6 +2977,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsYunooIssuesCommentRpc,
   WsYunooIssuesDeleteRpc,
   WsYunooIssuesSetProjectKeyRpc,
+  WsYunooIssuesSaveViewRpc,
+  WsYunooIssuesDeleteViewRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

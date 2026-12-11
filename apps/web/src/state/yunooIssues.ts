@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createYunooIssueEnvironmentAtoms } from "@yunoo/client-runtime/state/yunooIssues";
-import type { EnvironmentId, YunooIssue } from "@yunoo/contracts";
+import {
+  EMPTY_YUNOO_ISSUES_STATE,
+  type YunooIssuesState,
+  createYunooIssueEnvironmentAtoms,
+} from "@yunoo/client-runtime/state/yunooIssues";
+import type { EnvironmentId } from "@yunoo/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
@@ -8,18 +12,15 @@ import { useEnvironmentQueryData } from "./query";
 
 export const yunooIssueEnvironment = createYunooIssueEnvironmentAtoms(connectionAtomRuntime);
 
-const NO_ISSUES: ReadonlyArray<YunooIssue> = [];
-
-/** The issues kept by this computer's own server, newest first. */
-export function usePrimaryYunooIssues(): {
+/** The issues (newest first) and saved views kept by this computer's own server. */
+export function usePrimaryYunooIssues(): YunooIssuesState & {
   readonly environmentId: EnvironmentId | null;
-  readonly issues: ReadonlyArray<YunooIssue>;
   /** False until the server has sent its first list. */
   readonly loaded: boolean;
 } {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  const issues = useEnvironmentQueryData(
+  const state = useEnvironmentQueryData(
     environmentId === null ? null : yunooIssueEnvironment.list({ environmentId, input: {} }),
   );
-  return { environmentId, issues: issues ?? NO_ISSUES, loaded: issues !== null };
+  return { environmentId, ...(state ?? EMPTY_YUNOO_ISSUES_STATE), loaded: state !== null };
 }

@@ -156,6 +156,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.yunooIssuesComment]: "issues",
   [WS_METHODS.yunooIssuesDelete]: "issues",
   [WS_METHODS.yunooIssuesSetProjectKey]: "issues",
+  [WS_METHODS.yunooIssuesSaveView]: "issues",
+  [WS_METHODS.yunooIssuesDeleteView]: "issues",
   [WS_METHODS.secretsAnswerRequest]: "secrets",
   [WS_METHODS.pullRequestsList]: "pull-requests",
   [WS_METHODS.pullRequestsListStats]: "pull-requests",

@@ -150,6 +150,7 @@ import Migration0136 from "./Migrations/136_BotMessages.ts";
 import Migration0137 from "./Migrations/137_BotExchanges.ts";
 import Migration0138 from "./Migrations/138_BotChains.ts";
 import Migration0139 from "./Migrations/139_YunooIssues.ts";
+import Migration0140 from "./Migrations/140_YunooIssueViews.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -292,6 +293,7 @@ const migrationEntries = [
   [137, "BotExchanges", Migration0137],
   [138, "BotChains", Migration0138],
   [139, "YunooIssues", Migration0139],
+  [140, "YunooIssueViews", Migration0140],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
