@@ -68,6 +68,7 @@ export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./bots.ts";
 export * from "./inbox.ts";
+export * from "./issues.ts";
 export * from "./milestones.ts";
 export * from "./workflow.ts";
 export * from "./worktreeMcp.ts";

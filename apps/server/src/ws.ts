@@ -155,6 +155,7 @@ import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -326,6 +327,7 @@ import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 
+const OWNER = { type: "owner" } as const;
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
@@ -1949,6 +1951,7 @@ export const layerWsRpc = (
       const bots = yield* Bots.Bots;
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
+      const yunooIssues = yield* YunooIssues.YunooIssues;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3118,6 +3121,16 @@ export const layerWsRpc = (
         [WS_METHODS.inboxSubscribe]: (_input) => inbox.events,
         [WS_METHODS.inboxMarkRead]: (input) => inbox.markRead(input),
         [WS_METHODS.inboxMarkDone]: (input) => inbox.markDone(input),
+        [WS_METHODS.yunooIssuesList]: (input) =>
+          yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
+        [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,
+        [WS_METHODS.yunooIssuesGet]: (input) => yunooIssues.get(input.id, OWNER),
+        [WS_METHODS.yunooIssuesCreate]: (input) => yunooIssues.create(input, OWNER),
+        [WS_METHODS.yunooIssuesUpdate]: (input) => yunooIssues.update(input, OWNER),
+        [WS_METHODS.yunooIssuesComment]: (input) => yunooIssues.comment(input, OWNER),
+        [WS_METHODS.yunooIssuesDelete]: (input) => yunooIssues.remove(input.id, OWNER),
+        [WS_METHODS.yunooIssuesSetProjectKey]: (input) =>
+          yunooIssues.setProjectKey(input).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.botsDecideExchange]: (input) =>
           botMail.decide(input).pipe(
             Effect.mapError(
