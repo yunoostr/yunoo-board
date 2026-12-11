@@ -78,6 +78,7 @@ const harness = () => {
   const finished = new Set<ThreadId>();
   const answer = new Map<ThreadId, string>();
   const pullRequests = new Map<ThreadId, ReadonlyArray<ThreadPullRequestLink>>();
+  const failLaunch = { on: false };
   const services = Layer.mergeAll(
     Layer.mock(Inbox.Inbox)({
       putHeld: (item) => Effect.sync(() => void (item.kind === "issue-plan" && held.push(item))),
@@ -96,7 +97,11 @@ const harness = () => {
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({
       resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
       checkWorktreeBase: () => Effect.void,
-      launch: (input) => Effect.sync(() => void launches.push(input)).pipe(Effect.as({} as never)),
+      launch: (input) =>
+        Effect.sync(() => void launches.push(input)).pipe(
+          Effect.andThen(failLaunch.on ? Effect.die(new Error("No worktree.")) : Effect.void),
+          Effect.as({} as never),
+        ),
     }),
     Layer.mock(ThreadManagementService.ThreadManagementService)({
       getThreadShell: (id) =>
@@ -138,7 +143,7 @@ const harness = () => {
     answer.set(threadId, text);
     return { type: "run.updated", threadId, payload: { status: "completed" } } as never;
   };
-  return { boot, launches, sends, interrupts, held, decided, runEnds, pullRequests };
+  return { boot, launches, sends, interrupts, held, decided, runEnds, pullRequests, failLaunch };
 };
 
 it.effect(
@@ -234,9 +239,15 @@ it.effect("starts nothing from a snapshot, and puts a waiting plan back after a 
       owner,
     );
     yield* work.sync(created, { start: false });
+    yield* work.sync(created, { start: true });
     assert.lengthOf(test.launches, 0);
 
-    yield* work.sync(created, { start: true });
+    yield* work.sync(yield* issues.update({ id: created.id, assignee: null }, owner), {
+      start: true,
+    });
+    yield* work.sync(yield* issues.update({ id: created.id, assignee: arthurActor }, owner), {
+      start: true,
+    });
     const threadId = test.launches[0]?.threadId;
     if (threadId === undefined) return assert.fail("the task has no thread");
     yield* work.handle(test.runEnds(threadId, "Plan: one line."));
@@ -250,3 +261,36 @@ it.effect("starts nothing from a snapshot, and puts a waiting plan back after a 
     );
   }).pipe(Effect.provide(SqlitePersistence.layerMemory));
 });
+
+it.effect(
+  "says why a task couldn't start, and tries again only when the bot is assigned again",
+  () => {
+    const test = harness();
+    test.failLaunch.on = true;
+    return Effect.gen(function* () {
+      const { work, issues } = yield* test.boot;
+      const created = yield* issues.create(
+        { projectId: app, title: "Broken", assignee: arthurActor },
+        owner,
+      );
+      yield* work.sync(created, { start: true });
+      const commented = (yield* issues.get(created.id, owner)).issue;
+      yield* work.sync(commented, { start: true });
+      assert.lengthOf(test.launches, 1);
+      const detail = yield* issues.get(created.id, owner);
+      assert.deepStrictEqual(
+        detail.comments.map((comment) => comment.body),
+        ["I couldn't start on this issue: No worktree."],
+      );
+
+      test.failLaunch.on = false;
+      yield* work.sync(yield* issues.update({ id: created.id, assignee: null }, owner), {
+        start: true,
+      });
+      yield* work.sync(yield* issues.update({ id: created.id, assignee: arthurActor }, owner), {
+        start: true,
+      });
+      assert.lengthOf(test.launches, 2);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory));
+  },
+);

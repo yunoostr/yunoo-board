@@ -92,7 +92,10 @@ export class IssueWork extends Context.Service<
     readonly decidePlan: (
       input: YunooIssuePlanDecisionInput,
     ) => Effect.Effect<void, YunooIssueError>;
-    /** Starts the task of a bot newly assigned to the issue, and stops one unassigned. */
+    /**
+     * Stops the task of a bot unassigned from the issue; with `start`, starts the task of a bot
+     * newly assigned. Without it, it only learns the issue's assignee.
+     */
     readonly sync: (issue: YunooIssue, options: { readonly start: boolean }) => Effect.Effect<void>;
     /** A finished run may have posted the plan; a linked pull request moves the issue to review. */
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
@@ -114,6 +117,8 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   // ponytail: one lock for every issue's task; per-issue locks if many bots work at once.
   const lock = yield* Semaphore.make(1);
+  // Only a new assignee starts a task: any other change, as a failed start's comment, must not retry.
+  const assignees = new Map<YunooIssueId, BotId | null>();
 
   const now = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const refuse = (message: string) => new YunooIssueError({ reason: "refused", message });
@@ -278,10 +283,13 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const task = yield* taskOf(issue.id);
           const assigned = issue.assignee?.type === "bot" ? issue.assignee.botId : null;
+          const before = assignees.get(issue.id);
+          assignees.set(issue.id, assigned);
           if (task !== null && task.botId !== assigned) yield* stop(task, issue);
           if (
             options.start &&
             assigned !== null &&
+            before !== assigned &&
             task?.botId !== assigned &&
             !CLOSED.has(issue.status)
           ) {
