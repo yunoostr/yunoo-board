@@ -215,6 +215,7 @@ import * as ServerConfigModule from "./config.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";
@@ -1690,6 +1691,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(Inbox.Inbox)({}),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
+  Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(UsageService.UsageService)({}),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),

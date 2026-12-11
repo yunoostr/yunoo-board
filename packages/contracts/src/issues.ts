@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, PositiveInt, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { BotId } from "./bots.ts";
 
 /**
@@ -43,6 +49,7 @@ const Markdown = Schema.String.check(Schema.isMaxLength(100_000));
 const Label = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const Labels = Schema.Array(Label).check(Schema.isMaxLength(50));
 const PullRequestUrl = TrimmedNonEmptyString.check(Schema.isMaxLength(2048));
+const PullRequestUrlInput = PullRequestUrl.check(Schema.isPattern(/^https?:\/\/\S+$/i));
 
 export const YunooIssue = Schema.Struct({
   id: YunooIssueId,
@@ -92,6 +99,12 @@ export const YunooIssueChange = Schema.Union([
     from: Schema.NullOr(PullRequestUrl),
     to: Schema.NullOr(PullRequestUrl),
   }),
+  /** The assigned bot's task on the issue started, or stopped when the bot was unassigned. */
+  Schema.Struct({
+    field: Schema.Literal("task"),
+    state: Schema.Literals(["started", "stopped"]),
+    threadId: ThreadId,
+  }),
 ]);
 export type YunooIssueChange = typeof YunooIssueChange.Type;
 
@@ -137,7 +150,7 @@ export const YunooIssueCreateInput = Schema.Struct({
   priority: Schema.optionalKey(YunooIssuePriority),
   assignee: Schema.optionalKey(Schema.NullOr(YunooIssueActor)),
   labels: Schema.optionalKey(Labels),
-  pullRequestUrl: Schema.optionalKey(Schema.NullOr(PullRequestUrl)),
+  pullRequestUrl: Schema.optionalKey(Schema.NullOr(PullRequestUrlInput)),
 });
 export type YunooIssueCreateInput = typeof YunooIssueCreateInput.Type;
 
@@ -150,7 +163,7 @@ export const YunooIssueUpdateInput = Schema.Struct({
   priority: Schema.optionalKey(YunooIssuePriority),
   assignee: Schema.optionalKey(Schema.NullOr(YunooIssueActor)),
   labels: Schema.optionalKey(Labels),
-  pullRequestUrl: Schema.optionalKey(Schema.NullOr(PullRequestUrl)),
+  pullRequestUrl: Schema.optionalKey(Schema.NullOr(PullRequestUrlInput)),
 });
 export type YunooIssueUpdateInput = typeof YunooIssueUpdateInput.Type;
 
@@ -206,6 +219,17 @@ export type YunooIssueViewSaveInput = typeof YunooIssueViewSaveInput.Type;
 
 export const YunooIssueViewDeleteInput = Schema.Struct({ id: Schema.String });
 export type YunooIssueViewDeleteInput = typeof YunooIssueViewDeleteInput.Type;
+
+/** The owner's answer to the plan an assigned bot posted on the issue. */
+export const YunooIssuePlanDecisionInput = Schema.Union([
+  Schema.Struct({ id: YunooIssueId, decision: Schema.Literal("approve") }),
+  Schema.Struct({
+    id: YunooIssueId,
+    decision: Schema.Literal("request-changes"),
+    text: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+  }),
+]);
+export type YunooIssuePlanDecisionInput = typeof YunooIssuePlanDecisionInput.Type;
 
 /** A deleted issue is canceled, not removed, so issue changes are only ever upserts. */
 export const YunooIssueEvent = Schema.Union([

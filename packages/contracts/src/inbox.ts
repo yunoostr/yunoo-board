@@ -18,6 +18,7 @@ import {
   ProviderRequestKind,
   RuntimeMode,
 } from "./providerPolicy.ts";
+import { YunooIssueId } from "./issues.ts";
 import { PullRequestReviewDecision } from "./pullRequest.ts";
 
 /** Derived from what the item points at, so the same decision keeps its id across restarts. */
@@ -33,6 +34,7 @@ export const InboxOutcome = Schema.Literals([
   "denied",
   "continued",
   "stopped",
+  "changes-requested",
 ]);
 export type InboxOutcome = typeof InboxOutcome.Type;
 
@@ -119,6 +121,18 @@ export const InboxBetweenBotsItem = Schema.Struct({
 });
 export type InboxBetweenBotsItem = typeof InboxBetweenBotsItem.Type;
 
+/** A bot assigned to an issue posted its plan there, and waits for the owner's go-ahead. */
+export const InboxIssuePlanItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("issue-plan"),
+  issueId: YunooIssueId,
+  /** As `YUN-12`. */
+  identifier: Schema.String,
+  /** The plan comment, clipped. */
+  plan: Schema.String,
+});
+export type InboxIssuePlanItem = typeof InboxIssuePlanItem.Type;
+
 /** An update, not a decision: a bot finished its task. `summary` is its first line. */
 export const InboxTaskDoneItem = Schema.Struct({
   ...InboxItemBase,
@@ -141,6 +155,7 @@ export const InboxItem = Schema.Union([
   InboxApprovalItem,
   InboxPullRequestReadyItem,
   InboxBetweenBotsItem,
+  InboxIssuePlanItem,
   InboxTaskDoneItem,
   InboxPreviewReadyItem,
 ]);

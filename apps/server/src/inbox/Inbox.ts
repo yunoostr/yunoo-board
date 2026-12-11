@@ -1,6 +1,7 @@
 import {
   type InboxBetweenBotsItem,
   type InboxEvent,
+  type InboxIssuePlanItem,
   InboxItem,
   InboxItemId,
   type InboxList,
@@ -200,9 +201,12 @@ export class Inbox extends Context.Service<
     readonly refreshThread: (threadId: ThreadId) => Effect.Effect<void>;
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     readonly handlePreview: (event: PreviewEvent) => Effect.Effect<void>;
-    /** Bot mail owns these: it puts an exchange held at its limit, then the owner's decision. */
-    readonly putBetweenBots: (item: InboxBetweenBotsItem) => Effect.Effect<void>;
-    readonly decideBetweenBots: (id: InboxItemId, outcome: InboxOutcome) => Effect.Effect<void>;
+    /**
+     * What another service holds for the owner, which puts it back after a restart: bot mail's
+     * exchanges at their limit, and assigned bots' plans. Then the owner's decision.
+     */
+    readonly putHeld: (item: InboxBetweenBotsItem | InboxIssuePlanItem) => Effect.Effect<void>;
+    readonly decideHeld: (id: InboxItemId, outcome: InboxOutcome) => Effect.Effect<void>;
     /** Every active thread that may hold an item. */
     readonly rebuild: Effect.Effect<void>;
   }
@@ -217,7 +221,7 @@ const make = Effect.gen(function* () {
   const marks = new Map<InboxItemId, Marks>();
   const decided = new Map<InboxItemId, InboxItem>();
   const previews = new Map<InboxItemId, InboxItem>();
-  const betweenBots = new Map<InboxItemId, InboxItem>();
+  const held = new Map<InboxItemId, InboxItem>();
 
   const decidedRows = yield* sql<{ readonly item_id: string; readonly payload_json: string }>`
     SELECT item_id, payload_json FROM inbox_decided_items ORDER BY decided_at DESC LIMIT ${MAX_DECIDED}
@@ -270,7 +274,7 @@ const make = Effect.gen(function* () {
     [
       ...[...byThread.values()].flatMap((items) => [...items.values()]),
       ...previews.values(),
-      ...betweenBots.values(),
+      ...held.values(),
     ]
       .map(withMarks)
       .concat([...decided.values()])
@@ -496,9 +500,12 @@ const make = Effect.gen(function* () {
   const forgetLeftovers = lock.withPermits(1)(
     Effect.suspend(() => {
       const present = new Set(allItems().map((item) => item.id));
-      // Bot mail puts its held exchanges back after a restart, maybe after this build.
+      // Held items come back after a restart from their own service, maybe after this build.
       return forget(
-        [...marks.keys()].filter((id) => !present.has(id) && !id.startsWith("between-bots:")),
+        [...marks.keys()].filter(
+          (id) =>
+            !present.has(id) && !id.startsWith("between-bots:") && !id.startsWith("issue-plan:"),
+        ),
       );
     }),
   );
@@ -585,20 +592,20 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const putBetweenBots: Inbox["Service"]["putBetweenBots"] = (item) =>
+  const putHeld: Inbox["Service"]["putHeld"] = (item) =>
     lock.withPermits(1)(
       Effect.suspend(() => {
-        betweenBots.set(item.id, item);
+        held.set(item.id, item);
         return publish({ type: "upserted", item: withMarks(item) });
       }),
     );
 
-  const decideBetweenBots: Inbox["Service"]["decideBetweenBots"] = (id, outcome) =>
+  const decideHeld: Inbox["Service"]["decideHeld"] = (id, outcome) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
-        const item = betweenBots.get(id);
+        const item = held.get(id);
         if (item === undefined) return;
-        betweenBots.delete(id);
+        held.delete(id);
         const next: InboxItem = {
           ...withMarks(item),
           doneAt: DateTime.formatIso(yield* DateTime.now),
@@ -665,8 +672,8 @@ const make = Effect.gen(function* () {
     refreshThread,
     handle,
     handlePreview,
-    putBetweenBots,
-    decideBetweenBots,
+    putHeld,
+    decideHeld,
     rebuild,
   });
 });

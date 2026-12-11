@@ -559,7 +559,7 @@ const make = Effect.gen(function* () {
 
   const showHeld = (exchangeId: BotMessageId) =>
     heldItem(exchangeId).pipe(
-      Effect.flatMap((item) => (item === null ? Effect.void : inbox.putBetweenBots(item))),
+      Effect.flatMap((item) => (item === null ? Effect.void : inbox.putHeld(item))),
       Effect.catchCause((cause) =>
         Effect.logWarning("showing a held bot exchange in the inbox failed", {
           exchangeId,
@@ -864,7 +864,7 @@ const make = Effect.gen(function* () {
         `,
       );
       for (const message of settled) yield* publish(message);
-      for (const other of otherHeld) yield* inbox.decideBetweenBots(other.id, "stopped");
+      for (const other of otherHeld) yield* inbox.decideHeld(other.id, "stopped");
     }
     const latestThread = new Map<Bot["id"], ThreadId>();
     for (const message of item.messages) {
@@ -916,7 +916,7 @@ const make = Effect.gen(function* () {
         : input.decision === "stop"
           ? "stopped"
           : "answered";
-    yield* inbox.decideBetweenBots(item.id, outcome);
+    yield* inbox.decideHeld(item.id, outcome);
   });
 
   const catchUp: BotMail["Service"]["catchUp"] = Effect.gen(function* () {
