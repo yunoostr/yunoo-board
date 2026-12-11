@@ -117,4 +117,9 @@ describe("botsWaitedOn", () => {
     expect(isWaiting(working, ["Camille"])).toBe(false);
     expect(isWaiting(idle, [])).toBe(false);
   });
+
+  it("shows the decision, not the wait on a bot, when you have to decide", () => {
+    expect(isWaiting({ ...idle, hasPendingApprovals: true }, ["Camille"])).toBe(false);
+    expect(isWaiting({ ...idle, hasPendingUserInput: true }, ["Camille"])).toBe(false);
+  });
 });

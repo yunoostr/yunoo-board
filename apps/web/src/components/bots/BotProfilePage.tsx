@@ -349,7 +349,7 @@ function MailRow({
   const stateLabel = {
     sent: gt`Sent`,
     waiting: gt`Waiting`,
-    answered: gt`Answered`,
+    answered: entry.kind === "reply" ? gt`Replied` : gt`Answered`,
     held: gt`Waiting for you`,
     dropped: gt`Not delivered`,
   }[state];
@@ -417,13 +417,13 @@ function ActivityTab(props: {
   const gt = useGT();
   const shortDateTime = useShortDateTime();
   const { messages } = usePrimaryBotMail();
-  const { bots } = usePrimaryBots();
+  const { bots, loaded } = usePrimaryBots();
   const [direction, setDirection] = useState<ActivityDirection>("all");
   const [kind, setKind] = useState<ActivityKind>("all");
   const entries = botActivityFeed(props.threads, messages, props.bot.id);
   const shown = filterBotActivity(entries, { direction, kind });
   const nameOf = (id: BotId) =>
-    bots.find((candidate) => candidate.id === id)?.name ?? gt`a deleted bot`;
+    bots.find((candidate) => candidate.id === id)?.name ?? (loaded ? gt`a deleted bot` : gt`a bot`);
   if (entries.length === 0) {
     return (
       <Empty size="compact">

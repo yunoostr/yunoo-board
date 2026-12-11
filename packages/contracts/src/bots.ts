@@ -282,6 +282,7 @@ export const BotMessageId = TrimmedNonEmptyString.check(Schema.isMaxLength(128))
   Schema.brand("BotMessageId"),
 );
 export type BotMessageId = typeof BotMessageId.Type;
+const isBotMessageId = Schema.is(BotMessageId);
 
 export const BotMessageType = Schema.Literals(["question", "handoff", "reply"]);
 export type BotMessageType = typeof BotMessageType.Type;
@@ -323,7 +324,7 @@ export const BotMessage = Schema.Struct({
 });
 export type BotMessage = typeof BotMessage.Type;
 
-/** The first event is every message; later ones are single messages that were added or changed. */
+/** The first event is the recent messages and every one still waiting; later ones are single messages that were added or changed. */
 export const BotMailEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), messages: Schema.Array(BotMessage) }),
   Schema.Struct({ type: Schema.Literal("upserted"), message: BotMessage }),
@@ -337,10 +338,11 @@ export const botMailThreadMessageId = (id: BotMessageId) =>
   `${BOT_MAIL_THREAD_MESSAGE_PREFIX}${id}`;
 
 /** The bot message a thread message carries, or null when a person or an agent wrote it. */
-export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | null =>
-  messageId.startsWith(BOT_MAIL_THREAD_MESSAGE_PREFIX)
-    ? BotMessageId.make(messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length))
-    : null;
+export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | null => {
+  if (!messageId.startsWith(BOT_MAIL_THREAD_MESSAGE_PREFIX)) return null;
+  const id = messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length);
+  return isBotMessageId(id) ? id : null;
+};
 
 /** Messages two bots exchange before the owner decides whether they go on (owner decision). */
 export const BOT_EXCHANGE_MESSAGE_LIMIT = 4;

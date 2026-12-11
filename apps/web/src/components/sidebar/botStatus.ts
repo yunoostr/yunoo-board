@@ -22,17 +22,20 @@ export function botThreads<
   );
 }
 
+export const needsDecision = (thread: BotThreadStatus) =>
+  thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest;
+
 export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {
   let running = 0;
-  let needsDecision = 0;
+  let decisions = 0;
   for (const thread of threads) {
-    if (thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest) {
-      needsDecision += 1;
+    if (needsDecision(thread)) {
+      decisions += 1;
     } else if (resolveThreadStatusPill({ thread })?.pulse === true) {
       running += 1;
     }
   }
-  return { running, needsDecision };
+  return { running, needsDecision: decisions };
 }
 
 /** Names of the bots this thread wrote to that have not answered yet. */
@@ -47,6 +50,8 @@ export function botsWaitedOn(
   return [...new Set(names)];
 }
 
-/** A thread that is working is not waiting: it may still be writing after it sent the message. */
+/** A thread that is working, or waits for you, is not waiting on a bot: the bot may still be writing, or its answer can't matter until you decide. */
 export const isWaiting = (thread: BotThreadStatus, waitedOn: ReadonlyArray<string>) =>
-  waitedOn.length > 0 && resolveThreadStatusPill({ thread })?.pulse !== true;
+  waitedOn.length > 0 &&
+  !needsDecision(thread) &&
+  resolveThreadStatusPill({ thread })?.pulse !== true;
