@@ -1338,6 +1338,30 @@
       }
     ]
   ],
+  "bd0a34e712f49292": ["Replied to ", ["bot"]],
+  "4b8075216edb4c47": ["Asked ", ["bot"]],
+  "d20700beb2747150": ["Sent a handoff to ", ["bot"]],
+  "151c77a158b0e14a": ["Tried to write to ", ["bot"]],
+  "4de12cb1f016e827": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote to ", ["count"], " bot"],
+        "other": ["Wrote to bots ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a80100cb3e0d8e3e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write to ", ["count"], " bot"],
+        "other": ["Tried to write to bots ", ["count"], " times"]
+      }
+    ]
+  ],
   "8c1d2bab52241228": [
     [
       "count",
@@ -8935,6 +8959,13 @@
   "2188eee8f81b0f51": "Subagent öffnen",
   "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Hintergrundarbeit",
+  "7b72b4560abc1ae8": "Question",
+  "58a22a53d0c7b34f": "Handoff",
+  "0607f46a6df2da04": "Reply",
+  "3824d29c8e4a162a": ["Written by ", ["name"], ", not by you"],
+  "f09166916b051c7d": ["Open ", ["name"], "'s task"],
+  "6f850a2d501c9b19": "Open linked thread",
+  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
   "3a630343c380cc91": "Terminal-Ausgabe kann nicht zu einer Antwort auf eine Frage hinzugefügt werden.",

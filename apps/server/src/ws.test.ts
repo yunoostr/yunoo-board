@@ -212,6 +212,7 @@ import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
+import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -1686,6 +1687,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadManagement.ThreadManagementService)({}),
   Layer.mock(Bots.Bots)({}),
   Layer.mock(Inbox.Inbox)({}),
+  Layer.mock(BotMail.BotMail)({}),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(UsageService.UsageService)({}),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),

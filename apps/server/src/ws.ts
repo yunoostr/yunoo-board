@@ -50,6 +50,7 @@ import {
   type ScheduledTaskListResult,
   WorkflowRequestError,
   AuthSessionId,
+  BotStorageError,
   type DiscoveredLocalServerList,
   type EditorId,
   type FileManagerRevealKind,
@@ -150,6 +151,7 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
+import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
@@ -1944,6 +1946,7 @@ export const layerWsRpc = (
       const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
       const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
       const bots = yield* Bots.Bots;
+      const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
@@ -3106,6 +3109,10 @@ export const layerWsRpc = (
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),
         [WS_METHODS.botsDelete]: (input) => bots.remove(input.id),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
+        [WS_METHODS.botMailSubscribe]: (_input) =>
+          botMail.events.pipe(
+            Stream.mapError((cause) => new BotStorageError({ operation: "read", cause })),
+          ),
         [WS_METHODS.inboxList]: (_input) => inbox.list,
         [WS_METHODS.inboxSubscribe]: (_input) => inbox.events,
         [WS_METHODS.inboxMarkRead]: (input) => inbox.markRead(input),

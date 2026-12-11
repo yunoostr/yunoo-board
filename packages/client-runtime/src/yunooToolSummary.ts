@@ -1159,6 +1159,42 @@ export function summarizeYunooToolCalls(
           );
       break;
     }
+    case "send-to-bot": {
+      const count = selected.length;
+      const first = selected[0];
+      const bot = id(first?.input?.to);
+      const type = id(first?.input?.type);
+      if (count === 1 && bot !== undefined) {
+        label = done
+          ? type === "reply"
+            ? resolve(msg`Replied to ${{ bot }}`)
+            : type === "question"
+              ? resolve(msg`Asked ${{ bot }}`)
+              : resolve(msg`Sent a handoff to ${{ bot }}`)
+          : resolve(msg`Tried to write to ${{ bot }}`);
+      } else {
+        label = done
+          ? resolve(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Wrote to ${{ count }} bot`,
+                  other: part`Wrote to bots ${{ count }} times`,
+                },
+              )}`,
+            )
+          : resolve(
+              msg`${plural(
+                { count },
+                {
+                  one: part`Tried to write to ${{ count }} bot`,
+                  other: part`Tried to write to bots ${{ count }} times`,
+                },
+              )}`,
+            );
+      }
+      break;
+    }
     case "thread-list": {
       const count = selected.length;
       label = done

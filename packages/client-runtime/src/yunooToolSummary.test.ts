@@ -7,6 +7,20 @@ function completed(input: unknown, output?: unknown): YunooToolSummaryCall {
 }
 
 describe("summarizeYunooToolCalls", () => {
+  it("names the bot a message to a bot went to, and what kind it was", () => {
+    const label = (type: string) =>
+      summarizeYunooToolCalls("send-to-bot", [completed({ to: "Camille", type, subject: "s" })])
+        .label;
+    expect(label("handoff")).toBe("Sent a handoff to Camille");
+    expect(label("question")).toBe("Asked Camille");
+    expect(label("reply")).toBe("Replied to Camille");
+    expect(
+      summarizeYunooToolCalls("send-to-bot", [
+        { input: { to: "Camille", type: "handoff" }, output: undefined, outcome: "failed" },
+      ]).label,
+    ).toBe("Tried to write to Camille");
+  });
+
   it("excludes failed and unfinished sends even if the provider reports completed", () => {
     const calls: YunooToolSummaryCall[] = [
       completed({ threadId: "success" }, { messageId: "ok", threadId: "success" }),

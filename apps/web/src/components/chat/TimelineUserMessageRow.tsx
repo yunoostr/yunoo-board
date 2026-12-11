@@ -13,6 +13,7 @@ import {
   ThreadId,
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { botMailIdFromThreadMessage } from "@yunoo/contracts";
 import { resolveUserMessagePresentation } from "@yunoo/client-runtime/user-message";
 import { Link } from "@tanstack/react-router";
 import { useQuietThreadShell } from "../../state/entities";
@@ -88,6 +89,7 @@ import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
+import { BotMailCard, useBotMailOfMessage } from "./BotMailCard";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
   MESSAGE_HEADING_LEVEL,
@@ -296,8 +298,22 @@ function UserMessageContent({ row }: { row: Extract<TimelineRow, { kind: "messag
     />
   ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
     <AutomationMessageRow row={row} />
+  ) : botMailIdFromThreadMessage(row.message.id) !== null ? (
+    <BotMailMessageRow row={row} />
   ) : (
     <UserTimelineRow row={row} />
+  );
+}
+
+/** Mail from another bot has a card of its own; until the mail store has it, it reads as an agent's message. */
+function BotMailMessageRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
+  const mail = useBotMailOfMessage(row);
+  return mail === null ? (
+    <UserTimelineRow row={row} />
+  ) : (
+    <div className="flex justify-start">
+      <BotMailCard message={mail} />
+    </div>
   );
 }
 

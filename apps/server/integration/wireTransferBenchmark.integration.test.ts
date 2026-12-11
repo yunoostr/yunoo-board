@@ -115,6 +115,7 @@ import * as ServerHttp from "../src/http.ts";
 import * as IssueService from "../src/issue/IssueService.ts";
 import * as IssueTrackerConnections from "../src/issue/IssueTrackerConnections.ts";
 import * as Keybindings from "../src/keybindings.ts";
+import * as BotMail from "../src/bots/BotMail.ts";
 import * as Bots from "../src/bots/Bots.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
@@ -1067,6 +1068,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Keybindings.layer,
         Bots.layer,
         Layer.mock(Inbox.Inbox)({}),
+        Layer.mock(BotMail.BotMail)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
         ServerLifecycleEvents.layer,

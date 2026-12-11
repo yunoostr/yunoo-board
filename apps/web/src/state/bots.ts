@@ -3,7 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useRef, useState } from "react";
 import { createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
-import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
+import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
+import type { Bot, BotId, BotMemoryPath, BotMessage, EnvironmentId } from "@yunoo/contracts";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
@@ -12,7 +13,22 @@ import { useAtomCommand } from "./use-atom-command";
 
 export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
 
+export const botMailEnvironment = createBotMailEnvironmentAtoms(connectionAtomRuntime);
+
 const NO_BOTS: ReadonlyArray<Bot> = [];
+const NO_MAIL: ReadonlyArray<BotMessage> = [];
+
+/** The mail between the bots of this computer's own server, oldest first. */
+export function usePrimaryBotMail(): {
+  readonly environmentId: EnvironmentId | null;
+  readonly messages: ReadonlyArray<BotMessage>;
+} {
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const messages = useEnvironmentQueryData(
+    environmentId === null ? null : botMailEnvironment.list({ environmentId, input: {} }),
+  );
+  return { environmentId, messages: messages ?? NO_MAIL };
+}
 
 /** The bots of this computer's own server, oldest first. */
 export function usePrimaryBots(): {

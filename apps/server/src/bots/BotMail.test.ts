@@ -12,7 +12,9 @@ import {
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { McpSchema } from "effect/ai";
 
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
@@ -149,6 +151,35 @@ it.effect("opens a task at the recipient for a handoff and a question", () => {
     assert.equal(asked.message.toThreadId, "task:2");
     assert.include(test.launches[1]?.initialMessage?.text, "Question from Arthur");
     assert.isEmpty(test.sends);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("streams every message first, then each message that is added or changes", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const { message } = yield* mail.send(handoff);
+    const events = yield* Effect.forkChild(Stream.runCollect(Stream.take(mail.events, 3)));
+    yield* Effect.yieldNow;
+    yield* mail.send({
+      fromThreadId: message.toThreadId ?? ThreadId.make("missing"),
+      to: "Arthur",
+      type: "reply",
+      subject: "Re: Review PR #12",
+      body: "Approved.",
+      inReplyTo: message.id,
+    });
+    const [first, ...changes] = Array.from(yield* Fiber.join(events));
+    assert.deepStrictEqual(
+      first?.type === "snapshot" ? first.messages.map((entry) => entry.id) : [],
+      [message.id],
+    );
+    assert.deepStrictEqual(
+      changes.map((event) =>
+        event.type === "upserted" ? `${event.message.type}:${event.message.status}` : event.type,
+      ),
+      ["handoff:answered", "reply:delivered"],
+    );
   }).pipe(Effect.provide(test.layer));
 });
 
