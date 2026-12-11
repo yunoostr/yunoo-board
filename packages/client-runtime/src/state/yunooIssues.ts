@@ -1,4 +1,9 @@
-import { type YunooIssue, type YunooIssueEvent, WS_METHODS } from "@yunoo/contracts";
+import {
+  type YunooIssue,
+  type YunooIssueEvent,
+  type YunooIssueView,
+  WS_METHODS,
+} from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
@@ -11,18 +16,30 @@ import {
 const newestFirst = (left: YunooIssue, right: YunooIssue) =>
   right.createdAt.localeCompare(left.createdAt) || left.id.localeCompare(right.id);
 
+export interface YunooIssuesState {
+  readonly issues: ReadonlyArray<YunooIssue>;
+  readonly views: ReadonlyArray<YunooIssueView>;
+}
+
+export const EMPTY_YUNOO_ISSUES_STATE: YunooIssuesState = { issues: [], views: [] };
+
 /** Issues stay newest first, whichever event arrives. */
 export function applyYunooIssueEvent(
-  issues: ReadonlyArray<YunooIssue>,
+  state: YunooIssuesState,
   event: YunooIssueEvent,
-): ReadonlyArray<YunooIssue> {
+): YunooIssuesState {
   switch (event.type) {
     case "snapshot":
-      return [...event.issues].sort(newestFirst);
+      return { ...state, issues: [...event.issues].sort(newestFirst) };
     case "upserted":
-      return [...issues.filter((issue) => issue.id !== event.issue.id), event.issue].sort(
-        newestFirst,
-      );
+      return {
+        ...state,
+        issues: [...state.issues.filter((issue) => issue.id !== event.issue.id), event.issue].sort(
+          newestFirst,
+        ),
+      };
+    case "views":
+      return { ...state, views: event.views };
   }
 }
 
@@ -36,7 +53,7 @@ export function createYunooIssueEnvironmentAtoms<R, E>(
       tag: WS_METHODS.yunooIssuesSubscribe,
       transform: (events) =>
         events.pipe(
-          Stream.scan((): ReadonlyArray<YunooIssue> => [], applyYunooIssueEvent),
+          Stream.scan(() => EMPTY_YUNOO_ISSUES_STATE, applyYunooIssueEvent),
           // The server sends every issue first; the empty seed is not a state of its own.
           Stream.drop(1),
         ),
@@ -44,6 +61,18 @@ export function createYunooIssueEnvironmentAtoms<R, E>(
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:yunoo-issues:create",
       tag: WS_METHODS.yunooIssuesCreate,
+    }),
+    update: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:yunoo-issues:update",
+      tag: WS_METHODS.yunooIssuesUpdate,
+    }),
+    saveView: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:yunoo-issues:save-view",
+      tag: WS_METHODS.yunooIssuesSaveView,
+    }),
+    deleteView: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:yunoo-issues:delete-view",
+      tag: WS_METHODS.yunooIssuesDeleteView,
     }),
   };
 }

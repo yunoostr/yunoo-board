@@ -172,14 +172,49 @@ it.effect("streams every issue first, then each one that is added or changes", (
   Effect.gen(function* () {
     const issues = yield* boot;
     const existing = yield* issues.create({ projectId: app, title: "Existing" }, owner);
-    const events = yield* issues.events.pipe(Stream.take(3), Stream.runCollect, Effect.forkChild);
+    const events = yield* issues.events.pipe(Stream.take(4), Stream.runCollect, Effect.forkChild);
     yield* Effect.yieldNow;
     const added = yield* issues.create({ projectId: app, title: "Added" }, owner);
     yield* issues.remove(added.id, owner);
-    const [snapshot, upserted, canceled] = yield* Fiber.join(events);
+    const [snapshot, views, upserted, canceled] = yield* Fiber.join(events);
     assert.deepStrictEqual(snapshot, { type: "snapshot", issues: [existing] });
+    assert.deepStrictEqual(views, { type: "views", views: [] });
     assert.deepStrictEqual(upserted, { type: "upserted", issue: added });
     assert.equal(canceled?.type === "upserted" && canceled.issue.status, "canceled");
+  }).pipe(Effect.provide(layer)),
+);
+
+it.effect("keeps saved views after a restart and streams them as they change", () =>
+  Effect.gen(function* () {
+    const issues = yield* boot;
+    const events = yield* issues.events.pipe(Stream.take(4), Stream.runCollect, Effect.forkChild);
+    yield* Effect.yieldNow;
+    const filters = {
+      status: ["todo" as const],
+      priority: ["urgent" as const, "high" as const],
+      assignee: [{ type: "bots" as const }, { type: "owner" as const }],
+      createdBy: [],
+      labels: ["bug"],
+      projectIds: [app],
+    };
+    const saved = yield* issues.saveView({ name: "Urgent for bots", filters, display: "board" });
+    yield* TestClock.adjust("1 minute");
+    const other = yield* issues.saveView({
+      name: "Everything",
+      filters: { ...filters, status: [], priority: [], assignee: [], labels: [], projectIds: [] },
+      display: "list",
+    });
+    yield* issues.deleteView(other.id);
+    const streamed = yield* Fiber.join(events);
+    assert.deepStrictEqual(
+      streamed.map((event) => event.type === "views" && event.views.map((view) => view.name)),
+      [false, [], ["Urgent for bots"], ["Urgent for bots", "Everything"]],
+    );
+
+    const restarted = yield* boot;
+    assert.deepStrictEqual(yield* restarted.views, [saved]);
+    const missing = yield* restarted.deleteView(other.id).pipe(Effect.flip);
+    assert.equal(missing.reason, "not-found");
   }).pipe(Effect.provide(layer)),
 );
 

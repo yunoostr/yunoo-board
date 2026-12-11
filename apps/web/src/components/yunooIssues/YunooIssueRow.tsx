@@ -8,7 +8,7 @@ import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
 
-function Assignee(props: {
+export function Assignee(props: {
   readonly environmentId: EnvironmentId | null;
   readonly assignee: YunooIssue["assignee"];
   readonly bots: ReadonlyArray<Bot>;

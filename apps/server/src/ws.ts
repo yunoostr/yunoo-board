@@ -3131,6 +3131,8 @@ export const layerWsRpc = (
         [WS_METHODS.yunooIssuesDelete]: (input) => yunooIssues.remove(input.id, OWNER),
         [WS_METHODS.yunooIssuesSetProjectKey]: (input) =>
           yunooIssues.setProjectKey(input).pipe(Effect.map((issues) => ({ issues }))),
+        [WS_METHODS.yunooIssuesSaveView]: (input) => yunooIssues.saveView(input),
+        [WS_METHODS.yunooIssuesDeleteView]: (input) => yunooIssues.deleteView(input.id),
         [WS_METHODS.botsDecideExchange]: (input) =>
           botMail.decide(input).pipe(
             Effect.mapError(

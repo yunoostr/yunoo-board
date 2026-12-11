@@ -1,7 +1,82 @@
-import type { YunooIssue, YunooIssuePriority, YunooIssueStatus } from "@yunoo/contracts";
+import type {
+  YunooIssue,
+  YunooIssueActor,
+  YunooIssueAssigneeFilter,
+  YunooIssueFilters,
+  YunooIssuePriority,
+  YunooIssueStatus,
+} from "@yunoo/contracts";
 
-export const YUNOO_ISSUE_VIEWS = ["all", "active", "backlog", "bots"] as const;
-export type YunooIssueView = (typeof YUNOO_ISSUE_VIEWS)[number];
+export const NO_YUNOO_ISSUE_FILTERS: YunooIssueFilters = {
+  status: [],
+  priority: [],
+  assignee: [],
+  createdBy: [],
+  labels: [],
+  projectIds: [],
+};
+
+/** The views every server starts with: each one is only a set of filters. */
+export const DEFAULT_YUNOO_ISSUE_VIEWS = [
+  { key: "all", filters: NO_YUNOO_ISSUE_FILTERS },
+  {
+    key: "active",
+    filters: { ...NO_YUNOO_ISSUE_FILTERS, status: ["todo", "in_progress", "in_review"] },
+  },
+  { key: "backlog", filters: { ...NO_YUNOO_ISSUE_FILTERS, status: ["backlog"] } },
+  { key: "bots", filters: { ...NO_YUNOO_ISSUE_FILTERS, assignee: [{ type: "bots" }] } },
+] as const satisfies ReadonlyArray<{
+  readonly key: string;
+  readonly filters: YunooIssueFilters;
+}>;
+export type DefaultYunooIssueViewKey = (typeof DEFAULT_YUNOO_ISSUE_VIEWS)[number]["key"];
+
+const YUNOO_ISSUE_FACETS = [
+  "status",
+  "priority",
+  "assignee",
+  "createdBy",
+  "labels",
+  "projectIds",
+] as const satisfies ReadonlyArray<keyof YunooIssueFilters>;
+export type YunooIssueFacet = (typeof YUNOO_ISSUE_FACETS)[number];
+
+export const actorKey = (actor: YunooIssueActor | YunooIssueAssigneeFilter): string =>
+  actor.type === "bot" ? `bot:${actor.botId}` : actor.type;
+
+/** An issue stays when it matches one value of every facet that lists any. */
+export function issueMatchesFilters(issue: YunooIssue, filters: YunooIssueFilters): boolean {
+  const { assignee } = issue;
+  return (
+    (filters.status.length === 0 || filters.status.includes(issue.status)) &&
+    (filters.priority.length === 0 || filters.priority.includes(issue.priority)) &&
+    (filters.assignee.length === 0 ||
+      (assignee !== null &&
+        filters.assignee.some(
+          (wanted) =>
+            (wanted.type === "bots" && assignee.type === "bot") ||
+            actorKey(wanted) === actorKey(assignee),
+        ))) &&
+    (filters.createdBy.length === 0 ||
+      filters.createdBy.some((wanted) => actorKey(wanted) === actorKey(issue.createdBy))) &&
+    (filters.labels.length === 0 || issue.labels.some((label) => filters.labels.includes(label))) &&
+    (filters.projectIds.length === 0 || filters.projectIds.includes(issue.projectId))
+  );
+}
+
+/** Two sets of filters are the same when each facet holds the same values, in any order. */
+export function sameYunooIssueFilters(left: YunooIssueFilters, right: YunooIssueFilters): boolean {
+  return YUNOO_ISSUE_FACETS.every((facet) => {
+    const wanted: ReadonlyArray<string> = right[facet].map((value) =>
+      typeof value === "string" ? value : actorKey(value),
+    );
+    const found = left[facet].map((value) => (typeof value === "string" ? value : actorKey(value)));
+    return found.length === wanted.length && found.every((value) => wanted.includes(value));
+  });
+}
+
+export const hasYunooIssueFilters = (filters: YunooIssueFilters): boolean =>
+  YUNOO_ISSUE_FACETS.some((facet) => filters[facet].length > 0);
 
 /** The workflow, from the idea to the end. */
 export const YUNOO_ISSUE_STATUSES: ReadonlyArray<YunooIssueStatus> = [
@@ -38,21 +113,6 @@ const PRIORITY_RANK: Record<YunooIssuePriority, number> = {
   low: 3,
   none: 4,
 };
-
-const ACTIVE: ReadonlySet<YunooIssueStatus> = new Set(["todo", "in_progress", "in_review"]);
-
-export function issueInView(issue: YunooIssue, view: YunooIssueView): boolean {
-  switch (view) {
-    case "all":
-      return true;
-    case "active":
-      return ACTIVE.has(issue.status);
-    case "backlog":
-      return issue.status === "backlog";
-    case "bots":
-      return issue.assignee?.type === "bot";
-  }
-}
 
 export interface YunooIssueGroup {
   readonly status: YunooIssueStatus;
