@@ -15,6 +15,7 @@ import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
 import { Route as ChatRouteImport } from './routes/_chat'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
 import { Route as ProjectsProjectKeyRouteImport } from './routes/projects.$projectKey'
+import { Route as ChatYunooIssuesRouteImport } from './routes/_chat.yunoo-issues'
 import { Route as ChatWorkflowsRouteImport } from './routes/_chat.workflows'
 import { Route as ChatUsageRouteImport } from './routes/_chat.usage'
 import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
@@ -86,6 +87,11 @@ const ProjectsProjectKeyRoute = ProjectsProjectKeyRouteImport.update({
   id: '/projects/$projectKey',
   path: '/projects/$projectKey',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ChatYunooIssuesRoute = ChatYunooIssuesRouteImport.update({
+  id: '/yunoo-issues',
+  path: '/yunoo-issues',
+  getParentRoute: () => ChatRoute,
 } as any)
 const ChatWorkflowsRoute = ChatWorkflowsRouteImport.update({
   id: '/workflows',
@@ -319,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof ChatSettingsRouteWithChildren
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
+  '/yunoo-issues': typeof ChatYunooIssuesRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
   '/bots/$botId': typeof ChatBotsBotIdRoute
@@ -367,6 +374,7 @@ export interface FileRoutesByTo {
   '/settings': typeof ChatSettingsRouteWithChildren
   '/usage': typeof ChatUsageRoute
   '/workflows': typeof ChatWorkflowsRoute
+  '/yunoo-issues': typeof ChatYunooIssuesRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/': typeof ChatIndexRoute
   '/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
@@ -418,6 +426,7 @@ export interface FileRoutesById {
   '/_chat/settings': typeof ChatSettingsRouteWithChildren
   '/_chat/usage': typeof ChatUsageRoute
   '/_chat/workflows': typeof ChatWorkflowsRoute
+  '/_chat/yunoo-issues': typeof ChatYunooIssuesRoute
   '/projects/$projectKey': typeof ProjectsProjectKeyRoute
   '/_chat/': typeof ChatIndexRoute
   '/_chat/$environmentId/$threadId': typeof ChatEnvironmentIdThreadIdRoute
@@ -470,6 +479,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/workflows'
+    | '/yunoo-issues'
     | '/projects/$projectKey'
     | '/$environmentId/$threadId'
     | '/bots/$botId'
@@ -518,6 +528,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/usage'
     | '/workflows'
+    | '/yunoo-issues'
     | '/projects/$projectKey'
     | '/'
     | '/$environmentId/$threadId'
@@ -568,6 +579,7 @@ export interface FileRouteTypes {
     | '/_chat/settings'
     | '/_chat/usage'
     | '/_chat/workflows'
+    | '/_chat/yunoo-issues'
     | '/projects/$projectKey'
     | '/_chat/'
     | '/_chat/$environmentId/$threadId'
@@ -659,6 +671,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectKey'
       preLoaderRoute: typeof ProjectsProjectKeyRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_chat/yunoo-issues': {
+      id: '/_chat/yunoo-issues'
+      path: '/yunoo-issues'
+      fullPath: '/yunoo-issues'
+      preLoaderRoute: typeof ChatYunooIssuesRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/_chat/workflows': {
       id: '/_chat/workflows'
@@ -1035,6 +1054,7 @@ interface ChatRouteChildren {
   ChatSettingsRoute: typeof ChatSettingsRouteWithChildren
   ChatUsageRoute: typeof ChatUsageRoute
   ChatWorkflowsRoute: typeof ChatWorkflowsRoute
+  ChatYunooIssuesRoute: typeof ChatYunooIssuesRoute
   ChatIndexRoute: typeof ChatIndexRoute
   ChatEnvironmentIdThreadIdRoute: typeof ChatEnvironmentIdThreadIdRoute
   ChatBotsBotIdRoute: typeof ChatBotsBotIdRoute
@@ -1050,6 +1070,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatSettingsRoute: ChatSettingsRouteWithChildren,
   ChatUsageRoute: ChatUsageRoute,
   ChatWorkflowsRoute: ChatWorkflowsRoute,
+  ChatYunooIssuesRoute: ChatYunooIssuesRoute,
   ChatIndexRoute: ChatIndexRoute,
   ChatEnvironmentIdThreadIdRoute: ChatEnvironmentIdThreadIdRoute,
   ChatBotsBotIdRoute: ChatBotsBotIdRoute,

@@ -264,6 +264,10 @@
       "types": "./src/state/inbox.ts",
       "default": "./src/state/inbox.ts"
     },
+    "./state/yunooIssues": {
+      "types": "./src/state/yunooIssues.ts",
+      "default": "./src/state/yunooIssues.ts"
+    },
     "./state/assets": {
       "types": "./src/state/assets.ts",
       "default": "./src/state/assets.ts"

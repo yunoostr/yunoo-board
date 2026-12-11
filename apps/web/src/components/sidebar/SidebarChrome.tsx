@@ -271,7 +271,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {issuesSupported && !hiddenEntries.includes("issues") ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
-              label={gt({ context: "sidebar link to the list of issues" })`Issues`}
+              label={gt({ context: "sidebar link to the list of issues" })`Tracker issues`}
               onClick={handleIssuesClick}
             />
           ) : null}
