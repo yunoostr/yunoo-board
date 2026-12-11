@@ -5,11 +5,19 @@ import {
   BotMessageId,
   EnvironmentId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { botsWaitedOn, botThreads, isWaiting, summarizeBotThreads } from "./botStatus";
+import {
+  botMood,
+  botMoodExpiresAt,
+  botsWaitedOn,
+  botThreads,
+  isWaiting,
+  summarizeBotThreads,
+} from "./botStatus";
 
 const idle = {
   hasActionableProposedPlan: false,
@@ -121,5 +129,62 @@ describe("botsWaitedOn", () => {
   it("shows the decision, not the wait on a bot, when you have to decide", () => {
     expect(isWaiting({ ...idle, hasPendingApprovals: true }, ["Camille"])).toBe(false);
     expect(isWaiting({ ...idle, hasPendingUserInput: true }, ["Camille"])).toBe(false);
+  });
+});
+
+describe("botMood", () => {
+  const now = Date.parse("2026-12-10T10:10:00.000Z");
+  const ended = (status: "completed" | "failed", msAgo: number) => ({
+    ...idle,
+    latestRun: {
+      runId: RunId.make("run"),
+      status,
+      requestedAt: null,
+      startedAt: null,
+      completedAt: new Date(now - msAgo).toISOString(),
+      assistantMessageId: null,
+    },
+  });
+  const cases = [
+    ["no thread", [], "idle"],
+    ["a working thread", [working], "working"],
+    ["a pending approval", [{ ...idle, hasPendingApprovals: true }], "waiting"],
+    ["a pending question", [{ ...idle, hasPendingUserInput: true }], "waiting"],
+    ["a run that ended 10 s ago", [ended("completed", 10_000)], "done"],
+    ["a run that ended 5 min ago", [ended("completed", 300_000)], "idle"],
+    ["a failed run", [ended("failed", 10_000)], "error"],
+    ["an old failed run", [ended("failed", 300_000)], "idle"],
+    [
+      "a failure and a question",
+      [ended("failed", 1_000), { ...idle, hasPendingUserInput: true }],
+      "error",
+    ],
+    [
+      "a question and a working thread",
+      [working, { ...idle, hasPendingApprovals: true }],
+      "waiting",
+    ],
+    ["a done run and a working thread", [ended("completed", 1_000), working], "working"],
+  ] as const;
+  it.each(cases)("%s", (_name, threads, expected) => {
+    expect(botMood(threads, now)).toBe(expected);
+  });
+
+  it("shows a fresh failure even when another thread ended well after it", () => {
+    expect(botMood([ended("failed", 90_000), ended("completed", 1_000)], now)).toBe("error");
+  });
+
+  it("drops a cancelled or interrupted run to idle", () => {
+    const run = ended("completed", 1_000).latestRun;
+    expect(botMood([{ ...idle, latestRun: { ...run, status: "cancelled" } }], now)).toBe("idle");
+    expect(botMood([{ ...idle, latestRun: { ...run, status: "interrupted" } }], now)).toBe("idle");
+  });
+
+  it("only arms a timer while done or error is showing, at the nearest lapse", () => {
+    expect(botMoodExpiresAt([idle, working], now)).toBeNull();
+    expect(botMoodExpiresAt([ended("completed", 300_000)], now)).toBeNull();
+    expect(botMoodExpiresAt([ended("completed", 20_000), ended("failed", 90_000)], now)).toBe(
+      now + 30_000,
+    );
   });
 });
