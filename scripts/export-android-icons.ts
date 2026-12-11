@@ -21,6 +21,9 @@ const DECOR_SIZE = 272;
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
+// React Nitro's launcher reads the same adaptive foreground from its own resources.
+const NITRO_LAUNCHER_FOREGROUND =
+  "apps/mobile-nitro/android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png";
 
 export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRenderError>()(
   "AndroidIconRenderError",
@@ -180,6 +183,8 @@ const exportAndroidIcons = Effect.gen(function* () {
     yield* fs.writeFile(path.join(repositoryRoot, OUTPUT_DIRECTORY, name), contents);
     yield* Console.log(`wrote ${OUTPUT_DIRECTORY}/${name}`);
   }
+  yield* fs.writeFile(path.join(repositoryRoot, NITRO_LAUNCHER_FOREGROUND), outputs[0][1]);
+  yield* Console.log(`wrote ${NITRO_LAUNCHER_FOREGROUND}`);
 });
 
 if (import.meta.main) {

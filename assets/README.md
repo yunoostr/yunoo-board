@@ -26,6 +26,8 @@ Composer `face.svg` and the dev and nightly background layers:
   artwork (blueprint grid and annotations; night sky and clouds). Production uses the solid
   `#5b7cf6` set in `app.config.ts`.
 
+`apps/mobile-nitro`'s `ic_launcher_foreground.png` is written by the same script as a copy of the foreground; `vp run icons:check` fails if the two differ.
+
 Rerun the export after changing a layer SVG.
 
 ## README banner
