@@ -59,6 +59,8 @@ export type ComposerCommandItem =
       path: string;
       pathKind: ProjectEntry["kind"];
       searchTarget: ComposerPathSearchTarget;
+      /** Written into the prompt in place of the file link, for a bot thread's project. */
+      insert?: string;
       /** Set on the first project of a bot thread's group. */
       heading?: { title: string; note?: string };
       label: string;

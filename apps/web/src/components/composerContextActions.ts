@@ -7,6 +7,8 @@ export interface ComposerContextActions {
   projectId?: ProjectId | undefined;
   /** True where `bot:<id>` is a mention: a new thread, which hands the message to that bot, or a bot's thread, where it names a bot to write to. */
   botMentions?: boolean | undefined;
+  /** True in a bot's thread, where `project:<id>` names one of its projects. */
+  projectMentions?: boolean | undefined;
   expandImage: (imageId: string) => void;
   expandVideo: (fileId: string) => void;
   openFile: (fileId: string) => void;

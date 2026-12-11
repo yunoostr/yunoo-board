@@ -1,4 +1,4 @@
-import type { Bot, BotSkill, EnvironmentId, ProjectId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId, type Bot, type BotSkill } from "@yunoo/contracts";
 import type { ComposerProjectCandidate } from "@yunoo/client-runtime/composerThreadItems";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -40,20 +40,30 @@ describe("splitBotSlashItems", () => {
 });
 
 describe("matchComposerBotThreadItems", () => {
-  const environmentId = "env" as EnvironmentId;
-  const bot = (id: string, projects: string[]) =>
-    ({ id, name: id, role: "", projects }) as unknown as Bot;
-  const project = (id: string, archivedAt: string | null = null): ComposerProjectCandidate =>
-    ({
-      id: id as ProjectId,
-      environmentId,
-      title: id,
-      workspaceRoot: `/work/${id}`,
-      archivedAt,
-    }) as ComposerProjectCandidate;
+  const environmentId = EnvironmentId.make("env");
+  const bot = (id: string, projects: ProjectId[]): Bot => ({
+    id: BotId.make(id),
+    name: id,
+    role: "",
+    picture: { kind: "yunoo", color: "#5b7cf6", accessory: "glasses" },
+    projects,
+    model: null,
+    effort: null,
+    permissions: "approval-required",
+    skills: [],
+    createdAt: "2026-12-11T10:00:00.000Z",
+    updatedAt: "2026-12-11T10:00:00.000Z",
+  });
+  const project = (id: string, archivedAt: string | null = null): ComposerProjectCandidate => ({
+    id: ProjectId.make(id),
+    environmentId,
+    title: id,
+    workspaceRoot: `/work/${id}`,
+    archivedAt,
+  });
   const run = (query: string) =>
     matchComposerBotThreadItems({
-      bot: bot("arthur", ["a", "b", "gone"]),
+      bot: bot("arthur", [ProjectId.make("a"), ProjectId.make("b"), ProjectId.make("gone")]),
       bots: [bot("arthur", []), bot("camille", [])],
       projects: [project("a"), project("b"), project("other"), project("gone", "x")],
       environmentId,
@@ -70,6 +80,12 @@ describe("matchComposerBotThreadItems", () => {
       undefined,
       "Bots",
     ]);
+  });
+
+  it("names a project by its id, never by the folder of its main checkout", () => {
+    const [first] = run("");
+    expect(first).toMatchObject({ type: "path", insert: "project:a" });
+    expect(first && "insert" in first ? first.insert : "").not.toContain("/work");
   });
 
   it("filters both groups by the query", () => {

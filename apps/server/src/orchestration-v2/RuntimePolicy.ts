@@ -201,10 +201,29 @@ export const layerFromProjectStore: Layer.Layer<
           botId === undefined || Option.isNone(bots)
             ? undefined
             : yield* Effect.all([bots.value.task(botId), bots.value.list]).pipe(
-                Effect.map(([task, team]) => ({
+                Effect.flatMap(([task, team]) =>
+                  Effect.forEach(task.bot.projects, (projectId) =>
+                    projects.get(projectId).pipe(
+                      Effect.map(
+                        Option.map((project) => ({ id: projectId, title: project.title })),
+                      ),
+                      Effect.orElseSucceed(() => Option.none()),
+                    ),
+                  ).pipe(
+                    Effect.map((found) => ({
+                      task,
+                      team,
+                      projects: found.flatMap((project) =>
+                        Option.isSome(project) ? [project.value] : [],
+                      ),
+                    })),
+                  ),
+                ),
+                Effect.map(({ task, team, projects: botProjects }) => ({
                   instructions: botInstructions(
                     task,
                     team.bots.filter((other) => other.id !== botId),
+                    botProjects,
                   ),
                   soulPath: task.soulPath,
                   memoryDir: task.memoryDir,

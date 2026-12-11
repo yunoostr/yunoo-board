@@ -59,7 +59,7 @@ function SkillInlineText(props: {
         <BotMentionChip
           key={`${mention.start}:bot`}
           environmentId={props.environmentId}
-          botId={mention.botId}
+          mentionId={mention.mentionId}
           source={mention.source}
         />
       ),

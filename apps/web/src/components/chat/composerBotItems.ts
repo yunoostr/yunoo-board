@@ -11,6 +11,7 @@ import { fileBasename } from "@yunoo/shared/path";
 
 import type { ComposerPathSearchTarget } from "@yunoo/client-runtime/state/threads";
 
+import { formatComposerProjectMention } from "../../composer-bot-mentions";
 import type { ComposerCommandItem } from "./ComposerCommandMenu";
 
 type BotItem = Extract<ComposerCommandItem, { type: "bot" }>;
@@ -98,6 +99,7 @@ export function matchComposerBotThreadItems(input: {
       type: "path",
       path: project.workspaceRoot,
       pathKind: "directory",
+      insert: formatComposerProjectMention(project.id),
       searchTarget: input.searchTarget,
       label: project.title,
       description: project.workspaceRoot,

@@ -84,6 +84,7 @@ export const botLaunch = Effect.fn("botLaunch")(function* (
 const SOUL_MAX_BYTES = 12_000;
 const MEMORY_INDEX_MAX_BYTES = 6_000;
 const TEAM_MAX_BYTES = 4_000;
+const PROJECTS_MAX_BYTES = 2_000;
 
 /** The first lines of `text` that fit in `maxBytes`, then a line saying where the rest is. */
 export function capText(text: string, maxBytes: number, rest: string): string {
@@ -103,6 +104,7 @@ export function capText(text: string, maxBytes: number, rest: string): string {
 export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
+  projects: ReadonlyArray<{ readonly id: string; readonly title: string }> = [],
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
   const soul = bot.instructions.trim();
@@ -129,6 +131,20 @@ export function botInstructions(
             "Your own skills. Read a skill's file before you use it:",
             ...task.skills.map((skill) => `- ${skill.name}: ${skill.path}`),
             "</own_skills>",
+          ].join("\n"),
+        ]),
+    ...(projects.length === 0
+      ? []
+      : [
+          [
+            "<projects>",
+            "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
+            capText(
+              projects.map((project) => `- ${project.title} (${project.id})`).join("\n"),
+              PROJECTS_MAX_BYTES,
+              "the other projects are left out",
+            ),
+            "</projects>",
           ].join("\n"),
         ]),
     ...(teammates.length === 0
