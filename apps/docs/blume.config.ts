@@ -35,7 +35,7 @@ export default defineConfig({
   title: "yunoo Docs",
   description:
     "How to install, use, and run yunoo, the open-source control plane for coding agents.",
-  logo: { image: "/logo.svg", text: "Code", href: "https://github.com/yunoostr/yunoo-board" },
+  logo: { image: "/logo.svg", text: "yunoo", href: "https://github.com/yunoostr/yunoo-board" },
   github: { owner: "yunoostr", repo: "yunoo-board", dir: "apps/docs" },
   theme: { mode: "dark", toggle: false },
   content: { root: DOCS_ROOT },
