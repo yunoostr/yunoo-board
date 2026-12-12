@@ -99,6 +99,11 @@ try {
   const page =
     context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
   try {
+    // The first-launch welcome dialog covers the sidebar; mark it seen like a returning user.
+    step = "marking the welcome screen as seen";
+    await page.waitForLoadState("domcontentloaded", { timeout: STEP_TIMEOUT_MS });
+    await page.evaluate(() => localStorage.setItem("yunoo:welcome-seen", "true"));
+    await page.reload({ timeout: STEP_TIMEOUT_MS });
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
     await thread.waitFor({ timeout: STEP_TIMEOUT_MS });
