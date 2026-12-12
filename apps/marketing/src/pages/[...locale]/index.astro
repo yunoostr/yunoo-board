@@ -148,31 +148,26 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
             </div>
           ))}
         </div>
-        <div class="phone-col">
-          <div class="phone" role="img" aria-label={t.phoneLabel}>
-            <div class="island"></div>
-            <div class="bar">
-              <span class="ic">‹</span>
-              <span class="pill2"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span>
-              <span class="ic">⋯</span>
-            </div>
+        <div class="win-col">
+          <div class="win" role="img" aria-label={t.chatLabel}>
+            <div class="bar"><i></i><i></i><i></i><span class="who"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span></div>
             <div class="msgs" data-scene data-pace="1200" data-hold="4500">
               <div class="bot" data-step="1">
-                <span class="swap" data-swap="2"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneFirst}</span></span>
+                <span class="swap" data-swap="2"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.chatFirst}</span></span>
               </div>
               <div class="plan" data-step="3">
                 <b>{t.planTitle}</b>
                 <ol>{t.planSteps.map((step) => <li>{step}</li>)}</ol>
                 <div class="acts"><span class="swap" data-swap="4"><span class="ppill white" aria-hidden="true">{t.approve}</span><span class="ppill white">{t.approved}</span></span><span class="ppill">{t.edit}</span></div>
               </div>
-              <div class="me" data-step="5">{t.phoneReply}</div>
+              <div class="me" data-step="5">{t.chatReply}</div>
               <div class="bot" data-step="6">
-                <span class="swap" data-swap="7"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneLast}</span></span>
+                <span class="swap" data-swap="7"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.chatLast}</span></span>
               </div>
             </div>
-            <div class="comp"><span>{t.phoneMessageHint}</span></div>
+            <div class="comp"><span>{t.chatMessageHint}</span></div>
           </div>
-          <p class="phone-cap">{t.phoneCaption}</p>
+          <p class="win-cap">{t.chatCaption}</p>
         </div>
       </div>
     </section>
@@ -205,7 +200,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
                   <div data-step="4"><span class="g">✓</span> {t.serverLines[2]}</div>
                 </div>
               )}
-              {i === 2 && t.phoneRows.map((row, j) => (
+              {i === 2 && t.browserRows.map((row, j) => (
                 <div class="lr" data-step={j + 1}>
                   <Bouille bot={j === 0 ? "thomas" : "etienne"} size={22} />
                   <span class="t">{row.text}</span>
@@ -309,13 +304,14 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
   .job .piece { height: 230px; margin-right: -34px; }
   .job .top > :global(svg) { flex: none; }
 
-  .phone-col { position: sticky; top: 20px; text-align: center; }
-  .phone { position: relative; width: 340px; height: 690px; margin: 0 auto; overflow: hidden; border: 9px solid #2a2a2e; border-radius: 56px; background: #0f0f11; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); text-align: left; }
-  .island { width: 110px; height: 32px; margin: 12px auto 0; border-radius: 20px; background: #000; }
-  .bar { display: flex; align-items: center; gap: 8px; margin: 14px 14px 0; }
-  .pill2 { display: flex; flex: 1; align-items: center; gap: 8px; padding: 6px 12px 6px 7px; border: 1px solid var(--line2); border-radius: 99px; background: #1d1d20; font-size: 14px; font-weight: 600; }
-  .pill2 small { margin-left: auto; color: var(--dim); font-size: 12px; font-weight: 400; }
-  .ic { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line2); border-radius: 50%; background: #1d1d20; color: var(--mute); font-size: 15px; }
+  .win-col { position: sticky; top: 20px; text-align: center; }
+  .win { position: relative; width: 100%; max-width: 360px; height: 600px; margin: 0 auto; overflow: hidden; border: 1px solid var(--line2); border-radius: 12px; background: #0f0f11; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); text-align: left; }
+  .bar > i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .bar > i:nth-child(2) { background: #febc2e; }
+  .bar > i:nth-child(3) { background: #28c840; margin-right: 6px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line2); background: #161618; }
+  .who { display: flex; flex: 1; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .who small { margin-left: auto; color: var(--dim); font-size: 12px; font-weight: 400; }
   .msgs { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; font-size: 14px; line-height: 1.45; }
   .msgs .bot { align-self: flex-start; max-width: 88%; padding: 10px 13px; border-radius: 18px 18px 18px 6px; background: #1d1d20; color: #e4e4e8; }
   .msgs .me { align-self: flex-end; max-width: 80%; padding: 10px 13px; border-radius: 18px 18px 6px 18px; background: var(--text); color: #111; }
@@ -324,9 +320,9 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
   .acts { display: flex; gap: 6px; }
   .ppill { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 99px; font-size: 12.5px; font-weight: 600; }
   .ppill.white { border-color: transparent; background: var(--text); color: #111; }
-  .comp { position: absolute; left: 12px; right: 12px; bottom: 16px; display: flex; }
+  .comp { position: absolute; left: 12px; right: 12px; bottom: 14px; display: flex; }
   .comp span { flex: 1; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 99px; background: #161618; color: var(--dim); font-size: 14px; }
-  .phone-cap { margin-top: 18px; color: var(--dim); font-size: 14px; }
+  .win-cap { margin-top: 18px; color: var(--dim); font-size: 14px; }
 
   .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 64px; }
   .trio .piece { height: 200px; }
@@ -343,7 +339,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
   @media (max-width: 1100px) {
     .jobs { grid-template-columns: minmax(0, 1fr); }
     .jobs .grid { grid-column: auto; }
-    .phone-col { position: static; }
+    .win-col { position: static; }
     .trio { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
     .end { grid-template-columns: minmax(0, 1fr); }
   }
@@ -373,8 +369,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
     .jobs, .jobs .grid, .trio { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 36px; }
     .jobs .grid { grid-column: auto; margin-top: 0; }
     .job { padding: 28px 24px 0; }
-    .phone-col { position: static; }
-    .phone { width: 310px; height: 620px; }
+    .win-col { position: static; }
     .trio .piece { height: auto; }
     .end { grid-template-columns: 1fr; padding: 40px 0 80px; }
     .end h2 { font-size: 42px; }

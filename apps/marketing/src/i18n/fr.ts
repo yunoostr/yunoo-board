@@ -36,7 +36,7 @@ export const fr: Messages = {
       "yunoo est une équipe de bots de code, chacun avec un prénom, un métier et ses propres compétences.",
     heroBody:
       "Ils planifient, écrivent, relisent et testent, et se passent le travail par courrier.",
-    heroNote: "Tu ne vois que les décisions, sur ton Mac, dans un navigateur ou sur ton téléphone.",
+    heroNote: "Tu ne vois que les décisions, sur ton Mac ou dans un navigateur.",
     downloadForMac: "Télécharger pour macOS",
     downloadForWindows: "Télécharger pour Windows",
     downloadForLinux: "Télécharger pour Linux",
@@ -161,9 +161,9 @@ export const fr: Messages = {
         ],
       },
     ],
-    phoneLabel: "Conversation avec Arthur",
-    phoneMessageHint: "Écrire à Arthur",
-    phoneFirst:
+    chatLabel: "Conversation avec Arthur",
+    chatMessageHint: "Écrire à Arthur",
+    chatFirst:
       "J'ai reproduit #214. Safari perd le cookie parce qu'on le pose après la redirection.",
     planTitle: "Plan pour #214",
     planSteps: [
@@ -174,16 +174,19 @@ export const fr: Messages = {
     approve: "Valider",
     approved: "Validé ✓",
     edit: "Modifier",
-    phoneReply: "ok. demande le test à Léa",
-    phoneLast: "J'y vais. J'ai écrit à Léa, et Thomas reçoit la PR dès qu'elle est ouverte.",
-    phoneCaption: "09:38, validation du plan d'Arthur depuis l'app yunoo.",
+    chatReply: "ok. demande le test à Léa",
+    chatLast: "J'y vais. J'ai écrit à Léa, et Thomas reçoit la PR dès qu'elle est ouverte.",
+    chatCaption: "09:38, validation du plan d'Arthur depuis l'app de bureau yunoo.",
     runsTitle: "Tourne là où est ton code.",
     runsLead: "Ton Mac par défaut, ton serveur quand tu veux qu'ils bossent la nuit.",
     runsBody: "Même équipe, même boîte de réception, où que tu l'ouvres.",
     places: [
       { title: "Ton Mac", text: "L'app de bureau fait tourner toute l'équipe." },
       { title: "Ton serveur", text: "Une commande sur n'importe quel VPS Linux." },
-      { title: "Ton téléphone", text: "Réponds aux questions de n'importe où." },
+      {
+        title: "Dans ton navigateur",
+        text: "Ouvre ton serveur yunoo depuis n'importe quel navigateur.",
+      },
     ],
     macRows: [
       { text: "Arthur", label: "au travail" },
@@ -191,7 +194,7 @@ export const fr: Messages = {
       { text: "Léa", label: "terminé" },
     ],
     serverLines: ["curl …/install.sh | sh", "tourne comme un service", "6 bots en ligne"],
-    phoneRows: [
+    browserRows: [
       { text: "Fusionner la PR #231 ?", label: "en attente" },
       { text: "Lancer la migration 0042 ?", label: "en attente" },
     ],
