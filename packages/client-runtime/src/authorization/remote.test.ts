@@ -1,0 +1,124 @@
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import { EnvironmentAuthInvalidError } from "@yunoo/contracts";
+import { bootstrapRemoteBearerSession, issueRemoteWebSocketTicket } from "./remote.ts";
+import * as RpcHttp from "../rpc/http.ts";
+
+const isEnvironmentAuthInvalidError = Schema.is(EnvironmentAuthInvalidError);
+
+type FetchCall = readonly [input: RequestInfo | URL, init: RequestInit];
+
+const recordedFetch = (...responses: ReadonlyArray<Response>) => {
+  const calls: Array<FetchCall> = [];
+  let responseIndex = 0;
+  const fetchFn = ((input, init) => {
+    calls.push([input, init ?? {}]);
+    const response = responses[responseIndex++];
+    if (!response) {
+      return Promise.reject(new Error("Unexpected fetch call"));
+    }
+    return Promise.resolve(response);
+  }) satisfies typeof fetch;
+
+  return { fetchFn, calls };
+};
+
+const provideRemoteHttp = (fetchFn: typeof fetch) =>
+  Effect.provide(RpcHttp.layerRemoteHttpClient(fetchFn));
+
+const expectFetchCall = (
+  calls: ReadonlyArray<FetchCall>,
+  index: number,
+  expected: {
+    readonly url: string;
+    readonly method: string;
+    readonly headers?: Record<string, string>;
+    readonly body?: string;
+  },
+): void => {
+  const call = calls[index - 1];
+  expect(call).toBeDefined();
+  if (!call) {
+    return;
+  }
+
+  const [url, init] = call;
+  expect(String(url)).toBe(expected.url);
+  expect(init).toEqual(
+    expect.objectContaining({
+      method: expected.method,
+    }),
+  );
+  expect(init.headers).toEqual(expect.objectContaining(expected.headers ?? {}));
+
+  if ("body" in expected) {
+    const body = init.body;
+    if (typeof body === "string") {
+      expect(body).toBe(expected.body);
+    } else if (body instanceof Uint8Array) {
+      expect(new TextDecoder().decode(body)).toBe(expected.body);
+    } else {
+      throw new Error("Expected fetch request body");
+    }
+  }
+};
+
+describe("remote environment authorization", () => {
+  it.effect("allows a client to explicitly narrow a pairing grant", () =>
+    Effect.gen(function* () {
+      const fetch = recordedFetch(
+        Response.json(
+          {
+            access_token: "read-only-token",
+            issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+            token_type: "Bearer",
+            expires_in: 3600,
+            scope: "orchestration:read",
+          },
+          { status: 200 },
+        ),
+      );
+
+      yield* bootstrapRemoteBearerSession({
+        httpBaseUrl: "https://remote.example.com/",
+        credential: "pairing-token",
+        scopes: ["orchestration:read"],
+      }).pipe(provideRemoteHttp(fetch.fetchFn));
+
+      expectFetchCall(fetch.calls, 1, {
+        url: "https://remote.example.com/oauth/token",
+        method: "POST",
+        body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token=pairing-token&subject_token_type=urn%3Ayunoo%3Aparams%3Aoauth%3Atoken-type%3Aenvironment-bootstrap&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&scope=orchestration%3Aread",
+      });
+    }),
+  );
+
+  it.effect("revives declared typed errors from remote auth failures", () =>
+    Effect.gen(function* () {
+      const fetch = recordedFetch(
+        Response.json(
+          {
+            _tag: "EnvironmentAuthInvalidError",
+            code: "auth_invalid",
+            reason: "missing_credential",
+            traceId: "trace-auth-test",
+          },
+          { status: 401 },
+        ),
+      );
+
+      const error = yield* issueRemoteWebSocketTicket({
+        httpBaseUrl: "https://remote.example.com/",
+        bearerToken: "expired-token",
+      }).pipe(provideRemoteHttp(fetch.fetchFn), Effect.flip);
+
+      expect(isEnvironmentAuthInvalidError(error)).toBe(true);
+      if (isEnvironmentAuthInvalidError(error)) {
+        expect(error.reason).toBe("missing_credential");
+        expect(error.traceId).toBe("trace-auth-test");
+      }
+    }),
+  );
+});

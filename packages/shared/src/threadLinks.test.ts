@@ -1,0 +1,288 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts";
+import { mFallback } from "gt-i18n";
+import type { Nodes } from "mdast";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import type { M } from "gt-i18n";
+
+import {
+  formatThreadLink,
+  guessThreadLinkRef,
+  hostedThreadLink,
+  parseThreadLinkHref,
+  threadLinkHref,
+  replaceThreadLinks,
+  threadLinkCandidates,
+  threadLinkLabelText,
+  threadLinkRefs,
+} from "./threadLinks.ts";
+import { relabelThreadLinks } from "./threadLinksCopy.ts";
+
+const ref = (environmentId: string, threadId = "chat-1") => ({
+  environmentId: EnvironmentId.make(environmentId),
+  threadId: ThreadId.make(threadId),
+});
+const v1 = (threadId: string) => ({ environmentId: null, threadId: ThreadId.make(threadId) });
+const local = EnvironmentId.make("local");
+const titlesIn =
+  (titles: Record<string, Record<string, string>>) =>
+  ({ environmentId, threadId }: ScopedThreadRef) =>
+    titles[environmentId]?.[threadId];
+const japanese: M = (encodedMsg, options) => {
+  const english = mFallback(encodedMsg, options);
+  return (
+    english === "Thread no longer available" ? "スレッドは利用できなくなりました" : english
+  ) as typeof english;
+};
+
+describe("thread link destinations", () => {
+  it("names a v1 link's thread in the message's environment, as written and then decoded", () => {
+    expect(threadLinkCandidates(v1("provider%3A1"), local)).toEqual([
+      ref("local", "provider%3A1"),
+      ref("local", "provider:1"),
+    ]);
+  });
+
+  it("opens a v2 link only in its own environment", () => {
+    const there = ref("there", "a%3A1");
+    expect(threadLinkCandidates(there, local)).toEqual([there, ref("there", "a:1")]);
+    expect(guessThreadLinkRef(there, [ref("elsewhere", "a%3A1"), ref("elsewhere", "a:1")])).toBe(
+      null,
+    );
+  });
+});
+
+describe("thread links", () => {
+  it("takes the ids verbatim, percent escapes included", () => {
+    expect(parseThreadLinkHref("yunoo-thread://v1/mcp:1234")).toEqual(v1("mcp:1234"));
+    expect(parseThreadLinkHref("yunoo-thread://v1/thread:delegated-task:mcp%3A1")).toEqual(
+      v1("thread:delegated-task:mcp%3A1"),
+    );
+    expect(parseThreadLinkHref("yunoo-thread://v2/env-1/thread:a/b%3A1")).toEqual(
+      ref("env-1", "thread:a/b%3A1"),
+    );
+  });
+
+  it("rejects other links and an empty id", () => {
+    expect(parseThreadLinkHref("https://example.com")).toBeNull();
+    expect(parseThreadLinkHref("yunoo-thread://v1/")).toBeNull();
+    expect(parseThreadLinkHref("yunoo-thread://v1/ ")).toBeNull();
+    expect(parseThreadLinkHref("yunoo-thread://v2/env-1")).toBeNull();
+    expect(parseThreadLinkHref("yunoo-thread://v2/env-1/")).toBeNull();
+    expect(parseThreadLinkHref("yunoo-thread://v2//chat-1")).toBeNull();
+  });
+
+  it("titles a v2 link from its own environment and writes it with that title", () => {
+    const title = titlesIn({ local: { t1: "Here" }, there: { t1: "There" } });
+    expect(
+      relabelThreadLinks(
+        "<yunoo-thread://v2/there/t1> and [old](yunoo-thread://v2/local/t1)",
+        local,
+        title,
+      ),
+    ).toBe("[There](yunoo-thread://v2/there/t1) and [Here](yunoo-thread://v2/local/t1)");
+  });
+
+  it("turns a v2 link it cannot resolve into plain text, never the raw link", () => {
+    expect(
+      relabelThreadLinks(
+        "<yunoo-thread://v2/there/t1>, <yunoo-thread://v2/local/t1>, [Old title](yunoo-thread://v2/there/t1)",
+        local,
+        () => undefined,
+      ),
+    ).toBe("Thread on another machine, Thread no longer available, Old title");
+    expect(relabelThreadLinks("[Old](yunoo-thread://v1/t1)", local, () => undefined)).toBe(
+      "[Old](yunoo-thread://v1/t1)",
+    );
+    expect(
+      relabelThreadLinks("See <yunoo-thread://v1/gone>", local, () => undefined, japanese),
+    ).toBe("See スレッドは利用できなくなりました");
+  });
+
+  it("shows a title with square brackets as written", () => {
+    const relabeled = relabelThreadLinks(
+      "See <yunoo-thread://v2/local/t1>",
+      local,
+      () => "[Project] Set up API key",
+    );
+    const text = (node: Nodes): string =>
+      "value" in node ? node.value : "children" in node ? node.children.map(text).join("") : "";
+    const links: string[] = [];
+    const visit = (node: Nodes) => {
+      if (node.type === "link") links.push(text(node));
+      else if ("children" in node) node.children.forEach(visit);
+    };
+    visit(unified().use(remarkParse).parse(relabeled));
+    expect(links).toEqual(["[Project] Set up API key"]);
+  });
+
+  it("leaves links inside code spans and fences as written", () => {
+    const markdown = [
+      "Live [old](yunoo-thread://v1/t1), literal `[old](yunoo-thread://v1/t1)`.",
+      "```md",
+      "<yunoo-thread://v2/local/t1>",
+      "```",
+      "After <yunoo-thread://v2/local/t1>",
+    ].join("\n");
+    expect(relabelThreadLinks(markdown, local, () => "New")).toBe(
+      [
+        "Live [New](yunoo-thread://v1/t1), literal `[old](yunoo-thread://v1/t1)`.",
+        "```md",
+        "<yunoo-thread://v2/local/t1>",
+        "```",
+        "After [New](yunoo-thread://v2/local/t1)",
+      ].join("\n"),
+    );
+    const nested = [
+      "> > ```md",
+      ">> <yunoo-thread://v2/local/t1>",
+      ">>```",
+      "> > <yunoo-thread://v2/local/t1>",
+    ];
+    expect(relabelThreadLinks(nested.join("\n"), local, () => "New")).toBe(
+      [...nested.slice(0, 3), "> > [New](yunoo-thread://v2/local/t1)"].join("\n"),
+    );
+    const deepNested = "> > > > > ```\n> > > > > <yunoo-thread://v2/local/t1> ```";
+    expect(relabelThreadLinks(deepNested, local, () => "New")).toBe(deepNested);
+    const labels: Array<string | undefined> = [];
+    const separated = "[Label\u2028> > example](yunoo-thread://v1/t1)";
+    expect(replaceThreadLinks(separated, (_link, label) => void labels.push(label))).toBe(
+      separated,
+    );
+    expect(labels).toEqual(["Label\u2028> > example"]);
+    for (const escaped of [
+      "\\``<yunoo-thread://v2/env-1/t1>`",
+      "\\```<yunoo-thread://v2/env-1/t1>``",
+    ]) {
+      expect(threadLinkRefs(escaped, local)).toEqual([]);
+    }
+    const indented = "    <yunoo-thread://v2/local/demo>\n\nSee <yunoo-thread://v2/local/prose>";
+    expect(threadLinkRefs(indented, local)).toEqual([ref("local", "prose")]);
+    expect(relabelThreadLinks(indented, local, () => "New")).toBe(
+      "    <yunoo-thread://v2/local/demo>\n\nSee [New](yunoo-thread://v2/local/prose)",
+    );
+    expect(relabelThreadLinks("\t<yunoo-thread://v2/local/demo>", local, () => "New")).toBe(
+      "\t<yunoo-thread://v2/local/demo>",
+    );
+    expect(relabelThreadLinks(">     <yunoo-thread://v2/local/demo>", local, () => "New")).toBe(
+      ">     <yunoo-thread://v2/local/demo>",
+    );
+    expect(
+      relabelThreadLinks("Intro\n    <yunoo-thread://v2/local/prose>", local, () => "New"),
+    ).toBe("Intro\n    [New](yunoo-thread://v2/local/prose)");
+    // Code spans and autolinks bind tighter than link brackets.
+    for (const literal of [
+      "See [label `](yunoo-thread://v2/local/t1)`",
+      "[see <https://example.com/a](yunoo-thread://v2/local/t1)>",
+    ]) {
+      expect(relabelThreadLinks(literal, local, () => "New")).toBe(literal);
+    }
+    expect(
+      relabelThreadLinks(
+        "Note [x `a](b)` see <yunoo-thread://v2/local/t1> in `src/app.ts`",
+        local,
+        () => "New",
+      ),
+    ).toBe("Note [x `a](b)` see [New](yunoo-thread://v2/local/t1) in `src/app.ts`");
+  });
+
+  it("lists the threads a message's links can name, outside code", () => {
+    expect(
+      threadLinkRefs(
+        "<yunoo-thread://v2/there/t1> [a](yunoo-thread://v1/t%3A2) `<yunoo-thread://v2/code/yunoo>`",
+        local,
+      ),
+    ).toEqual([ref("there", "t1"), ref("local", "t%3A2"), ref("local", "t:2")]);
+  });
+
+  it("lists a message's thread links on runtimes whose matchAll omits named groups, such as Hermes", () => {
+    const matchAll = String.prototype.matchAll;
+    using _hermes = vi.spyOn(String.prototype, "matchAll").mockImplementation(function (
+      this: string,
+      regexp: RegExp,
+    ) {
+      return matchAll.call(this, regexp).map((match) => {
+        delete match.groups;
+        return match;
+      });
+    });
+    expect(
+      threadLinkRefs("<yunoo-thread://v2/local/t1> [a](yunoo-thread://v2/there/t2)", local),
+    ).toEqual([ref("local", "t1"), ref("there", "t2")]);
+  });
+
+  it("keeps a title's backslashes and markup characters as written", () => {
+    const title = String.raw`C:\*draft [x] snake\_case *em* C:\draft*notes*&copy;[x]`;
+    const link = String.raw`[C:&#92;&#42;draft \[x\] snake\\\_case \*em\* C:&#92;draft&#42;notes&#42;&#38;copy;&#91;x&#93;](yunoo-thread://v2/there/t1)`;
+    expect(formatThreadLink(ref("there", "t1"), title)).toBe(link);
+    expect(threadLinkLabelText(link.slice(1, link.indexOf("](")))).toBe(title);
+    expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
+    expect(relabelThreadLinks("<yunoo-thread://v2/there/t1>", local, () => title)).toBe(link);
+    expect(relabelThreadLinks(link, local, () => title)).toBe(link);
+  });
+
+  it("keeps a link whose title ends a drive path with a backslash", () => {
+    for (const title of ["C:\\draft\\", "C:\\", "C:\\*draft\\"]) {
+      const link = relabelThreadLinks("<yunoo-thread://v2/there/t1>", local, () => title);
+      expect(threadLinkRefs(link, local)).toEqual([ref("there", "t1")]);
+      expect(threadLinkLabelText(link.slice(1, link.lastIndexOf("](")))).toBe(title);
+    }
+  });
+
+  it("escapes a written label once when it stands in for the title", () => {
+    const written = String.raw`[\*draft\* \[Data\] back\\slash](yunoo-thread://v2/there/t1)`;
+    expect(relabelThreadLinks(written, local, (_ref, label) => label)).toBe(written);
+    expect(relabelThreadLinks(written, local, () => "")).toBe(written);
+  });
+
+  it("reads a written label as the text it shows when it stands in for the title", () => {
+    const title = (_ref: ScopedThreadRef, label: string | undefined) => label;
+    expect(
+      relabelThreadLinks("[R&amp;D *notes* `v2`](yunoo-thread://v2/there/t1)", local, title),
+    ).toBe("[R\\&D notes v2](yunoo-thread://v2/there/t1)");
+    expect(relabelThreadLinks("[# Plan](yunoo-thread://v2/there/t1)", local, title)).toBe(
+      "[# Plan](yunoo-thread://v2/there/t1)",
+    );
+    expect(relabelThreadLinks("[first\\\nsecond](yunoo-thread://v2/there/t1)", local, title)).toBe(
+      "[first second](yunoo-thread://v2/there/t1)",
+    );
+    expect(
+      relabelThreadLinks("[![Logo](logo.png)](yunoo-thread://v2/there/t1)", local, title),
+    ).toBe("[Logo](yunoo-thread://v2/there/t1)");
+  });
+
+  it("writes a titleless autolink that opens that exact thread", () => {
+    const link = formatThreadLink(ref("env-1", "thread:delegated-task:mcp%3A1"));
+    expect(link).toBe("<yunoo-thread://v2/env-1/thread:delegated-task:mcp%3A1>");
+    expect(parseThreadLinkHref(link.slice(1, -1))).toEqual(
+      ref("env-1", "thread:delegated-task:mcp%3A1"),
+    );
+  });
+});
+
+describe("thread link hrefs", () => {
+  it("percent-encodes ids a v2 link cannot write as is, and reads them back", () => {
+    for (const thread of [
+      ref("env/1", "thread 1"),
+      ref("env%1", "thread<1>"),
+      ref("env 1", "task%3A1"),
+    ]) {
+      const href = threadLinkHref(thread);
+      expect(href.startsWith("yunoo-thread://v2/")).toBe(true);
+      const link = parseThreadLinkHref(href)!;
+      expect(link.environmentId).toBe(thread.environmentId);
+      expect(threadLinkCandidates(link, local)).toContainEqual(thread);
+    }
+  });
+});
+
+describe("hosted thread links", () => {
+  it("escapes every id character a sentence or path could claim", () => {
+    const thread = ref("env.1", "thread:delegated/mcp%3A1.");
+    expect(hostedThreadLink(thread, "https://preview.example.com/")).toBe(
+      "https://preview.example.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
+    );
+    expect(parseThreadLinkHref("https://evil.test/threads/env-1/thread-1")).toBeNull();
+  });
+});

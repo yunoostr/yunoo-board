@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["YunooPreviewTunnelModule"] },
+  "android": { "modules": ["expo.modules.yunoopreviewtunnel.YunooPreviewTunnelModule"] }
+}

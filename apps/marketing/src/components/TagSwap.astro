@@ -1,0 +1,17 @@
+---
+interface Props {
+  at: number;
+  from: string;
+  fromTone?: string;
+  to: string;
+  tone?: string;
+}
+
+const { at, from, fromTone = "", to, tone = "" } = Astro.props;
+const tagClass = (tone: string) => (tone ? `tag tag-${tone}` : "tag");
+---
+
+<span class="swap" data-swap={at}>
+  <span class={tagClass(fromTone)} aria-hidden="true">{from}</span>
+  <span class={tagClass(tone)}>{to}</span>
+</span>

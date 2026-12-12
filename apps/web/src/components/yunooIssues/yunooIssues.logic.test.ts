@@ -1,0 +1,151 @@
+import { BotId, IsoDateTime, ProjectId, type YunooIssue, YunooIssueId } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  DEFAULT_YUNOO_ISSUE_VIEWS,
+  NO_YUNOO_ISSUE_FILTERS,
+  groupIssuesByStatus,
+  issueMatchesFilters,
+  issueTimeline,
+  parseLabels,
+  safePullRequestUrl,
+  sameYunooIssueFilters,
+  stopsBotTask,
+} from "./yunooIssues.logic";
+
+const decodeIssueId = Schema.decodeSync(YunooIssueId);
+const decodeProjectId = Schema.decodeSync(ProjectId);
+const decodeDate = Schema.decodeSync(IsoDateTime);
+const decodeBotId = Schema.decodeSync(BotId);
+
+const issue = (id: string, overrides: Partial<YunooIssue> = {}): YunooIssue => ({
+  id: decodeIssueId(id),
+  projectId: decodeProjectId("project:one"),
+  number: 1,
+  identifier: `YUN-${id}`,
+  title: id,
+  description: "",
+  status: "todo",
+  priority: "none",
+  assignee: null,
+  labels: [],
+  createdBy: { type: "owner" },
+  pullRequestUrl: null,
+  createdAt: decodeDate("2026-12-10T09:00:00.000Z"),
+  updatedAt: decodeDate("2026-12-10T09:00:00.000Z"),
+  ...overrides,
+});
+
+describe("issueMatchesFilters", () => {
+  const todo = issue("todo");
+  const done = issue("done", { status: "done" });
+  const backlog = issue("backlog", { status: "backlog" });
+  const botIssue = issue("bot", {
+    status: "in_review",
+    priority: "urgent",
+    labels: ["bug"],
+    assignee: { type: "bot", botId: decodeBotId("arthur") },
+  });
+  const mine = issue("mine", { priority: "urgent", assignee: { type: "owner" } });
+  const all = [todo, done, backlog, botIssue, mine];
+  const titles = (filters: Partial<typeof NO_YUNOO_ISSUE_FILTERS>) =>
+    all
+      .filter((entry) => issueMatchesFilters(entry, { ...NO_YUNOO_ISSUE_FILTERS, ...filters }))
+      .map((entry) => entry.title);
+
+  it("keeps the issues each default view is for", () => {
+    const view = (key: string) =>
+      titles(DEFAULT_YUNOO_ISSUE_VIEWS.find((entry) => entry.key === key)?.filters ?? {});
+    expect(view("all")).toEqual(["todo", "done", "backlog", "bot", "mine"]);
+    expect(view("active")).toEqual(["todo", "bot", "mine"]);
+    expect(view("backlog")).toEqual(["backlog"]);
+    expect(view("bots")).toEqual(["bot"]);
+  });
+
+  it("matches one value of each facet, with Me and the bots apart", () => {
+    expect(titles({ priority: ["urgent"] })).toEqual(["bot", "mine"]);
+    expect(titles({ priority: ["urgent"], assignee: [{ type: "owner" }] })).toEqual(["mine"]);
+    expect(titles({ assignee: [{ type: "bot", botId: decodeBotId("arthur") }] })).toEqual(["bot"]);
+    expect(titles({ assignee: [{ type: "owner" }, { type: "bots" }] })).toEqual(["bot", "mine"]);
+    expect(titles({ labels: ["bug", "ui"] })).toEqual(["bot"]);
+    expect(
+      titles({ createdBy: [{ type: "owner" }], projectIds: [decodeProjectId("other")] }),
+    ).toEqual([]);
+  });
+});
+
+describe("sameYunooIssueFilters", () => {
+  it("ignores the order of the values", () => {
+    const left = { ...NO_YUNOO_ISSUE_FILTERS, status: ["todo", "done"] as const };
+    expect(sameYunooIssueFilters(left, { ...left, status: ["done", "todo"] })).toBe(true);
+    expect(sameYunooIssueFilters(left, { ...left, status: ["todo"] })).toBe(false);
+    expect(sameYunooIssueFilters(left, NO_YUNOO_ISSUE_FILTERS)).toBe(false);
+  });
+});
+
+describe("groupIssuesByStatus", () => {
+  it("lists started work first, skips empty statuses and puts urgent issues on top", () => {
+    const groups = groupIssuesByStatus([
+      issue("a", { status: "done" }),
+      issue("b", { status: "in_progress", priority: "low" }),
+      issue("c", { status: "in_progress", priority: "urgent" }),
+      issue("d", { status: "backlog" }),
+    ]);
+    expect(groups.map((group) => group.status)).toEqual(["in_progress", "backlog", "done"]);
+    expect(groups[0]?.issues.map((entry) => entry.title)).toEqual(["c", "b"]);
+  });
+});
+
+describe("parseLabels", () => {
+  it("splits on commas and drops blanks and repeats", () => {
+    expect(parseLabels(" bug, ui,, bug ,")).toEqual(["bug", "ui"]);
+  });
+});
+
+describe("safePullRequestUrl", () => {
+  it("keeps http and https links only", () => {
+    expect(safePullRequestUrl("https://github.com/a/b/pull/1")).toBe(
+      "https://github.com/a/b/pull/1",
+    );
+    expect(safePullRequestUrl("http://localhost:3000/pr/2")).toBe("http://localhost:3000/pr/2");
+    expect(safePullRequestUrl("javascript:alert(1)")).toBeNull();
+    expect(safePullRequestUrl("not a url")).toBeNull();
+    expect(safePullRequestUrl(null)).toBeNull();
+  });
+});
+
+describe("issueTimeline", () => {
+  it("mixes comments and changes by date", () => {
+    const comment = (id: string, createdAt: string) => ({
+      id,
+      author: { type: "owner" as const },
+      body: id,
+      createdAt: decodeDate(createdAt),
+    });
+    const change = (id: string, createdAt: string) => ({
+      id,
+      actor: { type: "owner" as const },
+      change: { field: "status" as const, from: "todo" as const, to: "done" as const },
+      createdAt: decodeDate(createdAt),
+    });
+    const timeline = issueTimeline(
+      [comment("c1", "2026-12-10T10:00:00.000Z")],
+      [change("a1", "2026-12-10T09:00:00.000Z"), change("a2", "2026-12-10T11:00:00.000Z")],
+    );
+    expect(timeline.map((item) => item.entry.id)).toEqual(["a1", "c1", "a2"]);
+  });
+});
+
+describe("stopsBotTask", () => {
+  const worked = issue("worked", { assignee: { type: "bot", botId: decodeBotId("arthur") } });
+  it("is true when closing an open issue a bot works on", () => {
+    expect(stopsBotTask(worked, "done")).toBe(true);
+    expect(stopsBotTask(worked, "canceled")).toBe(true);
+  });
+  it("is false for other moves, closed issues and issues without a bot", () => {
+    expect(stopsBotTask(worked, "in_review")).toBe(false);
+    expect(stopsBotTask({ ...worked, status: "done" }, "canceled")).toBe(false);
+    expect(stopsBotTask(issue("mine", { assignee: { type: "owner" } }), "done")).toBe(false);
+  });
+});

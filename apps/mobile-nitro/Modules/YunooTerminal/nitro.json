@@ -1,0 +1,12 @@
+{
+  "environment": "bare",
+  "cxxNamespace": ["app", "yunooterminal"],
+  "apple": {
+    "moduleName": "YunooTerminal"
+  },
+  "android": {
+    "namespace": ["app", "yunooterminal"],
+    "cxxLibName": "YunooTerminal"
+  },
+  "ignorePaths": ["**/node_modules", "**/.build", "**/.swiftpm", "**/Vendor"]
+}

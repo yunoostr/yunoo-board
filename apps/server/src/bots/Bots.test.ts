@@ -1,0 +1,700 @@
+import {
+  BOT_MEMORY_MAX_CHARS,
+  BOT_PICTURE_MAX_BYTES,
+  BotMemoryPath,
+  BotSkillName,
+  type BotId,
+  ProjectId,
+  ProviderInstanceId,
+} from "@yunoo/contracts";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { assert, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+
+import * as ServerConfig from "../config.ts";
+import * as Bots from "./Bots.ts";
+import { botDisabledSkills, botInstructions } from "./botTask.ts";
+
+const isSkillName = Schema.is(BotSkillName);
+
+const layerBots = () =>
+  Bots.layer.pipe(
+    Layer.provideMerge(
+      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-bots-test-" })),
+    ),
+  );
+
+const pngDataUrl = (size: number) => {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
+};
+
+const botFolder = (id: string) =>
+  Effect.gen(function* () {
+    const { botsDir } = yield* ServerConfig.ServerConfig;
+    return (yield* Path.Path).join(botsDir, id);
+  });
+
+it.layer(NodeServices.layer)("Bots", (it) => {
+  it.effect("creates the bot folder and reads back the same values", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const created = yield* bots.create({
+        name: "Arthur",
+        role: "Web developer",
+        picture: { kind: "yunoo", color: "#3fb8a1", accessory: "headphones" },
+        instructions: "Ship small pull requests.",
+        projects: [ProjectId.make("project-1")],
+        model: { instanceId: ProviderInstanceId.make("claude"), model: "claude-opus-5-5" },
+        effort: "high",
+      });
+      assert.strictEqual(created.id, "arthur");
+
+      const read = yield* bots.get(created.id);
+      assert.deepStrictEqual(read, {
+        ...created,
+        instructions: "Ship small pull requests.",
+        folder: yield* botFolder("arthur"),
+      });
+
+      const dir = yield* botFolder("arthur");
+      assert.deepStrictEqual((yield* fs.readDirectory(dir)).toSorted(), [
+        "MEMORY.md",
+        "SOUL.md",
+        "bot.json",
+        "memory",
+        "skills",
+      ]);
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, "MEMORY.md")), "");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("gives a task the bot's identity, memory and only its own skills", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const created = yield* bots.create({
+        name: "Arthur",
+        role: "Web developer",
+        instructions: "Ship small pull requests.",
+        skills: ["grill-me"],
+      });
+      const dir = yield* botFolder(created.id);
+      yield* fs.writeFileString(path.join(dir, "MEMORY.md"), "- 2026-12-10 [signup](memory/a.md)");
+      for (const folder of ["review", "Not A Slug", "empty"]) {
+        yield* fs.makeDirectory(path.join(dir, "skills", folder), { recursive: true });
+      }
+      yield* fs.writeFileString(path.join(dir, "skills", "review", "SKILL.md"), "# Review");
+      yield* fs.writeFileString(path.join(dir, "skills", "Not A Slug", "SKILL.md"), "# Bad");
+
+      const task = yield* bots.task(created.id);
+      assert.deepStrictEqual(
+        task.skills.map((skill) => skill.name),
+        ["review"],
+      );
+      const prompt = botInstructions(task, [
+        { id: "camille" as BotId, name: "Camille", role: "Reviewer" },
+      ]);
+      const order = [
+        "You are Arthur, Web developer",
+        "Ship small pull requests.",
+        task.memoryIndexPath,
+        "2026-12-10 [signup]",
+        path.join(dir, "skills", "review", "SKILL.md"),
+        "- Camille (camille): Reviewer",
+      ].map((text) => prompt.indexOf(text));
+      assert.deepStrictEqual(
+        order,
+        order.toSorted((a, b) => a - b),
+      );
+      assert.isFalse(order.includes(-1));
+      assert.include(prompt, "call the `remember` tool");
+      assert.include(prompt, "the `send_to_bot` tool");
+      assert.include(prompt, "names one as bot:<id>");
+      assert.notInclude(botInstructions(task, []), "<team>");
+      assert.notInclude(botInstructions(task, []), "<projects>");
+      const withProjects = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }]);
+      assert.include(withProjects, "- yunoo-board (p-1)");
+      assert.include(withProjects, "Never edit a project's main checkout");
+      assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
+        "prepare-pr",
+      ]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("updates one field without touching the others", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const created = yield* bots.create({
+        name: "Camille",
+        role: "Reviewer",
+        instructions: "Be kind.",
+      });
+      const updated = yield* bots.update({ id: created.id, role: "Code reviewer" });
+      const read = yield* bots.get(created.id);
+      assert.deepStrictEqual(read, {
+        ...created,
+        role: "Code reviewer",
+        updatedAt: updated.updatedAt,
+        instructions: "Be kind.",
+        folder: yield* botFolder(created.id),
+      });
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("gives two bots with the same name different ids", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const first = yield* bots.create({ name: "Arthur" });
+      const second = yield* bots.create({ name: "Arthur" });
+      const accented = yield* bots.create({ name: "Étienne Dupont" });
+      assert.deepStrictEqual(
+        [first.id, second.id, accented.id],
+        ["arthur", "arthur-2", "etienne-dupont"],
+      );
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("suffixes ids that Windows reserves", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const ids = [];
+      for (const name of ["Con", "NUL", "com1", "Aux", "New"])
+        ids.push((yield* bots.create({ name })).id);
+      assert.deepStrictEqual(ids, ["con-bot", "nul-bot", "com1-bot", "aux-bot", "new-bot"]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("leaves SOUL.md as it was when bot.json cannot be written", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur", instructions: "Before." });
+      const dir = yield* botFolder(id);
+      // bot.json read from a folder nobody can write to: its write fails, SOUL.md's does not.
+      const locked = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-locked-" });
+      yield* fs.rename(path.join(dir, "bot.json"), path.join(locked, "bot.json"));
+      yield* fs.symlink(path.join(locked, "bot.json"), path.join(dir, "bot.json"));
+      yield* fs.chmod(locked, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
+      const failed = yield* bots.update({ id, instructions: "After." }).pipe(Effect.flip);
+      assert.strictEqual(failed._tag, "BotStorageError");
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, "SOUL.md")), "Before.");
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("accepts a small PNG and refuses large or other images", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Thomas" });
+
+      const tooLarge = yield* bots
+        .setPicture({
+          id,
+          picture: { kind: "image", dataUrl: pngDataUrl(BOT_PICTURE_MAX_BYTES + 1) },
+        })
+        .pipe(Effect.flip);
+      assert.strictEqual(tooLarge.message, "The picture is larger than 2 MB.");
+
+      const gif = `data:image/png;base64,${Buffer.from("GIF89a-not-a-png").toString("base64")}`;
+      const wrongFormat = yield* bots
+        .setPicture({ id, picture: { kind: "image", dataUrl: gif } })
+        .pipe(Effect.flip);
+      assert.strictEqual(wrongFormat.message, "The picture must be a PNG, JPEG or WebP image.");
+
+      const withImage = yield* bots.setPicture({
+        id,
+        picture: { kind: "image", dataUrl: pngDataUrl(BOT_PICTURE_MAX_BYTES) },
+      });
+      assert.deepStrictEqual(withImage.picture, { kind: "image", file: "avatar.png" });
+      const avatar = path.join(yield* botFolder(id), "avatar.png");
+      assert.strictEqual(Number((yield* fs.stat(avatar)).size), BOT_PICTURE_MAX_BYTES);
+
+      const yunoo = { kind: "yunoo", color: "#e5534b", accessory: "hardhat" } as const;
+      assert.deepStrictEqual((yield* bots.setPicture({ id, picture: yunoo })).picture, yunoo);
+      assert.isFalse(yield* fs.exists(avatar));
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("moves a deleted bot to the trash", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const { id } = yield* bots.create({ name: "Arthur", instructions: "Keep me." });
+      yield* bots.remove(id);
+
+      assert.isFalse(yield* fs.exists(path.join(botsDir, id)));
+      const [trashed] = yield* fs.readDirectory(path.join(botsDir, ".trash"));
+      assert.match(trashed ?? "", /^arthur-\d{4}-\d{2}-\d{2}T/);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(botsDir, ".trash", trashed ?? "", "SOUL.md")),
+        "Keep me.",
+      );
+      assert.strictEqual((yield* bots.get(id).pipe(Effect.flip))._tag, "BotNotFoundError");
+      assert.deepStrictEqual(yield* bots.list, { bots: [], broken: [] });
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("lists the other bots when one bot.json is broken", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const good = yield* bots.create({ name: "Arthur" });
+      const bad = yield* bots.create({ name: "Thomas" });
+      yield* fs.writeFileString(path.join(yield* botFolder(bad.id), "bot.json"), "{ not json");
+      yield* fs.makeDirectory(path.join(yield* botFolder("Not A Bot")));
+
+      assert.deepStrictEqual(yield* bots.list, {
+        bots: [good],
+        broken: [{ id: "Not A Bot" }, { id: "thomas" }],
+      });
+      const error = yield* bots.get(bad.id).pipe(Effect.flip);
+      assert.strictEqual(error.message, "The bot.json of bot thomas is not valid.");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("streams the list, then each change", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const existing = yield* bots.create({ name: "Arthur" });
+      const subscribed = yield* Deferred.make<void>();
+      const fiber = yield* bots.events.pipe(
+        Stream.tap(() => Deferred.succeed(subscribed, undefined)),
+        Stream.take(4),
+        Stream.runCollect,
+        Effect.forkChild,
+      );
+      yield* Deferred.await(subscribed);
+      const created = yield* bots.create({ name: "Camille" });
+      const updated = yield* bots.update({ id: created.id, role: "Designer" });
+      yield* bots.remove(created.id);
+
+      assert.deepStrictEqual(yield* Fiber.join(fiber), [
+        { type: "snapshot", list: { bots: [existing], broken: [] } },
+        { type: "upserted", bot: created },
+        { type: "upserted", bot: updated },
+        { type: "removed", id: "camille" as BotId },
+      ]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect(
+    "proposes the accessory from the role at creation and keeps it when the role changes",
+    () =>
+      Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const created = yield* bots.create({ name: "Camille", role: "Designer" });
+        assert.deepStrictEqual(created.picture, {
+          kind: "yunoo",
+          color: "#38a8f5",
+          accessory: "beret",
+        });
+        const updated = yield* bots.update({ id: created.id, role: "Backend developer" });
+        assert.deepStrictEqual(updated.picture, created.picture);
+      }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("reads the memory index and notes, and nothing outside memory/", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const read = (file: string) => bots.readMemory({ id, path: BotMemoryPath.make(file) });
+
+      assert.strictEqual(yield* read("MEMORY.md"), "");
+      yield* fs.writeFileString(path.join(dir, "MEMORY.md"), "- [Form](memory/form.md)\n");
+      yield* fs.writeFileString(path.join(dir, "memory", "form.md"), "Field names.");
+      assert.strictEqual(yield* read("MEMORY.md"), "- [Form](memory/form.md)\n");
+      assert.strictEqual(yield* read("memory/form.md"), "Field names.");
+      assert.strictEqual((yield* read("memory/gone.md").pipe(Effect.flip))._tag, "BotStorageError");
+
+      yield* fs.symlink(path.join(dir, "SOUL.md"), path.join(dir, "memory", "soul.md"));
+      assert.strictEqual(
+        (yield* read("memory/soul.md").pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+      assert.strictEqual(
+        (yield* bots
+          .readMemory({ id: "nobody" as BotId, path: BotMemoryPath.make("MEMORY.md") })
+          .pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+
+      const isPath = Schema.is(BotMemoryPath);
+      for (const refused of [
+        "bot.json",
+        "SOUL.md",
+        "memory/../bot.json",
+        "memory/a/b.md",
+        "../x/MEMORY.md",
+        "/etc/passwd",
+        "memory/.hidden",
+        "memory/",
+      ]) {
+        assert.isFalse(isPath(refused), refused);
+      }
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("creates a skill, enables it and refuses a second one with the same name", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const skill = yield* bots.createSkill({
+        id: bot.id,
+        name: BotSkillName.make("review"),
+        description: "Review: a pull request",
+      });
+      assert.strictEqual(skill.source, "bot");
+      assert.include(yield* fs.readFileString(skill.path), "name: review");
+      assert.deepStrictEqual((yield* bots.get(bot.id)).skills, ["review"]);
+      assert.deepStrictEqual(
+        (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).filter(
+          (listed) => listed.source === "bot",
+        ),
+        [{ ...skill, description: "Review: a pull request" }],
+      );
+      const again = yield* bots
+        .createSkill({ id: bot.id, name: BotSkillName.make("review"), description: "" })
+        .pipe(Effect.flip);
+      assert.strictEqual(again._tag, "BotSkillRejectedError");
+      assert.isFalse(isSkillName("../etc"));
+      assert.isFalse(isSkillName("a/b"));
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("imports a skill folder and refuses links, missing SKILL.md and odd names", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const source = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-src-" });
+      const reason = (folder: string) =>
+        bots.importSkill({ id: bot.id, folder }).pipe(
+          Effect.flip,
+          Effect.map((error) =>
+            error._tag === "BotSkillRejectedError" ? error.reason : error._tag,
+          ),
+        );
+
+      const good = path.join(source, "deploy");
+      yield* fs.makeDirectory(path.join(good, "scripts"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(good, "SKILL.md"),
+        "---\nname: deploy\ndescription: Ship it\n---\n",
+      );
+      yield* fs.writeFileString(path.join(good, "scripts", "run.sh"), "echo hi\n");
+      const imported = yield* bots.importSkill({ id: bot.id, folder: good });
+      assert.strictEqual(imported.name, "deploy");
+      assert.strictEqual(imported.description, "Ship it");
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(path.dirname(imported.path), "scripts", "run.sh")),
+        "echo hi\n",
+      );
+      assert.deepStrictEqual((yield* bots.get(bot.id)).skills, ["deploy"]);
+      assert.strictEqual(yield* reason(good), "exists");
+
+      const linked = path.join(source, "linked");
+      yield* fs.makeDirectory(linked);
+      yield* fs.writeFileString(path.join(linked, "SKILL.md"), "x");
+      yield* fs.symlink(path.join(good, "SKILL.md"), path.join(linked, "other.md"));
+      assert.strictEqual(yield* reason(linked), "unsafe-link");
+
+      const empty = path.join(source, "empty");
+      yield* fs.makeDirectory(empty);
+      assert.strictEqual(yield* reason(empty), "not-a-skill");
+      assert.strictEqual(yield* reason(path.join(source, "missing")), "not-a-skill");
+      assert.strictEqual(yield* reason("relative/skill"), "not-a-skill");
+
+      const odd = path.join(source, "My Skill");
+      yield* fs.makeDirectory(odd);
+      yield* fs.writeFileString(path.join(odd, "SKILL.md"), "x");
+      assert.strictEqual(yield* reason(odd), "invalid-name");
+
+      const big = path.join(source, "big");
+      yield* fs.makeDirectory(big);
+      yield* fs.writeFileString(path.join(big, "SKILL.md"), "x");
+      yield* fs.writeFile(path.join(big, "data.bin"), new Uint8Array(5 * 1024 * 1024 + 1));
+      assert.strictEqual(yield* reason(big), "too-large");
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("lists the skills of the bot and of the project folders", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-project-" });
+      yield* fs.makeDirectory(path.join(project, ".claude", "skills", "lint"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(project, ".claude", "skills", "lint", "SKILL.md"),
+        "---\nname: lint\ndescription: >\n  Run the\n  linter\n---\n",
+      );
+      yield* fs.makeDirectory(path.join(project, ".claude", "skills", "notes"), {
+        recursive: true,
+      });
+      const skills = yield* bots.listSkills({ id: bot.id, projectRoots: [project] });
+      assert.deepStrictEqual(
+        skills
+          .filter((skill) => skill.source === "project")
+          .map(({ name, description }) => ({ name, description })),
+        [{ name: "lint", description: "Run the linter" }],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps every change when skills and projects are toggled at once", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const bot = yield* bots.create({ name: "Arthur" });
+      yield* Effect.all(
+        [
+          bots.update({ id: bot.id, addSkills: ["a"] }),
+          bots.update({ id: bot.id, addSkills: ["b"] }),
+          bots.update({ id: bot.id, addProjects: [ProjectId.make("p1")] }),
+          bots.update({ id: bot.id, addProjects: [ProjectId.make("p2")] }),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const both = yield* bots.get(bot.id);
+      assert.sameMembers([...both.skills], ["a", "b"]);
+      assert.sameMembers([...both.projects], ["p1", "p2"]);
+
+      yield* bots.update({
+        id: bot.id,
+        removeSkills: ["a"],
+        removeProjects: [ProjectId.make("p1")],
+        addSkills: ["b"],
+      });
+      const left = yield* bots.get(bot.id);
+      assert.deepStrictEqual(left.skills, ["b"]);
+      assert.deepStrictEqual(left.projects, [ProjectId.make("p2")]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("takes a new skill's folder back out when bot.json cannot be written", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(bot.id);
+      yield* fs.chmod(dir, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(dir, 0o755).pipe(Effect.ignore));
+      const error = yield* bots
+        .createSkill({ id: bot.id, name: BotSkillName.make("review"), description: "" })
+        .pipe(Effect.flip);
+      assert.strictEqual(error._tag, "BotStorageError");
+      assert.isFalse(yield* fs.exists(path.join(dir, "skills", "review")));
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps the executable bit of an imported file", () =>
+    Effect.gen(function* () {
+      if ((yield* HostProcess.Platform) === "win32") return;
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const source = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-mode-" });
+      const skill = path.join(source, "build");
+      yield* fs.makeDirectory(skill);
+      yield* fs.writeFileString(path.join(skill, "SKILL.md"), "x");
+      yield* fs.writeFileString(path.join(skill, "run.sh"), "echo hi\n");
+      yield* fs.chmod(path.join(skill, "run.sh"), 0o755);
+      yield* fs.chmod(path.join(skill, "SKILL.md"), 0o644);
+      const imported = yield* bots.importSkill({ id: bot.id, folder: skill });
+      const copied = path.dirname(imported.path);
+      assert.strictEqual((yield* fs.stat(path.join(copied, "run.sh"))).mode & 0o777, 0o755);
+      assert.strictEqual((yield* fs.stat(path.join(copied, "SKILL.md"))).mode & 0o777, 0o644);
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("refuses an imported folder with too many folders or too deep", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const source = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-shape-" });
+      const reason = (folder: string) =>
+        bots.importSkill({ id: bot.id, folder }).pipe(
+          Effect.flip,
+          Effect.map((error) =>
+            error._tag === "BotSkillRejectedError" ? error.reason : error._tag,
+          ),
+        );
+
+      const wide = path.join(source, "wide");
+      yield* fs.makeDirectory(wide);
+      yield* fs.writeFileString(path.join(wide, "SKILL.md"), "x");
+      for (let n = 0; n < 101; n += 1) yield* fs.makeDirectory(path.join(wide, `d${n}`));
+      assert.strictEqual(yield* reason(wide), "too-large");
+
+      const deep = path.join(source, "deep");
+      yield* fs.makeDirectory(path.join(deep, ...Array.from({ length: 9 }, () => "d")), {
+        recursive: true,
+      });
+      yield* fs.writeFileString(path.join(deep, "SKILL.md"), "x");
+      assert.strictEqual(yield* reason(deep), "too-large");
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("remembers a note and its index line, and a topic noted again updates both", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+
+      const first = yield* bots.remember(id, {
+        topic: "Signup form [v2]",
+        content: "Field names:\nemail, plan.",
+      });
+      yield* bots.remember(id, { topic: "Release notes", content: "Write them in English." });
+      const again = yield* bots.remember(id, {
+        topic: "signup form [v2]",
+        content: "Field names: email, plan, coupon.",
+        summary: "Signup fields",
+      });
+      assert.match(first.file, /^memory\/\d{4}-\d{2}-\d{2}-signup-form-v2\.md$/);
+      assert.strictEqual(again.file, first.file);
+      assert.strictEqual(
+        yield* fs.readFileString(path.join(dir, first.file)),
+        "Field names: email, plan, coupon.",
+      );
+      const lines = (yield* fs.readFileString(path.join(dir, "MEMORY.md"))).trimEnd().split("\n");
+      assert.strictEqual(lines.length, 2);
+      assert.match(
+        lines[0] ?? "",
+        /^- \d{4}-\d{2}-\d{2} \[signup form v2\]\(memory\/.+\.md\) : Signup fields$/,
+      );
+      assert.include(lines[1] ?? "", "[Release notes](memory/");
+      assert.include(lines[1] ?? "", ": Write them in English.");
+      assert.deepStrictEqual((yield* fs.readDirectory(path.join(dir, "memory"))).length, 2);
+
+      for (const topic of ["../../bot", "/etc/passwd", "..", "日本語"]) {
+        const { file } = yield* bots.remember(id, { topic, content: "x" });
+        assert.match(file, /^memory\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/);
+      }
+      assert.isFalse(yield* fs.exists(path.join(dir, "bot.json.md")));
+      assert.strictEqual((yield* bots.get(id)).name, "Arthur");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("refuses a new note past the cap but still updates an existing one", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const kept = yield* bots.remember(id, { topic: "Kept", content: "first" });
+      for (let index = 1; index < Bots.BOT_MEMORY_MAX_NOTES; index += 1) {
+        yield* fs.writeFileString(path.join(dir, "memory", `old-${index}.md`), "x");
+      }
+      const refused = yield* bots
+        .remember(id, { topic: "One more", content: "x" })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "BotMemoryRefusedError");
+      assert.include(refused.message, "Update an existing note");
+      yield* bots.remember(id, { topic: "Kept", content: "second" });
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, kept.file)), "second");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("refuses to write through a symlink that leaves memory/", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const outside = path.join(dir, "bot.json");
+      const before = yield* fs.readFileString(outside);
+      const first = yield* bots.remember(id, { topic: "Trap", content: "x" });
+      yield* fs.remove(path.join(dir, first.file));
+      yield* fs.symlink(outside, path.join(dir, first.file));
+      const refused = yield* bots
+        .remember(id, { topic: "Trap", content: "overwritten" })
+        .pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "BotMemoryRefusedError");
+      assert.strictEqual(yield* fs.readFileString(outside), before);
+
+      yield* fs.remove(path.join(dir, "MEMORY.md"));
+      yield* fs.symlink(outside, path.join(dir, "MEMORY.md"));
+      yield* fs.remove(path.join(dir, first.file));
+      const indexRefused = yield* bots
+        .remember(id, { topic: "Other", content: "x" })
+        .pipe(Effect.flip);
+      assert.strictEqual(indexRefused._tag, "BotMemoryRefusedError");
+      assert.strictEqual(yield* fs.readFileString(outside), before);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("creates an empty MEMORY.md for a task when it is missing", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const index = path.join(yield* botFolder(id), "MEMORY.md");
+      yield* fs.remove(index);
+      const task = yield* bots.task(id);
+      assert.strictEqual(task.memoryIndex, "");
+      assert.strictEqual(yield* fs.readFileString(index), "");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("cuts a memory file at the limit and says so, and reads only regular files", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { id } = yield* bots.create({ name: "Arthur" });
+      const dir = yield* botFolder(id);
+      const read = (file: string) => bots.readMemory({ id, path: BotMemoryPath.make(file) });
+      yield* fs.writeFileString(
+        path.join(dir, "memory", "exact.md"),
+        "é".repeat(BOT_MEMORY_MAX_CHARS),
+      );
+      assert.strictEqual((yield* read("memory/exact.md")).length, BOT_MEMORY_MAX_CHARS);
+      yield* fs.writeFileString(
+        path.join(dir, "memory", "long.md"),
+        "é".repeat(BOT_MEMORY_MAX_CHARS + 1),
+      );
+      const cut = yield* read("memory/long.md");
+      assert.strictEqual(cut, `${"é".repeat(BOT_MEMORY_MAX_CHARS)}\n[truncated]`);
+      yield* fs.makeDirectory(path.join(dir, "memory", "folder.md"));
+      assert.strictEqual(
+        (yield* read("memory/folder.md").pipe(Effect.flip))._tag,
+        "BotNotFoundError",
+      );
+    }).pipe(Effect.provide(layerBots())),
+  );
+});

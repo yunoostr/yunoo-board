@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="title desc">
+  <title id="title">How the background service runs yunoo</title>
+  <desc id="desc">The system service manager (systemd, launchd or Task Scheduler) starts the yunoo server at login or boot and restarts it when it exits. The server reads service.env, drives the coding agents, and accepts the desktop app and browser on the same machine. Other devices can connect over the LAN or Tailscale only after yunoo up --lan, with a pairing code.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#a3a3a3"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 16px; font-weight: 600; }
+    .sub { font-size: 14px; fill: #b4b4b4; }
+    .card { fill: #1b1b1d; stroke: rgba(255,255,255,0.16); }
+    .link { fill: none; stroke: #a3a3a3; stroke-width: 1.6; }
+  </style>
+  <rect width="760" height="380" rx="16" fill="#121212"/>
+
+  <rect x="30" y="40" width="170" height="86" rx="12" class="card" style="stroke:#22b39a"/>
+  <text x="48" y="72" class="label">Service manager</text>
+  <text x="48" y="94" class="sub">systemd, launchd,</text>
+  <text x="48" y="112" class="sub">Task Scheduler</text>
+  <path d="M208 83 L 242 83" class="link" marker-end="url(#arrow)"/>
+  <text x="30" y="150" class="sub">Starts the server at login</text>
+  <text x="30" y="168" class="sub">or boot, restarts it on exit</text>
+
+  <rect x="30" y="230" width="170" height="86" rx="12" class="card"/>
+  <text x="48" y="262" class="label">service.env</text>
+  <text x="48" y="284" class="sub">Your settings, such as</text>
+  <text x="48" y="302" class="sub">YUNOO_PORT</text>
+  <path d="M208 273 L 242 273" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="250" y="30" width="250" height="320" rx="14" class="card" style="stroke:#8b5cf6;stroke-width:1.6"/>
+  <text x="272" y="68" class="label">yunoo server</text>
+  <text x="272" y="92" class="sub">Threads, history, settings</text>
+  <text x="272" y="114" class="sub">Listens on 127.0.0.1:3773</text>
+  <text x="272" y="132" class="sub">by default</text>
+  <text x="272" y="288" class="sub">Other devices connect only</text>
+  <text x="272" y="306" class="sub">after yunoo up --lan, and</text>
+  <text x="272" y="324" class="sub">only with a pairing code.</text>
+
+  <rect x="550" y="40" width="180" height="86" rx="12" class="card" style="stroke:#f08a3c"/>
+  <text x="568" y="72" class="label">Coding agents</text>
+  <text x="568" y="94" class="sub">Claude Code,</text>
+  <text x="568" y="112" class="sub">Codex, and others</text>
+  <path d="M508 83 L 542 83" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="550" y="147" width="180" height="86" rx="12" class="card" style="stroke:#38a8f5"/>
+  <text x="568" y="179" class="label">This computer</text>
+  <text x="568" y="201" class="sub">Desktop app,</text>
+  <text x="568" y="219" class="sub">browser</text>
+  <path d="M542 190 L 508 190" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="550" y="254" width="180" height="86" rx="12" class="card" style="stroke:#38a8f5;stroke-dasharray:6 5"/>
+  <text x="568" y="286" class="label">Other devices</text>
+  <text x="568" y="308" class="sub">LAN or Tailscale</text>
+  <path d="M542 297 L 508 297" class="link" marker-end="url(#arrow)"/>
+</svg>

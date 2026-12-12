@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["YunooTerminalModule"],
+    "podspecPath": "YunooTerminalNative.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.yunooterminal.YunooTerminalModule"]
+  }
+}

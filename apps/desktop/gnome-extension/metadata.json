@@ -1,0 +1,8 @@
+{
+  "uuid": "snap-shot@yunoostr.github.io",
+  "name": "yunoo SnapShots",
+  "description": "Allows yunoo to capture the focused window, identify it for optional accessibility text, and animate it into yunoo. Disable this extension to revoke access.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "version": 3,
+  "url": "https://github.com/yunoostr/yunoo-board"
+}

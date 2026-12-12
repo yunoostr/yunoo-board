@@ -1,0 +1,373 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import {
+  BotId,
+  BotNotFoundError,
+  type ManagedPolicySummary,
+  type ModelSelection,
+  type OrchestrationV2AppThread,
+  ProjectId,
+  ProviderInstanceId,
+  type RuntimeMode,
+  type ServerProvider,
+  ThreadId,
+} from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
+
+import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
+import * as Bots from "../bots/Bots.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerConfig from "../config.ts";
+import * as ProjectStore from "./ProjectStore.ts";
+import * as RuntimePolicy from "./RuntimePolicy.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
+import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+
+const projectId = ProjectId.make("project:runtime-policy");
+const providerInstanceId = ProviderInstanceId.make("codex");
+const modelSelection = {
+  instanceId: providerInstanceId,
+  model: "gpt-5.5",
+} satisfies ModelSelection;
+
+function makeThread(input: {
+  readonly now: DateTime.Utc;
+  readonly worktreePath: string | null;
+  readonly runtimeMode?: RuntimeMode;
+}): OrchestrationV2AppThread {
+  const threadId = ThreadId.make("thread:runtime-policy");
+  return {
+    createdBy: "user",
+    creationSource: "web",
+    id: threadId,
+    projectId,
+    title: "Runtime policy",
+    providerInstanceId,
+    modelSelection,
+    runtimeMode: input.runtimeMode ?? "full-access",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: input.worktreePath,
+    activeProviderThreadId: null,
+    lineage: {
+      parentThreadId: null,
+      relationshipToParent: null,
+      rootThreadId: threadId,
+    },
+    forkedFrom: null,
+    createdAt: input.now,
+    updatedAt: input.now,
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
+    deletedAt: null,
+  };
+}
+
+const grokInstanceId = ProviderInstanceId.make("grok");
+const antigravityInstanceId = ProviderInstanceId.make("antigravity");
+const supportedRuntimeModesByInstance = new Map<ProviderInstanceId, ReadonlyArray<RuntimeMode>>([
+  [grokInstanceId, ["approval-required", "auto", "full-access"]],
+  [antigravityInstanceId, ["approval-required", "auto-accept-edits", "full-access"]],
+]);
+const providerInstanceFor = (instanceId: ProviderInstanceId) =>
+  ({
+    snapshot: {
+      getSnapshot: Effect.succeed({
+        supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
+      } as ServerProvider),
+    },
+  }) as ProviderInstance;
+
+const noWorkspace = { folders: [], extraRoots: [] };
+const trackedWorkspace = {
+  folders: [
+    { name: "api", path: "/project-root/api", isGitRepository: true },
+    { name: "docs", path: "/elsewhere/docs", isGitRepository: false },
+  ],
+  extraRoots: ["/elsewhere/docs"],
+};
+
+const layerWorkspaceFoldersTest = Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+  forThread: (input) =>
+    Effect.succeed(input.worktreePath === null ? trackedWorkspace : noWorkspace),
+});
+
+const projectRecord = (
+  overrides: { readonly title?: string; readonly archivedAt?: string | null } = {},
+) => ({
+  projectId,
+  title: overrides.title ?? "Project",
+  workspaceRoot: "/project-root",
+  defaultModelSelection: null,
+  defaultThreadEnvMode: null,
+  hasCustomTitle: false,
+  autoPull: false,
+  faviconPath: null,
+  projectIcon: null,
+  scripts: [],
+  trackedFolders: [],
+  pinnedAt: null,
+  archivedAt: overrides.archivedAt ?? null,
+  createdAt: "2026-06-21T00:00:00.000Z",
+  updatedAt: "2026-06-21T00:00:00.000Z",
+  deletedAt: null,
+});
+
+const layerDefaultProjectStore = Layer.mock(ProjectStore.ProjectStoreV2)({
+  get: () => Effect.succeedSome(projectRecord()),
+});
+
+const layerWithPolicy = (
+  policy?: ManagedPolicySummary,
+  layerWorkspaceFolders: Layer.Layer<WorkspaceFolders.WorkspaceFolders> = layerWorkspaceFoldersTest,
+  layerProjectStore: Layer.Layer<ProjectStore.ProjectStoreV2> = layerDefaultProjectStore,
+) =>
+  RuntimePolicy.layerFromProjectStore.pipe(
+    Layer.provide(ServerSettings.layerTest({}, policy)),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), "/tmp/yunoo-runtime-policy")),
+    Layer.provide(NodeServices.layer),
+    Layer.provide(layerWorkspaceFolders),
+    Layer.provide(
+      Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
+        getInstance: (instanceId) => Effect.succeed(providerInstanceFor(instanceId)),
+        listInstances: Effect.succeed([]),
+        listUnavailable: Effect.succeed([]),
+        streamChanges: Stream.empty,
+        subscribeChanges: Effect.never,
+      }),
+    ),
+    Layer.provide(layerProjectStore),
+  );
+
+const layerTest = layerWithPolicy();
+
+// The real folder resolution over a recorded task folder, for a project that tracks `/tracked/api`.
+const layerTaskFolderStore = TaskFolderStore.layer.pipe(
+  Layer.provide(SqlitePersistence.layerMemory),
+  Layer.provide(NodeServices.layer),
+);
+const layerTaskFolderPolicy = layerWithPolicy(
+  undefined,
+  WorkspaceFolders.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerTaskFolderStore,
+        Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+        Layer.mock(ProjectStore.ProjectStoreV2)({
+          get: () =>
+            Effect.succeedSome({
+              projectId,
+              workspaceRoot: "/project-root",
+              trackedFolders: [{ name: "api", path: "/tracked/api" }],
+            } as never),
+        }),
+      ),
+    ),
+    Layer.provide(NodeServices.layer),
+    Layer.orDie,
+  ),
+).pipe(Layer.provideMerge(layerTaskFolderStore));
+
+it.layer(layerTest)("RuntimePolicyV2", (it) => {
+  it.effect("runs a mode the provider does not offer in Supervised", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const modeFor = (instanceId: ProviderInstanceId, runtimeMode: RuntimeMode) =>
+        policy
+          .resolve({
+            thread: makeThread({ now, worktreePath: null, runtimeMode }),
+            modelSelection: { instanceId, model: "test-model" },
+          })
+          .pipe(Effect.map((resolved) => resolved.runtimeMode));
+
+      assert.equal(yield* modeFor(grokInstanceId, "auto-accept-edits"), "approval-required");
+      assert.equal(yield* modeFor(grokInstanceId, "auto"), "auto");
+      assert.equal(yield* modeFor(grokInstanceId, "full-access"), "full-access");
+      assert.equal(yield* modeFor(providerInstanceId, "auto-accept-edits"), "auto-accept-edits");
+    }),
+  );
+});
+
+const arthur: Bots.BotTask = {
+  bot: {
+    id: BotId.make("arthur"),
+    name: "Arthur",
+    role: "Web developer",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [],
+    model: null,
+    effort: null,
+    permissions: "auto-accept-edits",
+    skills: [],
+    createdAt: "2026-12-10T00:00:00.000Z",
+    updatedAt: "2026-12-10T00:00:00.000Z",
+    instructions: "Ship small pull requests.",
+    folder: "/bots/arthur",
+  },
+  soulPath: "/bots/arthur/SOUL.md",
+  skillsDir: "/bots/arthur/skills",
+  memoryDir: "/bots/arthur/memory",
+  memoryIndexPath: "/bots/arthur/MEMORY.md",
+  memoryIndex: "",
+  skills: [],
+};
+
+const layerWithBots = layerTest.pipe(
+  Layer.provide(
+    Layer.mock(Bots.Bots)({
+      task: (id) =>
+        id === arthur.bot.id ? Effect.succeed(arthur) : Effect.fail(new BotNotFoundError({ id })),
+      list: Effect.succeed({
+        bots: [arthur.bot, { ...arthur.bot, id: BotId.make("camille"), name: "Camille" }],
+        broken: [],
+      }),
+    }),
+  ),
+);
+
+it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
+  it.effect("gives a bot thread the bot's prompt and memory, and a deleted bot's none", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const botFor = (botId: string) =>
+        policy
+          .resolve({
+            thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make(botId) },
+            modelSelection,
+          })
+          .pipe(Effect.map((resolved) => resolved.bot));
+
+      const bot = yield* botFor("arthur");
+      assert.isTrue(bot?.instructions.includes("You are Arthur, Web developer"));
+      assert.isTrue(bot?.instructions.includes("Ship small pull requests."));
+      assert.isTrue(bot?.instructions.includes("- Camille (camille)"));
+      assert.isFalse(bot?.instructions.includes("- Arthur (arthur)"));
+      assert.equal(bot?.soulPath, "/bots/arthur/SOUL.md");
+      assert.equal(bot?.memoryDir, "/bots/arthur/memory");
+      assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
+      assert.isUndefined(yield* botFor("deleted"));
+    }),
+  );
+});
+
+const projectsOfArthur = ["live", "archived", "scratch", "missing"].map((name) =>
+  ProjectId.make(`project:${name}`),
+);
+const layerBotProjects = layerWithPolicy(
+  undefined,
+  layerWorkspaceFoldersTest,
+  Layer.mock(ProjectStore.ProjectStoreV2)({
+    get: (id) =>
+      Effect.succeedSome(
+        id === "project:archived"
+          ? projectRecord({ title: "Old", archivedAt: "2026-06-22T00:00:00.000Z" })
+          : id === "project:scratch"
+            ? {
+                ...projectRecord({ title: "Scratch" }),
+                workspaceRoot: "/tmp/yunoo-runtime-policy/scratch",
+              }
+            : projectRecord({ title: "Live" }),
+      ).pipe(Effect.map((found) => (id === "project:missing" ? Option.none() : found))),
+  }),
+).pipe(
+  Layer.provide(
+    Layer.mock(Bots.Bots)({
+      task: () => Effect.succeed({ ...arthur, bot: { ...arthur.bot, projects: projectsOfArthur } }),
+      list: Effect.succeed({ bots: [arthur.bot], broken: [] }),
+    }),
+  ),
+);
+
+it.layer(layerBotProjects)("RuntimePolicyV2 lists a bot's projects", (it) => {
+  it.effect("leaves out archived, scratch and missing ones", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolved = yield* policy.resolve({
+        thread: { ...makeThread({ now, worktreePath: "/wt" }), botId: BotId.make("arthur") },
+        modelSelection,
+      });
+      const instructions = resolved.bot?.instructions ?? "";
+      assert.include(instructions, "- Live (project:live)");
+      assert.notInclude(instructions, "project:archived");
+      assert.notInclude(instructions, "project:scratch");
+      assert.notInclude(instructions, "project:missing");
+    }),
+  );
+});
+
+it.layer(layerTaskFolderPolicy)("RuntimePolicyV2 in a task folder", (it) => {
+  it.effect("reaches the task folder's worktrees, never the checkouts they were made from", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const taskFolders = yield* TaskFolderStore.TaskFolderStore;
+      const worktreePath = "/worktrees/task/project-root";
+      yield* taskFolders.put({
+        root: "/worktrees/task",
+        projectId,
+        projectRoot: "/project-root",
+        anchor: "/",
+        projectPath: worktreePath,
+        projectIsWorktree: true,
+        repositories: [
+          {
+            repositoryPath: "/tracked/api",
+            worktreePath: "/worktrees/task/tracked/api",
+            name: "api",
+          },
+        ],
+      });
+
+      const { workspace } = yield* policy.resolve({
+        thread: makeThread({ now: yield* DateTime.now, worktreePath }),
+        modelSelection,
+      });
+
+      assert.deepEqual(
+        { folders: workspace?.folders.map((folder) => folder.path), roots: workspace?.extraRoots },
+        { folders: ["/worktrees/task/tracked/api"], roots: ["/worktrees/task/tracked/api"] },
+      );
+    }),
+  );
+});
+
+it.layer(
+  layerWithPolicy({
+    organization: "Example Corp",
+    lockedSettings: [],
+    limits: { maxRuntimeMode: "auto-accept-edits" },
+  }),
+)("RuntimePolicyV2 under a runtime mode ceiling", (it) => {
+  it.effect("refuses to start a turn above the ceiling, such as one resumed after a restart", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const now = yield* DateTime.now;
+      const resolve = (runtimeMode: RuntimeMode) =>
+        policy.resolve({
+          thread: makeThread({ now, worktreePath: "/work", runtimeMode }),
+          modelSelection,
+        });
+
+      const refused = yield* resolve("full-access").pipe(Effect.flip);
+      assert.equal(refused._tag, "RuntimePolicyAboveCeilingError");
+      assert.equal(
+        refused.message,
+        "Example Corp limits threads to Auto-accept edits. Switch this thread's mode to continue.",
+      );
+      const allowed = yield* resolve("auto-accept-edits");
+      assert.equal(allowed.runtimeMode, "auto-accept-edits");
+      assert.equal(allowed.maxRuntimeMode, "auto-accept-edits");
+    }),
+  );
+});

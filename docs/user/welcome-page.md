@@ -1,0 +1,42 @@
+# Welcome page
+
+The Welcome page runs on a fresh local installation to help you verify an agent and optionally import existing projects and conversations. Only one ready agent is required to start.
+
+- Reopen it anytime from **Settings → About → Welcome page → Open**.
+- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
+
+## Agents
+
+Claude Code, Codex, and Antigravity are always listed first. Other agents on the computer follow, then **Add more agents** for everything else.
+
+**Set up** opens one agent and walks you through numbered steps. Only one agent is open at a time.
+
+1. **Install**: Installs the official CLI with the vendor's own installer. **Show command** shows what runs. Skipped when the CLI is already installed.
+2. **Sign in**: Press **Open** to open the vendor's sign-in page in a new tab. Nothing opens until you press it.
+3. **Paste the code**: When the page shows a code, paste it and press **Finish**. On the same computer the page finishes the sign-in by itself, so there is no third step.
+
+Codex on another device shows a code instead: copy it, then enter it on the page that **Open** shows. **Other ways to sign in** lists other methods, such as an API key, and a terminal. **Cancel** stops the agent's install or sign-in.
+
+- **Set up all**: Installs every agent that is not ready at the same time, then opens them one by one. When one is ready, the next one opens.
+- **Older servers**: When the computer cannot install or sign in for you, the step opens a terminal with the command typed in.
+- **Outdated or other agents**: **Update** or selecting the agent opens its page in **Settings → Providers**. **Browse** opens the ACP Registry.
+- **Desktop CLI**: Click **Add to PATH** if the `yunoo` command isn't yet on your shell `PATH`.
+- **From a chat**: When an agent is not installed or not signed in, its banner offers **Set up**, which opens this page with that agent's setup started.
+
+Projects open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
+
+## Projects and conversation import
+
+Once Claude Code, Codex, or Pi is on, the page offers **Find my projects**. Nothing is read before you click it. yunoo then scans those agents' session history for the folders you worked in (turn on Pi under **Add more agents** to include its sessions).
+
+- **Usage stats**: A checkbox under the button, on by default, also allows [Usage](./usage.md) to read those agents' history and sign-in. Clear it to leave usage access off.
+- **Pre-selected**: Git repositories active in the last 30 days with at least three conversations, excluding projects you already added, Codex scratch directories, and `Downloads`. Use **Review all** to change the selection.
+- **Imported**: Conversations active in the last 30 days, so you can continue them in yunoo.
+
+### Import limits
+
+Conversation import is best-effort:
+
+- Keeps the first user prompt and the most recent visible user/assistant messages (up to 200 messages total), omitting tool activity and attachments.
+- Skips malformed/empty sessions, files over 4 GiB, sessions over 32 MiB of kept text/metadata, or sessions with over 100,000 records.
+- Each import pass reads up to 100 conversations and 4 GiB per project. Reopen the Welcome page and select the project in **Review all** to continue importing a larger batch; already-imported conversations are skipped.

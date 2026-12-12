@@ -1,0 +1,817 @@
+import { assert, it } from "@effect/vitest";
+import {
+  BotId,
+  EventId,
+  type InboxItem,
+  InboxItemId,
+  MessageId,
+  NodeId,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2RuntimeRequest,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+  type ThreadPullRequestLink,
+  TurnItemId,
+} from "@yunoo/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
+
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as PreviewManager from "../preview/Manager.ts";
+import * as Inbox from "./Inbox.ts";
+
+const layerStore = ProjectionStore.layer.pipe(
+  Layer.provide(NodeCrypto.layerDigest),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+);
+const at = DateTime.makeUnsafe("2026-12-10T09:00:00Z");
+const providerInstanceId = ProviderInstanceId.make("codex");
+const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
+
+const apply = Effect.fn(function* (
+  event: Parameters<ProjectionStore.ProjectionStoreV2["Service"]["apply"]>[0],
+) {
+  yield* (yield* ProjectionStore.ProjectionStoreV2).apply(event);
+});
+
+const createThread = Effect.fn(function* (
+  name: string,
+  overrides: Partial<OrchestrationV2AppThread> = {},
+) {
+  const threadId = ThreadId.make(`thread:${name}`);
+  const thread: OrchestrationV2AppThread = {
+    createdBy: "user",
+    creationSource: "web",
+    id: threadId,
+    projectId: ProjectId.make("project:inbox"),
+    title: `Task ${name}`,
+    providerInstanceId,
+    modelSelection,
+    runtimeMode: "approval-required",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: `/worktrees/${name}`,
+    activeProviderThreadId: null,
+    lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+    forkedFrom: null,
+    createdAt: at,
+    updatedAt: at,
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    lastVisitedAt: null,
+    deletedAt: null,
+    ...overrides,
+  };
+  yield* apply({
+    id: EventId.make(`event:${threadId}`),
+    type: "thread.created",
+    threadId,
+    occurredAt: at,
+    payload: thread,
+  });
+  const runId = RunId.make(`run:${name}`);
+  yield* apply({
+    id: EventId.make(`event:${runId}`),
+    type: "run.created",
+    threadId,
+    occurredAt: at,
+    payload: {
+      id: runId,
+      threadId,
+      ordinal: 1,
+      providerInstanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make(`message:${runId}`),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "waiting",
+      requestedAt: at,
+      startedAt: at,
+      completedAt: null,
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  });
+  return { thread, threadId, runId };
+});
+
+const request = (
+  name: string,
+  kind: OrchestrationV2RuntimeRequest["kind"],
+  status: OrchestrationV2RuntimeRequest["status"] = "pending",
+): OrchestrationV2RuntimeRequest => ({
+  id: RuntimeRequestId.make(`request:${name}`),
+  nodeId: NodeId.make(`node:${name}`),
+  providerTurnId: null,
+  nativeRequestRef: null,
+  kind,
+  status,
+  responseCapability: { type: "message" },
+  createdAt: at,
+  resolvedAt: status === "pending" ? null : at,
+});
+
+const cardFields = (threadId: ThreadId, runId: RunId, name: string) => ({
+  id: TurnItemId.make(`item:${name}`),
+  threadId,
+  runId,
+  nodeId: null,
+  providerThreadId: null,
+  providerTurnId: null,
+  nativeItemRef: null,
+  parentItemId: null,
+  ordinal: 1,
+  status: "waiting" as const,
+  title: null,
+  startedAt: at,
+  completedAt: null,
+  updatedAt: at,
+  requestId: RuntimeRequestId.make(`request:${name}`),
+});
+
+const pullRequest = (number: number, checks: "passing" | "failing"): ThreadPullRequestLink => ({
+  host: "github.com",
+  repository: "acme/app",
+  number,
+  url: `https://github.com/acme/app/pull/${number}`,
+  source: "created",
+  linkedAt: "2026-12-10T08:00:00.000Z",
+  snapshot: {
+    state: "open",
+    title: `Change ${number}`,
+    headBranch: `change-${number}`,
+    baseBranch: "main",
+    isDraft: false,
+    updatedAt: "2026-12-10T08:30:00.000Z",
+    syncedAt: "2026-12-10T08:31:00.000Z",
+    checksState: checks,
+    mergeability: "mergeable",
+  },
+  stack: null,
+});
+
+type TestThread = Effect.Success<ReturnType<typeof createThread>>;
+
+const askQuestion = Effect.fn(function* ({ threadId, runId }: TestThread, name: string) {
+  yield* apply({
+    id: EventId.make(`event:${name}`),
+    type: "runtime-request.updated",
+    threadId,
+    occurredAt: at,
+    payload: request(name, "user_input"),
+  });
+  yield* apply({
+    id: EventId.make(`event:item:${name}`),
+    type: "turn-item.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      ...cardFields(threadId, runId, name),
+      type: "user_input_request",
+      questions: [
+        {
+          id: "db",
+          header: "Database",
+          question: "Which database should the cache use?",
+          options: [
+            { label: "SQLite", description: "Local file" },
+            { label: "Postgres (Recommended)", description: "Shared server" },
+          ],
+        },
+      ],
+    },
+  });
+});
+
+const askApproval = Effect.fn(function* ({ threadId, runId }: TestThread, name: string) {
+  yield* apply({
+    id: EventId.make(`event:${name}`),
+    type: "runtime-request.updated",
+    threadId,
+    occurredAt: at,
+    payload: request(name, "command"),
+  });
+  yield* apply({
+    id: EventId.make(`event:item:${name}`),
+    type: "turn-item.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      ...cardFields(threadId, runId, name),
+      type: "approval_request",
+      requestKind: "command",
+      prompt: "rm -rf dist",
+      reason: "Clean the old build",
+    },
+  });
+});
+
+/** A question for bot ada, an approval and a ready pull request for bot bea, a ready PR without a bot. */
+const seed = Effect.gen(function* () {
+  const ada = yield* createThread("question", { botId: BotId.make("ada") });
+  yield* askQuestion(ada, "question");
+  const bea = yield* createThread("approval", { botId: BotId.make("bea") });
+  yield* askApproval(bea, "approval");
+  const pr = yield* createThread("pr", {
+    botId: BotId.make("bea"),
+    pullRequests: [pullRequest(1, "passing"), pullRequest(2, "failing")],
+  });
+  yield* createThread("pr-without-bot", { pullRequests: [pullRequest(3, "passing")] });
+  return { question: ada, approval: bea, pr };
+});
+
+const boot = Effect.scoped(Layer.build(Inbox.layer)).pipe(
+  Effect.map((context) => Context.get(context, Inbox.Inbox)),
+  Effect.tap((inbox) => inbox.rebuild),
+);
+
+const kinds = (items: ReadonlyArray<InboxItem>) => items.map((item) => item.kind).toSorted();
+
+it.effect("lists the pending decisions of every bot and counts them in the badge", () =>
+  Effect.gen(function* () {
+    yield* seed;
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    const { items, badgeCount } = yield* inbox.list;
+
+    assert.deepStrictEqual(kinds(items), ["approval", "pr-ready", "question"]);
+    assert.strictEqual(badgeCount, 3);
+    const question = items.find((item) => item.kind === "question");
+    assert.strictEqual(question?.botId, "ada");
+    assert.strictEqual(question?.summary, "Which database should the cache use?");
+    assert.strictEqual(question?.responseCapability, "live");
+    assert.deepStrictEqual(
+      question?.questions[0]?.options.map((option) => option.label),
+      ["Postgres (Recommended)", "SQLite"],
+    );
+    const approval = items.find((item) => item.kind === "approval");
+    assert.strictEqual(approval?.botId, "bea");
+    assert.strictEqual(approval?.command, "rm -rf dist");
+    assert.strictEqual(approval?.reason, "Clean the old build");
+    assert.strictEqual(approval?.worktreePath, "/worktrees/approval");
+    assert.strictEqual(approval?.runtimeMode, "approval-required");
+    const ready = items.find((item) => item.kind === "pr-ready");
+    assert.strictEqual(ready?.pullRequest.number, 1);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("moves a question to Done with its outcome once it is answered in its thread", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { question } = yield* seed;
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      const pull = yield* Stream.toPull(inbox.events);
+      const [snapshot] = yield* pull;
+      assert.strictEqual(snapshot?.type === "snapshot" && snapshot.list.items.length, 3);
+
+      const answered = {
+        id: EventId.make("event:question:answered"),
+        type: "runtime-request.updated" as const,
+        threadId: question.threadId,
+        occurredAt: at,
+        payload: request("question", "user_input", "resolved"),
+      };
+      yield* apply(answered);
+      yield* inbox.handle(answered);
+
+      const [event] = yield* pull;
+      assert.strictEqual(event?.type === "upserted" && event.item.outcome, "answered");
+      assert.strictEqual(
+        event?.type === "upserted" && event.item.doneAt,
+        "2026-12-10T09:00:00.000Z",
+      );
+      const { items, badgeCount } = yield* inbox.list;
+      assert.deepStrictEqual(kinds(items), ["approval", "pr-ready", "question"]);
+      assert.deepStrictEqual(
+        items
+          .filter((item) => item.doneAt === null)
+          .map((item) => item.kind)
+          .toSorted(),
+        ["approval", "pr-ready"],
+      );
+      assert.strictEqual(badgeCount, 2);
+    }),
+  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("keeps a decision taken in the thread after a restart, with what was decided", () =>
+  Effect.gen(function* () {
+    const { approval, pr } = yield* seed;
+    const first = yield* boot;
+    const decline = {
+      id: EventId.make("event:approval:declined"),
+      type: "runtime-request.updated" as const,
+      threadId: approval.threadId,
+      occurredAt: at,
+      payload: { ...request("approval", "command", "resolved"), decision: "decline" as const },
+    };
+    yield* apply(decline);
+    yield* first.handle(decline);
+    const open = pullRequest(1, "passing");
+    const merged = {
+      id: EventId.make("event:pr:merged"),
+      type: "thread.pull-request-link-updated" as const,
+      threadId: pr.threadId,
+      occurredAt: at,
+      payload: { ...open, snapshot: { ...open.snapshot!, state: "merged" as const } },
+    };
+    yield* apply(merged);
+    yield* first.handle(merged);
+
+    const second = yield* boot;
+    const { items, badgeCount } = yield* second.list;
+    const outcomes = items
+      .filter((item) => item.doneAt !== null)
+      .map((item) => [item.kind, item.outcome] as const)
+      .toSorted();
+    assert.deepStrictEqual(outcomes, [
+      ["approval", "denied"],
+      ["pr-ready", "merged"],
+    ]);
+    assert.strictEqual(badgeCount, 1);
+    yield* second.markDone({ ids: items.map((item) => item.id), done: false });
+    assert.strictEqual((yield* second.list).badgeCount, 1);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+const decidedRow = (id: string, doneAt: string) => ({
+  id,
+  kind: "question",
+  threadId: "thread:old",
+  botId: null,
+  projectId: "project:inbox",
+  title: "Old",
+  summary: "",
+  createdAt: "2026-12-01T08:00:00.000Z",
+  readAt: null,
+  doneAt,
+  outcome: "answered",
+  requestId: `request:${id}`,
+  responseCapability: "live",
+  questions: [],
+});
+
+it.effect("keeps old decided rows readable and drops the unreadable ones at start", () =>
+  Effect.gen(function* () {
+    const { question } = yield* seed;
+    const first = yield* boot;
+    const answered = {
+      id: EventId.make("event:question:answered"),
+      type: "runtime-request.updated" as const,
+      threadId: question.threadId,
+      occurredAt: at,
+      payload: request("question", "user_input", "resolved"),
+    };
+    yield* apply(answered);
+    yield* first.handle(answered);
+    const sql = yield* SqlClient.SqlClient;
+    const { responseCapability: _, ...oldQuestion } = decidedRow(
+      "question:legacy",
+      "2026-12-10T10:00:00.000Z",
+    );
+    const {
+      questions: _q,
+      responseCapability: _r,
+      ...oldApproval
+    } = {
+      ...decidedRow("approval:legacy", "2026-12-10T10:00:01.000Z"),
+      kind: "approval",
+      outcome: "approved",
+      requestKind: "command",
+      command: "ls",
+      reason: null,
+      worktreePath: null,
+      runtimeMode: "approval-required",
+      options: [],
+    };
+    yield* sql`
+      INSERT INTO inbox_decided_items (item_id, decided_at, payload_json)
+      VALUES ('question:legacy', '2026-12-10T10:00:00.000Z', ${JSON.stringify(oldQuestion)}),
+        ('approval:legacy', '2026-12-10T10:00:01.000Z', ${JSON.stringify(oldApproval)}),
+        ('broken', '2026-12-10T10:00:02.000Z', '{"kind":"nope"}')
+    `;
+
+    const second = yield* boot;
+    const decided = (yield* second.list).items.filter((item) => item.doneAt !== null);
+    const legacyQuestion = decided.find((item) => item.id === "question:legacy");
+    const legacyApproval = decided.find((item) => item.id === "approval:legacy");
+    assert.strictEqual(
+      legacyQuestion?.kind === "question" && legacyQuestion.responseCapability,
+      "live",
+    );
+    assert.strictEqual(legacyApproval?.kind === "approval" && legacyApproval.projectRules, null);
+    assert.strictEqual(decided.length, 3);
+    const rows = yield* sql<{ readonly item_id: string }>`SELECT item_id FROM inbox_decided_items`;
+    assert.strictEqual(rows.length, 3);
+    assert.isFalse(rows.some((row) => row.item_id === "broken"));
+  }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("keeps only the 100 latest decisions", () =>
+  Effect.gen(function* () {
+    const { question } = yield* seed;
+    const sql = yield* SqlClient.SqlClient;
+    for (let index = 0; index < 100; index++) {
+      const doneAt = `2026-12-09T10:${String(Math.floor(index / 60)).padStart(2, "0")}:${String(index % 60).padStart(2, "0")}.000Z`;
+      yield* sql`
+        INSERT INTO inbox_decided_items (item_id, decided_at, payload_json)
+        VALUES (${`old:${index}`}, ${doneAt}, ${JSON.stringify(decidedRow(`old:${index}`, doneAt))})
+      `;
+    }
+    const inbox = yield* boot;
+    const answered = {
+      id: EventId.make("event:question:answered"),
+      type: "runtime-request.updated" as const,
+      threadId: question.threadId,
+      occurredAt: at,
+      payload: request("question", "user_input", "resolved"),
+    };
+    yield* apply(answered);
+    yield* inbox.handle(answered);
+
+    const decided = (yield* inbox.list).items.filter((item) => item.doneAt !== null);
+    assert.strictEqual(decided.length, 100);
+    assert.isTrue(decided.some((item) => item.id.startsWith("question:")));
+    assert.isFalse(decided.some((item) => item.id === "old:0"));
+    assert.isTrue(decided.some((item) => item.id === "old:98"));
+    const rows = yield* sql<{ readonly n: number }>`SELECT COUNT(*) AS n FROM inbox_decided_items`;
+    assert.strictEqual(rows[0]?.n, 100);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+const finishRun = Effect.fn(function* (
+  { threadId, runId, thread }: TestThread,
+  text: string,
+  ordinal = 1,
+) {
+  yield* apply({
+    id: EventId.make(`event:${runId}:message`),
+    type: "message.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      createdBy: "agent",
+      creationSource: "provider",
+      id: MessageId.make(`message:${runId}:answer`),
+      threadId,
+      runId,
+      nodeId: null,
+      role: "assistant",
+      text,
+      attachments: [],
+      streaming: false,
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+  yield* apply({
+    id: EventId.make(`event:${runId}:completed`),
+    type: "run.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      id: runId,
+      threadId,
+      ordinal,
+      providerInstanceId,
+      modelSelection,
+      providerThreadId: null,
+      userMessageId: MessageId.make(`message:${runId}`),
+      rootNodeId: null,
+      activeAttemptId: null,
+      status: "completed",
+      requestedAt: at,
+      startedAt: at,
+      completedAt: at,
+      checkpointId: null,
+      contextHandoffId: null,
+    },
+  });
+  return thread;
+});
+
+it.effect("lists a finished bot task as an unread update that never counts in the badge", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("finished", { botId: BotId.make("ada") });
+    yield* finishRun(ada, "Added the cache.\nIt uses SQLite.");
+    const noBot = yield* createThread("no-bot");
+    yield* finishRun(noBot, "Done without a bot.");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const { items, badgeCount } = yield* inbox.list;
+    assert.deepStrictEqual(kinds(items), ["task-done"]);
+    const [update] = items;
+    assert.strictEqual(
+      update?.kind === "task-done" && update.result,
+      "Added the cache.\nIt uses SQLite.",
+    );
+    assert.strictEqual(update?.summary, "Added the cache.");
+    assert.strictEqual(update?.readAt, null);
+    assert.strictEqual(badgeCount, 0);
+
+    yield* inbox.markRead({ ids: items.map((item) => item.id), read: true });
+    const after = yield* inbox.list;
+    assert.isTrue(after.items.every((item) => item.readAt !== null));
+    assert.strictEqual(after.badgeCount, 0);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+const previewEvent = (threadId: ThreadId, tabId: string) => {
+  const url = "http://localhost:5173/";
+  return {
+    threadId,
+    tabId,
+    type: "navigated" as const,
+    createdAt: "2026-12-10T09:30:00.000Z",
+    serverEpoch: "epoch",
+    revision: 1,
+    snapshot: {
+      threadId,
+      tabId,
+      navStatus: { _tag: "Success" as const, url, title: "Cache demo" },
+      canGoBack: false,
+      canGoForward: false,
+      updatedAt: "2026-12-10T09:30:00.000Z",
+    },
+  };
+};
+
+it.effect("keeps one update per thread, read until a new turn ends, across restarts", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("turns", { botId: BotId.make("ada") });
+    const id = InboxItemId.make(`task-done:${ada.threadId}`);
+    const inbox = yield* boot;
+    const only = Effect.fn(function* (target: typeof inbox, summary: string, read: boolean) {
+      const { items } = yield* target.list;
+      assert.deepStrictEqual(
+        items.map((item) => [item.id, item.summary, item.readAt !== null]),
+        [[id, summary, read]],
+      );
+    });
+    const turn = (number: number, ordinal: number) =>
+      finishRun(
+        { ...ada, runId: RunId.make(`run:turns:${number}`) },
+        `Turn ${number} done.`,
+        ordinal,
+      );
+    for (const number of [1, 2, 3]) {
+      yield* turn(number, number + 1);
+      yield* inbox.refreshThread(ada.threadId);
+      yield* only(inbox, `Turn ${number} done.`, false);
+    }
+
+    yield* apply({
+      id: EventId.make("event:run:turns:4:started"),
+      type: "run.updated",
+      threadId: ada.threadId,
+      occurredAt: at,
+      payload: {
+        id: RunId.make("run:turns:4"),
+        threadId: ada.threadId,
+        ordinal: 5,
+        providerInstanceId,
+        modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("message:run:turns:4"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status: "running",
+        requestedAt: at,
+        startedAt: at,
+        completedAt: null,
+        checkpointId: null,
+        contextHandoffId: null,
+      },
+    });
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 3 done.", false);
+    yield* turn(4, 5);
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 4 done.", false);
+
+    yield* inbox.markRead({ ids: [id], read: true });
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 4 done.", true);
+    yield* only(yield* boot, "Turn 4 done.", true);
+
+    yield* turn(5, 6);
+    yield* inbox.refreshThread(ada.threadId);
+    yield* only(inbox, "Turn 5 done.", false);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("retires the previews of an archived or deleted thread and skips delegated ones", () =>
+  Effect.gen(function* () {
+    const archived = yield* createThread("archived-preview", { botId: BotId.make("ada") });
+    const deleted = yield* createThread("deleted-preview", { botId: BotId.make("ada") });
+    const parentId = ThreadId.make("thread:parent");
+    const delegated = yield* createThread("delegated-preview", {
+      botId: BotId.make("ada"),
+      lineage: {
+        parentThreadId: parentId,
+        relationshipToParent: "subagent",
+        rootThreadId: parentId,
+      },
+    });
+    const inbox = yield* Inbox.Inbox;
+    for (const thread of [archived, deleted, delegated]) {
+      yield* inbox.handlePreview(previewEvent(thread.threadId, "tab-1"));
+    }
+    assert.deepStrictEqual(
+      (yield* inbox.list).items.map((item) => item.threadId).toSorted(),
+      [archived.threadId, deleted.threadId].toSorted(),
+    );
+
+    const archiveEvent = {
+      id: EventId.make("event:preview:archived"),
+      type: "thread.archived" as const,
+      threadId: archived.threadId,
+      occurredAt: at,
+      payload: { ...archived.thread, archivedAt: at },
+    };
+    yield* apply(archiveEvent);
+    yield* inbox.handle(archiveEvent);
+    const deleteEvent = {
+      id: EventId.make("event:preview:deleted"),
+      type: "thread.deleted" as const,
+      threadId: deleted.threadId,
+      occurredAt: at,
+      payload: { ...deleted.thread, deletedAt: at },
+    };
+    yield* apply(deleteEvent);
+    yield* inbox.handle(deleteEvent);
+
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("lists a ready preview of a bot thread until its tab closes", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("preview", { botId: BotId.make("ada") });
+    const inbox = yield* Inbox.Inbox;
+    const base = {
+      threadId: ada.threadId,
+      tabId: "tab-1",
+      createdAt: "2026-12-10T09:30:00.000Z",
+      serverEpoch: "epoch",
+      revision: 1,
+    };
+    const snapshot = (url: string) => ({
+      threadId: ada.threadId,
+      tabId: "tab-1",
+      navStatus: { _tag: "Success" as const, url, title: "Cache demo" },
+      canGoBack: false,
+      canGoForward: false,
+      updatedAt: base.createdAt,
+    });
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: {
+        ...snapshot("http://localhost:5173/"),
+        navStatus: { _tag: "Loading", url: "http://localhost:5173/", title: "" },
+      },
+    });
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: snapshot("http://localhost:5173/"),
+    });
+    const [ready] = (yield* inbox.list).items;
+    assert.strictEqual(ready?.kind === "preview-ready" && ready.url, "http://localhost:5173/");
+    assert.strictEqual(ready?.summary, "Cache demo");
+    assert.strictEqual((yield* inbox.list).badgeCount, 0);
+
+    yield* inbox.markRead({ ids: [ready!.id], read: true });
+    yield* inbox.handlePreview({
+      ...base,
+      type: "navigated",
+      snapshot: snapshot("http://localhost:5173/"),
+    });
+    assert.isNotNull((yield* inbox.list).items[0]?.readAt);
+
+    yield* inbox.handlePreview({ ...base, type: "closed" });
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("keeps read and done across a restart, and done items leave the badge", () =>
+  Effect.gen(function* () {
+    yield* seed;
+    const first = yield* boot;
+    const ids = (yield* first.list).items.map((item) => item.id);
+    yield* first.markRead({ ids, read: true });
+    yield* first.markDone({ ids: [ids[0]!, ids[1]!], done: true });
+    yield* first.markDone({ ids: [ids[1]!], done: false });
+
+    const second = yield* boot;
+    const { items, badgeCount } = yield* second.list;
+    assert.isTrue(items.every((item) => item.readAt !== null));
+    assert.deepStrictEqual(
+      items.map((item) => item.doneAt !== null),
+      ids.map((id) => id === ids[0]),
+    );
+    assert.strictEqual(badgeCount, 2);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("leaves out a delegated thread's questions but keeps its approvals", () =>
+  Effect.gen(function* () {
+    const parentId = ThreadId.make("thread:parent");
+    const delegated = yield* createThread("delegated", {
+      botId: BotId.make("ada"),
+      lineage: {
+        parentThreadId: parentId,
+        relationshipToParent: "subagent",
+        rootThreadId: parentId,
+      },
+    });
+    yield* askQuestion(delegated, "delegated-question");
+    yield* askApproval(delegated, "delegated-approval");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.refreshThread(delegated.threadId);
+
+    const { items } = yield* inbox.list;
+    assert.deepStrictEqual(kinds(items), ["approval"]);
+    assert.strictEqual(items[0]?.threadId, delegated.threadId);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("forgets the state of items that left while the server was down", () =>
+  Effect.gen(function* () {
+    const { pr } = yield* seed;
+    const sql = yield* SqlClient.SqlClient;
+    const readyId = InboxItemId.make(`pr-ready:${pr.threadId}:github.com:acme/app:1`);
+    yield* (yield* boot).markDone({ ids: [readyId], done: true });
+
+    const archived = { ...pr.thread, archivedAt: at };
+    yield* apply({
+      id: EventId.make("event:pr:archived"),
+      type: "thread.archived",
+      threadId: pr.threadId,
+      occurredAt: at,
+      payload: archived,
+    });
+    yield* boot;
+    const rows = yield* sql<{ readonly item_id: string }>`SELECT item_id FROM inbox_item_states`;
+    assert.deepStrictEqual(rows, []);
+
+    yield* apply({
+      id: EventId.make("event:pr:unarchived"),
+      type: "thread.unarchived",
+      threadId: pr.threadId,
+      occurredAt: at,
+      payload: { ...archived, archivedAt: null },
+    });
+    const ready = (yield* (yield* boot).list).items.find((item) => item.id === readyId);
+    assert.strictEqual(ready?.doneAt, null);
+  }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("follows thread events again after the event stream fails", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const subscriptions = yield* Ref.make(0);
+      const resumed = yield* Deferred.make<void>();
+      const eventSink = Layer.mock(EventSink.EventSinkV2)({
+        latestSequence: () => Effect.succeed(0),
+        stream: () =>
+          Stream.unwrap(
+            Ref.updateAndGet(subscriptions, (count) => count + 1).pipe(
+              Effect.map((count) =>
+                count === 1
+                  ? Stream.fail(new EventSink.EventSinkStreamError({}))
+                  : Stream.fromEffect(Deferred.succeed(resumed, undefined)).pipe(
+                      Stream.flatMap(() => Stream.never),
+                    ),
+              ),
+            ),
+          ),
+      });
+      const previews = Layer.mock(PreviewManager.PreviewManager)({ events: Stream.never });
+      yield* Inbox.start.pipe(Effect.provide(Layer.merge(eventSink, previews)));
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.await(resumed);
+      assert.strictEqual(yield* Ref.get(subscriptions), 2);
+    }),
+  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);

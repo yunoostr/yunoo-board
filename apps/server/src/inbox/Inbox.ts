@@ -1,0 +1,713 @@
+import {
+  type InboxBetweenBotsItem,
+  type InboxEvent,
+  type InboxIssuePlanItem,
+  InboxItem,
+  InboxItemId,
+  type InboxList,
+  type InboxMarkDoneInput,
+  type InboxMarkReadInput,
+  type InboxOutcome,
+  InboxStorageError,
+  inboxBadgeCount,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2RuntimeRequest,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2UserInputQuestion,
+  isDelegatedAppThread,
+  type PreviewEvent,
+  ProviderRequestKind,
+  ThreadId,
+} from "@yunoo/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as PreviewManager from "../preview/Manager.ts";
+import { forkParked } from "../serverActivation.ts";
+
+type Marks = { readonly readAt: string | null; readonly doneAt: string | null };
+
+const isProviderRequestKind = Schema.is(ProviderRequestKind);
+const decodeItemJson = Schema.decodeEffect(Schema.fromJsonString(InboxItem));
+const encodeItemJson = Schema.encodeEffect(Schema.fromJsonString(InboxItem));
+const sameItem = Schema.toEquivalence(InboxItem);
+const itemId = (...parts: ReadonlyArray<string | number>) => InboxItemId.make(parts.join(":"));
+
+// Claude and Codex agents are told to mark the option they recommend with "(Recommended)".
+const RECOMMENDED = /\(recommended\)/i;
+const recommendedFirst = (question: OrchestrationV2UserInputQuestion) => ({
+  ...question,
+  options: [
+    ...question.options.filter((option) => RECOMMENDED.test(option.label)),
+    ...question.options.filter((option) => !RECOMMENDED.test(option.label)),
+  ],
+});
+
+const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_DECIDED = 100;
+const RESULT_LIMIT = 2000;
+const SUMMARY_LIMIT = 200;
+const clip = (text: string, limit: number) =>
+  text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+
+const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
+
+interface FinishedRun {
+  readonly completedAt: string;
+  readonly text: string;
+}
+
+interface Decision {
+  readonly id: InboxItemId;
+  readonly outcome: InboxOutcome;
+  readonly decidedAt: string;
+}
+
+/** What waits for the owner in one thread, before read and done are applied. */
+function threadInboxItems(
+  thread: OrchestrationV2AppThread,
+  pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
+  requestItems: ReadonlyArray<OrchestrationV2TurnItem>,
+  finished: FinishedRun | null,
+): ReadonlyArray<InboxItem> {
+  if (thread.archivedAt !== null || thread.deletedAt !== null) return [];
+  const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
+  const marks = { title: thread.title, readAt: null, doneAt: null };
+  const items: Array<InboxItem> = [];
+  // A delegated thread's questions go to the agent that delegated it first; its approvals do not.
+  const delegated = isDelegatedAppThread(thread);
+  for (const request of pendingRequests) {
+    if (request.status !== "pending") continue;
+    const createdAt = DateTime.formatIso(request.createdAt);
+    const card = requestItems.find(
+      (item) =>
+        (item.type === "user_input_request" || item.type === "approval_request") &&
+        item.requestId === request.id,
+    );
+    if (request.kind === "user_input") {
+      if (delegated) continue;
+      const questions = card?.type === "user_input_request" ? card.questions : [];
+      items.push({
+        ...base,
+        ...marks,
+        id: itemId("question", thread.id, request.id),
+        kind: "question",
+        summary: questions[0]?.question ?? "",
+        createdAt,
+        requestId: request.id,
+        responseCapability:
+          request.responseCapability.type === "not_resumable" ? "not_resumable" : "live",
+        questions: questions.map(recommendedFirst),
+      });
+    } else if (isProviderRequestKind(request.kind)) {
+      const approval = card?.type === "approval_request" ? card : undefined;
+      items.push({
+        ...base,
+        ...marks,
+        id: itemId("approval", thread.id, request.id),
+        kind: "approval",
+        summary: approval?.reason ?? approval?.prompt ?? "",
+        createdAt,
+        requestId: request.id,
+        requestKind: request.kind,
+        command: approval?.prompt ?? null,
+        reason: approval?.reason ?? null,
+        worktreePath: thread.worktreePath,
+        runtimeMode: thread.runtimeMode,
+        options: approval?.options ?? [],
+        projectRules: approval?.projectRules ?? null,
+      });
+    }
+  }
+  if (thread.botId === undefined) return items;
+  if (finished !== null && !delegated) {
+    items.push({
+      ...base,
+      ...marks,
+      id: itemId("task-done", thread.id),
+      kind: "task-done",
+      summary: clip(finished.text.split("\n", 1)[0] ?? "", SUMMARY_LIMIT),
+      createdAt: finished.completedAt,
+      result: clip(finished.text, RESULT_LIMIT),
+    });
+  }
+  for (const link of thread.pullRequests ?? []) {
+    const snapshot = link.snapshot;
+    // One id per pull request: read and done carry over to a new ready head unless the item left in between.
+    const id = itemId("pr-ready", thread.id, link.host, link.repository, link.number);
+    if (
+      link.source === "stack-dismissed" ||
+      snapshot === null ||
+      snapshot.state !== "open" ||
+      snapshot.isDraft ||
+      snapshot.checksState !== "passing" ||
+      snapshot.mergeability === "conflicting"
+    ) {
+      continue;
+    }
+    items.push({
+      ...base,
+      ...marks,
+      id,
+      kind: "pr-ready",
+      summary: snapshot.title,
+      createdAt: snapshot.updatedAt ?? link.linkedAt,
+      pullRequest: {
+        url: link.url,
+        host: link.host,
+        repository: link.repository,
+        number: link.number,
+        title: snapshot.title,
+        headBranch: snapshot.headBranch,
+        baseBranch: snapshot.baseBranch,
+        reviewDecision: snapshot.reviewDecision ?? null,
+        additions: snapshot.additions ?? null,
+        deletions: snapshot.deletions ?? null,
+        changedFiles: snapshot.changedFiles ?? null,
+      },
+    });
+  }
+  return items;
+}
+
+const affectsInbox = (event: OrchestrationV2DomainEvent) =>
+  event.type.startsWith("thread.") ||
+  event.type === "runtime-request.updated" ||
+  (event.type === "run.updated" && event.payload.status === "completed") ||
+  (event.type === "turn-item.updated" &&
+    (event.payload.type === "user_input_request" || event.payload.type === "approval_request"));
+
+export class Inbox extends Context.Service<
+  Inbox,
+  {
+    readonly list: Effect.Effect<InboxList>;
+    /** The whole list first, then each change. */
+    readonly events: Stream.Stream<InboxEvent>;
+    /** Ids no longer in the inbox are skipped. */
+    readonly markRead: (input: InboxMarkReadInput) => Effect.Effect<void, InboxStorageError>;
+    readonly markDone: (input: InboxMarkDoneInput) => Effect.Effect<void, InboxStorageError>;
+    /** Reads the thread again and publishes what changed. */
+    readonly refreshThread: (threadId: ThreadId) => Effect.Effect<void>;
+    readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
+    readonly handlePreview: (event: PreviewEvent) => Effect.Effect<void>;
+    /**
+     * What another service holds for the owner, which puts it back after a restart: bot mail's
+     * exchanges at their limit, and assigned bots' plans. Then the owner's decision.
+     */
+    readonly putHeld: (item: InboxBetweenBotsItem | InboxIssuePlanItem) => Effect.Effect<void>;
+    readonly decideHeld: (id: InboxItemId, outcome: InboxOutcome) => Effect.Effect<void>;
+    /** Every active thread that may hold an item. */
+    readonly rebuild: Effect.Effect<void>;
+  }
+>()("yunoo/inbox/Inbox") {}
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const changes = yield* PubSub.unbounded<InboxEvent>();
+  const lock = yield* Semaphore.make(1);
+  const byThread = new Map<ThreadId, ReadonlyMap<InboxItemId, InboxItem>>();
+  const marks = new Map<InboxItemId, Marks>();
+  const decided = new Map<InboxItemId, InboxItem>();
+  const previews = new Map<InboxItemId, InboxItem>();
+  const held = new Map<InboxItemId, InboxItem>();
+
+  const decidedRows = yield* sql<{ readonly item_id: string; readonly payload_json: string }>`
+    SELECT item_id, payload_json FROM inbox_decided_items ORDER BY decided_at DESC LIMIT ${MAX_DECIDED}
+  `.pipe(
+    Effect.flatMap((found) =>
+      Effect.forEach(
+        found,
+        (row) =>
+          decodeItemJson(row.payload_json).pipe(
+            Effect.map((item) => ({ item, unreadable: null })),
+            Effect.catchCause(() => Effect.succeed({ item: null, unreadable: row.item_id })),
+          ),
+        { concurrency: 1 },
+      ),
+    ),
+    Effect.catchCause((cause) =>
+      Effect.logWarning("reading the decided inbox items failed", { cause }).pipe(Effect.as([])),
+    ),
+  );
+  for (const { item } of decidedRows) if (item !== null) decided.set(item.id, item);
+  const unreadable = decidedRows.flatMap((row) =>
+    row.unreadable === null ? [] : [row.unreadable],
+  );
+  if (unreadable.length > 0) {
+    yield* sql`DELETE FROM inbox_decided_items WHERE item_id IN ${sql.in(unreadable)}`.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("dropping unreadable decided inbox items failed", { cause }),
+      ),
+    );
+  }
+
+  const rows = yield* sql<{
+    readonly item_id: string;
+    readonly read_at: string | null;
+    readonly done_at: string | null;
+  }>`SELECT item_id, read_at, done_at FROM inbox_item_states`.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("reading the inbox state failed", { cause }).pipe(Effect.as([])),
+    ),
+  );
+  for (const row of rows) {
+    marks.set(InboxItemId.make(row.item_id), { readAt: row.read_at, doneAt: row.done_at });
+  }
+
+  const withMarks = (item: InboxItem): InboxItem => {
+    const mark = marks.get(item.id);
+    return mark === undefined ? item : { ...item, ...mark };
+  };
+  const allItems = () =>
+    [
+      ...[...byThread.values()].flatMap((items) => [...items.values()]),
+      ...previews.values(),
+      ...held.values(),
+    ]
+      .map(withMarks)
+      .concat([...decided.values()])
+      .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const publish = (event: InboxEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
+
+  const forget = (ids: ReadonlyArray<InboxItemId>) =>
+    ids.length === 0
+      ? Effect.void
+      : sql`DELETE FROM inbox_item_states WHERE item_id IN ${sql.in(ids)}`.pipe(
+          Effect.tap(() => Effect.sync(() => ids.forEach((id) => marks.delete(id)))),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("forgetting inbox state failed", { cause }),
+          ),
+        );
+
+  /** `running` while the thread's latest turn has not ended: its update stays as it was. */
+  const readFinishedRun = Effect.fn("Inbox.readFinishedRun")(function* (
+    thread: OrchestrationV2AppThread,
+  ) {
+    if (thread.botId === undefined || thread.archivedAt !== null || thread.deletedAt !== null) {
+      return null;
+    }
+    const { runs } = yield* projections.getThreadRecords(thread.id, ["runs"], {
+      latestRunLimit: 1,
+    });
+    const run = runs.at(-1);
+    if (run !== undefined && RUNNING.has(run.status)) return "running" as const;
+    if (run?.status !== "completed" || run.completedAt === null) return null;
+    const now = yield* DateTime.now;
+    if (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(run.completedAt) > UPDATE_WINDOW_MS) {
+      return null;
+    }
+    const { messages } = yield* projections.getThreadRecords(thread.id, ["messages"], {
+      messageRoles: ["assistant"],
+      recentMessageLimit: 1,
+    });
+    return {
+      completedAt: DateTime.formatIso(run.completedAt),
+      text: messages.at(-1)?.text.trim() ?? "",
+    };
+  });
+
+  /** Which of the items the thread listed before were decided, and how. */
+  const readDecisions = Effect.fn("Inbox.readDecisions")(function* (
+    thread: OrchestrationV2AppThread,
+    gone: ReadonlyArray<InboxItem>,
+  ) {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const { runtimeRequests } = gone.some(
+      (item) => item.kind === "question" || item.kind === "approval",
+    )
+      ? yield* projections.getThreadRecords(thread.id, ["runtimeRequests"], {
+          runtimeRequestStatuses: ["resolved"],
+        })
+      : { runtimeRequests: [] };
+    return gone.flatMap((item): ReadonlyArray<Decision> => {
+      if (item.kind === "question" || item.kind === "approval") {
+        const request = runtimeRequests.find((candidate) => candidate.id === item.requestId);
+        if (request === undefined) return [];
+        const decidedAt =
+          request.resolvedAt === null ? now : DateTime.formatIso(request.resolvedAt);
+        if (item.kind === "question") return [{ id: item.id, outcome: "answered", decidedAt }];
+        if (request.decision === undefined) return [];
+        const denied = request.decision === "decline" || request.decision === "cancel";
+        return [{ id: item.id, outcome: denied ? "denied" : "approved", decidedAt }];
+      }
+      if (item.kind !== "pr-ready") return [];
+      const merged = thread.pullRequests?.find(
+        (link) => link.url === item.pullRequest.url && link.snapshot?.state === "merged",
+      );
+      return merged === undefined
+        ? []
+        : [
+            {
+              id: item.id,
+              outcome: "merged",
+              decidedAt: merged.snapshot?.mergedAt ?? merged.snapshot?.updatedAt ?? now,
+            },
+          ];
+    });
+  });
+
+  const readThread = Effect.fn("Inbox.readThread")(
+    function* (threadId: ThreadId, before: ReadonlyMap<InboxItemId, InboxItem>) {
+      const records = yield* projections.getThreadRecords(threadId, ["runtimeRequests"], {
+        runtimeRequestStatuses: ["pending"],
+      });
+      const requestIds = records.runtimeRequests.map((request) => request.id);
+      const { turnItems } =
+        requestIds.length === 0
+          ? { turnItems: [] }
+          : yield* projections.getThreadRecords(threadId, ["turnItems"], {
+              turnItemRequestIds: requestIds,
+            });
+      const finished = yield* readFinishedRun(records.thread);
+      const found = threadInboxItems(
+        records.thread,
+        records.runtimeRequests,
+        turnItems,
+        finished === "running" ? null : finished,
+      );
+      const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
+      const kept =
+        finished === "running" && live
+          ? [...before.values()].filter((item) => item.kind === "task-done")
+          : [];
+      const items = [...found, ...kept];
+      const listed = new Set(items.map((item) => item.id));
+      const decisions = yield* readDecisions(
+        records.thread,
+        [...before.values()].filter((item) => !listed.has(item.id)),
+      );
+      return { items, decisions, live };
+    },
+    Effect.catchTags({
+      ProjectionStoreThreadNotFoundError: () =>
+        Effect.succeed({
+          items: [] as ReadonlyArray<InboxItem>,
+          decisions: [] as ReadonlyArray<Decision>,
+          live: false,
+        }),
+    }),
+  );
+
+  const recordDecided = (item: InboxItem) =>
+    encodeItemJson(item).pipe(
+      Effect.flatMap(
+        (json) => sql`
+          INSERT INTO inbox_decided_items (item_id, decided_at, payload_json)
+          VALUES (${item.id}, ${item.doneAt}, ${json})
+          ON CONFLICT (item_id) DO UPDATE SET
+            decided_at = excluded.decided_at,
+            payload_json = excluded.payload_json
+        `,
+      ),
+      Effect.tap(() => Effect.sync(() => decided.set(item.id, item))),
+      Effect.tap(() => {
+        const stale = [...decided.values()]
+          .toSorted((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? ""))
+          .slice(MAX_DECIDED)
+          .map((old) => old.id);
+        return stale.length === 0
+          ? Effect.void
+          : sql`DELETE FROM inbox_decided_items WHERE item_id IN ${sql.in(stale)}`.pipe(
+              Effect.tap(() => Effect.sync(() => stale.forEach((id) => decided.delete(id)))),
+              Effect.flatMap(() =>
+                Effect.forEach(stale, (id) => publish({ type: "removed", id }), { discard: true }),
+              ),
+            );
+      }),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("saving a decided inbox item failed", { cause }),
+      ),
+    );
+
+  /** False when the thread could not be read; its items are left as they were. */
+  const refresh = (threadId: ThreadId) =>
+    lock
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const before = byThread.get(threadId) ?? new Map<InboxItemId, InboxItem>();
+          const { items, decisions, live } = yield* readThread(threadId, before);
+          if (!live) {
+            const stale = [...previews.values()].filter((item) => item.threadId === threadId);
+            for (const item of stale) previews.delete(item.id);
+            yield* forget(stale.map((item) => item.id));
+            for (const item of stale) yield* publish({ type: "removed", id: item.id });
+          }
+          const after = new Map(items.map((item) => [item.id, item] as const));
+          if (after.size === 0) byThread.delete(threadId);
+          else byThread.set(threadId, after);
+          const removed = [...before.keys()].filter((id) => !after.has(id));
+          const taken = new Map(decisions.map((decision) => [decision.id, decision] as const));
+          for (const id of removed) {
+            const decision = taken.get(id);
+            const item = before.get(id);
+            if (decision === undefined || item === undefined) {
+              yield* publish({ type: "removed", id });
+              continue;
+            }
+            const next: InboxItem = {
+              ...withMarks(item),
+              doneAt: decision.decidedAt,
+              outcome: decision.outcome,
+            };
+            yield* recordDecided(next);
+            yield* publish({ type: "upserted", item: next });
+          }
+          yield* forget(removed);
+          for (const item of after.values()) {
+            const previous = before.get(item.id);
+            if (
+              item.kind === "task-done" &&
+              previous?.kind === "task-done" &&
+              (previous.result !== item.result || previous.createdAt !== item.createdAt)
+            ) {
+              yield* forget([item.id]);
+            }
+          }
+          for (const item of after.values()) {
+            const previous = before.get(item.id);
+            if (previous !== undefined && sameItem(previous, item)) {
+              continue;
+            }
+            yield* publish({ type: "upserted", item: withMarks(item) });
+          }
+        }),
+      )
+      .pipe(
+        Effect.as(true),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("refreshing the inbox of a thread failed", { threadId, cause }).pipe(
+            Effect.as(false),
+          ),
+        ),
+      );
+
+  const refreshThread: Inbox["Service"]["refreshThread"] = (threadId) =>
+    Effect.asVoid(refresh(threadId));
+
+  // Only a complete build may forget state, or one unreadable thread would lose its marks.
+  const forgetLeftovers = lock.withPermits(1)(
+    Effect.suspend(() => {
+      const present = new Set(allItems().map((item) => item.id));
+      // Held items come back after a restart from their own service, maybe after this build.
+      return forget(
+        [...marks.keys()].filter(
+          (id) =>
+            !present.has(id) && !id.startsWith("between-bots:") && !id.startsWith("issue-plan:"),
+        ),
+      );
+    }),
+  );
+
+  const handle: Inbox["Service"]["handle"] = (event) =>
+    affectsInbox(event) ? refreshThread(event.threadId) : Effect.void;
+
+  const rebuild: Inbox["Service"]["rebuild"] = projections
+    .getShellSnapshot({ location: "active" })
+    .pipe(
+      Effect.flatMap((snapshot) => {
+        const candidates = snapshot.threads
+          .filter(
+            (shell) =>
+              shell.pendingRuntimeRequest !== null ||
+              (shell.botId !== undefined &&
+                ((shell.pullRequests?.length ?? 0) > 0 || shell.status === "completed")),
+          )
+          .map((shell) => shell.id);
+        // Threads already listed are read again too, so a build after a restart drops their stale items.
+        return Effect.forEach(new Set([...candidates, ...byThread.keys()]), refresh);
+      }),
+      Effect.flatMap((refreshed) => (refreshed.every(Boolean) ? forgetLeftovers : Effect.void)),
+      Effect.catchCause((cause) => Effect.logWarning("building the inbox failed", { cause })),
+    );
+
+  const handlePreview: Inbox["Service"]["handlePreview"] = Effect.fn("Inbox.handlePreview")(
+    function* (event) {
+      const threadId = ThreadId.make(event.threadId);
+      const id = itemId("preview-ready", threadId, event.tabId);
+      if (event.type === "closed") {
+        yield* lock.withPermits(1)(
+          Effect.gen(function* () {
+            if (!previews.delete(id)) return;
+            yield* forget([id]);
+            yield* publish({ type: "removed", id });
+          }),
+        );
+        return;
+      }
+      if (
+        (event.type !== "opened" && event.type !== "navigated") ||
+        event.snapshot.navStatus._tag !== "Success"
+      ) {
+        return;
+      }
+      const { url, title: pageTitle } = event.snapshot.navStatus;
+      const { thread } = yield* projections.getThreadRecords(threadId, ["runtimeRequests"], {
+        runtimeRequestStatuses: ["pending"],
+      });
+      if (
+        thread.botId === undefined ||
+        thread.archivedAt !== null ||
+        thread.deletedAt !== null ||
+        isDelegatedAppThread(thread)
+      ) {
+        return;
+      }
+      yield* lock.withPermits(1)(
+        Effect.gen(function* () {
+          const previous = previews.get(id);
+          if (previous?.kind === "preview-ready" && previous.url === url) return;
+          const item: InboxItem = {
+            id,
+            kind: "preview-ready",
+            threadId,
+            botId: thread.botId ?? null,
+            projectId: thread.projectId,
+            title: thread.title,
+            summary: clip(pageTitle === "" ? url : pageTitle, SUMMARY_LIMIT),
+            createdAt: event.createdAt,
+            readAt: null,
+            doneAt: null,
+            url,
+          };
+          previews.set(id, item);
+          marks.delete(id);
+          yield* publish({ type: "upserted", item });
+        }),
+      );
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("reading a preview for the inbox failed", { cause }),
+    ),
+  );
+
+  const putHeld: Inbox["Service"]["putHeld"] = (item) =>
+    lock.withPermits(1)(
+      Effect.suspend(() => {
+        held.set(item.id, item);
+        return publish({ type: "upserted", item: withMarks(item) });
+      }),
+    );
+
+  const decideHeld: Inbox["Service"]["decideHeld"] = (id, outcome) =>
+    lock.withPermits(1)(
+      Effect.gen(function* () {
+        const item = held.get(id);
+        if (item === undefined) return;
+        held.delete(id);
+        const next: InboxItem = {
+          ...withMarks(item),
+          doneAt: DateTime.formatIso(yield* DateTime.now),
+          outcome,
+        };
+        yield* recordDecided(next);
+        yield* forget([id]);
+        yield* publish({ type: "upserted", item: next });
+      }),
+    );
+
+  const mark = Effect.fn("Inbox.mark")(function* (
+    ids: ReadonlyArray<InboxItemId>,
+    field: keyof Marks,
+    on: boolean,
+  ) {
+    const at = on ? DateTime.formatIso(yield* DateTime.now) : null;
+    const present = allItems().filter((item) => ids.includes(item.id) && !decided.has(item.id));
+    const changed = present.filter((item) => (item[field] === null) === on);
+    if (changed.length === 0) return;
+    const next = changed.map((item) => ({
+      item,
+      marks: { readAt: item.readAt, doneAt: item.doneAt, [field]: at },
+    }));
+    yield* sql
+      .withTransaction(
+        Effect.forEach(
+          next,
+          ({ item, marks: value }) => sql`
+                INSERT INTO inbox_item_states (item_id, read_at, done_at)
+                VALUES (${item.id}, ${value.readAt}, ${value.doneAt})
+                ON CONFLICT (item_id) DO UPDATE SET
+                  read_at = excluded.read_at,
+                  done_at = excluded.done_at
+              `,
+          { discard: true },
+        ),
+      )
+      .pipe(Effect.mapError((cause) => new InboxStorageError({ operation: "write", cause })));
+    for (const { item, marks: value } of next) {
+      marks.set(item.id, value);
+      yield* publish({ type: "upserted", item: { ...item, ...value } });
+    }
+  }, lock.withPermits(1));
+
+  const list: Inbox["Service"]["list"] = Effect.sync(() => {
+    const items = allItems();
+    return { items, badgeCount: inboxBadgeCount(items) };
+  });
+
+  const events: Inbox["Service"]["events"] = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(changes);
+      const first: InboxEvent = { type: "snapshot", list: yield* list };
+      return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+    }),
+  );
+
+  return Inbox.of({
+    list,
+    events,
+    markRead: Effect.fn("Inbox.markRead")((input) => mark(input.ids, "readAt", input.read)),
+    markDone: Effect.fn("Inbox.markDone")((input) => mark(input.ids, "doneAt", input.done)),
+    refreshThread,
+    handle,
+    handlePreview,
+    putHeld,
+    decideHeld,
+    rebuild,
+  });
+});
+
+export const layer = Layer.effect(Inbox, make);
+
+const FOLLOW_RETRY_DELAY = "5 seconds";
+
+/**
+ * Builds the inbox, then follows every domain event from where the build started. When the event
+ * stream fails it builds again and follows from there, so no event is lost in between.
+ */
+export const start = Effect.gen(function* () {
+  const inbox = yield* Inbox;
+  const eventSink = yield* EventSink.EventSinkV2;
+  const previewManager = yield* PreviewManager.PreviewManager;
+  const follow = Effect.gen(function* () {
+    const fromSequence = yield* eventSink.latestSequence();
+    yield* inbox.rebuild;
+    yield* Stream.runForEach(eventSink.stream({ afterSequence: fromSequence }), (stored) =>
+      inbox.handle(stored.event),
+    );
+  });
+  yield* forkParked(Stream.runForEach(previewManager.events, inbox.handlePreview));
+  yield* forkParked(
+    follow.pipe(
+      Effect.tapCause((cause) =>
+        Effect.logWarning(
+          `the inbox stopped following thread events; restarting in ${FOLLOW_RETRY_DELAY}`,
+          { cause },
+        ),
+      ),
+      Effect.retry(Schedule.spaced(FOLLOW_RETRY_DELAY)),
+      Effect.ignore,
+    ),
+  );
+});

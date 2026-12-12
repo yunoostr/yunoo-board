@@ -1,0 +1,187 @@
+import {
+  type Bot,
+  type ModelSelection,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  ProviderDriverKind,
+  type RuntimeMode,
+  type ServerProvider,
+} from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import { runtimeModeRank } from "../mcp/delegatedTaskModes.ts";
+import type { BotTask } from "./Bots.ts";
+
+export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejectedError>()(
+  "BotLaunchRejectedError",
+  { message: Schema.String },
+) {}
+
+/** Only these drivers take the bot's prompt, skills and memory folder. */
+const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
+  ProviderDriverKind.make("claudeAgent"),
+  ProviderDriverKind.make("codex"),
+]);
+
+/** The ids Claude and Codex give their effort setting, for models that don't mark it. */
+const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(["effort", "reasoningEffort"]);
+
+/**
+ * A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. A
+ * `ceiling` narrows the permissions, as another bot's for a task it opened.
+ */
+export const botLaunch = Effect.fn("botLaunch")(function* (
+  bot: Bot,
+  input: {
+    readonly modelSelection: ModelSelection;
+    readonly runtimeMode: RuntimeMode;
+    readonly workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy;
+    readonly ceiling?: RuntimeMode;
+  },
+  providers: ReadonlyArray<ServerProvider>,
+) {
+  const base: ModelSelection = bot.model ?? input.modelSelection;
+  const provider = providers.find((candidate) => candidate.instanceId === base.instanceId);
+  if (provider === undefined) {
+    return yield* new BotLaunchRejectedError({
+      message: `${bot.name}'s provider (${base.instanceId}) isn't set up on this server.`,
+    });
+  }
+  if (!BOT_DRIVERS.has(provider.driver)) {
+    return yield* new BotLaunchRejectedError({ message: "Bots run on Claude or Codex for now." });
+  }
+  let modelSelection = base;
+  if (bot.effort !== null) {
+    const effort = provider.models
+      .find((model) => model.slug === base.model)
+      ?.capabilities?.optionDescriptors?.find(
+        (descriptor) =>
+          descriptor.type === "select" &&
+          (descriptor.role === "reasoning" || EFFORT_OPTION_IDS.has(descriptor.id)),
+      );
+    if (effort?.type !== "select") {
+      return yield* new BotLaunchRejectedError({
+        message: `${base.model} has no effort setting. Clear ${bot.name}'s effort or pick another model.`,
+      });
+    }
+    if (!effort.options.some((option) => option.id === bot.effort)) {
+      return yield* new BotLaunchRejectedError({
+        message: `${base.model} has no "${bot.effort}" effort. Pick another effort for ${bot.name}.`,
+      });
+    }
+    modelSelection = {
+      ...base,
+      options: [
+        ...(base.options ?? []).filter((option) => option.id !== effort.id),
+        { id: effort.id, value: bot.effort },
+      ],
+    };
+  }
+  const strategy = input.workspaceStrategy;
+  const workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy =
+    strategy.type === "worktree"
+      ? strategy
+      : // Like delegate_task: a new worktree from the branch the user is on.
+        { type: "worktree", baseRef: strategy.branch ?? "HEAD" };
+  const runtimeMode =
+    input.ceiling !== undefined && runtimeModeRank(input.ceiling) < runtimeModeRank(bot.permissions)
+      ? input.ceiling
+      : bot.permissions;
+  return { modelSelection, runtimeMode, workspaceStrategy };
+});
+
+const SOUL_MAX_BYTES = 12_000;
+const MEMORY_INDEX_MAX_BYTES = 6_000;
+const TEAM_MAX_BYTES = 4_000;
+const PROJECTS_MAX_BYTES = 2_000;
+
+/** The first lines of `text` that fit in `maxBytes`, then a line saying where the rest is. */
+export function capText(text: string, maxBytes: number, rest: string): string {
+  if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
+  let kept = "";
+  let bytes = 0;
+  for (const line of text.split("\n")) {
+    const size = Buffer.byteLength(line, "utf8") + 1;
+    if (bytes + size > maxBytes) break;
+    kept += `${line}\n`;
+    bytes += size;
+  }
+  return `${kept}[truncated, ${rest}]`;
+}
+
+/** Name and role, then `SOUL.md`, `MEMORY.md` with where the notes live, and the other bots. */
+export function botInstructions(
+  task: BotTask,
+  teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
+  projects: ReadonlyArray<{ readonly id: string; readonly title: string }> = [],
+): string {
+  const { bot, memoryDir, memoryIndexPath } = task;
+  const soul = bot.instructions.trim();
+  const memoryIndex = task.memoryIndex.trim();
+  const sections = [
+    `You are ${bot.name}${bot.role === "" ? "" : `, ${bot.role}`}, a bot on the user's team in yunoo. The user gave you this task.`,
+    ...(soul === ""
+      ? []
+      : [`<soul>\n${capText(soul, SOUL_MAX_BYTES, `read ${task.soulPath}`)}\n</soul>`]),
+    [
+      "<memory>",
+      `Your memory is ${memoryIndexPath}, an index with one dated line per note in ${memoryDir}, newest first. Read the notes that matter for this task.`,
+      "When you learn a preference, a decision or a lesson worth keeping, call the `remember` tool with a topic and the note. It writes the note and its line in the index. Do not edit these files yourself.",
+      memoryIndex === ""
+        ? "The index is empty."
+        : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, `read ${memoryIndexPath}`),
+      "</memory>",
+    ].join("\n"),
+    ...(task.skills.length === 0
+      ? []
+      : [
+          [
+            "<own_skills>",
+            "Your own skills. Read a skill's file before you use it:",
+            ...task.skills.map((skill) => `- ${skill.name}: ${skill.path}`),
+            "</own_skills>",
+          ].join("\n"),
+        ]),
+    ...(projects.length === 0
+      ? []
+      : [
+          [
+            "<projects>",
+            "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
+            capText(
+              projects.map((project) => `- ${project.title} (${project.id})`).join("\n"),
+              PROJECTS_MAX_BYTES,
+              "the other projects are left out",
+            ),
+            "</projects>",
+          ].join("\n"),
+        ]),
+    ...(teammates.length === 0
+      ? []
+      : [
+          [
+            "<team>",
+            'The other bots on the user\'s team. Write to one with the `send_to_bot` tool when your instructions or the task call for it: a "question" or "handoff" opens a task of its own for that bot, and its reply comes back to this thread. When you get a question or handoff, answer it with type "reply" and its message id in inReplyTo. When the user\'s message names one as bot:<id>, you may write to that bot.',
+            capText(
+              teammates
+                .map((bot) => `- ${bot.name} (${bot.id})${bot.role === "" ? "" : `: ${bot.role}`}`)
+                .join("\n"),
+              TEAM_MAX_BYTES,
+              "the other bots are left out",
+            ),
+            "</team>",
+          ].join("\n"),
+        ]),
+  ];
+  return `<bot>\n${sections.join("\n\n")}\n</bot>`;
+}
+
+/** Every known skill that is neither checked in `bot.json` nor in the bot's `skills/` folder. */
+export function botDisabledSkills(task: BotTask, knownSkills: Iterable<string>): Array<string> {
+  const allowed = new Set(
+    [...task.bot.skills, ...task.skills.map((skill) => skill.name)].map((name) =>
+      name.toLowerCase(),
+    ),
+  );
+  return [...new Set(knownSkills)].filter((name) => !allowed.has(name.toLowerCase()));
+}

@@ -1,0 +1,83 @@
+diff --git a/apps/server/src/workspace/WorkspaceEntries.test.ts b/apps/server/src/workspace/WorkspaceEntries.test.ts
+index 619f5da528..150ac2c691 100644
+--- a/apps/server/src/workspace/WorkspaceEntries.test.ts
++++ b/apps/server/src/workspace/WorkspaceEntries.test.ts
+@@ -548,26 +548,6 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
+       }),
+     );
+ 
+-    it.effect("preserves invalid regex errors during case-insensitive searches", () =>
+-      Effect.gen(function* () {
+-        const cwd = yield* makeTempDir({ prefix: "yunoo-workspace-content-invalid-regex-" });
+-        yield* writeTextFile(cwd, "src/shapes.ts", "foobar\n");
+-
+-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+-        const result = yield* workspaceEntries.searchContents({
+-          cwd,
+-          query: "foo)bar(",
+-          limit: 100,
+-          caseSensitive: false,
+-          wholeWord: false,
+-          useRegex: true,
+-        });
+-
+-        expect(result.regexFallbackError).toBeDefined();
+-        expect(result.matches).toEqual([]);
+-      }),
+-    );
+-
+     it.effect("maps multi-byte lines to string-indexed ranges", () =>
+       Effect.gen(function* () {
+         const cwd = yield* makeTempDir({ prefix: "yunoo-workspace-content-multibyte-" });
+diff --git a/apps/server/src/workspace/WorkspacePaths.test.ts b/apps/server/src/workspace/WorkspacePaths.test.ts
+index a281fc20a5..574904b343 100644
+--- a/apps/server/src/workspace/WorkspacePaths.test.ts
++++ b/apps/server/src/workspace/WorkspacePaths.test.ts
+@@ -4,7 +4,6 @@ import * as Effect from "effect/Effect";
+ import * as FileSystem from "effect/FileSystem";
+ import * as Layer from "effect/Layer";
+ import * as Path from "effect/Path";
+-import * as PlatformError from "effect/PlatformError";
+ 
+ import * as WorkspacePaths from "./WorkspacePaths.ts";
+ 
+@@ -39,39 +38,6 @@ it.layer(layerTest)("WorkspacePathsLive", (it) => {
+         expect(stat.type).toBe("Directory");
+       }),
+     );
+-
+-    it.effect("preserves non-NotFound stat failures while validating the root", () =>
+-      Effect.gen(function* () {
+-        const fileSystem = yield* FileSystem.FileSystem;
+-        const workspacePaths = yield* WorkspacePaths.make.pipe(
+-          Effect.provideService(FileSystem.FileSystem, {
+-            ...fileSystem,
+-            stat: (path) =>
+-              Effect.fail(
+-                PlatformError.systemError({
+-                  _tag: "PermissionDenied",
+-                  module: "FileSystem",
+-                  method: "stat",
+-                  pathOrDescriptor: String(path),
+-                  description: "Test PermissionDenied stat failure.",
+-                }),
+-              ),
+-          }),
+-        );
+-        const path = yield* Path.Path;
+-        const workspaceRoot = " ./permission-denied ";
+-        const normalizedWorkspaceRoot = path.resolve(workspaceRoot.trim());
+-
+-        const error = yield* workspacePaths.normalizeWorkspaceRoot(workspaceRoot).pipe(Effect.flip);
+-
+-        expect(error).toBeInstanceOf(WorkspacePaths.WorkspaceRootStatFailedError);
+-        expect(error).toMatchObject({
+-          workspaceRoot,
+-          normalizedWorkspaceRoot,
+-          phase: "validate-existing",
+-        });
+-      }),
+-    );
+   });
+ 
+   describe("resolveRelativePathWithinRoot", () => {

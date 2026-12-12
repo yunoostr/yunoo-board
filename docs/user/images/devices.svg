@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="390" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
+  <title id="title">Where devices run and how they reach you</title>
+  <desc id="desc">The Device panel in your client and the agents' device tools both talk to the device hub on the yunoo server. The hub starts devices from four sources: simulators and emulators on the server's own machine, a machine reached over SSH, a Simlock pool (alpha), or Expo Simulators in the cloud. Video and input pass through the server, so they work over a LAN or Tailscale.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#a3a3a3"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 16px; font-weight: 600; }
+    .sub { font-size: 14px; fill: #b4b4b4; }
+    .card { fill: #1b1b1d; stroke: rgba(255,255,255,0.16); }
+    .link { fill: none; stroke: #a3a3a3; stroke-width: 1.6; }
+  </style>
+  <rect width="760" height="390" rx="16" fill="#121212"/>
+
+  <rect x="30" y="90" width="160" height="86" rx="12" class="card" style="stroke:#38a8f5"/>
+  <text x="48" y="122" class="label">Device panel</text>
+  <text x="48" y="144" class="sub">Live screen, clicks,</text>
+  <text x="48" y="162" class="sub">typing</text>
+  <path d="M198 133 L 242 133" class="link" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+  <rect x="30" y="214" width="160" height="86" rx="12" class="card" style="stroke:#f08a3c"/>
+  <text x="48" y="246" class="label">Agent</text>
+  <text x="48" y="268" class="sub">device_* tools,</text>
+  <text x="48" y="286" class="sub">agent-device</text>
+  <path d="M198 257 L 242 257" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="250" y="30" width="260" height="330" rx="14" class="card" style="stroke:#8b5cf6;stroke-width:1.6"/>
+  <text x="272" y="68" class="label">yunoo server</text>
+  <text x="272" y="92" class="sub">Device hub: starts devices,</text>
+  <text x="272" y="110" class="sub">streams video, relays input</text>
+  <text x="272" y="288" class="sub">Video and input pass through</text>
+  <text x="272" y="306" class="sub">the server, so they work over</text>
+  <text x="272" y="324" class="sub">a LAN or Tailscale.</text>
+
+  <rect x="560" y="30" width="170" height="68" rx="12" class="card"/>
+  <text x="576" y="58" class="label">This machine</text>
+  <text x="576" y="80" class="sub">Simulators, emulators</text>
+  <path d="M518 64 L 552 64" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="560" y="116" width="170" height="68" rx="12" class="card"/>
+  <text x="576" y="144" class="label">Machine over SSH</text>
+  <text x="576" y="166" class="sub">A Mac or Linux host</text>
+  <path d="M518 150 L 552 150" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="560" y="202" width="170" height="68" rx="12" class="card"/>
+  <text x="576" y="230" class="label">Simlock pool</text>
+  <text x="576" y="252" class="sub">Alpha, leased devices</text>
+  <path d="M518 236 L 552 236" class="link" marker-end="url(#arrow)"/>
+
+  <rect x="560" y="288" width="170" height="68" rx="12" class="card"/>
+  <text x="576" y="316" class="label">Expo Simulators</text>
+  <text x="576" y="338" class="sub">Emulators in the cloud</text>
+  <path d="M518 322 L 552 322" class="link" marker-end="url(#arrow)"/>
+</svg>

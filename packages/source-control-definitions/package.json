@@ -1,0 +1,25 @@
+{
+  "name": "@yunoo/source-control-definitions",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./registry": {
+      "types": "./src/registry.ts",
+      "import": "./src/registry.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs --noEmit"
+  },
+  "dependencies": {
+    "@yunoo/source-control-azure-devops": "workspace:*",
+    "@yunoo/source-control-bitbucket": "workspace:*",
+    "@yunoo/source-control-core": "workspace:*",
+    "@yunoo/source-control-cursor-origin": "workspace:*",
+    "@yunoo/source-control-forgejo": "workspace:*",
+    "@yunoo/source-control-gitcafe": "workspace:*",
+    "@yunoo/source-control-github": "workspace:*",
+    "@yunoo/source-control-gitlab": "workspace:*",
+    "@yunoo/source-control-tanstack-source": "workspace:*"
+  }
+}

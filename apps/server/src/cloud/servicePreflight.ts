@@ -1,0 +1,75 @@
+import { REPOSITORY_URL } from "@yunoo/contracts";
+import packageJson from "../../package.json" with { type: "json" };
+import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
+import { skippedV2Migrations } from "../persistence/Migrations.ts";
+import {
+  isSupportedLauncherProtocol,
+  SERVICE_LAUNCHER_PROTOCOL,
+  type SupportedLauncherProtocol,
+} from "./serviceProtocol.ts";
+
+export type ServicePreflightResult =
+  | {
+      readonly status: "ready";
+      readonly version: string;
+      /** The launcher protocol the server named; it accepts no other in reply. */
+      readonly launcherProtocol: SupportedLauncherProtocol;
+    }
+  | {
+      readonly status: "blocked";
+      readonly version: string;
+      readonly reason: string;
+    };
+
+export function runServicePreflight(input: {
+  readonly databasePath: string;
+  readonly launcherProtocol: number;
+  readonly version?: string;
+}): ServicePreflightResult {
+  const version = input.version ?? packageJson.version;
+  const { launcherProtocol } = input;
+  if (!isSupportedLauncherProtocol(launcherProtocol)) {
+    return {
+      status: "blocked",
+      version,
+      // A stale `yunoo` earlier on PATH (an old npm/nvm global) makes `yunoo service install`
+      // reinstall itself and report success, so name the exact install and the path check.
+      reason: [
+        `The installed service launcher speaks protocol ${launcherProtocol}, but yunoo@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
+        `On the server machine, build and install this exact version from ${REPOSITORY_URL}.`,
+        `Check that \`yunoo --version\` prints ${version} and that \`which -a yunoo\` lists no older yunoo (such as an npm or nvm install) first, then run \`~/.local/bin/yunoo service install\` (the installer's default path).`,
+        "Updating the desktop app does not update this CLI, and `yunoo service update` only repairs the service with whichever CLI runs it.",
+      ].join(" "),
+    };
+  }
+
+  const recorded = recordedMigrations(input.databasePath);
+  if (recorded === null) {
+    return {
+      status: "blocked",
+      version,
+      reason: `Could not read this database to confirm yunoo@${version} supports it.`,
+    };
+  }
+  const newer = recorded
+    .filter(({ id }) => id > BUILD_MIGRATION_HEAD)
+    .map(({ id, name }) => `${id}_${name}`);
+  if (newer.length > 0) {
+    return {
+      status: "blocked",
+      version,
+      reason: `This database has migrations that yunoo@${version} does not know: ${newer.join(", ")}. A newer build wrote them, and running yunoo@${version} on this database is not safe. Stay on the newer release, or wait for a release that includes these migrations.`,
+    };
+  }
+
+  const incompatible = skippedV2Migrations(recorded);
+  if (incompatible.length > 0) {
+    return {
+      status: "blocked",
+      version,
+      reason: `This database has incompatible migration history: ${incompatible.join(", ")}. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
+    };
+  }
+
+  return { status: "ready", version, launcherProtocol };
+}

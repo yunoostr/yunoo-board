@@ -1,0 +1,761 @@
+import {
+  Bot,
+  BOT_AVATAR_FILES,
+  BOT_MEMORY_MAX_CHARS,
+  BOT_PICTURE_MAX_BYTES,
+  BOT_SKILL_IMPORT_MAX_BYTES,
+  BOT_SKILL_IMPORT_MAX_DEPTH,
+  BOT_SKILL_IMPORT_MAX_DIRECTORIES,
+  BOT_SKILL_IMPORT_MAX_FILES,
+  BotId,
+  BotFileInvalidError,
+  BotNotFoundError,
+  BotPictureRejectedError,
+  BotSkillName,
+  BotSkillRejectedError,
+  BotStorageError,
+  type BotCreateInput,
+  type BotCreateSkillInput,
+  type BotDetails,
+  type BotEvent,
+  type BotImportSkillInput,
+  type BotList,
+  type BotReadMemoryInput,
+  type BotPicture,
+  type BotSetPictureInput,
+  type BotSkill,
+  type BotSkillSource,
+  type BotUpdateInput,
+  type BrokenBot,
+  DEFAULT_RUNTIME_MODE,
+} from "@yunoo/contracts";
+import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { suggestAccessory } from "@yunoo/shared/botAccessory";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+
+import * as ServerConfig from "../config.ts";
+import { parseBase64DataUrl } from "../imageMime.ts";
+import { readSkillFrontmatter, skillMarkdown } from "./botSkills.ts";
+
+const BOT_FILE = "bot.json";
+const SOUL_FILE = "SOUL.md";
+const MEMORY_FILE = "MEMORY.md";
+const TRASH_DIR = ".trash";
+const SKILLS_DIR = "skills";
+const SKILL_FILE = "SKILL.md";
+
+const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
+const encodeBot = Schema.encodeSync(Bot);
+const isBotId = Schema.is(BotId);
+const isSkillName = Schema.is(BotSkillName);
+
+// Windows cannot create a folder with one of these names, whatever the extension. `new` is the
+// "New bot" page's route, which would hide the profile at /bots/new.
+const RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]|new)$/;
+
+const adjustList = <A>(
+  list: ReadonlyArray<A>,
+  add: ReadonlyArray<A> = [],
+  remove: ReadonlyArray<A> = [],
+) => [...new Set([...list.filter((item) => !remove.includes(item)), ...add])];
+
+const botIdFromName = (name: string) => {
+  const slug =
+    name
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 48)
+      .replace(/^-+|-+$/g, "") || "bot";
+  return RESERVED_NAME.test(slug) ? `${slug}-bot` : slug;
+};
+
+/** Reads the format from the bytes themselves; the data URL's declared type is the client's claim. */
+const pictureFile = (bytes: Uint8Array): (typeof BOT_AVATAR_FILES)[number] | undefined => {
+  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+  if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "avatar.png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "avatar.jpg";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "avatar.webp";
+  return undefined;
+};
+
+const decodePicture = Effect.fn("Bots.decodePicture")(function* (dataUrl: string) {
+  const parsed = parseBase64DataUrl(dataUrl);
+  if (parsed === null) {
+    return yield* new BotPictureRejectedError({ reason: "unsupported-format" });
+  }
+  const bytes = Buffer.from(parsed.base64, "base64");
+  if (bytes.byteLength > BOT_PICTURE_MAX_BYTES) {
+    return yield* new BotPictureRejectedError({ reason: "too-large" });
+  }
+  const file = pictureFile(bytes);
+  if (file === undefined) {
+    return yield* new BotPictureRejectedError({ reason: "unsupported-format" });
+  }
+  return { bytes, file };
+});
+
+export class BotMemoryRefusedError extends Schema.TaggedError<BotMemoryRefusedError>()(
+  "BotMemoryRefusedError",
+  { message: Schema.String },
+) {}
+
+/** What a bot may remember: a short topic, the note itself, and optionally the index line's summary. */
+export interface BotMemoryNote {
+  readonly topic: string;
+  readonly content: string;
+  readonly summary?: string | undefined;
+}
+
+const TOPIC_SLUG_MAX = 48;
+const SUMMARY_MAX = 160;
+export const BOT_MEMORY_MAX_NOTES = 500;
+const TRUNCATED_MARK = "\n[truncated]";
+
+const topicSlug = (topic: string) =>
+  topic
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, TOPIC_SLUG_MAX)
+    .replace(/^-+|-+$/g, "") || "note";
+
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/** What a bot's task needs from its folder. */
+export interface BotTask {
+  readonly bot: BotDetails;
+  readonly soulPath: string;
+  readonly skillsDir: string;
+  readonly memoryDir: string;
+  readonly memoryIndexPath: string;
+  /** The contents of `MEMORY.md`, the index of the notes in `memory/`. */
+  readonly memoryIndex: string;
+  /** The skills in the bot's own `skills/` folder. */
+  readonly skills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+}
+
+export class Bots extends Context.Service<
+  Bots,
+  {
+    /** A folder whose `bot.json` does not load is listed in `broken`; the others still list. */
+    readonly list: Effect.Effect<BotList, BotStorageError>;
+    readonly get: (
+      id: BotId,
+    ) => Effect.Effect<BotDetails, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** `MEMORY.md` reads empty when absent; a note must exist. Nothing outside `memory/` is readable. */
+    readonly readMemory: (
+      input: BotReadMemoryInput,
+    ) => Effect.Effect<string, BotNotFoundError | BotStorageError>;
+    /**
+     * The skills of the bot's `skills/` folder, of Claude Code, and of the given project folders.
+     * Reading is forgiving: a folder that cannot be read lists nothing.
+     */
+    readonly listSkills: (input: {
+      readonly id: BotId;
+      readonly projectRoots: ReadonlyArray<string>;
+    }) => Effect.Effect<
+      ReadonlyArray<BotSkill>,
+      BotNotFoundError | BotFileInvalidError | BotStorageError
+    >;
+    /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
+    readonly createSkill: (
+      input: BotCreateSkillInput,
+    ) => Effect.Effect<
+      BotSkill,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /** Copies a skill folder into `skills/` and turns it on. Symbolic links and big folders are refused. */
+    readonly importSkill: (
+      input: BotImportSkillInput,
+    ) => Effect.Effect<
+      BotSkill,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /**
+     * Writes `memory/<date>-<topic>.md` and puts its line at the top of `MEMORY.md`. A topic
+     * already noted today updates its file and line. Nothing outside `memory/` is touched.
+     */
+    readonly remember: (
+      id: BotId,
+      note: BotMemoryNote,
+    ) => Effect.Effect<
+      { readonly file: string },
+      BotNotFoundError | BotFileInvalidError | BotMemoryRefusedError | BotStorageError
+    >;
+    readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
+    readonly update: (
+      input: BotUpdateInput,
+    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    readonly setPicture: (
+      input: BotSetPictureInput,
+    ) => Effect.Effect<
+      Bot,
+      BotNotFoundError | BotFileInvalidError | BotPictureRejectedError | BotStorageError
+    >;
+    readonly task: (
+      id: BotId,
+    ) => Effect.Effect<BotTask, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
+    readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
+    /** The whole list first, then each change. */
+    readonly events: Stream.Stream<BotEvent, BotStorageError>;
+  }
+>()("yunoo/bots/Bots") {}
+
+const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { botsDir } = yield* ServerConfig.ServerConfig;
+  const platform = yield* HostProcess.Platform;
+  const home = yield* HostProcess.HomeDirectory;
+  const environment = yield* HostProcess.Environment;
+  // ponytail: one lock for every bot write; per-bot locks if writes ever contend.
+  const writeLock = yield* Semaphore.make(1);
+  const changes = yield* PubSub.unbounded<BotEvent>();
+
+  const botDir = (id: string) => path.join(botsDir, id);
+  const storageError =
+    (operation: BotStorageError["operation"], id?: string) =>
+    (cause: PlatformError.PlatformError) =>
+      new BotStorageError({ operation, cause, ...(id === undefined ? {} : { id }) });
+  const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+
+  const writeAtomically = (id: BotId, file: string, contents: string) =>
+    writeFileStringAtomically({ filePath: path.join(botDir(id), file), contents }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+      Effect.mapError(storageError("write", id)),
+    );
+
+  const readBot = Effect.fn("Bots.readBot")(function* (id: BotId) {
+    const raw = yield* fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag !== "NotFound"
+            ? Effect.fail(storageError("read", id)(error))
+            : fs.exists(botDir(id)).pipe(
+                Effect.mapError(storageError("read", id)),
+                Effect.flatMap((exists) =>
+                  Effect.fail(
+                    exists
+                      ? new BotFileInvalidError({ id, cause: error })
+                      : new BotNotFoundError({ id }),
+                  ),
+                ),
+              ),
+      }),
+    );
+    const bot = yield* decodeBotJson(raw).pipe(
+      Effect.catchTags({
+        SchemaError: (cause) => Effect.fail(new BotFileInvalidError({ id, cause })),
+      }),
+    );
+    // The folder name is the id, so a copied folder is a new bot rather than a twin.
+    return { ...bot, id };
+  });
+
+  const botJson = (bot: Bot) => `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
+
+  const publish = (event: BotEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
+  const locked = writeLock.withPermits(1);
+
+  const list: Bots["Service"]["list"] = Effect.gen(function* () {
+    const entries = yield* fs.readDirectory(botsDir).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeed<ReadonlyArray<string>>([])
+            : Effect.fail(storageError("list")(error)),
+      }),
+    );
+    const bots: Array<Bot> = [];
+    const broken: Array<BrokenBot> = [];
+    for (const entry of entries.toSorted()) {
+      if (entry.startsWith(".")) continue;
+      const info = yield* fs.stat(botDir(entry)).pipe(Effect.option);
+      if (Option.isNone(info) || info.value.type !== "Directory") continue;
+      if (!isBotId(entry)) {
+        broken.push({ id: entry });
+        continue;
+      }
+      yield* readBot(entry).pipe(
+        Effect.match({
+          onSuccess: (bot) => void bots.push(bot),
+          onFailure: () => void broken.push({ id: entry }),
+        }),
+      );
+    }
+    return { bots, broken };
+  }).pipe(Effect.withSpan("Bots.list"));
+
+  const readOptional = (id: BotId, file: string) =>
+    fs.readFileString(path.join(botDir(id), file)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeed("")
+            : Effect.fail(storageError("read", id)(error)),
+      }),
+    );
+
+  const get: Bots["Service"]["get"] = Effect.fn("Bots.get")(function* (id) {
+    const bot = yield* readBot(id);
+    const instructions = yield* readOptional(id, SOUL_FILE);
+    return { ...bot, instructions, folder: botDir(id) };
+  });
+
+  const readMemory: Bots["Service"]["readMemory"] = Effect.fn("Bots.readMemory")(function* ({
+    id,
+    path: file,
+  }) {
+    const realDir = yield* fs.realPath(botDir(id)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          Effect.fail(
+            error.reason._tag === "NotFound"
+              ? new BotNotFoundError({ id })
+              : storageError("read", id)(error),
+          ),
+      }),
+    );
+    const isIndex = file === "MEMORY.md";
+    const resolved = yield* fs.realPath(path.join(realDir, file)).pipe(
+      Effect.catchTags({
+        PlatformError: (error) =>
+          isIndex && error.reason._tag === "NotFound"
+            ? Effect.succeed(null)
+            : Effect.fail(storageError("read", id)(error)),
+      }),
+    );
+    if (resolved === null) return "";
+    // A symlink must not lead out of the bot's own memory.
+    const inside = isIndex
+      ? resolved === path.join(realDir, file)
+      : resolved.startsWith(path.join(realDir, "memory") + path.sep);
+    if (!inside) return yield* new BotNotFoundError({ id });
+    const info = yield* fs.stat(resolved).pipe(Effect.mapError(storageError("read", id)));
+    if (info.type !== "File") return yield* new BotNotFoundError({ id });
+    // Four bytes cover any character, and one more tells a file that goes on from one that ends here.
+    const limit = BOT_MEMORY_MAX_CHARS * 4;
+    const bytes = yield* Effect.scoped(
+      Effect.flatMap(fs.open(resolved), (handle) => handle.readAlloc(limit + 1)),
+    ).pipe(Effect.mapError(storageError("read", id)));
+    const raw = Option.getOrElse(bytes, () => new Uint8Array());
+    const text = new TextDecoder().decode(raw.subarray(0, limit));
+    return raw.byteLength > limit || text.length > BOT_MEMORY_MAX_CHARS
+      ? `${text.slice(0, BOT_MEMORY_MAX_CHARS)}${TRUNCATED_MARK}`
+      : text;
+  });
+
+  const remember: Bots["Service"]["remember"] = Effect.fn("Bots.remember")(function* (id, note) {
+    return yield* locked(
+      Effect.gen(function* () {
+        yield* readBot(id);
+        const date = DateTime.formatIsoDate(
+          yield* DateTime.nowInCurrentZone.pipe(Effect.provide(DateTime.layerCurrentZoneLocal)),
+        );
+        const name = `${date}-${topicSlug(note.topic)}.md`;
+        const dir = botDir(id);
+        const memoryDir = path.join(dir, "memory");
+        yield* fs.makeDirectory(memoryDir, { recursive: true });
+        // Both files are written through `writeFileStringAtomically`, which follows a symlink, so
+        // each must already sit where it says before anything is written.
+        const realDir = yield* fs.realPath(dir);
+        const assertPlain = (file: string, expected: string) =>
+          fs.realPath(file).pipe(
+            Effect.flatMap((real) =>
+              real === path.join(realDir, expected)
+                ? Effect.void
+                : Effect.fail(
+                    new BotMemoryRefusedError({
+                      message: `${expected} is outside the bot's memory.`,
+                    }),
+                  ),
+            ),
+            Effect.catchTags({
+              PlatformError: (error) =>
+                error.reason._tag === "NotFound" ? Effect.void : Effect.fail(error),
+            }),
+          );
+        yield* assertPlain(memoryDir, "memory");
+        yield* assertPlain(path.join(memoryDir, name), path.join("memory", name));
+        yield* assertPlain(path.join(dir, MEMORY_FILE), MEMORY_FILE);
+        const notes = yield* fs.readDirectory(memoryDir);
+        if (notes.length >= BOT_MEMORY_MAX_NOTES && !notes.includes(name)) {
+          return yield* new BotMemoryRefusedError({
+            message: `The memory already holds ${BOT_MEMORY_MAX_NOTES} notes. Update an existing note instead of adding a new one.`,
+          });
+        }
+        const title = oneLine(note.topic).replace(/[[\]]/g, "");
+        const summary = oneLine(note.summary ?? note.content).slice(0, SUMMARY_MAX);
+        const line = `- ${date} [${title}](memory/${name}) : ${summary}`;
+        const index = yield* readOptional(id, MEMORY_FILE);
+        const others = index
+          .split("\n")
+          .filter((existing) => existing !== "" && !existing.includes(`](memory/${name})`));
+        yield* writeAtomically(id, path.join("memory", name), note.content);
+        yield* writeAtomically(id, MEMORY_FILE, `${[line, ...others].join("\n")}\n`);
+        return { file: `memory/${name}` };
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("write", id)(error)),
+        }),
+      ),
+    );
+  });
+
+  const scanSkills = Effect.fn("Bots.scanSkills")(function* (dir: string, source: BotSkillSource) {
+    const entries = yield* fs
+      .readDirectory(dir)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const skills: Array<BotSkill> = [];
+    for (const entry of entries.toSorted()) {
+      if (entry.startsWith(".")) continue;
+      const file = path.join(dir, entry, SKILL_FILE);
+      const text = yield* fs.readFileString(file).pipe(Effect.option);
+      if (Option.isNone(text)) continue;
+      const header = readSkillFrontmatter(text.value);
+      const declared = header.name?.trim() ?? "";
+      skills.push({
+        name: source === "bot" || declared === "" ? entry : declared,
+        description: header.description?.trim() ?? "",
+        path: file,
+        source,
+      });
+    }
+    return skills;
+  });
+
+  const listSkills: Bots["Service"]["listSkills"] = Effect.fn("Bots.listSkills")(function* ({
+    id,
+    projectRoots,
+  }) {
+    yield* readBot(id);
+    const claudeConfig = environment.CLAUDE_CONFIG_DIR?.trim() ?? "";
+    const fromProjects = yield* Effect.forEach(projectRoots, (root) =>
+      scanSkills(path.join(root, ".claude", SKILLS_DIR), "project"),
+    );
+    return [
+      ...(yield* scanSkills(path.join(botDir(id), SKILLS_DIR), "bot")),
+      ...(yield* scanSkills(
+        path.join(claudeConfig === "" ? path.join(home, ".claude") : claudeConfig, SKILLS_DIR),
+        "claude",
+      )),
+      ...fromProjects.flat(),
+    ];
+  });
+
+  const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
+    if (bot.skills.includes(name)) return;
+    const next: Bot = { ...bot, skills: [...bot.skills, name], updatedAt: yield* nowIso };
+    yield* writeAtomically(bot.id, BOT_FILE, botJson(next));
+    yield* publish({ type: "upserted", bot: next });
+  });
+
+  const createSkill: Bots["Service"]["createSkill"] = Effect.fn("Bots.createSkill")(function* ({
+    id,
+    name,
+    description,
+  }) {
+    return yield* locked(
+      Effect.gen(function* () {
+        const bot = yield* readBot(id);
+        const dir = path.join(botDir(id), SKILLS_DIR, name);
+        if (yield* fs.exists(dir)) return yield* new BotSkillRejectedError({ reason: "exists" });
+        yield* fs.makeDirectory(dir, { recursive: true });
+        const file = path.join(dir, SKILL_FILE);
+        // The folder did not exist above, so a failed write takes it back out.
+        yield* Effect.gen(function* () {
+          yield* fs.writeFileString(file, skillMarkdown(name, description));
+          yield* enableSkill(bot, name);
+        }).pipe(Effect.onError(() => fs.remove(dir, { recursive: true }).pipe(Effect.ignore)));
+        const skill: BotSkill = { name, description, path: file, source: "bot" };
+        return skill;
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("write", id)(error)),
+        }),
+      ),
+    );
+  });
+
+  const importSkill: Bots["Service"]["importSkill"] = Effect.fn("Bots.importSkill")(function* ({
+    id,
+    folder,
+  }) {
+    const rejected = (reason: BotSkillRejectedError["reason"]) =>
+      Effect.fail(new BotSkillRejectedError({ reason }));
+    if (!path.isAbsolute(folder)) return yield* rejected("not-a-skill");
+    return yield* Effect.gen(function* () {
+      const root = yield* fs
+        .realPath(folder)
+        .pipe(Effect.catchTags({ PlatformError: () => rejected("not-a-skill") }));
+      const name = path.basename(root);
+      if (!isSkillName(name)) return yield* rejected("invalid-name");
+
+      const files: Array<{ readonly rel: string; readonly mode: number }> = [];
+      let bytes = 0;
+      const dirs = [{ rel: "", depth: 0 }];
+      for (let index = 0; index < dirs.length; index += 1) {
+        const dir = dirs[index] ?? { rel: "", depth: 0 };
+        for (const entry of yield* fs.readDirectory(path.join(root, dir.rel))) {
+          const absolute = path.join(root, dir.rel, entry);
+          // A link, even one that stays inside the folder, lets the copy leave it or loop.
+          if ((yield* fs.realPath(absolute)) !== absolute) return yield* rejected("unsafe-link");
+          const info = yield* fs.stat(absolute);
+          const rel = path.join(dir.rel, entry);
+          if (info.type === "Directory") dirs.push({ rel, depth: dir.depth + 1 });
+          else if (info.type === "File") {
+            files.push({ rel, mode: info.mode });
+            bytes += Number(info.size);
+          }
+          if (
+            files.length > BOT_SKILL_IMPORT_MAX_FILES ||
+            dirs.length > BOT_SKILL_IMPORT_MAX_DIRECTORIES ||
+            dir.depth + 1 > BOT_SKILL_IMPORT_MAX_DEPTH ||
+            bytes > BOT_SKILL_IMPORT_MAX_BYTES
+          ) {
+            return yield* rejected("too-large");
+          }
+        }
+      }
+      if (!files.some((file) => file.rel === SKILL_FILE)) return yield* rejected("not-a-skill");
+
+      return yield* locked(
+        Effect.gen(function* () {
+          const bot = yield* readBot(id);
+          const skillsDir = path.join(botDir(id), SKILLS_DIR);
+          const target = path.join(skillsDir, name);
+          if (yield* fs.exists(target)) return yield* rejected("exists");
+          yield* fs.makeDirectory(skillsDir, { recursive: true });
+          const staging = yield* fs.makeTempDirectory({ directory: skillsDir, prefix: ".import-" });
+          yield* Effect.gen(function* () {
+            for (const file of files) {
+              const to = path.join(staging, file.rel);
+              yield* fs.makeDirectory(path.dirname(to), { recursive: true });
+              yield* fs.writeFile(to, yield* fs.readFile(path.join(root, file.rel)));
+              // Scripts keep their executable bit; chmod, since writeFile's mode follows the umask.
+              yield* fs.chmod(to, file.mode & 0o777);
+            }
+            yield* fs.rename(staging, target);
+          }).pipe(
+            Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)),
+          );
+          const file = path.join(target, SKILL_FILE);
+          const header = readSkillFrontmatter(yield* fs.readFileString(file));
+          yield* enableSkill(bot, name);
+          const skill: BotSkill = {
+            name,
+            description: header.description?.trim() ?? "",
+            path: file,
+            source: "bot",
+          };
+          return skill;
+        }),
+      );
+    }).pipe(
+      Effect.catchTags({
+        PlatformError: (error) => Effect.fail(storageError("write", id)(error)),
+      }),
+    );
+  });
+
+  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id) {
+    const bot = yield* get(id);
+    const memoryIndexPath = path.join(botDir(id), MEMORY_FILE);
+    // A bot's first task already has an index to read and, through `remember`, to grow.
+    if (!(yield* fs.exists(memoryIndexPath).pipe(Effect.mapError(storageError("read", id))))) {
+      yield* locked(writeAtomically(id, MEMORY_FILE, ""));
+    }
+    const memoryIndex = yield* readOptional(id, MEMORY_FILE);
+    const skillsDir = path.join(botDir(id), "skills");
+    const entries = yield* fs.readDirectory(skillsDir).pipe(Effect.orElseSucceed(() => []));
+    const skills: Array<{ name: string; path: string }> = [];
+    // A folder name becomes a path in the prompt, so it must be a plain slug like a bot id.
+    for (const name of entries.toSorted()) {
+      if (!isBotId(name)) continue;
+      const skillFile = path.join(skillsDir, name, "SKILL.md");
+      if (yield* fs.exists(skillFile).pipe(Effect.orElseSucceed(() => false))) {
+        skills.push({ name, path: skillFile });
+      }
+    }
+    return {
+      bot,
+      soulPath: path.join(botDir(id), SOUL_FILE),
+      skillsDir,
+      memoryDir: path.join(botDir(id), "memory"),
+      memoryIndexPath,
+      memoryIndex,
+      skills,
+    };
+  });
+
+  const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input) {
+    return yield* locked(
+      Effect.gen(function* () {
+        yield* fs.makeDirectory(botsDir, { recursive: true });
+        const taken = new Set(yield* fs.readDirectory(botsDir));
+        const base = botIdFromName(input.name);
+        let id = base;
+        for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+        const now = yield* nowIso;
+        const bot: Bot = {
+          id: id as BotId,
+          name: input.name,
+          role: input.role ?? "",
+          picture: input.picture ?? {
+            kind: "yunoo",
+            color: "#38a8f5",
+            accessory: suggestAccessory(input.role ?? ""),
+          },
+          projects: input.projects ?? [],
+          model: input.model ?? null,
+          effort: input.effort ?? null,
+          permissions: input.permissions ?? DEFAULT_RUNTIME_MODE,
+          skills: input.skills ?? [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        // Built beside its final place and renamed in, so a crash never leaves half a bot.
+        const staging = yield* fs.makeTempDirectory({ directory: botsDir, prefix: ".new-" });
+        yield* Effect.gen(function* () {
+          yield* fs.writeFileString(path.join(staging, BOT_FILE), botJson(bot));
+          yield* fs.writeFileString(path.join(staging, SOUL_FILE), input.instructions ?? "");
+          yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
+          yield* fs.makeDirectory(path.join(staging, "memory"));
+          yield* fs.makeDirectory(path.join(staging, "skills"));
+          yield* fs.rename(staging, botDir(id));
+        }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        yield* publish({ type: "upserted", bot });
+        return bot;
+      }).pipe(Effect.mapError(storageError("write"))),
+    );
+  });
+
+  const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* ({
+    id,
+    instructions,
+    addProjects,
+    removeProjects,
+    addSkills,
+    removeSkills,
+    ...fields
+  }) {
+    return yield* locked(
+      Effect.gen(function* () {
+        const current = { ...(yield* readBot(id)), ...fields };
+        const bot: Bot = {
+          ...current,
+          projects: adjustList(current.projects, addProjects, removeProjects),
+          skills: adjustList(current.skills, addSkills, removeSkills),
+          updatedAt: yield* nowIso,
+        };
+        if (instructions === undefined) {
+          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+        } else {
+          const soulPath = path.join(botDir(id), SOUL_FILE);
+          const previous = yield* fs.readFileString(soulPath).pipe(Effect.orElseSucceed(() => ""));
+          yield* writeAtomically(id, SOUL_FILE, instructions);
+          // A failed call must leave the bot as it was, so SOUL.md goes back when bot.json fails.
+          yield* writeAtomically(id, BOT_FILE, botJson(bot)).pipe(
+            Effect.tapError(() => writeAtomically(id, SOUL_FILE, previous).pipe(Effect.ignore)),
+          );
+        }
+        yield* publish({ type: "upserted", bot });
+        return bot;
+      }),
+    );
+  });
+
+  const setPicture: Bots["Service"]["setPicture"] = Effect.fn("Bots.setPicture")(function* (input) {
+    const image =
+      input.picture.kind === "image" ? yield* decodePicture(input.picture.dataUrl) : undefined;
+    return yield* locked(
+      Effect.gen(function* () {
+        const current = yield* readBot(input.id);
+        const dir = botDir(input.id);
+        let picture: BotPicture;
+        if (image === undefined) {
+          picture = input.picture.kind === "yunoo" ? input.picture : current.picture;
+        } else {
+          const target = path.join(dir, image.file);
+          yield* fs.writeFile(`${target}.tmp`, image.bytes);
+          yield* fs.rename(`${target}.tmp`, target);
+          picture = { kind: "image", file: image.file };
+        }
+        const bot: Bot = { ...current, picture, updatedAt: yield* nowIso };
+        yield* writeAtomically(input.id, BOT_FILE, botJson(bot));
+        for (const file of BOT_AVATAR_FILES) {
+          if (picture.kind === "image" && picture.file === file) continue;
+          yield* fs.remove(path.join(dir, file), { force: true });
+        }
+        yield* publish({ type: "upserted", bot });
+        return bot;
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("write", input.id)(error)),
+        }),
+      ),
+    );
+  });
+
+  const remove: Bots["Service"]["remove"] = Effect.fn("Bots.remove")(function* (id) {
+    return yield* locked(
+      Effect.gen(function* () {
+        if (!(yield* fs.exists(botDir(id)))) return yield* new BotNotFoundError({ id });
+        const trash = path.join(botsDir, TRASH_DIR);
+        yield* fs.makeDirectory(trash, { recursive: true });
+        const stamp = (yield* nowIso).replace(/[:.]/g, "-");
+        yield* fs.rename(botDir(id), path.join(trash, `${id}-${stamp}`));
+        yield* publish({ type: "removed", id });
+      }).pipe(
+        Effect.catchTags({
+          PlatformError: (error) => Effect.fail(storageError("delete", id)(error)),
+        }),
+      ),
+    );
+  });
+
+  const events: Bots["Service"]["events"] = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(changes);
+      const snapshot = yield* list;
+      const first: BotEvent = { type: "snapshot", list: snapshot };
+      return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+    }),
+  );
+
+  return Bots.of({
+    list,
+    get,
+    readMemory,
+    listSkills,
+    createSkill,
+    importSkill,
+    remember,
+    create,
+    update,
+    setPicture,
+    task,
+    remove,
+    events,
+  });
+});
+
+export const layer = Layer.effect(Bots, make);

@@ -1,0 +1,382 @@
+---
+import Bouille from "../../components/Bouille.astro";
+import YunooIcon from "../../components/YunooIcon.astro";
+import TagSwap from "../../components/TagSwap.astro";
+import Layout from "../../layouts/Layout.astro";
+import { GITHUB_REPOSITORY_URL } from "../../lib/site";
+import { softwareJsonLd } from "../../lib/seo";
+import { messagesFor } from "../../i18n";
+import { localeStaticPaths, localizedHref } from "../../i18n/locales";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props;
+const t = messagesFor(locale).home;
+const downloadHref = localizedHref(locale, "/download");
+
+const crew = [
+  { bot: "arthur", size: 112, y: 0, rotate: -6, seconds: 5.2, delay: 0 },
+  { bot: "thomas", size: 104, y: 30, rotate: 5, seconds: 4.6, delay: -1.2 },
+  { bot: "hugo", size: 108, y: 6, rotate: -3, seconds: 5.8, delay: -2.6 },
+  { bot: "etienne", size: 104, y: 38, rotate: 6, seconds: 4.9, delay: -0.7 },
+  { bot: "camille", size: 104, y: 10, rotate: -5, seconds: 5.5, delay: -3.1 },
+  { bot: "lea", size: 112, y: 34, rotate: 4, seconds: 4.4, delay: -1.9 },
+] as const;
+
+const timelineWho = ["you", "hugo", "arthur", "you", "arthur", "lea", "thomas", "you"] as const;
+const timelineTone = ["", "", "wait", "ok", "info", "ok", "ok", "wait"] as const;
+const roleBots = ["arthur", "thomas", "hugo", "lea"] as const;
+const roleTone = [["ok", "ok", "ok"], ["wait", "wait", "ok"], ["ok", "info", "wait"], ["ok", "info", "ok"]] as const;
+const tagClass = (tone: string) => (tone ? `tag tag-${tone}` : "tag");
+const placeTone = [["ok", "ok", "info"], [], ["wait", "wait"]] as const;
+const macBots = ["arthur", "camille", "lea"] as const;
+const typedLength = `$ ${t.serverLines[0]}`.length;
+---
+
+<Layout
+  title={t.title}
+  description={t.description}
+  jsonLd={[softwareJsonLd(messagesFor(locale).layout.defaultDescription)]}
+  locale={locale}
+  localizedPath="/"
+>
+  <div class="site-wrap">
+    <header class="section-head hero-head">
+      <div>
+        <h1>{t.heroTitle}</h1>
+        <div class="actions">
+          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-ios={t.downloadForIos} data-label-android={t.downloadForAndroid}>{t.downloadForMac}</a>
+          <a class="pill pill-lg" href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">{t.sourceLink}</a>
+        </div>
+      </div>
+      <div>
+        <p class="say"><b>{t.heroLead}</b> {t.heroBody}</p>
+        <p class="say">{t.heroNote}</p>
+      </div>
+    </header>
+
+    <div class="crew" aria-hidden="true">
+      {crew.map((c) => (
+        <span class="crew-bot" style={`--w:${c.size}px;transform:translateY(${c.y}px) rotate(${c.rotate}deg)`}>
+          <Bouille bot={c.bot} size={c.size} float={{ seconds: c.seconds, delay: c.delay }} />
+        </span>
+      ))}
+    </div>
+
+    <section class="sec" id="day">
+      <div class="rule"></div>
+      <div class="section-head">
+        <h2>{t.dayTitle}</h2>
+        <p class="say"><b>{t.dayLead}</b> {t.dayBody}</p>
+      </div>
+      <div class="card daycard">
+        <div class="dh"><h3>{t.dayCardTitle}</h3><p>{t.dayCardBody}</p></div>
+        <div class="piece full" data-scene data-pace="1000" data-hold="4200">
+          {t.timeline.map((row, i) => (
+            <div class:list={["tl", { you: timelineWho[i] === "you" }]} data-step={i + 1}>
+              <time>{row.time}</time>
+              {timelineWho[i] === "you" ? <YunooIcon size={26} /> : <Bouille bot={timelineWho[i] as "hugo"} size={26} />}
+              <span class="t">{row.text}{row.note && <small>{row.note}</small>}</span>
+              <span class={tagClass(timelineTone[i]!)}>{row.label}</span>
+            </div>
+          ))}
+          <div class="float notif" style="bottom:16px" data-step="9">
+            <Bouille bot="thomas" size={30} state="waiting" />
+            <span><b>{t.thomasName}</b><span class="m">{t.thomasNotification}</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="card wide">
+        <div class="copy">
+          <div class="who"><YunooIcon size={26} />{t.inboxWho}</div>
+          <h3>{t.inboxTitle[0]}<br />{t.inboxTitle[1]}</h3>
+          <p>{t.inboxBody}</p>
+          <div class="ba">
+            <div><small>{t.before}</small><span class="b">{t.beforeText}</span></div>
+            <div><small>{t.after}</small><span class="a">{t.afterText}</span></div>
+          </div>
+        </div>
+        <div class="panel" data-scene data-pace="1300" data-hold="4000">
+          <div class="box">
+            <div class="cap">{t.inbox}</div>
+            {t.inboxRows.map((row, i) => (
+              <div class="lr" data-step={i === 1 ? 2 : undefined}>
+                {i === 0 && <Bouille bot="arthur" size={24} />}
+                {i === 1 && <Bouille bot="thomas" size={24} />}
+                {i === 2 && <YunooIcon size={24} />}
+                <span class:list={["t", { dim: i === 2 }]}>{row.text}</span>
+                {i === 0
+                  ? <TagSwap at={1} from={t.pending.waiting} fromTone="wait" to={row.label} tone="ok" />
+                  : <span class={tagClass(["ok", "wait", ""][i]!)}>{row.label}</span>}
+              </div>
+            ))}
+          </div>
+          <div class="float hugo" data-step="3">
+            <Bouille bot="hugo" size={30} />
+            <span><b>{t.hugoName}</b><span class="m">{t.hugoNotification}</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="team">
+      <div class="rule"></div>
+      <div class="section-head">
+        <h2>{t.teamTitle}</h2>
+        <p class="say"><b>{t.teamLead}</b> {t.teamBody}</p>
+      </div>
+      <div class="jobs">
+        <div class="grid">
+          {t.roles.map((role, i) => (
+            <div class="card job">
+              <div class="top">
+                <h3>{role.name}<br /><span>{role.role}</span></h3>
+                <Bouille bot={roleBots[i]!} size={56} />
+              </div>
+              <p>{role.text}</p>
+              <div class="piece" data-scene data-pace={i === 0 ? 900 : 1000}>
+                <div class="cap">{role.cap}{"capLabel" in role && role.capLabel && <TagSwap at={4} from={t.pending.draft} to={role.capLabel} tone="ok" />}</div>
+                {role.rows.map((row, j) => (
+                  <div class="lr" data-step={i === 1 || i === 2 ? j + 1 : undefined}>
+                    <span class:list={["t", { mono: i !== 2 && !(i === 3 && j === 1) && !(i === 1 && j === 2) }]}>{row.text}</span>
+                    {i === 0 || i === 3
+                      ? <TagSwap at={j + 1} from={i === 0 ? t.pending.loading : t.pending.running} to={row.label} tone={roleTone[i]![j]!} />
+                      : <span class={tagClass(roleTone[i]![j]!)}>{row.label}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div class="phone-col">
+          <div class="phone" role="img" aria-label={t.phoneLabel}>
+            <div class="island"></div>
+            <div class="bar">
+              <span class="ic">‹</span>
+              <span class="pill2"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span>
+              <span class="ic">⋯</span>
+            </div>
+            <div class="msgs" data-scene data-pace="1200" data-hold="4500">
+              <div class="bot" data-step="1">
+                <span class="swap" data-swap="2"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneFirst}</span></span>
+              </div>
+              <div class="plan" data-step="3">
+                <b>{t.planTitle}</b>
+                <ol>{t.planSteps.map((step) => <li>{step}</li>)}</ol>
+                <div class="acts"><span class="swap" data-swap="4"><span class="ppill white" aria-hidden="true">{t.approve}</span><span class="ppill white">{t.approved}</span></span><span class="ppill">{t.edit}</span></div>
+              </div>
+              <div class="me" data-step="5">{t.phoneReply}</div>
+              <div class="bot" data-step="6">
+                <span class="swap" data-swap="7"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneLast}</span></span>
+              </div>
+            </div>
+            <div class="comp"><span>{t.phoneMessageHint}</span></div>
+          </div>
+          <p class="phone-cap">{t.phoneCaption}</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="rule"></div>
+      <div class="section-head">
+        <h2>{t.runsTitle}</h2>
+        <p class="say"><b>{t.runsLead}</b> {t.runsBody}</p>
+      </div>
+      <div class="trio">
+        {t.places.map((place, i) => (
+          <div class="card">
+            <h3>{place.title}</h3>
+            <p>{place.text}</p>
+            <div class:list={["piece", { "term-piece": i === 1 }]} data-scene data-pace={[1400, 900, 1400][i]} data-hold={i === 1 ? 3500 : undefined}>
+              {i === 0 && t.macRows.map((row, j) => (
+                <div class="lr">
+                  <Bouille bot={macBots[j]!} size={22} />
+                  <span class="t">{row.text}</span>
+                  {j === 0
+                    ? <span class={tagClass(placeTone[0]![j]!)}>{row.label}</span>
+                    : <TagSwap at={j} from={j === 1 ? t.pending.idle : t.pending.working} fromTone={j === 1 ? "" : "ok"} to={row.label} tone={placeTone[0]![j]!} />}
+                </div>
+              ))}
+              {i === 1 && (
+                <div class="term">
+                  <div><span class="type" data-step="1" style={`--n:${typedLength}`}><span class="d">$</span> {t.serverLines[0]}</span></div>
+                  <div data-step="3"><span class="g">✓</span> {t.serverLines[1]}</div>
+                  <div data-step="4"><span class="g">✓</span> {t.serverLines[2]}</div>
+                </div>
+              )}
+              {i === 2 && t.phoneRows.map((row, j) => (
+                <div class="lr" data-step={j + 1}>
+                  <Bouille bot={j === 0 ? "thomas" : "etienne"} size={22} />
+                  <span class="t">{row.text}</span>
+                  <span class={tagClass(placeTone[2]![j]!)}>{row.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="rule"></div>
+      <div class="end">
+        <div><h2>{t.endTitle}</h2><p>{t.endBody}</p></div>
+        <div class="actions">
+          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-ios={t.downloadForIos} data-label-android={t.downloadForAndroid}>{t.downloadForMac}</a>
+          <a class="pill pill-lg" href={downloadHref}>{t.installOnServer}</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</Layout>
+
+<script>
+  import { detectPlatform } from "../../lib/platform";
+  import { startScenes } from "../../lib/scenes";
+
+  startScenes();
+
+  const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
+  if (platform && platform.os !== "mac") {
+    for (const link of document.querySelectorAll<HTMLElement>("[data-download]")) {
+      link.textContent = link.dataset[`label${platform.os[0]!.toUpperCase()}${platform.os.slice(1)}`] ?? link.textContent;
+    }
+  }
+</script>
+
+<style>
+  .hero-head { padding-top: 110px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero-head .actions { margin-top: 40px; }
+  .hero-head .say + .say { margin-top: 14px; }
+
+  .crew { display: flex; justify-content: space-between; align-items: center; padding: 70px 10px 20px; }
+  .crew-bot { display: block; width: var(--w); flex: none; }
+  .crew-bot :global(svg) { width: 100%; height: auto; }
+
+  .sec { padding-top: 150px; }
+
+  .card { padding: 40px 40px 0; }
+  .card h3 { font-size: 27px; font-weight: 550; letter-spacing: -0.03em; }
+  .card > p { max-width: 470px; margin-top: 10px; color: var(--mute); font-size: 16.5px; line-height: 1.5; }
+
+  .piece { position: relative; height: 300px; margin: 34px -40px 0 0; overflow: hidden; border: 1px solid var(--line2); border-right: 0; border-bottom: 0; border-radius: 18px 0 0 0; background: var(--card2); font-size: 14.5px; }
+  .piece.full { height: auto; margin-right: 0; padding-bottom: 100px; border-right: 1px solid var(--line2); border-radius: 18px 18px 0 0; }
+  .cap { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 6px; color: var(--dim); font-size: 13px; }
+  .lr { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 20px; border-bottom: 1px solid var(--line); }
+  .lr:last-child { border-bottom: 0; }
+  .lr .t { flex: 1; min-width: 0; overflow: hidden; color: #e4e4e8; text-overflow: ellipsis; white-space: nowrap; }
+  .lr .t.dim { color: var(--dim); }
+  .mono { font: 13px var(--font-mono); }
+  .lr > :global(svg) { flex: none; }
+  .tag { flex: none; }
+
+  .daycard { margin-top: 64px; }
+  .dh { display: flex; justify-content: space-between; align-items: end; gap: 30px; }
+  .dh p { max-width: 420px; color: var(--mute); font-size: 16px; }
+  .tl { display: grid; grid-template-columns: 74px 30px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  .tl time { color: var(--dim); font: 13px var(--font-mono); }
+  .tl .t { overflow: hidden; color: #e4e4e8; text-overflow: ellipsis; white-space: nowrap; }
+  .tl .t small { margin-left: 6px; color: var(--dim); font-size: 13px; }
+  .tl.you .t { color: var(--text); font-weight: 500; }
+
+  .float { position: absolute; right: 28px; z-index: 2; display: flex; gap: 12px; width: 330px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 18px; background: #26262a; box-shadow: 0 24px 60px rgb(0 0 0 / 0.55); font-size: 14px; }
+  .float b { display: block; font-weight: 600; }
+  .float .m { color: var(--mute); line-height: 1.45; }
+  .float > :global(svg) { flex: none; }
+  .float.hugo { position: relative; right: auto; margin: -6px 40px 0 auto; }
+
+  .wide { display: grid; grid-template-columns: 1fr 1.05fr; gap: 50px; margin-top: 24px; padding: 40px 0 40px 40px; }
+  .who { display: flex; align-items: center; gap: 10px; color: var(--mute); font-size: 15px; }
+  .wide h3 { margin-top: 20px; font-size: 34px; }
+  .copy > p { max-width: 470px; margin-top: 12px; color: var(--mute); font-size: 17px; line-height: 1.55; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 44px; }
+  .ba small { display: block; margin-bottom: 6px; color: var(--dim); font-size: 14px; }
+  .ba .b { color: var(--mute); font-size: 17px; line-height: 1.45; }
+  .ba .a { font-size: 26px; font-weight: 550; letter-spacing: -0.025em; line-height: 1.15; }
+  .panel { position: relative; align-self: start; }
+  .box { overflow: hidden; border: 1px solid var(--line2); border-right: 0; border-radius: 18px 0 0 18px; background: var(--card2); }
+
+  .jobs { display: grid; grid-template-columns: 1fr 1fr 360px; gap: 24px; align-items: start; margin-top: 64px; }
+  .jobs .grid { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .job { padding: 34px 34px 0; }
+  .job .top { display: flex; justify-content: space-between; gap: 16px; }
+  .job h3 { font-size: 26px; }
+  .job h3 span { color: var(--dim); }
+  .job > p { font-size: 15.5px; }
+  .job .piece { height: 230px; margin-right: -34px; }
+  .job .top > :global(svg) { flex: none; }
+
+  .phone-col { position: sticky; top: 20px; text-align: center; }
+  .phone { position: relative; width: 340px; height: 690px; margin: 0 auto; overflow: hidden; border: 9px solid #2a2a2e; border-radius: 56px; background: #0f0f11; box-shadow: 0 30px 80px rgb(0 0 0 / 0.5); text-align: left; }
+  .island { width: 110px; height: 32px; margin: 12px auto 0; border-radius: 20px; background: #000; }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 14px 14px 0; }
+  .pill2 { display: flex; flex: 1; align-items: center; gap: 8px; padding: 6px 12px 6px 7px; border: 1px solid var(--line2); border-radius: 99px; background: #1d1d20; font-size: 14px; font-weight: 600; }
+  .pill2 small { margin-left: auto; color: var(--dim); font-size: 12px; font-weight: 400; }
+  .ic { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--line2); border-radius: 50%; background: #1d1d20; color: var(--mute); font-size: 15px; }
+  .msgs { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; font-size: 14px; line-height: 1.45; }
+  .msgs .bot { align-self: flex-start; max-width: 88%; padding: 10px 13px; border-radius: 18px 18px 18px 6px; background: #1d1d20; color: #e4e4e8; }
+  .msgs .me { align-self: flex-end; max-width: 80%; padding: 10px 13px; border-radius: 18px 18px 6px 18px; background: var(--text); color: #111; }
+  .plan { max-width: 92%; padding: 12px; border: 1px solid var(--line2); border-radius: 16px; background: #1d1d20; color: #d6d6dc; font-size: 13px; }
+  .plan ol { margin: 6px 0 10px; padding-left: 18px; }
+  .acts { display: flex; gap: 6px; }
+  .ppill { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 99px; font-size: 12.5px; font-weight: 600; }
+  .ppill.white { border-color: transparent; background: var(--text); color: #111; }
+  .comp { position: absolute; left: 12px; right: 12px; bottom: 16px; display: flex; }
+  .comp span { flex: 1; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 99px; background: #161618; color: var(--dim); font-size: 14px; }
+  .phone-cap { margin-top: 18px; color: var(--dim); font-size: 14px; }
+
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 64px; }
+  .trio .piece { height: 200px; }
+  .piece.term-piece { background: #0c0c0e; }
+  .term { padding: 18px 20px; color: #c9c9d0; font: 12.5px/1.75 var(--font-mono); white-space: nowrap; }
+  .term .d { color: var(--dim); }
+  .term .g { color: var(--green); }
+
+  .end { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: start; padding: 56px 0 140px; }
+  .end h2 { font-size: 72px; line-height: 1; letter-spacing: -0.05em; }
+  .end p { max-width: 560px; margin-top: 22px; color: var(--mute); font-size: 18px; line-height: 1.55; }
+  .end .actions { flex-wrap: nowrap; padding-top: 18px; }
+
+  @media (max-width: 1100px) {
+    .jobs { grid-template-columns: minmax(0, 1fr); }
+    .jobs .grid { grid-column: auto; }
+    .phone-col { position: static; }
+    .trio { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .end { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  @media (max-width: 720px) {
+    .hero-head { padding-top: 36px; }
+    .crew { flex-wrap: wrap; justify-content: space-around; gap: 22px 8px; padding: 44px 0 0; }
+    .crew-bot { width: 76px; }
+    .sec { padding-top: 90px; }
+    .card { padding: 28px 24px 0; }
+    .card h3, .job h3 { font-size: 23px; }
+    .piece, .job .piece { height: auto; min-height: 200px; margin: 24px -24px 0 0; padding-bottom: 18px; }
+    .piece.full { margin-right: 0; }
+    .piece:has(.float) { padding-bottom: 104px; }
+    .daycard { margin-top: 36px; padding: 28px 24px 0; }
+    .dh { flex-direction: column; align-items: start; gap: 10px; }
+    .tl { grid-template-columns: 50px 26px minmax(0, 1fr); padding: 12px 16px; }
+    .tl .tag { grid-column: 3; justify-self: start; margin-top: 6px; }
+    .tl .t, .lr .t { white-space: normal; }
+    .float { right: 12px; width: calc(100% - 40px); }
+    .float.notif { top: auto; bottom: 14px !important; }
+    .float.hugo { margin: -6px 12px 0 auto; width: auto; max-width: 330px; }
+    .wide { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 28px 24px; }
+    .copy { padding-right: 24px; }
+    .wide h3 { font-size: 27px; }
+    .ba .a { font-size: 21px; }
+    .jobs, .jobs .grid, .trio { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 36px; }
+    .jobs .grid { grid-column: auto; margin-top: 0; }
+    .job { padding: 28px 24px 0; }
+    .phone-col { position: static; }
+    .phone { width: 310px; height: 620px; }
+    .trio .piece { height: auto; }
+    .end { grid-template-columns: 1fr; padding: 40px 0 80px; }
+    .end h2 { font-size: 42px; }
+    .end .actions { flex-direction: column; }
+  }
+</style>

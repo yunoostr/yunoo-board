@@ -1,0 +1,112 @@
+import { expect, it, vi } from "vite-plus/test";
+
+import { render } from "../../../test/render";
+import { BOUILLE_ACCESSORIES, BOUILLE_STATES, Bouille } from "./Bouille";
+import { bouilleEngine } from "./bouilleEngine";
+
+const COLORS = ["#38a8f5", "#3fb8a1", "#f08a3c", "#e5534b", "#e9e4da"];
+
+it("draws every accessory in every state at 20, 24 and 80 px", async () => {
+  await using screen = await render(
+    <div style={{ display: "grid", gap: 8 }}>
+      {[20, 24, 80].map((size) =>
+        BOUILLE_ACCESSORIES.map((accessory, i) => (
+          <div key={`${size}-${accessory}`} style={{ display: "flex", gap: 8 }}>
+            {BOUILLE_STATES.map((state) => (
+              <Bouille
+                key={state}
+                color={COLORS[i % COLORS.length]!}
+                accessory={accessory}
+                state={state}
+                size={size}
+              />
+            ))}
+          </div>
+        )),
+      )}
+    </div>,
+  );
+  expect(screen.container.querySelectorAll("svg")).toHaveLength(3 * 5 * 5);
+  expect(screen.container.querySelector("animate, animateTransform")).toBeNull();
+});
+
+it("exposes the eyes by id, has no brows and drops the badge symbol when small", async () => {
+  await using small = await render(
+    <Bouille color="#38a8f5" accessory="beret" state="working" size={20} />,
+  );
+  await using large = await render(
+    <Bouille color="#38a8f5" accessory="beret" state="working" size={80} />,
+  );
+  for (const part of ["eye"]) {
+    for (const side of ["l", "r"]) {
+      expect(large.container.querySelector(`[id$="-${part}-${side}"]`)).not.toBeNull();
+    }
+  }
+  expect(large.container.querySelector('[id$="-eyes"]')).not.toBeNull();
+  expect(large.container.querySelector('[id*="brow"], linearGradient, radialGradient')).toBeNull();
+  const badge = (c: HTMLElement) => c.querySelector("[data-testid=bouille-badge]")!;
+  expect(badge(small.container).children).toHaveLength(1);
+  expect(badge(large.container).children.length).toBeGreaterThan(1);
+});
+
+const eyeScales = (svg: SVGSVGElement) => {
+  const seen: Array<number> = [];
+  const read = () => {
+    const eye = svg.querySelector<SVGElement>('[data-part="eye-l"]')!;
+    const y = /scale\([^,]+, ([\d.e-]+)\)/.exec(eye.style.transform)?.[1];
+    if (y) seen.push(Number(y));
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(svg, { attributes: true, subtree: true, attributeFilter: ["style"] });
+  return { seen, stop: () => observer.disconnect() };
+};
+
+it("animates a rendered bouille: working paints the root, done never blinks", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0); // blink gap of exactly 2 s
+  try {
+    await using screen = await render(
+      <div style={{ display: "flex", gap: 8 }}>
+        <Bouille color="#38a8f5" accessory="beret" state="working" size={80} />
+        <Bouille color="#38a8f5" accessory="beret" state="idle" size={80} />
+        <Bouille color="#38a8f5" accessory="beret" state="done" size={80} />
+      </div>,
+    );
+    const [working, idle, done] = [...screen.container.querySelectorAll("svg")];
+    const idleEyes = eyeScales(idle!);
+    const doneEyes = eyeScales(done!);
+    await vi.waitFor(() => expect(working!.style.transform).not.toBe(""));
+    await vi.waitFor(() => expect(Math.min(...idleEyes.seen)).toBeLessThan(0.5), {
+      timeout: 4000,
+    });
+    expect(doneEyes.seen.filter((y) => y < 0.9)).toEqual([]);
+    idleEyes.stop();
+    doneEyes.stop();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("a still bouille never reaches the engine", async () => {
+  const track = vi.spyOn(bouilleEngine, "track");
+  await using screen = await render(
+    <Bouille still color="#38a8f5" accessory="glasses" state="idle" size={24} />,
+  );
+  expect(screen.container.querySelector("svg")).not.toBeNull();
+  expect(track).not.toHaveBeenCalled();
+  track.mockRestore();
+});
+
+it("keeps animating after a switch from done to working and back", async () => {
+  const bouille = (state: "done" | "working") => (
+    <Bouille color="#38a8f5" accessory="beret" state={state} size={80} />
+  );
+  await using screen = await render(bouille("done"));
+  expect(screen.container.querySelector('[data-part="joy"]')).toBeNull();
+  await screen.rerender(bouille("working"));
+  const svg = screen.container.querySelector("svg")!;
+  await vi.waitFor(() => expect(svg.style.transform).not.toBe(""));
+  svg.dispatchEvent(new MouseEvent("click"));
+  await vi.waitFor(() =>
+    expect(svg.querySelector<SVGElement>('[data-part="joy"]')!.style.opacity).toBe("1"),
+  );
+});

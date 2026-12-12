@@ -1,0 +1,206 @@
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  RuntimeRequestId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import { BotId, BotMessage, BotMessageId } from "./bots.ts";
+import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
+import {
+  ProviderApprovalOption,
+  ProviderApprovalProjectRules,
+  ProviderRequestKind,
+  RuntimeMode,
+} from "./providerPolicy.ts";
+import { YunooIssueId } from "./issues.ts";
+import { PullRequestReviewDecision } from "./pullRequest.ts";
+
+/** Derived from what the item points at, so the same decision keeps its id across restarts. */
+export const InboxItemId = TrimmedNonEmptyString.check(Schema.isMaxLength(1024)).pipe(
+  Schema.brand("InboxItemId"),
+);
+export type InboxItemId = typeof InboxItemId.Type;
+
+export const InboxOutcome = Schema.Literals([
+  "merged",
+  "answered",
+  "approved",
+  "denied",
+  "continued",
+  "stopped",
+  "changes-requested",
+]);
+export type InboxOutcome = typeof InboxOutcome.Type;
+
+const InboxItemBase = {
+  id: InboxItemId,
+  threadId: ThreadId,
+  /**
+   * Null for a thread no bot runs: its questions and approvals are listed too. Only `pr-ready`
+   * needs a bot thread. A delegated thread's questions are left out, since its parent agent gets
+   * them first; its approvals stay, as nobody else can give them.
+   */
+  botId: Schema.NullOr(BotId),
+  projectId: ProjectId,
+  /** The thread's title: the task the decision belongs to. */
+  title: Schema.String,
+  /** One sentence taken from the item itself; empty when it has none. */
+  summary: Schema.String,
+  createdAt: IsoDateTime,
+  readAt: Schema.NullOr(IsoDateTime),
+  doneAt: Schema.NullOr(IsoDateTime),
+  /** What was decided; set with `doneAt` once the decision is taken, in the inbox or in the thread. */
+  outcome: Schema.optional(InboxOutcome),
+};
+
+export const InboxQuestionItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("question"),
+  requestId: RuntimeRequestId,
+  /** `not_resumable` when the provider can no longer take the answer, as in the thread. */
+  responseCapability: Schema.Literals(["live", "not_resumable"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("live" as const)),
+  ),
+  /** Each question's recommended options come first. */
+  questions: Schema.Array(OrchestrationV2UserInputQuestion),
+});
+export type InboxQuestionItem = typeof InboxQuestionItem.Type;
+
+export const InboxApprovalItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("approval"),
+  requestId: RuntimeRequestId,
+  requestKind: ProviderRequestKind,
+  /** The exact command or request text the agent asks to run. */
+  command: Schema.NullOr(Schema.String),
+  reason: Schema.NullOr(Schema.String),
+  worktreePath: Schema.NullOr(Schema.String),
+  runtimeMode: RuntimeMode,
+  options: Schema.Array(ProviderApprovalOption),
+  /** Set when the thread can always allow this request in its project; see `ProviderApprovalProjectRules`. */
+  projectRules: Schema.NullOr(ProviderApprovalProjectRules).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+});
+export type InboxApprovalItem = typeof InboxApprovalItem.Type;
+
+export const InboxPullRequestReadyItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("pr-ready"),
+  pullRequest: Schema.Struct({
+    url: TrimmedNonEmptyString,
+    host: TrimmedNonEmptyString,
+    repository: TrimmedNonEmptyString,
+    number: PositiveInt,
+    title: TrimmedNonEmptyString,
+    headBranch: TrimmedNonEmptyString,
+    baseBranch: TrimmedNonEmptyString,
+    reviewDecision: Schema.NullOr(PullRequestReviewDecision),
+    additions: Schema.NullOr(NonNegativeInt),
+    deletions: Schema.NullOr(NonNegativeInt),
+    changedFiles: Schema.NullOr(NonNegativeInt),
+  }),
+});
+export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;
+
+/** Two bots reached their message limit: the thread is the one whose next message waits. */
+export const InboxBetweenBotsItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("between-bots"),
+  exchangeId: BotMessageId,
+  /** The whole exchange, oldest first, held messages last; long bodies are clipped. */
+  messages: Schema.Array(BotMessage),
+  /** Messages the chain of tasks opened by mail sent, when that chain is what holds this one. */
+  chainMessageCount: Schema.optionalKey(NonNegativeInt),
+});
+export type InboxBetweenBotsItem = typeof InboxBetweenBotsItem.Type;
+
+/** A bot assigned to an issue posted its plan there, and waits for the owner's go-ahead. */
+export const InboxIssuePlanItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("issue-plan"),
+  issueId: YunooIssueId,
+  /** As `YUN-12`. */
+  identifier: Schema.String,
+  /** The plan comment, clipped. */
+  plan: Schema.String,
+  /** The planning run ended without a plan: there is nothing to approve, only to ask again. */
+  failed: Schema.optionalKey(Schema.Boolean),
+});
+export type InboxIssuePlanItem = typeof InboxIssuePlanItem.Type;
+
+/** An update, not a decision: a bot finished its task. `summary` is its first line. */
+export const InboxTaskDoneItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("task-done"),
+  /** The bot's last message of the run, clipped. */
+  result: Schema.String,
+});
+export type InboxTaskDoneItem = typeof InboxTaskDoneItem.Type;
+
+/** An update, not a decision: a page opened in the thread's preview finished loading. */
+export const InboxPreviewReadyItem = Schema.Struct({
+  ...InboxItemBase,
+  kind: Schema.Literal("preview-ready"),
+  url: TrimmedNonEmptyString,
+});
+export type InboxPreviewReadyItem = typeof InboxPreviewReadyItem.Type;
+
+export const InboxItem = Schema.Union([
+  InboxQuestionItem,
+  InboxApprovalItem,
+  InboxPullRequestReadyItem,
+  InboxBetweenBotsItem,
+  InboxIssuePlanItem,
+  InboxTaskDoneItem,
+  InboxPreviewReadyItem,
+]);
+export type InboxItem = typeof InboxItem.Type;
+
+/** Updates tell the owner what happened; they never wait for a decision. */
+export const isInboxUpdate = (item: Pick<InboxItem, "kind">) =>
+  item.kind === "task-done" || item.kind === "preview-ready";
+
+export const InboxList = Schema.Struct({
+  items: Schema.Array(InboxItem),
+  badgeCount: NonNegativeInt,
+});
+export type InboxList = typeof InboxList.Type;
+
+/** Every decision not marked done, read or not. Updates never count. */
+export const inboxBadgeCount = (items: ReadonlyArray<Pick<InboxItem, "doneAt" | "kind">>) =>
+  items.filter((item) => item.doneAt === null && !isInboxUpdate(item)).length;
+
+const InboxItemIds = Schema.Array(InboxItemId).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(500),
+);
+
+export const InboxMarkReadInput = Schema.Struct({ ids: InboxItemIds, read: Schema.Boolean });
+export type InboxMarkReadInput = typeof InboxMarkReadInput.Type;
+
+export const InboxMarkDoneInput = Schema.Struct({ ids: InboxItemIds, done: Schema.Boolean });
+export type InboxMarkDoneInput = typeof InboxMarkDoneInput.Type;
+
+/** The first event is the whole list; later ones are single changes. */
+export const InboxEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), list: InboxList }),
+  Schema.Struct({ type: Schema.Literal("upserted"), item: InboxItem }),
+  Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
+]);
+export type InboxEvent = typeof InboxEvent.Type;
+
+export class InboxStorageError extends Schema.TaggedError<InboxStorageError>()(
+  "InboxStorageError",
+  { operation: Schema.Literals(["read", "write"]), cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `Could not ${this.operation} the inbox state.`;
+  }
+}

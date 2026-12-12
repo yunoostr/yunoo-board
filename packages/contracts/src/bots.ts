@@ -1,0 +1,393 @@
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
+
+import {
+  IsoDateTime,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+  TrimmedString,
+} from "./baseSchemas.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
+import { RuntimeMode } from "./providerPolicy.ts";
+
+export const YUNOO_COLORS = [
+  "#38a8f5",
+  "#3fb8a1",
+  "#f08a3c",
+  "#e05a9c",
+  "#8b5cf6",
+  "#6cbf5c",
+  "#e5534b",
+  "#e9e4da",
+] as const;
+
+/** The blue bots used before the sky blue: still read from old `bot.json` files, shown as sky blue. */
+const LEGACY_BLUE = "#5b7cf6";
+
+const BotColor = Schema.Literals([...YUNOO_COLORS, LEGACY_BLUE]).pipe(
+  Schema.decodeTo(
+    Schema.toType(Schema.Literals(YUNOO_COLORS)),
+    SchemaTransformation.transform<
+      (typeof YUNOO_COLORS)[number],
+      (typeof YUNOO_COLORS)[number] | typeof LEGACY_BLUE
+    >({
+      decode: (color) => (color === LEGACY_BLUE ? YUNOO_COLORS[0] : color),
+      encode: (color) => color,
+    }),
+  ),
+);
+
+export const YUNOO_ACCESSORIES = [
+  "glasses",
+  "headphones",
+  "hardhat",
+  "magnifier",
+  "beret",
+] as const;
+export type YunooAccessory = (typeof YUNOO_ACCESSORIES)[number];
+
+export const BOT_AVATAR_FILES = ["avatar.png", "avatar.jpg", "avatar.webp"] as const;
+
+export const BOT_PICTURE_MAX_BYTES = 2 * 1024 * 1024;
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// The id names the bot's folder, so it must stay a plain slug: no separators, dots or spaces.
+export const BotId = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(64),
+  Schema.isPattern(SLUG_PATTERN),
+).pipe(Schema.brand("BotId"));
+export type BotId = typeof BotId.Type;
+
+/** Names the folder `skills/<name>` of a bot, so it follows the same rule as a bot id. */
+export const BotSkillName = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(64),
+  Schema.isPattern(SLUG_PATTERN),
+).pipe(Schema.brand("BotSkillName"));
+export type BotSkillName = typeof BotSkillName.Type;
+
+export const BOT_SKILL_SOURCES = ["bot", "claude", "project"] as const;
+export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
+
+/** An imported skill folder may hold at most this many bytes in at most this many files. */
+export const BOT_SKILL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+export const BOT_SKILL_IMPORT_MAX_FILES = 500;
+export const BOT_SKILL_IMPORT_MAX_DIRECTORIES = 100;
+export const BOT_SKILL_IMPORT_MAX_DEPTH = 8;
+
+const BotName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
+const BotRole = TrimmedString.check(Schema.isMaxLength(120));
+
+export const BotYunooPicture = Schema.Struct({
+  kind: Schema.Literal("yunoo"),
+  color: BotColor,
+  accessory: Schema.Literals(YUNOO_ACCESSORIES),
+});
+export type BotYunooPicture = typeof BotYunooPicture.Type;
+
+export const BotPicture = Schema.Union([
+  BotYunooPicture,
+  Schema.Struct({
+    kind: Schema.Literal("image"),
+    file: Schema.Literals(BOT_AVATAR_FILES),
+  }),
+]);
+export type BotPicture = typeof BotPicture.Type;
+
+/**
+ * A Claude or Codex model for now: those are the providers that take a bot's prompt, skills and
+ * memory folder, and a task with another one is refused. `effort` must be one of its effort levels.
+ */
+export const BotModel = Schema.Struct({
+  instanceId: ProviderInstanceId,
+  model: TrimmedNonEmptyString,
+});
+
+/** The contents of `bot.json`. */
+export const Bot = Schema.Struct({
+  id: BotId,
+  name: BotName,
+  role: BotRole,
+  picture: BotPicture,
+  projects: Schema.Array(ProjectId),
+  model: Schema.NullOr(BotModel),
+  effort: Schema.NullOr(TrimmedNonEmptyString),
+  permissions: RuntimeMode,
+  skills: Schema.Array(TrimmedNonEmptyString),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type Bot = typeof Bot.Type;
+
+/** A bot with its instructions from `SOUL.md` and the absolute path of its folder. */
+export const BotDetails = Schema.Struct({
+  ...Bot.fields,
+  instructions: Schema.String,
+  folder: Schema.String,
+});
+export type BotDetails = typeof BotDetails.Type;
+
+/** A bot folder whose `bot.json` is missing or does not decode. */
+export const BrokenBot = Schema.Struct({ id: Schema.String });
+export type BrokenBot = typeof BrokenBot.Type;
+
+export const BotList = Schema.Struct({
+  bots: Schema.Array(Bot),
+  broken: Schema.Array(BrokenBot),
+});
+export type BotList = typeof BotList.Type;
+
+export const BotCreateInput = Schema.Struct({
+  name: BotName,
+  role: Schema.optionalKey(BotRole),
+  picture: Schema.optionalKey(BotYunooPicture),
+  instructions: Schema.optionalKey(Schema.String),
+  projects: Schema.optionalKey(Schema.Array(ProjectId)),
+  model: Schema.optionalKey(Schema.NullOr(BotModel)),
+  effort: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  permissions: Schema.optionalKey(RuntimeMode),
+  skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+});
+export type BotCreateInput = typeof BotCreateInput.Type;
+
+export const BotUpdateInput = Schema.Struct({
+  id: BotId,
+  name: Schema.optionalKey(BotName),
+  role: Schema.optionalKey(BotRole),
+  instructions: Schema.optionalKey(Schema.String),
+  projects: Schema.optionalKey(Schema.Array(ProjectId)),
+  model: Schema.optionalKey(Schema.NullOr(BotModel)),
+  effort: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
+  permissions: Schema.optionalKey(RuntimeMode),
+  skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  // Applied to the list as the server holds it, so two quick clicks never overwrite each other.
+  addProjects: Schema.optionalKey(Schema.Array(ProjectId)),
+  removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),
+  addSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  removeSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+});
+export type BotUpdateInput = typeof BotUpdateInput.Type;
+
+export const BotSetPictureInput = Schema.Struct({
+  id: BotId,
+  picture: Schema.Union([
+    BotYunooPicture,
+    // A base64 data URL; the server checks the bytes, not the declared type.
+    Schema.Struct({
+      kind: Schema.Literal("image"),
+      dataUrl: Schema.String.check(Schema.isMaxLength(3_000_000)),
+    }),
+  ]),
+});
+export type BotSetPictureInput = typeof BotSetPictureInput.Type;
+
+/** A skill found in one of the three places a bot can take skills from; `path` is its `SKILL.md`. */
+export const BotSkill = Schema.Struct({
+  name: TrimmedNonEmptyString,
+  description: Schema.String,
+  path: Schema.String,
+  source: Schema.Literals(BOT_SKILL_SOURCES),
+});
+export type BotSkill = typeof BotSkill.Type;
+
+export const BotSkillList = Schema.Array(BotSkill);
+export type BotSkillList = typeof BotSkillList.Type;
+
+export const BotCreateSkillInput = Schema.Struct({
+  id: BotId,
+  name: BotSkillName,
+  description: Schema.String.check(Schema.isMaxLength(1024)),
+});
+export type BotCreateSkillInput = typeof BotCreateSkillInput.Type;
+
+/** `folder` is an absolute path on the machine that runs the server. */
+export const BotImportSkillInput = Schema.Struct({
+  id: BotId,
+  folder: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+});
+export type BotImportSkillInput = typeof BotImportSkillInput.Type;
+
+export const BotIdInput = Schema.Struct({ id: BotId });
+export type BotIdInput = typeof BotIdInput.Type;
+
+export const BOT_MEMORY_MAX_CHARS = 256_000;
+
+/** The index or one note of the bot's memory: `memory/` is the only folder a read can reach. */
+export const BotMemoryPath = Schema.String.check(
+  Schema.isPattern(/^(?:MEMORY\.md|memory\/[A-Za-z0-9][A-Za-z0-9._-]*)$/),
+).pipe(Schema.brand("BotMemoryPath"));
+export type BotMemoryPath = typeof BotMemoryPath.Type;
+
+export const BotReadMemoryInput = Schema.Struct({ id: BotId, path: BotMemoryPath });
+export type BotReadMemoryInput = typeof BotReadMemoryInput.Type;
+
+/** The first event is the whole list; later ones are single changes. */
+export const BotEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), list: BotList }),
+  Schema.Struct({ type: Schema.Literal("upserted"), bot: Bot }),
+  Schema.Struct({ type: Schema.Literal("removed"), id: BotId }),
+]);
+export type BotEvent = typeof BotEvent.Type;
+
+export class BotNotFoundError extends Schema.TaggedError<BotNotFoundError>()("BotNotFoundError", {
+  id: Schema.String,
+}) {
+  override get message(): string {
+    return `Bot ${this.id} does not exist.`;
+  }
+}
+
+export class BotFileInvalidError extends Schema.TaggedError<BotFileInvalidError>()(
+  "BotFileInvalidError",
+  { id: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return `The bot.json of bot ${this.id} is not valid.`;
+  }
+}
+
+export class BotPictureRejectedError extends Schema.TaggedError<BotPictureRejectedError>()(
+  "BotPictureRejectedError",
+  { reason: Schema.Literals(["too-large", "unsupported-format"]) },
+) {
+  override get message(): string {
+    return this.reason === "too-large"
+      ? "The picture is larger than 2 MB."
+      : "The picture must be a PNG, JPEG or WebP image.";
+  }
+}
+
+export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedError>()(
+  "BotSkillRejectedError",
+  {
+    reason: Schema.Literals(["invalid-name", "exists", "not-a-skill", "too-large", "unsafe-link"]),
+  },
+) {
+  override get message(): string {
+    switch (this.reason) {
+      case "invalid-name":
+        return "A skill name uses lowercase letters, digits and dashes.";
+      case "exists":
+        return "The bot already has a skill with this name.";
+      case "not-a-skill":
+        return "The folder must hold a SKILL.md.";
+      case "too-large":
+        return "The skill folder is too large to import.";
+      case "unsafe-link":
+        return "The skill folder contains a symbolic link.";
+    }
+  }
+}
+
+export class BotStorageError extends Schema.TaggedError<BotStorageError>()("BotStorageError", {
+  id: Schema.optional(Schema.String),
+  operation: Schema.Literals(["list", "read", "write", "delete"]),
+  cause: Schema.Defect(),
+}) {
+  override get message(): string {
+    return this.id === undefined
+      ? `Could not ${this.operation} the bots folder.`
+      : `Could not ${this.operation} bot ${this.id}.`;
+  }
+}
+
+export const BotError = Schema.Union([
+  BotNotFoundError,
+  BotFileInvalidError,
+  BotPictureRejectedError,
+  BotSkillRejectedError,
+  BotStorageError,
+]);
+export type BotError = typeof BotError.Type;
+
+export const BotMessageId = TrimmedNonEmptyString.check(Schema.isMaxLength(128)).pipe(
+  Schema.brand("BotMessageId"),
+);
+export type BotMessageId = typeof BotMessageId.Type;
+const isBotMessageId = Schema.is(BotMessageId);
+
+export const BotMessageType = Schema.Literals(["question", "handoff", "reply"]);
+export type BotMessageType = typeof BotMessageType.Type;
+
+/** `held` waits for the owner once an exchange reaches its limit; `dropped` was never delivered. */
+export const BotMessageStatus = Schema.Literals([
+  "sent",
+  "delivered",
+  "answered",
+  "held",
+  "dropped",
+]);
+export type BotMessageStatus = typeof BotMessageStatus.Type;
+
+export const BotMessageLinks = Schema.Struct({
+  pullRequestUrl: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(2048))),
+  projectId: Schema.optionalKey(ProjectId),
+  threadId: Schema.optionalKey(ThreadId),
+});
+export type BotMessageLinks = typeof BotMessageLinks.Type;
+
+/** Mail between two bots. A question or handoff opens a task at the recipient; a reply goes back to the thread that sent what it answers. */
+export const BotMessage = Schema.Struct({
+  id: BotMessageId,
+  type: BotMessageType,
+  fromBotId: BotId,
+  fromThreadId: ThreadId,
+  toBotId: BotId,
+  /** The task opened at the recipient, or the thread a reply goes back to; null until a task opens. */
+  toThreadId: Schema.NullOr(ThreadId),
+  subject: TrimmedNonEmptyString,
+  body: Schema.String,
+  links: BotMessageLinks,
+  inReplyTo: Schema.NullOr(BotMessageId),
+  /** The first message of its chain of replies: every message of one exchange shares it. */
+  exchangeId: BotMessageId,
+  createdAt: IsoDateTime,
+  status: BotMessageStatus,
+});
+export type BotMessage = typeof BotMessage.Type;
+
+/** The first event is the recent messages and every one still waiting; later ones are single messages that were added or changed. */
+export const BotMailEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("snapshot"), messages: Schema.Array(BotMessage) }),
+  Schema.Struct({ type: Schema.Literal("upserted"), message: BotMessage }),
+]);
+export type BotMailEvent = typeof BotMailEvent.Type;
+
+const BOT_MAIL_THREAD_MESSAGE_PREFIX = "bot-mail:";
+
+/** The id of the thread message that carries a bot message to its recipient. */
+export const botMailThreadMessageId = (id: BotMessageId) =>
+  `${BOT_MAIL_THREAD_MESSAGE_PREFIX}${id}`;
+
+/** The bot message a thread message carries, or null when a person or an agent wrote it. */
+export const botMailIdFromThreadMessage = (messageId: string): BotMessageId | null => {
+  if (!messageId.startsWith(BOT_MAIL_THREAD_MESSAGE_PREFIX)) return null;
+  const id = messageId.slice(BOT_MAIL_THREAD_MESSAGE_PREFIX.length);
+  return isBotMessageId(id) ? id : null;
+};
+
+/** Messages two bots exchange before the owner decides whether they go on (owner decision). */
+export const BOT_EXCHANGE_MESSAGE_LIMIT = 4;
+
+/**
+ * Messages in one chain of tasks opened by mail, whatever the bots or threads, before the owner
+ * decides whether it goes on (owner decision).
+ */
+export const BOT_CHAIN_MESSAGE_LIMIT = 8;
+
+/** The owner's choice on an exchange that reached its limit. */
+export const BotExchangeDecisionInput = Schema.Union([
+  Schema.Struct({ exchangeId: BotMessageId, decision: Schema.Literals(["continue", "stop"]) }),
+  Schema.Struct({
+    exchangeId: BotMessageId,
+    decision: Schema.Literal("answer"),
+    text: TrimmedNonEmptyString.check(Schema.isMaxLength(20_000)),
+  }),
+]);
+export type BotExchangeDecisionInput = typeof BotExchangeDecisionInput.Type;
+
+export class BotExchangeDecisionError extends Schema.TaggedError<BotExchangeDecisionError>()(
+  "BotExchangeDecisionError",
+  { message: Schema.String },
+) {}
