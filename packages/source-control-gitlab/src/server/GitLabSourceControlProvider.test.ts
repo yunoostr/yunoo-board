@@ -49,7 +49,7 @@ self-hosted.example.test
   );
 });
 
-// regression: #15395 self-hosted GitLab remotes resolve bare MR numbers once glab is signed in
+// regression: self-hosted GitLab remotes resolve bare MR numbers once glab is signed in
 it.effect.each([
   ["git@code.example.test:team/repo.git", true, "gitlab"],
   ["https://code.example.test/team/repo.git", false, "unknown"],

@@ -1283,7 +1283,7 @@ it.effect("keeps a message queued when send now races with a running turn", () =
   }),
 );
 
-// regression: #19210 a provider that can restart the turn must still steer, since restarting ends its native subagents
+// regression: a provider that can restart the turn must still steer, since restarting ends its native subagents
 it.effect(
   "steers a changed turn-scoped selection into a running turn the provider could restart",
   () =>
@@ -1741,7 +1741,7 @@ it.effect.each(declinedSteerTimings)(
     }),
 );
 
-// regression: #41509 a declined steer of a delegated completion wake must still queue the wake
+// regression: a declined steer of a delegated completion wake must still queue the wake
 it.effect("queues a delegated completion wake whose steer the provider declined", () =>
   Effect.gen(function* () {
     const { events, started, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
@@ -1884,7 +1884,7 @@ it.effect("queues a delegated completion wake whose steer the provider declined"
   }),
 );
 
-// regression: #26695 cancelling a Copilot prompt to steer it kills its background agents
+// regression: cancelling a Copilot prompt to steer it kills its background agents
 it.effect("queues a steer until the turn ends when the provider cannot steer it", () =>
   Effect.gen(function* () {
     const { events, started, steered, interrupted, layer, startFirstTurn } =
@@ -2175,7 +2175,7 @@ it.effect("refuses a limited caller's answer to a turn started above its limit",
   }),
 );
 
-// regression: #39404 a later agent message steers ahead of one queued behind /compact
+// regression: a later agent message steers ahead of one queued behind /compact
 it.effect("delivers agent messages queued behind /compact before a later one steers", () =>
   Effect.gen(function* () {
     const { events, started, steered, layer, startFirstTurn } = yield* nextTurnSelectionHarness(
@@ -2298,7 +2298,7 @@ it.effect("delivers agent messages queued behind /compact before a later one ste
   }),
 );
 
-// regression: #33454 a steer that restarts a completion wake run left its cohort claimed forever
+// regression: a steer that restarts a completion wake run left its cohort claimed forever
 const restartCompletionWake = Effect.fn("restartCompletionWake")(function* (
   harness: Pick<
     Effect.Success<ReturnType<typeof nextTurnSelectionHarness>>,
@@ -2850,7 +2850,7 @@ it.effect.each([
   }),
 );
 
-// regression: #32891 a restart that Stop already reached is lost
+// regression: a restart that Stop already reached is lost
 it.effect.each([true])(
   "refuses a steer after Stop (provider turn ready: %s)",
   (providerTurnReady) =>
@@ -2935,7 +2935,7 @@ it.effect.each([true])(
     }),
 );
 
-// regression: #32891 a restart that arrives after the turn ended is lost
+// regression: a restart that arrives after the turn ended is lost
 it.effect.each([
   { status: "completed", settled: true },
   { status: "completed", settled: false },
@@ -3436,7 +3436,7 @@ it.effect("promoting a queued /context moves it first and does not steer", () =>
   }),
 );
 
-// regression: #48950 Send now on a skill message the agent runs only in its own turn
+// regression: Send now on a skill message the agent runs only in its own turn
 it.effect(
   "promoting a message that needs its own turn moves it first, then says it runs next",
   () =>

@@ -1367,7 +1367,7 @@ describe("CodexAdapterV2 session initialize", () => {
     return Predicate.isTagged(error, "CodexAppServerUnresponsiveError");
   };
 
-  // regression: #24300 a wedged shared app-server left thread/start pending and stayed ready
+  // regression: a wedged shared app-server left thread/start pending and stayed ready
   it.effect("fails and retires a shared app-server that never answers thread/start", () =>
     Effect.gen(function* () {
       const written = yield* Deferred.make<void>();
@@ -1429,7 +1429,7 @@ describe("CodexAdapterV2 session initialize", () => {
     nativeTurnId: "turn-unanswered",
     prompt: "Hello",
   });
-  // regression: #24300 a stopped shared app-server left a loaded thread's next turn pending forever
+  // regression: a stopped shared app-server left a loaded thread's next turn pending forever
   it.effect.each([
     {
       method: "config/read",
@@ -4638,7 +4638,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       ),
   );
 
-  // regression: #51192 a UserPromptSubmit hook's systemMessage warning never reached the chat
+  // regression: a UserPromptSubmit hook's systemMessage warning never reached the chat
   it.effect("shows a completed hook's warning as a system notice", () =>
     Effect.gen(function* () {
       const nativeThreadId = "hook-warning-thread";
@@ -4722,7 +4722,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  // regression: #45895 with no effort selected, Codex fell back to config.toml's effort (`none`)
+  // regression: with no effort selected, Codex fell back to config.toml's effort (`none`)
   it.effect("runs an unselected effort at the catalog default on thread/start and turn/start", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -5028,7 +5028,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  // regression: #15389 archived native Codex sessions resume via thread/unarchive
+  // regression: archived native Codex sessions resume via thread/unarchive
   it.effect.each(
     (
       [
@@ -5160,7 +5160,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  // regression: #33747 Codex refuses thread/resume until an unsubscribed thread finishes closing
+  // regression: Codex refuses thread/resume until an unsubscribed thread finishes closing
   it.effect.each([{ name: "waits for thread/closed after a closing error", closedFirst: false }])(
     "$name",
     ({ name, closedFirst }) =>
@@ -7946,7 +7946,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         yield* worker.drain();
         yield* Fiber.join(settled);
         yield* worker.drain();
-        // regression: #37290 the command stayed running, and the thread waiting, until Stop.
+        // regression: the command stayed running, and the thread waiting, until Stop.
         const projection = yield* orchestrator.getThreadProjection(threadId);
         assert.deepEqual(
           projection.turnItems.flatMap((item) =>
@@ -8815,7 +8815,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   it.effect.each([
-    // regression: #27773 a first-request 429 only notifies the reset-less premium limit
+    // regression: a first-request 429 only notifies the reset-less premium limit
     {
       name: "first-request-reset",
       code: "usageLimitExceeded",
@@ -8917,7 +8917,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       expectedCode: "subscription_sharing_workplace_individual_usage_limit_exceeded",
       expectedMessage: "workspace admin",
     },
-    // regression: #25333 ChatGPT sharing limit prose classifies as a usage limit
+    // regression: ChatGPT sharing limit prose classifies as a usage limit
     {
       name: "chatgpt-sharing-prose-retry",
       code: "responseStreamDisconnected",
@@ -9396,7 +9396,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  // regression: #17501 Codex 429 retry exhaustion classifies as a usage limit
+  // regression: Codex 429 retry exhaustion classifies as a usage limit
   it.effect.each([
     {
       code: "responseTooManyFailedAttempts",
@@ -9507,7 +9507,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       ),
   );
 
-  // regression: #28032 an unlisted codexErrorInfo dropped the failed turn/completed
+  // regression: an unlisted codexErrorInfo dropped the failed turn/completed
   it.effect("fails the turn when Codex reports an error info the schema does not list", () =>
     Effect.gen(function* () {
       const nativeThreadId = "native-unlisted-error-info";
@@ -12236,7 +12236,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       ),
     );
 
-    // regression: #21865 goal turns Codex continues after a server restart ran with no UI
+    // regression: goal turns Codex continues after a server restart ran with no UI
     it.effect.each(["decoded"] as const)(
       "pauses a goal turn Codex starts on a resumed thread whose response is %s",
       (resumeResponse) =>

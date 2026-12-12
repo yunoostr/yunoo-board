@@ -10,7 +10,7 @@ describe("commandProgramName", () => {
   it.each([
     ['bash -euo pipefail -c "ls -la"', "ls"],
     ["zsh -lc 'CI=1 env -u DEBUG sudo -u root vp test run'", "vp"],
-    // regression: #9371 a multiline script whose later line re-quotes must still label its first program
+    // regression: a multiline script whose later line re-quotes must still label its first program
     ["/bin/zsh -lc 'git status\nsed -n '\"'1,20p' apps/web/src/components/DiffPanel.tsx\"", "git"],
     ['powershell -NoP -exec bypass -c "git status"', "git"],
     ['powershell -Command ".venv\\Scripts\\python.exe -m pytest"', "python.exe"],

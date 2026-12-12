@@ -597,7 +597,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
             makeCookieRequest(sessions.cookieName, administrativeExchange.sessionToken),
           );
           const pairingCredential = yield* serverAuth.issuePairingCredential({
-            label: "Julius iPhone",
+            label: "Alice iPhone",
           });
           const listedPairingLinks = yield* serverAuth.listPairingLinks();
           const clientExchange = yield* serverAuth.createBrowserSession(
@@ -639,7 +639,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
 
           expect(listedPairingLinks.map((entry) => entry.id)).toContain(pairingCredential.id);
           expect(listedPairingLinks.find((entry) => entry.id === pairingCredential.id)?.label).toBe(
-            "Julius iPhone",
+            "Alice iPhone",
           );
           expect(clientsBeforeRevoke).toHaveLength(2);
           expect(
@@ -653,7 +653,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .label,
-          ).toBe("Julius iPhone");
+          ).toBe("Alice iPhone");
           expect(
             clientsBeforeRevoke.find((entry) => entry.sessionId === clientSession.sessionId)?.client
               .deviceType,

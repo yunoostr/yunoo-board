@@ -56,7 +56,7 @@ const makeClient = (host: FakeLauncherProcess, currentVersion: string) =>
     Effect.provide(NodeServices.layer),
   );
 
-// regression: #34502 a remote update never replaces the launcher, so an installed one stays protocol 3
+// regression: a remote update never replaces the launcher, so an installed one stays protocol 3
 it.effect.each([
   { protocol: 3, launcherHome: "service spelling" },
   { protocol: 3, launcherHome: "symlink to the service home" },
@@ -275,7 +275,7 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  // regression: #45698 an update from the app left the Windows yunoo.cmd shim on the old runtime
+  // regression: an update from the app left the Windows yunoo.cmd shim on the old runtime
   it.effect("moves the Windows yunoo.cmd shim the installer wrote to the new runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

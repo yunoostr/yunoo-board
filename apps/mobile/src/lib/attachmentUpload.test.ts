@@ -257,7 +257,7 @@ describe("prepareTurnAttachments", () => {
     }),
   );
 
-  // regression: #9713 read file-backed image drafts before enabling them
+  // regression: read file-backed image drafts before enabling them
   it.effect("uploads a file-backed image from its owned copy without staging base64", () =>
     Effect.gen(function* () {
       mocks.upload.mockImplementation(

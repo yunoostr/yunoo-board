@@ -308,7 +308,7 @@ describe("tailscale", () => {
     });
   });
 
-  // regression: #35510 - without the https capability `tailscale serve` prints an
+  // regression: without the https capability `tailscale serve` prints an
   // enablement notice, writes no Serve config, and still exits 0.
   it.effect("fails serve when the tailnet has not enabled HTTPS", () => {
     const layer = layerMockSpawner((_command, args) => {
@@ -386,7 +386,7 @@ describe("tailscale", () => {
       }),
   );
 
-  // regression: #51110 - a clean restart leaves the Serve port empty, so a failed
+  // regression: a clean restart leaves the Serve port empty, so a failed
   // startup read or configure must not leave it off for good.
   const layerEmptyServePort = (input: {
     readonly failServeStatus?: (call: number) => boolean;

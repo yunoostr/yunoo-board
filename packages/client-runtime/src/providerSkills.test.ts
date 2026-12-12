@@ -44,13 +44,13 @@ describe("getProviderSkillsForSlashMenu", () => {
   it("keeps an enabled skill when a disabled duplicate appears first", () => {
     const enabledSkill = {
       name: "babysit-pr",
-      path: "/Users/matt/.agents/skills/babysit-pr/SKILL.md",
+      path: "/Users/alice/.agents/skills/babysit-pr/SKILL.md",
       enabled: true,
     };
     const skills = [
       {
         name: "babysit-pr",
-        path: "/Users/matt/.codex/skills/babysit-pr/SKILL.md",
+        path: "/Users/alice/.codex/skills/babysit-pr/SKILL.md",
         enabled: false,
       },
       enabledSkill,

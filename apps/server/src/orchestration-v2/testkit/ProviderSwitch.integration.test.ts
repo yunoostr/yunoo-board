@@ -2495,7 +2495,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #44152 agy lost the trajectory while yunoo still held the thread as loaded.
+  // regression: agy lost the trajectory while yunoo still held the thread as loaded.
   it.live(
     "recovers in a fresh native session when the turn start finds the native session gone",
     () =>
@@ -2541,7 +2541,7 @@ describe("orchestration v2 provider switching", () => {
       }),
   );
 
-  // regression: #46045 the agent's stdout broke during session/load at turn start.
+  // regression: the agent's stdout broke during session/load at turn start.
   it.live(
     "recovers in a fresh native session when session/load at turn start fails in transport",
     () =>
@@ -3277,7 +3277,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #15993 yunoo_worktree_handoff releases the Claude session that runs it. Nothing
+  // regression: yunoo_worktree_handoff releases the Claude session that runs it. Nothing
   // was left to report how the call ended, so it stayed running and the thread stayed Waiting.
   it.live("interrupts the handoff tool call that releases its own session", () =>
     Effect.gen(function* () {
@@ -4156,7 +4156,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #20343 sending to an instance with separate history must release the old session
+  // regression: sending to an instance with separate history must release the old session
   it.live.each([
     [
       "detaches the previous instance's session when a send hands off to another instance",
@@ -4410,7 +4410,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #16000 thread setting changes must not end a Claude session's background work
+  // regression: thread setting changes must not end a Claude session's background work
   it.live.each([
     ["runtime mode", "runtime-mode"],
     ["worktree", "worktree"],
@@ -5004,7 +5004,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #50736 a follow-up in a thread a fresh-session schedule launched went to its first run's session;
+  // regression: a follow-up in a thread a fresh-session schedule launched went to its first run's session;
   // a user who chatted in the launch session before the schedule went fresh keeps that session.
   it.live.each([
     { name: "only scheduled runs", userChatsInLaunchSession: false },
@@ -5103,7 +5103,7 @@ describe("orchestration v2 provider switching", () => {
       }),
   );
 
-  // regression: #44614 a delegated task's completion woke the scheduled fresh run's session
+  // regression: a delegated task's completion woke the scheduled fresh run's session
   it.live("wakes the thread's own session for a delegated task after a scheduled fresh run", () =>
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("scheduled-fresh-delegated-wake");
@@ -5269,7 +5269,7 @@ describe("orchestration v2 provider switching", () => {
     }),
   );
 
-  // regression: #21314 a queued PR update must follow the provider that took over the thread
+  // regression: a queued PR update must follow the provider that took over the thread
   it.live.each([
     ["automatic", "Claude"],
     ["queue.resume", "compatible Codex"],

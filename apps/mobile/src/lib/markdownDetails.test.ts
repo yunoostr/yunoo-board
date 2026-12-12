@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { splitMarkdownDetails } from "./markdownDetails";
 
 describe("splitMarkdownDetails", () => {
-  // regression: #28059 mobile chat showed every <details> fold open
+  // regression: mobile chat showed every <details> fold open
   it("splits a top-level fold into its summary and hidden body", () => {
     const markdown =
       "Short answer.\n\n<details>\n<summary>Long details</summary>\n\nA long paragraph.\n\n</details>\n\nAfter.";

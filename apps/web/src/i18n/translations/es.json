@@ -15299,7 +15299,7 @@
   "a8df2967c0a42400": "Se añaden al prompt de nombres. El modelo devuelve el nombre completo de la rama; no se añade prefijo ni sufijo.",
   "70f2226cebb3a0b0": "Restablecer las instrucciones de nomenclatura de ramas al valor predeterminado",
   "fbda18083a6279a9": "Mixto. Introduce instrucciones para aplicarlas a todos los destinos seleccionados.",
-  "dbbca9164c6ebe4b": "Usa julius/ seguido del ID de la issue y una descripción breve.",
+  "31f06e899e393522": "Usa yunoo/ seguido del ID de la issue y una descripción breve.",
   "39960648c227d717": "sin cookies",
   "71d689a2e5a69553": [
     [

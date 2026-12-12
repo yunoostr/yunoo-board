@@ -1849,7 +1849,7 @@ describe("AcpAdapterV2", () => {
     },
   ];
 
-  // regression: #20417 Droid answers were sent as a cancel; #23505 OMP header and question were swapped
+  // regression: Droid answers were sent as a cancel; OMP header and question were swapped
   it.live.each([
     ...[
       { scenario: "OMP selected option", answers: { q0: "Approve" }, content: { q0: "Approve" } },
@@ -1858,7 +1858,7 @@ describe("AcpAdapterV2", () => {
         answers: { q0: "Please wait" },
         content: { q0__other: "Please wait" },
       },
-      // regression: #43335 a choice the schema leaves optional could not be skipped
+      // regression: a choice the schema leaves optional could not be skipped
       { scenario: "OMP skipped optional choice", answers: {}, content: {} },
     ].map((fixture) => ({
       ...fixture,
@@ -2704,7 +2704,7 @@ describe("AcpAdapterV2", () => {
 
   it.live.each([
     { active: "plan", target: "compact", allowed: true },
-    // regression: #39880 omp advertises a loaded session's commands ~50 ms after session/load.
+    // regression: omp advertises a loaded session's commands ~50 ms after session/load.
     { active: "plan", target: "compact", allowed: true, loadedCommandsDelayMs: 50 },
     { active: "compact", target: "plan", allowed: false },
     { active: "compact", target: undefined, allowed: false },
@@ -2806,7 +2806,7 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  // regression: #27646 an agent that leaves its mode itself must not be forced back, but picking
+  // regression: an agent that leaves its mode itself must not be forced back, but picking
   // the old mode again must reach it, even when a v1 agent reports only the mode update.
   it.live("reports a mode the agent left itself so picking it again is sent", () =>
     Effect.gen(function* () {
@@ -5445,7 +5445,7 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  // regression: #34160 a turn failed as silent right after the computer woke from sleep
+  // regression: a turn failed as silent right after the computer woke from sleep
   it.effect.each([
     { label: "a timer due during sleep fires on wake", timerCountsSleep: true, asleep: "2 hours" },
   ] as const)(
@@ -5694,7 +5694,7 @@ describe("AcpAdapterV2", () => {
             ? [event.turnItem.status]
             : [],
         );
-        // regression: #37368 the tool call stayed open in the failed turn.
+        // regression: the tool call stayed open in the failed turn.
         assert.equal(toolStatuses.at(-1), "failed");
         const terminal = events.at(-1);
         assert.equal(terminal?.type === "turn.terminal" ? terminal.status : undefined, "failed");

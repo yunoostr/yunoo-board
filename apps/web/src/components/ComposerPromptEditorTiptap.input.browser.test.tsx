@@ -347,7 +347,7 @@ it("keeps unknown dollar names editable when restoring and pasting a draft", asy
   expect(serializeEditorDoc(editor.state.doc).value).toBe(value);
 });
 
-// regression: #25180 Tiptap's paste rules styled the pasted text a second time
+// regression: Tiptap's paste rules styled the pasted text a second time
 it.each([
   "Read https://example.com/_handle_/status/1 and open src/__test__.tsx",
   "signal = (7 * 2**3 * 5)**4",
@@ -385,7 +385,7 @@ it.each([{ value: "before after", caret: "before ".length, expected: "before foo
   },
 );
 
-// regression: #31079 paste rules restyled dropped text, and dropped Markdown skipped the composer's parser
+// regression: paste rules restyled dropped text, and dropped Markdown skipped the composer's parser
 it.each([["a **bold** and *soft* word", "a bold and soft word"]])(
   "drops %s like a paste",
   async (dropped, shown) => {

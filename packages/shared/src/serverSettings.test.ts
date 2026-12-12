@@ -417,7 +417,7 @@ describe("serverSettings helpers", () => {
     });
   });
 
-  // regression: #18334 a newer client must still see this server drop a key it does not know
+  // regression: a newer client must still see this server drop a key it does not know
   it("drops an override key this server does not know from a patch and keeps one it stored", () => {
     const projectId = ProjectId.make("project-a");
     const current = decodeServerSettings({

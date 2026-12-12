@@ -58,7 +58,7 @@ describe("composer list continuation", () => {
 });
 
 describe("composer list indentation", () => {
-  // regression: #17124 Tab must nest a numbered item at its parent's content column
+  // regression: Tab must nest a numbered item at its parent's content column
   it.each([
     ["1. parent\n2. child", "1. parent\n   1. child"],
     ["10. parent\n11. child", "10. parent\n    1. child"],
@@ -92,7 +92,7 @@ describe("nextOrderedMarkerText", () => {
 });
 
 describe("composer list renumbering", () => {
-  // regression: #14332 continuing a numbered list must renumber following items only up to the list boundary
+  // regression: continuing a numbered list must renumber following items only up to the list boundary
   it.each([
     ["a blank line", ""],
     ["a different delimiter", "1) other list"],
