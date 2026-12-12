@@ -1,5 +1,6 @@
 ---
 import Bouille from "../components/Bouille.astro";
+import TagSwap from "../components/TagSwap.astro";
 import Layout from "../layouts/Layout.astro";
 ---
 
@@ -18,53 +19,22 @@ import Layout from "../layouts/Layout.astro";
         <Bouille bot="lea" size={64} />
         <b>Léa, QA<small>Reproducing your 404</small></b>
       </div>
-      <div class="piece" data-scene>
+      <div class="piece" data-scene data-pace="1000" data-hold="4000">
         <div class="lr">
           <span class="t mono">GET /this-page</span>
-          <span class="st swap"><i aria-hidden="true">checking</i><b class="bad">404</b></span>
+          <TagSwap at={1} from="checking" to="404" tone="bad" />
         </div>
-        <div class="lr" data-step="2"><span class="t mono">sitemap.xml</span><span class="st">not listed</span></div>
-        <div class="lr" data-step="3"><span class="t">Closest pages</span><span class="st ok">/ and /download</span></div>
+        <div class="lr" data-step="2"><span class="t mono">sitemap.xml</span><span class="tag">not listed</span></div>
+        <div class="lr" data-step="3"><span class="t">Closest pages</span><span class="tag tag-ok">/ and /download</span></div>
       </div>
     </div>
   </section>
 </Layout>
 
 <script>
-  const scene = document.querySelector<HTMLElement>("[data-scene]");
-  if (scene) {
-    scene.classList.add("live");
-    const swap = scene.querySelector(".swap");
-    const steps = [...scene.querySelectorAll("[data-step]")];
-    const show = (k: number) => {
-      swap?.classList.toggle("on", k >= 1);
-      for (const el of steps) el.classList.toggle("on", Number((el as HTMLElement).dataset.step) <= k);
-    };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      show(3);
-    } else {
-      let k = 0;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const tick = () => {
-        k = k >= 3 ? 0 : k + 1;
-        if (k === 0) {
-          scene.classList.add("snap");
-          show(0);
-          void scene.offsetWidth;
-          scene.classList.remove("snap");
-        } else show(k);
-        timer = setTimeout(tick, k === 3 ? 4000 : 1000);
-      };
-      new IntersectionObserver(
-        ([entry]) => {
-          clearTimeout(timer);
-          timer = undefined;
-          if (entry?.isIntersecting) timer = setTimeout(tick, 400);
-        },
-        { threshold: 0.35 },
-      ).observe(scene);
-    }
-  }
+  import { startScenes } from "../lib/scenes";
+
+  startScenes();
 </script>
 
 <style>
@@ -170,71 +140,8 @@ import Layout from "../layouts/Layout.astro";
     font-size: 13px;
   }
 
-  .st {
+  .lr .tag {
     flex: none;
-    padding: 3px 9px;
-    border: 1px solid var(--line2);
-    border-radius: 8px;
-    color: var(--mute);
-    font-size: 12.5px;
-    white-space: nowrap;
-  }
-
-  .ok {
-    color: var(--green);
-  }
-
-  .bad {
-    color: #ff8a8a;
-  }
-
-  .swap {
-    display: inline-grid;
-  }
-
-  .swap > * {
-    grid-area: 1 / 1;
-    font-style: normal;
-    font-weight: inherit;
-    text-align: center;
-    transition: opacity 0.35s ease;
-  }
-
-  .swap > i {
-    opacity: 0;
-  }
-
-  .live .swap > i {
-    opacity: 1;
-  }
-
-  .live .swap > b {
-    opacity: 0;
-  }
-
-  .live .swap.on > i {
-    opacity: 0;
-  }
-
-  .live .swap.on > b {
-    opacity: 1;
-  }
-
-  .live [data-step] {
-    opacity: 0;
-    transform: translateY(6px);
-    transition:
-      opacity 0.45s ease,
-      transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .live [data-step].on {
-    opacity: 1;
-    transform: none;
-  }
-
-  .snap * {
-    transition: none !important;
   }
 
   @media (max-width: 1000px) {
