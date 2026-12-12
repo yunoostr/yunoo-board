@@ -314,7 +314,7 @@ export const Head = () => <head>{/* <link rel="icon" href="/old.svg" /> */}</hea
       }),
     );
 
-    // regression: #5538 favicon resolution pinned the event loop
+    // regression: favicon resolution pinned the event loop
     it.effect("skips icon metadata without an href and keeps scanning", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;

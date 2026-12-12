@@ -771,13 +771,13 @@ describe("pathSetupCommand", () => {
   // the registry PATH), macOS bash (several startup files), other shells, and unsafe paths.
   it.each([
     [
-      "/home/theo/.local/bin",
+      "/home/bob/.local/bin",
       "/bin/bash",
       "linux",
-      `printf '\\n%s\\n' 'export PATH="$PATH:/home/theo/.local/bin"' >> ~/.bashrc`,
+      `printf '\\n%s\\n' 'export PATH="$PATH:/home/bob/.local/bin"' >> ~/.bashrc`,
     ],
     [
-      "/Users/theo/.local/bin",
+      "/Users/bob/.local/bin",
       "/usr/bin/fish",
       "linux",
       `mkdir -p ~/.config/fish && printf '\\n%s\\n' 'fish_add_path --append --path $HOME/.local/bin' >> ~/.config/fish/config.fish`,
@@ -788,9 +788,9 @@ describe("pathSetupCommand", () => {
       "linux",
       `printf '\\n%s\\n' 'export PATH="$PATH:/opt/yunoo/bin"' >> ~/.zshrc`,
     ],
-    ["C:\\Users\\theo\\.local\\bin", "pwsh", "win32", undefined],
-    ["/Users/theo/it's here", "/bin/zsh", "darwin", undefined],
+    ["C:\\Users\\bob\\.local\\bin", "pwsh", "win32", undefined],
+    ["/Users/bob/it's here", "/bin/zsh", "darwin", undefined],
   ] as const)("%s with %s on %s", (directory, shell, platform, expected) => {
-    expect(pathSetupCommand({ directory, home: "/Users/theo", shell, platform })).toBe(expected);
+    expect(pathSetupCommand({ directory, home: "/Users/bob", shell, platform })).toBe(expected);
   });
 });

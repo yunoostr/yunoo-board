@@ -272,7 +272,7 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger("issue#123", "issue#123".length)).toBeNull();
   });
 
-  // regression: #936 @file autocomplete used the wrong cursor when typing mid-text
+  // regression: @file autocomplete used the wrong cursor when typing mid-text
   it("detects @path trigger in the middle of existing text", () => {
     const text = "Please inspect @in this sentence";
     const cursorAfterAt = "Please inspect @".length;

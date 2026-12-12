@@ -15,7 +15,7 @@ import { migrationManifest } from "../persistence/Migrations.ts";
 import { runServicePreflight } from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
-// regression: #13239 a stale CLI shadowing the updated one kept "updating" to itself
+// regression: a stale CLI shadowing the updated one kept "updating" to itself
 it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (launcherProtocol) => {
   const result = runServicePreflight({
     databasePath: "/missing/state.sqlite",
@@ -33,7 +33,7 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toContain("which -a yunoo");
 });
 
-// regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update
+// regression: every installed launcher was protocol 3, so protocol 4 blocked every remote update
 it.each([3, SERVICE_LAUNCHER_PROTOCOL])(
   "is ready under launcher protocol %i and reports it back",
   (launcherProtocol) => {

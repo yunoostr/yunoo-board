@@ -149,7 +149,7 @@ const fakeExpo = (
               app: {
                 byId: {
                   ownerAccount: {
-                    name: "pingdotgg",
+                    name: "acme",
                     accountFeatureGates: { "device-run-sessions": false },
                   },
                 },

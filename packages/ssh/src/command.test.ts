@@ -40,12 +40,12 @@ describe("ssh command", () => {
       assert.deepEqual(
         parseSshResolveOutput(
           "devbox",
-          ["hostname devbox.example.com", "user julius", "port 2222", ""].join("\n"),
+          ["hostname devbox.example.com", "user alice", "port 2222", ""].join("\n"),
         ),
         {
           alias: "devbox",
           hostname: "devbox.example.com",
-          username: "julius",
+          username: "alice",
           port: 2222,
         },
       );
@@ -82,7 +82,7 @@ describe("ssh command", () => {
         yield* remoteStateKey({
           alias: "devbox",
           hostname: "devbox.example.com",
-          username: "julius",
+          username: "alice",
           port: 2222,
         }),
         "711bc738002d72fd",
@@ -112,7 +112,7 @@ describe("ssh command", () => {
           {
             alias: "devbox",
             hostname: "devbox.example.com",
-            username: "julius",
+            username: "alice",
             port: 2222,
           },
           { remoteCommandArgs: ["sh", "-s"] },

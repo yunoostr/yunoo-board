@@ -396,7 +396,7 @@ describe("scoped settings writes", () => {
     });
   });
 
-  // regression: #35093 client settings saved in project scope overwrote the global default
+  // regression: client settings saved in project scope overwrote the global default
   it("refuses client-only keys at project scope", () => {
     for (const scope of [project, checkout]) {
       expect(
@@ -505,7 +505,7 @@ describe("scoped settings writes", () => {
       return { persistServer, stored: () => stored };
     };
 
-    // regression: #18426 rapid project saves rebuilt overrides from a copy that trailed them
+    // regression: rapid project saves rebuilt overrides from a copy that trailed them
     it("keeps every edit and reset while the client's copy trails its saves", async () => {
       let copy: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
@@ -716,7 +716,7 @@ describe("model selection patches at project scope", () => {
     },
   });
 
-  // regression: #16581 changing a project's model kept the old model's options
+  // regression: changing a project's model kept the old model's options
   it("replaces old options when changing model selections", () => {
     const plan = planScopedSettingsPatch(checkout, [customized], {
       defaultModelSelection: { instanceId: claude, model: "claude-opus-4-8" },

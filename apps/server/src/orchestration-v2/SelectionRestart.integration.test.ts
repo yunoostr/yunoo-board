@@ -438,7 +438,7 @@ it.live("retries a failed selection restart session open before completing", () 
   }),
 );
 
-// regression: #22971 an exclusive session closes on detach; that failed the run and held the queue
+// regression: an exclusive session closes on detach; that failed the run and held the queue
 it.live.each(["pooled", "exclusive"] as const)(
   "a workspace handoff on a %s session completes its run and starts the queued continuation",
   (mode) =>
@@ -633,7 +633,7 @@ it.live.each(["pooled", "exclusive"] as const)(
         "an intentional workspace handoff must not project an interrupt result or a failure",
       );
       if (mode === "exclusive") {
-        // regression: #39410 the handoff's tool call stayed running after its session closed.
+        // regression: the handoff's tool call stayed running after its session closed.
         assert.equal(
           projection.turnItems.find((item) => item.id === handoffToolId)?.status,
           "interrupted",

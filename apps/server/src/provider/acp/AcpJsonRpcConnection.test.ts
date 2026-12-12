@@ -988,7 +988,7 @@ describe("AcpSessionRuntime", () => {
     );
   });
 
-  // regression: #3156 harden ACP resume with replay-idle load readiness
+  // regression: harden ACP resume with replay-idle load readiness
   it.effect("fails session startup when session/load returns an error", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -1053,7 +1053,7 @@ describe("AcpSessionRuntime", () => {
     ),
   );
 
-  // regression: #37106 prompt sent before session/load replied
+  // regression: prompt sent before session/load replied
   it.live("does not prompt before session/load replies after replay goes idle", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
