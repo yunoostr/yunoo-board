@@ -68,7 +68,7 @@ import {
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@yunoo/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 

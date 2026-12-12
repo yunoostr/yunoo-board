@@ -1,3 +1,4 @@
+import { REPOSITORY_URL } from "@yunoo/contracts";
 import packageJson from "../../package.json" with { type: "json" };
 import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
 import { skippedV2Migrations } from "../persistence/Migrations.ts";
@@ -36,7 +37,7 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${launcherProtocol}, but yunoo@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, build and install this exact version from https://github.com/yunoostr/yunoo-board.`,
+        `On the server machine, build and install this exact version from ${REPOSITORY_URL}.`,
         `Check that \`yunoo --version\` prints ${version} and that \`which -a yunoo\` lists no older yunoo (such as an npm or nvm install) first, then run \`~/.local/bin/yunoo service install\` (the installer's default path).`,
         "Updating the desktop app does not update this CLI, and `yunoo service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),

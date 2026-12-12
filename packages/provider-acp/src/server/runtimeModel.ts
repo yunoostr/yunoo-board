@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as EffectAcpSchema from "effect-acp/compat";
-import * as EffectAcpSchemaV1 from "effect-acp/schema-v1";
+import * as EffectAcpSchema from "@yunoo/effect-acp/compat";
+import * as EffectAcpSchemaV1 from "@yunoo/effect-acp/schema-v1";
 import { deriveToolActivityPresentation, mergeToolActivityData } from "@yunoo/shared/toolActivity";
 import { YUNOO_MCP_TOOL_NAMES } from "@yunoo/shared/yunooMcpToolPresentation";
 import {
