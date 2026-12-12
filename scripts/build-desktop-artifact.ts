@@ -2486,8 +2486,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],
   };
-  // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
-  buildConfig.publish = null;
+  // Without an explicit repository electron-builder infers the feed from tokens, which crashes in the staging dir.
+  buildConfig.publish = {
+    provider: "github",
+    owner: "yunoostr",
+    repo: "yunoo-board",
+    releaseType: "release",
+  };
 
   if (platform === "mac") {
     const path = yield* Path.Path;
@@ -2565,6 +2570,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       iconSize: 120,
       iconTextSize: 12,
       sign: signed,
+      writeUpdateInfo: false,
     };
   }
 

@@ -638,17 +638,30 @@ jobs:
           xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
           xcrun stapler staple "$dmg"
 
-      # electron-builder still writes .blockmap files beside the dmg and exe, and a
-      # macOS .zip that only updaters read; none of them is published.
+      # electron-builder names the manifest latest-mac.yml or latest.yml whatever the arch;
+      # the release job merges them by these names.
+      - name: Name update manifest by architecture
+        if: matrix.key == 'mac-x64' || matrix.platform == 'win'
+        run: |
+          if [[ "${{ matrix.platform }}" == mac ]]; then
+            mv release/latest-mac.yml release/latest-mac-x64.yml
+          else
+            mv release/latest.yml "release/latest-win-${{ matrix.arch }}.yml"
+          fi
+
       - name: Upload desktop app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.key }}
           path: |
             release/*.dmg
+            release/*.zip
             release/*.exe
+            release/*.exe.blockmap
+            release/*.zip.blockmap
             release/*.AppImage
             release/*.deb
+            release/latest*.yml
           if-no-files-found: error
           compression-level: 0
 
@@ -838,10 +851,25 @@ jobs:
     needs: [version, cli, smoke, desktop, launch, verify]
     if: github.repository == 'yunoostr/yunoo-board'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
       - name: Download CLI archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -856,14 +884,18 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Reject update manifests
-        working-directory: release
-        run: |
-          manifests="$(find . -type f \( -name '*.yml' ! -name builder-debug.yml -o -name '*.blockmap' \) -printf '%P ')"
-          if [[ -n "$manifests" ]]; then
-            echo "::error::La release ne doit contenir aucun manifeste de mise à jour : $manifests"
-            exit 1
-          fi
+      - name: Merge update manifests
+        run: node scripts/merge-release-update-manifests.ts release
+
+      - name: Verify update manifests
+        run: node scripts/merge-release-update-manifests.ts --verify release
+
+      - name: Upload update manifests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-manifests
+          path: release/latest*.yml
+          if-no-files-found: error
 
       - name: Write SHA256SUMS
         working-directory: release
@@ -895,4 +927,6 @@ jobs:
             release/yunoo-*.exe
             release/yunoo-*.AppImage
             release/yunoo-*.deb
+            release/latest*.yml
+            release/*.blockmap
             release/SHA256SUMS
