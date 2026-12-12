@@ -174,6 +174,10 @@ h3 {
   color: var(--amber);
 }
 
+.tag-bad {
+  color: #ff8a8a;
+}
+
 .tag-info {
   border-color: rgb(138 180 255 / 0.3);
   color: var(--sky);
@@ -481,5 +485,24 @@ h3 {
   }
   50% {
     opacity: 1;
+  }
+}
+
+@media print {
+  [data-scene].armed [data-step] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  [data-scene].armed .type[data-step] {
+    clip-path: none !important;
+  }
+
+  [data-scene].armed .swap > :first-child {
+    opacity: 0 !important;
+  }
+
+  [data-scene].armed .swap > :last-child {
+    opacity: 1 !important;
   }
 }
