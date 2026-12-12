@@ -9847,6 +9847,14 @@
   "a37e92c3c6ceafd3": "Beret",
   "d50f50f996a58cfc": "Magnifier",
   "22bce906cfb793b2": "Nowy bot",
+  "72cf0ab29a45c884": "nieznany błąd",
+  "4cd18deed3a01f36": [
+    "Bot został utworzony, ale nie udało się dodać umiejętności ",
+    ["skill"],
+    ": ",
+    ["reason"],
+    ". Otwórz bota, aby ją dodać."
+  ],
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
   "23669790293880e3": "No accessory suggested: pick one.",

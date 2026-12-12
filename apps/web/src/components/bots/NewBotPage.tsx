@@ -92,7 +92,7 @@ export function NewBotPage(props: {
     });
     if (result._tag === "Success") {
       for (const skill of template?.skills ?? []) {
-        await createSkill({
+        const added = await createSkill({
           environmentId,
           input: {
             id: result.value.id,
@@ -100,6 +100,15 @@ export function NewBotPage(props: {
             description: skill.description,
           },
         });
+        if (added._tag !== "Success") {
+          // The bot exists now: running stays set so a second click cannot create a copy.
+          const reason =
+            thrownErrorMessage(squashAtomCommandFailure(added), m) ?? gt`unknown error`;
+          setError(
+            gt`The bot was created but the skill ${{ skill: skill.name }} could not be added: ${{ reason }}. Open the bot to add it.`,
+          );
+          return;
+        }
       }
       await navigate({ to: "/bots/$botId", params: { botId: result.value.id } });
       return;

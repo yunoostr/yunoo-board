@@ -8187,6 +8187,14 @@
   "a37e92c3c6ceafd3": "Beret",
   "d50f50f996a58cfc": "Magnifier",
   "22bce906cfb793b2": "新建机器人",
+  "72cf0ab29a45c884": "未知错误",
+  "4cd18deed3a01f36": [
+    "机器人已创建，但无法添加技能 ",
+    ["skill"],
+    "：",
+    ["reason"],
+    "。请打开机器人手动添加。"
+  ],
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
   "23669790293880e3": "No accessory suggested: pick one.",

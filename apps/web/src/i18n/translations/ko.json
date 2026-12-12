@@ -8362,6 +8362,14 @@
   "a37e92c3c6ceafd3": "Beret",
   "d50f50f996a58cfc": "Magnifier",
   "22bce906cfb793b2": "새 봇",
+  "72cf0ab29a45c884": "알 수 없는 오류",
+  "4cd18deed3a01f36": [
+    "봇은 만들어졌지만 스킬 ",
+    ["skill"],
+    "을(를) 추가하지 못했습니다: ",
+    ["reason"],
+    ". 봇을 열어 추가하세요."
+  ],
   "86b415033575912d": "Could not create.",
   "712210c2da0cba5e": "Your first bot",
   "23669790293880e3": "No accessory suggested: pick one.",
