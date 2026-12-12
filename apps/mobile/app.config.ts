@@ -13,9 +13,6 @@ process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.YUNOO_IOS_PERSONAL_TEAM === "1";
-const runtimeVersionPolicy =
-  process.env.MOBILE_VERSION_POLICY ??
-  (APP_VARIANT === "development" ? "appVersion" : "fingerprint");
 
 const expoOwner = repoEnv.YUNOO_EXPO_OWNER?.trim() || undefined;
 const easProjectId = repoEnv.YUNOO_EAS_PROJECT_ID?.trim() || undefined;
@@ -23,10 +20,6 @@ const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim() || undefined;
 
 const personalTeamBundleIdentifier = repoEnv.YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
-
-// Compiled into the native project. Observe's native side could otherwise dispatch to
-// Expo's own ingest before observe.ts turns it off; `.invalid` never resolves (RFC 6761).
-const observeEndpointUrl = "https://observe.invalid";
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 
@@ -211,15 +204,9 @@ const config: ExpoConfig = {
   platforms: ["ios", "android"],
   scheme: variant.scheme,
   version: repoEnv.YUNOO_MOBILE_VERSION ?? "2.5.0",
-  runtimeVersion: {
-    // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
-    policy: runtimeVersionPolicy,
-  },
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
-  // yunoo's over-the-air updates come from its own EAS project; yunoo builds ship none.
-  updates: { enabled: false },
   ios: {
     icon: variant.assets.iosIcon,
     supportsTablet: true,
@@ -410,10 +397,7 @@ const config: ExpoConfig = {
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
-    eas: {
-      ...(easProjectId ? { projectId: easProjectId } : {}),
-      observe: { endpointUrl: observeEndpointUrl },
-    },
+    eas: easProjectId ? { projectId: easProjectId } : {},
   },
   ...(expoOwner ? { owner: expoOwner } : {}),
   experiments: {
