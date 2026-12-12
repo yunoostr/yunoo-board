@@ -60,13 +60,16 @@ const TEST_ONLY_DEPS = {
 const BUILD_ONLY_DEPS = { yunoo: ["@yunoo/web"] };
 
 // Startup, migration, settlement, and sidebar paths that decide whether an upgraded user's
-// threads show after launch. Build runs scripts/smoke-desktop-app.ts for them, so they do not
+// threads show after launch, and the screens drawn over the app at startup. Build runs scripts/smoke-desktop-app.ts for them, so they do not
 // first fail in the release launch check.
 const DESKTOP_LAUNCH = [
   /^apps\/desktop\/src\/((main|boot|compileCache|serverCompileCache)\.ts$|(app|backend|window)\/)/,
   /^apps\/desktop\/src\/electron\/(ElectronApp|ElectronProtocol|ElectronWindow)\.ts$/,
   /^apps\/web\/src\/((main|AppRoot|appInit)\.tsx|(bootstrap|router)\.ts)$/,
   /^apps\/web\/src\/.*sidebar/i,
+  // What shows over the app at startup: the chat shell, the index and welcome routes, their screens.
+  /^apps\/web\/src\/routes\/(_chat|_chat\.index|index.*|welcome)\.tsx$/,
+  /^apps\/web\/src\/components\/(WelcomeScreen|NoActiveThreadState)\.tsx$/,
   /^apps\/server\/src\/(bin|binMain|server|serverRuntimeStartup)\.ts$/,
   /^apps\/server\/src\/persistence\/Migrations/,
   /^apps\/server\/src\/orchestration-v2\/((ThreadSettlementService|ProjectionStore)\.ts$|legacy\/)/,

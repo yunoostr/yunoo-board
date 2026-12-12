@@ -93,6 +93,10 @@ describe("check:changed", () => {
       "apps/desktop/src/electron/ElectronProtocol.ts",
       "packages/contracts/src/settings.ts",
       "scripts/fixtures/desktop-launch/statev2.sqlite",
+      "apps/web/src/routes/_chat.tsx",
+      "apps/web/src/routes/_chat.index.tsx",
+      "apps/web/src/components/WelcomeScreen.tsx",
+      "apps/web/src/components/NoActiveThreadState.tsx",
     ]) {
       assert.isTrue(launches(file), file);
     }
