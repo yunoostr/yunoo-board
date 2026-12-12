@@ -25,7 +25,9 @@ import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
+import { Bouille } from "./Bouille";
 import {
   botActivityFeed,
   filterBotActivity,
@@ -507,10 +509,16 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab:
   const threads = botThreads(useVisibleThreadShells(), environmentId, bot.id);
   const { running } = summarizeBotThreads(threads);
   const done = splitBotTasks(threads).done.length;
+  const mood = useBotMood(threads);
+  const { picture } = bot;
   return (
     <WorkspacePageContainer>
       <div className="flex items-center gap-5">
-        <BotAvatar environmentId={environmentId} bot={bot} className="size-20 bg-muted" />
+        {picture.kind === "yunoo" ? (
+          <Bouille color={picture.color} accessory={picture.accessory} state={mood} size={80} />
+        ) : (
+          <BotAvatar environmentId={environmentId} bot={bot} className="size-20 bg-muted" />
+        )}
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-semibold">{bot.name}</h1>
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
