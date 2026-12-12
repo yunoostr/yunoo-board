@@ -272,6 +272,55 @@ jobs:
         if: matrix.platform == 'linux'
         run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
 
+      - name: Configure macOS signing
+        if: matrix.platform == 'mac'
+        env:
+          REQUIRE_SIGNING: ${{ needs.version.outputs.publish }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            if [[ "$REQUIRE_SIGNING" == true ]]; then
+              echo "::error::Signature macOS incomplète : ${missing[*]}"
+              exit 1
+            fi
+            echo "macOS signing disabled (missing ${missing[*]})."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/yunoo-signing.keychain-db"
+          keychain_password="$(openssl rand -hex 16)"
+          echo "::add-mask::$keychain_password"
+          cert="$RUNNER_TEMP/yunoo-signing.p12"
+          (umask 077 && printf '%s' "$CSC_LINK" | base64 -D > "$cert")
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$cert" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)"
+          if [[ -z "$identity" ]]; then
+            echo "::error::CSC_LINK ne contient aucune identité Developer ID Application."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+          (umask 077 && printf '%s' "$APPLE_API_KEY" > "$key")
+          {
+            echo "YUNOO_CLI_MAC_SIGN_IDENTITY=$identity"
+            echo "APPLE_API_KEY=$key"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+          } >> "$GITHUB_ENV"
+          echo "macOS signing enabled."
+
       - name: Build CLI archive
         run: |
           node scripts/build-cli-archive.ts \
@@ -279,7 +328,12 @@ jobs:
             --arch "${{ matrix.arch }}" \
             --version "${{ needs.version.outputs.version }}" \
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" \
-            --output-dir release-cli
+            --output-dir release-cli \
+            ${{ matrix.platform == 'mac' && '--notary-submission-file "$RUNNER_TEMP/cli-notary-submission"' || '' }}
+
+      - name: Await CLI notarization
+        if: matrix.platform == 'mac'
+        run: node scripts/build-cli-archive.ts await-notarization --submission-file "$RUNNER_TEMP/cli-notary-submission"
 
       - name: Upload CLI archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -511,6 +565,50 @@ jobs:
           path: wsl-runtime
           github-token: ${{ github.token }}
 
+      - name: Configure macOS signing
+        if: matrix.platform == 'mac'
+        env:
+          REQUIRE_SIGNING: ${{ needs.version.outputs.publish }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER APPLE_TEAM_ID MACOS_PROVISIONING_PROFILE; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            if [[ "$REQUIRE_SIGNING" == true ]]; then
+              echo "::error::Signature macOS incomplète : ${missing[*]}"
+              exit 1
+            fi
+            echo "macOS signing disabled (missing ${missing[*]})."
+            exit 0
+          fi
+          cert="$RUNNER_TEMP/yunoo-signing.p12"
+          (umask 077 && printf '%s' "$CSC_LINK" | base64 -D > "$cert")
+          key="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+          (umask 077 && printf '%s' "$APPLE_API_KEY" > "$key")
+          profile="$RUNNER_TEMP/yunoo.provisionprofile"
+          printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile"
+          security cms -D -i "$profile" >/dev/null
+          {
+            echo "YUNOO_DESKTOP_SIGNED=true"
+            echo "YUNOO_APPLE_TEAM_ID=$APPLE_TEAM_ID"
+            echo "YUNOO_MACOS_PROVISIONING_PROFILE=$profile"
+            echo "CSC_LINK=$cert"
+            echo "CSC_KEY_PASSWORD=$CSC_KEY_PASSWORD"
+            echo "APPLE_API_KEY=$key"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+          } >> "$GITHUB_ENV"
+          echo "macOS signing enabled."
+
       - name: Build desktop artifact
         env:
           YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
@@ -528,6 +626,15 @@ jobs:
             args+=(--keep-stage --wsl-runtime "$GITHUB_WORKSPACE"/wsl-runtime/yunoo-*-linux-${{ matrix.arch }}.tar.gz)
           fi
           vp run dist:desktop:artifact "${args[@]}"
+
+      # electron-builder notarizes and staples the app, not the disk image around it.
+      - name: Notarize macOS disk image
+        if: matrix.platform == 'mac' && env.YUNOO_DESKTOP_SIGNED == 'true'
+        run: |
+          set -euo pipefail
+          dmg="$(ls release/*.dmg)"
+          xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" --wait
+          xcrun stapler staple "$dmg"
 
       # electron-builder still writes .blockmap files beside the dmg and exe, and a
       # macOS .zip that only updaters read; none of them is published.
