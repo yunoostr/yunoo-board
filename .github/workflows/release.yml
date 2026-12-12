@@ -342,6 +342,10 @@ jobs:
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
     runs-on: ${{ matrix.runner }}
+    # "Wait for Linux CLI archive" reads this run's jobs and artifacts through the Actions API.
+    permissions:
+      actions: read
+      contents: read
     # Windows also waits for the Linux CLI archive (see "Wait for Linux CLI archive").
     timeout-minutes: ${{ matrix.platform == 'win' && 75 || 45 }}
     strategy:
