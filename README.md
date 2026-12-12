@@ -27,7 +27,7 @@ vp run dev
 
 Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/operations/00_development.md#first-checkout) has ports and test data, and [Install yunoo](./docs/user/install.md#providers) has the steps for each agent.
 
-There is no packaged download yet. The mobile apps, the cloud relay and automatic updates are not available in yunoo.
+Download the desktop app or the `yunoo` command from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest). The mobile apps, the cloud relay and automatic updates are not available in yunoo.
 
 ## Documentation
 

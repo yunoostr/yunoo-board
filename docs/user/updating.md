@@ -1,6 +1,14 @@
 # Updating yunoo
 
-yunoo updates from source. There are no releases to download, no update button, and no update check. yunoo never contacts a server or the npm registry to look for a new version of itself.
+yunoo has no update button and no update check: it never looks for a new version of itself.
+
+## Update the desktop app
+
+Download the new file from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and install it over the old one. Your threads and settings stay.
+
+## Update the `yunoo` command
+
+If you installed the command with the install script, run it again: it follows the latest stable release. If you unpacked an archive, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
 
 ## Update from source
 
