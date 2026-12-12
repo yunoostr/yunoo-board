@@ -66,10 +66,6 @@ export function startBouilles() {
     setTimeout(() => el.classList.remove("is-joy"), JOY_MS);
   });
 
-  document.addEventListener("visibilitychange", () => {
-    document.documentElement.toggleAttribute("data-tab-hidden", document.hidden);
-  });
-
   const blink = () => {
     const candidates = big();
     if (candidates.length > 0 && !document.hidden && !reduced.matches) {

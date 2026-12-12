@@ -234,33 +234,6 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
     white-space: nowrap;
   }
 
-  .btn-primary {
-    background: oklch(0.571 0.21 264);
-    color: #fff;
-    font-weight: 600;
-  }
-
-  .btn-primary:hover {
-    transform: translateY(-1px);
-    background: oklch(0.62 0.2 264);
-  }
-
-  .btn-primary:active {
-    transform: translateY(0);
-  }
-
-  .btn-ghost {
-    color: var(--fg-muted);
-    border: 1px solid var(--border);
-    background: transparent;
-  }
-
-  .btn-ghost:hover {
-    color: var(--fg);
-    border-color: var(--border-strong);
-    background: rgba(255, 255, 255, 0.02);
-  }
-
   .btn-lg {
     padding: 14px 22px;
     font-size: 15px;
@@ -276,17 +249,6 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
   }
 
 
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
   /* Page-load sequence: [data-rise] plays once with delay --d. */
   @keyframes rise {
     from { opacity: 0; transform: translateY(16px); }
@@ -298,6 +260,5 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
   }
   @media (prefers-reduced-motion: reduce) {
     [data-rise] { animation: none; }
-    .btn-primary:hover { transform: none; }
   }
 </style>
