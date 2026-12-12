@@ -35,8 +35,6 @@ yunoo is a desktop and web app for coding agents. Instead of one chat with one a
 
 yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider and nowhere else. yunoo does not resell tokens.
 
-yunoo is young. The bots, their mail and the inbox work today, but no release is published yet: until the first one is out, [build from source](#from-source).
-
 ## The team
 
 - **Names and roles.** Every bot has a name, a role, a color and a small character (glasses, headphones, hardhat, magnifier or beret). A "Team lead" template comes with skills to split an issue and hand each task to the bot whose role fits.
@@ -48,6 +46,8 @@ yunoo is young. The bots, their mail and the inbox work today, but no release is
 You can also run plain threads and [subagents](./docs/user/subagents.md) without a bot, and give any thread its own Git worktree so several agents don't step on each other.
 
 ## Install
+
+The mobile apps are not delivered yet.
 
 ### Desktop app
 
@@ -124,6 +124,6 @@ Bug fixes are what we can review. New features, new providers and UI overhauls a
 
 ## Credits and license
 
-yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and has since diverged: the bots, their mail and the inbox are new. The original copyright stays in the [LICENSE](./LICENSE).
+yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and has since diverged: the bots, their mail and the inbox are new. The original copyright stays in the [LICENSE](./LICENSE). yunoo is an independent project, not affiliated with or endorsed by T3 Tools, Inc.
 
 The source code is under the [MIT License](./LICENSE). The license covers source code only, not names and logos; see [TRADEMARK.md](./TRADEMARK.md).
