@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import * as NodeUtil from "node:util";
+
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Duration from "effect/Duration";
@@ -129,7 +131,10 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   }
 
   const version = yield* runExecutable(executable, ["--version"], contentDir);
-  if (version.exitCode !== 0 || !version.stdout.includes(input.expectVersion)) {
+  if (
+    version.exitCode !== 0 ||
+    NodeUtil.stripVTControlCharacters(version.stdout).trim() !== `yunoo v${input.expectVersion}`
+  ) {
     return yield* new CliArchiveSmokeError({
       step: "running --version",
       detail: `exit ${String(version.exitCode)}\n${version.stdout}${version.stderr}`,
