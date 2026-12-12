@@ -149,10 +149,6 @@ const stroke = { fill: "none", stroke: "#111", "stroke-width": 2.2, "stroke-line
   [data-float].live {
     animation: float var(--d) ease-in-out var(--o) infinite;
   }
-  :global([data-tab-hidden]) svg,
-  :global([data-tab-hidden]) .body {
-    animation-play-state: paused;
-  }
   @keyframes breathe {
     50% {
       transform: scale(1.025, 0.975);
