@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == refs/heads/yunoostr/yb-191-release-desktop ]]
+            [[ "$GITHUB_REF" == refs/heads/main ]]
           else
             status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .status)"
             [[ "$status" == ahead || "$status" == identical ]]
