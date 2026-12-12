@@ -122,6 +122,25 @@ node ../../scripts/mobile-native-static-check.ts
 
 The native lint task runs SwiftLint for Swift plus ktlint and detekt for Kotlin. Missing native tools are reported as warnings and skipped locally. CI installs the default toolset from `apps/mobile/Brewfile` before running the native checks.
 
+## Expo and Apple accounts
+
+The repository carries no Expo or Apple account identifiers. Set them in the root `.env.local`
+for local builds, and as EAS environment variables for cloud builds. Each one that is unset is left out of the Expo config.
+
+| Variable               | Sets                  | Where to find it                            |
+| ---------------------- | --------------------- | ------------------------------------------- |
+| `YUNOO_EXPO_OWNER`     | `owner`               | Expo account or organization slug           |
+| `YUNOO_EAS_PROJECT_ID` | `extra.eas.projectId` | `eas init`, or the project page on expo.dev |
+| `YUNOO_APPLE_TEAM_ID`  | `ios.appleTeamId`     | Apple Developer account, Membership details |
+
+Without `YUNOO_APPLE_TEAM_ID`, Xcode falls back to your Personal Team, which cannot sign App Groups.
+
+Three more places hold ids that only you can fill in:
+
+- `eas.json`: add `"ascAppId": "<App Store Connect app id>"` under `submit.production.ios`, or let `eas submit` ask for it.
+- `apps/mobile-nitro/ios/ReactNitro.xcodeproj`: select your team in Xcode (Signing & Capabilities) for each target; `DEVELOPMENT_TEAM` is empty in the repository.
+- `apps/web/src/components/settings/mobileStoreLinks.ts`: add the App Store and Google Play URLs once the app is listed. The Mobile app row in Settings stays hidden until then.
+
 ## EAS Builds
 
 yunoo mobile builds ship no over-the-air updates. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
