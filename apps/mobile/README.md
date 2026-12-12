@@ -139,7 +139,7 @@ Three more places hold ids that only you can fill in:
 
 - `eas.json`: add `"ascAppId": "<App Store Connect app id>"` under `submit.production.ios`, or let `eas submit` ask for it.
 - `apps/mobile-nitro/ios/ReactNitro.xcodeproj`: select your team in Xcode (Signing & Capabilities) for each target; `DEVELOPMENT_TEAM` is empty in the repository.
-- `apps/web/src/components/settings/MobileAppSettingsRow.tsx`: replace the placeholder App Store id `id0000000000` once the app is listed.
+- `apps/web/src/components/settings/mobileStoreLinks.ts`: add the App Store and Google Play URLs once the app is listed. The Mobile app row in Settings stays hidden until then.
 
 ## EAS Builds
 
