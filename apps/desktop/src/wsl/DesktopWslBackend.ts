@@ -128,7 +128,7 @@ export const layer = Layer.effect(
                 Ref.set(
                   preflightErrorRef,
                   Option.some(
-                    "Another yunoo server is using this distro's yunoo home, or an older background service is set up for it. Stop that server or pair with it, or try `yunoo update` in the distro. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI in the distro. Use `npx yunoo@latest` if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command.",
+                    "Another yunoo server is using this distro's yunoo home, or an older background service is set up for it. Stop that server or pair with it, or try `yunoo update` in the distro. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI in the distro. Install it with `curl -fsSL https://code.yunoo.dev/install.sh | sh` if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command.",
                   ),
                 ),
               ),
