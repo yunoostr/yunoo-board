@@ -267,7 +267,7 @@ describe("settle and snooze Undo", () => {
     });
   });
 
-  // regression: #12972 the sidebar undo notice must reverse a snooze
+  // regression: the sidebar undo notice must reverse a snooze
   it("wakes the thread from the snooze notice", async () => {
     const add = vi.spyOn(toastManager, "add").mockReturnValue("toast");
     const actions = useThreadActions();

@@ -7,12 +7,12 @@ import { buildMessageImageGallery, resolveMessageMedia } from "./messageImageSou
 const baseContext = {
   environmentId: EnvironmentId.make("env-1"),
   threadId: ThreadId.make("thread-1"),
-  workspaceRoot: "/Users/julius/repo",
+  workspaceRoot: "/Users/alice/repo",
 };
 
 describe("resolveMessageMedia", () => {
   it("resolves absolute host paths outside the workspace, even when workspaceRoot is null", () => {
-    const path = "/Users/julius/.yunoo/userdata/scratch/before.png";
+    const path = "/Users/alice/.yunoo/userdata/scratch/before.png";
     expect(
       resolveMessageMedia(path, "Before screenshot", { ...baseContext, workspaceRoot: null }),
     ).toEqual({
@@ -27,17 +27,13 @@ describe("resolveMessageMedia", () => {
 
   it("resolves file:// URLs and decodes percent-encoded paths once without double-encoding", () => {
     expect(
-      resolveMessageMedia(
-        "file:///Users/julius/My%20Shots/frame%231.png#dark",
-        "Shot",
-        baseContext,
-      ),
+      resolveMessageMedia("file:///Users/alice/My%20Shots/frame%231.png#dark", "Shot", baseContext),
     ).toEqual({
       kind: "environment-image",
       resource: {
         _tag: "media-file",
         threadId: baseContext.threadId,
-        path: "/Users/julius/My Shots/frame#1.png",
+        path: "/Users/alice/My Shots/frame#1.png",
       },
       srcFragment: "#dark",
       svg: false,
@@ -52,7 +48,7 @@ describe("resolveMessageMedia", () => {
       resource: {
         _tag: "media-file",
         threadId: baseContext.threadId,
-        path: "/Users/julius/repo/./screenshots/after.png",
+        path: "/Users/alice/repo/./screenshots/after.png",
         hostOnly: true,
       },
       srcFragment: "",
@@ -64,14 +60,14 @@ describe("resolveMessageMedia", () => {
     expect(
       resolveMessageMedia("diagram.svg", "Architecture", {
         ...baseContext,
-        directory: "/Users/julius/repo/docs",
+        directory: "/Users/alice/repo/docs",
       }),
     ).toEqual({
       kind: "environment-image",
       resource: {
         _tag: "media-file",
         threadId: baseContext.threadId,
-        path: "/Users/julius/repo/docs/diagram.svg",
+        path: "/Users/alice/repo/docs/diagram.svg",
         hostOnly: true,
       },
       srcFragment: "",
@@ -150,9 +146,9 @@ describe("buildMessageImageGallery", () => {
   it("collects deduplicated gallery items across local and remote images", () => {
     const gallery = buildMessageImageGallery(
       [
-        { alt: "Before", url: "/Users/julius/before.png" },
+        { alt: "Before", url: "/Users/alice/before.png" },
         { alt: "After", url: "https://example.com/after.png" },
-        { alt: "Duplicate", url: "/Users/julius/before.png" },
+        { alt: "Duplicate", url: "/Users/alice/before.png" },
       ],
       baseContext,
     );
@@ -162,12 +158,12 @@ describe("buildMessageImageGallery", () => {
         resource: {
           _tag: "media-file",
           threadId: baseContext.threadId,
-          path: "/Users/julius/before.png",
+          path: "/Users/alice/before.png",
         },
       },
       { title: "After", url: "https://example.com/after.png" },
     ]);
-    expect(gallery.indexByUrl.get("/Users/julius/before.png")).toBe(0);
+    expect(gallery.indexByUrl.get("/Users/alice/before.png")).toBe(0);
     expect(gallery.indexByUrl.get("https://example.com/after.png")).toBe(1);
   });
 });

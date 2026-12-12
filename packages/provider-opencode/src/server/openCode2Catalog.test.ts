@@ -81,7 +81,7 @@ describe("loadOpenCode2Catalog", () => {
     }),
   );
 
-  // regression: #30251 a busy cold OpenCode 2 holds each model read past 5 seconds, then 503s
+  // regression: a busy cold OpenCode 2 holds each model read past 5 seconds, then 503s
   it.effect("lists models once OpenCode 2 finishes activating its plugins", () =>
     Effect.gen(function* () {
       const activatedAt = (yield* Clock.currentTimeMillis) + 60_000;

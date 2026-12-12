@@ -60,26 +60,26 @@ describe("relative links inside a rendered host file", () => {
 
 describe("resolveInlineCodeFileLinkMeta", () => {
   it("links bare filenames only when a line suffix marks them as file references", () => {
-    expect(resolveInlineCodeFileLinkMeta("script.ts:10", "/Users/julius/project")).toMatchObject({
-      targetPath: "/Users/julius/project/script.ts:10",
+    expect(resolveInlineCodeFileLinkMeta("script.ts:10", "/Users/carol/project")).toMatchObject({
+      targetPath: "/Users/carol/project/script.ts:10",
       line: 10,
     });
-    expect(resolveInlineCodeFileLinkMeta("AGENTS.md", "/Users/julius/project")).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("AGENTS.md", "/Users/carol/project")).toBeNull();
   });
 
   it("ignores hosts, ports, and versions", () => {
-    expect(resolveInlineCodeFileLinkMeta("127.0.0.1:3000", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("localhost:3000", "/Users/julius/project")).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("127.0.0.1:3000", "/Users/carol/project")).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("localhost:3000", "/Users/carol/project")).toBeNull();
     expect(
-      resolveInlineCodeFileLinkMeta("example.com/index.html", "/Users/julius/project"),
+      resolveInlineCodeFileLinkMeta("example.com/index.html", "/Users/carol/project"),
     ).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("example.com:8080", "/Users/julius/project")).toBeNull();
-    expect(resolveInlineCodeFileLinkMeta("10.0.0.1:80:1", "/Users/julius/project")).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("example.com:8080", "/Users/carol/project")).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("10.0.0.1:80:1", "/Users/carol/project")).toBeNull();
     expect(
-      resolveInlineCodeFileLinkMeta("localhost/index.html", "/Users/julius/project"),
+      resolveInlineCodeFileLinkMeta("localhost/index.html", "/Users/carol/project"),
     ).toBeNull();
     expect(
-      resolveInlineCodeFileLinkMeta("example.uk/index.html", "/Users/julius/project"),
+      resolveInlineCodeFileLinkMeta("example.uk/index.html", "/Users/carol/project"),
     ).toBeNull();
   });
 });

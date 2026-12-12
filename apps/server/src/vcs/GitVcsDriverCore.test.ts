@@ -2040,7 +2040,7 @@ it.effect("lets a worktree checkout that is still working run past five minutes"
   ),
 );
 
-// regression: #18537 the fetch before creating a worktree outgrew the 30s default
+// regression: the fetch before creating a worktree outgrew the 30s default
 it.effect.each(["healthy"] as const)("bounds a %s remote fetch at five minutes", (fetch) =>
   Effect.gen(function* () {
     const started = yield* Deferred.make<void>();
@@ -2155,7 +2155,7 @@ describe("rejected git refs", () => {
 });
 
 it.layer(layerTest)("GitVcsDriver core integration", (it) => {
-  // regression: #26577 a timed-out git that outlives its timeout holds a process permit
+  // regression: a timed-out git that outlives its timeout holds a process permit
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "kills a timed-out git command that ignores SIGTERM",
     () =>
@@ -2226,7 +2226,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    // regression: #8645 name the cause of a failed git command
+    // regression: name the cause of a failed git command
     it.effect("names a missing repository behind a failed command", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -6424,12 +6424,12 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         const cwd = yield* makeTmpDir();
         const { initialBranch } = yield* initRepoWithCommit(cwd);
         const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* driver.createRef({ cwd, refName: "Julius/ABC-123" });
+        yield* driver.createRef({ cwd, refName: "Carol/ABC-123" });
         const failed = yield* driver
           .renameBranch({
             cwd,
             oldBranch: initialBranch,
-            newBranch: "Julius/ABC-123",
+            newBranch: "Carol/ABC-123",
             exactName: true,
           })
           .pipe(Effect.exit);
@@ -6438,10 +6438,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         const renamed = yield* driver.renameBranch({
           cwd,
           oldBranch: initialBranch,
-          newBranch: "Julius/ABC-124.v2",
+          newBranch: "Carol/ABC-124.v2",
           exactName: true,
         });
-        assert.equal(renamed.branch, "Julius/ABC-124.v2");
+        assert.equal(renamed.branch, "Carol/ABC-124.v2");
       }),
     );
 
@@ -6814,7 +6814,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         assert.include(yield* git(cwd, ["worktree", "list", "--porcelain"]), "locked user-kept");
       }),
     );
-    // regression: #25367 a checkout that writes over 1 MB to stderr failed on the output cap
+    // regression: a checkout that writes over 1 MB to stderr failed on the output cap
     it.effect.each([true])(
       "creates the worktree when git worktree add writes over 1 MB (progress: %s)",
       (withProgress) =>
@@ -6884,7 +6884,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         }),
     );
 
-    // regression: #28354 a failed worktree add left its new branch behind and blocked retries
+    // regression: a failed worktree add left its new branch behind and blocked retries
     it.effect("removes the new branch when the worktree cannot be added", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -7835,7 +7835,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    // regression: #12485 explain fetch failures without exposing remote output
+    // regression: explain fetch failures without exposing remote output
     it.effect("explains a real fetch failure for a missing local remote", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
@@ -7894,35 +7894,35 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
 
         const reusedForSsh = yield* driver.ensureRemote({
           cwd,
-          preferredName: "pingdotgg",
+          preferredName: "acme",
           url: "git@github.com:yunoostr/yunoo-board.git",
         });
         assert.equal(reusedForSsh, "origin");
 
         const reusedForSshScheme = yield* driver.ensureRemote({
           cwd,
-          preferredName: "pingdotgg",
+          preferredName: "acme",
           url: "ssh://git@github.com/yunoostr/yunoo-board",
         });
         assert.equal(reusedForSshScheme, "origin");
 
         const reusedForBareSshScheme = yield* driver.ensureRemote({
           cwd,
-          preferredName: "pingdotgg",
+          preferredName: "acme",
           url: "ssh://github.com/yunoostr/yunoo-board",
         });
         assert.equal(reusedForBareSshScheme, "origin");
 
         const reusedForSshPort = yield* driver.ensureRemote({
           cwd,
-          preferredName: "pingdotgg",
+          preferredName: "acme",
           url: "ssh://git@github.com:22/yunoostr/yunoo-board",
         });
         assert.equal(reusedForSshPort, "origin");
 
         const reusedForSshWithPort = yield* driver.ensureRemote({
           cwd,
-          preferredName: "pingdotgg",
+          preferredName: "acme",
           url: "ssh://git@github.com:22/yunoostr/yunoo-board.git",
         });
         assert.equal(reusedForSshWithPort, "origin");

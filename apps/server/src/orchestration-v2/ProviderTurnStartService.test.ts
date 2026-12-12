@@ -2533,7 +2533,7 @@ effectIt.effect.each(["cleanup-first", "startup-first"])(
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-// regression: #12341 a turn start overlapping a checkpoint restore wrote into the checkout
+// regression: a turn start overlapping a checkpoint restore wrote into the checkout
 // The filesystem is synchronous so the turn start either reaches the provider or parks on the
 // lease before the restore is released; realPath models the symlink alias and missing worktrees.
 effectIt.effect.each([
@@ -2634,7 +2634,7 @@ effectIt.effect("reads current startup state after waiting for the workspace lea
   }),
 );
 
-// regression: #15784 superseded provider startups kept running
+// regression: superseded provider startups kept running
 effectIt.effect.each([
   { boundary: "policy resolution", loss: "replaced" },
   { boundary: "session opening", loss: "interrupted" },
