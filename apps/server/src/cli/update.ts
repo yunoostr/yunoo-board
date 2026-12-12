@@ -59,7 +59,7 @@ export const findWindowsShim = (executablePath: string, versionsDir?: string) =>
   findWindowsShims(executablePath, versionsDir).pipe(Effect.map((shims) => shims[0]));
 
 const UPDATE_FROM_SOURCE = [
-  "yunoo updates from source. There are no releases to download.",
+  "Download the latest release from https://github.com/yunoostr/yunoo-board/releases/latest, or update from source:",
   "",
   "In your clone of https://github.com/yunoostr/yunoo-board:",
   "  git pull",

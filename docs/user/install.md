@@ -8,7 +8,7 @@ You need at least one installed, authenticated coding agent (provider) before st
 
 ## Command line
 
-Install the `yunoo` command to `~/.local/bin`:
+Each [release](https://github.com/yunoostr/yunoo-board/releases/latest) carries the `yunoo` command as an archive named `yunoo-<version>-<system>-<arch>` (`darwin-arm64`, `linux-x64`, `linux-arm64`, `win32-x64`, `win32-arm64`). Install the `yunoo` command to `~/.local/bin`:
 
 ```bash
 # macOS / Linux
@@ -44,7 +44,35 @@ node apps/server/dist/bin.mjs
 
 ## Desktop app
 
-There is no packaged binary for now. Install from source, see the [development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout).
+Download the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
+
+| System             | File                                                             |
+| ------------------ | ---------------------------------------------------------------- |
+| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg`                                      |
+| Mac, Intel         | `yunoo-<version>-x64.dmg`                                        |
+| Windows            | `yunoo-<version>-x64.exe` (or `arm64.exe` on Arm PCs)            |
+| Linux              | `yunoo-<version>-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
+
+### Windows
+
+The installer is not signed yet, so SmartScreen shows "Windows protected your PC" on first launch. Click **More info**, then **Run anyway**.
+
+### Linux
+
+Make the AppImage executable and run it, or install the `.deb`:
+
+```bash
+chmod +x yunoo-<version>-x86_64.AppImage
+sudo apt install ./yunoo-<version>-amd64.deb
+```
+
+### Verify a download
+
+Download `SHA256SUMS` from the same release, then from the folder holding your file:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
 
 ### The `yunoo` command
 
