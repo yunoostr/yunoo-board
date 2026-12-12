@@ -22,7 +22,7 @@ Nothing. You pay your own model/agent providers.
 
 ## Can I fork or redistribute yunoo?
 
-Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork; [Fork](../../README.md#fork) says what it comes from and what the license does not cover.
+Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo started from T3 Code and is not affiliated with it; [Credits and license](../../README.md#credits-and-license) says what the license does not cover.
 
 ## Why is my Claude 5-hour limit draining so fast?
 

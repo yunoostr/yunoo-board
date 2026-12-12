@@ -1,6 +1,6 @@
 # yunoo docs
 
-yunoo is an unofficial fork; see [Fork](../README.md#fork). The mobile apps, the cloud relay and automatic updates are not available in yunoo.
+yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with it; see [Credits and license](../README.md#credits-and-license). The mobile apps, the cloud relay and automatic updates are not available in yunoo.
 
 ## Using yunoo
 
