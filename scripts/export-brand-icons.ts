@@ -20,6 +20,7 @@ import {
   type ChannelIcon,
   type ChannelIconName,
 } from "./lib/channel-icons.ts";
+import { DMG_BACKGROUND_SIZE, dmgBackgroundSvg } from "./lib/dmg-background.ts";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 import { SOCIAL_CARD_SIZE, socialCardSvg } from "./lib/site-social-card.ts";
 
@@ -30,6 +31,7 @@ const MARK_PATHS = {
 } as const;
 const MARK_GRID = { large: 100, small: 32, tiny: 16 } as const;
 const MARKETING_DIRECTORY = "apps/marketing";
+const DMG_BACKGROUND_PATH = "apps/desktop/resources/dmg/dmg-background-latest";
 const MAC_BODY_INSET = 100 / 1024;
 
 type Shape = "rounded" | "mac" | "square";
@@ -143,6 +145,19 @@ async function renderAssets(marks: Marks) {
     .resize(SOCIAL_CARD_SIZE.width * 2, SOCIAL_CARD_SIZE.height * 2)
     .webp({ quality: 90 })
     .toBuffer();
+  // Finder pairs the @2x file with the @1x one by name.
+  for (const [suffix, scale] of [
+    ["", 1],
+    ["@2x", 2],
+  ] as const) {
+    generated.set(
+      `${DMG_BACKGROUND_PATH}${suffix}.png`,
+      await sharp(Buffer.from(dmgBackgroundSvg(marks.large)), { density: 72 * scale })
+        .resize(DMG_BACKGROUND_SIZE.width * scale, DMG_BACKGROUND_SIZE.height * scale)
+        .png({ compressionLevel: 9 })
+        .toBuffer(),
+    );
+  }
   const site = [
     ["public/favicon.ico", ico],
     ["public/favicon-16x16.png", favicon16],

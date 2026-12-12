@@ -3,14 +3,14 @@
   <id>dev.yunoo.app</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>yunoo</name>
+  <name>Yunoo</name>
   <summary>Desktop GUI for coding agents</summary>
   <developer id="dev.yunoo">
-    <name>yunoo</name>
+    <name>Yunoo</name>
   </developer>
   <description>
     <p>
-      yunoo is an open-source desktop app for coding agents. Work with your
+      Yunoo is an open-source desktop app for coding agents. Work with your
       existing agent subscriptions, review code changes, and run commands in
       your projects.
     </p>

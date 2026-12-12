@@ -165,9 +165,9 @@ describe("DesktopAppIdentity", () => {
 
           const runtimeName = calls.setName[0];
           assert.isDefined(runtimeName);
-          assert.equal(runtimeName, "yunoo");
+          assert.equal(runtimeName, "Yunoo");
           assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
-          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, "yunoo");
+          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, "Yunoo");
         }),
         { calls, environment },
       );
