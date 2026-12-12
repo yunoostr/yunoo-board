@@ -113,8 +113,8 @@ const ownsLauncher = Effect.fn("cli.uninstall.owns_launcher")(function* (
 
 /**
  * Launchers recorded in `runtime/launchers` by the install scripts and `yunoo install` that still
- * point into this home's runtime/versions. npx can run a different version than the installed
- * one, so the launcher this process started from does not always name them.
+ * point into this home's runtime/versions. Another version than the installed one can run this
+ * command, so the launcher this process started from does not always name them.
  */
 export const findRecordedLaunchers = Effect.fn("cli.uninstall.find_recorded_launchers")(function* (
   versionsDir: string,
@@ -279,7 +279,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     yield* Console.log(`Nothing to remove: yunoo is not installed for ${input.baseDir}.`);
     if (!(yield* HostProcess.IsExecutable)) {
       yield* Console.log(
-        "  This yunoo runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g yunoo`, or delete the checkout).",
+        "  This yunoo runs from a Node script, so it is not a standalone install. Remove it the way you installed it, for example by deleting the checkout.",
       );
     }
     yield* logLeftService(plan);

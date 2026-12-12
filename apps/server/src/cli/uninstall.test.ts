@@ -89,7 +89,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("yunoo uninstall 
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "removes a pre-recording install's command when run through npx",
+    "removes a pre-recording install's command when another version runs it",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -200,7 +200,7 @@ it.layer(NodeServices.layer)("yunoo uninstall launcher", (it) => {
       assert.equal(yield* windowsOwner(`@echo off\r\n"${exe}" %*`), shim);
       assert.isUndefined(yield* windowsOwner(`@echo off\r\nset FOO=1\r\n"${exe}" %*`));
 
-      // npx can run another version than the installed one, so uninstall also reads the
+      // Another version than the installed one can run uninstall, so it also reads the
       // recorded launchers: through a symlinked home, and dangling after a prune.
       const throughAlias = path.join(root, "bin/yunoo-alias");
       const pruned = path.join(root, "bin/yunoo-pruned");
