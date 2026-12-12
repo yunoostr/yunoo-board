@@ -1,4 +1,4 @@
-import { ANDROID_PLAY_STORE_URL, GITHUB_REPOSITORY_URL, IOS_APP_STORE_URL } from "./site";
+import { GITHUB_REPOSITORY_URL } from "./site";
 import { SITE_ORIGIN } from "./siteOrigin";
 
 export const SITE_NAME = "yunoo";
@@ -6,12 +6,7 @@ export const SITE_TAGLINE = "The open-source control plane for coding agents";
 
 // The canonical set of official properties. Search engines and AI answer engines read `sameAs`
 // to tie an entity to its real homes, which is the signal a look-alike domain cannot copy.
-export const OFFICIAL_PROFILES = [
-  GITHUB_REPOSITORY_URL,
-  IOS_APP_STORE_URL,
-  ANDROID_PLAY_STORE_URL,
-  "https://discord.gg/jn4EGJjrvv",
-] as const;
+export const OFFICIAL_PROFILES = [GITHUB_REPOSITORY_URL, "https://discord.gg/jn4EGJjrvv"] as const;
 
 export type JsonLd = Record<string, unknown>;
 
@@ -69,7 +64,7 @@ export const jsonLdGraph = (nodes: ReadonlyArray<JsonLd>): string =>
   // `<` is escaped so page text inside the graph can never close the script tag.
   JSON.stringify({ "@context": "https://schema.org", "@graph": nodes }).replace(/</g, "\\u003c");
 
-// Indexable static pages. The 404 (noindex) and the /95 easter egg stay out of the sitemap.
+// Indexable static pages. The 404 (noindex) stays out of the sitemap.
 export const STATIC_PAGES = [
   { path: "/", priority: "1.0" },
   { path: "/download", priority: "0.9" },
