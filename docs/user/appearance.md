@@ -4,21 +4,20 @@ Customize yunoo's theme, light/dark appearance, math rendering, motion, and cust
 
 ## Switch themes and appearance
 
-- **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-  - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-  - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-- **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
+Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
+
+- Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
+- Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
 
 To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
 
 ## Composer context
 
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
+Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** to keep those controls visible after the thread starts.
 
 ## Math
 
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
+Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews in the app.
 
 - Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
 - Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
@@ -26,11 +25,11 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 ## Motion
 
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
+Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0 to 400 ms) to enable transitions, unless OS reduced motion is enabled.
 
 ## Custom themes
 
-On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a yunoo or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, import a yunoo or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 ### Custom CSS
 
@@ -63,7 +62,7 @@ yunoo theme show            # List the default and all published themes
 
 Save an exported theme JSON into `~/.yunoo/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `yunoo theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
-You can also use a minimal palette format—yunoo generates the remaining tokens:
+You can also use a minimal palette format, and yunoo generates the remaining tokens:
 
 ```json
 {

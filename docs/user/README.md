@@ -44,47 +44,47 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 
 ### Getting started
 
-- [Install yunoo](./install.md) — Desktop app, `yunoo` CLI, mobile app, WSL, and provider setup.
+- [Install yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
-- [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
+- [FAQ](./faq.md): Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 - [Threads from older yunoo versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
 
 ### Everyday workflow
 
 - [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
-- [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
-- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.
-- [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
+- [Messages and context](./composer.md): Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
+- [Permission modes](./permission-modes.md): Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.
+- [Diffs and workspace files](./diffs.md): Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
-- [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
+- [Activity log](./activity-log.md): Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
 - [Subagents and delegation](./subagents.md) — Parallel yunoo-delegated and provider-native subagents.
-- [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
+- [Context in portable handoffs](./portable-handoffs.md): How conversation context transfers across provider switches and forks.
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
 - [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
 
 ### Workspace tools & media
 
-- [Built-in browser](./browser.md) — Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
-- [Import browser sessions](./browser-import.md) — Copying cookies from Chrome, Safari, Firefox, Zen, or Helium into the desktop preview browser.
-- [Use yunoo as your default browser](./default-browser.md) — Opening links and HTML files in yunoo on macOS.
-- [Devices](./devices.md) — Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
-- [Visual replies and MCP apps](./html-renders.md) — Inline HTML charts/diagrams/mockups and interactive MCP Apps.
+- [Built-in browser](./browser.md): Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
+- [Import browser sessions](./browser-import.md): Copying cookies from another browser into the desktop preview browser.
+- [Use yunoo as your default browser](./default-browser.md): Opening links and HTML files in yunoo on macOS.
+- [Devices](./devices.md): Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
+- [Visual replies and MCP apps](./html-renders.md): Inline HTML charts/diagrams/mockups and interactive MCP Apps.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
 - [Voice input](./voice-input.md) — On-device, environment, and cloud speech-to-text dictation and transcript cleanup.
-- [Prompt links](./prompt-links.md) — Shareable prefilled draft links and thread links.
+- [Prompt links](./prompt-links.md): Shareable prefilled draft links and thread links.
 
 ### Projects, automation & customization
 
-- [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
+- [Settings and project overrides](./project-settings.md): Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
 - [Project configuration (`yunoo.json`) and actions](./yunoo-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
-- [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
+- [Projects with several repositories](./multi-repo-projects.md): Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
 - [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, PR descriptions, and voice cleanup.
 - [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
-- [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
-- [Custom frontends on desktop](./custom-frontends.md) — Hot reload a worktree or use your own build with your existing environments.
-- [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
-- [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
+- [Appearance and themes](./appearance.md): Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
+- [Custom frontends on desktop](./custom-frontends.md): Hot reload a worktree or use your own build with your existing environments.
+- [Keybindings](./keybindings.md): Shortcuts, `keybindings.json` syntax, and `when` conditions.
+- [Keyboard focus](./keyboard-focus.md): Full keyboard workspace navigation (`F6`, sidebar, and settings).
 
 ### Providers
 
@@ -102,19 +102,19 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 ### Remote, mobile & integrations
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
-- [Outside agents](./outside-agents.md) — Connecting Claude Code, Codex, ChatGPT, or bots to yunoo over MCP, plus `yunoo thread` host scripting.
+- [Outside agents](./outside-agents.md): Connecting Claude Code, Codex, ChatGPT, or bots to yunoo over MCP, plus `yunoo thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running yunoo in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
+- [Running yunoo in the background](./background-service.md): Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
 - [Updating yunoo](./updating.md) — Updating from source, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
-- [CLI reference (`yunoo`)](./cli.md) — Complete overview of `yunoo` subcommands.
+- [Maintenance, power, and diagnostics](./diagnostics.md): Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
+- [CLI reference (`yunoo`)](./cli.md): Complete overview of `yunoo` subcommands.
 - [Data yunoo sends and diagnostics](./telemetry.md) — What leaves your machine, relay diagnostics, and OTLP export.
 - [Triage an issue](./triage.md) — Letting an agent investigate a yunoo bug and draft an issue.
-- [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
-- [Open source licenses](./open-source-licenses.md) — Viewing third-party license notices in the app.
+- [Managed policy](./managed-policy.md): Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
+- [Open source licenses](./open-source-licenses.md): Viewing third-party license notices in the app.

@@ -2,7 +2,7 @@
 
 The `yunoo` command runs and manages yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `yunoo --help` or `yunoo <command> --help` for full flags.
 
-See [Install yunoo](./install.md#command-line) for installation (`npx yunoo@latest` is not available in yunoo).
+See [Install yunoo](./install.md#command-line) for installation (there is no `npx yunoo@latest`).
 
 ## Running and connecting
 
@@ -13,14 +13,16 @@ See [Install yunoo](./install.md#command-line) for installation (`npx yunoo@late
 | `yunoo app [path]`             | Open a directory as a project/thread in the running desktop app.                                             |
 | `yunoo up`                     | Interactive setup for LAN access plus background service (`--lan`, `--no-lan`, `--yes`).                     |
 | `yunoo status`                 | Show how other devices can reach this host (`--json`).                                                       |
-| `yunoo pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                |
+| `yunoo pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--ttl`, `--label`, `--scope`).                    |
 
-## Background service and updates
+## Background service, install and updates
 
-| Command                             | Description                                                                                                                                         |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `yunoo service`                     | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `yunoo install` / `yunoo uninstall` | Install or remove the `yunoo` launcher and background service (keeps `~/.yunoo/userdata`).                                                          |
+| Command           | Description                                                                                                                                         |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
+| `yunoo install`   | Install this version as the `yunoo` command.                                                                                                        |
+| `yunoo update`    | Print the steps to move to a newer release or to rebuild from source. It changes nothing; see [Updating yunoo](./updating.md).                      |
+| `yunoo uninstall` | Remove the background service, the launcher, and every downloaded version. Keeps your projects and threads (`--yes` skips the prompt).              |
 
 ## Threads, projects, and workflows
 
@@ -32,12 +34,12 @@ See [Install yunoo](./install.md#command-line) for installation (`npx yunoo@late
 
 ## Environments, auth, themes, and policy
 
-| Command             | Description                                                                                                                                                                              |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `yunoo environment` | Name this environment on every device (`yunoo environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `yunoo auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                       |
-| `yunoo theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                      |
-| `yunoo policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                |
+| Command             | Description                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `yunoo environment` | Name this environment on every device (`yunoo environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`, plus `list` and `unlink`). |
+| `yunoo auth`        | Manage pairing codes and sessions (`pairing create/list/revoke`, `session issue/list/revoke`).                                                                                                                     |
+| `yunoo theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                                                |
+| `yunoo policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                                          |
 
 ## Diagnostics and maintenance
 

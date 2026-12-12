@@ -1,6 +1,6 @@
 # Visual replies and MCP apps
 
-Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread on web, desktop, and mobile.
+Agents can render self-contained HTML visuals (charts, diagrams, tables, image collages, mockups) and interactive MCP Apps inline in a thread.
 
 ## Visual replies (HTML renders)
 
@@ -12,8 +12,8 @@ Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of the
 
 ## MCP apps
 
-MCP servers supporting the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard render interactive UIs directly below their tool calls (supported on Codex and Claude Code 2.1.301+ on up-to-date yunoo servers).
+MCP servers supporting the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) standard render interactive UIs directly below their tool calls (supported on Codex and Claude Code 2.1.301 or later).
 
-- **Safety**: yunoo asks before an MCP app runs non-read-only server tools, posts messages to the thread, opens links (mobile), or saves files. Navigating away from its own page stops the app.
+- **Safety**: yunoo asks before an MCP app runs non-read-only server tools, posts a message to the thread, or saves files. Links open only from a click inside the app. Navigating away from its own page stops the app.
 - **Session requirement**: Apps remain viewable after a turn ends, but interacting with them requires the thread's agent session to be running.
 - **Full screen**: Expand an app full screen and press `Esc` (or the corner button) to return to the thread.
