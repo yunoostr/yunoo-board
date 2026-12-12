@@ -10,6 +10,7 @@ import sharp from "sharp";
 
 import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "./lib/brand-assets.ts";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
+import { SOCIAL_CARD_SIZE, socialCardSvg } from "./lib/site-social-card.ts";
 
 const MARK_PATHS = {
   large: "apps/web/src/assets/yunoo-mark.svg",
@@ -18,6 +19,7 @@ const MARK_PATHS = {
 } as const;
 const MARK_GRID = { large: 100, small: 32, tiny: 16 } as const;
 const MARK_BLUE = "#5b7cf6";
+const MARKETING_DIRECTORY = "apps/marketing";
 const MAC_BODY_INSET = 100 / 1024;
 
 type Shape = "rounded" | "mac" | "square";
@@ -101,6 +103,25 @@ async function renderAssets(marks: Marks) {
   ] as const;
 
   const generated = new Map<string, Buffer>();
+  const siteIcon = await sharp(Buffer.from(iconSvg(marks, 1024, "rounded")), { density: 72 })
+    .webp({ quality: 90 })
+    .toBuffer();
+  const siteCard = await sharp(Buffer.from(socialCardSvg(marks.large)), {
+    density: 144,
+  })
+    .resize(SOCIAL_CARD_SIZE.width * 2, SOCIAL_CARD_SIZE.height * 2)
+    .webp({ quality: 90 })
+    .toBuffer();
+  const site = [
+    ["public/favicon.ico", ico],
+    ["public/favicon-16x16.png", favicon16],
+    ["public/favicon-32x32.png", favicon32],
+    ["public/apple-touch-icon.png", appleTouch],
+    ["src/assets/icon.webp", siteIcon],
+    ["src/assets/icon-nightly.webp", siteIcon],
+    ["src/assets/social-card.webp", siteCard],
+  ] as const;
+  for (const [file, contents] of site) generated.set(`${MARKETING_DIRECTORY}/${file}`, contents);
   for (const [iosPath, macPath, universalPath] of variants) {
     generated.set(iosPath, ios);
     generated.set(macPath, mac);
