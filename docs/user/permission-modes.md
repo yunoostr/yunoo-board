@@ -4,6 +4,8 @@ Permission modes control when an agent must ask for your approval before running
 
 Configure the default for new threads in **Settings → Threads → New threads → Permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
 
+![Supervised asks before file edits and commands; Auto-accept edits runs edits and may ask about commands; Auto lets the provider review routine actions; Full access runs without prompts](./images/permission-modes.svg)
+
 | Mode                  | Behavior                                                                                  |
 | --------------------- | ----------------------------------------------------------------------------------------- |
 | **Supervised**        | Requests approval for commands and file changes.                                          |
@@ -17,7 +19,7 @@ Permission modes never stop an agent from asking clarifying questions. Subagent 
 
 ## Git push hooks below Full access
 
-When an agent below **Full access** opens a PR using yunoo's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), yunoo prompts you every time—naming the branch and hook files/commands—before pushing.
+When an agent below **Full access** opens a PR using yunoo's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), yunoo prompts you every time, naming the branch and hook files/commands, before pushing.
 
 - Declining cancels the push. There is no "always allow" option, and Plan mode prompts too.
 - Providers that can't show this prompt push without running hooks and inform the agent.

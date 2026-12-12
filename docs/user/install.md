@@ -36,7 +36,7 @@ If `yunoo` reports a server is already running, connect with `yunoo pair` or pas
 
 ### Intel Macs
 
-There is no standalone `yunoo` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout)):
+There is no standalone `yunoo` binary for Intel Macs, so use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md#first-checkout)):
 
 ```bash
 git clone https://github.com/yunoostr/yunoo-board
@@ -85,10 +85,6 @@ The desktop app bundles `yunoo` and sets it up on first launch (manage anytime u
 ### Windows Subsystem for Linux
 
 Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). yunoo manages its own server runtime inside WSL automatically.
-
-## Mobile app
-
-The mobile app is not available in yunoo.
 
 ## Providers
 

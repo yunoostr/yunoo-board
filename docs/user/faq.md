@@ -2,9 +2,9 @@
 
 ## Is yunoo a harness?
 
-No. A harness turns an LLM into an agent (tools, execution loop, and results)—like Claude Code's Agent SDK or Codex App Server. yunoo drives those harnesses through one fast interface; it does not work without at least one installed agent.
+No. A harness turns an LLM into an agent (tools, execution loop, and results), like Claude Code's Agent SDK or Codex App Server. yunoo drives those harnesses through one fast interface; it does not work without at least one installed agent.
 
-Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://yunoo.gg/blog/post/what-is-a-harness))
+Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
 ## Why use yunoo instead of Claude Code or the Codex app?
 
@@ -22,19 +22,11 @@ Nothing. You pay your own model/agent providers.
 
 ## Can I fork or redistribute yunoo?
 
-Yes. The source code is licensed under the [MIT License](../../LICENSE). yunoo is an unofficial fork; [Fork](../../README.md#fork) says what it comes from and what the license does not cover.
-
-## Why is my Claude 5-hour limit draining so fast?
-
-Since v0.1.7, Claude in yunoo drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update yunoo](./updating.md) on the machine running your agents.
+Yes. The source code is licensed under the [MIT License](https://github.com/yunoostr/yunoo-board/blob/main/LICENSE). yunoo is an unofficial fork; [Fork](https://github.com/yunoostr/yunoo-board#fork) says what it comes from and what the license does not cover.
 
 ## How do I use yunoo remotely?
 
 Your agents run wherever the yunoo server runs (desktop, server, or VPS). Run `yunoo up` on that machine and connect via LAN or Tailscale. See [Remote access](./remote-access.md).
-
-## How do I use yunoo on my phone?
-
-The mobile app is not available in yunoo.
 
 ## Will I get banned for using my subscription?
 
@@ -64,7 +56,7 @@ Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → C
 
 ## Is there voice input?
 
-Yes—on-device speech on iOS, Android, and macOS 26+ desktop, or via a paired environment on web/desktop/mobile. See [Voice input](./voice-input.md).
+Yes. On macOS 26 and later the desktop app can transcribe on your Mac; otherwise it uses your environment or a cloud provider you choose. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 
