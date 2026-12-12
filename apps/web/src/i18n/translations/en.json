@@ -6859,25 +6859,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Invalid keybindings configuration",
-  "5f1cce2a6ac695db": "Restoring your threads…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migrating ",
-          ["total"],
-          " thread from the previous version. You can keep working while this finishes."
-        ],
-        "other": [
-          "Migrating ",
-          ["total"],
-          " threads from the previous version. You can keep working while this finishes."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "This environment is managed by ",
     {
