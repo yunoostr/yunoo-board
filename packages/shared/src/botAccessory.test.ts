@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { suggestAccessory } from "./botAccessory.ts";
+import { matchAccessory, suggestAccessory } from "./botAccessory.ts";
 
 describe("suggestAccessory", () => {
   it.each([
@@ -18,5 +18,13 @@ describe("suggestAccessory", () => {
     ["  WEB DEVELOPER ", "headphones"],
   ] as const)("%s -> %s", (role, expected) => {
     expect(suggestAccessory(role)).toBe(expected);
+  });
+});
+
+describe("matchAccessory", () => {
+  it("says nothing for an unknown or empty role", () => {
+    expect(matchAccessory("Cuisinier")).toBeUndefined();
+    expect(matchAccessory("")).toBeUndefined();
+    expect(matchAccessory("Designer")).toBe("beret");
   });
 });

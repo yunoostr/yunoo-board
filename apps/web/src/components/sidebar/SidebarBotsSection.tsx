@@ -5,7 +5,8 @@ import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
 import { cn } from "~/lib/utils";
-import { useCreateBot, usePrimaryBotMail, usePrimaryBots } from "~/state/bots";
+import { usePrimaryBotMail, usePrimaryBots } from "~/state/bots";
+import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
@@ -172,13 +173,13 @@ export function SidebarBotsSection(props: {
   onOpenAll: () => void;
   onOpenBot: (bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onCreateBot: () => void;
 }) {
   const gt = useGT();
+  const draft = useBotDraftStore((state) => state.draft);
   const { environmentId, bots } = usePrimaryBots();
   const threads = useVisibleThreadShells();
   const { messages } = usePrimaryBotMail();
-  const createBot = useCreateBot();
-  const onCreateBot = () => void createBot?.();
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
@@ -192,24 +193,31 @@ export function SidebarBotsSection(props: {
             {gt`Bots`}
           </button>
         </h2>
-        <SidebarHeaderIconButton
-          label={gt`New bot`}
-          className="size-6"
-          disabled={createBot === null}
-          onClick={onCreateBot}
-        >
+        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={props.onCreateBot}>
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
-      {bots.length === 0 ? (
+      {bots.length === 0 && draft === null ? (
         <div className="flex flex-col items-start gap-2 px-2 py-1.5">
           <p className="text-sm text-sidebar-muted-foreground">{gt`No bots yet`}</p>
-          <Button size="xs" variant="outline" disabled={createBot === null} onClick={onCreateBot}>
+          <Button size="xs" variant="outline" onClick={props.onCreateBot}>
             {gt`Create a bot`}
           </Button>
         </div>
       ) : (
         <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+          {draft === null ? null : (
+            <li
+              data-testid="sidebar-bot-draft"
+              className="flex h-8 list-none items-center gap-2 px-2 text-sm"
+            >
+              <Bouille color={draft.color} accessory="glasses" state="idle" size={20} />
+              <span className="min-w-0 truncate font-medium">
+                {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
+              </span>
+              <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
+            </li>
+          )}
           {bots.map((bot) => (
             <BotRow
               key={bot.id}

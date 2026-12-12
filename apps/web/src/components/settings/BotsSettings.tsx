@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 
-import { useCreateBot, usePrimaryBots } from "~/state/bots";
+import { usePrimaryBots } from "~/state/bots";
 import { Button } from "../ui/button";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
@@ -10,14 +10,13 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 export function BotsSettings() {
   const gt = useGT();
   const { environmentId, bots } = usePrimaryBots();
-  const createBot = useCreateBot();
   return (
     <SettingsPageContainer className="gap-6">
       <SettingsSection
         id="bots"
         title={gt`Bots`}
         headerAction={
-          <Button size="sm" disabled={createBot === null} onClick={() => void createBot?.()}>
+          <Button size="sm" render={<Link to="/bots/new" />}>
             <PlusIcon />
             {gt`New bot`}
           </Button>
