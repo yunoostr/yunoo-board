@@ -75,14 +75,13 @@ export function parseChecksums(text: string): ReadonlyMap<string, string> {
   return checksums;
 }
 
-export type CliReleaseChannel = "stable" | "nightly" | "preview";
+export type CliReleaseChannel = "stable" | "preview";
 
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
-  const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
-  return channel === "nightly" || channel === "preview" ? channel : "stable";
+  return /^[^-+]+-preview\.\d{8}\.\d+$/.test(version) ? "preview" : "stable";
 }
 
-/** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
+/** Page until the channel matches; previews can push stable releases past the first page. */
 export function cliReleaseIndexPageUrl(page: number): string {
   return `https://api.github.com/repos/${CLI_RELEASE_REPOSITORY}/releases?per_page=100&page=${page}`;
 }
