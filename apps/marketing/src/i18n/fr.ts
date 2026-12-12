@@ -6,7 +6,7 @@ export const fr: Messages = {
     defaultDescription:
       "Une équipe de bots de code qui ont un nom, un métier et des compétences. Ils planifient, écrivent, relisent et testent, et ne t'apportent que les décisions.",
     socialImageAlt:
-      "yunoo, avec ses six bots tout ronds à côté de la phrase : Hand them an issue at nine. Read the PR at six.",
+      "yunoo, avec ses six bots tout ronds à côté de la phrase : Hand them an issue at nine. Read the PR at six.",
     homeLabel: "Accueil yunoo",
     docs: "Docs",
     download: "Télécharger",
@@ -44,7 +44,7 @@ export const fr: Messages = {
     downloadForAndroid: "Télécharger pour Android",
     sourceLink: "Lire le code source",
     dayTitle: "Suis l'équipe de 9 h à 18 h.",
-    dayLead: "Un jeudi sur le front d'une petite boutique en ligne.",
+    dayLead: "Un jeudi sur le frontend d'une petite boutique en ligne.",
     dayBody:
       "Une issue le matin, une pull request le soir, et deux questions pour toi entre les deux.",
     dayCardTitle: "Jeudi sur shop-front",
@@ -86,11 +86,11 @@ export const fr: Messages = {
       },
     ],
     thomasName: "Thomas",
-    thomasNotification: "La PR #231 est prête : CI 14/14, relue, testée. On fusionne ?",
+    thomasNotification: "La PR #231 est prête : CI 14/14, relue, testée. On fusionne ?",
     inboxWho: "Ta boîte de réception, le même jeudi",
     inboxTitle: ["Deux questions.", "Quatorze courriers que tu n'as pas eu à lire."],
     inboxBody:
-      "Chaque question arrive avec le plan ou le diff : une seule lecture suffit pour répondre.",
+      "Chaque question arrive avec le plan ou le diff : une seule lecture suffit pour répondre.",
     before: "Avant",
     after: "Après",
     beforeText:
@@ -107,7 +107,7 @@ export const fr: Messages = {
     },
     inboxRows: [
       { text: "Plan de #214, session Safari", label: "validé 09:40" },
-      { text: "Fusionner la PR #231 dans main ?", label: "en attente" },
+      { text: "Fusionner la PR #231 dans main ?", label: "en attente" },
       { text: "14 courriers entre bots", label: "réglé" },
     ],
     hugoName: "Hugo",
@@ -115,7 +115,7 @@ export const fr: Messages = {
     teamTitle: "Qui s'en est occupé.",
     teamLead: "Chaque rôle a sa forme, sa couleur et ses compétences.",
     teamBody:
-      "Pars de ceux-là, renomme-les, ou écris-en un nouveau : un rôle, c'est quelques fichiers dans ton dépôt.",
+      "Pars de ceux-là, renomme-les, ou écris-en un nouveau : un rôle, c'est quelques fichiers dans ton dépôt.",
     roles: [
       {
         name: "Arthur",
@@ -194,8 +194,8 @@ export const fr: Messages = {
     ],
     serverLines: ["curl …/install.sh | sh", "tourne comme un service", "6 bots en ligne"],
     phoneRows: [
-      { text: "Fusionner la PR #231 ?", label: "en attente" },
-      { text: "Lancer la migration 0042 ?", label: "en attente" },
+      { text: "Fusionner la PR #231 ?", label: "en attente" },
+      { text: "Lancer la migration 0042 ?", label: "en attente" },
     ],
     endTitle: "Demain à 9 h, c'est à toi de jouer.",
     endBody:
