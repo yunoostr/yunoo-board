@@ -167,6 +167,11 @@ export const addEnvironmentPrefillAtom = Atom.make<AddEnvironmentPrefill | null>
   Atom.withLabel("add-environment-prefill"),
 );
 
+/** Set by the welcome screen: the next Connections page opens the add-environment dialog once. */
+export const addEnvironmentRequestAtom = Atom.make(false).pipe(
+  Atom.withLabel("add-environment-request"),
+);
+
 export type LinkedEnvironmentConnectState =
   | { readonly phase: "idle" | "connecting" }
   | { readonly phase: "unreachable"; readonly label: string }

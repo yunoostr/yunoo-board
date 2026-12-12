@@ -121,6 +121,8 @@ type Instance = {
   node: BouilleNode;
   size: number;
   state: BouilleState;
+  /** Blinks and hops need a recent mouse move at any size. */
+  sleeps: boolean;
   visible: boolean;
   hover: boolean;
   gazeX: Spring;
@@ -203,9 +205,9 @@ export function createBouilleEngine(env: BouilleEnv) {
     inst.targetY = Math.max(-1, Math.min(1, dy * k)) * GAZE_Y;
   };
 
-  // A small bouille stays still until the mouse has moved.
+  // A small bouille, or one that sleeps, stays still until the mouse has moved.
   const awake = (inst: Instance, now: number) =>
-    inst.size > SMALL_SIZE || now - lastMove < SMALL_MOUSE_WINDOW_MS;
+    (!inst.sleeps && inst.size > SMALL_SIZE) || now - lastMove < SMALL_MOUSE_WINDOW_MS;
 
   const stepEvents = (inst: Instance, now: number) => {
     if (now >= inst.blinkAt) {
@@ -357,14 +359,14 @@ export function createBouilleEngine(env: BouilleEnv) {
     track(node: BouilleNode) {
       if (instances.size === 0) attach();
       const hoverTo = (hover: boolean) => () => {
-        if (env.reducedMotion()) return;
+        if (env.reducedMotion() || inst.sleeps) return;
         inst.hover = hover;
         wake();
       };
       const enter = hoverTo(true);
       const leave = hoverTo(false);
       const click = () => {
-        if (env.reducedMotion()) return;
+        if (env.reducedMotion() || inst.sleeps) return;
         const now = env.now();
         inst.squishStart = now;
         inst.joyUntil = now + JOY_MS;
@@ -387,6 +389,7 @@ export function createBouilleEngine(env: BouilleEnv) {
         node,
         size: 0,
         state: "idle",
+        sleeps: false,
         visible: false,
         hover: false,
         gazeX: { x: 0, v: 0 },
@@ -425,13 +428,14 @@ export function createBouilleEngine(env: BouilleEnv) {
       return inst.stop;
     },
     /** A state that lasts one render never plays: the first hop is a full interval away. */
-    update(node: BouilleNode, options: { size: number; state: BouilleState }) {
+    update(node: BouilleNode, options: { size: number; state: BouilleState; sleeps?: boolean }) {
       const inst = instances.get(node.root);
       if (!inst) return;
       if (options.state === "waiting" && inst.state !== "waiting") {
         inst.hopAt = env.now() + WAIT_HOP_EVERY_MS;
       }
       inst.size = options.size;
+      inst.sleeps = options.sleeps ?? false;
       inst.state = options.state;
       pointerDirty = true;
       wake();

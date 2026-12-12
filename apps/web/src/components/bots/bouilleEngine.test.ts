@@ -243,3 +243,13 @@ it("a 20 px waiting bouille hops only once the mouse has moved", () => {
   advance(300);
   expect(node.root.style.transform).not.toMatch(/^translateY\(0%\)/);
 });
+
+it("a sleeping bouille does not blink at any size while the mouse is still", () => {
+  const w = makeWorld();
+  const engine = createBouilleEngine(w.env);
+  const { node } = makeNode(0, 0, 64);
+  engine.track(node);
+  engine.update(node, { size: 64, state: "idle", sleeps: true });
+  w.world.visibility.get(node.root)?.(true);
+  expect(blinks(node, w.advance, 12_000)).toBe(0);
+});

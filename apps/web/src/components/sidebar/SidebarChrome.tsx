@@ -16,11 +16,11 @@ import {
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import yunooMark from "../../assets/yunoo-mark.svg";
 import {
   resolveEnvironmentIdentificationPillLabel,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import { BrandMark } from "../bots/BrandMark";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import {
@@ -112,7 +112,7 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        <SidebarBrandMark />
+        <SidebarBrandMark still />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
     </div>
@@ -167,10 +167,10 @@ function SidebarBrand() {
   );
 }
 
-function SidebarBrandMark() {
+function SidebarBrandMark({ still = false }: { still?: boolean }) {
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tracking-tight text-foreground">
-      <img alt="" className="size-5 shrink-0" src={yunooMark} />
+      <BrandMark size={20} className="shrink-0" still={still} />
       <span className="truncate">{"yunoo"}</span>
     </span>
   );
