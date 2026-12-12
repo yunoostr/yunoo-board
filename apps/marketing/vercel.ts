@@ -1,5 +1,7 @@
 import type { VercelConfig } from "@vercel/config/v1";
 
+const REMOVED_LOCALES = ["de", "es", "ja", "ko", "pl", "pt-br", "ru", "zh"];
+
 export const config: VercelConfig = {
   git: {
     deploymentEnabled: false,
@@ -29,6 +31,10 @@ export const config: VercelConfig = {
     },
   ],
   redirects: [
+    ...REMOVED_LOCALES.flatMap((locale) => [
+      { source: `/${locale}`, destination: "/", permanent: true },
+      { source: `/${locale}/download`, destination: "/download", permanent: true },
+    ]),
     {
       source: "/mobile",
       destination: "/download",

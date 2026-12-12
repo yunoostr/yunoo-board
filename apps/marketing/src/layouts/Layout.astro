@@ -15,7 +15,7 @@ import {
 import { messagesFor } from "../i18n";
 import {
   DEFAULT_LOCALE,
-  INDEXED_LOCALES,
+  LOCALES,
   type Locale,
   type LocalizedPath,
   localizedHref,
@@ -39,13 +39,13 @@ const {
   description = t.defaultDescription,
   jsonLd = [],
 } = Astro.props;
-const noindex = Astro.props.noindex ?? !INDEXED_LOCALES.some((entry) => entry.code === locale);
+const noindex = Astro.props.noindex ?? false;
 const homeHref = localizedHref(locale, "/");
 const downloadHref = localizedHref(locale, "/download");
 const languagePath = localizedPath ?? "/";
 // English-only pages still declare themselves, so every indexable page carries hreflang and x-default.
 const alternates = localizedPath
-  ? INDEXED_LOCALES.map((entry) => ({
+  ? LOCALES.map((entry) => ({
       hreflang: entry.code,
       href: absoluteUrl(localizedHref(entry.code, localizedPath)),
     }))
@@ -156,7 +156,7 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
           </div>
           <div class="site-foot-col">
             <b>{t.language}</b>
-            {INDEXED_LOCALES.map((entry) => (
+            {LOCALES.map((entry) => (
               <a
                 href={localizedHref(entry.code, languagePath)}
                 hreflang={entry.code}
