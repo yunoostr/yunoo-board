@@ -2,6 +2,8 @@
 
 yunoo supports running parallel agents—either spawned natively by a provider or delegated through yunoo's orchestration tools—so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
 
+For named teammates that keep their own instructions and memory and write to each other, see [Bots](./bots.md) and [Mail between bots](./bot-mail.md).
+
 ## Two kinds of subagents
 
 | Type                         | How it starts                                                                                                                                                        | Interactive?                                | Where approvals go                                       |

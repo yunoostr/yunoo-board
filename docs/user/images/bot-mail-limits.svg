@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="mail-limits-title mail-limits-desc">
+  <title id="mail-limits-title">When bot mail waits for you</title>
+  <desc id="mail-limits-desc">In one exchange, the first four messages are delivered and the fifth is held. In one chain of tasks opened by mail, the first eight are delivered and the ninth is held. A held message shows up in the Inbox under Between bots, where you can continue, answer both bots yourself, or stop.</desc>
+  <defs>
+    <marker id="mail-limits-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#8b7bff"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .chip { font-size: 13px; font-weight: 600; }
+    .card { fill: #1c1c1e; stroke: rgba(255,255,255,0.16); }
+    .soft { fill: #161617; stroke: rgba(255,255,255,0.1); }
+    .accent { fill: #1a1730; stroke: #8b7bff; stroke-opacity: 0.6; }
+    .warn { fill: #2a2110; stroke: #f5b83d; stroke-opacity: 0.8; }
+    .ok { fill: #12261d; stroke: #3fcf8e; stroke-opacity: 0.7; }
+    .line { stroke: #8b7bff; stroke-width: 2; fill: none; }
+    .thin { stroke: rgba(255,255,255,0.25); stroke-width: 1.5; fill: none; }
+  </style>
+  <rect width="960" height="320" rx="16" fill="#121212"/>
+  <text x="40" y="44" class="eyebrow">ONE EXCHANGE: A QUESTION AND ITS REPLIES</text>  <rect x="40" y="70" width="70" height="56" rx="12" class="ok"/>  <text x="75" y="104" class="label" text-anchor="middle">1</text>  <rect x="124" y="70" width="70" height="56" rx="12" class="ok"/>  <text x="159" y="104" class="label" text-anchor="middle">2</text>  <rect x="208" y="70" width="70" height="56" rx="12" class="ok"/>  <text x="243" y="104" class="label" text-anchor="middle">3</text>  <rect x="292" y="70" width="70" height="56" rx="12" class="ok"/>  <text x="327" y="104" class="label" text-anchor="middle">4</text>  <rect x="376" y="70" width="70" height="56" rx="12" class="warn"/>  <text x="411" y="104" class="label" text-anchor="middle">5</text>  <text x="40" y="150" class="sub">Messages 1 to 4 go through. The 5th waits for you.</text>  <path d="M456 98 H526" class="line" marker-end="url(#mail-limits-arrow)"/>  <rect x="530" y="56" width="390" height="190" rx="14" class="card"/>  <text x="552" y="90" class="label">Inbox, Between bots</text>  <text x="552" y="124" class="chip">Continue</text>  <text x="660" y="124" class="sub">4 more messages (8 for a chain)</text>  <text x="552" y="158" class="chip">Answer myself</text>  <text x="660" y="158" class="sub">your text goes to both bots</text>  <text x="552" y="192" class="chip">Stop</text>  <text x="660" y="192" class="sub">ends the exchange and its chain</text>  <text x="40" y="214" class="eyebrow">ONE CHAIN: EVERY TASK OPENED BY MAIL</text>  <rect x="40" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="59" y="257" class="chip" text-anchor="middle">1</text>  <rect x="88" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="107" y="257" class="chip" text-anchor="middle">2</text>  <rect x="136" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="155" y="257" class="chip" text-anchor="middle">3</text>  <rect x="184" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="203" y="257" class="chip" text-anchor="middle">4</text>  <rect x="232" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="251" y="257" class="chip" text-anchor="middle">5</text>  <rect x="280" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="299" y="257" class="chip" text-anchor="middle">6</text>  <rect x="328" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="347" y="257" class="chip" text-anchor="middle">7</text>  <rect x="376" y="232" width="38" height="38" rx="9" class="ok"/>  <text x="395" y="257" class="chip" text-anchor="middle">8</text>  <rect x="424" y="232" width="38" height="38" rx="9" class="warn"/>  <text x="443" y="257" class="chip" text-anchor="middle">9</text>  <text x="40" y="296" class="sub">Messages 1 to 8 go through, whichever bots send them. The 9th waits for you.</text>
+</svg>

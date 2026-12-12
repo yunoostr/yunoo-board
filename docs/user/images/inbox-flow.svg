@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" role="img" aria-labelledby="inbox-title inbox-desc">
+  <title id="inbox-title">How the Inbox sorts what bots send you</title>
+  <desc id="inbox-desc">Five kinds of decision (plan to approve, between bots, ready to merge, question, approval) land in the Needs you tab, and the sidebar badge counts them. Once you decide they move to Done with the outcome. Task finished and Preview ready are updates: they sit in the Updates tab and are never counted in the badge.</desc>
+  <defs>
+    <marker id="inbox-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#8b7bff"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .chip { font-size: 13px; font-weight: 600; }
+    .card { fill: #1c1c1e; stroke: rgba(255,255,255,0.16); }
+    .soft { fill: #161617; stroke: rgba(255,255,255,0.1); }
+    .accent { fill: #1a1730; stroke: #8b7bff; stroke-opacity: 0.6; }
+    .warn { fill: #2a2110; stroke: #f5b83d; stroke-opacity: 0.8; }
+    .ok { fill: #12261d; stroke: #3fcf8e; stroke-opacity: 0.7; }
+    .line { stroke: #8b7bff; stroke-width: 2; fill: none; }
+    .thin { stroke: rgba(255,255,255,0.25); stroke-width: 1.5; fill: none; }
+  </style>
+  <rect width="960" height="470" rx="16" fill="#121212"/>
+  <text x="40" y="44" class="eyebrow">DECISIONS</text>  <rect x="40" y="56" width="230" height="232" rx="14" class="warn"/>  <rect x="56" y="72" width="198" height="34" rx="17" class="card"/>  <text x="155" y="94" class="chip" text-anchor="middle">Plan to approve</text>  <rect x="56" y="114" width="198" height="34" rx="17" class="card"/>  <text x="155" y="136" class="chip" text-anchor="middle">Between bots</text>  <rect x="56" y="156" width="198" height="34" rx="17" class="card"/>  <text x="155" y="178" class="chip" text-anchor="middle">Ready to merge</text>  <rect x="56" y="198" width="198" height="34" rx="17" class="card"/>  <text x="155" y="220" class="chip" text-anchor="middle">Question</text>  <rect x="56" y="240" width="198" height="34" rx="17" class="card"/>  <text x="155" y="262" class="chip" text-anchor="middle">Approval</text>  <path d="M270 172 H346" class="line" marker-end="url(#inbox-arrow)"/>  <rect x="350" y="92" width="250" height="160" rx="14" class="card"/>  <text x="375" y="130" class="label">Needs you</text>  <rect x="375" y="146" width="180" height="28" rx="14" class="warn"/>  <text x="465" y="165" class="sub" text-anchor="middle">5 waiting</text>  <text x="375" y="204" class="sub">The Inbox badge in the</text>  <text x="375" y="222" class="sub">sidebar shows this number</text>  <path d="M600 172 H676" class="line" marker-end="url(#inbox-arrow)"/>  <text x="638" y="158" class="sub" text-anchor="middle">you decide</text>  <rect x="680" y="92" width="240" height="160" rx="14" class="ok"/>  <text x="705" y="130" class="label">Done</text>  <text x="705" y="164" class="sub">Approved, Answered, Merged,</text>  <text x="705" y="182" class="sub">Continued, Stopped, Denied,</text>  <text x="705" y="200" class="sub">Changes requested</text>  <text x="40" y="330" class="eyebrow">UPDATES</text>  <rect x="40" y="342" width="230" height="100" rx="14" class="soft"/>  <rect x="56" y="354" width="198" height="32" rx="16" class="card"/>  <text x="155" y="375" class="chip" text-anchor="middle">Task finished</text>  <rect x="56" y="394" width="198" height="32" rx="16" class="card"/>  <text x="155" y="415" class="chip" text-anchor="middle">Preview ready</text>  <path d="M270 392 H346" class="line" marker-end="url(#inbox-arrow)"/>  <rect x="350" y="342" width="570" height="100" rx="14" class="card"/>  <text x="375" y="382" class="label">Updates</text>  <text x="375" y="406" class="sub">Nothing to decide, so the badge never counts them.</text>  <text x="375" y="426" class="sub">The tab shows how many you have not read.</text>
+</svg>

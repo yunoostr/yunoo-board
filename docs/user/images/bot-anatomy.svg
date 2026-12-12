@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-labelledby="bot-anatomy-title bot-anatomy-desc">
+  <title id="bot-anatomy-title">What a bot is made of</title>
+  <desc id="bot-anatomy-desc">A bot named Arthur, a blue round bouille with the role Web developer, is stored in one folder on the host. It holds seven things you set: name and role, model and effort, permissions, instructions, skills, memory and projects.</desc>
+  <defs>
+    <marker id="bot-anatomy-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#8b7bff"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .chip { font-size: 13px; font-weight: 600; }
+    .card { fill: #1c1c1e; stroke: rgba(255,255,255,0.16); }
+    .soft { fill: #161617; stroke: rgba(255,255,255,0.1); }
+    .accent { fill: #1a1730; stroke: #8b7bff; stroke-opacity: 0.6; }
+    .warn { fill: #2a2110; stroke: #f5b83d; stroke-opacity: 0.8; }
+    .ok { fill: #12261d; stroke: #3fcf8e; stroke-opacity: 0.7; }
+    .line { stroke: #8b7bff; stroke-width: 2; fill: none; }
+    .thin { stroke: rgba(255,255,255,0.25); stroke-width: 1.5; fill: none; }
+  </style>
+  <rect width="960" height="390" rx="16" fill="#121212"/>
+  <rect x="40" y="56" width="250" height="304" rx="14" class="card"/><g transform="translate(90 92) scale(1.5)"><g fill="#38a8f5"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z"/></g><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/></g>  <text x="165" y="280" class="label" text-anchor="middle">Arthur</text>  <text x="165" y="302" class="sub" text-anchor="middle">Web developer</text>  <text x="165" y="336" class="sub" text-anchor="middle">~/.yunoo/bots/arthur/</text>  <text x="350" y="44" class="eyebrow">WHAT YOU SET</text>  <path d="M330 80 V336" class="thin"/>
+  <path d="M330 76 H350" class="thin"/>
+  <rect x="350" y="56" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="81" class="label">Name and role</text>  <text x="540" y="81" class="sub">Shown in the sidebar and on the Bots page</text>  <path d="M330 120 H350" class="thin"/>
+  <rect x="350" y="100" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="125" class="label">Model and effort</text>  <text x="540" y="125" class="sub">Claude or Codex. Empty uses the project default</text>  <path d="M330 164 H350" class="thin"/>
+  <rect x="350" y="144" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="169" class="label">Permissions</text>  <text x="540" y="169" class="sub">Supervised to Full access, Full access by default</text>  <path d="M330 208 H350" class="thin"/>
+  <rect x="350" y="188" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="213" class="label">Instructions</text>  <text x="540" y="213" class="sub">SOUL.md, given to the bot at every task</text>  <path d="M330 252 H350" class="thin"/>
+  <rect x="350" y="232" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="257" class="label">Skills</text>  <text x="540" y="257" class="sub">The ones you turn on in its profile</text>  <path d="M330 296 H350" class="thin"/>
+  <rect x="350" y="276" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="301" class="label">Memory</text>  <text x="540" y="301" class="sub">MEMORY.md and one note per topic</text>  <path d="M330 340 H350" class="thin"/>
+  <rect x="350" y="320" width="570" height="40" rx="8" class="soft"/>  <text x="368" y="345" class="label">Projects</text>  <text x="540" y="345" class="sub">Added when the bot gets work in one</text>
+</svg>
