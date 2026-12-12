@@ -156,7 +156,6 @@ async function renderAssets(marks: Marks) {
     ["public/favicon-32x32.png", favicon32],
     ["public/apple-touch-icon.png", appleTouch],
     ["src/assets/icon.webp", siteIcon],
-    ["src/assets/icon-nightly.webp", siteIcon],
     ["src/assets/social-card.webp", siteCard],
   ] as const;
   for (const [file, contents] of site) generated.set(`${MARKETING_DIRECTORY}/${file}`, contents);
