@@ -740,7 +740,7 @@ describe("EnvironmentThreads", () => {
     }),
   );
 
-  it.effect("opens a cached live subagent with a snapshot instead of resuming (#44183)", () =>
+  it.effect("opens a cached live subagent with a snapshot instead of resuming", () =>
     Effect.gen(function* () {
       const at = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
       const waiting: OrchestrationV2Subagent = {
@@ -787,7 +787,7 @@ describe("EnvironmentThreads", () => {
     }),
   );
 
-  describe("cached work (#18188)", () => {
+  describe("cached work", () => {
     const at = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
     const parentThreadId = ThreadId.make("thread:parent");
     const command = (
@@ -2211,41 +2211,39 @@ describe("EnvironmentThreads", () => {
     }),
   );
 
-  it.effect(
-    "resubscribes after a snapshot decode defect ends the thread subscription (#23041)",
-    () =>
-      Effect.gen(function* () {
-        const harness = yield* makeHarness({ httpSnapshot: { _tag: "unavailable" } });
-        yield* SubscriptionRef.changes(harness.subscriptionCount).pipe(
-          Stream.filter((count) => count >= 1),
-          Stream.runHead,
-        );
-        yield* Queue.offer(harness.inputs, TEST_DEFECT);
-        const failed = yield* awaitThreadState(harness.observed, (value) =>
-          Option.isSome(value.error),
-        );
-        expect(failed.status).toBe("empty");
-        expect(Option.getOrThrow(failed.error)).toBe("Could not synchronize the thread.");
+  it.effect("resubscribes after a snapshot decode defect ends the thread subscription", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ httpSnapshot: { _tag: "unavailable" } });
+      yield* SubscriptionRef.changes(harness.subscriptionCount).pipe(
+        Stream.filter((count) => count >= 1),
+        Stream.runHead,
+      );
+      yield* Queue.offer(harness.inputs, TEST_DEFECT);
+      const failed = yield* awaitThreadState(harness.observed, (value) =>
+        Option.isSome(value.error),
+      );
+      expect(failed.status).toBe("empty");
+      expect(Option.getOrThrow(failed.error)).toBe("Could not synchronize the thread.");
 
-        yield* TestClock.adjust("60 seconds");
-        expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(2);
+      yield* TestClock.adjust("60 seconds");
+      expect(yield* SubscriptionRef.get(harness.subscriptionCount)).toBe(2);
 
-        yield* Queue.offer(
-          harness.inputs,
-          snapshot({
-            ...BASE_PROJECTION,
-            thread: { ...BASE_PROJECTION.thread, title: "Recovered thread" },
-          }),
-        );
-        const recovered = yield* awaitThreadState(
-          harness.observed,
-          (value) =>
-            value.status === "live" &&
-            Option.isSome(value.data) &&
-            value.data.value.thread.title === "Recovered thread",
-        );
-        expect(Option.isNone(recovered.error)).toBe(true);
-      }),
+      yield* Queue.offer(
+        harness.inputs,
+        snapshot({
+          ...BASE_PROJECTION,
+          thread: { ...BASE_PROJECTION.thread, title: "Recovered thread" },
+        }),
+      );
+      const recovered = yield* awaitThreadState(
+        harness.observed,
+        (value) =>
+          value.status === "live" &&
+          Option.isSome(value.data) &&
+          value.data.value.thread.title === "Recovered thread",
+      );
+      expect(Option.isNone(recovered.error)).toBe(true);
+    }),
   );
 
   it.effect("publishes a 20-event catch-up as one state change at its marker", () =>

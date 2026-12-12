@@ -6981,23 +6981,6 @@
     " öffnen"
   ],
   "e7f16bdbdf14c95c": "Ungültige Tastenkürzel-Konfiguration",
-  "5f1cce2a6ac695db": "Deine Threads werden wiederhergestellt…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["total"],
-          " Thread wird aus der vorherigen Version migriert. Du kannst weiterarbeiten, während das läuft."
-        ],
-        "other": [
-          ["total"],
-          " Threads werden aus der vorherigen Version migriert. Du kannst weiterarbeiten, während das läuft."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "Diese Umgebung wird von ",
     {
@@ -15346,7 +15329,7 @@
   "a8df2967c0a42400": "Wird an den Benennungs-Prompt angehängt. Das Modell gibt den vollständigen Branch-Namen zurück; kein Präfix oder Suffix wird ergänzt.",
   "70f2226cebb3a0b0": "Anweisungen zur Branch-Benennung auf Standard zurücksetzen",
   "fbda18083a6279a9": "Gemischt. Gib Anweisungen ein, die für alle ausgewählten Ziele gelten.",
-  "dbbca9164c6ebe4b": "Verwende julius/ gefolgt von der Issue-ID und einer kurzen Beschreibung.",
+  "31f06e899e393522": "Verwende yunoo/ gefolgt von der Issue-ID und einer kurzen Beschreibung.",
   "39960648c227d717": "keine Cookies",
   "71d689a2e5a69553": [
     [
@@ -18581,7 +18564,7 @@
     ["organization"],
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
-  "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Rechtliches",
   "2265ff84e6c88e77": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die yunoo verwendet.",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",

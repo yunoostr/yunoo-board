@@ -156,8 +156,8 @@ describe("applyClaudePromptEffortPrefix", () => {
     expect(applyClaudePromptEffortPrefix("Investigate this failure", "ultrathink")).toBe(
       "Ultrathink:\nInvestigate this failure",
     );
-    expect(applyClaudePromptEffortPrefix("/home/theo/app.ts crashed on load", "ultrathink")).toBe(
-      "Ultrathink:\n/home/theo/app.ts crashed on load",
+    expect(applyClaudePromptEffortPrefix("/home/bob/app.ts crashed on load", "ultrathink")).toBe(
+      "Ultrathink:\n/home/bob/app.ts crashed on load",
     );
   });
 });
@@ -194,7 +194,7 @@ describe("readCustomModelEntries", () => {
 });
 
 describe("withImplicitFastModeDefault", () => {
-  // regression: #2981 a remembered Fast mode choice must survive the implicit default on new chats
+  // regression: a remembered Fast mode choice must survive the implicit default on new chats
   it("injects fastMode false only when the model exposes fastMode and no selection exists", () => {
     const caps = createModelCapabilities({
       optionDescriptors: [{ id: "fastMode", label: "Fast", type: "boolean", currentValue: true }],

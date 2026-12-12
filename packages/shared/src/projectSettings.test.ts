@@ -20,7 +20,7 @@ const projectId = ProjectId.make("project-a");
 const otherProjectId = ProjectId.make("project-b");
 
 describe("resolveSendEnvMode", () => {
-  // regression: #21404 non-git projects send from the current checkout, git repos keep their mode
+  // regression: non-git projects send from the current checkout, git repos keep their mode
   it.each(["worktree"] as const)("uses local for non-git projects requesting %s", (mode) => {
     expect(resolveSendEnvMode({ requestedEnvMode: mode, isGitRepo: false })).toBe("local");
   });
@@ -101,7 +101,7 @@ describe("resolveProjectSettings", () => {
     expect(resolved.sources.defaultModelSelection).toBe("environment");
   });
 
-  // regression: #17556 a hidden project default silently became the catalog's first model
+  // regression: a hidden project default silently became the catalog's first model
   it.each([
     ["hidden", ["gpt-5.6-terra", "gpt-5.6-sol"], [], "gpt-6.1-sol", "environment"],
     ["visible", ["gpt-5.6-terra"], [], "gpt-5.6-sol", "project"],

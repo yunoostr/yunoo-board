@@ -17,8 +17,8 @@ const user = (id: string, displayName: string) => ({
   email: `${displayName}@acme.test`,
   avatarUrl: null,
 });
-const JULIUS = user("usr_julius", "julius");
-const THEO = user("usr_theo", "theo");
+const ALICE = user("usr_alice", "alice");
+const BOB = user("usr_bob", "bob");
 
 const state = (name: string, type: string, position = 0) => ({
   id: `st_${name.toLowerCase().replaceAll(" ", "-")}`,
@@ -54,9 +54,9 @@ const issue = (
       ],
     },
   },
-  creator: JULIUS,
+  creator: ALICE,
   botActor: null,
-  assignee: THEO,
+  assignee: BOB,
   labels: { nodes: [{ id: "lbl_bug", name: "Bug", color: "#f00" }] },
   // The detail query's own read of every label; a listing ignores it.
   allLabels: { nodes: [{ id: "lbl_bug", name: "Bug", color: "#f00" }] },
@@ -179,7 +179,7 @@ describe("LinearIssueTracker", () => {
     Effect.gen(function* () {
       const { tracker, requests } = fakeLinear({
         YunooViewer: () => ({
-          viewer: JULIUS,
+          viewer: ALICE,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),
@@ -188,9 +188,9 @@ describe("LinearIssueTracker", () => {
             team: { key: { eq: "ENG" } },
             state: { type: { nin: ["completed", "canceled", "duplicate"] } },
             // "Assigned to me" survives an assignee filter: both must hold.
-            assignee: { displayName: { eq: "julius" } },
+            assignee: { displayName: { eq: "alice" } },
             and: [
-              { assignee: { displayName: { eq: "theo" } } },
+              { assignee: { displayName: { eq: "bob" } } },
               { labels: { some: { name: { eq: "Bug" } } } },
             ],
           });
@@ -217,9 +217,9 @@ describe("LinearIssueTracker", () => {
         ...target,
         state: "open",
         involvement: "assigned",
-        viewer: "julius",
+        viewer: "alice",
         labels: ["Bug"],
-        assignee: "theo",
+        assignee: "bob",
         sort: "created",
         limit: 50,
       });
@@ -232,8 +232,8 @@ describe("LinearIssueTracker", () => {
       expect(page.items.map((item) => item.commentCount)).toEqual([0, 0]);
       expect(page.items[0]).toMatchObject({
         closedAt: "2026-07-03T00:00:00.000Z",
-        author: { login: "julius", name: "julius" },
-        assignees: [{ login: "theo", name: "theo" }],
+        author: { login: "alice", name: "alice" },
+        assignees: [{ login: "bob", name: "bob" }],
         labels: [{ name: "Bug", color: "#f00" }],
       });
       // The stored key goes in as-is, not as a bearer token.
@@ -270,7 +270,7 @@ describe("LinearIssueTracker", () => {
     Effect.gen(function* () {
       const { tracker } = fakeLinear({
         YunooViewer: () => ({
-          viewer: JULIUS,
+          viewer: ALICE,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),
@@ -283,17 +283,17 @@ describe("LinearIssueTracker", () => {
                   body: "hi",
                   createdAt: "2026-07-02T01:00:00.000Z",
                   url: "https://linear.app/acme/issue/ENG-7#comment-cmt_1",
-                  user: THEO,
+                  user: BOB,
                   botActor: null,
-                  reactions: [{ id: "r1", emoji: "+1", user: JULIUS }],
+                  reactions: [{ id: "r1", emoji: "+1", user: ALICE }],
                 },
               ],
               pageInfo: { hasNextPage: true, endCursor: "cmt_cur" },
             },
             reactions: [
-              { id: "r2", emoji: "🚀", user: THEO },
-              { id: "r3", emoji: "rocket", user: JULIUS },
-              { id: "r4", emoji: "🤷", user: THEO },
+              { id: "r2", emoji: "🚀", user: BOB },
+              { id: "r3", emoji: "rocket", user: ALICE },
+              { id: "r4", emoji: "🤷", user: BOB },
             ],
             attachments: {
               nodes: [
@@ -317,7 +317,7 @@ describe("LinearIssueTracker", () => {
                   fromState: state("Todo", "unstarted"),
                   toState: state("Done", "completed"),
                   fromAssignee: null,
-                  toAssignee: JULIUS,
+                  toAssignee: ALICE,
                   addedLabels: [{ id: "lbl_bug", name: "Bug", color: "#f00" }],
                   removedLabels: null,
                   fromTitle: null,
@@ -330,7 +330,7 @@ describe("LinearIssueTracker", () => {
       });
       const api = yield* tracker;
       const detail = yield* api.getIssue({ ...target, key: "eng-7" });
-      expect(detail.viewer).toBe("julius");
+      expect(detail.viewer).toBe("alice");
       expect(detail.body).toBe("body");
       expect((yield* api.probeCredential({ token: "token", fields: {} })).workspace).toBe("acme");
       // The team's own workflow, in Linear's order, with the category each state falls in.
@@ -346,12 +346,12 @@ describe("LinearIssueTracker", () => {
       ]);
       // Grouped per emoji, the viewer left out of the names; an emoji outside the vocabulary is dropped.
       expect(detail.reactions).toEqual([
-        { content: "rocket", count: 2, actors: ["theo"], viewerHasReacted: true },
+        { content: "rocket", count: 2, actors: ["bob"], viewerHasReacted: true },
       ]);
       expect(detail.events.map((event) => [event.kind, event.detail])).toEqual([
         ["closed", "Done"],
         ["labeled", "Bug"],
-        ["assigned", "julius"],
+        ["assigned", "alice"],
       ]);
       expect(detail.events[0]?.actor).toEqual({
         isBot: true,
@@ -379,7 +379,7 @@ describe("LinearIssueTracker", () => {
       const updates: Array<unknown> = [];
       const { tracker } = fakeLinear({
         YunooViewer: () => ({
-          viewer: JULIUS,
+          viewer: ALICE,
           organization: { urlKey: "acme" },
           teams: { nodes: [] },
         }),

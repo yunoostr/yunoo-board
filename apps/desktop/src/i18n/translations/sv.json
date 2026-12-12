@@ -1,13 +1,5 @@
 {
   "29b1f1b424176cee": "yunoo kunde inte starta",
-  "8c717789012cf0ab": "yunoo kunde inte flytta dina data",
-  "dd234af27b61d00e": [
-    "Dina data finns kvar oförändrade i ",
-    ["legacy"],
-    ", och yunoo använder dem tills vidare. Flytten till ",
-    ["home"],
-    " försöks igen vid nästa start."
-  ],
   "447da93fca4d689b": "Den här yunoo-hemkatalogen är inte tillgänglig",
   "db9dc58345583135": "Ange rotadressen till en aktiv yunoo-utvecklingsserver på den här enheten, i ditt lokala nätverk eller i ditt tailnet.",
   "be9c862bf6362cf6": "Ange hela sökvägen till en byggmapp med index.html.",

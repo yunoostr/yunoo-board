@@ -56,7 +56,6 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Install yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md): Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
-- [Threads from older yunoo versions](./thread-migration.md) - V1 → V2 database migration, the move from `~/.t3`, and recovery backups.
 
 ### Your team
 

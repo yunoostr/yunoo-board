@@ -148,9 +148,6 @@ export default defineConfig({
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
       entry: ["src/preload.ts"],
-      deps: {
-        alwaysBundle: (id) => id === "@yunoo/shared/legacyBrand",
-      },
     },
     {
       format: "cjs",

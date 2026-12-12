@@ -6942,25 +6942,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuración de atajos de teclado no válida",
-  "5f1cce2a6ac695db": "Restaurando tus hilos…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migrando ",
-          ["total"],
-          " hilo de la versión anterior. Puedes seguir trabajando mientras termina."
-        ],
-        "other": [
-          "Migrando ",
-          ["total"],
-          " hilos de la versión anterior. Puedes seguir trabajando mientras termina."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "Este entorno lo gestiona ",
     {
@@ -15318,7 +15299,7 @@
   "a8df2967c0a42400": "Se añaden al prompt de nombres. El modelo devuelve el nombre completo de la rama; no se añade prefijo ni sufijo.",
   "70f2226cebb3a0b0": "Restablecer las instrucciones de nomenclatura de ramas al valor predeterminado",
   "fbda18083a6279a9": "Mixto. Introduce instrucciones para aplicarlas a todos los destinos seleccionados.",
-  "dbbca9164c6ebe4b": "Usa julius/ seguido del ID de la issue y una descripción breve.",
+  "31f06e899e393522": "Usa yunoo/ seguido del ID de la issue y una descripción breve.",
   "39960648c227d717": "sin cookies",
   "71d689a2e5a69553": [
     [
@@ -18563,7 +18544,7 @@
     ["organization"],
     ". Algunos ajustes y funciones siguen su política."
   ],
-  "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Legal",
   "2265ff84e6c88e77": "Avisos de las dependencias, recursos y herramientas opcionales que usa yunoo.",
   "cbf6a6bbc17e75e1": "Muestra un aviso cuando otro hilo termina, falla o necesita una respuesta o aprobación mientras la app está en primer plano.",

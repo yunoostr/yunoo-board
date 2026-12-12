@@ -22,7 +22,6 @@ import type {
   ThreadId,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
-import { CHECKPOINT_REF_ROOT, LEGACY_HOME_DIR_NAME } from "@yunoo/shared/legacyBrand";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import { resolveGitWorktreePath } from "@yunoo/shared/devHome";
 import { makeDrainableWorker } from "@yunoo/shared/DrainableWorker";
@@ -65,7 +64,7 @@ import { isFilesystemRoot, managedWorktreesDirectories } from "./worktreesDirect
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "./vcs/GitVcsDriverCore.ts";
-import { CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
+import { CHECKPOINT_REF_ROOT, CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
 import { isLinkedWorktree, removeLinkedWorktree } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
@@ -1101,7 +1100,6 @@ const make = Effect.gen(function* () {
             "HEAD",
             // Checkpoint refs hold workspace snapshots, not commits a user could lose.
             `--exclude=${CHECKPOINT_REF_ROOT}/*`,
-            "--exclude=refs/yunoo/*",
             "--all",
             "--reflog",
             "--not",
@@ -1296,13 +1294,9 @@ const make = Effect.gen(function* () {
     const roots: Array<string> = [];
     // A git worktree's dev home is seeded from real data, so its threads and any
     // copied settings can point at the developer's real worktrees.
-    // Worktrees started before the move to .yunoo keep their .yunoo dev home.
     const worktree = yield* resolveGitWorktreePath(config.baseDir);
     const isWorktreeDevHome =
-      worktree !== undefined &&
-      [".yunoo", LEGACY_HOME_DIR_NAME].some(
-        (name) => path.join(worktree, name) === path.resolve(config.baseDir),
-      );
+      worktree !== undefined && path.join(worktree, ".yunoo") === path.resolve(config.baseDir);
     for (const directory of isWorktreeDevHome
       ? [config.worktreesDir]
       : managedWorktreesDirectories(

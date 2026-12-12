@@ -112,7 +112,7 @@ describe("workspace file previews", () => {
 });
 
 describe("media path parsing", () => {
-  // regression: #9023 media kind comes from the decoded pathname, ignoring query and hash
+  // regression: media kind comes from the decoded pathname, ignoring query and hash
   it.each([
     ["https://cdn.example/clip.webm?download=1#t=2", "video"],
     ["https://example.com/download?name=recording.mp4", null],

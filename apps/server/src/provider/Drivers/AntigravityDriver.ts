@@ -43,7 +43,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as AcpErrors from "effect-acp/errors";
+import * as AcpErrors from "@yunoo/effect-acp/errors";
 
 import * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
 import {

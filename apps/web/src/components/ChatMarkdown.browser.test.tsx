@@ -950,7 +950,7 @@ describe("ChatMarkdown Windows file links", () => {
   const environmentId = EnvironmentId.make("env-windows");
   const renderWindows = (text: string, parseRawHtml: boolean) =>
     renderText(text, {
-      cwd: "C:/Users/shawn/project",
+      cwd: "C:/Users/alice/project",
       environmentId,
       lineBreaks: !parseRawHtml,
       parseRawHtml,

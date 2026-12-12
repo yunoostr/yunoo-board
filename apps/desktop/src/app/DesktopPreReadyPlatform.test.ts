@@ -127,7 +127,7 @@ describe("DesktopPreReadyPlatform", () => {
         assert.equal(identity.desktopName, "dev.yunoo.App.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/xdg/dev.yunoo.App/open-url %U");
         assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
-        assert.include(identity.desktopEntry ?? "", "Name=yunoo (Beta)");
+        assert.include(identity.desktopEntry ?? "", "Name=yunoo");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/yunoo;");
         assert.include(identity.desktopEntry ?? "", "Icon=/xdg/icons/dev.yunoo.App.desktop.png");
         assert.equal(

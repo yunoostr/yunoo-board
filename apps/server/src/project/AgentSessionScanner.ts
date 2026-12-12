@@ -1,4 +1,3 @@
-import { LEGACY_HOME_DIR_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeOS from "node:os";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeZlib from "node:zlib";
@@ -908,8 +907,7 @@ function isYunooManagedWorktree(
   const normalized = normalizeForWorktreeMatch(candidatePath, caseFold);
   return (
     normalized.startsWith(normalizeForWorktreeMatch(worktreesDir, caseFold)) ||
-    normalized.includes("/.yunoo/worktrees/") ||
-    normalized.includes(`/${LEGACY_HOME_DIR_NAME}/worktrees/`)
+    normalized.includes("/.yunoo/worktrees/")
   );
 }
 

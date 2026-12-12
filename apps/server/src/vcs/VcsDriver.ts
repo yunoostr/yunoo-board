@@ -1,5 +1,4 @@
 import * as Context from "effect/Context";
-import { CHECKPOINT_REF_ROOT } from "@yunoo/shared/legacyBrand";
 import type * as Effect from "effect/Effect";
 
 import type {
@@ -12,6 +11,7 @@ import type {
 import { CheckpointRef } from "@yunoo/contracts";
 import * as VcsProcess from "./VcsProcess.ts";
 
+export const CHECKPOINT_REF_ROOT = "refs/yunoo";
 export const CHECKPOINT_REFS_PREFIX = `${CHECKPOINT_REF_ROOT}/orchestration-v2/checkpoints`;
 
 export interface VcsCaptureCheckpointInput {

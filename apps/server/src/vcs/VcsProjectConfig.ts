@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_CONFIG_DIR } from "@yunoo/shared/legacyBrand";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -73,26 +72,23 @@ export const make = Effect.gen(function* () {
   const findConfigPath = Effect.fn("VcsProjectConfig.findConfigPath")(function* (cwd: string) {
     let current = cwd;
     while (true) {
-      for (const directory of [".yunoo", LEGACY_PROJECT_CONFIG_DIR]) {
-        const candidate = path.join(current, directory, "vcs.json");
-        const exists = yield* fileSystem.exists(candidate).pipe(
-          Effect.mapError(
-            (cause) =>
-              new VcsProjectConfigError({
-                operation: "inspect",
-                cwd,
-                configPath: candidate,
-                cause,
-              }),
-          ),
-          Effect.catchTags({
-            VcsProjectConfigError: (error) =>
-              logVcsProjectConfigError(error).pipe(Effect.as(false)),
-          }),
-        );
-        if (exists) {
-          return Option.some(candidate);
-        }
+      const candidate = path.join(current, ".yunoo", "vcs.json");
+      const exists = yield* fileSystem.exists(candidate).pipe(
+        Effect.mapError(
+          (cause) =>
+            new VcsProjectConfigError({
+              operation: "inspect",
+              cwd,
+              configPath: candidate,
+              cause,
+            }),
+        ),
+        Effect.catchTags({
+          VcsProjectConfigError: (error) => logVcsProjectConfigError(error).pipe(Effect.as(false)),
+        }),
+      );
+      if (exists) {
+        return Option.some(candidate);
       }
 
       const parent = path.dirname(current);
