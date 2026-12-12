@@ -7,7 +7,7 @@ Run [Muse Code](https://dev.meta.ai/docs/muse-code) on your yunoo server. Muse C
 1. Install Muse Code on the server machine and run `muse login` as the user running yunoo.
 2. Open **Settings → Providers**, select the environment, enable **Muse Code** (set **Binary path** if not on `PATH`), and refresh provider status.
 
-> Note: Provider status does not verify login—if you are signed out, turns fail until you run `muse login` on the host.
+> Note: Provider status does not verify login - if you are signed out, turns fail until you run `muse login` on the host.
 
 - **API key**: yunoo ignores inherited server `META_API_KEY`. To bill an instance via API key instead of `muse login`, add `META_API_KEY` in that instance's **Environment** settings (overrides the saved login).
 - **Multiple instances**: Instances on the same host share `muse login` unless given their own `META_API_KEY`.

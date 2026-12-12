@@ -1,6 +1,6 @@
 # Updating yunoo
 
-yunoo has no update button and no update check: it never looks for a new version of itself.
+yunoo never checks for a new version of itself, so you update it yourself.
 
 ## Update the desktop app
 
@@ -20,9 +20,9 @@ vp i
 vp run build
 ```
 
-After updating from a release that installed the `yunoo` command, run `yunoo service install` once so the background service runs the `yunoo` executable. An old `yunoo` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
+If your background service was installed by an older `t3` command, run `yunoo service install` once so it runs the `yunoo` executable. The old `t3` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
 
-Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, rebuild yunoo on the server's machine the same way.
+Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, update yunoo on the server's machine the same way.
 
 ## Continue threads after restarts
 
@@ -38,5 +38,5 @@ Open **Settings → Providers** and click **Update now** on individual providers
 
 ## Troubleshooting
 
-- **Version mismatch**: Rebuild whichever side (app or server) the connection notice names.
-- **Desktop won't start**: The recovery window shows the failure details. Use **Copy details** for a bug report, then pull and rebuild, or check out the last version that started.
+- **Version mismatch**: Update whichever side (app or server) the connection notice names.
+- **Desktop won't start**: The recovery window shows the failure details. Use **Copy details** for a bug report, then install the previous release, or pull and rebuild from source.

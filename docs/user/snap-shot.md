@@ -1,6 +1,6 @@
 # SnapShots
 
-Capture any window on your desktop—along with its app name, window title, and accessibility text/controls—and attach it directly to your current draft so agents can reason about what's on screen.
+Capture any window on your desktop - along with its app name, window title, and accessibility text/controls - and attach it directly to your current draft so agents can reason about what's on screen.
 
 Available in the desktop app on **macOS**, **Windows**, and **Linux (Wayland)** (X11 is not supported). Off by default.
 

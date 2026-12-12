@@ -2,13 +2,21 @@
 slug: index
 ---
 
-# yunoo User Guide
+# yunoo
 
-Welcome to yunoo. This guide explains how yunoo works, what you need before starting, what to expect, and where to find documentation for every feature.
+yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
+
+![Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, send their decisions to one inbox, and you answer from it](./images/team.svg)
+
+## Start here
+
+- [Install yunoo](./install.md): the desktop app, or the `yunoo` command.
+- [Your first bot](./bots.md): create a bot and hand it an issue.
+- [Run yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
 ## How yunoo works
 
-yunoo is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop** and **web**.
+Your bots work through the coding agents already installed on your computer (or server). yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
 
 > The mobile apps, the cloud relay and automatic updates are not available in yunoo. Pages that describe them are kept for reference.
 
@@ -20,6 +28,7 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 - **yunoo is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
+- **Bots**: Named teammates with a role, a model, instructions and a memory. They take tasks, write to each other, and bring you the decisions that are yours ([Bots](./bots.md)).
 - **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
 
 ## Prerequisites and expectations
@@ -47,7 +56,14 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 - [Install yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md): Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
-- [Threads from older yunoo versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
+- [Threads from older yunoo versions](./thread-migration.md) - V1 → V2 database migration, the move from `~/.t3`, and recovery backups.
+
+### Your team
+
+- [Bots](./bots.md) - Create a bot, pick its model and skills, the templates, and the Team lead.
+- [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
+- [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, the exchange and chain limits, and what comes to you.
+- [Issues](./issues.md) - Issues kept by yunoo, and assigning one to a bot that posts a plan and waits for your go.
 
 ### Everyday workflow
 
@@ -110,11 +126,11 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 ### Operations, monitoring & admin
 
 - [Running yunoo in the background](./background-service.md): Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
-- [Updating yunoo](./updating.md) — Updating from source, providers, and restart continuation.
+- [Updating yunoo](./updating.md) - Updating from a release or source, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
 - [Maintenance, power, and diagnostics](./diagnostics.md): Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
 - [CLI reference (`yunoo`)](./cli.md): Complete overview of `yunoo` subcommands.
-- [Data yunoo sends and diagnostics](./telemetry.md) — What leaves your machine, relay diagnostics, and OTLP export.
-- [Triage an issue](./triage.md) — Letting an agent investigate a yunoo bug and draft an issue.
+- [Data yunoo sends and diagnostics](./telemetry.md) - What leaves your machine and OTLP export.
+- [Triage an issue](./triage.md) - Letting an agent investigate a yunoo bug and draft an issue, in the app or with `yunoo triage`.
 - [Managed policy](./managed-policy.md): Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
 - [Open source licenses](./open-source-licenses.md): Viewing third-party license notices in the app.
