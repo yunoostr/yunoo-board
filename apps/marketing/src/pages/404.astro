@@ -21,7 +21,7 @@ import Layout from "../layouts/Layout.astro";
       <div class="piece" data-scene>
         <div class="lr">
           <span class="t mono">GET /this-page</span>
-          <span class="st swap"><i>checking</i><b class="bad">404</b></span>
+          <span class="st swap"><i aria-hidden="true">checking</i><b class="bad">404</b></span>
         </div>
         <div class="lr" data-step="2"><span class="t mono">sitemap.xml</span><span class="st">not listed</span></div>
         <div class="lr" data-step="3"><span class="t">Closest pages</span><span class="st ok">/ and /download</span></div>
@@ -33,6 +33,7 @@ import Layout from "../layouts/Layout.astro";
 <script>
   const scene = document.querySelector<HTMLElement>("[data-scene]");
   if (scene) {
+    scene.classList.add("live");
     const swap = scene.querySelector(".swap");
     const steps = [...scene.querySelectorAll("[data-step]")];
     const show = (k: number) => {
@@ -199,19 +200,27 @@ import Layout from "../layouts/Layout.astro";
     transition: opacity 0.35s ease;
   }
 
-  .swap > b {
+  .swap > i {
     opacity: 0;
   }
 
-  .swap.on > i {
-    opacity: 0;
-  }
-
-  .swap.on > b {
+  .live .swap > i {
     opacity: 1;
   }
 
-  [data-step] {
+  .live .swap > b {
+    opacity: 0;
+  }
+
+  .live .swap.on > i {
+    opacity: 0;
+  }
+
+  .live .swap.on > b {
+    opacity: 1;
+  }
+
+  .live [data-step] {
     opacity: 0;
     transform: translateY(6px);
     transition:
@@ -219,13 +228,26 @@ import Layout from "../layouts/Layout.astro";
       transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  [data-step].on {
+  .live [data-step].on {
     opacity: 1;
     transform: none;
   }
 
   .snap * {
     transition: none !important;
+  }
+
+  @media (max-width: 1000px) {
+    .lost {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 48px;
+      padding-top: 70px;
+      padding-bottom: 100px;
+    }
+
+    h1 {
+      font-size: 72px;
+    }
   }
 
   @media (max-width: 720px) {
