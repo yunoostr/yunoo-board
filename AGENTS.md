@@ -7,6 +7,7 @@ yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs an
 - Install: `vp i` (wait while `.yunoo/setup-running` names a live PID).
 - Before you push: `vp run check:changed`. Do not run repo-wide checks; CI owns them.
 - Iterate with `vp test run <files>` and `vp run typecheck`. More in [development](docs/operations/00_development.md#checks).
+- Dev servers, test data, sharing: [agent rules](docs/operations/00_development.md#agent-rules-for-dev-servers-and-test-data).
 
 ## Hard rules
 
@@ -23,6 +24,6 @@ yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs an
 
 - Wire changes go in `packages/contracts`. Shared client logic goes in `packages/client-runtime`.
 - Server features are Effect services ([02_effect-services.md](docs/internals/02_effect-services.md)). Client mutations follow [09_connection-runtime.md](docs/internals/09_connection-runtime.md).
-- User-facing copy is translated: `vp run i18n:generate`, then `vp run i18n:check` ([14_i18n.md](docs/internals/14_i18n.md)).
+- User-facing copy is translated: `vp run i18n:generate` in `apps/web` and `apps/mobile`, then `vp run i18n:check` ([14_i18n.md](docs/internals/14_i18n.md)).
 - Tests: [15_testing.md](docs/internals/15_testing.md). Model-facing text (agent instructions, MCP tool descriptions): run the evals in [evals/README.md](evals/README.md).
 - Frontend changes touch several surfaces (web, desktop, both mobile apps, every provider). The checklist is in [development](docs/operations/00_development.md#before-calling-frontend-work-done).

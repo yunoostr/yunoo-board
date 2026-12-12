@@ -69,5 +69,8 @@ active connections stay manageable without extending the credential's lifetime.
 - Commit cached state and replay cursor together only after an update completes. Cancellation must
   not advance the cursor past applied data, and an old scope must not overwrite a newer scope's
   cache.
+- Client mutations use `createEnvironmentRpcCommand`. Protected methods are declared in
+  `CLIENT_GUARDED_RPC_SCOPES`, and the UI gates on `permissionAtom` while the server stays
+  authoritative. Raw RPC clients stay inside `rpc/`.
 - Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
   mutations—retry and idempotency belong to each operation.

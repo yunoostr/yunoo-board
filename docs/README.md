@@ -46,6 +46,7 @@ documentation update. Before adding anything, ask what a maintainer would get wr
   and traps the source does not show. Do not enumerate fields, methods, constants or timeouts, do
   not narrate control flow, and do not append PR summaries. A local reason goes in a short code
   comment instead.
+- Link to the source instead of copying it. A new internal page needs a distinct, durable reason to exist.
 - When a documented decision changes, rewrite or remove the affected text instead of appending.
 - `user/` helps users finish a task, without implementation details or contributor tooling.
 - `operations/` holds maintainer setup, release and debugging runbooks.
