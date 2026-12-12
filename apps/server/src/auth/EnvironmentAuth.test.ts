@@ -1,7 +1,6 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { AuthStandardClientScopes } from "@yunoo/contracts";
-import { LEGACY_SESSION_COOKIE_NAME } from "@yunoo/shared/legacyBrand";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -138,38 +137,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           }),
         ),
       ),
-    );
-
-    it.effect("prefers a bearer token over a stale legacy cookie", () =>
-      Effect.gen(function* () {
-        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-        const sessions = yield* SessionStore.SessionStore;
-        const bearer = yield* serverAuth.issueSession();
-        const verified = yield* serverAuth.authenticateHttpRequest({
-          cookies: { [sessions.legacyCookieNames[0] ?? LEGACY_SESSION_COOKIE_NAME]: "stale" },
-          headers: { authorization: `Bearer ${bearer.token}` },
-        } as never);
-
-        expect(verified.sessionId).toBe(bearer.sessionId);
-      }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
-    );
-
-    it.effect("keeps a LAN browser signed in with a cookie it got before the rename", () =>
-      Effect.gen(function* () {
-        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-        const sessions = yield* SessionStore.SessionStore;
-        const issued = yield* serverAuth.issueSession();
-        const renamedCookie = sessions.cookieName.replace(
-          /^yunoo_session/,
-          LEGACY_SESSION_COOKIE_NAME,
-        );
-
-        expect(sessions.legacyCookieNames).toEqual([renamedCookie, LEGACY_SESSION_COOKIE_NAME]);
-        const verified = yield* serverAuth.authenticateHttpRequest(
-          makeCookieRequest(renamedCookie, issued.token),
-        );
-        expect(verified.sessionId).toBe(issued.sessionId);
-      }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
     it.effect("renews a pairing-link DPoP session in place while its device keeps using it", () =>

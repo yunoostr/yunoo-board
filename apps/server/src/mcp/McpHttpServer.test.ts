@@ -63,7 +63,6 @@ import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
-import { LEGACY_MODE_LIMIT_HEADER } from "@yunoo/shared/legacyBrand";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
@@ -1774,10 +1773,6 @@ it.effect(
         );
         expect(yield* start("auto-accept-edits/plan", { interactionMode: "default" })).toBe(
           "interaction_mode_escalation_denied",
-        );
-        // A client from before the rename still narrows with its old header.
-        expect(yield* start("approval-required/plan", {}, LEGACY_MODE_LIMIT_HEADER)).toBe(
-          "approval-required/plan",
         );
         // A broader header changes nothing: the approved ceiling still holds.
         expect(yield* start("full-access/default")).toBe("auto/default");

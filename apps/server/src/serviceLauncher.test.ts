@@ -1,4 +1,3 @@
-import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - observes the children the launcher spawns with Node built-ins.
 import type * as NodeChildProcess from "node:child_process";
 // @effect-diagnostics-next-line nodeBuiltinImport:off - the free-space probe is a plain Promise callback.
@@ -89,19 +88,19 @@ const writeSparseFile = (filePath: string, size: number) =>
     yield* fileSystem.truncate(filePath, size);
   });
 
-it("repoints a unit that still runs the old launcher to yunoo, whatever its version", () => {
-  const legacy = LEGACY_LAUNCHER_NAME;
-  const systemd = `ExecStart=/home/me/.yunoo/runtime/versions/1.2.0/${legacy} __service-launcher\n`;
+it("repoints systemd, launchd and task units to a newer version only", () => {
+  const systemd = "ExecStart=/home/me/.yunoo/runtime/versions/1.2.0/yunoo __service-launcher\n";
   assert.equal(
-    repointServiceUnit(systemd, "1.2.0"),
-    "ExecStart=/home/me/.yunoo/runtime/versions/1.2.0/yunoo __service-launcher\n",
+    repointServiceUnit(systemd, "1.3.0"),
+    "ExecStart=/home/me/.yunoo/runtime/versions/1.3.0/yunoo __service-launcher\n",
   );
-  const plist = `<string>/Users/me/.yunoo/runtime/versions/1.0.0/${legacy}</string>\n<string>__service-launcher</string>`;
+  const plist =
+    "<string>/Users/me/.yunoo/runtime/versions/1.0.0/yunoo</string>\n<string>__service-launcher</string>";
   assert.equal(
     repointServiceUnit(plist, "2.0.0"),
     "<string>/Users/me/.yunoo/runtime/versions/2.0.0/yunoo</string>\n<string>__service-launcher</string>",
   );
-  const task = `<Arguments>--headless "C:\\h\\runtime\\versions\\1.0.0\\${legacy}.exe" "__service-launcher"`;
+  const task = `<Arguments>--headless "C:\\h\\runtime\\versions\\1.0.0\\yunoo.exe" "__service-launcher"`;
   assert.equal(
     repointServiceUnit(task, "2.0.0"),
     '<Arguments>--headless "C:\\h\\runtime\\versions\\2.0.0\\yunoo.exe" "__service-launcher"',
