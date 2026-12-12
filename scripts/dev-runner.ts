@@ -6,9 +6,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@yunoo/shared/Net";
 import { resolveGitWorktreePath, resolveWorktreeYunooHome } from "@yunoo/shared/devHome";
-import { resolveDefaultHome } from "@yunoo/shared/legacyHome";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { applyLegacyEnv } from "@yunoo/shared/legacyEnv";
 import { resolveSpawnCommand } from "@yunoo/shared/shell";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -28,7 +26,6 @@ import { type DevShareError, shareDevServer, unshareDevServer } from "./lib/dev-
 import { loadRepoEnv } from "./lib/public-config.ts";
 
 Object.assign(process.env, loadRepoEnv());
-applyLegacyEnv();
 
 const BASE_SERVER_PORT = 13773;
 const BASE_WEB_PORT = 5733;
@@ -860,11 +857,10 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   // Same state directory as the server's deriveServerPaths, so `dev:web` (no server) skips it.
   if (input.mode !== "dev:web") {
     const path = yield* Path.Path;
-    // The lock is the first write to the home, so moving ~/.yunoo must happen before it.
     yield* acquireDevRunnerLock(
       env.YUNOO_HOME
         ? path.join(env.YUNOO_HOME, "userdata")
-        : path.join(resolveDefaultHome(yield* HostProcess.HomeDirectory, path.join), "dev"),
+        : path.join(yield* HostProcess.HomeDirectory, ".yunoo", "dev"),
       `pid ${String(process.pid)}, ${input.mode}, server port ${String(env.YUNOO_PORT)}, web port ${String(env.PORT)}`,
     );
   }
