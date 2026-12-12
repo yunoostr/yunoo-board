@@ -231,7 +231,7 @@ const config: ExpoConfig = {
     supportsTablet: true,
     requireFullScreen: process.env.YUNOO_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
-    // Avoid Personal Team fallback: it cannot sign App Groups.
+    // Set YUNOO_APPLE_TEAM_ID for release builds: without it Xcode falls back to a Personal Team, which cannot sign App Groups.
     ...(appleTeamId ? { appleTeamId } : {}),
     entitlements: {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${variant.iosBundleIdentifier}`],
