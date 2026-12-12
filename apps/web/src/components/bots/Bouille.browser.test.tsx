@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { BOUILLE_ACCESSORIES, BOUILLE_STATES, Bouille } from "./Bouille";
@@ -46,4 +46,41 @@ it("exposes the eyes by id, has no brows and drops the badge symbol when small",
   const badge = (c: HTMLElement) => c.querySelector("[data-testid=bouille-badge]")!;
   expect(badge(small.container).children).toHaveLength(1);
   expect(badge(large.container).children.length).toBeGreaterThan(1);
+});
+
+const eyeScales = (svg: SVGSVGElement) => {
+  const seen: Array<number> = [];
+  const read = () => {
+    const eye = svg.querySelector<SVGElement>('[data-part="eye-l"]')!;
+    const y = /scale\([^,]+, ([\d.e-]+)\)/.exec(eye.style.transform)?.[1];
+    if (y) seen.push(Number(y));
+  };
+  const observer = new MutationObserver(read);
+  observer.observe(svg, { attributes: true, subtree: true, attributeFilter: ["style"] });
+  return { seen, stop: () => observer.disconnect() };
+};
+
+it("animates a rendered bouille: working paints the root, done never blinks", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0); // blink gap of exactly 2 s
+  try {
+    await using screen = await render(
+      <div style={{ display: "flex", gap: 8 }}>
+        <Bouille color="#38a8f5" accessory="beret" state="working" size={80} />
+        <Bouille color="#38a8f5" accessory="beret" state="idle" size={80} />
+        <Bouille color="#38a8f5" accessory="beret" state="done" size={80} />
+      </div>,
+    );
+    const [working, idle, done] = [...screen.container.querySelectorAll("svg")];
+    const idleEyes = eyeScales(idle!);
+    const doneEyes = eyeScales(done!);
+    await vi.waitFor(() => expect(working!.style.transform).not.toBe(""));
+    await vi.waitFor(() => expect(Math.min(...idleEyes.seen)).toBeLessThan(0.5), {
+      timeout: 4000,
+    });
+    expect(doneEyes.seen.filter((y) => y < 0.9)).toEqual([]);
+    idleEyes.stop();
+    doneEyes.stop();
+  } finally {
+    vi.restoreAllMocks();
+  }
 });
