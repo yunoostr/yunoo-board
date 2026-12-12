@@ -1,4 +1,4 @@
-The Words tarball comes from the [`fork/yunoo-words` branch](https://github.com/pingdotgg/pierre/tree/fork/yunoo-words) of our fork of [pierrecomputer/pierre](https://github.com/pierrecomputer/pierre). Its `yunoo-fork.json` records the source commit and the upstream base. The fork adds opt-in options, all off by default so default output stays byte-identical to upstream:
+The Words tarball is a build of [pierrecomputer/pierre](https://github.com/pierrecomputer/pierre) with yunoo's patches on top. Its `fork.json` records the upstream base commit and the source commit it was built from. The patches add opt-in options, all off by default so default output stays byte-identical to upstream:
 
 - `singleTilde: false`: only `~~` strikes.
 - `windowsPaths`: backslashes in Windows drive paths stay.
@@ -10,6 +10,6 @@ The Words tarball comes from the [`fork/yunoo-words` branch](https://github.com/
 - `texDelimiters`: with `math`, `\(…\)` and `\[…\]` are math, as yunoo's llm-math reads them.
 - `autolinkBoundaries`: end ASCII bare URLs before CJK/Arabic punctuation and keep trailing `_`/`~` when not closing emphasis.
 
-To replace it, commit the change on `fork/yunoo-words`, bump `packages/words/package.json` to the next `0.2.2-yunoo.N` and update `yunoo-fork.json`'s `source`, then run `moon run words:build` (or `node scripts/build.ts && tsdown`) and `npm pack` in `packages/words`. Name the archive with the first eight characters of the source commit, such as `pierre-words-0.2.2-t3.4-7c04b7f1.tgz`, update the path in `apps/web/package.json`, and run `vp i`.
+To replace it, check out the upstream base from `fork.json`, apply the patches above, bump `packages/words/package.json` to the next `0.2.2-yunoo.N`, update `fork.json`'s `source`, then run `moon run words:build` (or `node scripts/build.ts && tsdown`) and `npm pack` in `packages/words`. Name the archive `pierre-words-<version>.tgz`, delete the old one, update the path in `apps/web/package.json`, and run `vp i`. Keep `LICENSE.md` and `NOTICE.md` in the package: Words is Apache-2.0.
 
-Change it through the fork, never with a pnpm patch: the next tarball would drop the patch without a trace.
+Change the Words sources, never with a pnpm patch: the next tarball would drop the patch without a trace.
