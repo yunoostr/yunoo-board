@@ -135,6 +135,7 @@ jobs:
     name: CLI ${{ matrix.key }}
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
+    environment: release
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -395,6 +396,7 @@ jobs:
     name: Desktop ${{ matrix.key }}
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
+    environment: release
     runs-on: ${{ matrix.runner }}
     # "Wait for Linux CLI archive" reads this run's jobs and artifacts through the Actions API.
     permissions:
