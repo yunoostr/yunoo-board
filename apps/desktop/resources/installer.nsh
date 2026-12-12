@@ -23,7 +23,6 @@
     ${If} $0 == 0
       ${If} $1 == "yunoo (Alpha)"
       ${OrIf} $1 == "yunoo (Beta)"
-      ${OrIf} $1 == "yunoo (Nightly)"
         ${YunooStrRep} $appRunningMessage $appRunningMessage "${PRODUCT_NAME}" $1
         ${YunooStrRep} $appClosingMessage $appClosingMessage "${PRODUCT_NAME}" $1
         ${YunooStrRep} $appCannotBeClosedMessage $appCannotBeClosedMessage "${PRODUCT_NAME}" $1

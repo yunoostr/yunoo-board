@@ -163,7 +163,7 @@ export function resolveEarlyLinuxElectronOptions(
   };
 }
 
-/** Remember the explicit Chromium scale across AppImage updates, which drop launch arguments. */
+/** Remember the explicit Chromium scale across AppImage relaunches, which drop launch arguments. */
 export function restoreEarlyLinuxDeviceScaleFactor(
   input: EarlyDesktopSettingsInput & {
     readonly commandLine: {
