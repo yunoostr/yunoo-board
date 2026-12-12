@@ -20,7 +20,7 @@ vp i
 vp run build
 ```
 
-If your background service was installed by an older `t3` command, run `yunoo service install` once so it runs the `yunoo` executable. The old `t3` launcher keeps working, follows later service updates, and `yunoo uninstall` removes it. Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
+Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
 
 Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, update yunoo on the server's machine the same way.
 
@@ -30,7 +30,6 @@ Clients and servers can run on different machines and must share a compatible or
 
 - Threads waiting for your approval/answer/secret, or archived, snoozed, or settled, are not auto-resumed.
 - After 3 consecutive crash recoveries of an unfinished turn, the thread waits for your next message.
-- Coming from V1? Read [Threads from older yunoo versions](./thread-migration.md).
 
 ## Update providers
 
