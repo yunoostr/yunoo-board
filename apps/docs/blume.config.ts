@@ -33,15 +33,15 @@ function sidebarFromReadme() {
 
 export default defineConfig({
   title: "yunoo Docs",
-  description:
-    "How to install, use, and run yunoo, the open-source control plane for coding agents.",
-  logo: { image: "/logo.svg", text: "yunoo", href: "https://github.com/yunoostr/yunoo-board" },
+  description: "How to install and run yunoo, a team of coding bots with names, jobs and skills.",
+  logo: { image: "/logo.svg", text: "yunoo", href: SITE_ORIGIN },
   github: { owner: "yunoostr", repo: "yunoo-board", dir: "apps/docs" },
   theme: { mode: "dark", toggle: false },
   content: { root: DOCS_ROOT },
   navigation: {
     sidebar: sidebarFromReadme(),
-    actions: [{ href: "https://github.com/yunoostr/yunoo-board#install", label: "Download" }],
+    actions: [{ href: "https://github.com/yunoostr/yunoo-board", label: "GitHub" }],
+    cta: { href: `${SITE_ORIGIN}/download`, label: "Download" },
   },
   feedback: false,
   // apps/marketing serves the site-wide robots.txt.
