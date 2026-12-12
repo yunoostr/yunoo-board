@@ -13,7 +13,7 @@ const project = (environmentId: string, id: string, canonicalKey: string) =>
 
 const projects = [
   project("laptop", "yunoo", "github.com/yunoostr/yunoo-board"),
-  project("desktop", "other", "github.com/pingdotgg/other"),
+  project("desktop", "other", "github.com/acme/other"),
   project("server", "yunoo-copy", "github.com/yunoostr/yunoo-board"),
 ];
 const target = {

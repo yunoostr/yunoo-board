@@ -122,7 +122,7 @@ it.effect(
     }).pipe(Effect.provide(layerTest)),
 );
 
-// regression: #30813 a malformed V1 timestamp stopped the server from starting
+// regression: a malformed V1 timestamp stopped the server from starting
 it.effect("imports legacy rows with malformed timestamps and keeps the archive marker", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

@@ -366,7 +366,7 @@ it("scrolls to a file asked for as the tab opens", async () => {
   await expectFileHeaderShown(screen, container, "early-39.ts");
 });
 
-// regression: #42199 an agent's push re-keyed every file and dropped the comment being typed
+// regression: an agent's push re-keyed every file and dropped the comment being typed
 it("keeps an unfinished inline comment when a background refresh changes another file", async () => {
   const { environmentId } = setup({ paged: false });
   mocks.withTestFile = true;

@@ -1,11 +1,11 @@
+import { REPOSITORY_URL } from "@yunoo/contracts";
 import { getLocale, msg } from "gt-i18n";
 
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
 
 export const PICKER_ORIGIN = "https://frontend-picker.invalid";
-export const GUIDE =
-  "https://github.com/yunoostr/yunoo-board/blob/main/docs/user/custom-frontends.md";
+export const GUIDE = `${REPOSITORY_URL}/blob/main/docs/user/custom-frontends.md`;
 
 const escapeHtml = (value: string) =>
   value.replace(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import type * as EffectAcpSchema from "effect-acp/compat";
-import * as AcpWireSchema from "effect-acp/schema-v1";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
+import * as AcpWireSchema from "@yunoo/effect-acp/schema-v1";
 
 import {
   extractAntigravityCommand,

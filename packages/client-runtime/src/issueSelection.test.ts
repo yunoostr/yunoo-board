@@ -27,11 +27,11 @@ describe("issue picker picks", () => {
   });
 
   it("keeps assignees by login and adds new ones by the tracker's id", () => {
-    const detail = { assignees: [person("Julius", "u1"), person("theo", "u2")] };
+    const detail = { assignees: [person("Alice", "u1"), person("bob", "u2")] };
     let draft = emptySelection<ReturnType<typeof person>>();
-    draft = toggleSelection(draft, "u1", person("julius", "u1"), true);
+    draft = toggleSelection(draft, "u1", person("alice", "u1"), true);
     draft = toggleSelection(draft, "u3", person("mark", "u3"), false);
-    expect(issueAssigneesAfterPicks(detail, draft)).toEqual(["theo", "u3"]);
+    expect(issueAssigneesAfterPicks(detail, draft)).toEqual(["bob", "u3"]);
   });
 
   it("builds a second write on the first while the detail has not caught up", () => {
@@ -76,7 +76,7 @@ describe("issue picker picks", () => {
 
   it("finds loaded assignees by names typed without their accents", () => {
     const view = issueAssigneeSearchView({
-      loaded: [{ ...person("jmo", "u1"), name: "José Müller" }, person("theo", "u2")],
+      loaded: [{ ...person("jmo", "u1"), name: "José Müller" }, person("bob", "u2")],
       searchable: false,
       query: "jose mul",
       debouncedQuery: "jose mul",

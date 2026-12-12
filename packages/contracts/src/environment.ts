@@ -157,7 +157,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   peerLinks: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
-  /** Server's `/mcp` narrows an OAuth client's modes from `Yunoo-Mode-Limit`, so
+  /** Server's `/mcp` narrows an OAuth client's modes from `yunoo-mode-limit`, so
       a linked environment's calls keep its agent's limits. Another environment
       links to this one only when it is set. */
   mcpModeLimitHeader: Schema.optionalKey(Schema.Boolean),

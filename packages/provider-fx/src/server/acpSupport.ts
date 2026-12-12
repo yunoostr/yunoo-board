@@ -1,4 +1,4 @@
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 import {
   type ModelSelection,
   type ProviderOptionDescriptor,
@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
 import { collectSessionConfigOptionValues } from "@yunoo/provider-acp/server/runtimeModel";

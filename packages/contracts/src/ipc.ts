@@ -80,11 +80,11 @@ export type ContextMenuSource = typeof ContextMenuSource.Type;
 
 export type DesktopRuntimeArch = "arm64" | "x64" | "other";
 export type DesktopTheme = "light" | "dark" | "system";
-export type DesktopAppStageLabel = "Alpha" | "Beta" | "Dev";
+export type DesktopAppStageLabel = "Dev" | "Latest";
 
 export const DesktopRuntimeArchSchema = Schema.Literals(["arm64", "x64", "other"]);
 export const DesktopThemeSchema = Schema.Literals(["light", "dark", "system"]);
-export const DesktopAppStageLabelSchema = Schema.Literals(["Alpha", "Beta", "Dev"]);
+export const DesktopAppStageLabelSchema = Schema.Literals(["Dev", "Latest"]);
 
 export interface DesktopAppBranding {
   baseName: string;

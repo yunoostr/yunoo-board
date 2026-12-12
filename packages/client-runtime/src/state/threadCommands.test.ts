@@ -482,7 +482,7 @@ const waitFor = <A>(
     return Effect.sync(unsubscribe);
   });
 
-// regression: #24532 settle and snooze while the thread's machine is offline
+// regression: settle and snooze while the thread's machine is offline
 describe("settle and snooze while the environment is offline", () => {
   type Harness = Effect.Success<ReturnType<typeof makeHarness>>;
   const target = { environmentId: ENVIRONMENT_ID, input: { threadId: THREAD_ID } };

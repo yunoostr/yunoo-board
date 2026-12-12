@@ -1,4 +1,4 @@
-const REPO = "yunoostr/yunoo-board";
+import { GITHUB_REPOSITORY as REPO } from "./site";
 
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 

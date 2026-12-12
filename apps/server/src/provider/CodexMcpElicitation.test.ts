@@ -1,7 +1,7 @@
 import * as NodeAssert from "node:assert/strict";
 
 import { describe, it } from "vite-plus/test";
-import type * as EffectCodexSchema from "effect-codex-app-server/schema";
+import type * as EffectCodexSchema from "@yunoo/effect-codex-app-server/schema";
 
 import { describeMcpElicitation, toMcpElicitationResponse } from "./CodexMcpElicitation.ts";
 
@@ -60,7 +60,7 @@ describe("Codex MCP elicitation approvals", () => {
     });
   });
 
-  // regression: #8058 show Codex app access approval prompts
+  // regression: show Codex app access approval prompts
   it("returns persistent approval in the MCP response", () => {
     NodeAssert.deepStrictEqual(toMcpElicitationResponse(request, "acceptAlways"), {
       action: "accept",

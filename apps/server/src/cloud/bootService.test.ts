@@ -55,22 +55,22 @@ vi.mock("node:fs", async (importOriginal) => {
 const SCHTASKS = "D:\\WinNT\\System32\\schtasks.exe";
 
 const windowsTaskOptions = {
-  userId: "PC\\theo",
-  homeDir: "C:\\Users\\theo",
+  userId: "PC\\bob",
+  homeDir: "C:\\Users\\bob",
   conhostPath: "C:\\Windows\\System32\\conhost.exe",
 };
 
 it.each([
-  ["a unit", "/home/theo/yunoo Data/100%$x", BootService.renderBootServiceUnit],
+  ["a unit", "/home/bob/yunoo Data/100%$x", BootService.renderBootServiceUnit],
   [
     "a plist",
-    "/Users/theo/a&b <c>",
+    "/Users/bob/a&b <c>",
     (plan: BootService.BootServicePlan) =>
-      BootService.renderBootServicePlist(plan, { homeDir: "/Users/theo", environmentPath: "" }),
+      BootService.renderBootServicePlist(plan, { homeDir: "/Users/bob", environmentPath: "" }),
   ],
   [
     "a task",
-    "C:\\Users\\theo\\yunoo a&b <c>",
+    "C:\\Users\\bob\\yunoo a&b <c>",
     (plan: BootService.BootServicePlan) =>
       BootService.renderBootServiceTask(plan, windowsTaskOptions),
   ],
@@ -84,7 +84,7 @@ it.each([
 });
 
 const macInstallerPath =
-  "/opt/homebrew/bin:/Users/theo/.npm-global/bin:/Users/theo/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
+  "/opt/homebrew/bin:/Users/bob/.npm-global/bin:/Users/bob/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
 
 const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   platform: NodeJS.Platform = "linux",
@@ -323,7 +323,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 LOCALAPPDATA: path.join(home, "AppData", "Local"),
                 USERDOMAIN: "PC",
                 windir: "D:\\WinNT",
-                USERNAME: "theo",
+                USERNAME: "bob",
                 ...(installerPwd === undefined ? {} : { PWD: installerPwd }),
                 ...(environmentPath === undefined || environmentPath === ""
                   ? {}
@@ -334,7 +334,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                         platform === "win32" ? "yunoo-task.xml" : "yunoo.service",
                     }
                   : {}),
-                ...(underSudo ? { SUDO_USER: "julius" } : {}),
+                ...(underSudo ? { SUDO_USER: "alice" } : {}),
               },
             }),
           ),
@@ -411,7 +411,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  // regression: #29881
   it.effect.each([{ logind: "does not know the user", linger: undefined }])(
     "enables lingering to bring up an unreachable user manager when logind $logind",
     ({ linger }) =>
@@ -442,7 +441,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  // regression: #29881
   it.effect.each([{ manager: "starts after three probes", upAfterPauses: 3, pauses: 3 }])(
     "waits a bounded time for the user manager lingering starts when it $manager",
     ({ upAfterPauses, pauses }) =>
@@ -1067,7 +1065,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       );
       expect(BootService.bootServiceProgramOf(task)).toBe(runtime.entryPath);
       expect(BootService.bootServiceBaseDirOf(task)).toBe(plan.baseDir);
-      expect(task).toContain("<UserId>PC\\theo</UserId>");
+      expect(task).toContain("<UserId>PC\\bob</UserId>");
       expect(task).toContain("<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>");
       // schtasks decodes undeclared UTF-8 with the ANSI code page; UTF-16LE with a BOM is read as is.
       expect([...(yield* fs.readFile(plan.unitPath)).subarray(0, 2)]).toEqual([0xff, 0xfe]);
@@ -1076,8 +1074,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(commands.filter((command) => command.startsWith(`${SCHTASKS} `))).toEqual([
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN yunoo-PC-theo /F`,
-        `${SCHTASKS} /Run /TN yunoo-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN yunoo-PC-bob /F`,
+        `${SCHTASKS} /Run /TN yunoo-PC-bob`,
       ]);
       // No launcher holds the lock here.
       expect(yield* service.status).toMatchObject({
@@ -1087,7 +1085,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       });
 
       // A task that Task Scheduler refuses to delete stays installed, so a retry finds it.
-      control.failCommand = `${SCHTASKS} /Delete /TN yunoo-PC-theo /F`;
+      control.failCommand = `${SCHTASKS} /Delete /TN yunoo-PC-bob /F`;
       expect((yield* service.uninstall.pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
       expect((yield* service.status).installed).toBe(true);
       control.failCommand = undefined;
@@ -1095,9 +1093,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       commands.length = 0;
       expect(yield* service.uninstall).toBe(true);
       expect(commands).toEqual([
-        `${SCHTASKS} /Change /TN yunoo-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN yunoo-PC-theo`,
-        `${SCHTASKS} /Delete /TN yunoo-PC-theo /F`,
+        `${SCHTASKS} /Change /TN yunoo-PC-bob /DISABLE`,
+        `${SCHTASKS} /End /TN yunoo-PC-bob`,
+        `${SCHTASKS} /Delete /TN yunoo-PC-bob /F`,
       ]);
       expect(control.task).toBeUndefined();
       expect((yield* service.status).installed).toBe(false);
@@ -1137,11 +1135,11 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       commands.length = 0;
       yield* service.withStopped(Effect.sync(() => commands.push("repair")));
       expect(commands.filter((command) => !command.includes("/Query"))).toEqual([
-        `${SCHTASKS} /Change /TN yunoo-PC-theo /DISABLE`,
-        `${SCHTASKS} /End /TN yunoo-PC-theo`,
+        `${SCHTASKS} /Change /TN yunoo-PC-bob /DISABLE`,
+        `${SCHTASKS} /End /TN yunoo-PC-bob`,
         "repair",
-        `${SCHTASKS} /Change /TN yunoo-PC-theo /ENABLE`,
-        `${SCHTASKS} /Run /TN yunoo-PC-theo`,
+        `${SCHTASKS} /Change /TN yunoo-PC-bob /ENABLE`,
+        `${SCHTASKS} /Run /TN yunoo-PC-bob`,
       ]);
     }),
   );
@@ -1162,9 +1160,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const relayMarker = `${plan.baseDir}/runtime/${DESKTOP_UPDATE_RESTART_MARKER_FILE}`;
       const handoff = [
-        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN yunoo-PC-theo /F`,
-        `${SCHTASKS} /End /TN yunoo-PC-theo`,
-        `${SCHTASKS} /Run /TN yunoo-PC-theo`,
+        `${SCHTASKS} /Create /XML ${plan.unitPath} /TN yunoo-PC-bob /F`,
+        `${SCHTASKS} /End /TN yunoo-PC-bob`,
+        `${SCHTASKS} /Run /TN yunoo-PC-bob`,
       ];
       commands.length = 0;
 
@@ -1205,7 +1203,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  // regression: #17532
   it.effect("puts the runtime an update installs on the launch agent PATH", () =>
     Effect.gen(function* () {
       const { makeService, fs, baseDir, runtime } = yield* makeHarness("darwin");
@@ -1259,8 +1256,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         [
           "/opt/homebrew/bin",
           `${project}/node_modules/.bin`,
-          "/Users/theo/node_modules/.bin",
-          "/Users/theo/.npm/_npx/0123abcd/node_modules/.bin",
+          "/Users/bob/node_modules/.bin",
+          "/Users/bob/.npm/_npx/0123abcd/node_modules/.bin",
           `${project}/bin`,
           "relative/bin",
           "/usr/bin",
