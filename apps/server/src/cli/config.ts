@@ -441,8 +441,8 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       return normalizeHostname(host) === "localhost" ? "127.0.0.1" : host;
     }),
   );
-  // Private networks only, so clients learn a LAN address and prefer it over
-  // the cloud relay. `yunoo service install` writes YUNOO_LAN=false for a new
+  // Private networks only, so clients learn a LAN address and prefer it.
+  // `yunoo service install` writes YUNOO_LAN=false for a new
   // service; one installed before YUNOO_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
   const privateNetworkOnly =

@@ -45,8 +45,6 @@ export const AuthFilesystemWriteScope = "filesystem:write" as const;
 const AuthReviewWriteScope = "review:write" as const;
 export const AuthAccessReadScope = "access:read" as const;
 export const AuthAccessWriteScope = "access:write" as const;
-/** The cloud relay's scopes, retained for decoding existing credentials; they grant nothing. */
-const RetiredRelayScopes = ["relay:read", "relay:write", "relay:configure"] as const;
 export const AuthEnvironmentScope = Schema.Literals([
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
@@ -63,13 +61,12 @@ export const AuthEnvironmentScope = Schema.Literals([
   AuthSourceControlWriteScope,
   AuthAccessReadScope,
   AuthAccessWriteScope,
-  ...RetiredRelayScopes,
 ]);
 export type AuthEnvironmentScope = typeof AuthEnvironmentScope.Type;
 export const AuthEnvironmentScopes = Schema.Array(AuthEnvironmentScope);
 export type AuthEnvironmentScopes = typeof AuthEnvironmentScopes.Type;
 
-const retiredScopes = new Set<AuthEnvironmentScope>([AuthReviewWriteScope, ...RetiredRelayScopes]);
+const retiredScopes = new Set<AuthEnvironmentScope>([AuthReviewWriteScope]);
 export const AuthGrantScope = Schema.Literals(
   AuthEnvironmentScope.literals.filter((scope) => !retiredScopes.has(scope)),
 );

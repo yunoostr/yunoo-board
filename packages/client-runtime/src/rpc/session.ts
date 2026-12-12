@@ -296,8 +296,6 @@ function mapSessionRpcError(
   }
 }
 
-/** Over the cloud relay, the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
-
 /** @public */
 export const make = Effect.fn("RpcSessionFactory.make")(function* (
   options: RpcSessionOptions = {},
