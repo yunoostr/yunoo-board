@@ -8,6 +8,7 @@ describe("suggestAccessory", () => {
     ["Code reviewer", "glasses"],
     ["Backend developer", "hardhat"],
     ["Designer", "beret"],
+    ["Team lead", "glasses"],
     ["", "glasses"],
     ["Cuisinier", "glasses"],
     ["DÉSIGNER produit", "beret"],

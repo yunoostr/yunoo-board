@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { YUNOO_COLORS, type YunooAccessory } from "@yunoo/contracts";
+import { BotSkillName, YUNOO_COLORS, type YunooAccessory } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
@@ -22,10 +23,16 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { Bouille } from "./Bouille";
+import { TEAM_LEAD_TEMPLATE } from "./teamLeadTemplate";
 
+const decodeSkillName = Schema.decodeSync(BotSkillName);
 const ACCESSORIES = ["headphones", "glasses", "hardhat", "beret"] as const;
 
-export function NewBotPage(props: { role: string; color: (typeof YUNOO_COLORS)[number] }) {
+export function NewBotPage(props: {
+  role: string;
+  color: (typeof YUNOO_COLORS)[number];
+  template?: "team-lead" | undefined;
+}) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -33,14 +40,16 @@ export function NewBotPage(props: { role: string; color: (typeof YUNOO_COLORS)[n
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const { bots, loaded } = usePrimaryBots();
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
+  const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
+  const template = props.template === undefined ? null : TEAM_LEAD_TEMPLATE;
   const canCreate = useAtomValue(botEnvironment.create.permissionAtom(environmentId));
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
   const draft: BotDraft = stored ?? {
-    name: "",
+    name: template?.name ?? "",
     role: props.role,
     color: props.color,
-    accessory: null,
+    accessory: template?.accessory ?? null,
   };
   const [error, setError] = useState<string | null>(null);
   // Two clicks can arrive before the render that disables the button.
@@ -48,9 +57,14 @@ export function NewBotPage(props: { role: string; color: (typeof YUNOO_COLORS)[n
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the sidebar's draft row lives only while this page is open
   useEffect(() => {
-    setDraft({ name: "", role: props.role, color: props.color, accessory: null });
+    setDraft({
+      name: props.template === undefined ? "" : TEAM_LEAD_TEMPLATE.name,
+      role: props.role,
+      color: props.color,
+      accessory: props.template === undefined ? null : TEAM_LEAD_TEMPLATE.accessory,
+    });
     return () => setDraft(null);
-  }, [props.role, props.color, setDraft]);
+  }, [props.role, props.color, props.template, setDraft]);
 
   const suggested = matchAccessory(draft.role);
   const accessory: YunooAccessory = draft.accessory ?? suggested ?? "glasses";
@@ -73,9 +87,20 @@ export function NewBotPage(props: { role: string; color: (typeof YUNOO_COLORS)[n
         name: name === "" ? gt`New bot` : name,
         role: draft.role.trim(),
         picture: { kind: "yunoo", color: draft.color, accessory },
+        ...(template === null ? {} : { instructions: template.instructions }),
       },
     });
     if (result._tag === "Success") {
+      for (const skill of template?.skills ?? []) {
+        await createSkill({
+          environmentId,
+          input: {
+            id: result.value.id,
+            name: decodeSkillName(skill.name),
+            description: skill.description,
+          },
+        });
+      }
       await navigate({ to: "/bots/$botId", params: { botId: result.value.id } });
       return;
     }
