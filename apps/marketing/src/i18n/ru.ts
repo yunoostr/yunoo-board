@@ -1,4 +1,4 @@
-import type { Messages } from "./en";
+import { en, type Messages } from "./en";
 
 export const ru: Messages = {
   layout: {
@@ -26,63 +26,7 @@ export const ru: Messages = {
     about: "Команда ботов-программистов на вашем Mac или сервере. Компьютер, веб и телефон.",
     openSource: "Лицензия MIT. Разработка в открытом доступе.",
   },
-  home: {
-    title: "yunoo | Открытый пульт управления ИИ-агентами для программирования",
-    description: "yunoo. Открытый пульт управления ИИ-агентами для программирования.",
-    heroTitle: ["Открытый пульт", "управления", "ИИ-агентами для кода."],
-    heroSub:
-      "Управляйте Claude Code, Codex, Antigravity, OpenCode, Grok Build и Muse Code из одного окна. Пользуйтесь своей подпиской. Форкайте всё целиком.",
-    downloadForMac: "Скачать для macOS",
-    downloadForWindows: "Скачать для Windows",
-    downloadForLinux: "Скачать для Linux",
-    downloadForIos: "Скачать для iOS",
-    downloadForAndroid: "Скачать для Android",
-    sourceLink: "Украдите наш код (легально)",
-    alsoOnPhone: "Есть и для телефона:",
-    screenshotAlt: "yunoo запускает субагентов Claude, Codex, Muse и Gemini в одном треде",
-    endorsementsTitle: "Более {users} разработчиков не против",
-    endorsementsSub: "Некоторые даже написали об этом в X.",
-    endorsementsLabel: "Отзывы разработчиков",
-    readPost: "Читать пост {handle} в X",
-    harnessTitle: "Со своей подпиской",
-    harnessBody:
-      "yunoo не перепродаёт токены. Подключайте Claude Code, Codex, Antigravity, OpenCode, Grok Build или Muse Code с учётными данными, которые у вас уже есть. Мы управляем агентами, тариф остаётся вашим.",
-    googleSignIn: "Вход через Google",
-    harnessPoints: [
-      "Никакой перепродажи ключей. Никаких лимитов.",
-      "Меняйте модель прямо посреди треда.",
-      "Новые агенты каждую неделю.",
-    ],
-    gitVisualLabel:
-      "Схема работы с Git в yunoo: просмотр диффа, коммит и пуш изменений, создание пул-реквеста.",
-    prReady: "Готово",
-    prCommits: "3 коммита",
-    viewDiff: "Открыть дифф",
-    openPullRequest: "Создать пул-реквест",
-    commitPush: "Коммит и пуш",
-    gitTitle: "Одна кнопка для коммита, пуша и PR.",
-    gitBody:
-      "Каждый тред агента работает в своей ветке. Когда всё готово, одна кнопка открывает PR на GitHub со сгенерированным заголовком, описанием и списком изменений. Никаких плясок с терминалом.",
-    gitPoints: [
-      "Автоматические заголовки и описания PR",
-      "Просмотр диффа перед пушем",
-      "Черновые PR, стеки PR, правки PR",
-      "Работает с вашей текущей авторизацией GitHub",
-    ],
-    openTitle: "Что-то не нравится? Форкните.",
-    openPoints: [
-      { lead: "Измените интерфейс.", rest: "Перерисуйте каждый экран на свой вкус." },
-      { lead: "Добавьте агента.", rest: "Подключите свои инструменты, модели и сценарии." },
-      { lead: "Выпустите свою сборку.", rest: "Хостите сами или распространяйте как свою." },
-    ],
-    stars: "{stars} звёзд",
-    forkOnGithub: "Форкнуть на GitHub",
-    browseSource: "Исходный код",
-    ctaTitle: "Ваши агенты заслуживают лучшего, чем терминал.",
-    ctaSub:
-      "yunoo бесплатный, открытый и быстрый. Установите его, подключите провайдера, которому уже платите, и агенты сразу возьмутся за дело.",
-    otherPlatforms: "Другие платформы",
-  },
+  home: en.home,
   download: {
     title: "Скачать yunoo для macOS, Windows и Linux | yunoo",
     description:
