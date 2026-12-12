@@ -2,42 +2,263 @@
 import Layout from "../layouts/Layout.astro";
 ---
 
-<Layout title="Page not found | yunoo" description="This page does not exist." noindex>
-  <section class="not-found container">
-    <p class="eyebrow">404</p>
-    <h1 class="display">This page does not exist.</h1>
-    <p class="not-found-lede">
-      Get yunoo from its GitHub repository.
-    </p>
-    <div class="not-found-actions">
-      <a class="btn btn-primary btn-lg" href="/download">Download yunoo</a>
-      <a class="btn btn-ghost btn-lg" href="/">Home</a>
+<Layout title="Page not found | yunoo" description="This page isn't here." noindex>
+  <section class="lost site-wrap">
+    <div>
+      <h1>This page isn't here.</h1>
+      <p class="say"><b>Léa looked everywhere.</b> The link may be old, or the page moved when the site changed.</p>
+      <div class="btns">
+        <a class="pill pill-lg pill-white" href="/">Back to home</a>
+        <a class="pill pill-lg" href="/download">Download yunoo</a>
+      </div>
+    </div>
+    <div class="search">
+      <div class="top">
+        <svg class="lea" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#f5b83d"/><rect x="8" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="19" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="9" y="11" width="2" height="2" fill="#fff"/><rect x="20" y="11" width="2" height="2" fill="#fff"/></svg>
+        <b>Léa, QA<small>Reproducing your 404</small></b>
+      </div>
+      <div class="piece" data-scene>
+        <div class="lr">
+          <span class="t mono">GET /this-page</span>
+          <span class="st swap"><i>checking</i><b class="bad">404</b></span>
+        </div>
+        <div class="lr" data-step="2"><span class="t mono">sitemap.xml</span><span class="st">not listed</span></div>
+        <div class="lr" data-step="3"><span class="t">Closest pages</span><span class="st ok">/ and /download</span></div>
+      </div>
     </div>
   </section>
 </Layout>
 
+<script>
+  const scene = document.querySelector<HTMLElement>("[data-scene]");
+  if (scene) {
+    const swap = scene.querySelector(".swap");
+    const steps = [...scene.querySelectorAll("[data-step]")];
+    const show = (k: number) => {
+      swap?.classList.toggle("on", k >= 1);
+      for (const el of steps) el.classList.toggle("on", Number((el as HTMLElement).dataset.step) <= k);
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      show(3);
+    } else {
+      let k = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const tick = () => {
+        k = k >= 3 ? 0 : k + 1;
+        if (k === 0) {
+          scene.classList.add("snap");
+          show(0);
+          void scene.offsetWidth;
+          scene.classList.remove("snap");
+        } else show(k);
+        timer = setTimeout(tick, k === 3 ? 4000 : 1000);
+      };
+      new IntersectionObserver(
+        ([entry]) => {
+          clearTimeout(timer);
+          timer = undefined;
+          if (entry?.isIntersecting) timer = setTimeout(tick, 400);
+        },
+        { threshold: 0.35 },
+      ).observe(scene);
+    }
+  }
+</script>
+
 <style>
-  .not-found {
-    padding-top: 18vh;
-    padding-bottom: 18vh;
-    max-width: 720px;
+  .lost {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 60px;
+    align-items: center;
+    padding-top: 120px;
+    padding-bottom: 140px;
   }
 
-  .not-found h1 {
-    margin: 14px 0 18px;
-    font-size: clamp(2.25rem, 5vw, 3.5rem);
+  h1 {
+    font-size: 96px;
+    line-height: 0.98;
+    letter-spacing: -0.05em;
   }
 
-  .not-found-lede {
-    color: var(--fg-muted);
-    font-size: 1.05rem;
-    line-height: 1.7;
+  .say {
+    margin-top: 26px;
+    max-width: 520px;
+    font-size: 20px;
+    line-height: 1.55;
+    color: var(--mute);
   }
 
-  .not-found-actions {
+  .say b {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .btns {
     display: flex;
     flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 34px;
+  }
+
+  .search {
+    background: var(--card);
+    border-radius: 34px;
+    padding: 40px 0 0 40px;
+    overflow: hidden;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-right: 40px;
+  }
+
+  .lea {
+    width: 64px;
+    flex: none;
+  }
+
+  .top b {
+    font-size: 22px;
+    font-weight: 550;
+    letter-spacing: -0.02em;
+  }
+
+  .top small {
+    display: block;
+    margin-top: 2px;
+    color: var(--mute);
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  .piece {
+    height: 210px;
+    margin-top: 34px;
+    background: var(--card2);
+    border: 1px solid var(--line2);
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 18px 0 0 0;
+    overflow: hidden;
+    font-size: 14.5px;
+  }
+
+  .lr {
+    display: flex;
+    align-items: center;
     gap: 12px;
-    margin-top: 32px;
+    padding: 13px 20px;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .lr:last-child {
+    border-bottom: 0;
+  }
+
+  .t {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #e4e4e8;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .st {
+    flex: none;
+    padding: 3px 9px;
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    color: var(--mute);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .ok {
+    color: var(--green);
+  }
+
+  .bad {
+    color: #ff8a8a;
+  }
+
+  .swap {
+    display: inline-grid;
+  }
+
+  .swap > * {
+    grid-area: 1 / 1;
+    font-style: normal;
+    font-weight: inherit;
+    text-align: center;
+    transition: opacity 0.35s ease;
+  }
+
+  .swap > b {
+    opacity: 0;
+  }
+
+  .swap.on > i {
+    opacity: 0;
+  }
+
+  .swap.on > b {
+    opacity: 1;
+  }
+
+  [data-step] {
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  [data-step].on {
+    opacity: 1;
+    transform: none;
+  }
+
+  .snap * {
+    transition: none !important;
+  }
+
+  @media (max-width: 720px) {
+    .lost {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 36px;
+      padding-top: 50px;
+      padding-bottom: 80px;
+    }
+
+    h1 {
+      font-size: 52px;
+    }
+
+    .say {
+      font-size: 17px;
+    }
+
+    .search {
+      padding: 28px 0 0 24px;
+      border-radius: 28px;
+    }
+
+    .top {
+      padding-right: 24px;
+    }
+
+    .btns {
+      flex-direction: column;
+    }
   }
 </style>
