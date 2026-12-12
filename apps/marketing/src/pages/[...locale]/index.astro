@@ -45,7 +45,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
       <div>
         <h1>{t.heroTitle}</h1>
         <div class="actions">
-          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-ios={t.downloadForIos} data-label-android={t.downloadForAndroid}>{t.downloadForMac}</a>
+          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-generic={messagesFor(locale).layout.download}>{t.downloadForMac}</a>
           <a class="pill pill-lg" href={GITHUB_REPOSITORY_URL} target="_blank" rel="noopener noreferrer">{t.sourceLink}</a>
         </div>
       </div>
@@ -223,7 +223,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
       <div class="end">
         <div><h2>{t.endTitle}</h2><p>{t.endBody}</p></div>
         <div class="actions">
-          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-ios={t.downloadForIos} data-label-android={t.downloadForAndroid}>{t.downloadForMac}</a>
+          <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-generic={messagesFor(locale).layout.download}>{t.downloadForMac}</a>
           <a class="pill pill-lg" href={downloadHref}>{t.installOnServer}</a>
         </div>
       </div>
@@ -239,8 +239,9 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
 
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
   if (platform && platform.os !== "mac") {
+    const label = platform.os === "ios" || platform.os === "android" ? "generic" : platform.os;
     for (const link of document.querySelectorAll<HTMLElement>("[data-download]")) {
-      link.textContent = link.dataset[`label${platform.os[0]!.toUpperCase()}${platform.os.slice(1)}`] ?? link.textContent;
+      link.textContent = link.dataset[`label${label[0]!.toUpperCase()}${label.slice(1)}`] ?? link.textContent;
     }
   }
 </script>
