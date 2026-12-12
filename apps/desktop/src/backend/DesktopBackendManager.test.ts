@@ -798,7 +798,7 @@ describe("DesktopBackendManager", () => {
     "reports exit $code with the server output after $exits exits",
     ({ code, exits, managedPolicy }) =>
       Effect.gen(function* () {
-        const message = `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (1 of 3)\n  progress: 1 of 3\nError: Cannot find module 'zod/v4' in /Users/René`;
+        const message = `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (1 of 3)\n  progress: 1 of 3\nError: Cannot find module 'zod/v4' in /Users/café`;
         const progress: Array<{ current: number; total: number } | null> = [];
         let exitCount = 0;
         const firstExit = yield* Deferred.make<void>();

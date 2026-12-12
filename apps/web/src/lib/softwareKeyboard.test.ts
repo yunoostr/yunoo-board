@@ -57,7 +57,7 @@ describe("software keyboard detection", () => {
     unsubscribe();
   });
 
-  // regression: #21763 composer Enter sent instead of inserting a newline on software keyboards
+  // regression: composer Enter sent instead of inserting a newline on software keyboards
   it("detects a docked keyboard when subscribing after it has opened", () => {
     const { store, resize } = fixture();
     resize(500);

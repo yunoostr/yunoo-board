@@ -157,8 +157,6 @@ it.effect(
                     databaseBytes: 2000,
                     reclaimableBytes: 1000,
                     incrementalVacuumEnabled: false,
-                    legacyDatabaseBytes: 4000,
-                    legacyOnlyRecords: { projects: 0, threads: 0 },
                   }),
                 compact: () =>
                   startServer.pipe(
@@ -168,11 +166,9 @@ it.effect(
                         beforeBytes: 2000,
                         afterBytes: 1000,
                         deletedEventCount: 1,
-                        deletedReceiptCount: 0,
                       };
                     }),
                   ),
-                removeLegacyDatabase: () => Effect.sync(() => calls.push("remove legacy")),
               }),
             ),
           ),
@@ -239,8 +235,6 @@ it.effect(
                   databaseBytes: hugeLiveBytes,
                   reclaimableBytes: 0,
                   incrementalVacuumEnabled: false,
-                  legacyDatabaseBytes: null,
-                  legacyOnlyRecords: null,
                 }),
               compact: () =>
                 Effect.sync(() => {
@@ -249,10 +243,8 @@ it.effect(
                     beforeBytes: hugeLiveBytes,
                     afterBytes: hugeLiveBytes,
                     deletedEventCount: 0,
-                    deletedReceiptCount: 0,
                   };
                 }),
-              removeLegacyDatabase: () => Effect.void,
             }),
           ),
         ),

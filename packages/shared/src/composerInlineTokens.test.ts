@@ -233,7 +233,7 @@ describe("collectComposerInlineTokens", () => {
     },
   );
 
-  // regression: #41223 the composer's `./` is not part of the mention's path
+  // regression: the composer's `./` is not part of the mention's path
   it.each(["C#/Program.cs", "icon@2x.png"])(
     "reads a link to the punctuated file %s as that file's path",
     (path) => {

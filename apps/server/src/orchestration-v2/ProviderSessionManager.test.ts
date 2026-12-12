@@ -1495,7 +1495,7 @@ it.effect("ProviderSessionManagerV2 cleans up an open interrupted mid-handshake"
   }),
 );
 
-// regression: #15571 an interrupted session start did not clean up
+// regression: an interrupted session start did not clean up
 it.effect(
   "ProviderSessionManagerV2 keeps a shared session busy when a stopped start still ends its turn",
   () =>
@@ -3272,7 +3272,7 @@ const openSessionWithBackgroundCommand = (fixtureName: string) =>
     };
   });
 
-// regression: #15993 a worktree handoff left its tool call running, so the thread stayed Waiting
+// regression: a worktree handoff left its tool call running, so the thread stayed Waiting
 it.effect.each(["detach", "stream failure", "provider stop", "early close"] as const)(
   "ProviderSessionManagerV2 clears background work after queued events drain on %s",
   (release) =>
@@ -3347,7 +3347,7 @@ it.effect.each(["detach", "stream failure", "provider stop", "early close"] as c
           Exit.isFailure(consumed),
           release !== "provider stop" && release !== "early close",
         );
-        // regression: #22971 only a detach names its thread, so a handoff run can settle on it.
+        // regression: only a detach names its thread, so a handoff run can settle on it.
         assert.equal(
           Exit.isFailure(consumed)
             ? (Cause.squash(consumed.cause) as ProviderAdapter.ProviderAdapterEventStreamError)
@@ -3374,7 +3374,7 @@ it.effect.each(["detach", "stream failure", "provider stop", "early close"] as c
           replacement: "running",
         });
         assert.equal(yield* cutOffNodeStatus, "interrupted");
-        // regression: #36548 a native subagent the dead process ran stayed running after its run completed
+        // regression: a native subagent the dead process ran stayed running after its run completed
         assert.notInclude(["pending", "running", "waiting"], yield* nativeSubagentStatus);
       });
 
@@ -3417,7 +3417,7 @@ it.effect.each(["a runtime whose tasks can outlive it", "server shutdown"] as co
     }),
 );
 
-// regression: #40147 a provider process exit lost settled runs' background work with no note or wake
+// regression: a provider process exit lost settled runs' background work with no note or wake
 it.effect.each(["stream failure", "detach"] as const)(
   "ProviderSessionManagerV2 notes and wakes the run whose background work a %s cancels",
   (release) =>
@@ -4377,7 +4377,7 @@ it.effect.each([
         assert.equal((yield* Ref.get(state)).resumeCount, ++resumeCount);
         yield* resumeSecondThread;
         assert.equal((yield* Ref.get(state)).resumeCount, ++resumeCount);
-        // regression: #26722 a Linked environments change reloads only the idle thread's tools.
+        // regression: a Linked environments change reloads only the idle thread's tools.
         yield* settings.updateSettings({ linkedEnvironmentsEnabled: true });
         yield* resumeSecondThread;
         assert.equal((yield* Ref.get(state)).resumeCount, ++resumeCount);
@@ -4768,7 +4768,7 @@ it.effect(
     }),
 );
 
-// regression: #48590 a native subagent kept its MCP servers after its parent's idle unload
+// regression: a native subagent kept its MCP servers after its parent's idle unload
 it.effect.each([{ childAttached: false }] as const)(
   "ProviderSessionManagerV2 idle-unloads a parent's unattached native child (child attached: $childAttached)",
   ({ childAttached }) =>
@@ -5173,7 +5173,7 @@ it.effect(
         assert.equal(error._tag, "ProviderSessionOpenError");
         assert.equal((yield* Ref.get(state)).openCount, 1);
 
-        // regression: #26722 an exclusive runtime configures MCP at open, so it reopens.
+        // regression: an exclusive runtime configures MCP at open, so it reopens.
         yield* settings.updateSettings({ linkedEnvironmentsEnabled: true });
         yield* manager.open({
           threadId: firstThreadId,
@@ -5305,7 +5305,7 @@ it.effect("ProviderSessionManagerV2 withholds device tools while device support 
   }),
 );
 
-// regression: #49432 the four-hour idle pin cap killed background work that dies with its process
+// regression: the four-hour idle pin cap killed background work that dies with its process
 it.effect(
   "ProviderSessionManagerV2 keeps silent process-bound background work past the pin cap",
   () =>
@@ -5371,7 +5371,7 @@ it.effect(
     }),
 );
 
-// regression: #41178 idle release closed the agent scope/descendant tracker and killed dev servers
+// regression: idle release closed the agent scope/descendant tracker and killed dev servers
 it.effect(
   "ProviderSessionManagerV2 defers idle release while an attached thread has a listening agent server, and releases on stop or detach",
   () =>

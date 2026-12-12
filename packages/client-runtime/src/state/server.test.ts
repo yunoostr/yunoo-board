@@ -4,7 +4,6 @@ import {
   UsageDay,
   type ServerConfig,
   type ServerConfigStreamEvent,
-  type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleStreamEvent,
   type ServerLifecycleWelcomePayload,
   type UsageSummary,
@@ -526,183 +525,161 @@ describe("server state projection", () => {
 });
 
 describe("shared server lifecycle stream", () => {
-  it.effect(
-    "opens one subscribeServerLifecycle stream per environment for welcome and legacyThreadMigration",
-    () =>
-      Effect.gen(function* () {
-        let subscribeCalls = 0;
-        const firstEvents = yield* Queue.unbounded<ServerLifecycleStreamEvent>();
-        const secondEvents = yield* Queue.unbounded<ServerLifecycleStreamEvent>();
-        const firstSubscribed = yield* Deferred.make<void>();
-        const secondSubscribed = yield* Deferred.make<void>();
-        const firstClient = {
-          [WS_METHODS.subscribeServerLifecycle]: () => {
-            subscribeCalls += 1;
-            return Stream.fromEffect(Deferred.succeed(firstSubscribed, undefined)).pipe(
-              Stream.drain,
-              Stream.concat(Stream.fromQueue(firstEvents)),
+  it.effect("opens one subscribeServerLifecycle stream per environment for welcome and ready", () =>
+    Effect.gen(function* () {
+      let subscribeCalls = 0;
+      const firstEvents = yield* Queue.unbounded<ServerLifecycleStreamEvent>();
+      const secondEvents = yield* Queue.unbounded<ServerLifecycleStreamEvent>();
+      const firstSubscribed = yield* Deferred.make<void>();
+      const secondSubscribed = yield* Deferred.make<void>();
+      const firstClient = {
+        [WS_METHODS.subscribeServerLifecycle]: () => {
+          subscribeCalls += 1;
+          return Stream.fromEffect(Deferred.succeed(firstSubscribed, undefined)).pipe(
+            Stream.drain,
+            Stream.concat(Stream.fromQueue(firstEvents)),
+          );
+        },
+      } as unknown as WsRpcProtocolClient;
+      const secondClient = {
+        [WS_METHODS.subscribeServerLifecycle]: () => {
+          subscribeCalls += 1;
+          return Stream.fromEffect(Deferred.succeed(secondSubscribed, undefined)).pipe(
+            Stream.drain,
+            Stream.concat(Stream.fromQueue(secondEvents)),
+          );
+        },
+      } as unknown as WsRpcProtocolClient;
+      const firstSession = session(firstClient);
+      const secondSession = session(secondClient);
+      const supervisorSession = yield* SubscriptionRef.make(Option.some(firstSession));
+      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+        target: TARGET,
+        state: yield* SubscriptionRef.make<SupervisorConnectionState>({
+          ...AVAILABLE_CONNECTION_STATE,
+          phase: "connected",
+        }),
+        session: supervisorSession,
+        prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
+        connect: Effect.void,
+        disconnect: Effect.void,
+        retryNow: Effect.void,
+      });
+      const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+        run: (_id, effect) =>
+          Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+        followStream: (_id, stream) =>
+          Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
+      } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+      const runtime = Atom.runtime(
+        Layer.merge(
+          Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+          Layer.succeed(Persistence.EnvironmentCacheStore, {
+            loadServerConfig: () => Effect.succeedNone,
+          } as unknown as Persistence.EnvironmentCacheStore["Service"]),
+        ),
+      );
+      const atoms = createServerEnvironmentAtoms(runtime, {
+        initialConfigValueAtom: () => Atom.make(CONFIG),
+      });
+
+      const firstWelcome = {
+        environment: {} as ServerLifecycleWelcomePayload["environment"],
+        cwd: "/first",
+        projectName: "first",
+      } as ServerLifecycleWelcomePayload;
+      const secondWelcome = {
+        environment: {} as ServerLifecycleWelcomePayload["environment"],
+        cwd: "/second",
+        projectName: "second",
+      } as ServerLifecycleWelcomePayload;
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (value) =>
+            Effect.sync(() => value.dispose()),
+          );
+          const target = { environmentId: TARGET.environmentId, input: {} };
+          const welcomeAtom = atoms.welcome(target);
+
+          yield* AtomRegistry.mount(registry, welcomeAtom);
+          yield* Deferred.await(firstSubscribed);
+          expect(subscribeCalls).toBe(1);
+
+          let welcomeNotifications = 0;
+          const unwatchWelcome = registry.subscribe(welcomeAtom, () => {
+            welcomeNotifications += 1;
+          });
+          yield* Effect.addFinalizer(() => Effect.sync(unwatchWelcome));
+
+          const awaitMatch = <A, E>(
+            atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+            predicate: (result: AsyncResult.AsyncResult<A, E>) => boolean,
+          ) =>
+            AtomRegistry.toStream(registry, atom).pipe(
+              Stream.filter(predicate),
+              Stream.runHead,
+              Effect.map(Option.getOrThrow),
             );
-          },
-        } as unknown as WsRpcProtocolClient;
-        const secondClient = {
-          [WS_METHODS.subscribeServerLifecycle]: () => {
-            subscribeCalls += 1;
-            return Stream.fromEffect(Deferred.succeed(secondSubscribed, undefined)).pipe(
-              Stream.drain,
-              Stream.concat(Stream.fromQueue(secondEvents)),
-            );
-          },
-        } as unknown as WsRpcProtocolClient;
-        const firstSession = session(firstClient);
-        const secondSession = session(secondClient);
-        const supervisorSession = yield* SubscriptionRef.make(Option.some(firstSession));
-        const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
-          target: TARGET,
-          state: yield* SubscriptionRef.make<SupervisorConnectionState>({
-            ...AVAILABLE_CONNECTION_STATE,
-            phase: "connected",
-          }),
-          session: supervisorSession,
-          prepared: yield* SubscriptionRef.make(Option.none<PreparedConnection>()),
-          connect: Effect.void,
-          disconnect: Effect.void,
-          retryNow: Effect.void,
-        });
-        const environments = EnvironmentRegistry.EnvironmentRegistry.of({
-          run: (_id, effect) =>
-            Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-          followStream: (_id, stream) =>
-            Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-        } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
-        const runtime = Atom.runtime(
-          Layer.merge(
-            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-            Layer.succeed(Persistence.EnvironmentCacheStore, {
-              loadServerConfig: () => Effect.succeedNone,
-            } as unknown as Persistence.EnvironmentCacheStore["Service"]),
-          ),
-        );
-        const atoms = createServerEnvironmentAtoms(runtime, {
-          initialConfigValueAtom: () => Atom.make(CONFIG),
-        });
 
-        const firstWelcome = {
-          environment: {} as ServerLifecycleWelcomePayload["environment"],
-          cwd: "/first",
-          projectName: "first",
-        } as ServerLifecycleWelcomePayload;
-        const secondWelcome = {
-          environment: {} as ServerLifecycleWelcomePayload["environment"],
-          cwd: "/second",
-          projectName: "second",
-        } as ServerLifecycleWelcomePayload;
-        const migration: ServerLifecycleLegacyThreadMigrationPayload = {
-          status: "running",
-          totalThreadCount: 4,
-        };
+          const welcomeReceived = yield* awaitMatch(
+            welcomeAtom,
+            (result) => AsyncResult.isSuccess(result) && result.value === firstWelcome,
+          ).pipe(Effect.forkChild);
 
-        yield* Effect.scoped(
-          Effect.gen(function* () {
-            const registry = yield* Effect.acquireRelease(Effect.sync(AtomRegistry.make), (value) =>
-              Effect.sync(() => value.dispose()),
-            );
-            const target = { environmentId: TARGET.environmentId, input: {} };
-            const welcomeAtom = atoms.welcome(target);
-            const migrationAtom = atoms.legacyThreadMigration(target);
+          yield* Queue.offer(firstEvents, {
+            version: 1,
+            sequence: 1,
+            type: "welcome",
+            payload: firstWelcome,
+          });
+          expect(AsyncResult.getOrElse(yield* Fiber.join(welcomeReceived), () => null)).toBe(
+            firstWelcome,
+          );
+          const welcomeNotificationsAfterWelcome = welcomeNotifications;
 
-            yield* AtomRegistry.mount(registry, welcomeAtom);
-            yield* AtomRegistry.mount(registry, migrationAtom);
-            yield* Deferred.await(firstSubscribed);
-            expect(subscribeCalls).toBe(1);
+          yield* Queue.offer(firstEvents, {
+            version: 1,
+            sequence: 2,
+            type: "ready",
+            payload: {
+              at: "2026-08-01T00:00:00.000Z",
+              environment: {} as ServerLifecycleWelcomePayload["environment"],
+            },
+          });
+          expect(welcomeNotifications).toBe(welcomeNotificationsAfterWelcome);
+          expect(subscribeCalls).toBe(1);
 
-            let welcomeNotifications = 0;
-            const unwatchWelcome = registry.subscribe(welcomeAtom, () => {
-              welcomeNotifications += 1;
-            });
-            yield* Effect.addFinalizer(() => Effect.sync(unwatchWelcome));
+          const cleared = yield* awaitMatch(welcomeAtom, AsyncResult.isInitial).pipe(
+            Effect.forkChild,
+          );
+          yield* SubscriptionRef.set(supervisorSession, Option.some(secondSession));
+          yield* Deferred.await(secondSubscribed);
+          yield* Fiber.join(cleared);
+          expect(subscribeCalls).toBe(2);
 
-            const awaitMatch = <A, E>(
-              atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
-              predicate: (result: AsyncResult.AsyncResult<A, E>) => boolean,
-            ) =>
-              AtomRegistry.toStream(registry, atom).pipe(
-                Stream.filter(predicate),
-                Stream.runHead,
-                Effect.map(Option.getOrThrow),
-              );
-
-            const welcomeReceived = yield* awaitMatch(
-              welcomeAtom,
-              (result) => AsyncResult.isSuccess(result) && result.value === firstWelcome,
-            ).pipe(Effect.forkChild);
-            const migrationReceived = yield* awaitMatch(
-              migrationAtom,
-              (result) => AsyncResult.isSuccess(result) && result.value === migration,
-            ).pipe(Effect.forkChild);
-
-            yield* Queue.offer(firstEvents, {
-              version: 1,
-              sequence: 1,
-              type: "welcome",
-              payload: firstWelcome,
-            });
-            expect(AsyncResult.getOrElse(yield* Fiber.join(welcomeReceived), () => null)).toBe(
-              firstWelcome,
-            );
-            const welcomeNotificationsAfterWelcome = welcomeNotifications;
-
-            yield* Queue.offer(firstEvents, {
-              version: 1,
-              sequence: 2,
-              type: "ready",
-              payload: {
-                at: "2026-08-01T00:00:00.000Z",
-                environment: {} as ServerLifecycleWelcomePayload["environment"],
-              },
-            });
-            yield* Queue.offer(firstEvents, {
-              version: 1,
-              sequence: 3,
-              type: "legacyThreadMigration",
-              payload: migration,
-            });
-
-            expect(AsyncResult.getOrElse(yield* Fiber.join(migrationReceived), () => null)).toBe(
-              migration,
-            );
-            expect(welcomeNotifications).toBe(welcomeNotificationsAfterWelcome);
-            expect(subscribeCalls).toBe(1);
-
-            const cleared = yield* awaitMatch(welcomeAtom, AsyncResult.isInitial).pipe(
-              Effect.forkChild,
-            );
-            yield* SubscriptionRef.set(supervisorSession, Option.some(secondSession));
-            yield* Deferred.await(secondSubscribed);
-            yield* Fiber.join(cleared);
-            expect(subscribeCalls).toBe(2);
-
-            const reconnectedWelcome = yield* awaitMatch(
-              welcomeAtom,
-              (result) => AsyncResult.isSuccess(result) && result.value === secondWelcome,
-            ).pipe(Effect.forkChild);
-            yield* Queue.offer(firstEvents, {
-              version: 1,
-              sequence: 4,
-              type: "welcome",
-              payload: { ...firstWelcome, cwd: "/stale" },
-            });
-            yield* Queue.offer(secondEvents, {
-              version: 1,
-              sequence: 1,
-              type: "welcome",
-              payload: secondWelcome,
-            });
-            expect(AsyncResult.getOrElse(yield* Fiber.join(reconnectedWelcome), () => null)).toBe(
-              secondWelcome,
-            );
-          }),
-        );
-      }),
+          const reconnectedWelcome = yield* awaitMatch(
+            welcomeAtom,
+            (result) => AsyncResult.isSuccess(result) && result.value === secondWelcome,
+          ).pipe(Effect.forkChild);
+          yield* Queue.offer(firstEvents, {
+            version: 1,
+            sequence: 4,
+            type: "welcome",
+            payload: { ...firstWelcome, cwd: "/stale" },
+          });
+          yield* Queue.offer(secondEvents, {
+            version: 1,
+            sequence: 1,
+            type: "welcome",
+            payload: secondWelcome,
+          });
+          expect(AsyncResult.getOrElse(yield* Fiber.join(reconnectedWelcome), () => null)).toBe(
+            secondWelcome,
+          );
+        }),
+      );
+    }),
   );
 });
 
@@ -889,9 +866,6 @@ describe("MCP gateway and icon query inputs", () => {
           });
           const unmounts = [
             registry.mount(atoms.welcome({ environmentId: TARGET.environmentId, input: {} })),
-            registry.mount(
-              atoms.legacyThreadMigration({ environmentId: TARGET.environmentId, input: {} }),
-            ),
             registry.mount(gatewayAtom),
             registry.mount(iconsAtom),
           ];

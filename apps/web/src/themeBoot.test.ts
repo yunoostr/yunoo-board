@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  LEGACY_IDENTIFIER,
-  LEGACY_LAUNCHER_NAME,
-  renamedStorageKey,
-} from "@yunoo/shared/legacyBrand";
-
 import indexHtml from "../index.html?raw";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
@@ -214,21 +208,6 @@ describe("index.html boot script", () => {
   it.each(parityCases)("matches the runtime appearance: $name", ({ storage, prefersDark }) => {
     const boot = runBootScript({ storage, prefersDark });
     expect(boot.isDark).toBe(runtimeResolvedAppearance(storage, prefersDark) === "dark");
-  });
-
-  it("moves keys and theme ids from before the rename, keeping the chosen theme", () => {
-    const storage = {
-      [`${LEGACY_IDENTIFIER}:theme`]: `${LEGACY_LAUNCHER_NAME}-grove`,
-      [`${LEGACY_LAUNCHER_NAME}.issues.preferences`]: "{}",
-      [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
-    };
-    expect(runBootScript({ storage, prefersDark: false }).themeId).toBe(GROVE_THEME.id);
-    expect(storage).toEqual({
-      [THEME_STORAGE_KEY]: `${LEGACY_LAUNCHER_NAME}-grove`,
-      "yunoo.issues.preferences": "{}",
-      [THEME_FOLLOW_SYSTEM_STORAGE_KEY]: "false",
-    });
-    expect(renamedStorageKey(`${LEGACY_IDENTIFIER}:theme`)).toBe(THEME_STORAGE_KEY);
   });
 
   it("keeps every built-in boot splash in sync with the real palettes", () => {

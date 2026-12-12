@@ -34,15 +34,15 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
   it.effect("keeps a user-installed Node reachable when the command runs under sudo", () =>
     Effect.gen(function* () {
-      const entry = "/home/theo/.local/lib/node_modules/yunoo/dist/bin.mjs";
+      const entry = "/home/bob/.local/lib/node_modules/yunoo/dist/bin.mjs";
       expect(yield* rootCommand({ node: "/usr/bin/node", entry })).toBe("sudo yunoo browser setup");
-      expect(
-        yield* rootCommand({ node: "/home/theo/.nvm/versions/node/v24/bin/node", entry }),
-      ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
+      expect(yield* rootCommand({ node: "/home/bob/.nvm/versions/node/v24/bin/node", entry })).toBe(
+        'sudo env "PATH=$PATH" yunoo browser setup',
+      );
       expect(
         yield* rootCommand({
-          node: "/home/theo/.local/node/bin/node",
-          entry: "/home/theo/.local/lib/node_modules/yunoo/dist/bin.mjs",
+          node: "/home/bob/.local/node/bin/node",
+          entry: "/home/bob/.local/lib/node_modules/yunoo/dist/bin.mjs",
           path: yield* pathWithYunoo,
         }),
       ).toBe('sudo env "PATH=$PATH" yunoo browser setup');

@@ -81,7 +81,7 @@ describe.each([
   { name: "renderCodexDirectivesForCopy", render: renderCodexDirectivesForCopy },
   { name: "renderCodexInlineDirectivesAsMarkdown", render: renderCodexInlineDirectivesAsMarkdown },
 ])("$name file citation round trips", ({ render }) => {
-  // regression: #12243 copied Codex citations keep their backslashes
+  // regression: copied Codex citations keep their backslashes
   it.each([
     ["C:\\Users\\test\\[draft]\\report.md", "C:\\Users\\test\\[draft]\\report.md"],
     ["./reports/draft.md", "./reports/draft.md"],

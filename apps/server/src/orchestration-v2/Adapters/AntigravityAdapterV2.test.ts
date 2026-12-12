@@ -1095,7 +1095,7 @@ describe("AntigravityAdapterV2 workspace changes", () => {
 });
 
 describe("AntigravityAdapterV2 silent prompts", () => {
-  // regression: #44286 agy finished the reply but never answered session/prompt
+  // regression: agy finished the reply but never answered session/prompt
   it.effect("completes a silent prompt whose session log already records the finished reply", () =>
     Effect.gen(function* () {
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -4377,7 +4377,7 @@ describe("AntigravityAdapterV2 runtime mode ceiling", () => {
   );
 });
 
-// regression: #39917 a runtime that replaced a dead agent loaded the session, lost the model list,
+// regression: a runtime that replaced a dead agent loaded the session, lost the model list,
 // and every later send failed on the rejected model.
 describe("AntigravityAdapterV2 runtime restart", () => {
   const threadAfterAgentExit = (env: Record<string, string>) =>

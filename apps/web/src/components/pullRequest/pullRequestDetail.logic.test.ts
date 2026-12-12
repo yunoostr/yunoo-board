@@ -128,7 +128,7 @@ describe("pull request primary control", () => {
     canEnableAutoMerge: true,
   };
 
-  // regression: #9188 pending/failing checks offered Merge instead of auto-merge
+  // regression: pending/failing checks offered Merge instead of auto-merge
   it("moves pending and failing checks to auto-merge", () => {
     expect(resolvePullRequestPrimaryControl({ ...open, checksState: "pending" })).toBe(
       "enable-auto-merge",
@@ -432,7 +432,7 @@ describe("findings that cannot be attached", () => {
   const review: PullRequestComment = {
     id: "r1",
     kind: "review",
-    author: { login: "julius", name: null, avatarUrl: null },
+    author: { login: "alice", name: null, avatarUrl: null },
     body: "This breaks SSO auth, revert the middleware change.",
     createdAt: "2026-07-01T00:00:00Z",
     url: null,
@@ -809,7 +809,7 @@ describe("pull request panel context beside a thread", () => {
     }
   });
 
-  // regression: #12320 PR panel actions escaped the current thread
+  // regression: PR panel actions escaped the current thread
   it("is the page for a pull request the thread is not linked to", () => {
     expect(pullRequestPanelContext(stackThread, surface(12320))).toBe("page");
     expect(pullRequestPanelContext(stackThread, surface(10856, { repository: "acme/web" }))).toBe(
@@ -848,7 +848,7 @@ describe("pull request panel context beside a thread", () => {
       ).toEqual({ ...legacy(49038), url, host: "source.tanstack.com" });
     });
 
-    // regression: #15061 Pull request panel entry ignored the branch PR
+    // regression: Pull request panel entry ignored the branch PR
     it("falls back to the branch pull request when the thread holds no link", () => {
       expect(
         threadPullRequestPanelTarget({ projectId: "proj-a", branchPullRequest: legacy(3) }),

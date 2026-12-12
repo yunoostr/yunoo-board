@@ -593,7 +593,7 @@ describe("connection onboarding", () => {
       const registration = yield* prepareBearerConnectionUpdate({
         input: {
           environmentId,
-          httpBaseUrl: "http://100.65.180.100:3773/path",
+          httpBaseUrl: "http://100.101.102.103:3773/path",
         },
         entry: Option.some({
           target: new BearerConnectionTarget({
@@ -624,8 +624,8 @@ describe("connection onboarding", () => {
         profile: {
           environmentId,
           label: "Old label",
-          httpBaseUrl: "http://100.65.180.100:3773/",
-          wsBaseUrl: "ws://100.65.180.100:3773/",
+          httpBaseUrl: "http://100.101.102.103:3773/",
+          wsBaseUrl: "ws://100.101.102.103:3773/",
         },
         credential: { token: "bearer-token" },
       });
