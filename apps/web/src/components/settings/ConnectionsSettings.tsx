@@ -144,10 +144,16 @@ const BACKEND_VALUE_WSL_OFF = "backend:wsl-off";
 
 /** Environments lists the machines this app connects to; access covers who may reach one of them. */
 export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
+  // The welcome screen links here with `add` to open the add-environment dialog.
+  const addRequested = useSearch({ strict: false, select: (search) => search.add === true });
   return view === "access" ? (
     <AccessSettings />
   ) : (
-    <ConnectionsSettingsContent view="environments" accessEnvironmentId={null} />
+    <ConnectionsSettingsContent
+      view="environments"
+      accessEnvironmentId={null}
+      addRequested={addRequested}
+    />
   );
 }
 
@@ -229,10 +235,12 @@ function ConnectionsSettingsContent({
   view,
   accessEnvironmentId,
   accessEnvironmentPicker = null,
+  addRequested = false,
 }: {
   readonly view: "environments" | "access";
   readonly accessEnvironmentId: EnvironmentId | null;
   readonly accessEnvironmentPicker?: ReactNode;
+  readonly addRequested?: boolean;
 }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -294,7 +302,7 @@ function ConnectionsSettingsContent({
     string | null
   >(null);
   const [isRevokingOtherDesktopClients, setIsRevokingOtherDesktopClients] = useState(false);
-  const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(false);
+  const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(addRequested);
   const [routeTarget, setRouteTarget] = useState<EnvironmentPresentation | null>(null);
   const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
   // Set by a read-only linked thread whose machine this client is about to pair with.

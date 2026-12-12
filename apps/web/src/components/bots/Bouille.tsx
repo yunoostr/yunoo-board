@@ -197,7 +197,7 @@ function BadgeSymbol(props: { state: Exclude<BouilleState, "idle"> }) {
 
 const PART = { transformBox: "fill-box", transformOrigin: "center" } as const;
 
-const parts = (svg: SVGSVGElement): BouilleNode | null => {
+export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
   const one = (name: string) => svg.querySelector<SVGElement>(`[data-part="${name}"]`);
   const all = (name: string) => [...svg.querySelectorAll<SVGElement>(`[data-part="${name}"]`)];
   const body = one("body");
@@ -247,12 +247,12 @@ function BouilleFace(props: BouilleProps) {
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
   useEffect(() => {
-    const node = !still && ref.current && parts(ref.current);
+    const node = !still && ref.current && bouilleParts(ref.current);
     return node ? bouilleEngine.track(node) : undefined;
   }, [still]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
   useEffect(() => {
-    const node = !still && ref.current && parts(ref.current);
+    const node = !still && ref.current && bouilleParts(ref.current);
     if (node) bouilleEngine.update(node, { size, state });
   }, [still, size, state]);
 

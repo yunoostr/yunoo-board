@@ -6,5 +6,8 @@ function SettingsConnectionsRoute() {
 }
 
 export const Route = createFileRoute("/_chat/settings/connections")({
+  validateSearch: (
+    search: Record<string, string | number | boolean | null | undefined>,
+  ): { readonly add?: true } => (search.add === true ? { add: true } : {}),
   component: SettingsConnectionsRoute,
 });
