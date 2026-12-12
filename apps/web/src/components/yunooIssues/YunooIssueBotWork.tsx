@@ -5,9 +5,10 @@ import { MessageSquareIcon } from "lucide-react";
 
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
-import { BotAvatar } from "../bots/BotAvatar";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { botThreads } from "../sidebar/botStatus";
+import { useBotMood } from "../sidebar/useBotMood";
 import { safePullRequestUrl } from "./yunooIssues.logic";
 
 /** What the assigned bot has so far: the task the issue started for it and the linked pull request. */
@@ -20,9 +21,9 @@ export function YunooIssueBotWork(props: {
 }) {
   const gt = useGT();
   const { issue, bot } = props;
-  const task = botThreads(useVisibleThreadShells(), props.environmentId, bot.id).find(
-    (thread) => thread.id === props.threadId,
-  );
+  const threads = botThreads(useVisibleThreadShells(), props.environmentId, bot.id);
+  const mood = useBotMood(threads);
+  const task = threads.find((thread) => thread.id === props.threadId);
   const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
 
   return (
@@ -32,7 +33,7 @@ export function YunooIssueBotWork(props: {
       className="rounded-lg border"
     >
       <h2 className="flex items-center gap-2 border-b px-3 py-2 text-sm font-medium">
-        <BotAvatar environmentId={props.environmentId} bot={bot} className="size-5 bg-muted" />
+        <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} state={mood} />
         {gt`${{ name: bot.name }}'s work`}
       </h2>
       <ul className="divide-y text-sm">

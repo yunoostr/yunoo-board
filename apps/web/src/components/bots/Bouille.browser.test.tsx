@@ -2,6 +2,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 import { BOUILLE_ACCESSORIES, BOUILLE_STATES, Bouille } from "./Bouille";
+import { bouilleEngine } from "./bouilleEngine";
 
 const COLORS = ["#38a8f5", "#3fb8a1", "#f08a3c", "#e5534b", "#e9e4da"];
 
@@ -83,6 +84,16 @@ it("animates a rendered bouille: working paints the root, done never blinks", as
   } finally {
     vi.restoreAllMocks();
   }
+});
+
+it("a still bouille never reaches the engine", async () => {
+  const track = vi.spyOn(bouilleEngine, "track");
+  await using screen = await render(
+    <Bouille still color="#38a8f5" accessory="glasses" state="idle" size={24} />,
+  );
+  expect(screen.container.querySelector("svg")).not.toBeNull();
+  expect(track).not.toHaveBeenCalled();
+  track.mockRestore();
 });
 
 it("keeps animating after a switch from done to working and back", async () => {

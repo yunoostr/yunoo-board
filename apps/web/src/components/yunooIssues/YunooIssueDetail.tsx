@@ -19,7 +19,7 @@ import { usePrimaryYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunoo
 import { useAtomCommand } from "~/state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { RelativeTime } from "../RelativeTime";
-import { BotAvatar } from "../bots/BotAvatar";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -319,11 +319,7 @@ function Timeline(props: DetailProps) {
               >
                 <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                   {bot === undefined ? null : (
-                    <BotAvatar
-                      environmentId={props.environmentId}
-                      bot={bot}
-                      className="size-4 bg-muted"
-                    />
+                    <StillBotAvatar environmentId={props.environmentId} bot={bot} size={16} />
                   )}
                   <span className="font-medium text-foreground">{nameOf(author)}</span>
                   <RelativeTime timestamp={item.entry.createdAt} />

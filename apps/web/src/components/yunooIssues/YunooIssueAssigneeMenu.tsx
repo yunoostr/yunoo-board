@@ -11,7 +11,7 @@ import { UserIcon } from "lucide-react";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { yunooIssueEnvironment } from "~/state/yunooIssues";
-import { BotAvatar } from "../bots/BotAvatar";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -60,7 +60,7 @@ export function Assignee(props: {
     <span role="img" aria-label={assignee.botId} className="size-5 rounded-full bg-muted" />
   ) : (
     <span role="img" aria-label={bot.name} className="flex">
-      <BotAvatar environmentId={props.environmentId} bot={bot} className="size-5 bg-muted" />
+      <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
     </span>
   );
 }
@@ -94,7 +94,7 @@ export function YunooIssueAssigneeMenu(props: {
   };
   const botItem = (entry: Bot) => (
     <MenuItem key={entry.id} onClick={() => assign({ type: "bot", botId: entry.id })}>
-      <BotAvatar environmentId={environmentId} bot={entry} className="size-4 bg-muted" />
+      <StillBotAvatar environmentId={environmentId} bot={entry} size={16} />
       <MenuItemLabel>{entry.name}</MenuItemLabel>
     </MenuItem>
   );

@@ -232,6 +232,8 @@ type BouilleProps = {
   state: BouilleState;
   size: number;
   className?: string;
+  /** Draws the picture without arming the engine: no gaze, blink or breathing. */
+  still?: boolean;
 };
 
 function BouilleFace(props: BouilleProps) {
@@ -241,18 +243,18 @@ function BouilleFace(props: BouilleProps) {
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const closed = state === "done";
   const ref = useRef<SVGSVGElement>(null);
-  const { size } = props;
+  const { size, still } = props;
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
   useEffect(() => {
-    const node = ref.current && parts(ref.current);
+    const node = !still && ref.current && parts(ref.current);
     return node ? bouilleEngine.track(node) : undefined;
-  }, []);
+  }, [still]);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- pushes the props to the engine, after the effect above
   useEffect(() => {
-    const node = ref.current && parts(ref.current);
+    const node = !still && ref.current && parts(ref.current);
     if (node) bouilleEngine.update(node, { size, state });
-  }, [size, state]);
+  }, [still, size, state]);
 
   return (
     <svg

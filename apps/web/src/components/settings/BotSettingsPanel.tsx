@@ -32,14 +32,13 @@ import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { yunooCharacterUrl } from "~/assets/yunooCharacters";
 import { cn } from "~/lib/utils";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { revealInFileExplorerLabelForOs } from "../preview/fileExplorerLabel";
 import { Bouille } from "../bots/Bouille";
-import { BotAvatar } from "../bots/BotAvatar";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -109,7 +108,7 @@ function BotPictureControl(props: {
       status={<BotFieldError message={error} />}
       control={
         <>
-          <BotAvatar environmentId={props.environmentId} bot={props.bot} className="size-8" />
+          <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={32} />
           <Popover open={charactersOpen} onOpenChange={setCharactersOpen}>
             <PopoverTrigger render={<Button size="sm" variant="outline" />}>
               {gt`Characters`}
@@ -139,7 +138,7 @@ function BotPictureControl(props: {
                           void choose(picture);
                         }}
                       >
-                        <img src={yunooCharacterUrl(picture)} alt="" className="size-8" />
+                        <Bouille still color={color} accessory={accessory} state="idle" size={32} />
                       </button>
                     );
                   }),
@@ -193,7 +192,13 @@ function BotCharacterRow(props: {
       status={<BotFieldError message={error} />}
       control={
         <>
-          <Bouille color={picture.color} accessory={picture.accessory} state="idle" size={48} />
+          <Bouille
+            still
+            color={picture.color}
+            accessory={picture.accessory}
+            state="idle"
+            size={48}
+          />
           <div role="radiogroup" aria-label={gt`Character`} className="flex gap-1">
             {YUNOO_ACCESSORIES.map((accessory) => {
               const selected = picture.accessory === accessory;
@@ -213,7 +218,13 @@ function BotCharacterRow(props: {
                   )}
                   onClick={async () => setError(await props.onChange({ ...picture, accessory }))}
                 >
-                  <Bouille color={picture.color} accessory={accessory} state="idle" size={32} />
+                  <Bouille
+                    still
+                    color={picture.color}
+                    accessory={accessory}
+                    state="idle"
+                    size={32}
+                  />
                   <span aria-hidden className="h-3 text-3xs leading-3 text-muted-foreground">
                     {accessory === suggested ? gt`Suggested` : ""}
                   </span>
@@ -488,7 +499,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   return (
     <SettingsPageContainer className="gap-8">
       <div className="flex items-center gap-4">
-        <BotAvatar environmentId={environmentId} bot={bot} className="size-12" />
+        <StillBotAvatar environmentId={environmentId} bot={bot} size={48} />
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold">{bot.name}</h1>
           <p className="text-sm text-muted-foreground">
