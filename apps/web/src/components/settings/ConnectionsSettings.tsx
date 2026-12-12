@@ -5,7 +5,7 @@ import { SessionPermissions } from "./SessionPermissions";
 import { useSearch } from "@tanstack/react-router";
 import { ChevronRightIcon, EllipsisIcon, PencilIcon, PinIcon, PinOffIcon } from "lucide-react";
 import { useAtom } from "@effect/atom-react";
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import {
   AuthAccessReadScope,
@@ -49,7 +49,11 @@ import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { EnvironmentsMap } from "./EnvironmentsMap";
 import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
-import { type AddEnvironmentPrefill, addEnvironmentPrefillAtom } from "~/state/linkedThreadView";
+import {
+  type AddEnvironmentPrefill,
+  addEnvironmentPrefillAtom,
+  addEnvironmentRequestAtom,
+} from "~/state/linkedThreadView";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePeerLinkHosts } from "~/state/peerLinks";
@@ -144,16 +148,10 @@ const BACKEND_VALUE_WSL_OFF = "backend:wsl-off";
 
 /** Environments lists the machines this app connects to; access covers who may reach one of them. */
 export function ConnectionsSettings({ view }: { readonly view: "environments" | "access" }) {
-  // The welcome screen links here with `add` to open the add-environment dialog.
-  const addRequested = useSearch({ strict: false, select: (search) => search.add === true });
   return view === "access" ? (
     <AccessSettings />
   ) : (
-    <ConnectionsSettingsContent
-      view="environments"
-      accessEnvironmentId={null}
-      addRequested={addRequested}
-    />
+    <ConnectionsSettingsContent view="environments" accessEnvironmentId={null} />
   );
 }
 
@@ -235,12 +233,10 @@ function ConnectionsSettingsContent({
   view,
   accessEnvironmentId,
   accessEnvironmentPicker = null,
-  addRequested = false,
 }: {
   readonly view: "environments" | "access";
   readonly accessEnvironmentId: EnvironmentId | null;
   readonly accessEnvironmentPicker?: ReactNode;
-  readonly addRequested?: boolean;
 }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -302,7 +298,12 @@ function ConnectionsSettingsContent({
     string | null
   >(null);
   const [isRevokingOtherDesktopClients, setIsRevokingOtherDesktopClients] = useState(false);
+  const [addRequested, setAddRequested] = useAtom(addEnvironmentRequestAtom);
   const [addBackendDialogOpen, setAddBackendDialogOpen] = useState(addRequested);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- consumes the welcome screen's one-shot request after the dialog took it
+  useEffect(() => {
+    if (addRequested) setAddRequested(false);
+  }, [addRequested, setAddRequested]);
   const [routeTarget, setRouteTarget] = useState<EnvironmentPresentation | null>(null);
   const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
   // Set by a read-only linked thread whose machine this client is about to pair with.

@@ -359,14 +359,14 @@ export function createBouilleEngine(env: BouilleEnv) {
     track(node: BouilleNode) {
       if (instances.size === 0) attach();
       const hoverTo = (hover: boolean) => () => {
-        if (env.reducedMotion()) return;
+        if (env.reducedMotion() || inst.sleeps) return;
         inst.hover = hover;
         wake();
       };
       const enter = hoverTo(true);
       const leave = hoverTo(false);
       const click = () => {
-        if (env.reducedMotion()) return;
+        if (env.reducedMotion() || inst.sleeps) return;
         const now = env.now();
         inst.squishStart = now;
         inst.joyUntil = now + JOY_MS;
