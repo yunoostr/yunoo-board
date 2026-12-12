@@ -3,9 +3,10 @@
 export const en = {
   layout: {
     defaultTitle: "yunoo",
-    defaultDescription: "yunoo. The open-source control plane for coding agents.",
+    defaultDescription:
+      "A team of coding bots with names, jobs and skills. They plan, write, review and test, and only bring you the decisions.",
     socialImageAlt:
-      "yunoo: the open-source control plane for coding agents, with Claude Code, Codex, OpenCode, Grok Build, Muse Code and Antigravity.",
+      "yunoo, with its six round bots next to the line: Hand them an issue at nine. Read the PR at six.",
     homeLabel: "yunoo home",
     docs: "Docs",
     download: "Download",
@@ -27,9 +28,9 @@ export const en = {
     openSource: "MIT licensed. Built in the open.",
   },
   home: {
-    title: "yunoo | Hand them an issue at nine. Read the PR at six.",
+    title: "yunoo | A coding team that lives on your machine",
     description:
-      "yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test, and pass the work along by mail.",
+      "A team of coding bots with names, jobs and skills. They plan, write, review and test, and only bring you the decisions.",
     heroTitle: "Hand them an issue at nine. Read the PR at six.",
     heroLead: "yunoo is a team of coding bots, each with a name, a job and its own skills.",
     heroBody: "They plan, write, review and test, and pass the work along by mail.",

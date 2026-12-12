@@ -16,6 +16,11 @@ export const LOCALES = [
 
 export type Locale = (typeof LOCALES)[number]["code"];
 
+/** Locales that are indexed and linked by hreflang and the sitemap. The others still build but stay noindex. */
+export const INDEXED_LOCALES = LOCALES.filter(
+  (entry) => entry.code === "en" || entry.code === "fr",
+);
+
 export const DEFAULT_LOCALE: Locale = "en";
 
 /** Pages that exist in every locale. Legal pages, and the 404 stay English-only. */
