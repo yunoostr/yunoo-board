@@ -20,7 +20,7 @@ import { describe, expect } from "vite-plus/test";
 
 import * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
 import { AgentScope } from "@yunoo/shared/AgentScope";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const mockAgentPath = NodePath.join(__dirname, "../../../scripts/acp-mock-agent.ts");

@@ -1,3 +1,4 @@
+import { REPOSITORY_URL } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -59,9 +60,9 @@ export const findWindowsShim = (executablePath: string, versionsDir?: string) =>
   findWindowsShims(executablePath, versionsDir).pipe(Effect.map((shims) => shims[0]));
 
 const UPDATE_FROM_SOURCE = [
-  "Download the latest release from https://github.com/yunoostr/yunoo-board/releases/latest, or update from source:",
+  `Download the latest release from ${REPOSITORY_URL}/releases/latest, or update from source:`,
   "",
-  "In your clone of https://github.com/yunoostr/yunoo-board:",
+  `In your clone of ${REPOSITORY_URL}:`,
   "  git pull",
   "  vp i",
   "  vp run build",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyLegacyEnv, legacyEnvName, withLegacyEnv, withLegacyEnvNames } from "./legacyEnv.ts";
+import { applyLegacyEnv, legacyEnvName, withLegacyEnvNames } from "./legacyEnv.ts";
 
 const legacy = (name: string) => legacyEnvName(`YUNOO_${name}`);
 
@@ -31,16 +31,11 @@ describe("applyLegacyEnv", () => {
 });
 
 describe("old spellings for one version", () => {
-  it("adds them to a name list and to an environment", () => {
+  it("adds them to a name list", () => {
     expect(withLegacyEnvNames(["YUNOO_HOME", "PATH"])).toEqual([
       "YUNOO_HOME",
       legacy("HOME"),
       "PATH",
     ]);
-    expect(withLegacyEnv({ YUNOO_THREAD_ID: "t", PATH: "/bin" })).toEqual({
-      YUNOO_THREAD_ID: "t",
-      [legacy("THREAD_ID")]: "t",
-      PATH: "/bin",
-    });
   });
 });

@@ -11,18 +11,6 @@ export const withLegacyEnvNames = <T extends string>(
 ): ReadonlyArray<string> =>
   names.flatMap((name) => (CURRENT_ENV.test(name) ? [name, legacyEnvName(name)] : [name]));
 
-/** `env` plus the old spelling of each `YUNOO_` variable, for processes that still read it. */
-export const withLegacyEnv = <T extends Record<string, string>>(
-  env: T,
-): Record<string, string> => ({
-  ...env,
-  ...Object.fromEntries(
-    Object.entries(env)
-      .filter(([name]) => CURRENT_ENV.test(name))
-      .map(([name, value]) => [legacyEnvName(name), value]),
-  ),
-});
-
 const warned = new Set<string>();
 const warnOnce = (message: string) => {
   if (warned.has(message)) return;

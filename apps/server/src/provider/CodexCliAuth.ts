@@ -9,9 +9,9 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as CodexClient from "effect-codex-app-server/client";
-import * as CodexErrors from "effect-codex-app-server/errors";
-import type * as CodexSchema from "effect-codex-app-server/schema";
+import type * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import * as CodexErrors from "@yunoo/effect-codex-app-server/errors";
+import type * as CodexSchema from "@yunoo/effect-codex-app-server/schema";
 
 import { withCodexAppServerClient } from "./CodexProvider.ts";
 

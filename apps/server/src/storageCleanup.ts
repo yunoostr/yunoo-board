@@ -22,7 +22,7 @@ import type {
   ThreadId,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
-import { CHECKPOINT_REF_ROOT, LEGACY_HOME_DIR_NAME } from "@yunoo/shared/legacyBrand";
+import { LEGACY_HOME_DIR_NAME } from "@yunoo/shared/legacyBrand";
 import { resolveWorktreeCleanup } from "@yunoo/shared/projectSettings";
 import { resolveGitWorktreePath } from "@yunoo/shared/devHome";
 import { makeDrainableWorker } from "@yunoo/shared/DrainableWorker";
@@ -65,7 +65,7 @@ import { isFilesystemRoot, managedWorktreesDirectories } from "./worktreesDirect
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import { isNonRepositoryGitStderr } from "./vcs/GitVcsDriverCore.ts";
-import { CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
+import { CHECKPOINT_REF_ROOT, CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
 import { isLinkedWorktree, removeLinkedWorktree } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
