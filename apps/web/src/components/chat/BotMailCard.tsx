@@ -7,7 +7,7 @@ import { useProject } from "../../state/entities";
 import { usePrimaryBotMail, usePrimaryBots } from "../../state/bots";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { m } from "../../i18n/messages";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotMoodFace } from "../bots/BotFace";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import ChatMarkdown from "../ChatMarkdown";
 import { Badge } from "../ui/badge";
@@ -59,7 +59,7 @@ export function BotMailCard({ message }: { readonly message: BotMessage }) {
       <MessageAuthorHeading>{senderName}</MessageAuthorHeading>
       <div className="flex items-center gap-2">
         {sender === undefined ? null : (
-          <BotAvatar environmentId={environmentId} bot={sender} className="size-6 bg-muted" />
+          <BotMoodFace environmentId={environmentId} bot={sender} size={24} />
         )}
         <span className="font-medium">{senderName}</span>
         <Badge variant="outline" size="sm">

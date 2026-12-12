@@ -4,7 +4,7 @@ import { FolderIcon } from "lucide-react";
 
 import { usePrimaryBots } from "~/state/bots";
 import { useProjects } from "~/state/entities";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotFace } from "../bots/BotFace";
 import { ContextChipPopover } from "../contextChipParts";
 
 /** The `bot:<id>` or `project:<id>` in a prompt; text again once it is gone or the composer is on another server. */
@@ -42,7 +42,7 @@ export function BotMentionChip(props: {
   return (
     <ContextChipPopover
       kind="neutral"
-      icon={<BotAvatar environmentId={environmentId} bot={bot} className="size-[1em] bg-muted" />}
+      icon={<BotFace environmentId={environmentId} bot={bot} size={16} />}
       label={bot.name}
       accessibleLabel={gt`Bot ${{ name: bot.name }}`}
       copyMarkdown={props.source}

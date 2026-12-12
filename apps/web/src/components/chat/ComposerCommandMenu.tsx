@@ -35,7 +35,7 @@ import { Badge } from "../ui/badge";
 import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } from "../ui/command";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotFace } from "../bots/BotFace";
 import { usePrimaryBots } from "~/state/bots";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -470,7 +470,7 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
 
 function ComposerBotItemIcon(props: { bot: Bot }) {
   const { environmentId } = usePrimaryBots();
-  return <BotAvatar environmentId={environmentId} bot={props.bot} className="size-5 bg-muted" />;
+  return <BotFace environmentId={environmentId} bot={props.bot} size={20} />;
 }
 
 export function composerSuggestionOptionId(listId: string, itemId: string): string {
