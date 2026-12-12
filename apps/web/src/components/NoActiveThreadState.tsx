@@ -13,11 +13,11 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoActiveThreadState() {
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
-  const { environmentId, bots } = usePrimaryBots();
+  const { environmentId, bots, loaded } = usePrimaryBots();
   const start = async (botId: BotId | null) => {
     if (!defaultProjectRef) return openCommandPalette({ open: "new-thread-in" });
     const started = await handleNewThread(defaultProjectRef);
-    if (started && botId) {
+    if (started) {
       useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId });
     }
   };
@@ -66,7 +66,7 @@ export function NoActiveThreadState() {
                   {bot.name}
                 </button>
               ))}
-              {bots.length === 0 ? (
+              {loaded && bots.length === 0 ? (
                 <Link to="/bots/new" className="text-sm text-foreground underline">
                   <T>Create a bot</T>
                 </Link>
