@@ -1,4 +1,4 @@
-import { type Bot, type BotEvent, type BotYunooPicture, WS_METHODS } from "@yunoo/contracts";
+import { type Bot, type BotEvent, WS_METHODS } from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
@@ -23,10 +23,6 @@ export function applyBotEvent(bots: ReadonlyArray<Bot>, event: BotEvent): Readon
       return [...bots.filter((bot) => bot.id !== event.bot.id), event.bot].sort(oldestFirst);
   }
 }
-
-/** The file of `packages/shared/assets/yunoo-characters` that draws this yunoo. */
-export const yunooCharacterFileName = ({ accessory, color }: BotYunooPicture) =>
-  `${accessory}-${color.slice(1)}.svg`;
 
 export function createBotEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,

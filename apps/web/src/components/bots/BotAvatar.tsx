@@ -1,6 +1,5 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
-import { yunooCharacterUrl } from "~/assets/yunooCharacters";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
 import { Bouille, type BouilleState } from "./Bouille";
@@ -28,14 +27,11 @@ export function BotAvatar(props: {
 }) {
   const { picture } = props.bot;
   const className = cn(AVATAR_CLASS, props.className);
-  if (picture.kind === "image") {
-    return props.environmentId === null ? (
-      <span aria-hidden className={className} />
-    ) : (
-      <BotImageAvatar environmentId={props.environmentId} bot={props.bot} className={className} />
-    );
-  }
-  return <img src={yunooCharacterUrl(picture)} alt="" className={className} />;
+  return picture.kind === "image" && props.environmentId !== null ? (
+    <BotImageAvatar environmentId={props.environmentId} bot={props.bot} className={className} />
+  ) : (
+    <span aria-hidden className={className} />
+  );
 }
 
 /** The bot's picture for lists and menus: a still bouille for a built-in character, the image otherwise. */

@@ -2,7 +2,7 @@ import { type Bot, BotId, IsoDateTime } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyBotEvent, yunooCharacterFileName } from "./bots.ts";
+import { applyBotEvent } from "./bots.ts";
 
 const decodeBotId = Schema.decodeSync(BotId);
 const decodeIso = Schema.decodeSync(IsoDateTime);
@@ -46,13 +46,5 @@ describe("applyBotEvent", () => {
 
     const removed = applyBotEvent(added, { type: "removed", id: arthur.id });
     expect(removed.map((entry) => entry.id)).toEqual(["camille", "thomas"]);
-  });
-});
-
-describe("yunooCharacterFileName", () => {
-  it("names a file of the shared characters folder", () => {
-    expect(yunooCharacterFileName({ kind: "yunoo", color: "#e05a9c", accessory: "hardhat" })).toBe(
-      "hardhat-e05a9c.svg",
-    );
   });
 });
