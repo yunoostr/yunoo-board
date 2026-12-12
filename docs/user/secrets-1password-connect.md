@@ -8,7 +8,7 @@ Read secrets from a self-hosted 1Password Connect server on headless or [remote]
 2. Deploy the Connect API and sync containers where the yunoo server can reach them.
 3. Install the [1Password CLI](https://developer.1password.com/docs/cli/get-started/) (`op`) on the yunoo server machine.
 4. Set `OP_CONNECT_HOST` (use `https://` unless local or on a trusted private network) and `OP_CONNECT_TOKEN` in the server's environment (for a background service, add them to [`service.env`](./background-service.md#configure-the-service-environment) and run `yunoo service restart`). Do not set `OP_SERVICE_ACCOUNT_TOKEN` in the same environment.
-5. In **Settings → Secrets → Add provider**, enter any sign-in address (e.g. `my.1password.com`; `op` ignores it while Connect is configured), then use `op://vault/item/field` references.
+5. With the `secret_providers` flag on (see [Secrets](./secrets.md)), open **Settings → Secrets → Add provider** and enter any sign-in address (e.g. `my.1password.com`; `op` ignores it while Connect is configured), then use `op://vault/item/field` references.
 
 ## Verify
 
@@ -22,6 +22,6 @@ env -i PATH="$PATH" HOME="$(mktemp -d)" OP_CONNECT_HOST="$OP_CONNECT_HOST" OP_CO
 
 ## Notes
 
-- **Agent scope**: Agents inherit the server's environment and can read any vault accessible to the Connect token—grant only vaults you're comfortable exposing to agents.
+- **Agent scope**: Agents inherit the server's environment and can read any vault accessible to the Connect token - grant only vaults you're comfortable exposing to agents.
 - **Reference names**: Use item IDs if an item title contains characters outside letters, digits, spaces, `.`, `_`, and `-` (e.g. colons).
 - `op` over Connect supports `op read` (not `op vault list`), and yunoo times out secret reads after 45 seconds.

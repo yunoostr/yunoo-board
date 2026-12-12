@@ -2,7 +2,7 @@
 
 Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
 
-A repository that still has a `yunoo.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to silence the warning.
+A repository that still has a `t3.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to `yunoo.json` to silence the warning.
 
 ## Inheritance order
 
@@ -55,7 +55,7 @@ There is no hosted JSON schema in yunoo. Example:
 | Field                        | Values / Description                                                                                                                                                                          |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `iconPath`                   | Workspace-relative path to a project icon (checked before auto-detected icons).                                                                                                               |
-| `defaultThreadEnvMode`       | `"local"` or `"worktree"` — default workspace mode for new threads.                                                                                                                           |
+| `defaultThreadEnvMode`       | `"local"` or `"worktree"` - default workspace mode for new threads.                                                                                                                           |
 | `worktreeSubmodules`         | `"recursive"` (default), `"top-level"`, or `"none"`.                                                                                                                                          |
 | `worktreeSparsePatternsPath` | Repo-relative path to a Git sparse-checkout pattern file (non-cone syntax; Git 2.35+).                                                                                                        |
 | `ignoreRepositories`         | Repo-relative paths to exclude in [multi-repo projects](./multi-repo-projects.md).                                                                                                            |
@@ -78,4 +78,4 @@ Import `yunoo.json` scripts or define local actions in **Settings → Projects �
 | `previewUrl`          | Opens this URL in the in-app browser when the script runs (desktop only).                                                                                                                     |
 | `autoOpenPreview`     | Automatically opens the browser panel at `previewUrl` on script start.                                                                                                                        |
 
-> Note: In multi-repo projects, only the project folder's `yunoo.json` is read—nested repo `yunoo.json` files are ignored.
+> Note: In multi-repo projects, only the project folder's `yunoo.json` is read - nested repo `yunoo.json` files are ignored.

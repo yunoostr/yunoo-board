@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="title desc">
+  <title id="title">From a thread to a merged pull request</title>
+  <desc id="desc">A thread commits and pushes, then opens a pull request. Once merged or closed the work is done. While the pull request is watched, the server checks it every 2 minutes and wakes the agent on failed checks, new comments or conflicts, and the agent pushes a fix to the thread's branch.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#38a8f5"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .card { fill: #1c1c1c; stroke: rgba(255,255,255,0.14); }
+    .link { fill: none; stroke: #38a8f5; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="400" rx="16" fill="#121212"/>
+
+  <text x="40" y="40" class="eyebrow">ONE PULL REQUEST</text>
+  <rect x="40" y="60" width="240" height="84" rx="10" class="card"/>
+  <text x="60" y="92" class="label">Thread</text>
+  <text x="60" y="114" class="sub">Commit and push from Git actions</text>
+  <rect x="360" y="60" width="240" height="84" rx="10" class="card"/>
+  <text x="380" y="92" class="label">Pull request</text>
+  <text x="380" y="114" class="sub">Diff, comments, checks</text>
+  <rect x="680" y="60" width="240" height="84" rx="10" class="card"/>
+  <text x="700" y="92" class="label">Merged or closed</text>
+  <text x="700" y="114" class="sub">Watching stops, thread can settle</text>
+  <path d="M282 102 L 352 102" class="link" marker-end="url(#arrow)"/>
+  <path d="M602 102 L 672 102" class="link" marker-end="url(#arrow)"/>
+
+  <text x="40" y="206" class="eyebrow">WHILE IT IS WATCHED</text>
+  <rect x="360" y="226" width="240" height="84" rx="10" class="card"/>
+  <text x="380" y="258" class="label">Server checks</text>
+  <text x="380" y="280" class="sub">Every 2 minutes</text>
+  <rect x="40" y="226" width="240" height="84" rx="10" class="card"/>
+  <text x="60" y="258" class="label">Agent wakes up</text>
+  <text x="60" y="280" class="sub">Failed checks, comments, conflicts</text>
+  <path d="M480 146 L 480 218" class="link" marker-end="url(#arrow)"/>
+  <path d="M358 268 L 288 268" class="link" marker-end="url(#arrow)"/>
+  <path d="M160 224 L 160 152" class="link" marker-end="url(#arrow)"/>
+  <path d="M602 268 C 760 268, 800 230, 800 152" class="link" marker-end="url(#arrow)"/>
+
+  <text x="640" y="248" class="sub">Merged or closed</text>
+
+  <text x="40" y="368" class="sub">Watching also stops on Stop, settle or archive, 10 comment-only wakes in a row, or 8 failed reads.</text>
+</svg>

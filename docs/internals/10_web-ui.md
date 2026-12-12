@@ -24,6 +24,10 @@ Style with Tailwind classes in the component that renders the element.
   runtime are fine.
 - Theme-only rules use `@variant dark` and `@variant light`, not `.dark` selectors.
 
+## Animation
+
+No continuously repainting animations: they saturate the GPU on high-refresh displays.
+
 ## Composition
 
 The composer banners are the reference.
