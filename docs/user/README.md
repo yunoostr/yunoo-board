@@ -2,13 +2,21 @@
 slug: index
 ---
 
-# yunoo User Guide
+# yunoo
 
-Welcome to yunoo. This guide explains how yunoo works, what you need before starting, what to expect, and where to find documentation for every feature.
+yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
+
+![Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, send their decisions to one inbox, and you answer from it](./images/team.svg)
+
+## Start here
+
+- [Install yunoo](./install.md): the desktop app, or the `yunoo` command.
+- [Your first bot](./bots.md): create a bot and hand it an issue.
+- [Run yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
 ## How yunoo works
 
-yunoo is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop** and **web**.
+Under the bots, yunoo is a control plane for the coding agents already installed on your computer (or server). It gives them one fast, unified interface across **desktop** and **web**.
 
 > The mobile apps, the cloud relay and automatic updates are not available in yunoo. Pages that describe them are kept for reference.
 
