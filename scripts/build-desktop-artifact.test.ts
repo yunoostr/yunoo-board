@@ -337,6 +337,23 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: { YUNOO_DESKTOP_UPDATE_REPOSITORY: "yunoostr/yunoo-board" },
+          }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("writes no update feed from the Actions repository alone", () =>
+    Effect.gen(function* () {
+      const release = yield* createBuildConfig("linux", "AppImage", "0.2.0", false, undefined);
+
+      assert.isNull(release.publish);
+      assert.isUndefined(release.appImage);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
           ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "yunoostr/yunoo-board" } }),
         ),
       ),
@@ -387,7 +404,9 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "yunoostr/yunoo-board" } }),
+          ConfigProvider.fromEnv({
+            env: { YUNOO_DESKTOP_UPDATE_REPOSITORY: "yunoostr/yunoo-board" },
+          }),
         ),
       ),
     ),
