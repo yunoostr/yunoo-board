@@ -8,7 +8,6 @@ import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 import { normalizeHostname } from "@yunoo/shared/hostClassification";
-import { LEGACY_SESSION_COOKIE_NAME } from "@yunoo/shared/legacyBrand";
 import * as Mac from "effect/crypto/Mac";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
@@ -49,17 +48,6 @@ function sessionCookieSuffix(input: SessionCookieInput): string {
 /** Cookies span ports; use separate names for servers sharing a hostname. */
 export function resolveSessionCookieName(input: SessionCookieInput): string {
   return `${SESSION_COOKIE_NAME}${sessionCookieSuffix(input)}`;
-}
-
-/**
- * Names a browser signed in before the rename may still send: today's name under the old prefix
- * and, for a remote-reachable web server, the old unsuffixed name.
- */
-export function resolveLegacySessionCookieNames(input: SessionCookieInput): ReadonlyArray<string> {
-  const renamed = `${LEGACY_SESSION_COOKIE_NAME}${sessionCookieSuffix(input)}`;
-  return input.mode === "web" && !input.development && isRemoteReachableHost(input.host)
-    ? [renamed, LEGACY_SESSION_COOKIE_NAME]
-    : [renamed];
 }
 
 /**

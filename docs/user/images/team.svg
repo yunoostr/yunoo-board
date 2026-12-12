@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">The yunoo team</title>
+  <desc id="desc">Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, each with its own colour and shape, work on the left and right. They send only the decisions to your inbox in the middle. You sit under the inbox and answer; the bots carry on.</desc>
+  <defs>
+    <symbol id="arthur" viewBox="0 0 100 100"><g fill="#38a8f5"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <symbol id="thomas" viewBox="0 0 100 100"><g fill="#8b5cf6"><rect x="10" y="18" width="80" height="74" rx="24" transform="rotate(-6 50 55)"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <symbol id="hugo" viewBox="0 0 100 100"><g fill="#e9e4da"><circle cx="33" cy="40" r="22"/><circle cx="67" cy="40" r="22"/><circle cx="33" cy="72" r="21"/><circle cx="67" cy="72" r="21"/><rect x="30" y="38" width="40" height="36"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <symbol id="etienne" viewBox="0 0 100 100"><g fill="#22b39a"><path d="M8 84 C8 42 27 20 50 20 C73 20 92 42 92 84 Q92 91 85 91 H15 Q8 91 8 84 Z"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <symbol id="camille" viewBox="0 0 100 100"><g fill="#f0609e"><path d="M50 6 C60 20 90 38 90 62 C90 82 72 93 50 93 C28 93 10 82 10 62 C10 38 40 20 50 6 Z"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <symbol id="lea" viewBox="0 0 100 100"><g fill="#f08a3c"><rect x="2" y="29" width="96" height="56" rx="28" transform="rotate(-8 50 57)"/></g><g fill="#121318"><ellipse cx="37" cy="55" rx="5.7" ry="8.4"/><ellipse cx="63" cy="55" rx="5.7" ry="8.4"/></g><g fill="#fff"><circle cx="35.2" cy="51.7" r="1.7"/><circle cx="61.2" cy="51.7" r="1.7"/></g><g fill="#ff8fb1" opacity=".9"><ellipse cx="23" cy="70" rx="4.5" ry="2.5"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5"/></g></symbol>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#9a9aa3"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f2f2f4; }
+    .name { font-size: 20px; font-weight: 600; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.12em; fill: #9a9aa3; font-weight: 600; }
+    .title { font-size: 18px; font-weight: 600; }
+    .row { font-size: 15px; }
+    .note { font-size: 14px; fill: #9a9aa3; }
+    .arrow { stroke: #9a9aa3; stroke-width: 2; }
+    .card { fill: #1a1a1c; stroke: rgba(255,255,255,0.13); }
+  </style>
+  <rect width="960" height="540" rx="16" fill="#121212"/>
+  <text x="60" y="48" class="eyebrow">THE TEAM</text>
+  <use href="#hugo" x="60" y="62" width="68" height="68"/><text x="144" y="101" class="name">Hugo</text>
+  <line x1="236" y1="96" x2="372" y2="96" class="arrow" marker-end="url(#head)"/>
+  <use href="#arthur" x="60" y="172" width="68" height="68"/><text x="144" y="211" class="name">Arthur</text>
+  <line x1="236" y1="206" x2="372" y2="206" class="arrow" marker-end="url(#head)"/>
+  <use href="#camille" x="60" y="282" width="68" height="68"/><text x="144" y="321" class="name">Camille</text>
+  <line x1="236" y1="316" x2="372" y2="316" class="arrow" marker-end="url(#head)"/>
+  <line x1="724" y1="96" x2="588" y2="96" class="arrow" marker-end="url(#head)"/>
+  <use href="#thomas" x="832" y="62" width="68" height="68"/><text x="816" y="101" class="name" text-anchor="end">Thomas</text>
+  <line x1="724" y1="206" x2="588" y2="206" class="arrow" marker-end="url(#head)"/>
+  <use href="#etienne" x="832" y="172" width="68" height="68"/><text x="816" y="211" class="name" text-anchor="end">Etienne</text>
+  <line x1="724" y1="316" x2="588" y2="316" class="arrow" marker-end="url(#head)"/>
+  <use href="#lea" x="832" y="282" width="68" height="68"/><text x="816" y="321" class="name" text-anchor="end">Léa</text>
+  <rect x="380" y="60" width="200" height="290" rx="16" class="card"/>
+  <text x="480" y="92" class="eyebrow" text-anchor="middle">INBOX</text>
+  <text x="480" y="148" class="row" text-anchor="middle">Plan for #214</text>
+  <text x="480" y="206" class="row" text-anchor="middle">Run migration 0042?</text>
+  <text x="480" y="264" class="row" text-anchor="middle">Merge PR #231?</text>
+  <text x="480" y="322" class="note" text-anchor="middle">Only the decisions</text>
+  <line x1="480" y1="350" x2="480" y2="392" class="arrow" marker-end="url(#head)"/>
+  <rect x="404" y="400" width="152" height="108" rx="16" class="card"/>
+  <circle cx="480" cy="430" r="15" fill="#f2f2f4"/>
+  <path d="M452 472 C452 450 508 450 508 472 Z" fill="#f2f2f4"/>
+  <text x="480" y="496" class="title" text-anchor="middle">You</text>
+</svg>

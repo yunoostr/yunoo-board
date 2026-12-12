@@ -40,7 +40,6 @@ scripts/.e2e/
 .github/pr-assets/
 native/**/target/
 node_modules/
-.alchemy/
 *.log
 .env*
 

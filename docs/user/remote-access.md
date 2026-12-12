@@ -1,8 +1,8 @@
 # Remote access
 
-> The mobile apps are not available in yunoo. Connect over your local network, Tailscale or SSH.
-
 Drive yunoo from a browser or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+
+![A browser or desktop app reaches the host's yunoo server over a local network, Tailscale HTTPS, SSH from the desktop app, or a public URL or VPN](./images/remote-routes.svg)
 
 ## Name your environments
 
@@ -12,7 +12,7 @@ Environments use their machine's name. To rename one on every device, choose **R
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
 - **CLI host**: Run `yunoo up --lan` (background service) or `yunoo serve --lan` (foreground), then run `yunoo pair` to generate a QR code / pairing URL (`yunoo://pair` opens directly in the desktop app).
-- **Hosted web app**: Requires an HTTPS endpoint, such as Tailscale HTTPS. For plain HTTP on a LAN, open the direct pairing URL in a local browser or pair from the desktop/mobile app. For custom CAs on Android, install the CA certificate in Android security settings.
+- **HTTPS pages**: A page served over HTTPS cannot reach a plain-HTTP host, so use an HTTPS endpoint such as Tailscale HTTPS. For plain HTTP on a LAN, open the direct pairing URL in a browser on that network or pair from the desktop app.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways
@@ -28,11 +28,11 @@ Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://ta
 
 ### Balance new threads across machines
 
-On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+With 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
 
 ### Machines that are often offline
 
-yunoo learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
+yunoo learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, yunoo loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
 ## Desktop-managed SSH
 
@@ -47,10 +47,9 @@ In the desktop app, open **Settings → Environments → Add environment → SSH
 
 Browser tabs belong to the host environment so you and your agents share them from any device.
 
-- **Streaming & local loading**: Web and mobile stream tabs from the host. In the desktop app, tabs you open for a remote environment load locally while routing `localhost` requests to the host over the **preview tunnel** (so element picker and annotations work locally).
+- **Streaming & local loading**: The web app streams tabs from the host. In the desktop app, tabs you open for a remote environment load locally while routing `localhost` requests to the host over the **preview tunnel** (so element picker and annotations work locally).
 - **Port forwarding (desktop)**: Forward any remote host port to your local `localhost` via the thread's **Servers** list or **Forwarded ports** in the command palette (`Cmd/Ctrl-click` forwards and opens in your browser).
-- **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
-- **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
+- **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
 - **Local servers**: yunoo lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `YUNOO_PORT_DISCOVERY=0`.
 
@@ -81,13 +80,13 @@ Open a delegated task or thread link on a linked machine to follow it live (read
 
 ### Continue a thread on another machine
 
-A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.
+A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette, then pick the machine. The thread has to be idle.
 
 You can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
 
 If you choose a machine this app is connected to and it still needs a link, you can set up that link from the move card. If the project is missing, choose **Add project and move** to clone it on the destination as part of the move.
 
-The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
+The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip** - commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
 If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. A thread whose folder is not a Git repository with at least one commit cannot move.
 
@@ -106,7 +105,7 @@ Over a link with less than full access, the thread arrives limited the way that 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `yunoo auth --help`.
 
 - **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `yunoo pair`, `yunoo auth pairing create`, or `yunoo auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
-- Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
+- Treat pairing URLs and codes as passwords - never paste them into logs or screenshots.
 
 ## Desktop app as a remote only
 

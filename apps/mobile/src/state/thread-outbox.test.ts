@@ -174,7 +174,7 @@ describe("thread outbox", () => {
     },
   );
 
-  // regression: #29729 Cursor runs its own Fast default when the turn carries no fastMode
+  // regression: Cursor runs its own Fast default when the turn carries no fastMode
   it("sends the Fast off the picker shows for a model without a Fast selection", () => {
     const cursor = { instanceId: ProviderInstanceId.make("cursor"), model: "composer-2.5" };
     const providers = [

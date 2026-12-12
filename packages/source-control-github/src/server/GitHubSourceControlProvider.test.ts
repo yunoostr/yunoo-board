@@ -265,7 +265,7 @@ const githubContext = (host: string) => ({
 });
 
 describe("GitHubSourceControlProvider repository resolution", () => {
-  // regression: #38251 an Enterprise Server's hostname need not say "github"; a gh login vouches for it
+  // regression: an Enterprise Server's hostname need not say "github"; a gh login vouches for it
   it.effect.each([["github", "github"]] as const)(
     "refines a remote on an unknown host the gh login reads as %s",
     ([seen, expected]) =>

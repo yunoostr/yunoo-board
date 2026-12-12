@@ -22,7 +22,7 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
 import type { ProviderReplayGate } from "@yunoo/provider-testing/replayGate";

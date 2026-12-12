@@ -720,27 +720,25 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
       }),
   );
 
-  it.effect.skipIf(windowsHost)(
-    "reports an outdated managed runtime as a provider update (#43402)",
-    () =>
-      Effect.gen(function* () {
-        const h = yield* makeHarness({ installState: outdatedManagedRuntime });
-        h.controls.selected = yield* h.makeExecutable("1.5.17", { agentVersion: "1.5.17" });
-        yield* h.refresh();
-        const snapshot = yield* h.instance.snapshot.getSnapshot;
-        expect(snapshot.versionAdvisory?.status).toBe("behind_latest");
-        expect(snapshot.versionAdvisory?.latestVersion).toBe("1.5.18");
-        expect(snapshot.versionAdvisory?.canUpdate).toBe(true);
-        // An install replaces the runtime before the next probe reads its version.
-        yield* SubscriptionRef.set(h.installState, {
-          ...outdatedManagedRuntime,
-          installedVersion: "1.5.18",
-        });
-        expect((yield* h.instance.snapshot.getSnapshot).versionAdvisory?.status).toBe("current");
-        yield* h.instance.invalidateCaches ?? Effect.void;
-        expect(h.updateCheckInvalidations()).toBe(1);
-        yield* h.assertClosed;
-      }),
+  it.effect.skipIf(windowsHost)("reports an outdated managed runtime as a provider update", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness({ installState: outdatedManagedRuntime });
+      h.controls.selected = yield* h.makeExecutable("1.5.17", { agentVersion: "1.5.17" });
+      yield* h.refresh();
+      const snapshot = yield* h.instance.snapshot.getSnapshot;
+      expect(snapshot.versionAdvisory?.status).toBe("behind_latest");
+      expect(snapshot.versionAdvisory?.latestVersion).toBe("1.5.18");
+      expect(snapshot.versionAdvisory?.canUpdate).toBe(true);
+      // An install replaces the runtime before the next probe reads its version.
+      yield* SubscriptionRef.set(h.installState, {
+        ...outdatedManagedRuntime,
+        installedVersion: "1.5.18",
+      });
+      expect((yield* h.instance.snapshot.getSnapshot).versionAdvisory?.status).toBe("current");
+      yield* h.instance.invalidateCaches ?? Effect.void;
+      expect(h.updateCheckInvalidations()).toBe(1);
+      yield* h.assertClosed;
+    }),
   );
 
   it.effect.skipIf(windowsHost)(

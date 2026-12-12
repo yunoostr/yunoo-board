@@ -97,7 +97,7 @@ describe("transitionFirstRunGateState", () => {
     },
   );
 
-  // regression: #19680 unchanged gate evidence must not produce a new state
+  // regression: unchanged gate evidence must not produce a new state
   it.each(["app"] as const)("preserves state identity for unchanged %s evidence", (decision) => {
     const state = { decision, stalled: false };
     expect(transitionFirstRunGateState(state, { type: "evidence", decision })).toBe(state);

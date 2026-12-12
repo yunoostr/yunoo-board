@@ -14,7 +14,7 @@ import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@yunoo/provider-core/server/runtimeInstructions";

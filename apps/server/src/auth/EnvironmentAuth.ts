@@ -641,7 +641,6 @@ function parseDpopToken(request: HttpServerRequest.HttpServerRequest): string | 
 export function selectRequestCredential(
   request: HttpServerRequest.HttpServerRequest,
   cookieName: string,
-  legacyCookieNames: ReadonlyArray<string>,
 ) {
   const cookieToken = request.cookies[cookieName];
   if (cookieToken) {
@@ -658,20 +657,13 @@ export function selectRequestCredential(
     return { token: dpopToken, source: "dpop" } as const;
   }
 
-  const legacyToken = legacyCookieNames
-    .map((name) => request.cookies[name])
-    .find((token) => token !== undefined);
-  if (legacyToken !== undefined) {
-    return { token: legacyToken, source: "legacy-cookie" } as const;
-  }
-
   return undefined;
 }
 
 type RequestCredentialSource = NonNullable<ReturnType<typeof selectRequestCredential>>["source"];
 
 export const isBrowserCookieCredential = (source: RequestCredentialSource | "dev-cookie") =>
-  source === "cookie" || source === "legacy-cookie" || source === "dev-cookie";
+  source === "cookie" || source === "dev-cookie";
 
 function firstHeaderValue(value: string | undefined): string | undefined {
   const first = value?.split(",")[0]?.trim().toLowerCase();
@@ -742,11 +734,7 @@ export const make = Effect.gen(function* () {
     );
 
   const resolveRequestCredential = (request: HttpServerRequest.HttpServerRequest) => {
-    const selectedCredential = selectRequestCredential(
-      request,
-      sessions.cookieName,
-      sessions.legacyCookieNames,
-    );
+    const selectedCredential = selectRequestCredential(request, sessions.cookieName);
     const hasAuthorization = request.headers.authorization !== undefined;
     const devCookieToken = devAuth ? request.cookies[devAuth.cookieName] : undefined;
     return (
@@ -939,8 +927,6 @@ export const make = Effect.gen(function* () {
       readonly requestedScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly requiredScopes?: ReadonlyArray<AuthEnvironmentScope>;
       readonly allowedSubject?: string;
-      /** Shown to approvers when the credential waits on cloud relay device approval. */
-      readonly requestMetadata?: AuthClientMetadata;
     },
   ): Effect.Effect<
     ResolvedBootstrapGrant,
@@ -1018,7 +1004,6 @@ export const make = Effect.gen(function* () {
       const exchangeSince = (revocationsAtStart: number) =>
         resolveBootstrapGrant(credential, {
           ...input,
-          requestMetadata,
           ...(requestedScopes !== undefined ? { requestedScopes } : {}),
         }).pipe(
           Effect.flatMap((grant) =>
@@ -1030,8 +1015,8 @@ export const make = Effect.gen(function* () {
               if (grantedScopes.length === 0) {
                 return yield* new ServerAuthScopeNotGrantedError({});
               }
-              // Only plain pairing links renew. The cloud relay, CLI, desktop and peer sessions keep
-              // their own lifetimes, so unlinking Connect or rotating a credential still cuts off.
+              // Only plain pairing links renew. CLI, desktop and peer sessions keep their own
+              // lifetimes, so rotating a credential still cuts them off.
               const renewable =
                 input?.proofKeyThumbprint !== undefined &&
                 grant.method === "one-time-token" &&

@@ -4,8 +4,6 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
 
-import { applyLegacyEnv } from "@yunoo/shared/legacyEnv";
-
 type Environment = Readonly<Record<string, string | undefined>>;
 
 const REPO_ROOT = NodePath.resolve(NodeURL.fileURLToPath(import.meta.url), "../../..");
@@ -26,9 +24,5 @@ export function loadRepoEnv({
 }
 
 function readEnvFile(path: string): Record<string, string | undefined> {
-  const env: Record<string, string | undefined> = NodeFS.existsSync(path)
-    ? NodeUtil.parseEnv(NodeFS.readFileSync(path, "utf8"))
-    : {};
-  applyLegacyEnv(env);
-  return env;
+  return NodeFS.existsSync(path) ? NodeUtil.parseEnv(NodeFS.readFileSync(path, "utf8")) : {};
 }

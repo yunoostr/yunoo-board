@@ -14,7 +14,7 @@ import {
 } from "./markdownLinks.ts";
 
 describe("isMarkdownFileLinkLabel", () => {
-  // regression: #15509 descriptive labels are not mistaken for the linked file name
+  // regression: descriptive labels are not mistaken for the linked file name
   it.each([
     ["validates the input", "/repo/src/example.ts:12", false],
     ["example.ts:12", "/repo/src/example.ts:12", true],
@@ -24,7 +24,7 @@ describe("isMarkdownFileLinkLabel", () => {
 });
 
 describe("inlineCodeFilePathCandidate", () => {
-  // regression: #13909 model ids in inline code do not become file chips
+  // regression: model ids in inline code do not become file chips
   it.each([
     ["src\\main.ts", "src/main.ts"],
     ["allocator.cc:217", "allocator.cc:217"],
@@ -32,9 +32,9 @@ describe("inlineCodeFilePathCandidate", () => {
     ["origin/main", null],
     ["z-ai/glm-5.3", null],
     ["docker/Dockerfile", "docker/Dockerfile"],
-    // regression: #30757 an agent's shortened path is not a file
+    // regression: an agent's shortened path is not a file
     ["/tmp/claude-1000/...", null],
-    // regression: #37740 absolute paths with spaces are files, commands are not
+    // regression: absolute paths with spaces are files, commands are not
     ["/Users/me/Path Test/notes with spaces.md", "/Users/me/Path Test/notes with spaces.md"],
     ["cd /tmp && ls", null],
   ])("distinguishes file paths from code and hostnames in %s", (source, candidate) => {
@@ -60,7 +60,7 @@ describe("parseMarkdownFileLink", () => {
     },
   );
 
-  // regression: #41223 names the parser rejects bare; the composer adds `./` to them
+  // regression: names the parser rejects bare; the composer adds `./` to them
   it.each(["C#/Program.cs"])("resolves the composer's link to %s", (path) => {
     const destination = /\]\((.*)\)$/.exec(serializeComposerFileLink(path))?.[1];
     expect(resolveMarkdownFileLinkTarget(destination ?? "", "/workspace/project")).toBe(
@@ -91,7 +91,7 @@ describe("parseMarkdownFileLink", () => {
     );
   });
 
-  // regression: #16096 relative links with non-ASCII names open as files
+  // regression: relative links with non-ASCII names open as files
   it("recognizes relative paths with non-ASCII names", () => {
     expect(parseMarkdownFileLink("pastexam/線性代數/exam_易志偉.pdf")?.path).toBe(
       "pastexam/線性代數/exam_易志偉.pdf",
@@ -168,7 +168,7 @@ describe("extractMarkdownLinkHrefs", () => {
 });
 
 describe("resolveMarkdownFileLinkTarget", () => {
-  // regression: #33625 backslash-separated relative links open the workspace file
+  // regression: backslash-separated relative links open the workspace file
   it.each([
     ["src/Example.cs", "C:\\repo\\src\\Example.cs"],
     ["src\\Example.cs", "C:\\repo\\src\\Example.cs"],
@@ -189,14 +189,14 @@ describe("resolveMarkdownFileLinkTarget", () => {
   });
 
   it("does not treat filename line references as external schemes", () => {
-    expect(resolveMarkdownFileLinkTarget("script.ts:10", "/Users/julius/project")).toBe(
-      "/Users/julius/project/script.ts:10",
+    expect(resolveMarkdownFileLinkTarget("script.ts:10", "/Users/alice/project")).toBe(
+      "/Users/alice/project/script.ts:10",
     );
   });
 
   it("maps #L line anchors to editor line suffixes", () => {
-    expect(resolveMarkdownFileLinkTarget("/Users/julius/project/src/main.ts#L42C7")).toBe(
-      "/Users/julius/project/src/main.ts:42:7",
+    expect(resolveMarkdownFileLinkTarget("/Users/alice/project/src/main.ts#L42C7")).toBe(
+      "/Users/alice/project/src/main.ts:42:7",
     );
   });
 

@@ -81,7 +81,7 @@ describe("promptStashStore", () => {
     resetPromptStashStore();
   });
 
-  // regression: #4787 stashed prompts were lost when switching providers
+  // regression: stashed prompts were lost when switching providers
   it("distinguishes a memory-only write (written, not durable) from a failed one", () => {
     const store = usePromptStashStore.getState();
     const result = store.stashEntry(makeEntry({ id: "memory-only" }));
@@ -132,7 +132,7 @@ describe("promptStashStore", () => {
     });
   });
 
-  // regression: #35010 stashing in one tab erased what another tab stashed after it loaded
+  // regression: stashing in one tab erased what another tab stashed after it loaded
   it("keeps an entry another tab stashed after this tab loaded", async () => {
     const sharedStorage = createMemoryStorage();
     vi.stubGlobal("localStorage", sharedStorage);

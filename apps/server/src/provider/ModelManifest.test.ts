@@ -118,15 +118,17 @@ const INVALID_REMOTE_MANIFESTS: ReadonlyArray<ModelManifest.ModelManifestData> =
   }),
 ];
 
-const layerHttpClient = (handler: () => Response) =>
+const layerHttpClient = (handler: (url: string) => Response) =>
   Layer.succeed(
     HttpClient.HttpClient,
-    HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, handler()))),
+    HttpClient.make((request) =>
+      Effect.succeed(HttpClientResponse.fromWeb(request, handler(request.url))),
+    ),
   );
 
 const layerService = (input: {
   readonly prefix: string;
-  readonly response: () => Response;
+  readonly response: (url: string) => Response;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
 }) =>
   ServerConfig.layerTest(process.cwd(), { prefix: input.prefix }).pipe(
@@ -136,11 +138,15 @@ const layerService = (input: {
   );
 
 describe("ModelManifest service", () => {
-  it.effect("prefers a fetched manifest over the bundle and caches it to disk", () =>
-    Effect.gen(function* () {
+  it.effect("prefers a fetched manifest over the bundle and caches it to disk", () => {
+    const fetched: Array<string> = [];
+    return Effect.gen(function* () {
       const service = yield* ModelManifest.make;
       const refreshed = yield* service.refresh;
       assert.deepStrictEqual(refreshed, REMOTE_MANIFEST);
+      assert.deepStrictEqual(fetched, [
+        "https://raw.githubusercontent.com/yunoostr/yunoo-board/main/apps/server/src/provider/model-manifest.json",
+      ]);
 
       const rebooted = yield* ModelManifest.make;
       assert.deepStrictEqual(yield* rebooted.current, REMOTE_MANIFEST);
@@ -149,11 +155,14 @@ describe("ModelManifest service", () => {
       Effect.provide(
         layerService({
           prefix: "model-manifest-fetch-test",
-          response: () => Response.json(REMOTE_MANIFEST),
+          response: (url) => {
+            fetched.push(url);
+            return Response.json(REMOTE_MANIFEST);
+          },
         }),
       ),
-    ),
-  );
+    );
+  });
 
   it.effect(
     "ignores older remote edits without replacing the current manifest or disk cache",

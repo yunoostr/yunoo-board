@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off - The test observes a real cleanup-shell spawn failure.
-import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -90,7 +89,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("yunoo uninstall 
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "removes a pre-recording install's command when run through npx",
+    "removes a pre-recording install's command when another version runs it",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -201,7 +200,7 @@ it.layer(NodeServices.layer)("yunoo uninstall launcher", (it) => {
       assert.equal(yield* windowsOwner(`@echo off\r\n"${exe}" %*`), shim);
       assert.isUndefined(yield* windowsOwner(`@echo off\r\nset FOO=1\r\n"${exe}" %*`));
 
-      // npx can run another version than the installed one, so uninstall also reads the
+      // Another version than the installed one can run uninstall, so it also reads the
       // recorded launchers: through a symlinked home, and dangling after a prune.
       const throughAlias = path.join(root, "bin/yunoo-alias");
       const pruned = path.join(root, "bin/yunoo-pruned");
@@ -265,30 +264,6 @@ it.layer(NodeServices.layer)("yunoo uninstall launcher", (it) => {
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 });
-
-it.effect("uninstall also finds a launcher installed before the rename, under its old name", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs
-      .makeTempDirectoryScoped({ prefix: "yunoo-uninstall-legacy-" })
-      .pipe(Effect.flatMap(fs.realPath));
-    const versionsDir = path.join(root, "runtime/versions");
-    const exe = path.join(versionsDir, "1.0.0", LEGACY_LAUNCHER_NAME);
-    yield* fs.makeDirectory(path.dirname(exe), { recursive: true });
-    yield* fs.writeFileString(exe, "");
-    const launcher = path.join(root, "bin", LEGACY_LAUNCHER_NAME);
-    yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
-    yield* fs.writeFileString(launcher, posixLauncherScript(exe), { mode: 0o755 });
-    yield* fs.writeFileString(path.join(root, "runtime/launchers"), `${launcher}\n`);
-
-    assert.deepStrictEqual(yield* findRecordedLaunchers(versionsDir), [launcher]);
-  }).pipe(
-    Effect.provideService(HostProcess.Platform, "linux"),
-    Effect.scoped,
-    Effect.provide(NodeServices.layer),
-  ),
-);
 
 it.live.runIf(HostProcess.Platform.defaultValue() === "win32")(
   "yunoo uninstall has cmd.exe remove the runtime directory with System32 tools, preserving spaces and literal environment-variable syntax",

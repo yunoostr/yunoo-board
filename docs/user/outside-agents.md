@@ -37,7 +37,7 @@ Tools that act as a running yunoo thread (`delegate_task`, `create_threads`, `re
 
 - Use `yunoo_thread_launch` + `yunoo_thread_wait` / `yunoo_thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `yunoo_thread_list`).
-- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `YUNOO_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
+- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, PR watch, and workflow events. For local webhook testing, set `YUNOO_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 ## Host scripts (`yunoo thread`)
 

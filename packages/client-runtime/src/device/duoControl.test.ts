@@ -27,7 +27,7 @@ it("coalesces hinge edits behind acknowledgements and lets a preset replace queu
   queue.clear();
 });
 
-// regression: #16630 fold controls follow the phone's orientation on each screen
+// regression: fold controls follow the phone's orientation on each screen
 it.each([
   [
     "vertical phone, closed",

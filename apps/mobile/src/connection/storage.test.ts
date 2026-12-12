@@ -12,7 +12,7 @@ vi.mock("expo-secure-store", () => ({
   setItemAsync: vi.fn(),
 }));
 
-import { CONNECTION_CATALOG_KEY, LEGACY_CONNECTIONS_KEY, make } from "./catalog-store";
+import { CONNECTION_CATALOG_KEY, make } from "./catalog-store";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 
 function makeStorage(initial: Readonly<Record<string, string>>) {
@@ -34,35 +34,18 @@ function makeStorage(initial: Readonly<Record<string, string>>) {
 }
 
 describe("mobile connection catalog storage", () => {
-  it.effect("falls back to valid legacy data when the current catalog is corrupt", () =>
+  it.effect("discards a corrupt catalog and starts empty", () =>
     Effect.gen(function* () {
-      const memory = makeStorage({
-        [CONNECTION_CATALOG_KEY]: "{not-json",
-        [LEGACY_CONNECTIONS_KEY]: JSON.stringify({
-          connections: [
-            {
-              environmentId: "legacy-environment",
-              environmentLabel: "Legacy",
-              pairingUrl: "https://legacy.example.test/pair",
-              displayUrl: "https://legacy.example.test",
-              httpBaseUrl: "https://legacy.example.test",
-              wsBaseUrl: "wss://legacy.example.test",
-              bearerToken: "legacy-token",
-              authenticationMethod: "bearer",
-            },
-          ],
-        }),
-      });
+      const memory = makeStorage({ [CONNECTION_CATALOG_KEY]: "{not-json" });
       const catalog = yield* make().pipe(
         Effect.provideService(MobileSecureStorage.MobileSecureStorage, memory.storage),
       );
 
-      expect((yield* catalog.read).targets).toHaveLength(1);
-      expect(memory.deleted).toEqual([CONNECTION_CATALOG_KEY, LEGACY_CONNECTIONS_KEY]);
+      expect((yield* catalog.read).targets).toHaveLength(0);
+      expect(memory.deleted).toEqual([CONNECTION_CATALOG_KEY]);
 
       yield* catalog.update((document) => document);
       expect(memory.values.has(CONNECTION_CATALOG_KEY)).toBe(true);
-      expect(memory.values.has(LEGACY_CONNECTIONS_KEY)).toBe(false);
     }),
   );
 });

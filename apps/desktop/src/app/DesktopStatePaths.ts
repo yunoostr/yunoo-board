@@ -1,4 +1,3 @@
-import { HOME_DIR_NAME, resolveDefaultHome } from "@yunoo/shared/legacyHome";
 import * as Option from "effect/Option";
 
 export type JoinPath = (first: string, ...segments: string[]) => string;
@@ -16,11 +15,9 @@ export function resolveDesktopBaseDir(input: {
   readonly joinPath: JoinPath;
   readonly yunooHome: Option.Option<string>;
 }): string {
-  const defaultHome = input.joinPath(input.homeDirectory, HOME_DIR_NAME);
-  const baseDir = Option.getOrElse(normalizeConfiguredBaseDir(input.yunooHome), () => defaultHome);
-  return baseDir === defaultHome
-    ? resolveDefaultHome(input.homeDirectory, input.joinPath)
-    : baseDir;
+  return Option.getOrElse(normalizeConfiguredBaseDir(input.yunooHome), () =>
+    input.joinPath(input.homeDirectory, ".yunoo"),
+  );
 }
 
 export function resolveDesktopStateDir(input: {

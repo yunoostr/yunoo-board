@@ -7,7 +7,7 @@ import {
 } from "./path.ts";
 
 describe("path helpers", () => {
-  // regression: #17923 literal colons in names are kept, not parsed as positions
+  // regression: literal colons in names are kept, not parsed as positions
   it.each([
     ["report:123", "/workspace", "/workspace/report:123"],
     ["src/file", "C:\\Workspace\\", "C:\\Workspace\\src\\file"],
@@ -60,12 +60,12 @@ describe("resolvePastedPath", () => {
 });
 
 describe("workspaceRelativeFilePath", () => {
-  // regression: #9309 POSIX paths compare case-sensitively, Windows paths do not
+  // regression: POSIX paths compare case-sensitively, Windows paths do not
   it.each([
     ["/Repo/Project/src/main.ts", "/repo/project", null],
-    ["C:/USERS/mike/yunoo/main.ts", "c:/users/MIKE/yunoo", "main.ts"],
+    ["C:/USERS/alice/yunoo/main.ts", "c:/users/ALICE/yunoo", "main.ts"],
     ["/repo/project-two/a.ts", "/repo/project", null],
-    // regression: #16354 a `..` that leaves the root is a host path, not a workspace path
+    // regression: a `..` that leaves the root is a host path, not a workspace path
     ["/repo/project/../other/notes.md", "/repo/project", null],
     ["C:\\repo\\project\\src\\..\\..\\notes.md", "C:\\repo\\project", null],
     ["/repo/project/docs/a/../b.md", "/repo/project", "docs/a/../b.md"],

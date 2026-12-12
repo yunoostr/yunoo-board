@@ -33,7 +33,7 @@ const link = (
 it("keeps a visible, watched companion duplicate over a dismissed first link", () => {
   const dismissed = link("yunoostr/yunoo-board.private", { source: "stack-dismissed" });
   const visible = link("yunoostr/yunoo-board", { watch });
-  const other = link("pingdotgg/other");
+  const other = link("acme/other");
 
   const folded = foldDuplicatesInto(dismissed, [dismissed, other, visible]);
 

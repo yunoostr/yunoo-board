@@ -28,18 +28,18 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("renderPrivileg
       const plan = (uid: number, remoteAccessUnits: ReadonlyArray<string>) =>
         ServiceProtection.protectionPlan({
           uid,
-          userUnitDir: "/home/theo/.config/systemd/user",
+          userUnitDir: "/home/bob/.config/systemd/user",
           remoteAccessUnits,
           systemUnitDir,
         });
-      const theo = plan(1000, ["tailscaled.service", "ssh.service"]);
-      expect(theo.system.find((dropIn) => dropIn.unit === "user@1000.service")?.contents).toBe(
+      const bob = plan(1000, ["tailscaled.service", "ssh.service"]);
+      expect(bob.system.find((dropIn) => dropIn.unit === "user@1000.service")?.contents).toBe(
         "[Service]\nMemoryLow=2G\nOOMScoreAdjust=-900\n",
       );
-      expect(theo.managerDefaults.path).toBe(
-        "/home/theo/.config/systemd/user.conf.d/90-yunoo-protect.conf",
+      expect(bob.managerDefaults.path).toBe(
+        "/home/bob/.config/systemd/user.conf.d/90-yunoo-protect.conf",
       );
-      expect(theo.oomUnits).toEqual(["user@1000.service", "tailscaled.service", "ssh.service"]);
+      expect(bob.oomUnits).toEqual(["user@1000.service", "tailscaled.service", "ssh.service"]);
 
       const unrelated = NodePath.join(systemUnitDir, "ssh.service.d", "50-admin.conf");
       NodeFS.mkdirSync(NodePath.dirname(unrelated), { recursive: true });
@@ -80,9 +80,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("renderPrivileg
       const exists = (unit: string) =>
         NodeFS.existsSync(NodePath.join(systemUnitDir, `${unit}.d`, "90-yunoo-protect.conf"));
 
-      runScript(theo, "apply");
+      runScript(bob, "apply");
       runScript(plan(1001, []), "apply");
-      for (const { path, contents } of theo.system) {
+      for (const { path, contents } of bob.system) {
         expect(NodeFS.readFileSync(path, "utf8")).toBe(contents);
       }
       expect(NodeFS.readFileSync(`/proc/${target.pid}/oom_score_adj`, "utf8").trim()).toBe("900");

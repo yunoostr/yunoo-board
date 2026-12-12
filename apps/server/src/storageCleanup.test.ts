@@ -23,12 +23,11 @@ import {
   type TerminalSummary,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { CHECKPOINT_REF_ROOT } from "@yunoo/shared/legacyBrand";
 import * as ServerConfig from "./config.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
 import * as CheckpointCaptureIndex from "./vcs/checkpointCaptureIndex.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
-import { CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
+import { CHECKPOINT_REF_ROOT, CHECKPOINT_REFS_PREFIX } from "./vcs/VcsDriver.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { approveLayoutCommands, layerTaskFoldersWithGit } from "./workspace/TaskFolders.testkit.ts";
 import * as GitManager from "./git/GitManager.ts";
@@ -2266,11 +2265,6 @@ describe("orphan worktree reports", () => {
   it.live.each([
     { home: "an installed", worktreeHome: undefined, customFolderOutcome: "removed" },
     { home: "a git worktree's dev", worktreeHome: ".yunoo", customFolderOutcome: "kept" },
-    {
-      home: "a git worktree's older .yunoo dev",
-      worktreeHome: ".yunoo",
-      customFolderOutcome: "kept",
-    },
   ] as const)(
     "on $home home, a custom worktrees folder ends $customFolderOutcome",
     ({ worktreeHome, customFolderOutcome }) =>

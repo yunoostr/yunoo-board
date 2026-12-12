@@ -62,7 +62,7 @@ const minimalPng = Uint8Array.from([
   ...pngChunk("IEND", 0),
 ]);
 
-// regression: #30629 hosts with only Platform-Tools listed no connected phones
+// regression: hosts with only Platform-Tools listed no connected phones
 it.effect.each([{ emulatorTooling: false, adbFails: false }])(
   "lists adb-attached physical devices when the hub cannot run avdmanager (emulator tooling: $emulatorTooling, adb fails: $adbFails)",
   ({ emulatorTooling, adbFails }) =>

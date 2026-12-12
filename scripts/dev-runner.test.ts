@@ -415,14 +415,12 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           const [seedArgs] = yield* spawnedArgs(undefined);
           assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".yunoo")]);
 
-          // Either database means the worktree already has data.
-          for (const name of ["state.sqlite", "statev2.sqlite"]) {
-            const file = path.join(root, ".yunoo", "userdata", name);
-            NodeFS.mkdirSync(path.dirname(file), { recursive: true });
-            NodeFS.writeFileSync(file, "");
-            assert.deepStrictEqual(yield* spawnedArgs(undefined), []);
-            NodeFS.rmSync(file);
-          }
+          // An existing database means the worktree already has data.
+          const file = path.join(root, ".yunoo", "userdata", "statev2.sqlite");
+          NodeFS.mkdirSync(path.dirname(file), { recursive: true });
+          NodeFS.writeFileSync(file, "");
+          assert.deepStrictEqual(yield* spawnedArgs(undefined), []);
+          NodeFS.rmSync(file);
         }).pipe(Effect.scoped),
       );
     });

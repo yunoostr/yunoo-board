@@ -251,7 +251,7 @@ ENV/**
 **/e2e/**
 
 # ---- yunoo ----
-# Vendored read-only reference checkouts of upstream Effect and Alchemy
+# Vendored read-only reference checkout of upstream Effect
 # (see scripts/lib/reference-repos.ts). Nothing imports from them; findings
 # there belong upstream.
 .repos/**
@@ -263,7 +263,6 @@ ENV/**
 apps/server/schema/expo.graphql
 packages/source-control-github/schema/github.graphql
 apps/mobile/generated-uniwind-*
-apps/mobile/clerk-theme.json
 apps/server/src/testUtils/shardWeights.json
 
 # Provider transcripts recorded from real CLI runs for the orchestration replay

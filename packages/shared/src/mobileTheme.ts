@@ -1,4 +1,3 @@
-import { renamedThemeId } from "@yunoo/shared/legacyBrand";
 import {
   BUILT_IN_THEMES,
   YUNOO_CHAT_THEME,
@@ -33,9 +32,8 @@ export type MobileThemeVariable = keyof ReturnType<typeof createMobileThemeVaria
 export type MobileThemeVariables = Readonly<Record<MobileThemeVariable, string>>;
 
 function normalizeMobileThemeId(value: unknown): MobileThemeId {
-  const themeId = typeof value === "string" ? renamedThemeId(value) : value;
-  return typeof themeId === "string" && (MOBILE_THEME_IDS as readonly string[]).includes(themeId)
-    ? (themeId as MobileThemeId)
+  return typeof value === "string" && (MOBILE_THEME_IDS as readonly string[]).includes(value)
+    ? (value as MobileThemeId)
     : DEFAULT_MOBILE_THEME_ID;
 }
 

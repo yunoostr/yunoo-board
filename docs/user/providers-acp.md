@@ -6,8 +6,8 @@ yunoo negotiates ACP v2 preview when supported and falls back to ACP v1 automati
 
 ## Add an agent
 
-- **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code—review an agent's source and license before adding it.
-- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
+- **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code - review an agent's source and license before adding it.
+- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row - no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
 
 ## Installation and updates
 
@@ -18,7 +18,7 @@ Registry agents run on your yunoo server (including when accessed remotely) and 
 Open the agent's account section in **Settings → Providers** and click **Sign in** (choose an auth method if multiple are offered).
 
 - **Browser sign-in**: Opens the auth URL on your device while the agent runs on the server.
-- **Terminal sign-in**: Runs in an in-app terminal on the server (or uses a response field on mobile).
+- **Terminal sign-in**: Runs in an in-app terminal on the server.
 - **API keys**: Add required variables in the instance's **Environment** settings.
 
 Credentials stay in the agent's own store; changing a shared login stops running threads for that agent on the server while keeping history.

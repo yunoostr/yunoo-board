@@ -95,6 +95,8 @@
     "@types/yauzl": "^3.4.0",
     "@yunoo/audio-cpp": "workspace:*",
     "@yunoo/contracts": "workspace:*",
+    "@yunoo/effect-acp": "workspace:*",
+    "@yunoo/effect-codex-app-server": "workspace:*",
     "@yunoo/provider-testing": "workspace:*",
     "@yunoo/secret-provider-core": "workspace:*",
     "@yunoo/secret-provider-definitions": "workspace:*",
@@ -104,8 +106,6 @@
     "@yunoo/ssh": "workspace:*",
     "@yunoo/tailscale": "workspace:*",
     "@yunoo/web": "workspace:*",
-    "effect-acp": "workspace:*",
-    "effect-codex-app-server": "workspace:*",
     "graphql": "16.14.1",
     "vite-plus": "catalog:"
   },

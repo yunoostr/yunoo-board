@@ -1,4 +1,3 @@
-import { LEGACY_PEER_LINK_SOFTWARE_ID } from "@yunoo/shared/legacyBrand";
 import {
   AuthAccessWriteScope,
   type AuthMcpApprovalDecision,
@@ -213,7 +212,7 @@ export class McpOAuth extends Context.Service<
       readonly urls: McpOAuthUrls;
       readonly request: AuthMcpAuthorizationRequest;
     }) => Effect.Effect<AuthorizationRequest, McpOAuthPageError | McpOAuthRedirectError>;
-    /** A browser cookie session, or a cloud relay session from the hosted app, that may approve. */
+    /** A browser cookie session, or the hosted app's bearer session, that may approve. */
     readonly approvingSession: (
       request: HttpServerRequest.HttpServerRequest,
       authorization: AuthorizationRequest,
@@ -347,9 +346,7 @@ const make = Effect.gen(function* () {
         });
       }
       // RFC 7591 allows ignoring unsupported registration options; all clients use public PKCE.
-      const peerLink =
-        metadata.software_id === MCP_PEER_LINK_SOFTWARE_ID ||
-        metadata.software_id === LEGACY_PEER_LINK_SOFTWARE_ID;
+      const peerLink = metadata.software_id === MCP_PEER_LINK_SOFTWARE_ID;
       if (peerLink && !(yield* linksEnabled)) {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",

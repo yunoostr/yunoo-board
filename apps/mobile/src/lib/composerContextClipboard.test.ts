@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   COMPOSER_CONTEXT_MAX_RECORDS,
@@ -256,7 +255,7 @@ describe("mobile context clipboard imports", () => {
 
   it("pastes a thread link as a chip only where the destination's agent reads its machine", async () => {
     const text = [
-      `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/destination/local-thread`,
+      "<yunoo-thread://v2/destination/local-thread>",
       "<yunoo-thread://v2/source/foreign-thread>",
     ].join(" ");
     const result = await importComposerContextClipboard(

@@ -6967,25 +6967,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuration des raccourcis clavier non valide",
-  "5f1cce2a6ac695db": "Restauration de vos fils…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migration de ",
-          ["total"],
-          " fil depuis la version précédente. Vous pouvez continuer à travailler en attendant."
-        ],
-        "other": [
-          "Migration de ",
-          ["total"],
-          " fils depuis la version précédente. Vous pouvez continuer à travailler en attendant."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "Cet environnement est géré par ",
     {
@@ -15111,7 +15092,6 @@
   "52814dd6f7d0a15c": "Ajouter le hub",
   "27b770d3402abfa2": "Avancé",
   "2f0c483a5aea8b35": "Illustration",
-  "e1ade8e1d15f6e0d": "Illustration Nightly",
   "e37677a15b1dc4dc": "Illustration Dev",
   "83e9890e28774019": "Pastille de version",
   "fa19d6dfe885a810": "Confortable",
@@ -15122,8 +15102,8 @@
   "355a2fee28a2a337": "Barres",
   "9d870d19f23c6721": "Seuls les thèmes intégrés affichent une illustration ; ce thème affiche donc la pastille de version.",
   "054c67007b708d88": "Seuls les thèmes intégrés affichent une illustration.",
-  "ad0aa38ee9fe8b32": "Choisissez comment les environnements Dev et Nightly sont identifiés.",
-  "ae855c2abea26b43": "Afficher l’illustration Dev ou Nightly dans l’en-tête de la barre latérale.",
+  "6e13e4652caf699a": "Choisissez comment les environnements Dev sont identifiés.",
+  "1147dd45974e9e2d": "Afficher l’illustration Dev dans l’en-tête de la barre latérale.",
   "a995ac8a302b6845": "Couleurs et thèmes",
   "ae718f151c87307e": "Interface",
   "409e93ab18470e6c": "Ajustez le contraste des couleurs et des bordures dans toute l’interface.",
@@ -15375,7 +15355,7 @@
   "a8df2967c0a42400": "Ajoutées au prompt de nommage. Le modèle renvoie le nom de branche complet ; aucun préfixe ni suffixe n’est ajouté.",
   "70f2226cebb3a0b0": "Réinitialiser les instructions de nommage des branches à la valeur par défaut",
   "fbda18083a6279a9": "Mixte. Saisissez des instructions à appliquer à toutes les cibles sélectionnées.",
-  "dbbca9164c6ebe4b": "Utilise julius/ suivi de l’ID du ticket et d’une courte description.",
+  "31f06e899e393522": "Utilise yunoo/ suivi de l’ID du ticket et d’une courte description.",
   "39960648c227d717": "aucun cookie",
   "71d689a2e5a69553": [
     [
@@ -18632,7 +18612,7 @@
     ["organization"],
     ". Certains paramètres et fonctionnalités suivent sa politique."
   ],
-  "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Mentions légales",
   "2265ff84e6c88e77": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par yunoo.",
   "cbf6a6bbc17e75e1": "Affiche une notification quand un autre fil se termine, échoue ou attend une réponse ou une approbation pendant que l’app est active.",
@@ -20452,7 +20432,7 @@
   "b5c67211f1634ede": "personnaliser disposition barre latérale fil ligne carte branche worktree environnement machine projet pull request tickets terminaux agents masquer déplacer",
   "a9c3ac6e1ee4a822": "effort de raisonnement réflexion barres graphique mot libellé niveau zone de saisie",
   "d588ba32a73e7116": "latex tex katex équations formules markdown",
-  "083607c9731cf2e5": "dev nightly dernière canal illustration pastille libellé masquer aucun",
+  "09c672e9f34a124d": "dev dernière canal illustration pastille libellé masquer aucun",
   "d63f5cf5fed19b5b": "typographie famille taille système sans",
   "12133f2f0cd67b83": "typographie famille taille zone de saisie saisie",
   "f6fb2301f2796641": "typographie famille taille chasse fixe blocs de code diffs aperçus de fichiers",
@@ -20612,7 +20592,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback redirection de ports ouvrir sur cet appareil onglets navigateur diffusion sécurité port forwarding",
   "c9830652a255727f": "connexions serveur backend local accès distant autorisations administratives portée liens d’appairage code qr clients autorisés sessions révoquer point de terminaison",
   "7a08bf5ecf7df3eb": "associer pair autre machine vps agents y travaillent transfert code d’appairage",
-  "0aea7a09afedf4ab": "add pair backend host code ssh config agent tunnel saved yunoo connect",
+  "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
   "4bfcc5874edbfbc4": "Répartition de charge",
   "71d313d6073a3f20": "automatique machine environnement ressources cpu mémoire capacité préférence poids projets partagés",
   "27c0cd860622936f": "Partage des pull requests",

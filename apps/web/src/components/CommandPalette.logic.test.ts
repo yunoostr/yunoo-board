@@ -261,7 +261,7 @@ describe("buildThreadActionItems", () => {
       environmentId: LOCAL_ENVIRONMENT_ID,
       title: "Web App",
       displayName: "Web App",
-      workspaceRoot: "/Users/theo/code/web-app",
+      workspaceRoot: "/Users/bob/code/web-app",
       repositoryIdentity: null,
       defaultModelSelection: null,
       createdAt: "2026-03-01T00:00:00.000Z",
@@ -275,9 +275,9 @@ describe("buildThreadActionItems", () => {
       runProject: async () => undefined,
     });
 
-    expect(item?.description).toBe("/Users/theo/code/web-app");
+    expect(item?.description).toBe("/Users/bob/code/web-app");
     expect(item?.searchTerms).toContain("code/web-app");
-    expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("theo");
+    expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("bob");
     expect(item?.searchTerms.join(" ").toLowerCase()).not.toContain("users");
   });
 

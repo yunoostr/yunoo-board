@@ -192,7 +192,7 @@ describe("resolveSelectableProviderInstance", () => {
     expect(resolveSelectableProviderInstance(providers, requested)).toBe(requested);
   });
 
-  // regression: #4117 users without Codex got a broken default provider
+  // regression: users without Codex got a broken default provider
   it("does not invent an errored instance as a new-user default", () => {
     const notInstalled = ProviderInstanceId.make("codex");
     const providers = [
@@ -243,7 +243,7 @@ describe("getDefaultProviderInstanceModel", () => {
 });
 
 describe("resolveDefaultProviderModelSelection", () => {
-  // regression: #4117 users without Codex got a broken default provider
+  // regression: users without Codex got a broken default provider
   it.each([["codex", "codex", "gpt-5.6"]])(
     "uses the only available %s instance",
     (driver, instanceId, modelSlug) => {

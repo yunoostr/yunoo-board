@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off - the index swap holds Git's lock, so it runs synchronously
-import { LEGACY_BRANCH_BASE_CONFIG, LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeFS from "node:fs";
 
 import * as Cache from "effect/Cache";
@@ -108,11 +107,6 @@ const branchBaseConfigKey = (branch: string) => `branch.${branch}.yunoo-merge-ba
 const legacyBranchBaseConfigKey = (branch: string) => `branch.${branch}.gh-merge-base`;
 /** The ref of that base, kept when the base is a remote branch. */
 const branchBaseRefConfigKey = (branch: string) => `branch.${branch}.yunoo-merge-base-ref`;
-/** Both records under the names branches cut before the rename still carry. */
-const renamedBranchBaseConfigKey = (branch: string) =>
-  `branch.${branch}.${LEGACY_BRANCH_BASE_CONFIG.base}`;
-const renamedBranchBaseRefConfigKey = (branch: string) =>
-  `branch.${branch}.${LEGACY_BRANCH_BASE_CONFIG.baseRef}`;
 // Differently named upstreams are bases, not publish targets; pushing HEAD there would write features to shared branches.
 const isAliasOfUpstreamHead = (branch: string, upstreamBranch: string, upstreamRef: string) =>
   branch === upstreamBranch ||
@@ -3699,12 +3693,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       });
       const branchConfig = new Map(configRows.filter(([key]) => isCurrentBranchKey(key)));
       const configValue = (key: string) => trimAsciiWhitespace(branchConfig.get(key) ?? "");
-      const configuredBaseRef =
-        configValue(branchBaseRefConfigKey(branch ?? "")) ||
-        configValue(renamedBranchBaseRefConfigKey(branch ?? ""));
+      const configuredBaseRef = configValue(branchBaseRefConfigKey(branch ?? ""));
       const configuredBase =
         configValue(branchBaseConfigKey(branch ?? "")) ||
-        configValue(renamedBranchBaseConfigKey(branch ?? "")) ||
         configValue(legacyBranchBaseConfigKey(branch ?? ""));
       const explicitBase = configuredBaseRef || configuredBase || null;
       const isBranchRef = (ref: string) =>
@@ -7925,7 +7916,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   )(function* (cwd, branch) {
     return (
       (yield* readConfigValue(cwd, branchBaseConfigKey(branch))) ??
-      (yield* readConfigValue(cwd, renamedBranchBaseConfigKey(branch))) ??
       (yield* readConfigValue(cwd, legacyBranchBaseConfigKey(branch)))
     );
   });
@@ -7933,10 +7923,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   const readBranchBaseRef: GitVcsDriver.GitVcsDriver["Service"]["readBranchBaseRef"] = Effect.fn(
     "GitVcsDriver.readBranchBaseRef",
   )(function* (cwd, branch) {
-    return (
-      (yield* readConfigValue(cwd, branchBaseRefConfigKey(branch))) ??
-      (yield* readConfigValue(cwd, renamedBranchBaseRefConfigKey(branch)))
-    );
+    return yield* readConfigValue(cwd, branchBaseRefConfigKey(branch));
   });
 
   const resolveBranchBase = Effect.fn("GitVcsDriver.resolveBranchBase")(function* (
@@ -8379,22 +8366,13 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     },
   );
 
-  const showProjectFile = Effect.fn("showProjectFile")(function* (cwd: string, ref: string) {
-    const current = yield* executeGit(
+  const showProjectFile = (cwd: string, ref: string) =>
+    executeGit(
       "GitVcsDriver.createWorktree.readProjectFile",
       cwd,
       ["show", `${ref}:${YUNOO_PROJECT_FILE_NAME}`],
       { allowNonZeroExit: true },
     );
-    if (current.exitCode === 0) return current;
-    const legacy = yield* executeGit(
-      "GitVcsDriver.createWorktree.readProjectFile",
-      cwd,
-      ["show", `${ref}:${LEGACY_PROJECT_FILE_NAME}`],
-      { allowNonZeroExit: true },
-    );
-    return legacy.exitCode === 0 ? legacy : current;
-  });
 
   // A new worktree has no files yet, so yunoo.json and its pattern file come from the ref itself.
   const readWorktreeSparsePatterns = Effect.fn("readWorktreeSparsePatterns")(function* (

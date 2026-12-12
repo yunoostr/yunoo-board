@@ -149,12 +149,12 @@ it.live.each(
           assert.include(provider, 'model_catalog_url="https://api.openai.com/v1/models"');
           assert.notInclude(provider, "env_key");
           const refreshIntervalMs = Number(/refresh_interval_ms=(\d+)/u.exec(provider)?.[1]);
-          // regression: #33701 / #45656 0 caches the launch token forever, so /v1/responses
+          // regression: 0 caches the launch token forever, so /v1/responses
           // wedges on HTTP 400 and /v1/models fails with 401 once the token expires.
           assert.isAbove(refreshIntervalMs, 0);
           assert.isAtMost(refreshIntervalMs, 60_000);
           assert.isBelow(refreshIntervalMs, TOKEN_RENEWAL_MARGIN_MS);
-          // regression: #16132 Codex fetches each token through this helper, so a running
+          // regression: Codex fetches each token through this helper, so a running
           // session picks up renewals instead of keeping the token it launched with.
           if (source === "managed" && account === "primary") {
             const commandMatch = /auth=\{command=(.*),args=(\[.*\]),timeout_ms=/u.exec(provider);

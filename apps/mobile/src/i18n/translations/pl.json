@@ -10774,10 +10774,6 @@
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
   "7cbaaa60f257a398": "Spróbuj ponownie. Jeśli to się powtarza, skopiuj szczegóły do zgłoszenia błędu.",
   "aa068f21963581f9": ["Nie udało się usunąć lokalnego katalogu połączeń: ", ["cause"]],
-  "8bac05ba4a2e72e0": [
-    "Nie udało się przeprowadzić migracji lokalnego katalogu połączeń: ",
-    ["cause"]
-  ],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
   "8d312dd412580772": "Połącz się ponownie z tym środowiskiem i spróbuj ponownie.",
   "5cc512fd5cc02f57": "Lokalny plik jest niedostępny.",
@@ -11680,13 +11676,6 @@
       "t": "s"
     }
   },
-  "464403aea87c6189": "Dziennik awarii niedostępny",
-  "7464b878a45eda77": "Zapisy awarii przy uruchamianiu są przechowywane tylko w wersjach ze sklepu i TestFlight.",
-  "b769ecfb64585798": "Raporty awarii",
-  "dc7bb245682702c3": "Wysyłaj raporty awarii",
-  "93eb8ae0bf209025": "Odczytywanie dziennika awarii…",
-  "4429ccae147b2b2f": "Wklej raport do zgłoszenia na GitHubie. Zawiera wersję aplikacji, komunikat błędu JavaScript i stos komponentów. Komunikaty błędów mogą cytować wartości z aplikacji, więc przeczytaj go przed udostępnieniem.",
-  "0b5726ebd4849096": "Gdy aplikacja ulega awarii albo napotyka błąd, wysyła komunikat błędu, ślad stosu, wersję aplikacji oraz model urządzenia i wersję systemu operacyjnego do zespołu yunoo. Każde uruchomienie wysyła też czasy startu. Raporty zawierają losowy identyfikator tej instalacji.",
   "1dd993097b000338": "Nie udało się wyświetlić diffu",
   "9f5803fbf9c4c9f2": "Spróbuj ponownie wczytać widok diffu.",
   "6303d25312581389": "Ponów diff",
@@ -12790,9 +12779,6 @@
     },
     "% błędu)"
   ],
-  "15368ca423bc9cd5": "wyloguj się",
-  "d84e696bb1658803": "logowanie",
-  "ae8f72ec28f47d7e": "połącz",
   "843add799b088347": "rozmiar czcionki",
   "96cc94129a2d07b1": "kod",
   "6478d64cbee44450": "diffy",
@@ -12826,6 +12812,7 @@
   "c574c9ec59fa6145": "limity użycia",
   "0fd8b9a4441ca901": "automatyczne wznawianie",
   "4fa5f8de74277060": "zachowanie wątków",
+  "d84e696bb1658803": "logowanie",
   "71f9ecae9e2b676f": "współautorzy",
   "b97458947ebf9019": "klonuj do folderów hosta",
   "a9030c9eba6d00fd": "połącz maszynę",

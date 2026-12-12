@@ -273,8 +273,8 @@ describe("buildProjectGroups", () => {
       repositoryIdentity: {
         ...repositoryIdentity,
         origin: {
-          canonicalKey: "github.com/julius/yunoo-fork",
-          displayName: "julius/yunoo-fork",
+          canonicalKey: "github.com/alice/yunoo-fork",
+          displayName: "alice/yunoo-fork",
         },
       },
     });
@@ -286,10 +286,10 @@ describe("buildProjectGroups", () => {
     const groups = buildProjectGroups({ projects, settings: settings("repository") });
     expect(groups.map((group) => group.key)).toEqual([
       "github.com/yunoostr/yunoo",
-      "github.com/julius/yunoo-fork",
+      "github.com/alice/yunoo-fork",
     ]);
     expect(groups[1]?.members.map((member) => member.project.id)).toEqual(["fork", "fork-2"]);
-    expect(groups[1]?.label).toBe("julius/yunoo-fork");
+    expect(groups[1]?.label).toBe("alice/yunoo-fork");
   });
 
   it("applies a physical-project override without dropping its siblings", () => {

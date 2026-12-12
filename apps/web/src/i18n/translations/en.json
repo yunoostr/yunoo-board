@@ -6859,25 +6859,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Invalid keybindings configuration",
-  "5f1cce2a6ac695db": "Restoring your threads…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migrating ",
-          ["total"],
-          " thread from the previous version. You can keep working while this finishes."
-        ],
-        "other": [
-          "Migrating ",
-          ["total"],
-          " threads from the previous version. You can keep working while this finishes."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "This environment is managed by ",
     {
@@ -14949,7 +14930,6 @@
   "52814dd6f7d0a15c": "Add hub",
   "27b770d3402abfa2": "Advanced",
   "2f0c483a5aea8b35": "Artwork",
-  "e1ade8e1d15f6e0d": "Nightly artwork",
   "e37677a15b1dc4dc": "Dev artwork",
   "83e9890e28774019": "Version pill",
   "fa19d6dfe885a810": "Comfortable",
@@ -14960,8 +14940,8 @@
   "355a2fee28a2a337": "Bars",
   "9d870d19f23c6721": "Only built-in themes show artwork, so this theme shows the version pill.",
   "054c67007b708d88": "Only built-in themes show artwork.",
-  "ad0aa38ee9fe8b32": "Choose how Dev and Nightly environments are identified.",
-  "ae855c2abea26b43": "Show Dev or Nightly artwork in the sidebar header.",
+  "6e13e4652caf699a": "Choose how Dev environments are identified.",
+  "1147dd45974e9e2d": "Show Dev artwork in the sidebar header.",
   "a995ac8a302b6845": "Colors & themes",
   "ae718f151c87307e": "Interface",
   "409e93ab18470e6c": "Adjust the contrast of colors and borders across the interface.",
@@ -15209,7 +15189,7 @@
   "a8df2967c0a42400": "Appended to the naming prompt. The model returns the complete branch name; no prefix or suffix is added.",
   "70f2226cebb3a0b0": "Reset branch naming instructions to default",
   "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "dbbca9164c6ebe4b": "Use julius/ followed by the issue ID and a short description.",
+  "31f06e899e393522": "Use yunoo/ followed by the issue ID and a short description.",
   "39960648c227d717": "no cookies",
   "71d689a2e5a69553": [
     [
@@ -18427,7 +18407,7 @@
     ["organization"],
     ". Some settings and features follow its policy."
   ],
-  "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Legal",
   "2265ff84e6c88e77": "Notices for dependencies, assets, and optional tools used by yunoo.",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",
@@ -20201,7 +20181,7 @@
   "b5c67211f1634ede": "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
   "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "d588ba32a73e7116": "latex tex katex equations formulas markdown",
-  "083607c9731cf2e5": "dev nightly latest channel artwork pill label hide none",
+  "09c672e9f34a124d": "dev latest channel artwork pill label hide none",
   "d63f5cf5fed19b5b": "typography family size system sans",
   "12133f2f0cd67b83": "typography family size composer input",
   "f6fb2301f2796641": "typography family size monospace code blocks diffs file previews",
@@ -20361,7 +20341,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback port forwarding open on this device browser tabs stream security",
   "c9830652a255727f": "connections server backend local remote access administrative permissions scope pairing links qr code authorized clients sessions revoke endpoint",
   "7a08bf5ecf7df3eb": "link peer another machine vps agents work there handoff pairing code",
-  "0aea7a09afedf4ab": "add pair backend host code ssh config agent tunnel saved yunoo connect",
+  "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
   "4bfcc5874edbfbc4": "Load balancing",
   "71d313d6073a3f20": "automatic machine environment resources cpu memory capacity preference weight shared projects",
   "27c0cd860622936f": "Pull request sharing",

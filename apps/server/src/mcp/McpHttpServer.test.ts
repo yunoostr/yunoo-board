@@ -63,7 +63,6 @@ import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
-import { LEGACY_MODE_LIMIT_HEADER } from "@yunoo/shared/legacyBrand";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
@@ -610,7 +609,7 @@ it.effect("bounds large ARIA trees without dropping every server locator", () =>
 it.effect("keeps the snapshot text under the agent's output ceiling", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const pageText = "/Users/theo/Code/project\nClaude, Codex · 79 threads\n".repeat(600);
+      const pageText = "/Users/bob/Code/project\nClaude, Codex · 79 threads\n".repeat(600);
       const oversized = {
         ...snapshotResult,
         visibleText: pageText,
@@ -1774,10 +1773,6 @@ it.effect(
         );
         expect(yield* start("auto-accept-edits/plan", { interactionMode: "default" })).toBe(
           "interaction_mode_escalation_denied",
-        );
-        // A client from before the rename still narrows with its old header.
-        expect(yield* start("approval-required/plan", {}, LEGACY_MODE_LIMIT_HEADER)).toBe(
-          "approval-required/plan",
         );
         // A broader header changes nothing: the approved ceiling still holds.
         expect(yield* start("full-access/default")).toBe("auto/default");

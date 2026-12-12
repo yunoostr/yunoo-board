@@ -561,7 +561,7 @@ describe("composerDraftStore context persistence", () => {
     }
   });
 
-  // regression: #35010 typing a draft in one tab erased drafts another tab saved after it loaded
+  // regression: typing a draft in one tab erased drafts another tab saved after it loaded
   it("keeps a draft another tab saved after this tab loaded", async () => {
     const sharedStorage = createMemoryStorage();
     vi.stubGlobal("localStorage", sharedStorage);

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type * as AcpSchema from "effect-acp/compat";
-import * as AcpErrors from "effect-acp/errors";
+import type * as AcpSchema from "@yunoo/effect-acp/compat";
+import * as AcpErrors from "@yunoo/effect-acp/errors";
 import type { AcpToolCallState } from "@yunoo/provider-acp/server/runtimeModel";
 import type {
   AcpAdapterV2ExtensionContext,

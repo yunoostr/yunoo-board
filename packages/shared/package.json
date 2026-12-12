@@ -80,10 +80,6 @@
       "types": "./src/projectMonogram.ts",
       "import": "./src/projectMonogram.ts"
     },
-    "./mobileSourceMaps": {
-      "types": "./src/mobileSourceMaps.ts",
-      "import": "./src/mobileSourceMaps.ts"
-    },
     "./model": {
       "types": "./src/model.ts",
       "import": "./src/model.ts"
@@ -252,9 +248,9 @@
       "types": "./src/remote.ts",
       "import": "./src/remote.ts"
     },
-    "./relaySigning": {
-      "types": "./src/relaySigning.ts",
-      "import": "./src/relaySigning.ts"
+    "./stableStringify": {
+      "types": "./src/stableStringify.ts",
+      "import": "./src/stableStringify.ts"
     },
     "./dpop": {
       "types": "./src/dpop.ts",
@@ -267,14 +263,6 @@
     "./desktopReadinessProof": {
       "types": "./src/desktopReadinessProof.ts",
       "import": "./src/desktopReadinessProof.ts"
-    },
-    "./dpopCommon": {
-      "types": "./src/dpopCommon.ts",
-      "import": "./src/dpopCommon.ts"
-    },
-    "./telemetryId": {
-      "types": "./src/telemetryId.ts",
-      "import": "./src/telemetryId.ts"
     },
     "./oauthScope": {
       "types": "./src/oauthScope.ts",
@@ -428,10 +416,6 @@
       "types": "./src/testing/gitRepositoryEnv.ts",
       "import": "./src/testing/gitRepositoryEnv.ts"
     },
-    "./testing/longTempDir": {
-      "types": "./src/testing/longTempDir.ts",
-      "import": "./src/testing/longTempDir.ts"
-    },
     "./testing/symlinks": {
       "types": "./src/testing/symlinks.ts",
       "import": "./src/testing/symlinks.ts"
@@ -443,18 +427,6 @@
     "./httpReadiness": {
       "types": "./src/httpReadiness.ts",
       "import": "./src/httpReadiness.ts"
-    },
-    "./legacyBrand": {
-      "types": "./src/legacyBrand.ts",
-      "import": "./src/legacyBrand.ts"
-    },
-    "./legacyEnv": {
-      "types": "./src/legacyEnv.ts",
-      "import": "./src/legacyEnv.ts"
-    },
-    "./legacyHome": {
-      "types": "./src/legacyHome.ts",
-      "import": "./src/legacyHome.ts"
     },
     "./devHome": {
       "types": "./src/devHome.ts",
@@ -611,10 +583,6 @@
     "./generatedImageMarkdown": {
       "types": "./src/generatedImageMarkdown.ts",
       "import": "./src/generatedImageMarkdown.ts"
-    },
-    "./markdownPipeline": {
-      "types": "./src/markdownPipeline.ts",
-      "import": "./src/markdownPipeline.ts"
     },
     "./threadFindText": {
       "types": "./src/threadFindText.ts",

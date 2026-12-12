@@ -1476,7 +1476,7 @@ const provideBroker = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
-// regression: #16132 a renewal must outlive the Codex helper that asked for it, because the
+// regression: a renewal must outlive the Codex helper that asked for it, because the
 // refresh token it spends is single-use.
 it.effect("server-owned renewal persists rotated credentials after the helper disconnects", () =>
   provideBroker(

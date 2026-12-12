@@ -146,7 +146,7 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
     assert.deepEqual(targeted.threads[0]?.archivedAt, shell.archivedAt);
   }
   assert.isFalse(statements.some((statement) => /COUNT\(\*\)|GROUP BY/i.test(statement)));
-  // The relay reads this per thread event; the event log is not awareness state.
+  // Clients read this per thread event; the event log is not awareness state.
   assert.isFalse(statements.some((statement) => /\borchestration_events\b/i.test(statement)));
 
   const iso = (value: DateTime.Utc | null | undefined) =>
@@ -3279,7 +3279,7 @@ it.effect("a new settlement of a worktree thread queues its settle script in the
   }).pipe(Effect.provide(layerTest)),
 );
 
-// regression: #25806 pending request cards outlive the history window that drops their turn
+// regression: pending request cards outlive the history window that drops their turn
 it.effect("SQL snapshot windows keep cards for requests still pending", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -3636,7 +3636,7 @@ it.effect("SQL snapshot windows leave handoff bodies in SQLite without changing 
 );
 
 it.layer(layerTest)("ProjectionStoreV2", (it) => {
-  // regression: #25157 streamed payloads are not re-parsed to read their indexed timestamps
+  // regression: streamed payloads are not re-parsed to read their indexed timestamps
   it.effect("indexes streamed payload timestamps without parsing the payload JSON", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -6701,7 +6701,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     }),
   );
 
-  // regression: #17141 shell snapshot decoding blocked other database reads
+  // regression: shell snapshot decoding blocked other database reads
   it.effect("reads the shell snapshot first and decodes it in a separate step", () =>
     Effect.gen(function* () {
       const projectionStore = yield* ProjectionStore.ProjectionStoreV2;

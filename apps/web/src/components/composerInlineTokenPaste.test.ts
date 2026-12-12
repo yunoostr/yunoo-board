@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { threadChipCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import { type ComposerContextClipboardFragment, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import {
@@ -49,7 +48,7 @@ describe("importPastedComposerText", () => {
     );
     expect(text).toBe(chip("Login"));
     const withBrackets = clipboard({
-      "text/plain": String.raw`[Fix \[login\]](${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/thread-1)`,
+      "text/plain": String.raw`[Fix \[login\]](yunoo-thread://v2/env-1/thread-1)`,
     });
     expect(importPastedComposerText(withBrackets, importAll([]))).toBe(chip("Fix login"));
   });

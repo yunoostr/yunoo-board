@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import * as CodexClient from "effect-codex-app-server/client";
-import * as CodexReplay from "effect-codex-app-server/replay";
+import * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import * as CodexReplay from "@yunoo/effect-codex-app-server/replay";
 import * as Effect from "effect/Effect";
 
 import {

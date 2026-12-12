@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   type BotId,
   CommandId,
@@ -144,10 +143,7 @@ const projectFileThreadEnvMode = Effect.fn("mcp.projectFileThreadEnvMode")(funct
   const fileSystem = yield* FileSystem.FileSystem;
   const contents = yield* fileSystem
     .readFileString(`${workspaceRoot}/${YUNOO_PROJECT_FILE_NAME}`)
-    .pipe(
-      Effect.catch(() => fileSystem.readFileString(`${workspaceRoot}/${LEGACY_PROJECT_FILE_NAME}`)),
-      Effect.orElseSucceed(() => null),
-    );
+    .pipe(Effect.orElseSucceed(() => null));
   return resolveProjectFileBackedSetting(
     "defaultThreadEnvMode",
     null,

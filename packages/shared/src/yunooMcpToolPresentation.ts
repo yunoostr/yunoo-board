@@ -1,4 +1,3 @@
-import { renamedMcpToolName } from "./legacyBrand.ts";
 export type YunooMcpToolLogo = "yunoo";
 
 export interface YunooMcpToolPresentation {
@@ -520,7 +519,7 @@ function resolveYunooMcpToolName(value: string): string | null {
 
 // ACP tool prefixes vary; match loosely but require a known display-name entry.
 function parseYunooMcpToolName(value: string): string | null {
-  const label = normalizeYunooMcpToolLabel(renamedMcpToolName(value));
+  const label = normalizeYunooMcpToolLabel(value);
   const mcpMatch = /^mcp__(?<server>.+?)__(?<tool>.+)$/i.exec(label);
   if (mcpMatch?.groups) {
     const { server, tool } = mcpMatch.groups;

@@ -1,6 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
 
-import { withLegacyEnv } from "@yunoo/shared/legacyEnv";
 import {
   type ChatAttachment,
   type MessageId,
@@ -79,9 +78,9 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpProtocol from "effect-acp/protocol";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpProtocol from "@yunoo/effect-acp/protocol";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import {
   formatReadToolLabel,
@@ -143,7 +142,6 @@ import {
   acpChoiceId,
   ACP_SESSION_MODE_OPTION_ID,
   flattenSelectChoices,
-  renamedAcpSelection,
 } from "./sessionConfig.ts";
 import * as AcpSessionRuntime from "./AcpSessionRuntime.ts";
 import {
@@ -1364,7 +1362,7 @@ export function acpMcpContext(
       // from its shell can find its yunoo thread. Claude and Codex sessions set
       // the same variable (PortScanner.AGENT_THREAD_ENV; a string literal here
       // because this package cannot reach apps/server).
-      ...withLegacyEnv({ YUNOO_THREAD_ID: session.threadId }),
+      YUNOO_THREAD_ID: session.threadId,
       YUNOO_ACP_MCP_ENDPOINT: session.endpoint,
       YUNOO_ACP_MCP_AUTHORIZATION: session.authorizationHeader,
       YUNOO_ACP_MCP_NODE: self.command,
@@ -10193,7 +10191,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 : undefined;
             return granted !== undefined && !isRuntimeModeAbove(granted, ceiling);
           };
-          const explicitSelections = (modelSelection.options ?? []).map(renamedAcpSelection);
+          const explicitSelections = modelSelection.options ?? [];
           const implicitSelections = unsetOptionDefaults.filter(
             (implicit) => !explicitSelections.some((selection) => selection.id === implicit.id),
           );

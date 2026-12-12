@@ -185,7 +185,6 @@ export default defineConfig({
       ".repos/**",
       // Macroscope requires one glob per line; Markdown formatting corrupts it.
       ".macroscope/ignore.md",
-      ".alchemy",
       "dist",
       "dist-electron",
       "node_modules",
@@ -388,14 +387,6 @@ export default defineConfig({
       {
         files: ["packages/shared/src/HostProcess.ts"],
         rules: { "yunoo/no-global-process-runtime": "off" },
-      },
-      {
-        // The `yunoo` npm launcher is published as plain, dependency-free Node.
-        files: ["scripts/npm-launcher/**"],
-        rules: {
-          "yunoo/no-global-process-runtime": "off",
-          "yunoo/namespace-node-imports": "off",
-        },
       },
       {
         files: ["apps/server/src/mcp/McpHttpServer.ts"],

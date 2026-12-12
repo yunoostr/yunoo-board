@@ -1,9 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { CodexSettings, type ProviderReplayTranscript } from "@yunoo/contracts";
-import * as CodexClient from "effect-codex-app-server/client";
-import type * as CodexError from "effect-codex-app-server/errors";
-import * as CodexReplay from "effect-codex-app-server/replay";
+import * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import type * as CodexError from "@yunoo/effect-codex-app-server/errors";
+import * as CodexReplay from "@yunoo/effect-codex-app-server/replay";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";

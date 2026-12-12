@@ -1661,7 +1661,7 @@ layer("ProviderEventIngestorV2", (it) => {
       }),
   );
 
-  // regression: #20079 the renamed-branch correction must not rewrite a child that needs none
+  // regression: the renamed-branch correction must not rewrite a child that needs none
   it.effect.each(["explicit"])(
     "preserves a native child's branch when the checkout needs no correction: %s",
     (scenario) =>

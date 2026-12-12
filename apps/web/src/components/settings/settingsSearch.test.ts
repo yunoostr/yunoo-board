@@ -112,6 +112,10 @@ describe("searchSettings", () => {
     ).toEqual(["network-access", "connections-environment"]);
   });
 
+  it("hides the mobile app setting until a store listing exists", () => {
+    expect(searchSettings("App Store").map((item) => item.id)).not.toContain("mobile-app");
+  });
+
   it("hides settings whose controls are unavailable", () => {
     const available = filterAvailableSettingsSearchItems({
       hasEnvironment: false,

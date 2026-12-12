@@ -71,7 +71,7 @@ describe("sidebar pointer lifecycle", () => {
     expect(drag.onFinish).toHaveBeenCalledExactlyOnceWith(true);
   });
 
-  // regression: #22058 a press that never became a drag must keep its click
+  // regression: a press that never became a drag must keep its click
   it("keeps the click when a zero-button move precedes pointerup before activation", () => {
     using _environment = setup();
     const press = gesture();

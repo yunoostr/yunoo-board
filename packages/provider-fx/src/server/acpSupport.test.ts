@@ -3,8 +3,8 @@ import { ProviderInstanceId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import { ProviderAdapterV2RuntimePolicy } from "@yunoo/provider-core/server/ProviderAdapter";
 

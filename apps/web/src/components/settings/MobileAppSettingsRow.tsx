@@ -4,6 +4,7 @@ import { AndroidIcon, AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { QRCodeSvg } from "../ui/qr-code";
+import { hasMobileStoreLinks, MOBILE_STORE_LINKS } from "./mobileStoreLinks";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -11,21 +12,22 @@ const stores = [
   {
     label: msg("iPhone and iPad"),
     store: "App Store",
-    url: "https://apps.apple.com/us/app/yunoo-remote-claude-more/id6787819824",
+    url: MOBILE_STORE_LINKS.ios,
     Icon: AppleIcon,
   },
   {
     label: "Android",
     store: "Google Play",
-    url: "https://play.google.com/store/apps/details?id=dev.yunoo.app",
+    url: MOBILE_STORE_LINKS.android,
     Icon: AndroidIcon,
   },
-];
+].flatMap(({ url, ...store }) => (url === undefined ? [] : [{ ...store, url }]));
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
+  if (!hasMobileStoreLinks) return null;
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}

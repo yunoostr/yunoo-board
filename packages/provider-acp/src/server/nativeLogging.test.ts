@@ -6,7 +6,7 @@ import { assert, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as AcpErrors from "effect-acp/errors";
+import * as AcpErrors from "@yunoo/effect-acp/errors";
 
 import type * as ProviderEventLoggers from "@yunoo/provider-core/server/ProviderEventLoggers";
 import { makeAcpNativeLoggerFactory } from "./nativeLogging.ts";

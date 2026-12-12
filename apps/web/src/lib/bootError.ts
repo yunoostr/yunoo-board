@@ -1,6 +1,7 @@
 import type { DesktopBridge } from "@yunoo/contracts";
 
-const FALLBACK_TRIAGE_COMMAND = "npx yunoo triage";
+const FALLBACK_TRIAGE_COMMAND = "yunoo triage";
+// A literal: the boot script runs before the app bundle, so it cannot import the shared constant.
 const ISSUE_URL = "https://github.com/yunoostr/yunoo-board/issues/new";
 const LAST_FAILURE_KEY = "yunoo:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
@@ -20,7 +21,7 @@ function launcherCommand(launcherPath: string) {
     : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
 }
 
-/** Desktop can run its bundled launcher without Node; everything else falls back to npx. */
+/** Desktop can run its bundled launcher; everything else falls back to the `yunoo` on PATH. */
 export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
   try {
     const state = await bridge?.cliCommand.getState();
@@ -117,8 +118,7 @@ function readEnvironment(bridge: DesktopBridge | undefined): BootErrorEnvironmen
   const version = import.meta.env.APP_VERSION;
   return {
     version,
-    channel:
-      import.meta.env.VITE_RELEASE_CHANNEL || /-(nightly|preview)\./.exec(version)?.[1] || "stable",
+    channel: import.meta.env.VITE_RELEASE_CHANNEL || "stable",
     surface: bridge ? "desktop" : "web",
     platform: clientPlatform(bridge),
     userAgent: navigator.userAgent,

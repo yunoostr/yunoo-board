@@ -52,7 +52,7 @@ describe("resolveIssueLinkTarget", () => {
           scopeNoun: "team",
           credential: { label: "Personal API key", helpUrl: null },
           connected: true,
-          account: "julius",
+          account: "alice",
           detail: null,
           workspace: "acme",
           scopes: [],

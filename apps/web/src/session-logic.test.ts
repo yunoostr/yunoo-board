@@ -90,7 +90,7 @@ describe("V2 session presentation", () => {
     ).toBe(false);
   });
 
-  it("offers Stop while a run is preparing/starting, not just once it's running (#13392)", () => {
+  it("offers Stop while a run is preparing/starting, not just once it's running", () => {
     const runtimeWithStatus = (
       status: ThreadRuntimeSummary["status"],
       activeRunId: RunId | null = null,

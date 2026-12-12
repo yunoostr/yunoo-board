@@ -25,7 +25,7 @@ New to yunoo? Start with the **[User Guide & Index](./user/README.md)** for how 
 - [Remote access](./user/remote-access.md)
 - [Outside agents (MCP)](./user/outside-agents.md) · [Secrets](./user/secrets.md) ([1Password service account](./user/secrets-1password-service-account.md) · [1Password Connect](./user/secrets-1password-connect.md))
 - [Background service](./user/background-service.md) · [Updating yunoo](./user/updating.md) · [Usage and limits](./user/usage.md) · [Maintenance & diagnostics](./user/diagnostics.md)
-- [CLI reference (`yunoo`)](./user/cli.md) · [Data yunoo sends](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [Triage an issue](./user/triage.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
+- [CLI reference (`yunoo`)](./user/cli.md) · [Data yunoo sends](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [Triage an issue](./user/triage.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
 
 ### Providers
 
@@ -40,8 +40,16 @@ Start with the [development runbook](./operations/00_development.md),
 
 Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting
 traps that the source alone does not explain. Most code changes do not need an internal
-documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
-anything.
+documentation update. Before adding anything, ask what a maintainer would get wrong without it:
+
+- `internals/` holds architectural decisions and their reasons, constraints that span components,
+  and traps the source does not show. Do not enumerate fields, methods, constants or timeouts, do
+  not narrate control flow, and do not append PR summaries. A local reason goes in a short code
+  comment instead.
+- Link to the source instead of copying it. A new internal page needs a distinct, durable reason to exist.
+- When a documented decision changes, rewrite or remove the affected text instead of appending.
+- `user/` helps users finish a task, without implementation details or contributor tooling.
+- `operations/` holds maintainer setup, release and debugging runbooks.
 
 ### Internals (in reading order)
 

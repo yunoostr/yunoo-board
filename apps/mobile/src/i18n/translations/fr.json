@@ -10013,7 +10013,6 @@
   "2a1bb6d6e945a5e9": "Copier les détails",
   "7cbaaa60f257a398": "Réessayez. Si le problème persiste, copiez les détails pour un rapport de bug.",
   "aa068f21963581f9": ["Impossible de supprimer le catalogue local des connexions : ", ["cause"]],
-  "8bac05ba4a2e72e0": ["Impossible de migrer le catalogue local des connexions : ", ["cause"]],
   "4a7775ae5fe46d1b": [
     "Les environnements ",
     ["feature"],
@@ -10725,13 +10724,6 @@
       "t": "s"
     }
   },
-  "464403aea87c6189": "Journal des plantages indisponible",
-  "7464b878a45eda77": "Les plantages au démarrage ne sont enregistrés que dans les builds de l’App Store et de TestFlight.",
-  "b769ecfb64585798": "Rapports de plantage",
-  "dc7bb245682702c3": "Envoyer les rapports de plantage",
-  "93eb8ae0bf209025": "Lecture du journal des plantages…",
-  "4429ccae147b2b2f": "Collez le rapport dans une issue GitHub. Il contient la version de l’app, le message d’erreur JavaScript et la pile des composants. Les messages d’erreur peuvent citer des valeurs de l’app, relisez-le donc avant de le partager.",
-  "0b5726ebd4849096": "Quand l’app plante ou rencontre une erreur, elle envoie à l’équipe yunoo le message d’erreur, la trace de pile, la version de l’app, ainsi que le modèle et la version du système de l’appareil. Chaque lancement envoie aussi les temps de démarrage. Les rapports portent un ID aléatoire propre à cette installation.",
   "1dd993097b000338": "Impossible d’afficher le diff",
   "9f5803fbf9c4c9f2": "Essayez de recharger la vue du diff.",
   "6303d25312581389": "Recharger le diff",
@@ -11793,9 +11785,6 @@
     },
     " % d’erreur)"
   ],
-  "15368ca423bc9cd5": "se déconnecter",
-  "d84e696bb1658803": "identifiant",
-  "ae8f72ec28f47d7e": "connexion",
   "843add799b088347": "taille de police",
   "96cc94129a2d07b1": "code",
   "6478d64cbee44450": "diffs",
@@ -11829,6 +11818,7 @@
   "c574c9ec59fa6145": "limites d’utilisation",
   "0fd8b9a4441ca901": "reprise automatique",
   "4fa5f8de74277060": "comportement des fils",
+  "d84e696bb1658803": "identifiant",
   "71f9ecae9e2b676f": "co-auteurs",
   "b97458947ebf9019": "cloner dans des dossiers par hôte",
   "a9030c9eba6d00fd": "associer une machine",

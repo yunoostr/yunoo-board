@@ -1,5 +1,5 @@
 import type { OrchestrationV2UserInputQuestion, ProviderUserInputAnswers } from "@yunoo/contracts";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import { unknownRecord } from "./clientPolicy.ts";
 

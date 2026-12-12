@@ -640,7 +640,6 @@ describe("handoff delivery", () => {
     }),
   );
 
-  // upstream issue 48600
   it.effect("fits a short retry handoff into a large window that has not reached compaction", () =>
     Effect.gen(function* () {
       const resumed: OrchestrationV2ProviderThread = {
@@ -686,7 +685,7 @@ describe("handoff delivery", () => {
     }),
   );
 
-  // regression: #48992 Antigravity ran `/teamwork` and `/goal` quoted in inline handoff history as user commands.
+  // regression: Antigravity ran `/teamwork` and `/goal` quoted in inline handoff history as user commands.
   it.effect("keeps slash commands quoted in inline history from reading as commands", () =>
     Effect.gen(function* () {
       const line = "Goals /goal Swarms /swarm Agent teams /teamwork";

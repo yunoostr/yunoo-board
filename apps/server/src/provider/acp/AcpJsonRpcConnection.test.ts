@@ -20,7 +20,7 @@ import { describe, expect } from "vite-plus/test";
 
 import * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
 import { AgentScope } from "@yunoo/shared/AgentScope";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const mockAgentPath = NodePath.join(__dirname, "../../../scripts/acp-mock-agent.ts");
@@ -988,7 +988,7 @@ describe("AcpSessionRuntime", () => {
     );
   });
 
-  // regression: #3156 harden ACP resume with replay-idle load readiness
+  // regression: harden ACP resume with replay-idle load readiness
   it.effect("fails session startup when session/load returns an error", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -1053,7 +1053,7 @@ describe("AcpSessionRuntime", () => {
     ),
   );
 
-  // regression: #37106 prompt sent before session/load replied
+  // regression: prompt sent before session/load replied
   it.live("does not prompt before session/load replies after replay goes idle", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;

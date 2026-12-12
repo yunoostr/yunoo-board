@@ -6,6 +6,8 @@ import {
   type OrchestrationV2ThreadShell,
   ProjectId,
   type ProviderInstanceId,
+  REPOSITORY_SLUG,
+  REPOSITORY_URL,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -321,9 +323,9 @@ function previewThread(
       ? [
           {
             host: "github.com",
-            repository: "yunoostr/yunoo-board",
+            repository: REPOSITORY_SLUG,
             number: spec.pullRequest.number,
-            url: `https://github.com/yunoostr/yunoo-board/pull/${spec.pullRequest.number}`,
+            url: `${REPOSITORY_URL}/pull/${spec.pullRequest.number}`,
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -342,10 +344,10 @@ function previewThread(
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
       tracker: IssueTrackerKind.make("github"),
       host: "github.com",
-      scope: "yunoostr/yunoo-board",
+      scope: REPOSITORY_SLUG,
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://github.com/yunoostr/yunoo-board/issues/${41 + issue}`,
+      url: `${REPOSITORY_URL}/issues/${41 + issue}`,
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

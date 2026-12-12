@@ -71,7 +71,7 @@ describe("decodePullRequestPageJson", () => {
 });
 
 describe("decodePullRequestJson", () => {
-  // regression: #18402 a pull request with no head commit hash still decodes, headSha null
+  // regression: a pull request with no head commit hash still decodes, headSha null
   it.each([{ metadata: "null commit", commit: null }])(
     "reads detail and list payloads with $metadata",
     ({ commit }) => {
@@ -92,7 +92,7 @@ describe("decodePullRequestJson", () => {
           pullRequest({
             participants: [
               {
-                user: { nickname: "julius", display_name: "Julius" },
+                user: { nickname: "alice", display_name: "Alice" },
                 role: "REVIEWER",
                 approved: true,
                 state: "approved",
@@ -114,7 +114,7 @@ describe("decodePullRequestJson", () => {
     expect(decoded.reviews).toHaveLength(1);
     expect(decoded.reviews[0]).toMatchObject({
       kind: "review",
-      author: { login: "julius" },
+      author: { login: "alice" },
       reviewState: "approved",
       createdAt: "2026-06-17T09:00:00.000Z",
     });

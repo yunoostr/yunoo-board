@@ -2528,15 +2528,15 @@ layer("GitHubPullRequestApi.layer", (it) => {
       mockedCredential.mockImplementation((host) =>
         Effect.succeed({ token: Redacted.make("test-credential-a"), fingerprint: `${host}:a` }),
       );
-      mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":123,"login":"maria-rcks"}')));
+      mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":123,"login":"maria-dev"}')));
       expect(yield* cli.getRoutingIdentity(input)).toEqual({
         accountId: "123",
-        viewer: "maria-rcks",
+        viewer: "maria-dev",
       });
 
       expect(yield* cli.getRoutingIdentity(input)).toEqual({
         accountId: "123",
-        viewer: "maria-rcks",
+        viewer: "maria-dev",
       });
       expect(mockedExecute).toHaveBeenCalledTimes(1);
 
@@ -2557,10 +2557,10 @@ layer("GitHubPullRequestApi.layer", (it) => {
       expect(String(failure)).not.toContain("test-credential-b");
       expect(mockedExecute).toHaveBeenCalledTimes(2);
 
-      mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":456,"login":"maria-rcks"}')));
+      mockedExecute.mockReturnValueOnce(Effect.succeed(output('{"id":456,"login":"maria-dev"}')));
       expect(yield* cli.getRoutingIdentity(input)).toEqual({
         accountId: "456",
-        viewer: "maria-rcks",
+        viewer: "maria-dev",
       });
     }),
   );
@@ -2625,7 +2625,7 @@ layer("GitHubPullRequestApi.layer", (it) => {
     }),
   );
 
-  // regression: #41735 a thread id from another pull request is refused before any write
+  // regression: a thread id from another pull request is refused before any write
   it.effect.each([
     { mutation: "AddReviewThreadReply", body: "hello" },
     { mutation: "ResolveReviewThread", resolved: true },

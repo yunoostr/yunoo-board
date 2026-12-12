@@ -9,10 +9,10 @@ import * as Deferred from "effect/Deferred";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 
-import * as EffectAcpAgent from "effect-acp/agent";
-import * as AcpError from "effect-acp/errors";
-import * as AcpSchema from "effect-acp/schema";
-import type * as AcpCompat from "effect-acp/compat";
+import * as EffectAcpAgent from "@yunoo/effect-acp/agent";
+import * as AcpError from "@yunoo/effect-acp/errors";
+import * as AcpSchema from "@yunoo/effect-acp/schema";
+import type * as AcpCompat from "@yunoo/effect-acp/compat";
 
 import { beginAcpMockPrompt } from "./acpMockCancellationState.ts";
 

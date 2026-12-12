@@ -54,27 +54,37 @@ const git = (args: ReadonlyArray<string>) => {
   return result.status === 0 ? result.stdout : undefined;
 };
 
+// Stored test files end in `.txt` so lint, format and typecheck leave them alone.
+const fixtures = NodePath.join(import.meta.dirname, "fixtures");
+
 /** The case's PR head as files the model can read, plus the diff it reviews. */
 const world = (entry: Case) => {
+  const directory = NodePath.join(fixtures, entry.id);
   const files = new Map<string, string>();
-  if (entry.type === "real") {
-    const diff = git(["diff", `${entry.rev}~1`, entry.rev, "--", ...entry.paths]);
-    // An empty diff would grade a guard case as a clean pass.
-    if (!diff) throw new Error(`${entry.id}: no diff at ${entry.rev}.`);
-    return { diff, files };
+  const stored = NodePath.join(directory, "files");
+  for (const path of NodeFS.readdirSync(stored, { recursive: true, encoding: "utf8" })) {
+    const file = NodePath.join(stored, path);
+    if (NodeFS.statSync(file).isFile())
+      files.set(
+        path.slice(0, -".txt".length).split(NodePath.sep).join("/"),
+        NodeFS.readFileSync(file, "utf8"),
+      );
   }
-  const before = git(["show", `${entry.rev}:${entry.path}`]);
+  if (entry.type === "real") {
+    return { diff: NodeFS.readFileSync(NodePath.join(directory, "diff.patch"), "utf8"), files };
+  }
+  const before = files.get(entry.path);
   if (!before?.includes(entry.after)) throw new Error(`${entry.id}: anchor not found.`);
   const after = before.replace(entry.after, entry.after + entry.insert);
   files.set(entry.path, after);
-  const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-test-signal-"));
-  NodeFS.writeFileSync(NodePath.join(directory, "before"), before);
-  NodeFS.writeFileSync(NodePath.join(directory, "after"), after);
+  const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-test-signal-"));
+  NodeFS.writeFileSync(NodePath.join(scratch, "before"), before);
+  NodeFS.writeFileSync(NodePath.join(scratch, "after"), after);
   const raw = NodeChildProcess.spawnSync("git", ["diff", "--no-index", "before", "after"], {
-    cwd: directory,
+    cwd: scratch,
     encoding: "utf8",
   }).stdout;
-  NodeFS.rmSync(directory, { recursive: true });
+  NodeFS.rmSync(scratch, { recursive: true });
   const diff = raw
     .replace("diff --git a/before b/after", `diff --git a/${entry.path} b/${entry.path}`)
     .replace("--- a/before", `--- a/${entry.path}`)
@@ -82,33 +92,33 @@ const world = (entry: Case) => {
   return { diff, files };
 };
 
-// The check reads the rules at the PR head, where they always exist. Old case commits predate
-// them, so serve the rules from this checkout.
-const ruleFiles = new Set(["docs/internals/15_testing.md", "AGENTS.md"]);
-const readAt = (entry: Case, files: Map<string, string>, path: string) =>
-  ruleFiles.has(path)
-    ? NodeFS.readFileSync(NodePath.join(repo, path), "utf8")
-    : (files.get(path) ?? git(["show", `${entry.rev}:${path}`]));
+// The case's own files are stored with it. Anything else the model opens or searches comes from
+// this checkout, so the rules it reads are always the current ones.
+const readAt = (files: Map<string, string>, path: string) => {
+  const stored = files.get(path);
+  if (stored !== undefined) return stored;
+  const file = NodePath.join(repo, path);
+  return NodeFS.existsSync(file) && NodeFS.statSync(file).isFile()
+    ? NodeFS.readFileSync(file, "utf8")
+    : undefined;
+};
 
-/** `git grep` at `rev`, with overlay and rule files searched in their served form instead. */
-const grepAt = (entry: Case, files: Map<string, string>, pattern: string, scope: string) => {
+/** `git grep` in this checkout, with the case's stored files searched in their stored form. */
+const grepAt = (files: Map<string, string>, pattern: string, scope: string) => {
   // Status 2 is a bad pattern. Show grep's message, as a real tool would, so the model can fix it.
   const check = NodeChildProcess.spawnSync("grep", ["-E", "--", pattern], {
     input: "",
     encoding: "utf8",
   });
   if (check.status !== 0 && check.status !== 1) return check.stderr.trim() || "grep failed.";
-  const served = new Map(files);
-  for (const path of ruleFiles) served.set(path, readAt(entry, files, path) ?? "");
-  // Served files also exist in this checkout, so git applies its own pathspec rules to the scope.
+  // Stored files also exist in this checkout, so git applies its own pathspec rules to the scope.
   const matched = new Set((git(["ls-files", "--", scope || "."]) ?? "").split("\n"));
   const inScope = (path: string) => matched.has(path);
-  const fromRev = (git(["grep", "-n", "-E", "-e", pattern, entry.rev, "--", scope || "."]) ?? "")
+  const fromCheckout = (git(["grep", "-n", "-E", "-e", pattern, "--", scope || "."]) ?? "")
     .split("\n")
     .filter((line) => line !== "")
-    .map((line) => line.replace(`${entry.rev}:`, ""))
-    .filter((line) => !served.has(line.slice(0, line.indexOf(":"))));
-  const fromServed = [...served]
+    .filter((line) => !files.has(line.slice(0, line.indexOf(":"))));
+  const fromStored = [...files]
     .filter(([path]) => inScope(path))
     .flatMap(([path, text]) =>
       NodeChildProcess.spawnSync("grep", ["-n", "-E", "--", pattern], {
@@ -119,7 +129,7 @@ const grepAt = (entry: Case, files: Map<string, string>, pattern: string, scope:
         .filter((line) => line !== "")
         .map((line) => `${path}:${line}`),
     );
-  return [...fromServed, ...fromRev].slice(0, 80).join("\n") || "No matches.";
+  return [...fromStored, ...fromCheckout].slice(0, 80).join("\n") || "No matches.";
 };
 
 const tools = [
@@ -243,7 +253,7 @@ const runSample = Effect.fn("evaluateTestSignal.sample")(function* (entry: Case,
         });
         output = "Posted.";
       } else if (call.name === "read_file") {
-        const text = readAt(entry, files, String(args.path));
+        const text = readAt(files, String(args.path));
         const lines = text?.split("\n") ?? [];
         const start = Math.max(1, Number(args.start_line ?? 1));
         const end = Math.min(lines.length, Number(args.end_line ?? start + 399));
@@ -255,13 +265,13 @@ const runSample = Effect.fn("evaluateTestSignal.sample")(function* (entry: Case,
                 .map((line, index) => `${start + index}: ${line}`)
                 .join("\n");
       } else {
-        output = grepAt(entry, files, String(args.pattern), String(args.path ?? ""));
+        output = grepAt(files, String(args.pattern), String(args.path ?? ""));
       }
       input.push({ type: "function_call_output", call_id: call.call_id, output });
     }
   }
   const targets = entry.targets.flatMap((target) => {
-    const range = testRange(readAt(entry, files, target.path) ?? "", target.title);
+    const range = testRange(readAt(files, target.path) ?? "", target.title);
     if (!range) throw new Error(`${entry.id}: target "${target.title}" not found.`);
     return [{ path: target.path, ...range }];
   });

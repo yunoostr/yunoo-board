@@ -1,6 +1,6 @@
 # Welcome page
 
-The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
+The Welcome page runs on a fresh local installation to help you verify an agent and optionally import existing projects and conversations. Only one ready agent is required to start.
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
@@ -27,10 +27,11 @@ Projects open once one agent is ready. Click **Start** then, or **Start without 
 
 ## Projects and conversation import
 
-yunoo scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
+Once Claude Code, Codex, or Pi is on, the page offers **Find my projects**. Nothing is read before you click it. yunoo then scans those agents' session history for the folders you worked in (turn on Pi under **Add more agents** to include its sessions).
 
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
-- Conversations active in the last 30 days are imported so you can continue them in yunoo.
+- **Usage stats**: A checkbox under the button, on by default, also allows [Usage](./usage.md) to read those agents' history and sign-in. Clear it to leave usage access off.
+- **Pre-selected**: Git repositories active in the last 30 days with at least three conversations, excluding projects you already added, Codex scratch directories, and `Downloads`. Use **Review all** to change the selection.
+- **Imported**: Conversations active in the last 30 days, so you can continue them in yunoo.
 
 ### Import limits
 

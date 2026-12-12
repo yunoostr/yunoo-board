@@ -168,7 +168,6 @@ const serveWith = Effect.fnUntraced(function* (settings: { readonly workflowsEna
       Layer.provide(
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "yunoo-session",
-          legacyCookieNames: [],
           awaitInvalidation: (sessionId) =>
             sessionId === "client-session" ? Deferred.await(revoked) : Effect.never,
         }),
@@ -339,7 +338,7 @@ it.effect("rejects a mismatched Mcp-Name, an unknown event and a bad webhook cal
     expect(((yield* missing.json) as JsonRpcResponse).error?.code).toBe(-32020);
     const mismatched = yield* post("events/poll", params, { name: "thread.needs_input" });
     expect(mismatched.status).toBe(400);
-    // TODO(#41158): drop with the bridge for clients predating SEP-3415. Subscribing needs no Mcp-Name,
+    // Bridge for clients predating SEP-3415, to drop with them. Subscribing needs no Mcp-Name,
     // but one that is sent must match.
     const wrongName = yield* post("events/subscribe", subscribeParams(), {
       name: "thread.needs_input",
@@ -525,7 +524,7 @@ it.effect("delivers one signed event at a time and advances the cursor once each
     yield* hub.publish(settled("b"));
     const first = yield* Queue.take(deliveries);
     expect(first.body).toMatchObject({ data: { id: "a" }, name: "thread.run_settled" });
-    // TODO(#41158): drop with the bridge for clients predating SEP-3415. An event's webhook-id is its eventId.
+    // Bridge for clients predating SEP-3415, to drop with them. An event's webhook-id is its eventId.
     expect(first.body.eventId).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(first.headers["webhook-id"]).toBe(first.body.eventId);
     expect(first.headers["x-mcp-subscription-id"]).toBe(subscribed.id);

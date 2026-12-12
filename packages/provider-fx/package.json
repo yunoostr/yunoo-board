@@ -35,7 +35,7 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "effect-acp": "workspace:*",
+    "@yunoo/effect-acp": "workspace:*",
     "vite-plus": "catalog:"
   }
 }

@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import type { ComposerFileAttachment } from "../composerDraftStore";
 import { formatInlineContextReference } from "../lib/composerContextReferences";
 import { fileContextReference } from "../lib/composerContextRecords";
@@ -348,7 +347,7 @@ it("keeps unknown dollar names editable when restoring and pasting a draft", asy
   expect(serializeEditorDoc(editor.state.doc).value).toBe(value);
 });
 
-// regression: #25180 Tiptap's paste rules styled the pasted text a second time
+// regression: Tiptap's paste rules styled the pasted text a second time
 it.each([
   "Read https://example.com/_handle_/status/1 and open src/__test__.tsx",
   "signal = (7 * 2**3 * 5)**4",
@@ -386,7 +385,7 @@ it.each([{ value: "before after", caret: "before ".length, expected: "before foo
   },
 );
 
-// regression: #31079 paste rules restyled dropped text, and dropped Markdown skipped the composer's parser
+// regression: paste rules restyled dropped text, and dropped Markdown skipped the composer's parser
 it.each([["a **bold** and *soft* word", "a bold and soft word"]])(
   "drops %s like a paste",
   async (dropped, shown) => {
@@ -426,11 +425,11 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
   const editor = editorIn(screen.container);
   await act(async () => {
     const clipboardData = new DataTransfer();
-    const thread = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/thread-1`;
-    clipboardData.setData("text/plain", `${thread} and Setup guide`);
+    const thread = "yunoo-thread://v2/env-1/thread-1";
+    clipboardData.setData("text/plain", `<${thread}> and Setup guide`);
     clipboardData.setData(
       "text/html",
-      `<p>${thread} and <a href="https://example.com/setup">Setup guide</a></p>`,
+      `<p>&lt;${thread}&gt; and <a href="https://example.com/setup">Setup guide</a></p>`,
     );
     editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true }));
   });

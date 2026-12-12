@@ -386,7 +386,7 @@ export function layerReplay(
   return Layer.effect(CodexClient.CodexAppServerClient, makeReplayClient(transcript));
 }
 
-export const makeReplayDriver = Effect.fn("effect-codex-app-server/replay.makeReplayDriver")(
+export const makeReplayDriver = Effect.fn("@yunoo/effect-codex-app-server/replay.makeReplayDriver")(
   function* (
     transcript: CodexAppServerReplayTranscript,
     options: Pick<CodexAppServerReplayDriver, "beforeEmitInbound"> = {},
@@ -405,16 +405,18 @@ export function layerReplayWithDriver(
   return Layer.effect(CodexClient.CodexAppServerClient, makeReplayClientWithState(driver));
 }
 
-const makeReplayClient = Effect.fn("effect-codex-app-server/replay.makeReplayClient")(function* (
-  transcript: CodexAppServerReplayTranscript,
-  options: CodexClient.CodexAppServerClientOptions = {},
-) {
-  const driver = yield* makeReplayDriver(transcript);
-  return yield* makeReplayClientWithState(driver, options);
-});
+const makeReplayClient = Effect.fn("@yunoo/effect-codex-app-server/replay.makeReplayClient")(
+  function* (
+    transcript: CodexAppServerReplayTranscript,
+    options: CodexClient.CodexAppServerClientOptions = {},
+  ) {
+    const driver = yield* makeReplayDriver(transcript);
+    return yield* makeReplayClientWithState(driver, options);
+  },
+);
 
 const makeReplayClientWithState = Effect.fn(
-  "effect-codex-app-server/replay.makeReplayClientWithState",
+  "@yunoo/effect-codex-app-server/replay.makeReplayClientWithState",
 )(function* (
   driver: CodexAppServerReplayDriver,
   options: CodexClient.CodexAppServerClientOptions = {},
@@ -432,50 +434,52 @@ const makeReplayClientWithState = Effect.fn(
       failure: current.failure ?? error,
     })).pipe(Effect.andThen(Queue.end(input)));
 
-  const drainInbound = Effect.fn("effect-codex-app-server/replay.drainInbound")(function* () {
-    while (true) {
-      const current = yield* Ref.get(state);
-      if (current.failure) {
-        return;
-      }
-
-      const entry = transcript.entries[current.cursor];
-      if (!entry) {
-        return;
-      }
-
-      if (entry.type === "emit_inbound") {
-        if (driver.beforeEmitInbound !== undefined) {
-          yield* driver.beforeEmitInbound(entry);
-        }
-        if (entry.afterMs !== undefined && entry.afterMs > 0) {
-          yield* Effect.sleep(Duration.millis(entry.afterMs));
-        }
-        yield* Queue.offer(input, encodeInboundFrame(entry.frame));
-        yield* Ref.update(state, (latest) => ({ ...latest, cursor: latest.cursor + 1 }));
-        continue;
-      }
-
-      if (entry.type === "runtime_exit") {
-        yield* Ref.update(state, (latest) => ({ ...latest, cursor: latest.cursor + 1 }));
-        if (entry.status === "success") {
-          yield* Queue.end(input);
+  const drainInbound = Effect.fn("@yunoo/effect-codex-app-server/replay.drainInbound")(
+    function* () {
+      while (true) {
+        const current = yield* Ref.get(state);
+        if (current.failure) {
           return;
         }
-        yield* failReplay(
-          new CodexAppServerReplayRuntimeExitError({
-            scenario: transcript.scenario,
-            cursor: current.cursor,
-            status: entry.status,
-            ...(entry.error === undefined ? {} : { error: entry.error }),
-          }),
-        );
+
+        const entry = transcript.entries[current.cursor];
+        if (!entry) {
+          return;
+        }
+
+        if (entry.type === "emit_inbound") {
+          if (driver.beforeEmitInbound !== undefined) {
+            yield* driver.beforeEmitInbound(entry);
+          }
+          if (entry.afterMs !== undefined && entry.afterMs > 0) {
+            yield* Effect.sleep(Duration.millis(entry.afterMs));
+          }
+          yield* Queue.offer(input, encodeInboundFrame(entry.frame));
+          yield* Ref.update(state, (latest) => ({ ...latest, cursor: latest.cursor + 1 }));
+          continue;
+        }
+
+        if (entry.type === "runtime_exit") {
+          yield* Ref.update(state, (latest) => ({ ...latest, cursor: latest.cursor + 1 }));
+          if (entry.status === "success") {
+            yield* Queue.end(input);
+            return;
+          }
+          yield* failReplay(
+            new CodexAppServerReplayRuntimeExitError({
+              scenario: transcript.scenario,
+              cursor: current.cursor,
+              status: entry.status,
+              ...(entry.error === undefined ? {} : { error: entry.error }),
+            }),
+          );
+          return;
+        }
+
         return;
       }
-
-      return;
-    }
-  });
+    },
+  );
 
   const processOutboundFrame = (actual: unknown) =>
     drainInbound().pipe(

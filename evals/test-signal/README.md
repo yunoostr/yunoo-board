@@ -20,4 +20,4 @@ pnpm test-signal --out runs/cut --prompt /path/to/variant.md --case new-table-ro
 
 ## Add a case
 
-Add an entry to `cases.ts`. A `real` case names a merged commit and its test paths. A `synthetic` case inserts one test after an anchor string in a real file. Bad cases list the titles of the tests to flag.
+Add an entry to `cases.ts` and a folder `fixtures/<id>/` beside it, so a case never depends on git history. A `real` case stores `diff.patch` and the changed test files under `files/<path>.txt` (as they are after the PR; the suffix keeps lint and typecheck off them). A `synthetic` case stores one real file under `files/<path>.txt` and inserts one test after an anchor string in it. Files the model opens or searches beyond those come from this checkout. Bad cases list the titles of the tests to flag.

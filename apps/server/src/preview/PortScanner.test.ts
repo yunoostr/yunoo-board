@@ -710,7 +710,6 @@ effectIt.effect.each(["linux", "darwin"] as const)(
   },
 );
 
-// upstream issue 51779
 effectIt.effect.each(["linux", "darwin"] as const)(
   "does not list loopback ports of stdio MCP servers the agent CLI runs on %s",
   (platform) => {

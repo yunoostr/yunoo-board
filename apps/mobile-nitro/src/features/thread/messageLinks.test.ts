@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { EnvironmentId, type ScopedThreadRef, ThreadId } from "@yunoo/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
@@ -24,7 +23,6 @@ describe("messageLinkTarget", () => {
     expect(
       [
         "yunoo-thread://v2/env-there/thread-1",
-        `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-there/thread-1`,
         "https://github.com/yunoostr/yunoo-board/pull/49508",
         "//example.com/docs",
         "http://localhost:3000/page",
@@ -44,7 +42,6 @@ describe("messageLinkTarget", () => {
               : `${target.kind} ${target.url}`;
       }),
     ).toEqual([
-      "thread env-there thread-1",
       "thread env-there thread-1",
       "web https://github.com/yunoostr/yunoo-board/pull/49508",
       "web https://example.com/docs",

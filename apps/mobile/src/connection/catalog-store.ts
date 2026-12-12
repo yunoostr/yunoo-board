@@ -13,10 +13,8 @@ import * as Semaphore from "effect/Semaphore";
 
 import { m } from "../i18n/messages";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
-import { migrateLegacyConnectionCatalog } from "./migration";
 
 export const CONNECTION_CATALOG_KEY = "yunoo.connection-catalog.v1";
-export const LEGACY_CONNECTIONS_KEY = "yunoo.connections";
 
 const CATALOG_ERROR_MESSAGES = {
   decode: ({ cause }: { cause: string }) =>
@@ -29,8 +27,6 @@ const CATALOG_ERROR_MESSAGES = {
     msg`Could not save the local connection catalog: ${{ cause }}`,
   delete: ({ cause }: { cause: string }) =>
     msg`Could not delete the local connection catalog: ${{ cause }}`,
-  migrate: ({ cause }: { cause: string }) =>
-    msg`Could not migrate the local connection catalog: ${{ cause }}`,
 };
 
 function catalogError(operation: keyof typeof CATALOG_ERROR_MESSAGES, cause: unknown) {
@@ -76,27 +72,6 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
   const state = yield* Ref.make<Option.Option<ConnectionCatalogDocumentType>>(Option.none());
   const lock = yield* Semaphore.make(1);
 
-  const loadLegacyCatalog = Effect.fn("mobile.connectionStorage.loadLegacyCatalog")(function* () {
-    const legacyRaw = yield* getItem(LEGACY_CONNECTIONS_KEY);
-    const catalog =
-      legacyRaw === null || legacyRaw.trim() === ""
-        ? EMPTY_CONNECTION_CATALOG_DOCUMENT
-        : yield* migrateLegacyConnectionCatalog(legacyRaw).pipe(
-            Effect.mapError((cause) => catalogError("migrate", cause)),
-            Effect.catch((error) =>
-              Effect.logWarning("Discarding corrupt legacy mobile connections", error).pipe(
-                Effect.as(EMPTY_CONNECTION_CATALOG_DOCUMENT),
-              ),
-            ),
-          );
-    if (legacyRaw !== null && legacyRaw.trim() !== "") {
-      const encoded = yield* encodeCatalog(catalog);
-      yield* setItem(CONNECTION_CATALOG_KEY, encoded);
-      yield* deleteItem(LEGACY_CONNECTIONS_KEY);
-    }
-    return catalog;
-  });
-
   const loadUnlocked = Effect.fn("mobile.connectionStorage.loadCatalog")(function* () {
     const cached = yield* Ref.get(state);
     if (Option.isSome(cached)) {
@@ -109,12 +84,12 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
         Effect.catch((error) =>
           Effect.logWarning("Discarding corrupt mobile connection catalog", error).pipe(
             Effect.andThen(deleteItem(CONNECTION_CATALOG_KEY)),
-            Effect.andThen(loadLegacyCatalog()),
+            Effect.as(EMPTY_CONNECTION_CATALOG_DOCUMENT),
           ),
         ),
       );
     } else {
-      catalog = yield* loadLegacyCatalog();
+      catalog = EMPTY_CONNECTION_CATALOG_DOCUMENT;
     }
     yield* Ref.set(state, Option.some(catalog));
     return catalog;

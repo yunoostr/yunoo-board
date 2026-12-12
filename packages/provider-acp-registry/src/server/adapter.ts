@@ -35,8 +35,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as EffectAcpSchema from "effect-acp/compat";
-import * as EffectAcpErrors from "effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@yunoo/provider-core/server/ProviderContinuationRequests";
@@ -263,7 +263,7 @@ export const makeAcpRegistryAdapterV2 = Effect.fn("makeAcpRegistryAdapterV2")(fu
   const copilotRouting = isCopilot ? makeCopilotSubagentRouting() : undefined;
   // Copilot CLI 1.0.105 rejects stdio MCP servers from the client, and Command Code cannot
   // start the stdio bridge on Windows (it spawns MCP commands through cmd.exe, which splits
-  // the unquoted "yunoo (Beta).exe" path). Both take yunoo's MCP endpoint over ACP HTTP.
+  // an unquoted executable path that holds spaces). Both take yunoo's MCP endpoint over ACP HTTP.
   const useHttpMcpServers =
     copilotRouting !== undefined || prefersHttpMcpTransport(options.settings);
   const flavor: AcpAdapterV2Flavor = {

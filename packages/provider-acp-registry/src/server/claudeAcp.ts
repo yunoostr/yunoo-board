@@ -1,6 +1,6 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type * as AcpSchema from "effect-acp/compat";
+import type * as AcpSchema from "@yunoo/effect-acp/compat";
 import type { AcpToolCallState } from "@yunoo/provider-acp/server/runtimeModel";
 import {
   acpUnfinishedStopMessage,

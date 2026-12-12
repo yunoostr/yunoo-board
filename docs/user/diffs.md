@@ -4,11 +4,11 @@ Inspect changes, browse or edit workspace files, and send line-specific feedback
 
 ## Diff pane
 
-Open the Diff pane in the right panel (web and desktop) and choose a source from the source picker:
+Open the Diff pane in the right panel and choose a source from the source picker:
 
-- **Turn changes**: Files edited, committed, or conflict-resolved by a specific turn (excludes unrelated files brought in by `git pull`/`merge`/`rebase`).
-- **Uncommitted**: Current working-tree changes.
 - **Changes**: Full branch comparison against your base branch.
+- **Uncommitted**: Current working-tree changes.
+- **Latest turn**, or **Turn** and a number: Files edited, committed, or conflict-resolved by that turn (excludes unrelated files brought in by `git pull`/`merge`/`rebase`).
 - **Commits**: Inspect up to the newest 100 local commits individually.
 
 In [multi-repo projects](./multi-repo-projects.md), use the repository picker beside the source picker to filter by repository.
@@ -34,5 +34,5 @@ Configure defaults in **Settings → Diffs & pull requests**:
 - **Diff colors**: Standard or colorblind-friendly palettes.
 - **Hide whitespace changes**: Ignore whitespace-only edits.
 - **Default diff file state**: Expanded or collapsed by default.
-- **Open pull requests and changes panels proactively**: Automatically open relevant panels when turns finish.
+- **Open subagents, pull requests, and changes panels proactively**: Automatically open the relevant panel when something new appears.
 - **Open pull requests in yunoo**: Open PR and local commit links inside yunoo instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).

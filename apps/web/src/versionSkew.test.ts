@@ -24,17 +24,4 @@ describe("versionSkew", () => {
     expect(resolveVersionMismatch("0.0.35")).toBeNull();
     expect(resolveVersionMismatch("9.9.9")).toBeNull();
   });
-
-  it.each(["0.0.34-nightly.20260823.1124"])(
-    "warns when nightly server %s is behind a nightly client on the same release",
-    (serverVersion) => {
-      branding.APP_VERSION = "0.0.34-nightly.20260824.1125";
-
-      expect(resolveVersionMismatch(serverVersion)).toEqual({
-        clientVersion: "0.0.34-nightly.20260824.1125",
-        serverVersion,
-        hint: MISMATCH_HINT,
-      });
-    },
-  );
 });

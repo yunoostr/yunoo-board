@@ -1,6 +1,11 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { AUDIO_CPP_ESPEAK_DATA, AUDIO_CPP_VERSION, audioCppRuntime } from "@yunoo/audio-cpp";
+import {
+  AUDIO_ASSETS_REPOSITORY,
+  AUDIO_CPP_ESPEAK_DATA,
+  AUDIO_CPP_VERSION,
+  audioCppRuntime,
+} from "@yunoo/audio-cpp";
 import { WORD_TIMING_MODEL_ID } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -65,7 +70,7 @@ it.effect("counts only the files an install still needs in its download size", (
     {
       isReady: (file) =>
         Effect.succeed(
-          file.id !== "pingdotgg/audio.cpp" && !file.filename.endsWith("-alba.safetensors"),
+          file.id !== AUDIO_ASSETS_REPOSITORY && !file.filename.endsWith("-alba.safetensors"),
         ),
     },
     (service) =>
@@ -83,6 +88,47 @@ it.effect("counts only the files an install still needs in its download size", (
     { runtime: false },
   ),
 );
+
+it.effect("downloads audio.cpp assets only from the yunoo audio-assets-v1 release", () => {
+  const assets = new Map<string, string | undefined>();
+  return withService(
+    {
+      isReady: (file) => {
+        if (file.id === AUDIO_ASSETS_REPOSITORY) assets.set(file.filename, file.url);
+        return Effect.succeed(false);
+      },
+    },
+    (service) =>
+      Effect.gen(function* () {
+        yield* service.catalog;
+        for (const platform of ["darwin", "linux", "win32"]) {
+          for (const architecture of ["arm64", "x64"]) {
+            const runtime = audioCppRuntime(platform, architecture)!;
+            assets.set(runtime.filename, runtime.url);
+          }
+        }
+        expect([...assets.keys()].sort()).toEqual([
+          "audio-yunoo-2026.11.17-voice-female-1.wav",
+          "audio-yunoo-2026.11.17-voice-female-2.wav",
+          "audio-yunoo-2026.11.17-voice-male-1.wav",
+          "audio-yunoo-2026.11.17-voice-male-2.wav",
+          "audio-yunoo-2026.11.30-espeak-ng-data.bin",
+          "audio-yunoo-2026.11.30-lib-linux-arm64-vulkan.tar.gz",
+          "audio-yunoo-2026.11.30-lib-linux-x64-vulkan.tar.gz",
+          "audio-yunoo-2026.11.30-lib-macos-arm64-metal.tar.gz",
+          "audio-yunoo-2026.11.30-lib-macos-x64-cpu.tar.gz",
+          "audio-yunoo-2026.11.30-lib-windows-arm64-vulkan.zip",
+          "audio-yunoo-2026.11.30-lib-windows-x64-vulkan.zip",
+        ]);
+        for (const [filename, url] of assets) {
+          expect(url).toBe(
+            `https://github.com/yunoostr/yunoo-board/releases/download/audio-assets-v1/${filename}`,
+          );
+        }
+      }),
+    { runtime: false },
+  );
+});
 
 it.effect("links a model file already on this machine instead of downloading it", () =>
   Effect.gen(function* () {
@@ -206,7 +252,7 @@ it.effect("keeps eSpeak data and voice clips while another installed model reads
             !file.filename.startsWith("Piper") &&
               !file.filename.startsWith("Qwen3-TTS-12Hz-0.6B") &&
               (installed.some((name) => file.filename.toLowerCase().includes(name.toLowerCase())) ||
-                file.id === "pingdotgg/audio.cpp"),
+                file.id === AUDIO_ASSETS_REPOSITORY),
           ),
         remove: (file) => Effect.sync(() => void removed.push(file.filename)),
       },

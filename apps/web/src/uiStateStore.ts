@@ -5,18 +5,6 @@ import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@yunoo/client-runtime/state/projects";
 
 export const PERSISTED_STATE_KEY = "yunoo:ui-state:v1";
-const LEGACY_PERSISTED_STATE_KEYS = [
-  "yunoo:renderer-state:v8",
-  "yunoo:renderer-state:v7",
-  "yunoo:renderer-state:v6",
-  "yunoo:renderer-state:v5",
-  "yunoo:renderer-state:v4",
-  "yunoo:renderer-state:v3",
-  "codething:renderer-state:v4",
-  "codething:renderer-state:v3",
-  "codething:renderer-state:v2",
-  "codething:renderer-state:v1",
-] as const;
 
 export interface PersistedUiState {
   projectExpandedById?: Record<string, boolean>;
@@ -63,7 +51,6 @@ const initialState: UiState = {
 
 const LEGACY_PROJECT_CWD_PREFERENCE_PREFIX = "legacy-project-cwd:";
 const LEGACY_PROJECT_EXPANSION_DEFAULT_KEY = "legacy-project-expansion-default";
-let legacyKeysCleanedUp = false;
 
 export function legacyProjectCwdPreferenceKey(cwd: string): string {
   return `${LEGACY_PROJECT_CWD_PREFERENCE_PREFIX}${normalizeProjectPathForComparison(cwd)}`;
@@ -157,13 +144,6 @@ function readPersistedState(): UiState {
   try {
     const raw = window.localStorage.getItem(PERSISTED_STATE_KEY);
     if (!raw) {
-      for (const legacyKey of LEGACY_PERSISTED_STATE_KEYS) {
-        const legacyRaw = window.localStorage.getItem(legacyKey);
-        if (!legacyRaw) {
-          continue;
-        }
-        return parsePersistedState(JSON.parse(legacyRaw) as PersistedUiState);
-      }
       return initialState;
     }
     return parsePersistedState(JSON.parse(raw) as PersistedUiState);
@@ -193,12 +173,6 @@ export function persistState(state: UiState): void {
         pullRequestMergeMethod: state.pullRequestMergeMethod,
       } satisfies PersistedUiState),
     );
-    if (!legacyKeysCleanedUp) {
-      legacyKeysCleanedUp = true;
-      for (const legacyKey of LEGACY_PERSISTED_STATE_KEYS) {
-        window.localStorage.removeItem(legacyKey);
-      }
-    }
   } catch {}
 }
 

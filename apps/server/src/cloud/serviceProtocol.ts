@@ -1,5 +1,3 @@
-import { legacyEnvName } from "@yunoo/shared/legacyEnv";
-
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
 // service install restarts the service.
@@ -67,10 +65,7 @@ export function serviceUnitEnvironmentValueOf(contents: string, name: string): s
 }
 
 export function serviceUnitBaseDirOf(contents: string): string | undefined {
-  // Units written before the rename name the home with the old variable.
-  const unix =
-    serviceUnitEnvironmentValueOf(contents, "YUNOO_HOME") ??
-    serviceUnitEnvironmentValueOf(contents, legacyEnvName("YUNOO_HOME"));
+  const unix = serviceUnitEnvironmentValueOf(contents, "YUNOO_HOME");
   if (unix !== undefined) return unix;
   const task = /<Arguments>[^<]* "--base-dir" "([^"]*)"/.exec(contents)?.[1];
   return task === undefined ? undefined : unquoteWindowsArgument(task);

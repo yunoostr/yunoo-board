@@ -25,7 +25,6 @@ import {
 } from "@yunoo/shared/cliRelease";
 
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import * as HttpObservability from "@yunoo/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
@@ -753,14 +752,12 @@ export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.recor
   },
 );
 
-/** Launcher names an install can hold: `yunoo`, and the one from before the rename. */
-export const launcherCommandNames = (platform: NodeJS.Platform) =>
-  ["yunoo", LEGACY_LAUNCHER_NAME].map((name) => (platform === "win32" ? `${name}.cmd` : name));
+/** Launcher names an install can hold. */
+export const launcherCommandNames = (platform: NodeJS.Platform) => [
+  platform === "win32" ? "yunoo.cmd" : "yunoo",
+];
 
-const VERSION_EXECUTABLE = new RegExp(
-  String.raw`^(?!\.\.)[^\\/]+[\\/](?:yunoo|${LEGACY_LAUNCHER_NAME})(?:\.exe)?$`,
-  "i",
-);
+const VERSION_EXECUTABLE = new RegExp(String.raw`^(?!\.\.)[^\\/]+[\\/]yunoo(?:\.exe)?$`, "i");
 
 /** Whether `candidate` is a version's own executable, `<versionsDir>/<version>/<launcher>[.exe]`. */
 export function isVersionExecutable(

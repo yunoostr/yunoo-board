@@ -2,7 +2,9 @@
 
 Keep credentials in 1Password instead of storing raw values in yunoo, and let agents request one-off secrets in a private card instead of chat history.
 
-> Note: **Settings → Secrets** is in preview and may not appear in every build. In-thread secret request cards from agents work everywhere.
+> Note: 1Password support is a preview. **Settings → Secrets** and the reference picker on credential fields appear only when the server starts with `YUNOO_FEATURE_FLAGS=secret_providers` in its environment (for a background service, in [`service.env`](./background-service.md#configure-the-service-environment)); restart the server after setting it. In-thread secret request cards need no flag.
+
+![A settings field holds an op:// reference that the yunoo server reads through the op command; an agent's request_secret call opens a private card, and the value goes to a yunoo tool directly or to a private temporary file for shell commands](./images/secrets-flow.svg)
 
 ## Connect 1Password
 
@@ -21,7 +23,7 @@ Credential fields in Settings (provider env vars, source control tokens, usage k
 
 ## When an agent asks for a secret
 
-When an agent calls `request_secret`, yunoo displays a private card in the thread (web, desktop, and mobile) instead of asking you to paste into chat.
+When an agent calls `request_secret`, yunoo displays a private card in the thread instead of asking you to paste into chat.
 
 - Enter a value (or pick a 1Password reference if configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For yunoo tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.

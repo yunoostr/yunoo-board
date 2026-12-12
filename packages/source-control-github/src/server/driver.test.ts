@@ -33,18 +33,18 @@ describe("starred", () => {
       const isStarred = yield* makeIsRepositoryStarred;
       const star = yield* makeStarRepository;
       assert.isTrue(yield* isStarred("github.com", "yunoostr/yunoo-board"));
-      assert.isFalse(yield* isStarred("github.com", "pingdotgg/uploadthing"));
+      assert.isFalse(yield* isStarred("github.com", "acme/app"));
       assert.isFalse(yield* isStarred("github.com", "yunoostr/yunoo-board/../../user"));
       assert.isFalse(yield* isStarred("github.com", "../repos"));
       assert.isTrue(yield* star("github.com", "yunoostr/yunoo-board"));
-      assert.isFalse(yield* star("github.com", "pingdotgg/uploadthing"));
+      assert.isFalse(yield* star("github.com", "acme/app"));
       assert.isFalse(yield* star("github.com", "yunoostr/yunoo-board/../../user"));
       assert.isFalse(yield* star("github.com", "../repos"));
       assert.deepStrictEqual(paths, [
         "GET user/starred/yunoostr/yunoo-board",
-        "GET user/starred/pingdotgg/uploadthing",
+        "GET user/starred/acme/app",
         "PUT user/starred/yunoostr/yunoo-board",
-        "PUT user/starred/pingdotgg/uploadthing",
+        "PUT user/starred/acme/app",
       ]);
     }).pipe(Effect.provide(api));
   });

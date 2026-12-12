@@ -20,7 +20,7 @@ describe("projectPendingUserInputAnswer", () => {
     "Reference work",
   );
 
-  // regression: #28022, #36293 review comment and preview annotation chips in an answer reached the agent as bare links
+  // regression: review comment and preview annotation chips in an answer reached the agent as bare links
   it("sends thread draft chips with their full content", () => {
     const reviewComment = {
       id: "file-comment-1",
@@ -65,7 +65,7 @@ describe("projectPendingUserInputAnswer", () => {
     expect(projected).toContain(`comment: ${annotation.comment}`);
   });
 
-  // regression: #18789 answers to pending questions lost exact text and option values
+  // regression: answers to pending questions lost exact text and option values
   it("preserves option values and exact answer text", () => {
     const options = [" first\t", "second"];
     expect(projectPendingUserInputAnswer(options, [record])).toBe(options);
@@ -160,7 +160,7 @@ describe("pending user input question progress", () => {
 });
 
 describe("carryDisplacedCustomAnswerIntoPrompt", () => {
-  // regression: #12577 clicking a question option discarded typed text
+  // regression: clicking a question option discarded typed text
   it("moves the typed answer into an empty thread draft", () => {
     expect(carryDisplacedCustomAnswerIntoPrompt("", "also rename the flag ")).toBe(
       "also rename the flag",
@@ -175,7 +175,7 @@ describe("carryDisplacedCustomAnswerIntoPrompt", () => {
 });
 
 describe("withdrawDisplacedCustomAnswerFromPrompt", () => {
-  // regression: #35205 an answer restored with undo stayed in the thread draft and was sent twice
+  // regression: an answer restored with undo stayed in the thread draft and was sent twice
   it("takes set-aside text back out of the thread draft and leaves the rest", () => {
     const setAside = carryDisplacedCustomAnswerIntoPrompt("", "first answer ");
     expect(withdrawDisplacedCustomAnswerFromPrompt(setAside, "first answer ")).toBe("");

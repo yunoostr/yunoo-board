@@ -2,7 +2,12 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  loadRepoEnv: () =>
+    Object.fromEntries(
+      ["APP_VARIANT", "YUNOO_EXPO_OWNER", "YUNOO_EAS_PROJECT_ID", "YUNOO_APPLE_TEAM_ID"].flatMap(
+        (key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]]),
+      ),
+    ),
 }));
 
 afterEach(() => {
@@ -28,4 +33,21 @@ it.each([
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
+});
+
+it("leaves the Expo and Apple account ids out until they are set", async () => {
+  const config = await loadConfig(undefined);
+  expect(config.owner).toBeUndefined();
+  expect(config.ios?.appleTeamId).toBeUndefined();
+  expect(config.extra?.eas).not.toHaveProperty("projectId");
+});
+
+it("takes the Expo and Apple account ids from the environment", async () => {
+  vi.stubEnv("YUNOO_EXPO_OWNER", "acme");
+  vi.stubEnv("YUNOO_EAS_PROJECT_ID", "11111111-1111-4111-8111-111111111111");
+  vi.stubEnv("YUNOO_APPLE_TEAM_ID", "ABCDE12345");
+  const config = await loadConfig(undefined);
+  expect(config.owner).toBe("acme");
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
+  expect(config.extra?.eas.projectId).toBe("11111111-1111-4111-8111-111111111111");
 });

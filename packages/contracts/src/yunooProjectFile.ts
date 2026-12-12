@@ -3,12 +3,12 @@ import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import { ThreadEnvMode, WorktreeSubmodules } from "./environment.ts";
 import { ProjectScriptIcon } from "./project.ts";
+import { REPOSITORY_RAW_URL, REPOSITORY_URL } from "./repository.ts";
 import type { ProjectScopedServerSettingKey, ServerSettings } from "./settings.ts";
 
 export const YUNOO_PROJECT_FILE_NAME = "yunoo.json";
 
-export const YUNOO_PROJECT_FILE_SCHEMA_URL =
-  "https://raw.githubusercontent.com/yunoostr/yunoo-board/main/packages/shared/src/yunooProjectFile.schema.json";
+export const YUNOO_PROJECT_FILE_SCHEMA_URL = `${REPOSITORY_RAW_URL}/packages/shared/src/yunooProjectFile.schema.json`;
 
 const YUNOO_PROJECT_FILE_PATH_MAX_LENGTH = 512;
 const YUNOO_PROJECT_FILE_COMMAND_MAX_LENGTH = 4096;
@@ -151,8 +151,7 @@ export const YunooProjectFile = Schema.Struct({
   ),
 }).annotate({
   title: "yunoo project file",
-  description:
-    "Checked-in project configuration for yunoo (yunoo.json at the repository root). See https://github.com/yunoostr/yunoo-board for documentation.",
+  description: `Checked-in project configuration for yunoo (yunoo.json at the repository root). See ${REPOSITORY_URL} for documentation.`,
 });
 export type YunooProjectFile = typeof YunooProjectFile.Type;
 

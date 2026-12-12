@@ -6,7 +6,7 @@ import type {
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import type * as CodexErrors from "effect-codex-app-server/errors";
+import type * as CodexErrors from "@yunoo/effect-codex-app-server/errors";
 
 import { clampPercent, makeUsageLimits } from "@yunoo/provider-core/server/usageLimits";
 

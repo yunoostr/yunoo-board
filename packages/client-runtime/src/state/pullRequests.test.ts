@@ -143,7 +143,7 @@ it.effect.each([
             return {
               host: "github.com",
               provider: "github",
-              viewer: "maria-rcks",
+              viewer: "maria-dev",
               accountId: local && mismatch ? "456" : "123",
             };
           }),
@@ -652,7 +652,7 @@ it.effect.each([true])(
             Effect.succeed({
               host: "github.com",
               provider: "github",
-              viewer: "maria-rcks",
+              viewer: "maria-dev",
               accountId: "123",
               projectTitle: local ? "local project" : "source project",
               workspaceRoot: local ? "/Users/local/repo" : "/srv/source/repo",
@@ -720,7 +720,7 @@ it.effect(
               return {
                 host: "github.com",
                 provider: "github",
-                viewer: "maria-rcks",
+                viewer: "maria-dev",
                 accountId: local ? "123" : originAccountId,
               };
             }),

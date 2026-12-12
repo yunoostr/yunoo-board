@@ -134,7 +134,7 @@ it("counts a prompted mid-turn or chained continuation as delivering the note", 
   );
 });
 
-// regression: #34401 Stop interrupted a parent's delegated tasks without telling its agent
+// regression: Stop interrupted a parent's delegated tasks without telling its agent
 it("tells the next completed turn about delegated tasks its Stop interrupted, once", () => {
   const at = (minute: number) => DateTime.makeUnsafe(`2026-10-03T10:0${minute}:00.000Z`);
   const spawning = run(1, claudeThread, {

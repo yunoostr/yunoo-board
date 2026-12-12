@@ -10,8 +10,8 @@ import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import type * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import type * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";

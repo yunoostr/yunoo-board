@@ -30,7 +30,7 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
@@ -1195,7 +1195,7 @@ describe("AcpRegistryAdapterV2", () => {
       },
     );
 
-    // regression: #19519 models come from session model state, not a hardcoded list
+    // regression: models come from session model state, not a hardcoded list
     it.effect("keeps unadvertised default and auto selections agent-controlled", () =>
       Effect.gen(function* () {
         const { configurations } = yield* openWithStoredPicks({
@@ -1246,7 +1246,7 @@ describe("AcpRegistryAdapterV2", () => {
     );
   });
 
-  // regression: #21618 Claude Agent needs ACP v2 for native background lifecycle
+  // regression: Claude Agent needs ACP v2 for native background lifecycle
   it.effect("launches Claude Agent on ACP v2 unless its instance environment decides", () =>
     Effect.gen(function* () {
       const launchSwitch = Effect.fn("launchSwitch")(function* (
@@ -1341,7 +1341,7 @@ describe("AcpRegistryAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  // regression: #26695 cancelling a Copilot prompt kills its background agents
+  // regression: cancelling a Copilot prompt kills its background agents
   it.effect("never steers Copilot by cancelling its prompt", () =>
     Effect.gen(function* () {
       const steering = Effect.fn("steering")(function* (config: Record<string, unknown>) {
@@ -2259,7 +2259,7 @@ describe("AcpRegistryAdapterV2", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
-  // regression: #38599 Hermes replies on its own when a background process it started exits
+  // regression: Hermes replies on its own when a background process it started exits
   it.effect.each([{ launch: "a wrapper", commandPath: "node", commandArgs: ["hermes-acp.mjs"] }])(
     "does not drop Hermes' reply after a background process finishes ($launch)",
     (launch) =>

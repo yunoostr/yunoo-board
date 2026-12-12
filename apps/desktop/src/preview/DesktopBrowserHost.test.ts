@@ -679,7 +679,7 @@ describe("DesktopBrowserHost", () => {
     }),
   );
 
-  // regression: #44003 agent typing into a cross-site iframe field was refused while the preview was unfocused
+  // regression: agent typing into a cross-site iframe field was refused while the preview was unfocused
   it.effect("types into the cross-site frame holding an unfocused guest's focus", () =>
     Effect.gen(function* () {
       const host = yield* makeDrawnHost;

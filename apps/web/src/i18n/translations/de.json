@@ -6981,23 +6981,6 @@
     " öffnen"
   ],
   "e7f16bdbdf14c95c": "Ungültige Tastenkürzel-Konfiguration",
-  "5f1cce2a6ac695db": "Deine Threads werden wiederhergestellt…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["total"],
-          " Thread wird aus der vorherigen Version migriert. Du kannst weiterarbeiten, während das läuft."
-        ],
-        "other": [
-          ["total"],
-          " Threads werden aus der vorherigen Version migriert. Du kannst weiterarbeiten, während das läuft."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "Diese Umgebung wird von ",
     {
@@ -15082,7 +15065,6 @@
   "52814dd6f7d0a15c": "Hub hinzufügen",
   "27b770d3402abfa2": "Erweitert",
   "2f0c483a5aea8b35": "Artwork",
-  "e1ade8e1d15f6e0d": "Nightly-Artwork",
   "e37677a15b1dc4dc": "Dev-Artwork",
   "83e9890e28774019": "Versions-Badge",
   "fa19d6dfe885a810": "Komfortabel",
@@ -15093,8 +15075,8 @@
   "355a2fee28a2a337": "Balken",
   "9d870d19f23c6721": "Nur integrierte Designs zeigen Artwork, daher zeigt dieses Design das Versions-Badge.",
   "054c67007b708d88": "Nur integrierte Designs zeigen Artwork.",
-  "ad0aa38ee9fe8b32": "Wähle, wie Dev- und Nightly-Umgebungen gekennzeichnet werden.",
-  "ae855c2abea26b43": "Dev- oder Nightly-Artwork im Kopf der Seitenleiste anzeigen.",
+  "6e13e4652caf699a": "Wähle, wie Dev-Umgebungen gekennzeichnet werden.",
+  "1147dd45974e9e2d": "Dev-Artwork im Kopf der Seitenleiste anzeigen.",
   "a995ac8a302b6845": "Farben & Designs",
   "ae718f151c87307e": "Oberfläche",
   "409e93ab18470e6c": "Passe den Kontrast von Farben und Rahmen in der ganzen Oberfläche an.",
@@ -15346,7 +15328,7 @@
   "a8df2967c0a42400": "Wird an den Benennungs-Prompt angehängt. Das Modell gibt den vollständigen Branch-Namen zurück; kein Präfix oder Suffix wird ergänzt.",
   "70f2226cebb3a0b0": "Anweisungen zur Branch-Benennung auf Standard zurücksetzen",
   "fbda18083a6279a9": "Gemischt. Gib Anweisungen ein, die für alle ausgewählten Ziele gelten.",
-  "dbbca9164c6ebe4b": "Verwende julius/ gefolgt von der Issue-ID und einer kurzen Beschreibung.",
+  "31f06e899e393522": "Verwende yunoo/ gefolgt von der Issue-ID und einer kurzen Beschreibung.",
   "39960648c227d717": "keine Cookies",
   "71d689a2e5a69553": [
     [
@@ -18581,7 +18563,7 @@
     ["organization"],
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
-  "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Rechtliches",
   "2265ff84e6c88e77": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die yunoo verwendet.",
   "cbf6a6bbc17e75e1": "Einen Hinweis anzeigen, wenn ein anderer Thread fertig ist, fehlschlägt oder auf Eingabe oder Genehmigung wartet, während die App aktiv ist.",
@@ -20392,7 +20374,7 @@
   "b5c67211f1634ede": "anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
   "a9c3ac6e1ee4a822": "reasoning aufwand denken balken grafik wort bezeichnung stufe eingabefeld",
   "d588ba32a73e7116": "latex tex katex gleichungen formeln markdown",
-  "083607c9731cf2e5": "dev nightly latest kanal artwork badge bezeichnung ausblenden keine",
+  "09c672e9f34a124d": "dev latest kanal artwork badge bezeichnung ausblenden keine",
   "d63f5cf5fed19b5b": "typografie schriftart größe system sans",
   "12133f2f0cd67b83": "typografie schriftart größe eingabefeld eingabe",
   "f6fb2301f2796641": "typografie schriftart größe monospace codeblöcke diffs dateivorschauen",
@@ -20552,7 +20534,7 @@
   "f3ad6fb1c4a347e5": "localhost loopback portweiterleitung auf diesem gerät öffnen browser tabs streamen sicherheit port forwarding",
   "c9830652a255727f": "verbindungen server backend lokal remote zugriff administrativ berechtigungen bereich kopplungslinks qr-code autorisierte clients sitzungen widerrufen endpunkt",
   "7a08bf5ecf7df3eb": "verknüpfen peer anderer rechner vps agenten dort arbeiten übergabe kopplungscode",
-  "0aea7a09afedf4ab": "add pair backend host code ssh config agent tunnel saved yunoo connect",
+  "51a915c9766bd28c": "add pair backend host code ssh config agent tunnel saved",
   "4bfcc5874edbfbc4": "Lastverteilung",
   "71d313d6073a3f20": "automatisch rechner umgebung ressourcen cpu speicher kapazität präferenz gewichtung gemeinsame projekte",
   "27c0cd860622936f": "Pull-Request-Freigabe",

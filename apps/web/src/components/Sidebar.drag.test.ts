@@ -482,7 +482,7 @@ describe("lifted card clearance", () => {
       offset,
     );
 
-  // regression: #10453 the label clamp must not swallow drags that are already below it
+  // regression: the label clamp must not swallow drags that are already below it
   it("preserves pointer movement below the label", () => {
     expect(apply(511, 36, -200).y).toBe(-200);
   });

@@ -145,25 +145,62 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("strips image bytes stored before #49136 from tool rows with a viewedImagePath", () =>
+  it.effect("deletes auth rows that carry the removed cloud relay scopes", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 131 });
-      const data = "iVBORw0KGgo".padEnd(4096, "A");
-      const payload = {
-        id: "item-read",
-        threadId: "thread-1",
-        type: "dynamic_tool",
-        status: "completed",
-        toolName: "Read",
-        viewedImagePath: "/repo/shot.png",
-        input: { file_path: "/repo/shot.png" },
-        output: {
-          content: [{ type: "image", source: { type: "base64", data, media_type: "image/png" } }],
-          structuredContent: { type: "image", file: { type: "image/png", sizeBytes: 3072 } },
-        },
-      };
-      yield* sql`
+      yield* runMigrations({ toMigrationInclusive: 142 });
+      const link = (id: string, scopes: ReadonlyArray<string>, requiresApproval: number) => sql`
+        INSERT INTO auth_pairing_links (
+          id, credential, method, scopes, subject, created_at, expires_at, requires_connect_approval
+        )
+        VALUES (
+          ${id}, ${`credential-${id}`}, 'one-time-token', ${JSON.stringify(scopes)}, 'pairing-link',
+          '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z', ${requiresApproval}
+        )
+      `;
+      const session = (id: string, scopes: ReadonlyArray<string>) => sql`
+        INSERT INTO auth_sessions (session_id, subject, scopes, method, issued_at, expires_at)
+        VALUES (
+          ${id}, 'client', ${JSON.stringify(scopes)}, 'bearer-access-token',
+          '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z'
+        )
+      `;
+      yield* link("kept", ["orchestration:read"], 0);
+      yield* link("relay-scope", ["orchestration:read", "relay:read"], 0);
+      yield* link("relay-approval", ["orchestration:read"], 1);
+      yield* session("kept", ["orchestration:read"]);
+      yield* session("relay-scope", ["relay:write"]);
+
+      yield* runMigrations();
+
+      assert.deepStrictEqual(yield* sql`SELECT id FROM auth_pairing_links`, [{ id: "kept" }]);
+      assert.deepStrictEqual(yield* sql`SELECT session_id FROM auth_sessions`, [
+        { session_id: "kept" },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect(
+    "strips image bytes stored in older versions from tool rows with a viewedImagePath",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 131 });
+        const data = "iVBORw0KGgo".padEnd(4096, "A");
+        const payload = {
+          id: "item-read",
+          threadId: "thread-1",
+          type: "dynamic_tool",
+          status: "completed",
+          toolName: "Read",
+          viewedImagePath: "/repo/shot.png",
+          input: { file_path: "/repo/shot.png" },
+          output: {
+            content: [{ type: "image", source: { type: "base64", data, media_type: "image/png" } }],
+            structuredContent: { type: "image", file: { type: "image/png", sizeBytes: 3072 } },
+          },
+        };
+        yield* sql`
         INSERT INTO orchestration_v2_projection_turn_items (
           turn_item_id, thread_id, ordinal, type, status, updated_at, payload_json
         )
@@ -172,7 +209,7 @@ describe("runMigrations", () => {
           '2026-12-01T00:00:00.000Z', ${JSON.stringify(payload)}
         )
       `;
-      yield* sql`
+        yield* sql`
         INSERT INTO orchestration_events (
           event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,
           command_id, causation_event_id, correlation_id, actor_kind, payload_json, metadata_json,
@@ -184,24 +221,23 @@ describe("runMigrations", () => {
         )
       `;
 
-      yield* runMigrations();
+        yield* runMigrations();
 
-      const [row] = yield* sql<{ readonly payload_json: string }>`
+        const [row] = yield* sql<{ readonly payload_json: string }>`
         SELECT payload_json FROM orchestration_v2_projection_turn_items
         WHERE turn_item_id = 'item-read'
       `;
-      const source = JSON.parse(row!.payload_json).output.content[0].source;
-      assert.isUndefined(source.data);
-      assert.strictEqual(source.sizeBytes, 3072);
-      const [event] = yield* sql<{ readonly payload_json: string }>`
+        const source = JSON.parse(row!.payload_json).output.content[0].source;
+        assert.isUndefined(source.data);
+        assert.strictEqual(source.sizeBytes, 3072);
+        const [event] = yield* sql<{ readonly payload_json: string }>`
         SELECT payload_json FROM orchestration_events WHERE event_id = 'event-read'
       `;
-      assert.deepStrictEqual(JSON.parse(event!.payload_json), JSON.parse(row!.payload_json));
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+        assert.deepStrictEqual(JSON.parse(event!.payload_json), JSON.parse(row!.payload_json));
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 });
 
-// The npm launcher reads the highest migration id from these file names.
 it.effect("registers every migration file", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

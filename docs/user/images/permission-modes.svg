@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="370" viewBox="0 0 760 370" role="img" aria-labelledby="title desc">
+  <title id="title">What each permission mode asks you</title>
+  <desc id="desc">A grid of the four permission modes against two kinds of action. Supervised asks you before file edits and commands. Auto-accept edits runs file edits and may still ask about commands. Auto lets the provider's own review approve routine file edits and commands and ask about risky ones. Full access runs both without prompts.</desc>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .head { font-size: 15px; font-weight: 600; }
+    .row { font-size: 15px; font-weight: 600; fill: #d4d4d4; }
+    .val { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 13px; fill: #b4b4b4; }
+    .card { fill: #1b1b1d; stroke: rgba(255,255,255,0.16); }
+  </style>
+  <rect width="760" height="370" rx="16" fill="#121212"/>
+  <rect x="130" y="36" width="140" height="52" rx="10" class="card"/>
+  <text x="200" y="68" class="head" text-anchor="middle">Supervised</text>
+  <rect x="282" y="36" width="140" height="52" rx="10" class="card"/>
+  <text x="352" y="68" class="head" text-anchor="middle">Auto-accept edits</text>
+  <rect x="434" y="36" width="140" height="52" rx="10" class="card"/>
+  <text x="504" y="68" class="head" text-anchor="middle">Auto</text>
+  <rect x="586" y="36" width="140" height="52" rx="10" class="card"/>
+  <text x="656" y="68" class="head" text-anchor="middle">Full access</text>
+  <text x="30" y="152" class="row">File edit</text>
+  <rect x="130" y="104" width="140" height="84" rx="10" class="card" style="stroke:#f5b83d"/>
+  <text x="200" y="152" class="val" text-anchor="middle" style="fill:#f5b83d">Asks you</text>
+  <rect x="282" y="104" width="140" height="84" rx="10" class="card" style="stroke:#3fcf8e"/>
+  <text x="352" y="152" class="val" text-anchor="middle" style="fill:#3fcf8e">Runs</text>
+  <rect x="434" y="104" width="140" height="84" rx="10" class="card" style="stroke:#8ab4ff"/>
+  <text x="504" y="136" class="val" text-anchor="middle" style="fill:#8ab4ff">Provider review</text>
+  <text x="504" y="156" class="sub" text-anchor="middle">Routine runs,</text>
+  <text x="504" y="172" class="sub" text-anchor="middle">risky asks</text>
+  <rect x="586" y="104" width="140" height="84" rx="10" class="card" style="stroke:#3fcf8e"/>
+  <text x="656" y="152" class="val" text-anchor="middle" style="fill:#3fcf8e">Runs</text>
+  <text x="30" y="248" class="row">Command</text>
+  <rect x="130" y="200" width="140" height="84" rx="10" class="card" style="stroke:#f5b83d"/>
+  <text x="200" y="248" class="val" text-anchor="middle" style="fill:#f5b83d">Asks you</text>
+  <rect x="282" y="200" width="140" height="84" rx="10" class="card" style="stroke:#f5b83d" stroke-dasharray="6 5"/>
+  <text x="352" y="248" class="val" text-anchor="middle" style="fill:#f5b83d">May ask</text>
+  <rect x="434" y="200" width="140" height="84" rx="10" class="card" style="stroke:#8ab4ff"/>
+  <text x="504" y="232" class="val" text-anchor="middle" style="fill:#8ab4ff">Provider review</text>
+  <text x="504" y="252" class="sub" text-anchor="middle">Routine runs,</text>
+  <text x="504" y="268" class="sub" text-anchor="middle">risky asks</text>
+  <rect x="586" y="200" width="140" height="84" rx="10" class="card" style="stroke:#3fcf8e"/>
+  <text x="656" y="236" class="val" text-anchor="middle" style="fill:#3fcf8e">Runs</text>
+  <text x="656" y="258" class="sub" text-anchor="middle">No prompts</text>
+  <text x="30" y="322" class="sub">Clarifying questions from the agent are never blocked by the mode.</text>
+  <text x="30" y="342" class="sub">An admin can cap the mode with a managed policy.</text>
+</svg>

@@ -403,7 +403,7 @@ describe("thread action undo", () => {
     expect(readThreadUndoNotice()).toBeNull();
   });
 
-  // regression: #21401 restore archive and thread action undo
+  // regression: restore archive and thread action undo
   it("wakes a snoozed thread through the undo action", async () => {
     const thread = makeThread();
     await useThreadListActions().snoozeThread(thread, "2099-01-01T09:00:00.000Z");
@@ -446,14 +446,14 @@ describe("thread action undo", () => {
     },
   );
 
-  // regression: #21401 restore archive and thread action undo
+  // regression: restore archive and thread action undo
   it("does not offer undo for a failed action", async () => {
     state.failedAction = "settle";
     expect(await useThreadListActions().settleThread(makeThread())).toBe(false);
     expect(readThreadUndoNotice()).toBeNull();
   });
 
-  // regression: #21401 restore archive and thread action undo
+  // regression: restore archive and thread action undo
   it("expires undo after five seconds", async () => {
     vi.useFakeTimers();
     await useThreadListActions().unpinThread(makeThread());

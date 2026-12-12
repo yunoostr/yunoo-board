@@ -147,7 +147,7 @@ describe("Claude Agent SDK replay fixtures", () => {
       return [...rest.slice(0, resultIndex), toolEntry, ...rest.slice(resultIndex)];
     };
 
-    // regression: #16486 a background subagent's tool left open while its parent is idle never settled
+    // regression: a background subagent's tool left open while its parent is idle never settled
     it.effect.each([
       ["WebFetch", "while root is idle", "stopped"],
       ["Write", "before root settles", "failed"],

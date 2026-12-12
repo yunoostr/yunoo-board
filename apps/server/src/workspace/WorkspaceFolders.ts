@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   PROJECT_TRACKED_FOLDERS_MAX,
   type ProjectId,
@@ -358,7 +357,6 @@ export const discoverFolders = Effect.fn("WorkspaceFolders.discover")(function* 
   const ignored = (
     parseYunooProjectFile(
       yield* readRegularFile(path.join(root, YUNOO_PROJECT_FILE_NAME)).pipe(
-        Effect.catch(() => readRegularFile(path.join(root, LEGACY_PROJECT_FILE_NAME))),
         Effect.orElseSucceed(() => ""),
       ),
     )?.ignoreRepositories ?? []

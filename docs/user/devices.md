@@ -2,6 +2,8 @@
 
 Stream and interact with live iOS Simulators, Android Emulators, and physical Android devices right beside a thread, and let agents inspect and drive them via `device_*` tools and the `agent-device` CLI.
 
+![The Device panel and the agents' device tools talk to the device hub on the yunoo server, which starts devices from this machine, an SSH host, a Simlock pool or Expo Simulators](./images/devices.svg)
+
 ## Open a device
 
 Open the right panel in a project thread and choose **Device** (first-time setup starts the device hub, checks iOS/Android tools, and asks whether agents may control devices).
@@ -25,11 +27,11 @@ Restart the environment server after installing SDK tools or changing `PATH` / `
 
 Enable **Settings → Devices → Agents can use devices** so agents can drive devices through `agent-device` (restart existing agent sessions after enabling). First iOS tap builds a small test runner once per server (~2 minutes).
 
-When an agent opens a device, it floats over chat by default (disable **Settings → Browser → Auto-show floating preview** to open in the right panel instead). On mobile, tap the device button above the composer to watch and interact.
+When an agent opens a device, it floats over chat by default (disable **Settings → Browser → Auto-show floating preview** to open in the right panel instead).
 
 ## Remote connections
 
-Device video streams through the environment server (works over LAN and Tailscale). Live video requires HTTPS or `localhost`—plain HTTP remote origins fall back to still images on iOS and disable video on Android (except Expo Simulators).
+Device video streams through the environment server (works over LAN and Tailscale). Live video requires HTTPS or `localhost`; plain HTTP remote origins fall back to still images on iOS and disable video on Android (except Expo Simulators).
 
 ## SSH device hosts
 
@@ -46,7 +48,7 @@ Use simulators/emulators on another macOS or Linux machine (e.g., a Mac build ho
 Connect to a [Simlock](https://incubator.callstack.com/simlock/) device pool (requires Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled`):
 
 1. Enable **Settings → Labs → Simlock device hosts (alpha)** and **Settings → Devices → Use devices**.
-2. Choose **Add source → Simlock pool** with an agent token (`simlock --gateway token create --role agent`) over HTTPS or Tailscale (give each yunoo server its own token; treat it like worker shell access).
+2. Choose **Add source → Simlock pool (alpha)** with an agent token (`simlock --gateway token create --role agent`) over HTTPS or Tailscale (give each yunoo server its own token; treat it like worker shell access).
 3. Closing a device with **Return device to the pool** releases the lease; simulators and emulators are wiped. Toolbar tools/rotation/screenshots are unavailable in the UI (agents can still invoke them via `device_open`).
 
 ### Enrolled phones and tablets
@@ -56,6 +58,10 @@ The enrolled phones and tablets that are ready on a connected, undrained worker 
 - A phone is not wiped when its lease ends. Simlock removes apps that weren't on the phone when it was enrolled, except App Store and TestFlight apps on an iPhone; settings, files, accounts, keychain items, and the data of every other app stay for whoever leases it next.
 - A leased phone has no stop button in the device list. Open it and choose **Return device to the pool**.
 - An iPhone's screen needs iOS 27 or later and a worker on Xcode 27 or later, and it takes no clicks or typing from the panel. Agents can still drive it.
+
+## Expo Simulators
+
+Choose **Add source → Expo Simulators** and enter an Expo access token to start iOS Simulators and Android emulators in the cloud.
 
 ## Device tool updates
 

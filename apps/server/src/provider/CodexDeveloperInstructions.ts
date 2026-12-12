@@ -1,4 +1,4 @@
-import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
+import type { V2TurnStartParams__AdditionalContextEntry } from "@yunoo/effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@yunoo/provider-core/server/runtimeInstructions";
 
 import {

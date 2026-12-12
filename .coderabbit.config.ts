@@ -26,9 +26,9 @@ const DOC_RULES = [
   {
     files: "docs/internals/04_environment-auth.md",
     applyTo:
-      "{apps/server/src/auth,apps/server/src/mcp,apps/server/src/guest,apps/server/src/assets,apps/server/src/workspace}/**/*.ts",
+      "{apps/server/src/auth,apps/server/src/mcp,apps/server/src/assets,apps/server/src/workspace}/**/*.ts",
     instructions:
-      "Hold auth, MCP, guest link, and filesystem boundary changes to docs/internals/04_environment-auth.md.",
+      "Hold auth, MCP, and filesystem boundary changes to docs/internals/04_environment-auth.md.",
   },
   {
     files: "docs/internals/05_remote.md",
@@ -40,7 +40,7 @@ const DOC_RULES = [
   {
     files: "SECURITY.md",
     applyTo:
-      "{apps/server/src/auth,apps/server/src/mcp,apps/server/src/guest,apps/server/src/assets,apps/server/src/peer,apps/server/src/cloud,apps/server/src/policy,infra/relay/src}/**/*.ts",
+      "{apps/server/src/auth,apps/server/src/mcp,apps/server/src/assets,apps/server/src/peer,apps/server/src/cloud,apps/server/src/policy}/**/*.ts",
     instructions:
       "Check security boundary changes against the trust model and real-finding criteria in SECURITY.md.",
   },
@@ -95,15 +95,15 @@ const DOC_RULES = [
   },
   {
     files: "docs/internals/17_scripts.md",
-    applyTo: "{scripts,apps/*/scripts,packages/*/scripts,infra/*/scripts}/**/*.{ts,mts}",
+    applyTo: "{scripts,apps/*/scripts,packages/*/scripts}/**/*.{ts,mts}",
     instructions:
       "Hold repository and package scripts to docs/internals/17_scripts.md: use Effect, effect/cli, NodeServices, and NodeRuntime.runMain rather than raw node:fs, node:child_process, or hand-rolled process.argv parsing.",
   },
   {
-    files: "AGENTS.md",
+    files: "docs/README.md",
     applyTo: "docs/internals/**/*.md",
     instructions:
-      "Hold internal doc edits to the Documentation rules in AGENTS.md: keep only durable architectural decisions, trust boundaries, conventions, and cross-cutting traps. Flag single-feature walkthroughs, field/method catalogs, exact constants/timeouts/migration numbers, and PR appends.",
+      "Hold internal doc edits to the documentation rules in docs/README.md: keep only durable architectural decisions, trust boundaries, conventions, and cross-cutting traps. Flag single-feature walkthroughs, field/method catalogs, exact constants/timeouts/migration numbers, and PR appends.",
   },
 ] as const;
 

@@ -1,4 +1,3 @@
-import { applyLegacyEnv, withLegacyEnvNames } from "@yunoo/shared/legacyEnv";
 import { DesktopShellEnvironmentSnapshot, ShellEnvironmentPatch } from "@yunoo/contracts";
 import {
   applyShellEnvironment,
@@ -101,7 +100,7 @@ export class DesktopShellEnvironment extends Context.Service<
   }
 >()("@yunoo/desktop/shell/DesktopShellEnvironment") {}
 
-const LOGIN_SHELL_ENV_NAMES = withLegacyEnvNames([
+const LOGIN_SHELL_ENV_NAMES = [
   "PATH",
   "ANDROID_HOME",
   "ANDROID_SDK_ROOT",
@@ -134,14 +133,14 @@ const LOGIN_SHELL_ENV_NAMES = withLegacyEnvNames([
   "AZURE_CONFIG_DIR",
   "GH_CONFIG_DIR",
   "GLAB_CONFIG_DIR",
-]);
-const WINDOWS_PROFILE_ENV_NAMES = withLegacyEnvNames([
+];
+const WINDOWS_PROFILE_ENV_NAMES = [
   "PATH",
   "FNM_DIR",
   "FNM_MULTISHELL_PATH",
   "YUNOO_TELEMETRY_ENABLED",
   "DO_NOT_TRACK",
-]);
+];
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
 const ANDROID_SDK_ENV_NAMES = ["ANDROID_HOME", "ANDROID_SDK_ROOT"] as const;
 const FALLBACK_LC_CTYPE = "en_US.UTF-8";
@@ -508,12 +507,11 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
     if (!config.env.FNM_MULTISHELL_PATH && profile.FNM_MULTISHELL_PATH) {
       config.env.FNM_MULTISHELL_PATH = profile.FNM_MULTISHELL_PATH;
     }
-    for (const name of withLegacyEnvNames(["YUNOO_TELEMETRY_ENABLED", "DO_NOT_TRACK"])) {
+    for (const name of ["YUNOO_TELEMETRY_ENABLED", "DO_NOT_TRACK"]) {
       if (!config.env[name] && profile[name]) {
         config.env[name] = profile[name];
       }
     }
-    applyLegacyEnv(config.env);
     const prepared = Boolean(noProfile.PATH && profile.PATH);
     return { prepared, fromUserShell: prepared && !fromFallback };
   },
@@ -603,7 +601,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       }
     }
 
-    for (const name of withLegacyEnvNames([
+    for (const name of [
       "DISPLAY",
       "HOMEBREW_PREFIX",
       "HOMEBREW_CELLAR",
@@ -626,7 +624,7 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "DO_NOT_TRACK",
       "YUNOO_FEATURE_FLAGS",
       "YUNOO_RELEASE_BASE_URL",
-    ])) {
+    ]) {
       if (!config.env[name] && shellEnvironment[name]) {
         config.env[name] = shellEnvironment[name];
       }
@@ -677,7 +675,6 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       }
     }
 
-    applyLegacyEnv(config.env);
     const prepared = Option.isSome(trimNonEmpty(shellEnvironment.PATH));
     return {
       prepared,

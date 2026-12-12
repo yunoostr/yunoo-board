@@ -156,7 +156,7 @@ describe("sidebar header new thread", () => {
   });
 });
 
-// regression: #38623 unsent drafts are listed above threads but mod+1..9 skipped them
+// regression: unsent drafts are listed above threads but mod+1..9 skipped them
 describe("sidebar numbered jumps", () => {
   it("numbers the unsent draft at the top before the threads below it", async () => {
     const initial = useComposerDraftStore.getState();
@@ -228,7 +228,7 @@ function threadShell(projectId: ProjectId, index: number): EnvironmentThreadShel
 }
 
 describe("sidebar render isolation", () => {
-  // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
+  // regression: Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();
     const activeProject = project("active");
@@ -409,7 +409,7 @@ describe("sidebar render isolation", () => {
 });
 
 describe("sidebar thread click", () => {
-  // regression: #40715 macOS counts quick clicks on different rows, so the next row got detail 2 and was ignored
+  // regression: macOS counts quick clicks on different rows, so the next row got detail 2 and was ignored
   it("opens another thread when the click arrives with a double-click count", async () => {
     const activeProject = project("active");
     const threads = [threadShell(activeProject.id, 0), threadShell(activeProject.id, 1)];

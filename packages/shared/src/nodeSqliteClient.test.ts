@@ -445,7 +445,7 @@ it.effect("gives a queued read the first reader that frees up", () =>
   ),
 );
 
-// regression: #19226 read-only transactions run on the separate reader connection
+// regression: read-only transactions run on the separate reader connection
 it.effect("rejects a write in a read-only transaction", () =>
   withReaderClient((sql) =>
     Effect.gen(function* () {

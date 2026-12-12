@@ -4,6 +4,7 @@ import {
   type GitManagerServiceError,
   ProjectId,
   type ProjectScript,
+  REPOSITORY_URL,
   type ThreadId,
   VcsProcessSpawnError,
 } from "@yunoo/contracts";
@@ -206,7 +207,7 @@ function namedProjectReadme(name: string): string {
     "",
     `# ${name}`,
     "",
-    "Created in [yunoo](https://github.com/yunoostr/yunoo-board).",
+    `Created in [yunoo](${REPOSITORY_URL}).`,
     "",
   ].join("\n");
 }

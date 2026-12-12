@@ -389,7 +389,7 @@ it.each([
     model: "claude-fable-5-2",
     expected: at(5),
   },
-  // regression: #30778 only the accounts the hub routes the model to can refill it
+  // regression: only the accounts the hub routes the model to can refill it
   {
     name: "an account of another driver the hub routes the model to counts",
     accounts: [

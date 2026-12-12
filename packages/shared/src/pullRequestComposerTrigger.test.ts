@@ -49,9 +49,9 @@ describe("insertPullRequestCompletion", () => {
   it.each([""])("replaces the partial token and adds a space before %j", (suffix) => {
     const text = `thanks @ju${suffix}`;
     const trigger = detectPullRequestComposerTrigger(text, "thanks @ju".length, GITLAB)!;
-    expect(insertPullRequestCompletion(text, trigger, "@julius")).toEqual({
-      text: `thanks @julius ${suffix}`,
-      cursor: "thanks @julius ".length,
+    expect(insertPullRequestCompletion(text, trigger, "@alice")).toEqual({
+      text: `thanks @alice ${suffix}`,
+      cursor: "thanks @alice ".length,
     });
   });
 });
@@ -70,7 +70,7 @@ describe("narrowPullRequestMentions", () => {
     const users = [
       { login: "TonybynMp4", name: null },
       { login: "16g", name: "Tom" },
-      { login: "theo", name: "Theo" },
+      { login: "bob", name: "Bob" },
     ];
     expect(narrowPullRequestMentions(users, "to", 5).map((u) => u.login)).toEqual([
       "TonybynMp4",

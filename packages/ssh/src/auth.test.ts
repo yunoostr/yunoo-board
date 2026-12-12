@@ -18,7 +18,7 @@ describe("ssh auth", () => {
       assert.equal(
         isSshAuthFailure(
           new Error(
-            "julius@100.65.180.100: Permission denied (publickey,password,keyboard-interactive).",
+            "alice@100.101.102.103: Permission denied (publickey,password,keyboard-interactive).",
           ),
         ),
         true,

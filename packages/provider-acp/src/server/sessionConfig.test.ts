@@ -1,30 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { LEGACY_ACP_ID_PREFIX } from "@yunoo/shared/legacyBrand";
 
-import {
-  ACP_EMPTY_OPTION_VALUE,
-  ACP_SESSION_MODE_OPTION_ID,
-  acpProviderOptionDescriptors,
-  renamedAcpSelection,
-} from "./sessionConfig.ts";
-
-describe("renamedAcpSelection", () => {
-  it("reads yunoo's own ids saved before the rename and leaves the agent's alone", () => {
-    const saved = {
-      id: `${LEGACY_ACP_ID_PREFIX}session-mode`,
-      value: `${LEGACY_ACP_ID_PREFIX}empty`,
-    };
-    expect(renamedAcpSelection(saved)).toEqual({
-      id: ACP_SESSION_MODE_OPTION_ID,
-      value: ACP_EMPTY_OPTION_VALUE,
-    });
-    expect(renamedAcpSelection({ id: "reasoning", value: "high" })).toEqual({
-      id: "reasoning",
-      value: "high",
-    });
-    expect(renamedAcpSelection({ id: "fast", value: true })).toEqual({ id: "fast", value: true });
-  });
-});
+import { ACP_SESSION_MODE_OPTION_ID, acpProviderOptionDescriptors } from "./sessionConfig.ts";
 
 describe("acpProviderOptionDescriptors", () => {
   it("maps non-model select options and excludes model and collaboration categories", () => {

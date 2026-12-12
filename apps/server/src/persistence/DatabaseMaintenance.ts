@@ -11,7 +11,6 @@ import * as Schema from "effect/Schema";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Effect has no free-space query.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
-import * as NodeURL from "node:url";
 import * as SqlClient from "effect/sql/SqlClient";
 import { isSqlError } from "effect/sql/SqlError";
 
@@ -62,24 +61,6 @@ export class DatabaseCompactError extends Schema.TaggedError<DatabaseCompactErro
   }
 }
 
-export class LegacyDatabaseRemoveError extends Schema.TaggedError<LegacyDatabaseRemoveError>()(
-  "LegacyDatabaseRemoveError",
-  { path: Schema.String, cause: Schema.Defect() },
-) {
-  override get message() {
-    return "Could not delete the database from before 0.1.0. Check that both databases are readable and the data directory is writable.";
-  }
-}
-
-export class LegacyDatabaseHasUnmigratedRecordsError extends Schema.TaggedError<LegacyDatabaseHasUnmigratedRecordsError>()(
-  "LegacyDatabaseHasUnmigratedRecordsError",
-  { projects: Schema.Int, threads: Schema.Int },
-) {
-  override get message() {
-    return `The current database is missing legacy records. Projects missing: ${this.projects}. Threads missing: ${this.threads}. Keep the old database for recovery.`;
-  }
-}
-
 // Pick the unit after rounding, so a size just under 1 GiB reads "1.00 GiB", not "1024.0 MiB".
 export const formatDatabaseBytes = (bytes: number) => {
   const mebibytes = (bytes / 1024 ** 2).toFixed(1);
@@ -114,8 +95,6 @@ export class DatabaseInsufficientSpaceError extends Schema.TaggedError<DatabaseI
   }
 }
 
-type LegacyOnlyRecords = { readonly projects: number; readonly threads: number };
-
 export type DatabaseCompactStep = "prune-events" | "vacuum" | "rebuild-search" | "checkpoint";
 
 export class DatabaseMaintenance extends Context.Service<
@@ -126,9 +105,6 @@ export class DatabaseMaintenance extends Context.Service<
         readonly databaseBytes: number;
         readonly reclaimableBytes: number;
         readonly incrementalVacuumEnabled: boolean;
-        /** Size of the database from before 0.1.0 still kept beside it, or null. */
-        readonly legacyDatabaseBytes: number | null;
-        readonly legacyOnlyRecords: LegacyOnlyRecords | null;
       },
       DatabaseMissingError | DatabaseInspectError
     >;
@@ -144,16 +120,8 @@ export class DatabaseMaintenance extends Context.Service<
         readonly beforeBytes: number;
         readonly afterBytes: number;
         readonly deletedEventCount: number;
-        readonly deletedReceiptCount: number;
       },
       DatabaseMissingError | DatabaseInUseError | DatabaseCompactError
-    >;
-    /** Deletes only the pre-0.1.0 database; earlier versions still use it. */
-    readonly removeLegacyDatabase: (
-      databasePath: string,
-    ) => Effect.Effect<
-      void,
-      DatabaseInUseError | LegacyDatabaseRemoveError | LegacyDatabaseHasUnmigratedRecordsError
     >;
   }
 >()("yunoo/persistence/DatabaseMaintenance") {}
@@ -197,9 +165,6 @@ const lockExclusively = Effect.fn("DatabaseMaintenance.lockExclusively")(functio
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const legacyPath = (databasePath: string) =>
-    path.join(path.dirname(databasePath), "state.sqlite");
 
   const locate = Effect.fn("DatabaseMaintenance.locate")(function* (databasePath: string) {
     if (!(yield* fs.exists(databasePath))) {
@@ -207,47 +172,12 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const readLegacyOnlyRecords = Effect.fn("DatabaseMaintenance.readLegacyOnlyRecords")(function* (
-    databasePath: string,
-  ) {
-    const sql = yield* SqlClient.SqlClient;
-    const currentUri = `${NodeURL.pathToFileURL(databasePath).href}?mode=ro`;
-    yield* sql`ATTACH DATABASE ${currentUri} AS current_v2`;
-    const [counts] = yield* sql<LegacyOnlyRecords>`
-      SELECT
-        (SELECT COUNT(*) FROM main.projection_projects legacy
-          WHERE legacy.deleted_at IS NULL AND NOT EXISTS (
-            SELECT 1 FROM current_v2.projection_projects current
-            WHERE current.project_id = legacy.project_id
-          )) AS projects,
-        (SELECT COUNT(*) FROM main.projection_threads legacy
-          WHERE legacy.deleted_at IS NULL AND NOT EXISTS (
-            SELECT 1 FROM current_v2.orchestration_v2_projection_threads current
-            WHERE current.thread_id = legacy.thread_id
-          )) AS threads
-    `;
-    if (!counts) return yield* Effect.die(new Error("Missing result from legacy database counts"));
-    return counts;
-  });
-
   const inspect = Effect.fn("DatabaseMaintenance.inspect")(
     function* (databasePath: string) {
       yield* locate(databasePath);
-      const storage = yield* readStorage.pipe(
+      return yield* readStorage.pipe(
         Effect.provide(NodeSqliteClient.layer({ filename: databasePath, readonly: true })),
       );
-      const legacy = legacyPath(databasePath);
-      const legacyDatabaseBytes = (yield* fs.exists(legacy))
-        ? Number((yield* fs.stat(legacy)).size)
-        : null;
-      const legacyOnlyRecords =
-        legacyDatabaseBytes === null
-          ? null
-          : yield* readLegacyOnlyRecords(databasePath).pipe(
-              Effect.provide(NodeSqliteClient.layer({ filename: legacy, readonly: true })),
-              Effect.orElseSucceed(() => null),
-            );
-      return { ...storage, legacyDatabaseBytes, legacyOnlyRecords };
     },
     (effect, databasePath) =>
       effect.pipe(
@@ -291,7 +221,6 @@ const make = Effect.gen(function* () {
         beforeBytes,
         afterBytes,
         deletedEventCount: result.deletedEventCount,
-        deletedReceiptCount: result.deletedReceiptCount,
       };
     },
     (effect, databasePath) =>
@@ -302,45 +231,7 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  const removeLegacyDatabase = Effect.fn("DatabaseMaintenance.removeLegacyDatabase")(
-    function* (databasePath: string) {
-      const legacy = legacyPath(databasePath);
-      if (!(yield* fs.exists(legacy))) return;
-      // Delete the database before WAL to preserve commits if unlink fails.
-      const removeFiles = Effect.forEach(
-        ["", "-wal", "-shm"],
-        (suffix) => fs.remove(legacy + suffix, { force: true }),
-        { discard: true },
-      );
-      const connection = NodeSqliteClient.layer({ filename: legacy });
-      const check = lockExclusively(legacy).pipe(
-        Effect.andThen(readLegacyOnlyRecords(databasePath)),
-        Effect.flatMap((counts) =>
-          counts.projects > 0 || counts.threads > 0
-            ? new LegacyDatabaseHasUnmigratedRecordsError(counts)
-            : Effect.void,
-        ),
-      );
-      if ((yield* HostProcess.Platform) === "win32") {
-        // Windows blocks unlink while any SQLite handle is open, including our own.
-        yield* check.pipe(Effect.provide(connection));
-        yield* removeFiles;
-      } else {
-        yield* check.pipe(Effect.andThen(removeFiles), Effect.provide(connection));
-      }
-    },
-    (effect, databasePath) =>
-      effect.pipe(
-        Effect.mapError((cause) =>
-          cause._tag === "DatabaseInUseError" ||
-          cause._tag === "LegacyDatabaseHasUnmigratedRecordsError"
-            ? cause
-            : new LegacyDatabaseRemoveError({ path: legacyPath(databasePath), cause }),
-        ),
-      ),
-  );
-
-  return DatabaseMaintenance.of({ inspect, compact, removeLegacyDatabase });
+  return DatabaseMaintenance.of({ inspect, compact });
 });
 
 export const layer = Layer.effect(DatabaseMaintenance, make);

@@ -26,7 +26,6 @@ import {
   ThreadId,
   TurnItemId,
 } from "@yunoo/contracts";
-import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Queue from "effect/Queue";
@@ -1103,14 +1102,13 @@ it.layer(layerTest)("orchestration V2 foundation persistence", (it) => {
     }),
   );
 
-  it.effect("prunes covered history, imported v1 events, and legacy receipts", () =>
+  it.effect("prunes covered history", () =>
     Effect.gen(function* () {
       const eventSink = yield* EventSink.EventSinkV2;
       const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
       const sql = yield* SqlClient.SqlClient;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       const now = yield* DateTime.now;
-      const nowIso = DateTime.formatIso(now);
       const threadId = ThreadId.make("thread:foundation-compact");
       const thread = makeThread(threadId, now);
       const messageId = MessageId.make("message:foundation-compact");
@@ -1222,47 +1220,11 @@ it.layer(layerTest)("orchestration V2 foundation persistence", (it) => {
       });
       const beforeCompaction = yield* projections.getThreadProjection(threadId);
 
-      const importedV1ThreadId = "thread:foundation-compact-v1-imported";
-      const pendingV1ThreadId = "thread:foundation-compact-v1-pending";
-      const insertV1Event = (threadIdValue: string, version: number) => sql`
-        INSERT INTO orchestration_events (
-          event_id, aggregate_kind, stream_id, stream_version, event_type,
-          occurred_at, actor_kind, payload_json, metadata_json, application_event_version
-        )
-        VALUES (
-          ${`event:v1:${threadIdValue}:${version}`}, 'thread', ${threadIdValue}, ${version},
-          'thread.message-appended', ${nowIso}, 'user', '{}', '{}', 1
-        )
-      `;
-      yield* insertV1Event(importedV1ThreadId, 1);
-      yield* insertV1Event(importedV1ThreadId, 2);
-      yield* insertV1Event(pendingV1ThreadId, 1);
-      yield* sql`
-        INSERT INTO orchestration_v2_legacy_imports (
-          thread_id, source_updated_at, shell_imported_at, transcript_imported_at,
-          imported_message_count, last_error
-        )
-        VALUES
-          (${importedV1ThreadId}, ${nowIso}, ${nowIso}, ${nowIso}, 2, NULL),
-          (${pendingV1ThreadId}, ${nowIso}, ${nowIso}, NULL, 0, NULL)
-        ON CONFLICT(thread_id) DO NOTHING
-      `;
-      yield* sql`
-        INSERT INTO orchestration_command_receipts (
-          command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence, status, command_type
-        )
-        VALUES
-          ('command:foundation-compact:legacy', 'thread', ${importedV1ThreadId}, ${nowIso}, 1, 'accepted', 'legacy'),
-          ('command:foundation-compact:pending', 'thread', ${pendingV1ThreadId}, ${nowIso}, 1, 'accepted', 'legacy')
-        ON CONFLICT(command_id) DO NOTHING
-      `;
-
-      // The first pass only marks the head and drops imported legacy rows.
-      const marked = yield* maintenance.pruneEventStore();
+      // The first pass only marks the head.
+      yield* maintenance.pruneEventStore();
       yield* TestClock.adjust("1 day");
       const summary = yield* maintenance.pruneEventStore();
       assert.isAtLeast(summary.deletedEventCount, 504);
-      assert.equal(marked.deletedReceiptCount + summary.deletedReceiptCount, 1);
 
       const remaining = yield* sql<{ readonly event_id: string }>`
         SELECT event_id
@@ -1275,41 +1237,6 @@ it.layer(layerTest)("orchestration V2 foundation persistence", (it) => {
         remaining.map((row) => row.event_id),
         ["event:foundation-compact:create", "event:foundation-compact:tags-2"],
       );
-
-      const remainingV1 = yield* sql<{ readonly stream_id: string }>`
-        SELECT stream_id
-        FROM orchestration_events
-        WHERE application_event_version = 1
-          AND stream_id IN (${importedV1ThreadId}, ${pendingV1ThreadId})
-      `;
-      assert.deepEqual(
-        remainingV1.map((row) => row.stream_id),
-        [pendingV1ThreadId],
-      );
-
-      const remainingReceipts = yield* sql<{ readonly command_id: string }>`
-        SELECT command_id
-        FROM orchestration_command_receipts
-        WHERE command_id IN ('command:foundation-compact:legacy', 'command:foundation-compact:pending')
-      `;
-      assert.deepEqual(
-        remainingReceipts.map((row) => row.command_id),
-        ["command:foundation-compact:pending"],
-      );
-
-      // A later pass still reaches a kept legacy receipt once its thread is imported.
-      yield* sql`
-        INSERT INTO orchestration_command_receipts (
-          command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence, status, command_type
-        )
-        VALUES ('command:foundation-compact:ordinary', 'thread', ${threadId}, ${nowIso}, 1, 'accepted', 'thread.turn.start')
-      `;
-      yield* sql`
-        UPDATE orchestration_v2_legacy_imports SET transcript_imported_at = ${nowIso}
-        WHERE thread_id = ${pendingV1ThreadId}
-      `;
-      const afterImport = yield* maintenance.pruneEventStore();
-      assert.equal(afterImport.deletedReceiptCount, 1);
 
       assert.deepEqual(yield* projections.getThreadProjection(threadId), beforeCompaction);
     }),
@@ -3533,113 +3460,6 @@ it.effect.each(["direct", "provider-batch", "cancel-provider-batch"] as const)(
         );
       }).pipe(Effect.provide(layerEventSink));
     }).pipe(Effect.provide(layerDatabase)),
-);
-
-it.effect.each(["events", "receipts"] as const)(
-  "allows writes while compaction waits for the reader to discover obsolete %s",
-  (kind) =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "compaction-reader-" });
-      const database = SqlitePersistence.layerFromPath(path.join(directory, "statev2.sqlite"));
-      const maintenanceLayer = ProjectionMaintenance.layer.pipe(Layer.provideMerge(database));
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
-        const now = DateTime.formatIso(yield* DateTime.now);
-        yield* sql`
-          INSERT INTO orchestration_v2_legacy_imports (
-            thread_id, source_updated_at, shell_imported_at, transcript_imported_at,
-            imported_message_count, last_error
-          ) VALUES ('imported', ${now}, ${now}, ${now}, 1, NULL)
-        `;
-        for (const threadId of ["imported", "pending"]) {
-          if (kind === "events") {
-            yield* sql`
-              INSERT INTO orchestration_events (
-                event_id, aggregate_kind, stream_id, stream_version, event_type,
-                occurred_at, actor_kind, payload_json, metadata_json, application_event_version
-              ) VALUES (
-                ${threadId}, 'thread', ${threadId}, 1, 'thread.message-appended',
-                ${now}, 'user', '{}', '{}', 1
-              )
-            `;
-          } else {
-            yield* sql`
-              INSERT INTO orchestration_command_receipts (
-                command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence,
-                status, command_type
-              ) VALUES (${threadId}, 'thread', ${threadId}, ${now}, 1, 'accepted', 'legacy')
-            `;
-          }
-        }
-        yield* sql`CREATE TABLE concurrent_writes (value TEXT)`;
-        const readerHeld = yield* Deferred.make<void>();
-        const releaseReader = yield* Deferred.make<void>();
-        const discoveryStarted = yield* Deferred.make<Tracer.Span>();
-        const observeDiscovery: Statement.Transformer = (statement, _sql, _fiber, span) => {
-          const [query] = statement.compile();
-          const pageQuery =
-            kind === "events" ? /^\s*SELECT\s+event\.sequence/ : /^\s*SELECT\s+receipt\.rowid/;
-          return pageQuery.test(query)
-            ? Deferred.succeed(discoveryStarted, span).pipe(
-                Effect.andThen(Deferred.await(readerHeld)),
-                Effect.as(statement),
-              )
-            : Effect.succeed(statement);
-        };
-        const compacted = yield* Deferred.make<void>();
-        const compaction = yield* maintenance.pruneEventStore().pipe(
-          Effect.provideService(Statement.CurrentTransformer, observeDiscovery),
-          Effect.provideService(Statement.SpanPropagationEnabled, true),
-          Effect.tap(() => Deferred.succeed(compacted, undefined)),
-          Effect.forkChild,
-        );
-        const discoverySpan = yield* Deferred.await(discoveryStarted);
-        // Let the initial bounds read finish before holding the reader for this page.
-        const reader = yield* sql
-          .withTransaction(
-            Deferred.succeed(readerHeld, undefined).pipe(
-              Effect.andThen(Deferred.await(releaseReader)),
-            ),
-          )
-          .pipe(NodeSqliteClient.readOnly, Effect.forkChild);
-        yield* Deferred.await(readerHeld);
-        yield* sql`INSERT INTO concurrent_writes VALUES ('committed')`;
-        assert.isFalse(yield* Deferred.isDone(compacted));
-        assert.deepEqual(yield* sql`SELECT value FROM concurrent_writes`, [{ value: "committed" }]);
-        if (kind === "events") {
-          yield* sql`
-            INSERT INTO orchestration_events (
-              event_id, aggregate_kind, stream_id, stream_version, event_type,
-              occurred_at, actor_kind, payload_json, metadata_json, application_event_version
-            ) VALUES (
-              'after-bound', 'thread', 'imported', 2, 'thread.message-appended',
-              ${now}, 'user', '{}', '{}', 1
-            )
-          `;
-        } else {
-          yield* sql`
-            INSERT INTO orchestration_command_receipts (
-              command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence,
-              status, command_type
-            ) VALUES ('after-bound', 'thread', 'imported', ${now}, 1, 'accepted', 'legacy')
-          `;
-        }
-        yield* Deferred.succeed(releaseReader, undefined);
-        yield* Fiber.join(reader);
-        const result = yield* Fiber.join(compaction);
-        assert.equal(discoverySpan.attributes.get("db.connection"), "reader");
-        assert.equal(result.deletedEventCount, kind === "events" ? 1 : 0);
-        assert.equal(result.deletedReceiptCount, kind === "receipts" ? 1 : 0);
-        const retained =
-          kind === "events"
-            ? yield* sql`SELECT event_id AS id FROM orchestration_events ORDER BY sequence`
-            : yield* sql`SELECT command_id AS id FROM orchestration_command_receipts ORDER BY rowid`;
-        assert.deepEqual(retained, [{ id: "pending" }, { id: "after-bound" }]);
-      }).pipe(Effect.provide(maintenanceLayer));
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("loads a shell snapshot while the writer connection is occupied", () =>

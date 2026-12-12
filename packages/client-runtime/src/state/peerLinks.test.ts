@@ -24,7 +24,7 @@ import type { RpcSession } from "../rpc/session.ts";
 import { v2MessageRow, v2Projection, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 import { createPeerLinkEnvironmentAtoms, linkThroughRoutes } from "./peerLinks.ts";
 
-// regression: #40544 earlier messages vanished when a linked thread's view opened again
+// regression: earlier messages vanished when a linked thread's view opened again
 it.effect(
   "keeps loaded messages when a linked thread retries and reopens on the same snapshot",
   () =>

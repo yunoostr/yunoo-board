@@ -45,7 +45,6 @@ import * as Stream from "effect/Stream";
 import { m } from "../i18n/messages";
 import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
-import { copyRenamedDatabase } from "../lib/renamedIndexedDb";
 
 const DATABASE_NAME = "yunoo:connection-runtime";
 const DATABASE_VERSION = 5;
@@ -177,9 +176,7 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
     }
     try {
       const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
-      let created = false;
-      request.addEventListener("upgradeneeded", (event) => {
-        created = event.oldVersion === 0;
+      request.addEventListener("upgradeneeded", () => {
         if (!request.result.objectStoreNames.contains(CATALOG_STORE_NAME)) {
           request.result.createObjectStore(CATALOG_STORE_NAME);
         }
@@ -207,12 +204,7 @@ const openDatabase = Effect.fn("web.connectionStorage.openDatabase")(function* (
         );
       });
       request.addEventListener("success", () => {
-        const opened = request.result;
-        if (!created) return resume(Effect.succeed(opened));
-        // A failed copy leaves the old database in place; the catalog then starts empty.
-        void copyRenamedDatabase(opened)
-          .catch(() => undefined)
-          .finally(() => resume(Effect.succeed(opened)));
+        resume(Effect.succeed(request.result));
       });
     } catch (cause) {
       resume(Effect.fail(catalogError("open", cause)));

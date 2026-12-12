@@ -2,7 +2,7 @@
 
 Try an agent’s UI changes in your everyday yunoo window, or use a build of your own fork. Switching frontends reloads the window. Your servers and running agents keep working, and the desktop app keeps its connections and preferences. Save any unsent work first.
 
-> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. The software is provided as is, as stated in the [MIT License](../../LICENSE).
+> **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk. The software is provided as is, as stated in the [MIT License](https://github.com/yunoostr/yunoo-board/blob/main/LICENSE).
 
 ## Watch your agent’s edits live
 
@@ -22,16 +22,16 @@ running while you work.
 
 Open **View → Use Custom Frontend…** in the desktop app. On Windows and Linux, tap **Alt** to show the menu. Paste a development server URL or a build folder path, then choose **Trust and Use**. yunoo remembers this choice on this device.
 
-- **Live edits** — In a compatible yunoo checkout, run `vp run dev:web` and paste the **Local** URL. React and CSS changes usually appear without a page reload. Changes outside a component can reload the whole window.
-- **Built files** — Paste the full path to the folder containing `index.html`, such as `~/projects/yunoo/apps/web/dist`, or choose **Browse…**. yunoo watches the folder and reloads when the build changes.
+- **Live edits**: In a compatible yunoo checkout, run `vp run dev:web` and paste the **Local** URL. React and CSS changes usually appear without a page reload. Changes outside a component can reload the whole window.
+- **Built files**: Paste the full path to the folder containing `index.html`, such as `~/projects/yunoo/apps/web/dist`, or choose **Browse…**. yunoo watches the folder and reloads when the build changes.
 
 Use a checkout compatible with your desktop app and servers. The URL option requires yunoo’s Vite plugin. For other build tools, use a build folder.
 
 ## Run your own fork
 
-Check **About yunoo** for your installed version. If there’s a matching release tag, start your branch from that tag. The installed app supplies the desktop bridge and local server, so a newer frontend can expect features they don’t have yet. When the app updates, [bring your fork up to date](#keep-your-fork-up-to-date).
+Check **About yunoo** for your installed version. If there’s a matching release tag, start your branch from that tag. The installed app supplies the desktop bridge and local server, so a newer frontend can expect features the app doesn’t have yet. When you install a new release, [bring your fork up to date](#keep-your-fork-up-to-date).
 
-Follow the [development guide](../operations/00_development.md) to set up Vite+. Start the build from the root of your checkout.
+Follow the [development guide](https://github.com/yunoostr/yunoo-board/blob/main/docs/operations/00_development.md) to set up Vite+. Start the build from the root of your checkout.
 
 ```sh
 vp i
@@ -49,7 +49,7 @@ Keep these parts of the web app intact when customizing it.
 
 ## Keep your fork up to date
 
-Bring your fork up to date whenever yunoo updates, or when you want upstream changes. Copy the version from **About yunoo** and paste this into an agent thread in your fork.
+Bring your fork up to date whenever you install a new release, or when you want upstream changes. Copy the version from **About yunoo** and paste this into an agent thread in your fork.
 
 ```text
 Update my yunoo fork to match the desktop app I have installed,
@@ -61,7 +61,7 @@ conflicts you resolved before I reload.
 **If you’re an agent following this guide**, work in the fork’s checkout.
 
 1. Add `https://github.com/yunoostr/yunoo-board.git` as the `upstream` remote if it’s missing, then run `git fetch upstream --tags`.
-2. The release tag is `v` followed by the installed version, such as `v0.1.16-nightly.20261208.5905`. If no such tag exists, stop and tell the user. Their app may be a local or preview build.
+2. The release tag is `v` followed by the installed version, such as `v0.1.15`. If no such tag exists, stop and tell the user. Their app may be a local or preview build.
 3. Commit or set aside uncommitted work, then rebase the fork’s branch onto the tag with `git rebase <tag>`. Resolve conflicts by keeping the fork’s intent while adopting upstream’s new APIs. Never push to `upstream`.
 4. Run `vp i`, then `vp run typecheck`, and fix any errors the rebase introduced.
 5. Rebuild the way the user runs their fork. For a build folder, run `vp build` in `apps/web`, or restart `vp build --watch`. The window reloads when the new `index.html` lands. For `vp run dev:web`, restart Vite. The window reconnects on its own.

@@ -201,7 +201,7 @@ const admxElement = (element: Element) => {
 export function windowsAdmx(): string {
   const body = policies().map((policy) => {
     const head = `<policy name="${policy.id}" class="Machine" displayName="$(string.${policy.id})" explainText="$(string.${policy.id}_Help)" key="${ADMX_KEY}"`;
-    const common = `<parentCategory ref="Yunoo" />\n      <supportedOn ref="SUPPORTED_Yunoo" />`;
+    const common = `<parentCategory ref="yunoo" />\n      <supportedOn ref="SUPPORTED_yunoo" />`;
     if (policy.toggle !== undefined) {
       return `    ${head} valueName="${policy.toggle}">
       ${common}
@@ -220,16 +220,16 @@ export function windowsAdmx(): string {
   return `<?xml version="1.0" encoding="utf-8"?>
 <policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
-    <target prefix="yunoo" namespace="yunoostr.Policies.Yunoo" />
+    <target prefix="yunoo" namespace="yunoostr.Policies.yunoo" />
   </policyNamespaces>
   <resources minRequiredRevision="1.0" />
   <supportedOn>
     <definitions>
-      <definition name="SUPPORTED_Yunoo" displayName="$(string.SUPPORTED_Yunoo)" />
+      <definition name="SUPPORTED_yunoo" displayName="$(string.SUPPORTED_yunoo)" />
     </definitions>
   </supportedOn>
   <categories>
-    <category name="Yunoo" displayName="$(string.Yunoo)" />
+    <category name="yunoo" displayName="$(string.yunoo)" />
   </categories>
   <policies>
 ${body.join("\n")}
@@ -253,8 +253,8 @@ const presentationElement = (element: Element) => {
 /** The en-US strings and dialog layouts for `windowsAdmx`. */
 export function windowsAdml(): string {
   const strings: Array<readonly [string, string]> = [
-    ["Yunoo", "yunoo"],
-    ["SUPPORTED_Yunoo", "yunoo with managed policy support"],
+    ["yunoo", "yunoo"],
+    ["SUPPORTED_yunoo", "yunoo with managed policy support"],
   ];
   const presentations: Array<string> = [];
   for (const policy of policies()) {

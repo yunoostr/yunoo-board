@@ -418,7 +418,7 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
     scenario.pullRequest ?? {
       number: 101,
       title: "Pull request",
-      url: "https://github.com/pingdotgg/codething-mvp/pull/101",
+      url: "https://github.com/acme/app/pull/101",
       baseRefName: "main",
       headRefName: "feature/pull-request",
       state: "open",
@@ -816,14 +816,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 14,
                 title: "Another branch",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/14",
+                url: "https://github.com/acme/app/pull/14",
                 baseRefName: "main",
                 headRefName: "feature/another-branch",
               },
               {
                 number: 15,
                 title: "Valid PR title",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/15",
+                url: "https://github.com/acme/app/pull/15",
                 baseRefName: "main",
                 headRefName: "feature/status-valid-pr-entry",
               },
@@ -837,7 +837,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 15,
         title: "Valid PR title",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/15",
+        url: "https://github.com/acme/app/pull/15",
         baseRef: "main",
         headRef: "feature/status-valid-pr-entry",
         state: "open",
@@ -943,7 +943,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         {
           number,
           title: headRefName,
-          url: `https://github.com/pingdotgg/codething-mvp/pull/${number}`,
+          url: `https://github.com/acme/app/pull/${number}`,
           baseRefName: "main",
           headRefName,
           state: "open",
@@ -1019,7 +1019,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const pullRequest = (number: number, state: "open" | "merged"): FakeChangeRequest => ({
         number,
         title: "Settled",
-        url: `https://github.com/pingdotgg/codething-mvp/pull/${number}`,
+        url: `https://github.com/acme/app/pull/${number}`,
         baseRefName: "main",
         headRefName: "feature/settled",
         state,
@@ -1317,7 +1317,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  // regression: #8600 settle threads server-side
+  // regression: settle threads server-side
   it.effect("branch PR lookup propagates provider failures", () =>
     Effect.gen(function* () {
       const repoDir = yield* makeTempDir("yunoo-git-manager-");
@@ -1696,12 +1696,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const forkDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "fork-seed", forkDir]);
       // Origin is the base repository; a lone remote would be the base itself.
-      yield* runGit(repoDir, [
-        "remote",
-        "add",
-        "origin",
-        "git@github.com:pingdotgg/codething-mvp.git",
-      ]);
+      yield* runGit(repoDir, ["remote", "add", "origin", "git@github.com:acme/app.git"]);
       yield* runGit(repoDir, ["checkout", "-b", "statemachine"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "fork-pr.txt"), "fork pr\n");
       yield* runGit(repoDir, ["add", "fork-pr.txt"]);
@@ -1712,7 +1707,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork-seed",
-        "git@github.com:jasonLaster/codething-mvp.git",
+        "git@github.com:forker/app.git",
         forkDir,
       );
 
@@ -1723,14 +1718,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 488,
                 title: "Rebase this PR on latest main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/488",
+                url: "https://github.com/acme/app/pull/488",
                 baseRefName: "main",
                 headRefName: "statemachine",
                 state: "open",
                 updatedAt: "2026-03-10T07:00:00Z",
                 isCrossRepository: true,
-                headRepositoryNameWithOwner: "jasonLaster/codething-mvp",
-                headRepositoryOwnerLogin: "jasonLaster",
+                headRepositoryNameWithOwner: "forker/app",
+                headRepositoryOwnerLogin: "forker",
               },
             ],
           ],
@@ -1742,7 +1737,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 488,
         title: "Rebase this PR on latest main",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/488",
+        url: "https://github.com/acme/app/pull/488",
         baseRef: "main",
         headRef: "statemachine",
         state: "open",
@@ -1773,7 +1768,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork-seed",
-        "git@github.com:contributor/codething-mvp.git",
+        "git@github.com:contributor/app.git",
         forkDir,
       );
 
@@ -1784,13 +1779,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 777,
                 title: "Fork PR from main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/777",
+                url: "https://github.com/acme/app/pull/777",
                 baseRefName: "main",
                 headRefName: "main",
                 state: "open",
                 updatedAt: "2026-03-10T07:00:00Z",
                 isCrossRepository: true,
-                headRepositoryNameWithOwner: "contributor/codething-mvp",
+                headRepositoryNameWithOwner: "contributor/app",
                 headRepositoryOwnerLogin: "contributor",
               },
             ],
@@ -1803,7 +1798,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 777,
         title: "Fork PR from main",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/777",
+        url: "https://github.com/acme/app/pull/777",
         baseRef: "main",
         headRef: "main",
         state: "open",
@@ -1830,7 +1825,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 23,
                 title: "Merged PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/23",
+                url: "https://github.com/acme/app/pull/23",
                 baseRefName: "feature/status-default-branch-target",
                 headRefName: "main",
                 state: "merged",
@@ -1865,7 +1860,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 54,
                 title: "Reverse merge from main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/54",
+                url: "https://github.com/acme/app/pull/54",
                 baseRefName: "je-filter-list",
                 headRefName: "main",
                 state: "merged",
@@ -1890,12 +1885,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* initRepo(repoDir);
       const forkDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", forkDir]);
-      yield* runGit(repoDir, [
-        "remote",
-        "add",
-        "upstream",
-        "git@github.com:pingdotgg/codething-mvp.git",
-      ]);
+      yield* runGit(repoDir, ["remote", "add", "upstream", "git@github.com:acme/app.git"]);
       yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
       yield* runGit(repoDir, ["remote", "set-head", "origin", "main"]);
       // What a new worktree thread gets: its start point as upstream, nothing published.
@@ -1914,39 +1904,39 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:contributor/codething-mvp.git",
+        "git@github.com:contributor/app.git",
         forkDir,
       );
 
       const forkPullRequest = {
         baseRefName: "main",
         isCrossRepository: true,
-        headRepositoryNameWithOwner: "contributor/codething-mvp",
+        headRepositoryNameWithOwner: "contributor/app",
         headRepositoryOwnerLogin: "contributor",
       } as const;
       const { service, calls } = createFakeSourceControlProvider({
         prListByRepository: {
-          "contributor/codething-mvp": [
+          "contributor/app": [
             {
               number: 12,
               title: "Merged inside the fork",
-              url: "https://github.com/contributor/codething-mvp/pull/12",
+              url: "https://github.com/contributor/app/pull/12",
               baseRefName: "main",
               headRefName: "feature/fork-merged",
               state: "merged",
               isCrossRepository: false,
-              headRepositoryNameWithOwner: "contributor/codething-mvp",
+              headRepositoryNameWithOwner: "contributor/app",
               headRepositoryOwnerLogin: "contributor",
             },
             {
               number: 13,
               title: "Open inside the fork",
-              url: "https://github.com/contributor/codething-mvp/pull/13",
+              url: "https://github.com/contributor/app/pull/13",
               baseRefName: "main",
               headRefName: "feature/fork-open",
               state: "open",
               isCrossRepository: false,
-              headRepositoryNameWithOwner: "contributor/codething-mvp",
+              headRepositoryNameWithOwner: "contributor/app",
               headRepositoryOwnerLogin: "contributor",
             },
           ],
@@ -1957,7 +1947,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               ...forkPullRequest,
               number: 300,
               title: "Fork main",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/300",
+              url: "https://github.com/acme/app/pull/300",
               headRefName: "main",
               state: "merged",
             },
@@ -1967,7 +1957,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               ...forkPullRequest,
               number: 224,
               title: "Fork feature",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/224",
+              url: "https://github.com/acme/app/pull/224",
               headRefName: "feature/published",
               state: "open",
             },
@@ -1977,8 +1967,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const { manager } = yield* makeManager({
         sourceControlProvider: {
           ...service,
-          createsChangeRequestsIn: ({ repository }) =>
-            Effect.succeed(repository === "pingdotgg/codething-mvp"),
+          createsChangeRequestsIn: ({ repository }) => Effect.succeed(repository === "acme/app"),
         },
       });
 
@@ -2013,7 +2002,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(mergedInFork).toMatchObject({
         number: 12,
         state: "merged",
-        repositoryKey: "github.com/contributor/codething-mvp",
+        repositoryKey: "github.com/contributor/app",
       });
       expect(
         yield* manager.branchPullRequest(
@@ -2046,7 +2035,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 49,
                   title: "Release dev to main",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/49",
+                  url: "https://github.com/acme/app/pull/49",
                   baseRefName: "main",
                   headRefName: "dev",
                   state: "merged",
@@ -2082,7 +2071,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 88,
                 title: "Pushed without -u",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/88",
+                url: "https://github.com/acme/app/pull/88",
                 baseRefName: "main",
                 headRefName: "feature/pushed-plain",
                 state: "open",
@@ -2105,12 +2094,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const repoDir = yield* makeTempDir("yunoo-git-manager-");
       yield* initRepo(repoDir);
       yield* runGit(repoDir, ["checkout", "-b", "feature/status-open-over-merged"]);
-      yield* runGit(repoDir, [
-        "remote",
-        "add",
-        "origin",
-        "https://github.com/pingdotgg/codething-mvp.git",
-      ]);
+      yield* runGit(repoDir, ["remote", "add", "origin", "https://github.com/acme/app.git"]);
 
       const { manager } = yield* makeManager({
         providerScenario: {
@@ -2119,7 +2103,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 45,
                 title: "Merged PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/45",
+                url: "https://github.com/acme/app/pull/45",
                 baseRefName: "main",
                 headRefName: "feature/status-open-over-merged",
                 state: "merged",
@@ -2129,7 +2113,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 46,
                 title: "Open PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/46",
+                url: "https://github.com/acme/app/pull/46",
                 baseRefName: "main",
                 headRefName: "feature/status-open-over-merged",
                 state: "open",
@@ -2145,7 +2129,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 46,
         title: "Open PR",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/46",
+        url: "https://github.com/acme/app/pull/46",
         baseRef: "main",
         headRef: "feature/status-open-over-merged",
         state: "open",
@@ -2166,7 +2150,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const existingPr = {
         number: 214,
         title: "Sticky PR",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/214",
+        url: "https://github.com/acme/app/pull/214",
         baseRefName: "main",
         headRefName: "feature/pr-sticky",
       };
@@ -2529,7 +2513,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 77,
                   title: "Add no-upstream PR flow",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/77",
+                  url: "https://github.com/acme/app/pull/77",
                   baseRefName: "main",
                   headRefName: "feature/no-upstream-pr",
                 },
@@ -2699,7 +2683,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 505,
                 title: "Master default",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/505",
+                url: "https://github.com/acme/app/pull/505",
                 baseRefName: "master",
                 headRefName: "feature/master-default",
               },
@@ -2785,7 +2769,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 506,
                   title: "Feature",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/506",
+                  url: "https://github.com/acme/app/pull/506",
                   baseRefName: "develop",
                   headRefName: "yunoo/feature",
                 },
@@ -2825,7 +2809,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 42,
                 title: "Existing PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/42",
+                url: "https://github.com/acme/app/pull/42",
                 baseRefName: "main",
                 headRefName: "feature/existing-pr",
               },
@@ -2847,7 +2831,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         cta: {
           kind: "open_pr",
           label: "View PR",
-          url: "https://github.com/pingdotgg/codething-mvp/pull/42",
+          url: "https://github.com/acme/app/pull/42",
         },
       });
       expect(providerCalls.some((call) => call.operation === "getChangeRequest")).toBe(false);
@@ -2858,8 +2842,8 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     Effect.sync(() => {
       const headContext = {
         headBranch: "statemachine",
-        headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
-        headRepositoryOwnerLogin: "pingdotgg",
+        headRepositoryNameWithOwner: "acme/app",
+        headRepositoryOwnerLogin: "acme",
         isCrossRepository: true,
       };
 
@@ -2868,14 +2852,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 41,
             title: "Same-repo PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/41",
+            url: "https://github.com/acme/app/pull/41",
             baseRefName: "main",
             headRefName: "statemachine",
             state: "open",
             updatedAt: Option.none(),
             isCrossRepository: false,
-            headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
-            headRepositoryOwnerLogin: "pingdotgg",
+            headRepositoryNameWithOwner: "acme/app",
+            headRepositoryOwnerLogin: "acme",
           },
           headContext,
         ),
@@ -2886,14 +2870,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 142,
             title: "Fork PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/142",
+            url: "https://github.com/acme/app/pull/142",
             baseRefName: "main",
             headRefName: "statemachine",
             state: "open",
             updatedAt: Option.none(),
             isCrossRepository: true,
-            headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
-            headRepositoryOwnerLogin: "pingdotgg",
+            headRepositoryNameWithOwner: "acme/app",
+            headRepositoryOwnerLogin: "acme",
           },
           headContext,
         ),
@@ -3659,7 +3643,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const open = {
         number: 7,
         title: "Feature",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/7",
+        url: "https://github.com/acme/app/pull/7",
         baseRefName: "main",
         headRefName: "feature/unpushed",
       };
@@ -3696,9 +3680,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         body: "Body",
         draft: true,
       });
-      expect(actions).toMatchObject([
-        { repository: "pingdotgg/codething-mvp", number: 7, action: "draft" },
-      ]);
+      expect(actions).toMatchObject([{ repository: "acme/app", number: 7, action: "draft" }]);
 
       // A draft of a PR the host does not list yet is still an opened PR, with the reason.
       const unlisted = yield* makeManager({
@@ -3850,11 +3832,11 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         expect(yield* heads("origin")).toEqual(["refs/heads/main"]);
         expect(created(unsupported.providerCalls)).toEqual([]);
 
-        const privateRemote = { url: companionDir, repository: "pingdotgg/codething-mvp.private" };
+        const privateRemote = { url: companionDir, repository: "acme/app.private" };
         const open = {
           number: 9,
           title: "Fix",
-          url: "https://source.tanstack.com/@pingdotgg/codething-mvp/pull/9",
+          url: "https://source.tanstack.com/@acme/app/pull/9",
           baseRefName: "main",
           headRefName: "sec/fix",
           headRepositoryNameWithOwner: privateRemote.repository,
@@ -3875,10 +3857,10 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             "--abbrev-ref",
             "sec/fix@{upstream}",
           ])).stdout.trim(),
-        ).toBe("pingdotgg/sec/fix");
+        ).toBe("acme/sec/fix");
         expect(
           (yield* runGit(repoDir, ["config", "--get", "branch.sec/fix.pushRemote"])).stdout.trim(),
-        ).toBe("pingdotgg");
+        ).toBe("acme");
         expect(
           supported.providerCalls.flatMap((call) =>
             call.operation === "createChangeRequest" ? [call] : [],
@@ -3982,13 +3964,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@github.com:acme/app.git",
         originDir,
       );
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork",
-        "git@github.com:octocat/codething-mvp.git",
+        "git@github.com:octocat/app.git",
         forkDir,
       );
       yield* runGit(repoDir, ["config", "remote.pushDefault", "fork"]);
@@ -4220,7 +4202,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 188,
                   title: "Add stacked git actions",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+                  url: "https://github.com/acme/app/pull/188",
                   baseRefName: "main",
                   headRefName: "feature/no-fork-match",
                   state: "open",
@@ -4243,7 +4225,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           cta: {
             kind: "open_pr",
             label: "View PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+            url: "https://github.com/acme/app/pull/188",
           },
         });
         expect(
@@ -4265,12 +4247,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const forkDir = yield* createBareRemote();
         yield* runGit(repoDir, ["remote", "add", "fork-seed", forkDir]);
         // A lone remote would be treated as the base repository.
-        yield* runGit(repoDir, [
-          "remote",
-          "add",
-          "origin",
-          `git@${kind}.com:pingdotgg/codething-mvp.git`,
-        ]);
+        yield* runGit(repoDir, ["remote", "add", "origin", `git@${kind}.com:acme/app.git`]);
         yield* runGit(repoDir, ["checkout", "-b", "statemachine"]);
         NodeFS.writeFileSync(NodePath.join(repoDir, "changes.txt"), "change\n");
         yield* runGit(repoDir, ["add", "changes.txt"]);
@@ -4295,7 +4272,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                   {
                     number: 188,
                     title: "Add stacked git actions",
-                    url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+                    url: "https://github.com/acme/app/pull/188",
                     baseRefName: "main",
                     headRefName: "statemachine",
                     state: "open",
@@ -4344,12 +4321,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* initRepo(repoDir);
       const forkDir = yield* createBareRemote();
       yield* runGit(repoDir, ["remote", "add", "origin", forkDir]);
-      yield* runGit(repoDir, [
-        "remote",
-        "add",
-        "upstream",
-        "git@github.com:pingdotgg/codething-mvp.git",
-      ]);
+      yield* runGit(repoDir, ["remote", "add", "upstream", "git@github.com:acme/app.git"]);
       yield* runGit(repoDir, ["config", "remote.upstream.gh-resolved", "base"]);
       yield* runGit(repoDir, ["checkout", "-b", "feature/fork-only"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "fork-only.txt"), "fork only\n");
@@ -4359,7 +4331,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:octocat/codething-mvp.git",
+        "git@github.com:octocat/app.git",
         forkDir,
       );
 
@@ -4367,8 +4339,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const { manager } = yield* makeManager({
         sourceControlProvider: {
           ...service,
-          createsChangeRequestsIn: ({ repository }) =>
-            Effect.succeed(repository === "pingdotgg/codething-mvp"),
+          createsChangeRequestsIn: ({ repository }) => Effect.succeed(repository === "acme/app"),
         },
       });
       const result = yield* runStackedAction(manager, { cwd: repoDir, action: "create_pr" });
@@ -4565,7 +4536,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         pullRequest: {
           number: 91,
           title: "Safe checkout PR",
-          url: "https://github.com/pingdotgg/codething-mvp/pull/91",
+          url: "https://github.com/acme/app/pull/91",
           baseRefName: "main",
           headRefName: "feature/pr-safe",
           state: "open",
@@ -4785,7 +4756,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         );
         expect(
           (yield* runGit(repoDir, ["config", "branch.feature/pr-safe.yunoo-pull-request"])).stdout,
-        ).toBe("https://github.com/pingdotgg/codething-mvp/pull/91\n");
+        ).toBe("https://github.com/acme/app/pull/91\n");
       }),
   );
 
@@ -4840,16 +4811,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 65,
               title: "Local upstream PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/65",
+              url: "https://github.com/acme/app/pull/65",
               baseRefName: "main",
               headRefName: "feature/pr-local-upstream",
               state: "open",
               isCrossRepository: false,
-              headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
-              headRepositoryOwnerLogin: "pingdotgg",
+              headRepositoryNameWithOwner: "acme/app",
+              headRepositoryOwnerLogin: "acme",
             },
             repositoryCloneUrls: {
-              "pingdotgg/codething-mvp": {
+              "acme/app": {
                 url: remoteDir,
                 sshUrl: remoteDir,
               },
@@ -4994,16 +4965,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 81,
               title: "Fork PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/81",
+              url: "https://github.com/acme/app/pull/81",
               baseRefName: "main",
               headRefName: "feature/pr-fork",
               state: "open",
               isCrossRepository: true,
-              headRepositoryNameWithOwner: "octocat/codething-mvp",
+              headRepositoryNameWithOwner: "octocat/app",
               headRepositoryOwnerLogin: "octocat",
             },
             repositoryCloneUrls: {
-              "octocat/codething-mvp": {
+              "octocat/app": {
                 url: forkDir,
                 sshUrl: forkDir,
               },
@@ -5125,7 +5096,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 88,
               title: "Existing branch PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/88",
+              url: "https://github.com/acme/app/pull/88",
               baseRefName: "main",
               headRefName: "feature/pr-existing",
               state: localBranch.startsWith("settled") ? "merged" : "open",
@@ -5136,11 +5107,11 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                     ? localHead
                     : pullHead,
               isCrossRepository: false,
-              headRepositoryNameWithOwner: "pingdotgg/codething-mvp",
-              headRepositoryOwnerLogin: "pingdotgg",
+              headRepositoryNameWithOwner: "acme/app",
+              headRepositoryOwnerLogin: "acme",
             },
             repositoryCloneUrls: {
-              "pingdotgg/codething-mvp": { url: remoteDir, sshUrl: remoteDir },
+              "acme/app": { url: remoteDir, sshUrl: remoteDir },
             },
           },
         });
@@ -5211,7 +5182,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 84,
               title: "Reused stale PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/84",
+              url: "https://github.com/acme/app/pull/84",
               baseRefName: "main",
               headRefName: "feature/pr-reused-stale",
               state,
@@ -5281,7 +5252,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 86,
             title: "Force-pushed PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/86",
+            url: "https://github.com/acme/app/pull/86",
             baseRefName: "main",
             headRefName: "feature/pr-force-pushed",
             state: "open",
@@ -5360,7 +5331,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 87,
             title: "Local commit PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/87",
+            url: "https://github.com/acme/app/pull/87",
             baseRefName: "main",
             headRefName: "feature/pr-local-commit",
             state: "open",
@@ -5435,7 +5406,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 89,
             title: "Dirty worktree PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/89",
+            url: "https://github.com/acme/app/pull/89",
             baseRefName: "main",
             headRefName: "feature/pr-dirty-worktree",
             state: "open",
@@ -5504,19 +5475,19 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const { manager } = yield* makeManager({
           providerScenario: {
             repositoryCloneUrls: forkDir
-              ? { "contributor/codething-mvp": { url: forkDir, sshUrl: forkDir } }
+              ? { "contributor/app": { url: forkDir, sshUrl: forkDir } }
               : {},
             pullRequest: {
               number: 78,
               title: "Paginated PR worktree",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/78",
+              url: "https://github.com/acme/app/pull/78",
               baseRefName: "main",
               headRefName: headBranch,
               state: "open",
               isCrossRepository,
               ...(isCrossRepository
                 ? {
-                    headRepositoryNameWithOwner: "contributor/codething-mvp",
+                    headRepositoryNameWithOwner: "contributor/app",
                     headRepositoryOwnerLogin: "contributor",
                   }
                 : {}),
@@ -5561,7 +5532,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 90,
             title: "Pull ref only PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/90",
+            url: "https://github.com/acme/app/pull/90",
             baseRefName: "main",
             headRefName: "feature/pr-ref-only",
             state: "open",
@@ -5624,7 +5595,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 93,
             title: "Merge request ref only",
-            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/93",
+            url: "https://gitlab.com/acme/app/-/merge_requests/93",
             baseRefName: "main",
             headRefName: "feature/mr-ref-only",
             state: "open",
@@ -5678,16 +5649,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 94,
             title: "Fork main collision PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/94",
+            url: "https://github.com/acme/app/pull/94",
             baseRefName: "main",
             headRefName: "main",
             state: "open",
             isCrossRepository: true,
-            headRepositoryNameWithOwner: "octocat/codething-mvp",
+            headRepositoryNameWithOwner: "octocat/app",
             headRepositoryOwnerLogin: "octocat",
           },
           repositoryCloneUrls: {
-            "octocat/codething-mvp": {
+            "octocat/app": {
               url: forkDir,
               sshUrl: forkDir,
             },
@@ -5778,16 +5749,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 83,
             title: "Reused Fork PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/83",
+            url: "https://github.com/acme/app/pull/83",
             baseRefName: "main",
             headRefName: "feature/pr-reused-fork",
             state: "open",
             isCrossRepository: true,
-            headRepositoryNameWithOwner: "octocat/codething-mvp",
+            headRepositoryNameWithOwner: "octocat/app",
             headRepositoryOwnerLogin: "octocat",
           },
           repositoryCloneUrls: {
-            "octocat/codething-mvp": {
+            "octocat/app": {
               url: forkDir,
               sshUrl: forkDir,
             },
@@ -5829,7 +5800,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 79,
               title: "Root-only PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/79",
+              url: "https://github.com/acme/app/pull/79",
               baseRefName: "main",
               headRefName: "feature/pr-root-only",
               state: "open",
@@ -5884,7 +5855,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 201,
                 title: "PR only branch",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/201",
+                url: "https://github.com/acme/app/pull/201",
                 baseRefName: "main",
                 headRefName: "feature/pr-only-follow-up",
                 state: "open",

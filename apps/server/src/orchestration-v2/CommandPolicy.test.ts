@@ -163,7 +163,7 @@ it.each([
   );
 });
 
-// regression: #26695 an interrupt-restart steer cancels Copilot's background agents
+// regression: an interrupt-restart steer cancels Copilot's background agents
 it("queues a steer for a provider that cannot steer either way", () => {
   const projection = dispatchProjection(
     capabilities((current) => ({
@@ -210,7 +210,7 @@ it("queues a steer for a provider that cannot steer either way", () => {
   );
 });
 
-// regression: #32606 a slash command steered into a running turn replaced the task
+// regression: a slash command steered into a running turn replaced the task
 it.each([
   ["/compact", { type: "queue_after_active" }],
   ["/home/me/x.ts fails", { type: "steer_active", targetRunId: activeRunId }],

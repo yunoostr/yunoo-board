@@ -20,7 +20,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import type * as EffectAcpProtocol from "effect-acp/protocol";
+import type * as EffectAcpProtocol from "@yunoo/effect-acp/protocol";
 
 import { ACP_PROTOCOL } from "@yunoo/provider-acp/server/adapter";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";

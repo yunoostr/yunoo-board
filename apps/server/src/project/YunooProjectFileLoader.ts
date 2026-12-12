@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,8 +8,6 @@ import * as Schema from "effect/Schema";
 
 import { YUNOO_PROJECT_FILE_NAME, type YunooProjectFile } from "@yunoo/contracts";
 import { YunooProjectFileFromJson } from "@yunoo/shared/yunooProjectFile";
-
-import { warnLegacyProjectFile } from "./legacyProjectFile.ts";
 
 const decodeYunooProjectFileJson = Schema.decodeEffect(YunooProjectFileFromJson);
 
@@ -73,11 +70,7 @@ export const make = Effect.gen(function* () {
           }),
         );
       };
-      let raw = yield* readNamed(YUNOO_PROJECT_FILE_NAME);
-      if (Option.isNone(raw)) {
-        raw = yield* readNamed(LEGACY_PROJECT_FILE_NAME);
-        if (Option.isSome(raw)) yield* warnLegacyProjectFile(workspaceRoot);
-      }
+      const raw = yield* readNamed(YUNOO_PROJECT_FILE_NAME);
       if (Option.isNone(raw)) {
         return Option.none<YunooProjectFile>();
       }

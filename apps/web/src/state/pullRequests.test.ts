@@ -354,11 +354,7 @@ describe("pull request list answers across a reload", () => {
     listAnswers.set(
       remote,
       Atom.make(
-        AsyncResult.failure(
-          Cause.fail(
-            new Error("Relay could not reach the environment endpoint (endpoint_request_failed)."),
-          ),
-        ),
+        AsyncResult.failure(Cause.fail(new Error("Could not reach the environment endpoint."))),
       ),
     );
 
@@ -370,7 +366,7 @@ describe("pull request list answers across a reload", () => {
     expect(view.data?.entries.map((row) => [row.environmentId, row.number])).toEqual([[local, 1]]);
     expect(view.error).toEqual({
       environmentId: remote,
-      message: "Relay could not reach the environment endpoint (endpoint_request_failed).",
+      message: "Could not reach the environment endpoint.",
     });
   });
 });

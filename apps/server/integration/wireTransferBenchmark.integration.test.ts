@@ -1091,7 +1091,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           const projections = yield* ProjectionStore.ProjectionStoreV2;
           const sink = yield* EventSink.EventSinkV2;
           return Layer.mock(ThreadManagementService.ThreadManagementService)({
-            ensureLegacyTranscript: () => Effect.void,
             dispatch: (command) => {
               if (command.type === "message.dispatch") {
                 const providerInstanceId = ProviderInstanceId.make(CODEX_PROVIDER);
@@ -1523,7 +1522,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "wire-bench-session",
-          legacyCookieNames: [],
           markConnected: () => Effect.void,
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,

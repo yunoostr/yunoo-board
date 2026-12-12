@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { expect } from "e2e";
 
 import { environmentId, runPromise, test, WEB } from "./yunoo.ts";
@@ -16,7 +15,7 @@ test(
     });
     const target = await yunoo.thread({ project, title: "Release notes", messages: ["Notes"] });
     const environment = await runPromise(environmentId(app.baseUrl ?? ""));
-    const href = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/${environment}/${encodeURIComponent(source.threadId)}`;
+    const href = `yunoo-thread://v2/${environment}/${encodeURIComponent(source.threadId)}`;
     await yunoo.open(target);
     await screen.getByRole("textbox").tap();
 

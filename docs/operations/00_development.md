@@ -27,7 +27,7 @@ Open the pairing URL printed by the dev runner (the bare origin does not authent
 ## Running dev servers
 
 - `vp run dev` (server + web), `vp run dev:desktop` (Electron), `vp run dev:server`, `vp run dev:web`. See [apps/mobile/README.md](../../apps/mobile/README.md) for mobile.
-- To hot reload a trusted worktree in the desktop app you already have open, run `vp run dev:web` in that worktree and paste its **Local** URL into **View → Use Custom Frontend…**. This starts only Vite. The checkout needs the desktop frontend plugin in its Vite config and a compatible desktop bridge and server API. Leave cloud relay settings unset to inherit the desktop build’s public configuration. See [custom frontends](../user/custom-frontends.md) for LAN and Tailscale setup, verification and recovery.
+- To hot reload a trusted worktree in the desktop app you already have open, run `vp run dev:web` in that worktree and paste its **Local** URL into **View → Use Custom Frontend…**. This starts only Vite. The checkout needs the desktop frontend plugin in its Vite config and a compatible desktop bridge and server API. See [custom frontends](../user/custom-frontends.md) for LAN and Tailscale setup, verification and recovery.
 - Pass flags directly after the task name (e.g. `vp run dev --home-dir /tmp/yunoo-dev`, `--browser`).
 - **State and ports:** Linked worktrees default to `<worktree>/.yunoo/userdata` (outranking `YUNOO_HOME`) and seed on first start from a read-only snapshot of `~/.yunoo/userdata/statev2.sqlite` when it is at most 500 MiB (`--no-seed` or `YUNOO_DEV_SEED=0` skips; `vp run migrate-dev-db` refreshes manually). Plain clones and the main checkout default to `~/.yunoo/dev`. Never point a dev server at `~/.yunoo/userdata`. Read actual ports from `[dev-runner]` output (`YUNOO_PORT_OFFSET` / `YUNOO_DEV_INSTANCE` override).
 - **Resource monitor:** First start builds `native/resource-monitor` via Cargo when missing; without Rust, dev starts without process telemetry.
@@ -54,7 +54,32 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, and React Compiler coverage).
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
+- Run `node -e` snippets from the owning package; `effect` does not resolve from the repo root.
+- `packages/shared` exposes subpath exports and no barrel.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
+
+## Agent rules for dev servers and test data
+
+- Start dev servers, Metro and builds from your own shell so they exit with your session. Do not detach them with `systemd-run`, `nohup`, `setsid` or `tmux` unless asked, and stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite and server processes).
+- With `vp run dev --share`, wait for `pairingUrl:` and hand the full URL to the user. Do not wire `tailscale serve` by hand, open the URL yourself or consume the user's one-time pairing link. `node apps/server/src/bin.ts pair` mints another.
+- Test data: copy in, never symlink, and refresh `statev2.sqlite`. Bring `secrets` and `settings.json` only if the flow under test needs them.
+- Put extra `git worktree add` checkouts next to the current worktree, not in `/tmp`, and remove them when done.
+- Kill a port owner only after confirming `/proc/<pid>/cwd` is your worktree.
+
+## Before calling frontend work done
+
+Most defects here are a change that works on the tested path and is missing elsewhere. Check each entry and say which applied:
+
+- **Entry points:** chat view, settings, command palette, keybindings.
+- **Clients:** web, desktop (Electron shell and IPC), `apps/mobile` and `apps/mobile-nitro`. Shared logic lives in `packages/client-runtime`.
+- **Providers:** every adapter needs a decision, even "not supported here".
+- **Agents:** a capability a user triggers should be a service method reachable by MCP tools and scheduled tasks, not inline handler code.
+- **Contracts:** wire changes live in `packages/contracts`.
+- **Reverse states:** every way in has a way out and a way to see it (snooze and unsnooze, close and reopen).
+- **Connection modes:** local and remote (LAN, Tailscale), multi-device, multi-environment.
+- **Languages:** translations in `apps/{web,mobile}/src/i18n/translations` and `apps/marketing/src/i18n`.
+- **Docs:** does the change make existing guidance inaccurate?
+- **Real client pass:** use `test-yunoo-app` (web) or `test-yunoo-mobile` (mobile), with the free `Replay (dev)` provider unless the change needs a real one. Subagents do not launch dev servers. On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro.
 
 ## Desktop artifacts
 

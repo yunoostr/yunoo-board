@@ -1,5 +1,5 @@
 import type { TurnTokenUsage } from "@yunoo/contracts";
-import type * as EffectCodexSchema from "effect-codex-app-server/schema";
+import type * as EffectCodexSchema from "@yunoo/effect-codex-app-server/schema";
 
 type CodexCumulativeTokenUsage = {
   readonly inputTokens: number;

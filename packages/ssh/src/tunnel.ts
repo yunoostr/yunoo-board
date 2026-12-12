@@ -1,6 +1,7 @@
 import {
   DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
   DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
+  REPOSITORY_RAW_URL,
 } from "@yunoo/contracts";
 import type {
   DesktopSshEnvironmentBootstrap,
@@ -560,7 +561,7 @@ if ! yunoo_runtime_ready; then
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$YUNOO_ARCHIVE" >&2; exit 1
     fi || {
-      printf 'Could not download yunoo %s from %s. If this host cannot reach it, install yunoo %s on it with https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.sh (YUNOO_VERSION=%s; YUNOO_RELEASE_BASE_URL selects a mirror).\\n' "$YUNOO_ARCHIVE_VERSION" "$YUNOO_RELEASE_BASE_URL_SHOWN" "$YUNOO_ARCHIVE_VERSION" "$YUNOO_ARCHIVE_VERSION" >&2
+      printf 'Could not download yunoo %s from %s. If this host cannot reach it, install yunoo %s on it with ${REPOSITORY_RAW_URL}/scripts/install.sh (YUNOO_VERSION=%s; YUNOO_RELEASE_BASE_URL selects a mirror).\\n' "$YUNOO_ARCHIVE_VERSION" "$YUNOO_RELEASE_BASE_URL_SHOWN" "$YUNOO_ARCHIVE_VERSION" "$YUNOO_ARCHIVE_VERSION" >&2
       exit 1
     }
   }

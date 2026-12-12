@@ -34,7 +34,7 @@ describe("resolveMarkdownFileLinkPath", () => {
 describe("resolveWorkspaceRelativeFilePath", () => {
   it("converts absolute paths inside the workspace", () => {
     expect(
-      resolveWorkspaceRelativeFilePath("/Users/julius/repo", "/Users/julius/repo/src/main.ts"),
+      resolveWorkspaceRelativeFilePath("/Users/alice/repo", "/Users/alice/repo/src/main.ts"),
     ).toBe("src/main.ts");
     expect(resolveWorkspaceRelativeFilePath("C:\\repo", "c:\\repo\\src\\main.ts")).toBe(
       "src/main.ts",

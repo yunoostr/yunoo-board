@@ -86,7 +86,7 @@ describe("V2 context window presentation", () => {
   });
 });
 
-describe("live provider-turn usage (#8144)", () => {
+describe("live provider-turn usage", () => {
   it("prefers the provider's live report over compaction items", () => {
     const usage = decodeTokenUsage({
       usedTokens: 42_000,

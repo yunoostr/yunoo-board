@@ -2,7 +2,7 @@ import type { PullRequestActivity, PullRequestCheck, PullRequestComment } from "
 import { describe, expect, it } from "vite-plus/test";
 import { pullRequestChecksSummary, pullRequestReviewSummary } from "./pullRequestStatus";
 
-const author = { login: "julius", name: null, avatarUrl: null };
+const author = { login: "alice", name: null, avatarUrl: null };
 function review(state: string, at: string): PullRequestComment {
   return {
     id: `${state}:${at}`,
@@ -66,7 +66,7 @@ describe("mobile overview review status", () => {
         review("COMMENTED", "2026-10-10T10:00:00Z"),
       ]),
     );
-    expect(result.title).toBe("Approved by julius");
+    expect(result.title).toBe("Approved by alice");
     expect(result.reviews).toHaveLength(1);
     expect(
       pullRequestReviewSummary(

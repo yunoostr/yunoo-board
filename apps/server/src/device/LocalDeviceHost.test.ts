@@ -194,7 +194,7 @@ describe("AgentDevice startup", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  // regression: #41190 a daemon left by the previous pin keeps answering /health
+  // regression: a daemon left by the previous pin keeps answering /health
   it.effect("hands a daemon recorded at another agent-device version to the pinned client", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -240,7 +240,7 @@ describe("AgentDevice startup", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  // regression: #51442 a registration without a start time left the client waiting forever
+  // regression: a registration without a start time left the client waiting forever
   it.effect("reports an unproven daemon registration when startup times out on it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -273,7 +273,7 @@ describe("AgentDevice startup", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  // regression: #33552 a daemon left by a previous server survived every later graceful quit
+  // regression: a daemon left by a previous server survived every later graceful quit
   it.effect("stops a previous server's daemon with the current pin when its version is gone", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -348,7 +348,7 @@ const diagnose = (
   );
 
 describe("device host environment", () => {
-  // regression: #51442 agent-device runs a bare `powershell.exe` to read its own start time
+  // regression: agent-device runs a bare `powershell.exe` to read its own start time
   it.effect("puts Windows PowerShell ahead of PATH on Windows", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -366,7 +366,7 @@ describe("device host environment", () => {
 });
 
 describe("Android SDK availability", () => {
-  // regression: #30629 connected phones were hidden on hosts without emulator tooling
+  // regression: connected phones were hidden on hosts without emulator tooling
   it.effect("supports connected Android devices with only Platform-Tools installed", () =>
     Effect.gen(function* () {
       expect(yield* diagnose(["/sdk/platform-tools/adb"], { ANDROID_HOME: "/sdk" })).toBeNull();

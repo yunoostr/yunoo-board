@@ -1,4 +1,3 @@
-import { withLegacyEnv } from "@yunoo/shared/legacyEnv";
 import { imageMimeTypeFromBytes } from "@yunoo/shared/image";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NodeUtil from "node:util";
@@ -553,7 +552,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
             environment: {
               ...options.environment,
-              ...withLegacyEnv({ YUNOO_THREAD_ID: input.threadId }),
+              YUNOO_THREAD_ID: input.threadId,
             },
             mcpSession,
             extensionPath,

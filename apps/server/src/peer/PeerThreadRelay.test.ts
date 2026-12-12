@@ -72,7 +72,6 @@ const serveBox = Effect.gen(function* () {
   const closed = yield* Deferred.make<void>();
   const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
     getThreadShell: (threadId) => Effect.succeed(threadId === boxThread ? boxShell : null),
-    ensureLegacyTranscript: () => Effect.void,
     getThreadSnapshotWindow: () =>
       Effect.succeed({ snapshotSequence: 7, projection: boxProjection } as never),
     streamStoredEventsFrom: () =>
@@ -347,7 +346,6 @@ it.effect(
         );
         const threads = Layer.mock(ThreadManagement.ThreadManagementService)({
           getThreadShell: (threadId) => Effect.succeed(threadId === boxThread ? boxShell : null),
-          ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshotWindow: () =>
             Effect.succeed({ snapshotSequence: 12, projection: richProjection } as never),
           streamStoredEventsFrom: () => Stream.fromQueue(live),

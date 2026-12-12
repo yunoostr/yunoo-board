@@ -705,7 +705,7 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       .map((tool) => `mcp__yunoo__${tool.name}`)
       .sort();
 
-    // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
+    // regression: Claude Plan mode asks before every non-read-only MCP call
     assert.include(readOnlyToolNames, "mcp__yunoo__yunoo_background_wait");
     assert.deepEqual(
       [...ClaudeAdapterV2.CLAUDE_READ_ONLY_YUNOO_MCP_ALLOWED_TOOLS].sort(),
@@ -919,7 +919,7 @@ describe("ClaudeAdapterV2 approval presentation", () => {
 });
 
 describe("ClaudeAdapterV2 session permissions", () => {
-  // regression: #15892 an explicit user refusal must stay user_reject, not a tool failure
+  // regression: an explicit user refusal must stay user_reject, not a tool failure
   it("keeps explicit user refusals classified as user_reject", () => {
     const result = ClaudeAdapterV2.permissionResultFromDecision({
       toolName: "Bash",
@@ -933,7 +933,7 @@ describe("ClaudeAdapterV2 session permissions", () => {
     assert.equal(result.message, "User declined tool execution.");
     assert.equal(result.interrupt, undefined);
 
-    // regression: #27854 bare feedback read to Claude as a tool error, not the user's words
+    // regression: bare feedback read to Claude as a tool error, not the user's words
     const withFeedback = ClaudeAdapterV2.permissionResultFromDecision({
       toolName: "Bash",
       decision: "decline",
@@ -1368,7 +1368,7 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
     ),
   );
 
-  // regression: #15073 the SDK replaced the --settings launch argument with yunoo's settings
+  // regression: the SDK replaced the --settings launch argument with yunoo's settings
   it.effect.each([`--settings '{"skillOverrides":{"lint":"off"},"showThinkingSummaries":false}'`])(
     "merges %s beneath yunoo's settings",
     (launchArgs) =>
@@ -1399,7 +1399,7 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
       ),
   );
 
-  // regression: #26631 `~/` launch argument paths resolved under the project cwd
+  // regression: `~/` launch argument paths resolved under the project cwd
   it.effect.each([
     [
       "--settings ~/.claude/settings.json",
@@ -1436,7 +1436,7 @@ describe("ClaudeAdapterV2 append-system-prompt-file launch argument", () => {
     ),
   );
 
-  // regression: #20413 malformed append-system-prompt launch args fail before a query opens
+  // regression: malformed append-system-prompt launch args fail before a query opens
   it.effect.each([
     [
       "--append-system-prompt-file missing.md",
@@ -4794,7 +4794,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
     );
 
-    // regression: #21806 bypass policy reads the custom home and project, never ambient ~/.claude
+    // regression: bypass policy reads the custom home and project, never ambient ~/.claude
     it.effect(
       "combines a normalized custom home with project policy without reading the ambient user tier",
       () =>
@@ -4848,7 +4848,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         ),
     );
 
-    // regression: #21806 only a missing custom settings file is benign; bad policy fails
+    // regression: only a missing custom settings file is benign; bad policy fails
     it.effect(
       "distinguishes missing custom settings from unreadable, malformed, or unresolved policy",
       () =>
@@ -5279,7 +5279,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #48542 Claude Code holds a steer's `/skill` block until the turn ends
+  // regression: Claude Code holds a steer's `/skill` block until the turn ends
   it.effect("declines a steer that names an installed skill so it runs as the next turn", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -5349,7 +5349,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #15708 Stop must not silently drop a steer Claude queued behind a foreground task
+  // regression: Stop must not silently drop a steer Claude queued behind a foreground task
   it.effect.each([
     {
       readBy: "none",
@@ -5492,7 +5492,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #23948 Claude holds a steer behind a running foreground tool
+  // regression: Claude holds a steer behind a running foreground tool
   // call and goes silent, so each steer stays pending until Claude starts it.
   it.effect("keeps a steer pending until Claude starts it", () =>
     Effect.gen(function* () {
@@ -5640,7 +5640,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #34393 a provider switch replayed a $skill from the handoff history
+  // regression: a provider switch replayed a $skill from the handoff history
   it.effect("dispatches only skills from the user's text, not from inline handoff history", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -5689,7 +5689,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #15475 MCP title arriving after the tool starts must survive to completion
+  // regression: MCP title arriving after the tool starts must survive to completion
   it.effect.each([{ isError: false, title: "Check weather" }])(
     "keeps late MCP display metadata with %j",
     ({ isError, title }) =>
@@ -6507,7 +6507,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  // regression: #38284 an MCP app's update-model-context note must reach Claude's next turn
+  // regression: an MCP app's update-model-context note must reach Claude's next turn
   it.effect("sends MCP app model context with the next Claude turn", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarnessWithOptions({
@@ -6578,7 +6578,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       yield* finishTurn(1);
       // Already in Claude's history: resending it every turn would only grow the context.
       assert.notInclude(yield* runTurn(2, "Created Jira issue PROJ-42"), "PROJ-42");
-      // regression: #38541 a note the app changes mid-turn rides on the next steer, once.
+      // regression: a note the app changes mid-turn rides on the next steer, once.
       assert.notInclude(yield* steer(2, "Created Jira issue PROJ-42"), "PROJ-42");
       assert.include(yield* steer(2, "Created Jira issue PROJ-44"), "PROJ-44");
       assert.notInclude(yield* steer(2, "Created Jira issue PROJ-44"), "PROJ-44");
@@ -7077,7 +7077,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  // regression: #40477 a changed repository list was refused as a model or setting change.
+  // regression: a changed repository list was refused as a model or setting change.
   it.effect.each(["running", "finished before notification"] as const)(
     "keeps background shell work when the project's repositories change (%s)",
     (taskState) =>
@@ -7159,7 +7159,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  // regression: #34549 a model change sent with a steer was shown but never applied to the turn.
+  // regression: a model change sent with a steer was shown but never applied to the turn.
   it.effect("applies a model change sent with a steer to the running turn", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarness;
@@ -7506,7 +7506,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     );
   });
 
-  // regression: #17270 root text_delta frames stream the reply before the block's snapshot
+  // regression: root text_delta frames stream the reply before the block's snapshot
   it.effect("streams Claude assistant text deltas before the completed snapshot", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarness;
@@ -7594,7 +7594,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #15892 non-execution metadata is carried through, not guessed from result text
+  // regression: non-execution metadata is carried through, not guessed from result text
   it.effect.each(["cancelled", undefined])(
     "preserves native tool non-execution metadata %s without inferring a denial from text",
     (kind) =>
@@ -13078,7 +13078,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
   const lastReportedTurnModel = (harness: Effect.Success<typeof makeWakeHarness>) =>
     harness.events.findLast((event) => event.type === "provider_turn.updated")?.providerTurn.model;
 
-  // regression: #45785 a model changed during a turn never reached the wake that followed it.
+  // regression: a model changed during a turn never reached the wake that followed it.
   it.effect("a model change made during a turn applies before the wake that follows it", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarness;
@@ -14523,7 +14523,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #37708 a gateway that holds the request open leaves Claude silent after "requesting"
+  // regression: a gateway that holds the request open leaves Claude silent after "requesting"
   it.effect.each([
     { case: "after the prompt starts", requesting: false, backgroundProgress: false },
     { case: "after a request goes out", requesting: true, backgroundProgress: false },
@@ -14643,7 +14643,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       ),
   );
 
-  // regression: #17531 a mod that holds a tool behind a focused pane must fail the turn, not hang it
+  // regression: a mod that holds a tool behind a focused pane must fail the turn, not hang it
   it.effect.each([
     { case: "fails a turn whose mod requests focus for a pane yunoo cannot show", focus: true },
     { case: "keeps a turn running beside a passive mod pane", focus: false },
@@ -14733,7 +14733,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     ),
   );
 
-  // regression: #16897 a prompt whose uuid the session already holds must not hang or end early
+  // regression: a prompt whose uuid the session already holds must not hang or end early
   it.effect("keeps a started prompt running until its result", () =>
     Effect.gen(function* () {
       const harness = yield* makeWakeHarness;
@@ -16030,7 +16030,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       };
     });
 
-  // regression: #28331 a subagent whose process is gone must not stay running forever
+  // regression: a subagent whose process is gone must not stay running forever
   it.effect("ends a subagent whose process a Stop closed while a new turn replaced it", () =>
     Effect.gen(function* () {
       const { processQueues, changes, terminals, subagentStatus, exitFirstProcess } =
