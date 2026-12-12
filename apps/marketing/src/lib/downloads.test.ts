@@ -1,0 +1,49 @@
+import { expect, it } from "vite-plus/test";
+
+import { installerAssets, viewFor } from "./downloads";
+
+const names = [
+  "SHA256SUMS",
+  "yunoo-0.2.0-amd64.deb",
+  "yunoo-0.2.0-arm64.dmg",
+  "yunoo-0.2.0-arm64.exe",
+  "yunoo-0.2.0-darwin-arm64.tar.gz",
+  "yunoo-0.2.0-linux-arm64.tar.gz",
+  "yunoo-0.2.0-linux-x64.tar.gz",
+  "yunoo-0.2.0-win32-arm64.zip",
+  "yunoo-0.2.0-win32-x64.zip",
+  "yunoo-0.2.0-x64.dmg",
+  "yunoo-0.2.0-x64.exe",
+  "yunoo-0.2.0-x86_64.AppImage",
+];
+
+it("picks the six installers by suffix and ignores CLI archives", () => {
+  const assets = names.map((name) => ({ name, browser_download_url: `https://dl/${name}` }));
+  const found = installerAssets({ tag_name: "v0.2.0", html_url: "", assets });
+  expect(
+    Object.fromEntries(Object.entries(found).map(([key, asset]) => [key, asset.name])),
+  ).toEqual({
+    "arm64.dmg": "yunoo-0.2.0-arm64.dmg",
+    "x64.dmg": "yunoo-0.2.0-x64.dmg",
+    "x64.exe": "yunoo-0.2.0-x64.exe",
+    "arm64.exe": "yunoo-0.2.0-arm64.exe",
+    "x86_64.AppImage": "yunoo-0.2.0-x86_64.AppImage",
+    "amd64.deb": "yunoo-0.2.0-amd64.deb",
+  });
+});
+
+it("finds nothing in a release without installers", () => {
+  expect(installerAssets({ tag_name: "v1", html_url: "", assets: [] })).toEqual({});
+});
+
+it.each([
+  [{ os: "mac" }, "mac"],
+  [{ os: "win" }, "win"],
+  [{ os: "linux" }, "linux"],
+  [{ os: "linux", arch: "arm64" }, "none"],
+  [{ os: "ios" }, "none"],
+  [{ os: "android" }, "none"],
+  [null, "none"],
+] as const)("view for %j is %s", (platform, view) => {
+  expect(viewFor(platform as Parameters<typeof viewFor>[0])).toBe(view);
+});
