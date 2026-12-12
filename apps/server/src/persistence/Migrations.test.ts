@@ -145,6 +145,41 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("deletes auth rows that carry the removed cloud relay scopes", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 142 });
+      const link = (id: string, scopes: ReadonlyArray<string>, requiresApproval: number) => sql`
+        INSERT INTO auth_pairing_links (
+          id, credential, method, scopes, subject, created_at, expires_at, requires_connect_approval
+        )
+        VALUES (
+          ${id}, ${`credential-${id}`}, 'one-time-token', ${JSON.stringify(scopes)}, 'pairing-link',
+          '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z', ${requiresApproval}
+        )
+      `;
+      const session = (id: string, scopes: ReadonlyArray<string>) => sql`
+        INSERT INTO auth_sessions (session_id, subject, scopes, method, issued_at, expires_at)
+        VALUES (
+          ${id}, 'client', ${JSON.stringify(scopes)}, 'bearer-access-token',
+          '2026-12-01T00:00:00.000Z', '2026-12-02T00:00:00.000Z'
+        )
+      `;
+      yield* link("kept", ["orchestration:read"], 0);
+      yield* link("relay-scope", ["orchestration:read", "relay:read"], 0);
+      yield* link("relay-approval", ["orchestration:read"], 1);
+      yield* session("kept", ["orchestration:read"]);
+      yield* session("relay-scope", ["relay:write"]);
+
+      yield* runMigrations();
+
+      assert.deepStrictEqual(yield* sql`SELECT id FROM auth_pairing_links`, [{ id: "kept" }]);
+      assert.deepStrictEqual(yield* sql`SELECT session_id FROM auth_sessions`, [
+        { session_id: "kept" },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect(
     "strips image bytes stored in older versions from tool rows with a viewedImagePath",
     () =>
