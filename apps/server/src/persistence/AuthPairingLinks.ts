@@ -166,7 +166,6 @@ export const make = Effect.gen(function* () {
           subject,
           label,
           proof_key_thumbprint,
-          requires_connect_approval,
           created_at,
           expires_at,
           consumed_at,
@@ -180,7 +179,6 @@ export const make = Effect.gen(function* () {
           ${input.subject},
           ${input.label},
           ${input.proofKeyThumbprint},
-          0,
           ${input.createdAt},
           ${input.expiresAt},
           NULL,
@@ -216,8 +214,6 @@ export const make = Effect.gen(function* () {
             proof_key_thumbprint IS NULL
             OR proof_key_thumbprint = ${proofKeyThumbprint}
           )
-          -- Older builds left cloud relay approval requests here; they are never spendable.
-          AND requires_connect_approval = 0
           AND (${requestedScopes === undefined ? 1 : 0} OR EXISTS (
             SELECT 1
             FROM json_each(${JSON.stringify(requestedScopes ?? [])}) AS requested
@@ -267,7 +263,6 @@ export const make = Effect.gen(function* () {
         FROM auth_pairing_links
         WHERE revoked_at IS NULL
           AND consumed_at IS NULL
-          AND requires_connect_approval = 0
           AND expires_at > ${now}
         ORDER BY created_at DESC, id DESC
       `,

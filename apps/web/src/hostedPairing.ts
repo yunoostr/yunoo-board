@@ -6,7 +6,7 @@ export interface HostedPairingRequest {
   readonly label: string;
 }
 
-export type HostedAppChannel = "latest" | "nightly";
+export type HostedAppChannel = "latest";
 
 /** Set only for builds deployed as a hosted web app; links then open through it. */
 export function configuredHostedAppUrl(): string | undefined {
@@ -19,7 +19,7 @@ function configuredBackendUrl(): string {
 
 function configuredHostedAppChannel(): HostedAppChannel | null {
   const channel = import.meta.env.VITE_HOSTED_APP_CHANNEL?.trim().toLowerCase();
-  return channel === "latest" || channel === "nightly" ? channel : null;
+  return channel === "latest" ? channel : null;
 }
 
 function originFromUrl(value: string): string | null {

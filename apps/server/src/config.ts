@@ -22,7 +22,6 @@ import { type ReleaseChannel, releaseResourceAttributes } from "@yunoo/shared/re
 import packageJson from "../package.json" with { type: "json" };
 
 // Official release workflows set this telemetry channel; other builds report dev.
-// Unlike __YUNOO_BUILD_CHANNEL__, this is not the sign-in page's latest/nightly channel.
 declare const __YUNOO_TELEMETRY_CHANNEL__: ReleaseChannel | undefined;
 export const telemetryChannel: ReleaseChannel =
   typeof __YUNOO_TELEMETRY_CHANNEL__ === "undefined" ? "dev" : __YUNOO_TELEMETRY_CHANNEL__;

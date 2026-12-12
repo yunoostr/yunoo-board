@@ -1,6 +1,4 @@
 import { REPOSITORY_SLUG } from "@yunoo/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
 
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "YUNOO_RELEASE_BASE_URL";
@@ -75,14 +73,13 @@ export function parseChecksums(text: string): ReadonlyMap<string, string> {
   return checksums;
 }
 
-export type CliReleaseChannel = "stable" | "nightly" | "preview";
+export type CliReleaseChannel = "stable" | "preview";
 
 export function cliReleaseChannelOf(version: string): CliReleaseChannel {
-  const channel = /^[^-+]+-(nightly|preview)\.\d{8}\.\d+$/.exec(version)?.[1];
-  return channel === "nightly" || channel === "preview" ? channel : "stable";
+  return /^[^-+]+-preview\.\d{8}\.\d+$/.test(version) ? "preview" : "stable";
 }
 
-/** Page until the channel matches; nightlies can push preview/stable releases past the first page. */
+/** Page until the channel matches; previews can push stable releases past the first page. */
 export function cliReleaseIndexPageUrl(page: number): string {
   return `https://api.github.com/repos/${REPOSITORY_SLUG}/releases?per_page=100&page=${page}`;
 }
@@ -103,15 +100,4 @@ export function newestCliReleaseVersion(
     if (cliReleaseChannelOf(version) === channel) return version;
   }
   return undefined;
-}
-
-const NpmReleaseMigrationManifest = Schema.Struct({
-  yunoo: Schema.Struct({ databaseMigration: Schema.Int }),
-});
-const decodeNpmReleaseMigrationManifest = Schema.decodeUnknownOption(NpmReleaseMigrationManifest);
-
-/** Highest database migration a release's server knows, from its npm `yunoo` manifest. */
-export function npmReleaseDatabaseMigration(manifest: unknown): number | undefined {
-  return Option.getOrUndefined(decodeNpmReleaseMigrationManifest(manifest))?.yunoo
-    .databaseMigration;
 }

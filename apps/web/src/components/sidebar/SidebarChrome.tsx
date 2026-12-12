@@ -16,10 +16,8 @@ import {
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import {
-  resolveEnvironmentIdentificationPillLabel,
-  useEnvironmentStageLabel,
-} from "../SidebarStageBackdrop";
+import { APP_STAGE_LABEL } from "../../branding";
+import { resolveEnvironmentIdentificationPillLabel } from "../SidebarStageBackdrop";
 import { BrandMark } from "../bots/BrandMark";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -47,12 +45,11 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
 }: {
   isElectron: boolean;
 }) {
-  const stageLabel = useEnvironmentStageLabel();
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const gt = useGT();
   const pillLabel =
     environmentIdentificationMode === "pill"
-      ? resolveEnvironmentIdentificationPillLabel(stageLabel)
+      ? resolveEnvironmentIdentificationPillLabel(APP_STAGE_LABEL)
       : null;
 
   return (

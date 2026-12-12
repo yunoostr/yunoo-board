@@ -10,8 +10,8 @@ vi.mock("~/env", () => env);
 describe("browser target resolver", () => {
   beforeEach(() => readPreparedConnection.mockReset());
 
-  it("refuses public relay hosts until the authenticated gateway exists", async () => {
-    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://relay.example.com" });
+  it("refuses public hosts until the authenticated gateway exists", async () => {
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://remote.example.com" });
     const { resolveDiscoveredServerUrl } = await import("./browserTargetResolver");
     expect(
       resolveDiscoveredServerUrl(EnvironmentId.make("environment-1"), "http://localhost:5173"),
@@ -21,7 +21,7 @@ describe("browser target resolver", () => {
   it("refuses a system-browser localhost URL the client has no route to", async () => {
     const { resolveReachableExternalServerUrl } = await import("./browserTargetResolver");
     const environmentId = EnvironmentId.make("environment-1");
-    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://relay.example.com" });
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://remote.example.com" });
     expect(() =>
       resolveReachableExternalServerUrl(environmentId, "http://localhost:3000/docs"),
     ).toThrow();

@@ -17,7 +17,7 @@ The official source is ${GITHUB_REPOSITORY_URL}.
 - [Download yunoo](${absoluteUrl("/download")}): macOS, Windows, and Linux installers
 - [Source code](${GITHUB_REPOSITORY_URL}): the MIT-licensed repository
 - [Releases](${GITHUB_REPOSITORY_URL}/releases): release builds and changelogs
-- [npm package](https://www.npmjs.com/package/yunoo): run \`npx yunoo@latest\`
+- Command line: run \`curl -fsSL ${absoluteUrl("/install.sh")} | sh\`
 `;
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 };
