@@ -11761,9 +11761,6 @@
     },
     "% de error)"
   ],
-  "15368ca423bc9cd5": "cerrar sesión",
-  "d84e696bb1658803": "login",
-  "ae8f72ec28f47d7e": "conectar",
   "843add799b088347": "tamaño de fuente",
   "96cc94129a2d07b1": "código",
   "6478d64cbee44450": "diffs",
@@ -11797,6 +11794,7 @@
   "c574c9ec59fa6145": "límites de uso",
   "0fd8b9a4441ca901": "reanudación automática",
   "4fa5f8de74277060": "comportamiento de los hilos",
+  "d84e696bb1658803": "login",
   "71f9ecae9e2b676f": "coautores",
   "b97458947ebf9019": "clonar en carpetas por host",
   "a9030c9eba6d00fd": "vincular máquina",

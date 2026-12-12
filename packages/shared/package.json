@@ -252,9 +252,9 @@
       "types": "./src/remote.ts",
       "import": "./src/remote.ts"
     },
-    "./relaySigning": {
-      "types": "./src/relaySigning.ts",
-      "import": "./src/relaySigning.ts"
+    "./stableStringify": {
+      "types": "./src/stableStringify.ts",
+      "import": "./src/stableStringify.ts"
     },
     "./dpop": {
       "types": "./src/dpop.ts",
@@ -267,14 +267,6 @@
     "./desktopReadinessProof": {
       "types": "./src/desktopReadinessProof.ts",
       "import": "./src/desktopReadinessProof.ts"
-    },
-    "./dpopCommon": {
-      "types": "./src/dpopCommon.ts",
-      "import": "./src/dpopCommon.ts"
-    },
-    "./telemetryId": {
-      "types": "./src/telemetryId.ts",
-      "import": "./src/telemetryId.ts"
     },
     "./oauthScope": {
       "types": "./src/oauthScope.ts",
@@ -427,10 +419,6 @@
     "./testing/gitRepositoryEnv": {
       "types": "./src/testing/gitRepositoryEnv.ts",
       "import": "./src/testing/gitRepositoryEnv.ts"
-    },
-    "./testing/longTempDir": {
-      "types": "./src/testing/longTempDir.ts",
-      "import": "./src/testing/longTempDir.ts"
     },
     "./testing/symlinks": {
       "types": "./src/testing/symlinks.ts",
@@ -611,10 +599,6 @@
     "./generatedImageMarkdown": {
       "types": "./src/generatedImageMarkdown.ts",
       "import": "./src/generatedImageMarkdown.ts"
-    },
-    "./markdownPipeline": {
-      "types": "./src/markdownPipeline.ts",
-      "import": "./src/markdownPipeline.ts"
     },
     "./threadFindText": {
       "types": "./src/threadFindText.ts",
