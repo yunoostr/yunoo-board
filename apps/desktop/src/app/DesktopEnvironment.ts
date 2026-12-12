@@ -84,7 +84,7 @@ export class DesktopEnvironment extends Context.Service<
   }
 >()("@yunoo/desktop/app/DesktopEnvironment") {}
 
-const APP_BASE_NAME = "yunoo";
+const APP_BASE_NAME = "Yunoo";
 
 export function resolveDesktopAppBranding(input: {
   readonly isDevelopment: boolean;

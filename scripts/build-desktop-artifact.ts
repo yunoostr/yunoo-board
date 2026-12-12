@@ -453,17 +453,6 @@ export class DesktopIconSourceMissingError extends Schema.TaggedError<DesktopIco
   }
 }
 
-export class DesktopDmgBackgroundSourceMissingError extends Schema.TaggedError<DesktopDmgBackgroundSourceMissingError>()(
-  "DesktopDmgBackgroundSourceMissingError",
-  {
-    sourcePath: Schema.String,
-  },
-) {
-  override get message(): string {
-    return `Desktop DMG background source is missing at ${this.sourcePath}`;
-  }
-}
-
 export class BundledClientAssetsMissingError extends Schema.TaggedError<BundledClientAssetsMissingError>()(
   "BundledClientAssetsMissingError",
   {
@@ -2284,38 +2273,6 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
   yield* generateMacIconSet(sourcePng, iconIcnsPath, tmpRoot, path, verbose);
 });
 
-export const stageDesktopDmgBackground = Effect.fn("stageDesktopDmgBackground")(function* (
-  stageResourcesDir: string,
-  verbose: boolean,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const sourcePath = path.join(stageResourcesDir, "dmg", "dmg-background-latest.svg");
-  if (!(yield* fs.exists(sourcePath))) {
-    return yield* new DesktopDmgBackgroundSourceMissingError({ sourcePath });
-  }
-
-  for (const output of [
-    { suffix: "", width: 640, height: 432 },
-    { suffix: "@2x", width: 1280, height: 864 },
-  ] as const) {
-    const targetPath = path.join(
-      stageResourcesDir,
-      "dmg",
-      `dmg-background-latest${output.suffix}.png`,
-    );
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -s format png -z ${output.height} ${output.width} ${sourcePath} --out ${targetPath}`,
-      {
-        label: `sips DMG background${output.suffix || "@1x"}`,
-        verbose,
-      },
-    );
-  }
-});
-
 const stageLinuxIcons = Effect.fn("build-desktop-artifact.stageLinuxIcons")(function* (
   stageResourcesDir: string,
   sourcePng: string,
@@ -2467,7 +2424,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 }
 
 export function resolveDesktopProductName(): string {
-  return desktopPackageJson.productName ?? "yunoo";
+  return desktopPackageJson.productName ?? "Yunoo";
 }
 
 export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
@@ -2543,22 +2500,22 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
-          "yunoo connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
-        NSCalendarsUsageDescription: "Commands you run in yunoo may need access to your calendars.",
+          "Yunoo connects to devices on your local network for remote environments and commands run by terminals and coding agents.",
+        NSCalendarsUsageDescription: "Commands you run in Yunoo may need access to your calendars.",
         NSCalendarsFullAccessUsageDescription:
-          "Commands you run in yunoo may need to read and write your calendar events.",
+          "Commands you run in Yunoo may need to read and write your calendar events.",
         NSCalendarsWriteOnlyAccessUsageDescription:
-          "Commands you run in yunoo may need to add events to your calendars.",
+          "Commands you run in Yunoo may need to add events to your calendars.",
         NSScreenCaptureUsageDescription:
-          "yunoo captures the active window when you use the window capture shortcut.",
+          "Yunoo captures the active window when you use the window capture shortcut.",
         NSCameraUsageDescription:
-          "yunoo lets commands run by terminals and coding agents use the camera.",
+          "Yunoo lets commands run by terminals and coding agents use the camera.",
         NSMicrophoneUsageDescription:
-          "yunoo lets commands run by terminals and coding agents use the microphone.",
+          "Yunoo lets commands run by terminals and coding agents use the microphone.",
         NSAppleEventsUsageDescription:
-          "yunoo lets commands run by terminals and coding agents control other apps.",
+          "Yunoo lets commands run by terminals and coding agents control other apps.",
         NSSpeechRecognitionUsageDescription:
-          "yunoo transcribes your dictation on this Mac when you choose Apple Speech.",
+          "Yunoo transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -3613,9 +3570,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         path.join(extensionDir, file),
       );
     }
-  }
-  if (options.platform === "mac" && options.target === "dmg") {
-    yield* stageDesktopDmgBackground(stageResourcesDir, options.verbose);
   }
   if (options.platform !== "win") {
     yield* fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"));
