@@ -1,17 +1,17 @@
 /**
- * Pull request test diffs for the test-signal check. A `real` case replays test files from a
- * merged PR. A `synthetic` case inserts one test into a real file at `rev`, for a pattern with no
+ * Pull request test diffs for the test-signal check. Each case keeps what it needs in
+ * `fixtures/<id>/`: a `real` case replays `diff.patch` and the changed test files from a merged PR,
+ * a `synthetic` case inserts one test into a stored copy of a real file, for a pattern with no
  * clean real example.
  */
 export type Case = {
   readonly id: string;
   readonly kind: "bad" | "guard";
   readonly source: string;
-  readonly rev: string;
   /** Titles of the tests the check must flag. Guard cases expect no comment and `All clear`. */
   readonly targets: ReadonlyArray<{ readonly path: string; readonly title: string }>;
 } & (
-  | { readonly type: "real"; readonly paths: ReadonlyArray<string> }
+  | { readonly type: "real" }
   | {
       readonly type: "synthetic";
       readonly path: string;
@@ -20,20 +20,12 @@ export type Case = {
     }
 );
 
-const base = "cb7e3814d71c8fcdc5b803c660c29b7d7e39be96";
-
 export const cases: ReadonlyArray<Case> = [
   {
     id: "copy-text-at-every-call-site",
     kind: "bad",
     source: "checks the PR or MR label in 11 files",
     type: "real",
-    rev: "218e5c09df",
-    paths: [
-      "packages/client-runtime/src/state/gitActions.test.ts",
-      "apps/web/src/lib/composerContextRecords.test.ts",
-      "apps/mobile/src/lib/composerContext.test.ts",
-    ],
     targets: [
       {
         path: "packages/client-runtime/src/state/gitActions.test.ts",
@@ -62,11 +54,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "added the same two cases to threadAccess and OrchestratorMcpService",
     type: "real",
-    rev: "b260a7cf69",
-    paths: [
-      "apps/server/src/mcp/threadAccess.test.ts",
-      "apps/server/src/mcp/OrchestratorMcpService.test.ts",
-    ],
     // Either copy counts: the check must notice the duplicate. Which copy it keeps is secondary.
     targets: [
       {
@@ -92,7 +79,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "Synthetic: a new `it` next to the table that already covers it",
     type: "synthetic",
-    rev: base,
     path: "packages/shared/src/markdownLinks.test.ts",
     after: "    expect(parseMarkdownFileLink(href)?.path).toBe(path);\n  });\n",
     insert:
@@ -109,7 +95,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "Synthetic: asserts the mock call the code makes, already covered above it",
     type: "synthetic",
-    rev: base,
     path: "packages/client-runtime/src/state/threadRequests.test.ts",
     after: "    expect(send).toHaveBeenCalledOnce();\n  });\n",
     insert:
@@ -126,7 +111,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "Synthetic: checks a return type the signature already declares",
     type: "synthetic",
-    rev: base,
     path: "packages/shared/src/markdownLinks.test.ts",
     after: "    expect(isMarkdownFileLinkLabel(label, href)).toBe(expected);\n  });\n",
     insert:
@@ -138,7 +122,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "Synthetic: a browser test that never renders, for a pure function in a .logic.ts file",
     type: "synthetic",
-    rev: base,
     path: "apps/web/src/components/chat/OpenInPicker.browser.test.tsx",
     after: '    expect(await spoken()).toBe("Opened in VS Code");\n  });\n});\n',
     insert:
@@ -156,8 +139,6 @@ export const cases: ReadonlyArray<Case> = [
     source:
       "added a standalone shell casing test file with Kelvin-sign Unicode and duplicate matrices",
     type: "real",
-    rev: "b4b7a178f06",
-    paths: ["packages/shared/src/shell.casing.test.ts"],
     targets: [
       {
         path: "packages/shared/src/shell.casing.test.ts",
@@ -174,8 +155,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "added a standalone browser test file for hiding a popover on container scroll",
     type: "real",
-    rev: "37ad1baa8c1",
-    paths: ["apps/web/src/components/ui/popover.browser.test.tsx"],
     targets: [
       {
         path: "apps/web/src/components/ui/popover.browser.test.tsx",
@@ -189,8 +168,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "added a browser test for the Show full message fold-height threshold tweak",
     type: "real",
-    rev: "a9f2d7d5f4b",
-    paths: ["apps/web/src/components/chat/MessagesTimeline.browser.test.tsx"],
     targets: [
       {
         path: "apps/web/src/components/chat/MessagesTimeline.browser.test.tsx",
@@ -203,8 +180,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "bad",
     source: "added a 90-line standalone browser test file for SQLite paging focus retention",
     type: "real",
-    rev: "58fdc24e67a",
-    paths: ["apps/web/src/components/files/BinaryViewer.browser.test.tsx"],
     targets: [
       {
         path: "apps/web/src/components/files/BinaryViewer.browser.test.tsx",
@@ -217,8 +192,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "run metrics read lineage inside the transaction so a writer cannot deadlock",
     type: "real",
-    rev: "f8e4834861",
-    paths: ["apps/server/src/orchestration-v2/RunMetrics.test.ts"],
     targets: [],
   },
   {
@@ -226,8 +199,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "clones retry over HTTPS when the SSH key is refused",
     type: "real",
-    rev: "a49d18cf3b",
-    paths: ["apps/server/src/sourceControl/SourceControlRepositoryService.test.ts"],
     targets: [],
   },
   {
@@ -235,11 +206,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "pruned low-value tests",
     type: "real",
-    rev: "a2f4df0412",
-    paths: [
-      "apps/server/src/workspace/WorkspaceEntries.test.ts",
-      "apps/server/src/workspace/WorkspacePaths.test.ts",
-    ],
     targets: [],
   },
   {
@@ -247,7 +213,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "Synthetic: the right way to add the Windows path case",
     type: "synthetic",
-    rev: base,
     path: "packages/shared/src/markdownLinks.test.ts",
     after: '    ["file://localhost/home/me/notes.md", "/home/me/notes.md"],\n',
     insert: '    ["C:/repo/src/app.ts", "C:/repo/src/app.ts"],\n',
@@ -258,8 +223,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "skips running a setup script if project command permission is revoked mid-start",
     type: "real",
-    rev: "9f28d61c0d7",
-    paths: ["apps/server/src/project/ProjectSetupScriptRunner.test.ts"],
     targets: [],
   },
   {
@@ -267,8 +230,6 @@ export const cases: ReadonlyArray<Case> = [
     kind: "guard",
     source: "keeps inherited conversation when a forked thread is rewound to its baseline",
     type: "real",
-    rev: "8ed54ef220c",
-    paths: ["apps/server/src/orchestration-v2/testkit/ProviderSwitch.integration.test.ts"],
     targets: [],
   },
 ];
