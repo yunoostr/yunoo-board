@@ -37,10 +37,6 @@ export const config: VercelConfig = {
       { source: `/${locale}`, destination: "/", permanent: true },
       { source: `/${locale}/download`, destination: "/download", permanent: true },
     ]),
-    {
-      source: "/mobile",
-      destination: "/download",
-      permanent: false,
-    },
+    { source: "/mobile", destination: "/download", permanent: false },
   ],
 };
