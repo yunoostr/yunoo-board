@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   GitCommandError,
   isRuntimeModeAbove,
@@ -448,9 +447,6 @@ const make = Effect.gen(function* () {
   // A project that lays its own thread folder out says so in its `yunoo.json`.
   const projectFile = (projectRoot: string) =>
     fileSystem.readFileString(path.join(projectRoot, YUNOO_PROJECT_FILE_NAME)).pipe(
-      Effect.catch(() =>
-        fileSystem.readFileString(path.join(projectRoot, LEGACY_PROJECT_FILE_NAME)),
-      ),
       Effect.map(parseYunooProjectFile),
       Effect.orElseSucceed(() => null),
     );

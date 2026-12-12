@@ -444,18 +444,6 @@
       "types": "./src/httpReadiness.ts",
       "import": "./src/httpReadiness.ts"
     },
-    "./legacyBrand": {
-      "types": "./src/legacyBrand.ts",
-      "import": "./src/legacyBrand.ts"
-    },
-    "./legacyEnv": {
-      "types": "./src/legacyEnv.ts",
-      "import": "./src/legacyEnv.ts"
-    },
-    "./legacyHome": {
-      "types": "./src/legacyHome.ts",
-      "import": "./src/legacyHome.ts"
-    },
     "./devHome": {
       "types": "./src/devHome.ts",
       "import": "./src/devHome.ts"
