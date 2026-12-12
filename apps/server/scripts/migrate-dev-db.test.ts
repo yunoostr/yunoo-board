@@ -122,7 +122,6 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
         (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
         VALUES ('steer-item', 'steer-thread', 'run-steer-thread', 2, 'user_message', 'pending',
           '2026-08-09', '{"inputIntent":"steer"}')`;
-      // A V1 thread the server already imported must not trip the legacy guard.
       yield* sql`INSERT INTO projection_threads
         (thread_id, project_id, title, model_selection_json, runtime_mode, created_at, updated_at)
         VALUES ('stopped-thread', 'project-kept', 'stopped-thread',

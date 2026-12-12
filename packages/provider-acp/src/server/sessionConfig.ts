@@ -1,9 +1,4 @@
-import type {
-  ProviderOptionChoice,
-  ProviderOptionDescriptor,
-  ProviderOptionSelection,
-} from "@yunoo/contracts";
-import { LEGACY_ACP_ID_PREFIX } from "@yunoo/shared/legacyBrand";
+import type { ProviderOptionChoice, ProviderOptionDescriptor } from "@yunoo/contracts";
 import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import type { AcpSessionModeState } from "./runtimeModel.ts";
@@ -13,19 +8,6 @@ export const ACP_SESSION_MODE_OPTION_ID = `${ACP_ID_PREFIX}session-mode`;
 
 /** Encodes a valid empty ACP choice as a non-empty yunoo ID; map back before applying. */
 export const ACP_EMPTY_OPTION_VALUE = `${ACP_ID_PREFIX}empty`;
-
-const renamedAcpId = (value: string): string =>
-  value.startsWith(LEGACY_ACP_ID_PREFIX)
-    ? `${ACP_ID_PREFIX}${value.slice(LEGACY_ACP_ID_PREFIX.length)}`
-    : value;
-
-/** A selection saved before the rename, with yunoo's own ids under the old prefix, in today's ids. */
-export const renamedAcpSelection = (
-  selection: ProviderOptionSelection,
-): ProviderOptionSelection => ({
-  id: renamedAcpId(selection.id),
-  value: typeof selection.value === "string" ? renamedAcpId(selection.value) : selection.value,
-});
 
 const MAX_OPTION_DESCRIPTORS = 16;
 const MAX_OPTION_CHOICES = 64;

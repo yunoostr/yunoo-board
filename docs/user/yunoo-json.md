@@ -2,8 +2,6 @@
 
 Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
 
-A repository that still has a `t3.json` keeps working: yunoo reads it, and logs a warning, only while `yunoo.json` is absent. Rename the file to `yunoo.json` to silence the warning.
-
 ## Inheritance order
 
 Settings that `yunoo.json` can declare resolve in this order (first non-inherited value wins):

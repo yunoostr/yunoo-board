@@ -2265,11 +2265,6 @@ describe("orphan worktree reports", () => {
   it.live.each([
     { home: "an installed", worktreeHome: undefined, customFolderOutcome: "removed" },
     { home: "a git worktree's dev", worktreeHome: ".yunoo", customFolderOutcome: "kept" },
-    {
-      home: "a git worktree's older .yunoo dev",
-      worktreeHome: ".yunoo",
-      customFolderOutcome: "kept",
-    },
   ] as const)(
     "on $home home, a custom worktrees folder ends $customFolderOutcome",
     ({ worktreeHome, customFolderOutcome }) =>

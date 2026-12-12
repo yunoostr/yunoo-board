@@ -26,7 +26,6 @@ import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopLaunchLinks from "./DesktopLaunchLinks.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
-import * as DesktopPreReadyFileSystem from "./DesktopPreReadyFileSystem.ts";
 
 const ignoreWebLinks = DesktopWebLinks.DesktopWebLinks.of({
   receive: () => Effect.void,
@@ -37,9 +36,6 @@ const layerDesktopLaunchLinks = (
   isDevelopment = true,
   events: string[] = [],
   platform: NodeJS.Platform = "darwin",
-  fileSystemLayer: Layer.Layer<FileSystem.FileSystem> = FileSystem.layerNoop({
-    exists: () => Effect.succeed(false),
-  }),
   shell: ElectronShell.ElectronShell["Service"] = {
     openExternal: () => Effect.succeed(true),
     openSystemSettings: () => Effect.succeed(false),
@@ -88,7 +84,7 @@ const layerDesktopLaunchLinks = (
         Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment),
         Layer.succeed(ElectronApp.ElectronApp, electronApp),
         Layer.succeed(ElectronShell.ElectronShell, shell),
-        fileSystemLayer,
+        FileSystem.layerNoop({}),
       ),
     ),
   );
@@ -124,16 +120,7 @@ describe("DesktopLaunchLinks", () => {
       const events: string[] = [];
       // oxlint-disable-next-line yunoo/no-manual-effect-runtime-in-tests -- The assertion IS that the layer builds synchronously; it.effect would mask a regression to async.
       Effect.runSync(
-        Effect.scoped(
-          Layer.build(
-            layerDesktopLaunchLinks(
-              isDevelopment,
-              events,
-              platform,
-              DesktopPreReadyFileSystem.layer,
-            ),
-          ),
-        ),
+        Effect.scoped(Layer.build(layerDesktopLaunchLinks(isDevelopment, events, platform))),
       );
 
       assert.deepEqual(events, [
@@ -174,9 +161,7 @@ describe("DesktopLaunchLinks", () => {
         assert.strictEqual(yield* Effect.promise(() => revealed.promise), window);
       }).pipe(
         Effect.scoped,
-        Effect.provide(
-          layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners),
-        ),
+        Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, listeners)),
         Effect.provideService(ElectronApp.ElectronApp, electronApp),
         Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
         Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
@@ -213,7 +198,7 @@ describe("DesktopLaunchLinks", () => {
       assert.deepEqual(received, [launchPair, first, second, later]);
     }).pipe(
       Effect.scoped,
-      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
+      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, listeners)),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
       Effect.provideService(
         ElectronWindow.ElectronWindow,
@@ -297,7 +282,7 @@ it.effect(
       assert.equal(event.preventDefault.mock.calls.length, 1);
     }).pipe(
       Effect.scoped,
-      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
+      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, listeners)),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
       Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
       Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
@@ -378,7 +363,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
         assert.strictEqual(delivery?.flowId, request.flowId);
         assert.strictEqual(delivery?.returnUrl, request.returnUrl);
       }).pipe(
-        Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, shell, listeners)),
+        Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", shell, listeners)),
         Effect.provideService(
           HostProcess.Arguments,
           entry === "startup" ? ["yunoo", link] : ["yunoo"],
@@ -430,7 +415,7 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
         pairLink,
       ]);
     }).pipe(
-      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
+      Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, listeners)),
       Effect.provideService(HostProcess.Arguments, ["yunoo"]),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
       Effect.provideService(

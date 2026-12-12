@@ -1,18 +1,15 @@
-import { LEGACY_THEME_IDS } from "./legacyBrand.ts";
-
 export const BUILT_IN_THEME_IDS = ["yunoo-chat", "grove", "ocean", "ember", "iris"] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "yunoo";
 
 export const MOBILE_THEME_IDS = [MOBILE_DEFAULT_THEME_ID, ...BUILT_IN_THEME_IDS] as const;
 
-/** Reserve appearance keywords, built-ins, and legacy aliases so custom themes cannot capture stored preferences. */
+/** Reserve appearance keywords and built-ins so custom themes cannot capture stored preferences. */
 export const RESERVED_THEME_IDS: ReadonlySet<string> = new Set([
   "system",
   "light",
   "dark",
   ...BUILT_IN_THEME_IDS,
-  ...Object.keys(LEGACY_THEME_IDS),
 ]);
 
 /** The mobile default id is valid in saved themes but cannot be published because web/desktop cannot resolve it. */

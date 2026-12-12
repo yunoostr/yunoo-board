@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { EnvironmentId, ThreadId, TurnItemId } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -191,7 +190,7 @@ describe("McpAppFrame", () => {
   });
 
   it("opens a same-environment thread link in yunoo instead of a browser tab", async () => {
-    const target = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/environment/other-thread`;
+    const target = "yunoo-thread://v2/environment/other-thread";
     setup(
       injectMcpAppDocumentBootstrap(
         `<script>

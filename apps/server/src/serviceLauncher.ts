@@ -9,7 +9,6 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
-import { LEGACY_BOOT_SERVICE, LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import { windowsSystem32Path } from "@yunoo/shared/windowsSystem";
 import { isNoCopyOnWrite, markNoCopyOnWrite, setNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
@@ -205,17 +204,8 @@ async function serviceUnitFromEnvironment(
   if (unitName.endsWith(".xml")) {
     const localAppData = env.LOCALAPPDATA?.trim();
     if (!localAppData) return undefined;
-    // A task installed before the rename keeps its folder and name until `service install`.
-    const legacy = unitName === LEGACY_BOOT_SERVICE.taskFile;
-    const path = NodePath.win32.join(
-      localAppData,
-      legacy ? LEGACY_BOOT_SERVICE.taskDirectory : "yunoo",
-      unitName,
-    );
-    const taskName = (legacy ? LEGACY_BOOT_SERVICE.taskName : serviceTaskName)(
-      env.USERDOMAIN ?? "",
-      env.USERNAME ?? "",
-    );
+    const path = NodePath.win32.join(localAppData, "yunoo", unitName);
+    const taskName = serviceTaskName(env.USERDOMAIN ?? "", env.USERNAME ?? "");
     return { path, reload: () => registerServiceTask(path, taskName) };
   }
   const home = env.HOME?.trim();
@@ -264,20 +254,18 @@ async function serviceUnitFromEnvironment(
 }
 
 // systemd's ExecStart value, or the plist string or task argument before __service-launcher.
-// Only the version segment changes, so quoted or escaped paths stay as rendered. A unit written
-// before the rename names the old launcher as the executable and is rewritten to `yunoo`.
+// Only the version segment changes, so quoted or escaped paths stay as rendered.
 // The launch agent's PATH names a versions directory without the executable; leave it.
-const SERVICE_UNIT_EXECUTABLE = `(yunoo|${LEGACY_LAUNCHER_NAME})`;
 const SERVICE_UNIT_PROGRAMS = [
   new RegExp(
-    String.raw`^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/])${SERVICE_UNIT_EXECUTABLE}(?=["\s])`,
+    String.raw`^(ExecStart=.*?[\\/]runtime[\\/]versions[\\/])([^\\/\s"]+)([\\/])yunoo(?=["\s])`,
     "m",
   ),
   new RegExp(
-    String.raw`(<string>[^<]*?[\\/]runtime[\\/]versions[\\/])([^\\/<]+)([\\/])${SERVICE_UNIT_EXECUTABLE}(?=<\/string>\s*<string>__service-launcher<\/string>)`,
+    String.raw`(<string>[^<]*?[\\/]runtime[\\/]versions[\\/])([^\\/<]+)([\\/])yunoo(?=<\/string>\s*<string>__service-launcher<\/string>)`,
   ),
   new RegExp(
-    String.raw`(<Arguments>--headless "[^"<]*?[\\/]runtime[\\/]versions[\\/])([^\\/"<]+)([\\/])${SERVICE_UNIT_EXECUTABLE}(?=\.exe" "__service-launcher")`,
+    String.raw`(<Arguments>--headless "[^"<]*?[\\/]runtime[\\/]versions[\\/])([^\\/"<]+)([\\/])yunoo(?=\.exe" "__service-launcher")`,
   ),
 ] as const;
 
@@ -285,18 +273,13 @@ const SERVICE_UNIT_PROGRAMS = [
  * The unit contents with their program pointed at `version`'s runtime. A unit
  * already at that version or a newer one is returned unchanged: `yunoo update`
  * may have repointed it to a later version while this commit was in flight.
- * A unit that still runs the old launcher is always rewritten, whatever its version.
  */
 export function repointServiceUnit(contents: string, version: string): string {
   for (const program of SERVICE_UNIT_PROGRAMS) {
     const match = program.exec(contents);
     if (match === null) continue;
-    const [, prefix = "", current = "", separator = "", executable = ""] = match;
-    if (
-      executable === "yunoo" &&
-      isExactServiceVersion(current) &&
-      compareExactServiceVersions(current, version) >= 0
-    ) {
+    const [, prefix = "", current = "", separator = ""] = match;
+    if (isExactServiceVersion(current) && compareExactServiceVersions(current, version) >= 0) {
       return contents;
     }
     return contents.replace(program, () => `${prefix}${version}${separator}yunoo`);

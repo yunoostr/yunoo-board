@@ -1,6 +1,5 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { LEGACY_BOOT_SERVICE } from "@yunoo/shared/legacyBrand";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -825,11 +824,6 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const runningInsideService = [BOOT_SERVICE_UNIT_FILE, BOOT_SERVICE_TASK_FILE].includes(
     serviceUnitName,
   );
-  const runningInsideLegacyService = [
-    LEGACY_BOOT_SERVICE.systemdUnitFile,
-    `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
-    LEGACY_BOOT_SERVICE.taskFile,
-  ].includes(serviceUnitName);
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const processRunner = yield* ProcessRunner.ProcessRunner;
@@ -924,10 +918,6 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     systemRoot:
       (yield* windowsVariable("SystemRoot")) || (yield* windowsVariable("windir")) || "C:\\Windows",
   };
-  const legacyTaskName = LEGACY_BOOT_SERVICE.taskName(
-    yield* windowsVariable("USERDOMAIN"),
-    yield* windowsVariable("USERNAME"),
-  );
   // The unit is per user, so the launcher to stop is the one serving the installed unit's home.
   const launcherLockPath = (unit: Option.Option<string>) =>
     serviceLauncherLockPath(
@@ -1303,107 +1293,6 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
   const handOffRestart = (handoff: BootServiceHandoff) =>
     runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
 
-  /**
-   * Removes the unit a version from before the rename installed, on install and on uninstall, so
-   * at most one service remains. True when there was one. From inside that service the old unit is
-   * only disabled: stopping it would stop this install, and the new unit starts at the next boot or login.
-   */
-  const retireLegacyService = Effect.fn("cloud.boot_service.retire_legacy_service")(function* (
-    manager: BootServiceManager,
-  ) {
-    const legacyUnitPath =
-      manager.kind === "schtasks"
-        ? path.join(
-            windowsSession.localAppData,
-            LEGACY_BOOT_SERVICE.taskDirectory,
-            LEGACY_BOOT_SERVICE.taskFile,
-          )
-        : path.join(
-            path.dirname(manager.unitPath),
-            manager.kind === "systemd"
-              ? LEGACY_BOOT_SERVICE.systemdUnitFile
-              : `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
-          );
-    const legacyUnit = yield* fs
-      .readFile(legacyUnitPath)
-      .pipe(Effect.map(decodeServiceUnit), Effect.option);
-    if (Option.isNone(legacyUnit)) return false;
-    const installedBaseDir = yield* otherBaseDirOf(legacyUnit.value);
-    if (installedBaseDir !== undefined) {
-      return yield* new BootServiceOtherBaseDirError({ installedBaseDir, baseDir: input.baseDir });
-    }
-    const stop = !runningInsideLegacyService;
-    const legacyTask = ["/TN", legacyTaskName];
-    const steps: ReadonlyArray<BootServiceStep> =
-      manager.kind === "systemd"
-        ? [
-            {
-              step: "removing the service installed before the rename",
-              command: "systemctl",
-              args: [
-                "--user",
-                "disable",
-                ...(stop ? ["--now"] : []),
-                LEGACY_BOOT_SERVICE.systemdUnitFile,
-              ],
-              optional: true,
-              timeout: STOP_STEP_TIMEOUT,
-            },
-          ]
-        : manager.kind === "launchd"
-          ? stop
-            ? [
-                {
-                  step: "removing the launch agent installed before the rename",
-                  command: "launchctl",
-                  args: ["bootout", "--wait", `gui/${uid}/${LEGACY_BOOT_SERVICE.launchdLabel}`],
-                  optional: true,
-                  timeout: STOP_STEP_TIMEOUT,
-                },
-              ]
-            : []
-          : [
-              ...(stop
-                ? [
-                    {
-                      step: "stopping the scheduled task installed before the rename",
-                      run: runner.run({ command: schtasks, args: ["/End", ...legacyTask] }).pipe(
-                        Effect.ignore,
-                        Effect.andThen(
-                          Effect.tryPromise({
-                            try: (signal) =>
-                              waitForServiceLauncherExit(launcherLockPath(legacyUnit), signal),
-                            catch: (cause) =>
-                              new BootServiceCommandError({
-                                step: "stopping the scheduled task installed before the rename",
-                                cause,
-                              }),
-                          }),
-                        ),
-                      ),
-                      timeout: STOP_STEP_TIMEOUT,
-                    },
-                  ]
-                : []),
-              {
-                step: "removing the scheduled task installed before the rename",
-                command: schtasks,
-                args: ["/Delete", ...legacyTask, "/F"],
-                optional: true,
-              },
-            ];
-    yield* runSteps(steps);
-    yield* fs
-      .remove(legacyUnitPath, { force: true })
-      .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
-    yield* runSteps(manager.finalize);
-    yield* Effect.logInfo("removed the background service installed before the rename", {
-      unitPath: legacyUnitPath,
-      stopped: stop,
-    });
-    return true;
-  });
-
   const install = Effect.fn("cloud.boot_service.install")(function* (options?: {
     readonly allowDowngrade?: boolean;
     readonly start?: boolean;
@@ -1427,7 +1316,6 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       }
     });
     yield* refuseOtherBaseDir;
-    yield* retireLegacyService(manager);
     yield* fs
       .makeDirectory(input.logsDir, { recursive: true })
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
@@ -1500,8 +1388,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       .exists(unitPath)
       .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause })));
     // Stop outside the selection lock: the launcher may be waiting to acquire it.
-    // A service from before the rename still runs this install; the new unit waits for the boot.
-    const start = options?.start !== false && !runningInsideLegacyService;
+    const start = options?.start !== false;
     if (installed && start && runningInsideService && manager.kind === "systemd") {
       // Stopping the unit from inside it kills this process before the start.
       // A transient unit runs the same install from outside, stop first, so it
@@ -1726,13 +1613,12 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
 
   const uninstall: BootService["Service"]["uninstall"] = Effect.gen(function* () {
     const manager = yield* requireManager;
-    const retiredLegacy = yield* retireLegacyService(manager);
     if (
       !(yield* fs
         .exists(unitPath)
         .pipe(Effect.mapError((cause) => new BootServiceInstallError({ cause }))))
     )
-      return retiredLegacy;
+      return false;
     yield* runSteps(manager.deactivate);
     yield* fs
       .remove(unitPath)

@@ -42,8 +42,6 @@
         "setup-worktree.ts",
         "sign-macos.ts",
         "prepare-server-compile-cache.cjs",
-        // Run by hand to rename the old brand again.
-        "rename-brand.ts",
         // release-smoke.ts runs it by path.
         "resolve-nightly-release.ts",
         // release.yml bundles it with esbuild, which knip does not trace.

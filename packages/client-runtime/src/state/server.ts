@@ -5,7 +5,6 @@ import {
   type ServerConfig,
   type ServerConfigStreamEvent,
   type ServerFeatureFlags,
-  type ServerLifecycleLegacyThreadMigrationPayload,
   type ServerLifecycleWelcomePayload,
   type ServerProviderWorkspaceSnapshot,
   applyWorkflowRunsUpdate,
@@ -516,22 +515,19 @@ export interface EnvironmentServerWelcomeState {
   readonly welcome: ServerLifecycleWelcomePayload | null;
 }
 
-interface EnvironmentServerLifecycleState extends EnvironmentServerWelcomeState {
-  readonly legacyThreadMigration: Option.Option<ServerLifecycleLegacyThreadMigrationPayload>;
-}
+type EnvironmentServerLifecycleState = EnvironmentServerWelcomeState;
 
 const EMPTY_SERVER_LIFECYCLE_STATE: EnvironmentServerLifecycleState = {
   currentSession: null,
   welcomeSession: null,
   welcome: null,
-  legacyThreadMigration: Option.none(),
 };
 
 function applyServerLifecycleEvent(
   current: EnvironmentServerLifecycleState,
   session: RpcSession,
   event: {
-    readonly type: "welcome" | "ready" | "legacyThreadMigration";
+    readonly type: "welcome" | "ready";
     readonly payload: unknown;
   },
 ): EnvironmentServerLifecycleState {
@@ -545,13 +541,6 @@ function applyServerLifecycleEvent(
       };
     case "ready":
       return current;
-    case "legacyThreadMigration":
-      return {
-        ...current,
-        legacyThreadMigration: Option.some(
-          event.payload as ServerLifecycleLegacyThreadMigrationPayload,
-        ),
-      };
   }
 }
 
@@ -1074,16 +1063,6 @@ export function createServerEnvironmentAtoms<R, E>(
       Atom.withLabel(`environment-data:server:welcome:${environmentId}`),
     ),
   );
-  const legacyThreadMigrationFamily = Atom.family((environmentId: EnvironmentId) =>
-    Atom.make((get) =>
-      mapLifecycleResult(get(lifecycleStateFamily(environmentId)), (state) =>
-        Option.getOrNull(state.legacyThreadMigration),
-      ),
-    ).pipe(
-      Atom.withEquality(Equal.equals),
-      Atom.withLabel(`environment-data:server:legacy-thread-migration:${environmentId}`),
-    ),
-  );
   const databaseStorage = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:server:database-storage",
     tag: WS_METHODS.serverGetDatabaseStorage,
@@ -1156,10 +1135,6 @@ export function createServerEnvironmentAtoms<R, E>(
     readonly environmentId: EnvironmentId;
     readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
   }) => welcomeFamily(target.environmentId);
-  const legacyThreadMigration = (target: {
-    readonly environmentId: EnvironmentId;
-    readonly input: EnvironmentRpcInput<typeof WS_METHODS.subscribeServerLifecycle>;
-  }) => legacyThreadMigrationFamily(target.environmentId);
   const updateSettings = createEnvironmentRpcCommand(runtime, {
     label: "environment-data:server:update-settings",
     tag: WS_METHODS.serverUpdateSettings,
@@ -1517,7 +1492,6 @@ export function createServerEnvironmentAtoms<R, E>(
     }),
     configProjection,
     welcome,
-    legacyThreadMigration,
     consumeResetCredit: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:consume-reset-credit",
       tag: WS_METHODS.providerConsumeResetCredit,
