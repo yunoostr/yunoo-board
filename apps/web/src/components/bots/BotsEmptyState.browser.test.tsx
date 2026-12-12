@@ -36,6 +36,9 @@ it("opens New bot, with the template's role when a template is picked", async ()
     .element(screen.getByRole("link", { name: /Reviewer/ }))
     .toHaveAttribute("href", expect.stringContaining("role=Code+reviewer&color=%238b5cf6"));
   await expect
+    .element(screen.getByRole("link", { name: /Team lead/ }))
+    .toHaveAttribute("href", expect.stringContaining("color=%23e9e4da&template=team-lead"));
+  await expect
     .element(screen.getByRole("link", { name: "Create my first bot" }))
     .toHaveAttribute("href", "/bots/new");
 });

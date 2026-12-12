@@ -17,12 +17,12 @@ const PILL =
   "h-10 rounded-full px-5 text-sm font-medium outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset";
 const SEEN_KEY = "yunoo:welcome-seen";
 
-// The four starter roles of the bot pages: web developer, reviewer, backend, designer.
+// The four starter roles of the bot pages: web developer, reviewer, backend, team lead.
 const TEMPLATES: ReadonlyArray<{ color: string; accessory: YunooAccessory }> = [
   { color: "#38a8f5", accessory: "headphones" },
   { color: "#8b5cf6", accessory: "glasses" },
   { color: "#3fb8a1", accessory: "hardhat" },
-  { color: "#e05a9c", accessory: "beret" },
+  { color: "#e9e4da", accessory: "glasses" },
 ];
 
 /**
@@ -116,7 +116,7 @@ export function WelcomeScreen() {
                   />
                 ))}
               </span>
-              <T>Four templates ready: web dev, reviewer, backend, design</T>
+              <T>Four templates ready: web dev, reviewer, backend, team lead</T>
             </div>
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>

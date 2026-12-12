@@ -6,6 +6,7 @@ const RULES: ReadonlyArray<readonly [RegExp, YunooAccessory]> = [
   [/review/, "glasses"],
   [/back-?end|server|infra|devops/, "hardhat"],
   [/develop|engineer|front-?end|web/, "headphones"],
+  [/lead|manager/, "glasses"],
 ];
 
 /** The accessory a role calls for, or undefined when no rule knows the role. */

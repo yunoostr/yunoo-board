@@ -8,6 +8,7 @@ import { botEnvironment } from "~/state/bots";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { Button } from "../ui/button";
 import { Bouille } from "./Bouille";
+import { TEAM_LEAD_TEMPLATE } from "./teamLeadTemplate";
 
 const BODY = "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z";
 
@@ -41,11 +42,13 @@ export function FreeSpot(props: { size: number; className?: string }) {
 function CreateBotButton({
   role,
   color,
+  template,
   ...props
-}: { role?: string; color?: (typeof YUNOO_COLORS)[number] } & Omit<
-  ComponentProps<typeof Button>,
-  "render" | "disabled"
->): ReactElement {
+}: {
+  role?: string;
+  color?: (typeof YUNOO_COLORS)[number];
+  template?: "team-lead" | undefined;
+} & Omit<ComponentProps<typeof Button>, "render" | "disabled">): ReactElement {
   const canCreate = useCanCreateBot();
   return (
     <Button
@@ -55,7 +58,11 @@ function CreateBotButton({
         canCreate ? (
           <Link
             to="/bots/new"
-            search={role === undefined || color === undefined ? {} : { role, color }}
+            search={
+              role === undefined || color === undefined
+                ? {}
+                : { role, color, ...(template === undefined ? {} : { template }) }
+            }
           />
         ) : undefined
       }
@@ -87,6 +94,14 @@ function useTemplates() {
       color: "#3fb8a1",
       accessory: "hardhat",
     },
+    {
+      role: TEAM_LEAD_TEMPLATE.role,
+      name: gt`Team lead`,
+      about: gt`Splits issues, hands them out, tells you what's stuck.`,
+      color: TEAM_LEAD_TEMPLATE.color,
+      accessory: TEAM_LEAD_TEMPLATE.accessory,
+      template: "team-lead",
+    },
   ] as const;
 }
 
@@ -111,15 +126,16 @@ export function BotsEmptyState() {
       <p className="mt-6 text-xs text-muted-foreground">
         <T>Or start from a template:</T>
       </p>
-      <ul className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-3">
+      <ul className="grid w-full max-w-2xl grid-cols-1 gap-2 sm:grid-cols-2">
         {templates.map((template) => (
           <li key={template.role} className="list-none">
             <CreateBotButton
               role={template.role}
               color={template.color}
+              template={"template" in template ? template.template : undefined}
               variant="outline"
               size="multiline"
-              className="w-full justify-start text-left"
+              className="h-full w-full justify-start text-left"
             >
               <Bouille
                 color={template.color}
@@ -131,7 +147,7 @@ export function BotsEmptyState() {
               />
               <span className="flex min-w-0 flex-col ps-1">
                 <span className="truncate text-sm font-medium">{template.name}</span>
-                <span className="truncate text-xs font-normal text-muted-foreground">
+                <span className="line-clamp-2 text-xs font-normal text-muted-foreground">
                   {template.about}
                 </span>
               </span>
