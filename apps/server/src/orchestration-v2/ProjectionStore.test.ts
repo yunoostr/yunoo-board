@@ -146,7 +146,7 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
     assert.deepEqual(targeted.threads[0]?.archivedAt, shell.archivedAt);
   }
   assert.isFalse(statements.some((statement) => /COUNT\(\*\)|GROUP BY/i.test(statement)));
-  // The relay reads this per thread event; the event log is not awareness state.
+  // Clients read this per thread event; the event log is not awareness state.
   assert.isFalse(statements.some((statement) => /\borchestration_events\b/i.test(statement)));
 
   const iso = (value: DateTime.Utc | null | undefined) =>
