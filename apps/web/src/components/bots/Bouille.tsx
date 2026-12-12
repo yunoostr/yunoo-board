@@ -35,9 +35,6 @@ const BODY = "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 3
 const INK = "#121318";
 const CHEEK = "#ff8fb1";
 
-/** The accessory drops out below this size, as in the brand mockup. */
-const ACCESSORY_MIN_SIZE = 28;
-
 const EYES = [
   { side: "l", x: 37 },
   { side: "r", x: 63 },
@@ -324,7 +321,7 @@ function BouilleFace(props: BouilleProps) {
           fill={CHEEK}
           opacity=".9"
         />
-        {props.size >= ACCESSORY_MIN_SIZE ? <Accessory accessory={props.accessory} /> : null}
+        <Accessory accessory={props.accessory} />
         {state === "error" ? (
           <path d="M86 34 C89 39 90 42 87.5 44 C85 45.5 82.5 43 84 39 Z" fill="#9fd8ff" />
         ) : null}

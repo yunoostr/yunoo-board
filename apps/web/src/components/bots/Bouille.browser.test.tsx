@@ -86,6 +86,15 @@ it("animates a rendered bouille: working paints the root, done never blinks", as
   }
 });
 
+it("keeps the accessory at the small sizes of the sidebar and lists", async () => {
+  for (const size of [16, 20, 24]) {
+    await using screen = await render(
+      <Bouille still color="#38a8f5" accessory="hardhat" state="idle" size={size} />,
+    );
+    expect(screen.container.querySelector('path[fill="#f5c542"]')).not.toBeNull();
+  }
+});
+
 it("a still bouille never reaches the engine", async () => {
   const track = vi.spyOn(bouilleEngine, "track");
   await using screen = await render(
