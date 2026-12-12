@@ -171,8 +171,9 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     Effect.gen(function* () {
       const bots = yield* Bots.Bots;
       const ids = [];
-      for (const name of ["Con", "NUL", "com1", "Aux"]) ids.push((yield* bots.create({ name })).id);
-      assert.deepStrictEqual(ids, ["con-bot", "nul-bot", "com1-bot", "aux-bot"]);
+      for (const name of ["Con", "NUL", "com1", "Aux", "New"])
+        ids.push((yield* bots.create({ name })).id);
+      assert.deepStrictEqual(ids, ["con-bot", "nul-bot", "com1-bot", "aux-bot", "new-bot"]);
     }).pipe(Effect.provide(layerBots())),
   );
 

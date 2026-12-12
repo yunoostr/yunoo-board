@@ -8,8 +8,13 @@ const RULES: ReadonlyArray<readonly [RegExp, YunooAccessory]> = [
   [/develop|engineer|front-?end|web/, "headphones"],
 ];
 
+/** The accessory a role calls for, or undefined when no rule knows the role. */
+export function matchAccessory(role: string): YunooAccessory | undefined {
+  const text = role.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return RULES.find(([pattern]) => pattern.test(text))?.[1];
+}
+
 /** Proposes a bot's accessory from its role; it is only used when a bot is created. */
 export function suggestAccessory(role: string): YunooAccessory {
-  const text = role.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  return RULES.find(([pattern]) => pattern.test(text))?.[1] ?? "glasses";
+  return matchAccessory(role) ?? "glasses";
 }

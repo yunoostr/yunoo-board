@@ -61,8 +61,9 @@ const encodeBot = Schema.encodeSync(Bot);
 const isBotId = Schema.is(BotId);
 const isSkillName = Schema.is(BotSkillName);
 
-// Windows cannot create a folder with one of these names, whatever the extension.
-const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+// Windows cannot create a folder with one of these names, whatever the extension. `new` is the
+// "New bot" page's route, which would hide the profile at /bots/new.
+const RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9]|new)$/;
 
 const adjustList = <A>(
   list: ReadonlyArray<A>,
@@ -79,7 +80,7 @@ const botIdFromName = (name: string) => {
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 48)
       .replace(/^-+|-+$/g, "") || "bot";
-  return WINDOWS_RESERVED_NAME.test(slug) ? `${slug}-bot` : slug;
+  return RESERVED_NAME.test(slug) ? `${slug}-bot` : slug;
 };
 
 /** Reads the format from the bytes themselves; the data URL's declared type is the client's claim. */

@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { LayoutGridIcon, ListIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
@@ -8,7 +8,7 @@ import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { cn } from "~/lib/utils";
-import { useCreateBot, usePrimaryBots } from "~/state/bots";
+import { usePrimaryBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "../sidebar/botStatus";
@@ -133,7 +133,6 @@ function BotEntry(props: { environmentId: EnvironmentId | null; bot: Bot; view: 
 
 function BotsContent(props: { environmentId: EnvironmentId | null; bots: ReadonlyArray<Bot> }) {
   const gt = useGT();
-  const createBot = useCreateBot();
   const [view, setView] = useLocalStorage(VIEWS_KEY, "grid", BotsView);
   if (props.bots.length === 0) {
     return (
@@ -146,7 +145,7 @@ function BotsContent(props: { environmentId: EnvironmentId | null; bots: Readonl
             <T>Create a bot to build your team.</T>
           </EmptyDescription>
         </EmptyHeader>
-        <Button disabled={createBot === null} onClick={() => void createBot?.()}>
+        <Button render={<Link to="/bots/new" />}>
           <T>Create a bot</T>
         </Button>
       </Empty>
