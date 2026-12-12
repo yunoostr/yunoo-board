@@ -25,7 +25,7 @@ import { Bouille } from "./Bouille";
 
 const ACCESSORIES = ["headphones", "glasses", "hardhat", "beret"] as const;
 
-export function NewBotPage(props: { role: string }) {
+export function NewBotPage(props: { role: string; color: (typeof YUNOO_COLORS)[number] }) {
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
@@ -33,15 +33,13 @@ export function NewBotPage(props: { role: string }) {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const { bots, loaded } = usePrimaryBots();
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
-  const canCreate = useAtomValue(
-    botEnvironment.create.permissionAtom(environmentId ?? ("" as never)),
-  );
+  const canCreate = useAtomValue(botEnvironment.create.permissionAtom(environmentId));
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
   const draft: BotDraft = stored ?? {
     name: "",
     role: props.role,
-    color: YUNOO_COLORS[0],
+    color: props.color,
     accessory: null,
   };
   const [error, setError] = useState<string | null>(null);
@@ -50,9 +48,9 @@ export function NewBotPage(props: { role: string }) {
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the sidebar's draft row lives only while this page is open
   useEffect(() => {
-    setDraft({ name: "", role: props.role, color: YUNOO_COLORS[0], accessory: null });
+    setDraft({ name: "", role: props.role, color: props.color, accessory: null });
     return () => setDraft(null);
-  }, [props.role, setDraft]);
+  }, [props.role, props.color, setDraft]);
 
   const suggested = matchAccessory(draft.role);
   const accessory: YunooAccessory = draft.accessory ?? suggested ?? "glasses";

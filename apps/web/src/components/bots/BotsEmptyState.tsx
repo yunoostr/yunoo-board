@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import type { ComponentProps, ReactElement } from "react";
 
+import { YUNOO_COLORS } from "@yunoo/contracts";
 import { botEnvironment } from "~/state/bots";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { Button } from "../ui/button";
@@ -13,9 +14,7 @@ const BODY = "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 3
 /** True when the server is reachable and the user may create bots. */
 export function useCanCreateBot() {
   const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  const allowed = useAtomValue(
-    botEnvironment.create.permissionAtom(environmentId ?? ("" as never)),
-  );
+  const allowed = useAtomValue(botEnvironment.create.permissionAtom(environmentId));
   return environmentId !== null && allowed;
 }
 
@@ -41,15 +40,24 @@ export function FreeSpot(props: { size: number; className?: string }) {
 /** A link that is a real button: disabled, it renders no link at all. */
 function CreateBotButton({
   role,
+  color,
   ...props
-}: { role?: string } & Omit<ComponentProps<typeof Button>, "render" | "disabled">): ReactElement {
+}: { role?: string; color?: (typeof YUNOO_COLORS)[number] } & Omit<
+  ComponentProps<typeof Button>,
+  "render" | "disabled"
+>): ReactElement {
   const canCreate = useCanCreateBot();
   return (
     <Button
       {...props}
       disabled={!canCreate}
       render={
-        canCreate ? <Link to="/bots/new" search={role === undefined ? {} : { role }} /> : undefined
+        canCreate ? (
+          <Link
+            to="/bots/new"
+            search={role === undefined || color === undefined ? {} : { role, color }}
+          />
+        ) : undefined
       }
     />
   );
@@ -108,6 +116,7 @@ export function BotsEmptyState() {
           <li key={template.role} className="list-none">
             <CreateBotButton
               role={template.role}
+              color={template.color}
               variant="outline"
               size="multiline"
               className="w-full justify-start text-left"

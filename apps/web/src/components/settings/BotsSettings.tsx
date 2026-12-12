@@ -10,7 +10,7 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 
 export function BotsSettings() {
   const gt = useGT();
-  const { environmentId, bots } = usePrimaryBots();
+  const { environmentId, bots, loaded } = usePrimaryBots();
   return (
     <SettingsPageContainer className="gap-6">
       <SettingsSection
@@ -23,7 +23,7 @@ export function BotsSettings() {
           </Button>
         }
       >
-        {bots.length === 0 ? (
+        {loaded && bots.length === 0 ? (
           <BotsEmptyState />
         ) : (
           bots.map((bot) => (

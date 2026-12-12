@@ -179,7 +179,7 @@ export function SidebarBotsSection(props: {
   const gt = useGT();
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
-  const { environmentId, bots } = usePrimaryBots();
+  const { environmentId, bots, loaded } = usePrimaryBots();
   const threads = useVisibleThreadShells();
   const { messages } = usePrimaryBotMail();
   return (
@@ -199,7 +199,7 @@ export function SidebarBotsSection(props: {
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
-      {bots.length === 0 && draft === null ? (
+      {loaded && bots.length === 0 && draft === null ? (
         <div className="flex items-center gap-2 px-2 py-1.5">
           <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
           <div className="flex min-w-0 flex-col items-start">
