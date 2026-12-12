@@ -426,10 +426,10 @@ it("keeps a pasted web link beside an imported thread chip", async () => {
   await act(async () => {
     const clipboardData = new DataTransfer();
     const thread = "yunoo-thread://v2/env-1/thread-1";
-    clipboardData.setData("text/plain", `[Thread](${thread}) and Setup guide`);
+    clipboardData.setData("text/plain", `<${thread}> and Setup guide`);
     clipboardData.setData(
       "text/html",
-      `<p><a href="${thread}">Thread</a> and <a href="https://example.com/setup">Setup guide</a></p>`,
+      `<p>&lt;${thread}&gt; and <a href="https://example.com/setup">Setup guide</a></p>`,
     );
     editor.view.dom.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true }));
   });
