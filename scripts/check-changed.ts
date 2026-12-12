@@ -1,6 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - hashes inputs with node:crypto and sizes the budget with node:os.
 // Runs CI's fast checks for this branch's changes: format and lint of the
-// changed files, knip, generated GraphQL operations, i18n catalogs, typecheck of the affected
+// changed files, knip, generated GraphQL operations, i18n catalogs, brand icons, typecheck of the affected
 // packages and their dependents, the test files beside the changed files, and
 // the cross-file checks those miss (agent context budget, React Compiler
 // coverage of the changed client files).
@@ -612,6 +612,20 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   const runI18n = ["@yunoo/desktop", "@yunoo/mobile", "@yunoo/web"].some((app) =>
     affected.includes(app),
   );
+  // CI's Lint job checks that the generated brand icons match their SVG sources.
+  const runIcons = files.some(
+    (file) =>
+      file.startsWith("assets/") ||
+      file.startsWith("apps/web/src/assets/yunoo-mark") ||
+      file.startsWith("scripts/export-brand-icons.ts") ||
+      file.startsWith("scripts/lib/icon-export.ts") ||
+      file.startsWith("scripts/lib/brand-assets.ts") ||
+      file.startsWith("scripts/lib/channel-icons.ts") ||
+      file.startsWith("scripts/export-android-icons.ts") ||
+      file.includes("android-icon-foreground") ||
+      file.endsWith("ic_launcher_foreground.png") ||
+      file.endsWith("AppIcon.icon/icon.json"),
+  );
   const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
   const typecheckWorkers = Math.min(concurrency, affected.length);
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
@@ -629,6 +643,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),
     ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
+    ...(runIcons ? [command("icons", ["run", "icons:check"])] : []),
     ...(affected.length > 0
       ? [
           {

@@ -1,10 +1,10 @@
 # Managed policy
 
-A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The yunoo server enforces the policy for all connected clients (desktop, web, and mobile).
+A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The yunoo server enforces the policy for all connected clients (desktop and web).
 
 ## Roll out a policy
 
-1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets—all local users can read the policy.
+1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets, since all local users can read the policy.
 2. Validate it: `yunoo policy check policy.json`.
 3. Deploy via MDM/GPO or a file to [one supported location](#where-the-policy-goes).
 4. Restart yunoo on the machine (policies load at startup only).
@@ -39,7 +39,7 @@ Use **one** source per machine (having both a native policy and a policy file pr
 | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
 | **macOS**   | Device configuration profile for `dev.yunoo.app`                                  | `/Library/Application Support/yunoo/policy.json` |
 | **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\yunoostr\yunoo` | `C:\Program Files\yunoo\policy.json`             |
-| **Linux**   | —                                                                                 | `/etc/yunoo/policy.json`                         |
+| **Linux**   | None                                                                              | `/etc/yunoo/policy.json`                         |
 
 - **macOS profile**: Generate `macos/yunoo.mobileconfig` with `yunoo policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o dev.yunoo.app.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
 - **Windows GPO**: Generate `windows/yunoo.admx` and `windows/en-US/yunoo.adml` with `yunoo policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → yunoo**, set **Organization**, run `gpupdate /target:computer /force`, and restart yunoo.
@@ -76,7 +76,6 @@ Key constraints:
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
     "clients": ["desktop"],
-    "connect": false,
     "webhookTasks": false,
     "browserCookieImport": false,
     "previewTunnel": false,
@@ -99,13 +98,13 @@ Key constraints:
 
 `maxRuntimeMode` caps all threads (`approval-required`, `auto-accept-edits`, `auto`, or `full-access`). Threads above the cap cannot run until lowered.
 
-When `maxRuntimeMode` is set, users cannot modify provider launch settings (`binaryPath`, `launchArgs`, config home, or env vars)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
+When `maxRuntimeMode` is set, users cannot modify provider launch settings (`binaryPath`, `launchArgs`, config home, or env vars). Pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
 
 ### Clients
 
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
-- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to yunoo (or if a legacy service has LAN enabled—run `yunoo up --no-lan`).
+- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to yunoo (or if a legacy service has LAN enabled: run `yunoo up --no-lan`).
 
 ### Other capabilities
 

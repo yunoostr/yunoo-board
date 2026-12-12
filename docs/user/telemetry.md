@@ -5,7 +5,7 @@ yunoo sends no product usage data and creates no anonymous install ID. It contac
 ## What still leaves your machine
 
 - **Provider traffic**: Each agent CLI talks to its own provider. yunoo does not proxy it.
-- **Model list**: The server fetches a JSON file of known models from `raw.githubusercontent.com/pingdotgg/t3code` and falls back to the bundled copy when it cannot. The request carries no identifier.
+- **Model list**: The server fetches a JSON file of known models from `raw.githubusercontent.com/yunoostr/yunoo-board` and falls back to the bundled copy when it cannot. The request carries no identifier.
 - **Provider update checks**: With **Settings → Maintenance → Updates** on, the server asks each provider's package registry whether its CLI is behind. It never checks for a new yunoo.
 
 ## Export diagnostics to your own OpenTelemetry receiver

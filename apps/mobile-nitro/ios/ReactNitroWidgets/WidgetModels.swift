@@ -238,14 +238,12 @@ extension Color {
 
 struct YunooMarkLogo: View {
   let height: CGFloat
-  let color: Color
 
   var body: some View {
     Image("YunooMark")
-      .renderingMode(.template)
+      .renderingMode(.original)
       .resizable()
       .aspectRatio(contentMode: .fit)
-      .frame(width: height * 1.5, height: height)
-      .foregroundStyle(color)
+      .frame(width: height, height: height)
   }
 }

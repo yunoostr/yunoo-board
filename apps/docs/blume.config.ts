@@ -44,6 +44,7 @@ export default defineConfig({
     cta: { href: `${SITE_ORIGIN}/download`, label: "Download" },
   },
   feedback: false,
+  redirects: [{ from: "/cursor", to: "/providers-grok" }],
   // apps/marketing serves the site-wide robots.txt.
   seo: { robots: false },
   // Served from apps/marketing's output at /docs, on the marketing site's origin.

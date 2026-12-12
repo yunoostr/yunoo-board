@@ -2,6 +2,8 @@
 
 Run yunoo as a background user service on Linux, macOS, or Windows so your host stays reachable without keeping a terminal open.
 
+![The system service manager starts the yunoo server, which reads service.env, drives the coding agents and serves this computer; other devices reach it over a LAN or Tailscale only after yunoo up --lan](./images/background-service.svg)
+
 ## Manage the service
 
 Install the `yunoo` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
@@ -20,7 +22,7 @@ Install the `yunoo` CLI first ([Command line](./install.md#command-line)), then 
 
 ## Local network access
 
-New services bind to localhost only. Run `yunoo up --lan` (sets `YUNOO_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `yunoo up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `YUNOO_HOST` overrides `YUNOO_LAN`.
+New services bind to localhost only. Run `yunoo up --lan` (sets `YUNOO_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct connections from the desktop app or a browser, or `yunoo up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `YUNOO_HOST` overrides `YUNOO_LAN`.
 
 ## Configure the service environment
 
@@ -50,23 +52,9 @@ yunoo service protect
 
 It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `yunoo service restart` for OOM-killer protection to take effect, or `yunoo service protect --undo` to remove it.
 
-When the host is in trouble, the sidebar (or a pill at the bottom of the thread
-list on mobile) says so: **Low on memory** (this can happen before
-memory runs out), **Almost out of disk space** (where yunoo keeps its data and
-worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
-A machine that is merely busy shows nothing. With several machines in trouble,
-one notice covers them all. On Linux the warning names the agents using the most
-memory or CPU, and you can force stop one there to free the machine for the
-rest. Their threads also show a warning icon in the thread list.
+When the host is in trouble, the sidebar says so: **Low on memory** (this can happen before memory runs out), **Almost out of disk space** (where yunoo keeps its data and worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk). A machine that is merely busy shows nothing, and with several machines in trouble one notice covers them all. On Linux the warning names the agents using the most memory or CPU, and you can force stop one to free the machine for the rest. Their threads also show a warning icon in the thread list.
 
-You can hide the notice until the problem clears, for an hour, or until tomorrow
-(on mobile, swipe the pill away to hide it until the problem clears). Hiding
-lasts only on that device, and a different problem always shows. A notice hidden
-until the problem clears also shows again if the problem comes back later, or if
-no device was connected to that machine for a while. The thread warning icons
-stay. A machine running an older yunoo
-Code can't tell when a problem clears, so there only the timed choices are
-offered and a swipe hides the pill for an hour.
+You can hide the notice until the problem clears, for an hour, or until tomorrow. Hiding lasts only on that device, and a different problem always shows. A notice hidden until the problem clears shows again if the problem comes back, or if no device was connected to that machine for a while. The thread warning icons stay. A machine running an older yunoo can't tell when a problem clears, so it only offers the timed choices.
 
 ## Troubleshooting
 
