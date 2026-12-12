@@ -53,12 +53,12 @@ You can also run plain threads and [subagents](./docs/user/subagents.md) without
 
 Download the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
 
-| System | File |
-| --- | --- |
-| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg` |
-| Mac, Intel | `yunoo-<version>-x64.dmg` |
-| Windows | `yunoo-<version>-x64.exe` (`arm64.exe` on Arm PCs) |
-| Linux | `yunoo-<version>-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
+| System             | File                                                             |
+| ------------------ | ---------------------------------------------------------------- |
+| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg`                                      |
+| Mac, Intel         | `yunoo-<version>-x64.dmg`                                        |
+| Windows            | `yunoo-<version>-x64.exe` (`arm64.exe` on Arm PCs)               |
+| Linux              | `yunoo-<version>-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
 
 The desktop app bundles the server and the `yunoo` command. [Install yunoo](./docs/user/install.md) covers the Windows SmartScreen prompt, the Linux packages and how to verify a download with `SHA256SUMS`.
 
