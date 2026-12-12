@@ -1,4 +1,4 @@
-import type * as AcpSchema from "effect-acp/compat";
+import type * as AcpSchema from "@yunoo/effect-acp/compat";
 import type { AcpToolCallState } from "@yunoo/provider-acp/server/runtimeModel";
 import type { AcpAdapterV2SubagentUpdate } from "@yunoo/provider-acp/server/adapter";
 import { SKILL_MENTION_PATTERN } from "@yunoo/shared/composerInlineTokens";

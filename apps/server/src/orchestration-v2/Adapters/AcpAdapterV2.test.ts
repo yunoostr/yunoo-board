@@ -62,9 +62,9 @@ import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ChildProcess from "effect/process/ChildProcess";
-import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpProtocol from "effect-acp/protocol";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpProtocol from "@yunoo/effect-acp/protocol";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import * as TestProviderHost from "@yunoo/provider-testing/TestProviderHost";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";

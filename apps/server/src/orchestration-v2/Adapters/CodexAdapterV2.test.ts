@@ -1,4 +1,3 @@
-import { legacyEnvName } from "@yunoo/shared/legacyEnv";
 import { historyResponseItems } from "@yunoo/provider-core/server/handoffBudget";
 import {
   makeProviderTextDeltaCoalescer,
@@ -34,10 +33,10 @@ import {
   type ServerProviderModel,
 } from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
-import * as CodexClient from "effect-codex-app-server/client";
-import * as CodexReplay from "effect-codex-app-server/replay";
-import * as CodexError from "effect-codex-app-server/errors";
-import type * as CodexSchema from "effect-codex-app-server/schema";
+import * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import * as CodexReplay from "@yunoo/effect-codex-app-server/replay";
+import * as CodexError from "@yunoo/effect-codex-app-server/errors";
+import type * as CodexSchema from "@yunoo/effect-codex-app-server/schema";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Digest from "effect/crypto/Digest";
@@ -2817,8 +2816,6 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             "features.concurrent_reasoning_summaries": true,
             "shell_environment_policy.set.YUNOO_THREAD_ID": `thread-${scenario}`,
             "mcp_servers.envprobe.env.YUNOO_THREAD_ID": `thread-${scenario}`,
-            [`shell_environment_policy.set.${legacyEnvName("YUNOO_THREAD_ID")}`]: `thread-${scenario}`,
-            [`mcp_servers.envprobe.env.${legacyEnvName("YUNOO_THREAD_ID")}`]: `thread-${scenario}`,
             "mcp_servers.yunoo": {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,

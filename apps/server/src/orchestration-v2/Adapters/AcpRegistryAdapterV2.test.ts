@@ -30,7 +30,7 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as EffectAcpErrors from "effect-acp/errors";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";

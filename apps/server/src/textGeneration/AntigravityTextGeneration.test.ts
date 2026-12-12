@@ -15,8 +15,8 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { type AcpError, AcpRequestError } from "effect-acp/errors";
-import type * as AcpSchema from "effect-acp/compat";
+import { type AcpError, AcpRequestError } from "@yunoo/effect-acp/errors";
+import type * as AcpSchema from "@yunoo/effect-acp/compat";
 import { expect } from "vite-plus/test";
 
 import type * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";

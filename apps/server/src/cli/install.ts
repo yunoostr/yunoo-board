@@ -1,3 +1,4 @@
+import { REPOSITORY_URL } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { pathSetupCommand, resolveCommandPath } from "@yunoo/shared/shell";
 import * as Console from "effect/Console";
@@ -59,8 +60,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
     return yield* new CliInstallError({
-      reason:
-        "Only the standalone yunoo can install itself. Build it from https://github.com/yunoostr/yunoo-board, or use Settings in the desktop app.",
+      reason: `Only the standalone yunoo can install itself. Build it from ${REPOSITORY_URL}, or use Settings in the desktop app.`,
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;

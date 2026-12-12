@@ -7,7 +7,7 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as AcpErrors from "effect-acp/errors";
+import * as AcpErrors from "@yunoo/effect-acp/errors";
 import { symlinksSupported } from "@yunoo/shared/testing/symlinks";
 
 import {

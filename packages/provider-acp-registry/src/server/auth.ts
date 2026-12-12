@@ -17,8 +17,8 @@ import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import type * as AcpSchema from "effect-acp/compat";
-import * as EffectAcpErrors from "effect-acp/errors";
+import type * as AcpSchema from "@yunoo/effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as PtyAdapter from "@yunoo/shared/PtyAdapter";
 import * as ProviderAuthFlow from "@yunoo/provider-core/server/providerAuthFlow";
