@@ -32,8 +32,11 @@ export const config: VercelConfig = {
       ],
     },
   ],
-  redirects: REMOVED_LOCALES.flatMap((locale) => [
-    { source: `/${locale}`, destination: "/", permanent: true },
-    { source: `/${locale}/download`, destination: "/download", permanent: true },
-  ]),
+  redirects: [
+    ...REMOVED_LOCALES.flatMap((locale) => [
+      { source: `/${locale}`, destination: "/", permanent: true },
+      { source: `/${locale}/download`, destination: "/download", permanent: true },
+    ]),
+    { source: "/mobile", destination: "/download", permanent: false },
+  ],
 };

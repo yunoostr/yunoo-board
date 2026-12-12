@@ -150,7 +150,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
         </div>
         <div class="win-col">
           <div class="win" role="img" aria-label={t.chatLabel}>
-            <div class="bar"><i></i><i></i><i></i><span class="who"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span></div>
+            <div class="bar"><i></i><i></i><i></i><span class="win-who"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span></div>
             <div class="msgs" data-scene data-pace="1200" data-hold="4500">
               <div class="bot" data-step="1">
                 <span class="swap" data-swap="2"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.chatFirst}</span></span>
@@ -310,8 +310,8 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
   .bar > i:nth-child(2) { background: #febc2e; }
   .bar > i:nth-child(3) { background: #28c840; margin-right: 6px; }
   .bar { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line2); background: #161618; }
-  .who { display: flex; flex: 1; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
-  .who small { margin-left: auto; color: var(--dim); font-size: 12px; font-weight: 400; }
+  .win-who { display: flex; flex: 1; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .win-who small { margin-left: auto; color: var(--dim); font-size: 12px; font-weight: 400; }
   .msgs { display: flex; flex-direction: column; gap: 10px; padding: 16px 14px; font-size: 14px; line-height: 1.45; }
   .msgs .bot { align-self: flex-start; max-width: 88%; padding: 10px 13px; border-radius: 18px 18px 18px 6px; background: #1d1d20; color: #e4e4e8; }
   .msgs .me { align-self: flex-end; max-width: 80%; padding: 10px 13px; border-radius: 18px 18px 6px 18px; background: var(--text); color: #111; }
