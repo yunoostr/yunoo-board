@@ -62,7 +62,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 - Start dev servers, Metro and builds from your own shell so they exit with your session. Do not detach them with `systemd-run`, `nohup`, `setsid` or `tmux` unless asked, and stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite and server processes).
 - With `vp run dev --share`, wait for `pairingUrl:` and hand the full URL to the user. Do not wire `tailscale serve` by hand, open the URL yourself or consume the user's one-time pairing link. `node apps/server/src/bin.ts pair` mints another.
-- Test data: copy in, never symlink, and refresh `statev2.sqlite`, not `state.sqlite`. Bring `secrets` and `settings.json` only if the flow under test needs them.
+- Test data: copy in, never symlink, and refresh `statev2.sqlite`. Bring `secrets` and `settings.json` only if the flow under test needs them.
 - Put extra `git worktree add` checkouts next to the current worktree, not in `/tmp`, and remove them when done.
 - Kill a port owner only after confirming `/proc/<pid>/cwd` is your worktree.
 

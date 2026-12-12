@@ -1,11 +1,10 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { describe, expect, it } from "@effect/vitest";
 
 import { parseAppLink } from "./appLinks.ts";
 import { notificationLinkFromBody } from "./notificationLinks.ts";
 
 describe("parseAppLink", () => {
-  it(`maps apps/mobile paths across yunoonitro, yunoo, and ${LEGACY_HOSTED_THREAD_LINK_ORIGIN}`, () => {
+  it("maps apps/mobile paths across the yunoonitro and yunoo schemes", () => {
     expect(parseAppLink("yunoonitro://threads/env%201/thread-1")).toEqual({
       kind: "thread",
       environmentId: "env 1",
@@ -22,11 +21,6 @@ describe("parseAppLink", () => {
       threadId: "thread-2",
     });
     expect(parseAppLink("yunoo-preview://threads/env-1/thread-2")).toEqual({
-      kind: "thread",
-      environmentId: "env-1",
-      threadId: "thread-2",
-    });
-    expect(parseAppLink(`${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/thread-2`)).toEqual({
       kind: "thread",
       environmentId: "env-1",
       threadId: "thread-2",
@@ -71,7 +65,7 @@ describe("parseAppLink", () => {
   });
 
   it("parses workflow runs and all thread sub-routes", () => {
-    expect(parseAppLink(`${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/workflows/env-1/run-9`)).toEqual({
+    expect(parseAppLink(`yunoo://workflows/env-1/run-9`)).toEqual({
       kind: "workflow-run",
       environmentId: "env-1",
       runId: "run-9",
@@ -87,11 +81,7 @@ describe("parseAppLink", () => {
       threadId: "thread-1",
       path: "src/app main.ts",
     });
-    expect(
-      parseAppLink(
-        `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/thread-1/browser?tabId=tab-2`,
-      ),
-    ).toEqual({
+    expect(parseAppLink(`yunoo://threads/env-1/thread-1/browser?tabId=tab-2`)).toEqual({
       kind: "thread-browser",
       environmentId: "env-1",
       threadId: "thread-1",
@@ -137,7 +127,7 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "Language" },
     });
-    expect(parseAppLink(`${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/settings/diagnostics`)).toEqual({
+    expect(parseAppLink(`yunoo://settings/diagnostics`)).toEqual({
       kind: "settings",
       screen: { name: "Diagnostics" },
     });
@@ -154,7 +144,7 @@ describe("parseAppLink", () => {
   it("extracts prompt-prefill query params for /new and /threads/:env/:id", () => {
     expect(
       parseAppLink(
-        `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/new?prompt=Fix+the+bug&repo=yunoostr/yunoo-board&provider=codex&model=gpt-5`,
+        `yunoo://new?prompt=Fix+the+bug&repo=yunoostr/yunoo-board&provider=codex&model=gpt-5`,
       ),
     ).toEqual({
       kind: "new-chat",

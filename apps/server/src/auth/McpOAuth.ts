@@ -1,4 +1,3 @@
-import { LEGACY_PEER_LINK_SOFTWARE_ID } from "@yunoo/shared/legacyBrand";
 import {
   AuthAccessWriteScope,
   type AuthMcpApprovalDecision,
@@ -347,9 +346,7 @@ const make = Effect.gen(function* () {
         });
       }
       // RFC 7591 allows ignoring unsupported registration options; all clients use public PKCE.
-      const peerLink =
-        metadata.software_id === MCP_PEER_LINK_SOFTWARE_ID ||
-        metadata.software_id === LEGACY_PEER_LINK_SOFTWARE_ID;
+      const peerLink = metadata.software_id === MCP_PEER_LINK_SOFTWARE_ID;
       if (peerLink && !(yield* linksEnabled)) {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",

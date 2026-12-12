@@ -1,4 +1,3 @@
-import { copyRenamedDatabase } from "./lib/renamedIndexedDb";
 import {
   scopedProjectKey,
   scopedThreadKey,
@@ -318,9 +317,7 @@ function openHistoryDatabase() {
   if (historyDatabase) return historyDatabase;
   const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(BROWSER_HISTORY_STORAGE_KEY, 1);
-    let created = false;
     request.onupgradeneeded = () => {
-      created = true;
       request.result.createObjectStore(HISTORY_OBJECT_STORE);
     };
     request.onsuccess = () => {
@@ -330,10 +327,7 @@ function openHistoryDatabase() {
         invalidateHistoryDatabase(opening);
         db.close();
       };
-      if (!created) return resolve(db);
-      void copyRenamedDatabase(db)
-        .catch(() => undefined)
-        .finally(() => resolve(db));
+      resolve(db);
     };
     request.onerror = () => reject(request.error);
   });

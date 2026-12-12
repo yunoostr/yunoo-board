@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN as HOSTED } from "./legacyBrand.ts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts";
 import { mFallback } from "gt-i18n";
@@ -279,87 +278,11 @@ describe("thread link hrefs", () => {
 });
 
 describe("hosted thread links", () => {
-  it("escapes every id character a sentence or path could claim, and reads it back", () => {
+  it("escapes every id character a sentence or path could claim", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
-    const link = hostedThreadLink(thread, HOSTED);
-    expect(link).toBe(`${HOSTED}/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E`);
-    expect(parseThreadLinkHref(link)).toEqual({ ...thread, hosted: true });
-    expect(hostedThreadLink(thread, "https://preview.example.com/")).toMatch(
-      /^https:\/\/preview\.example\.com\/threads\//,
+    expect(hostedThreadLink(thread, "https://preview.example.com/")).toBe(
+      "https://preview.example.com/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
     );
-
-    const literal = ref("local", "task%3A1");
-    const literalUrl = hostedThreadLink(literal, HOSTED);
-    expect(literalUrl).toBe(`${HOSTED}/threads/local/task%253A1`);
-    expect(threadLinkCandidates(parseThreadLinkHref(literalUrl)!, local)).toEqual([literal]);
-    expect(threadLinkRefs(literalUrl, local)).toEqual([literal]);
-    expect(relabelThreadLinks(literalUrl, local, titlesIn({ local: { "task:1": "Other" } }))).toBe(
-      "Thread no longer available",
-    );
-    expect(
-      relabelThreadLinks(
-        literalUrl,
-        local,
-        titlesIn({ local: { "task%3A1": "Literal", "task:1": "Other" } }),
-      ),
-    ).toBe("[Literal](yunoo-thread://v2/local/task%3A1)");
-  });
-
-  it("reads only a bare thread path on the hosted app", () => {
-    expect(parseThreadLinkHref(`${HOSTED}/threads/env-1/thread-1`)).toEqual({
-      ...ref("env-1", "thread-1"),
-      hosted: true,
-    });
-    expect(parseThreadLinkHref(`${HOSTED}/threads/env.1/task.foo`)).toEqual({
-      ...ref("env.1", "task.foo"),
-      hosted: true,
-    });
-    expect(parseThreadLinkHref(`${HOSTED}/threads/local/task.`)).toBeNull();
-    expect(parseThreadLinkHref(`${HOSTED}/threads/env-1/thread-1?prompt=go`)).toBeNull();
-    expect(parseThreadLinkHref(`${HOSTED}/threads/env-1/thread-1/extra`)).toBeNull();
-    expect(parseThreadLinkHref(`${HOSTED}/threads/env-1`)).toBeNull();
-    expect(parseThreadLinkHref(`${HOSTED}/env-1/thread-1`)).toBeNull();
     expect(parseThreadLinkHref("https://evil.test/threads/env-1/thread-1")).toBeNull();
-  });
-
-  it("titles hosted links in every Markdown form and writes them as v2 links", () => {
-    const title = titlesIn({ there: { t1: "There" }, local: { "task.foo": "Dotted" } });
-    expect(
-      relabelThreadLinks(
-        [
-          `See ${HOSTED}/threads/there/t1.`,
-          `See ${HOSTED}/threads/local/task.foo.`,
-          `[old](${HOSTED}/threads/there/t1)`,
-          `<${HOSTED}/threads/there/t1>`,
-          `\`${HOSTED}/threads/there/t1\``,
-          `${HOSTED}/threads/there/t1?prompt=go`,
-          `${HOSTED}/threads/local/task.foo?prompt=go`,
-          `${HOSTED}/threads/local/task.foo/extra`,
-        ].join("\n"),
-        local,
-        title,
-      ),
-    ).toBe(
-      [
-        "See [There](yunoo-thread://v2/there/t1).",
-        "See [Dotted](yunoo-thread://v2/local/task.foo).",
-        "[There](yunoo-thread://v2/there/t1)",
-        "[There](yunoo-thread://v2/there/t1)",
-        `\`${HOSTED}/threads/there/t1\``,
-        `${HOSTED}/threads/there/t1?prompt=go`,
-        `${HOSTED}/threads/local/task.foo?prompt=go`,
-        `${HOSTED}/threads/local/task.foo/extra`,
-      ].join("\n"),
-    );
-    expect(relabelThreadLinks(`${HOSTED}/threads/there/t1`, local, () => undefined)).toBe(
-      "Thread on another machine",
-    );
-    expect(threadLinkRefs(`Open ${HOSTED}/threads/there/t%3A1`, local)).toEqual([
-      ref("there", "t:1"),
-    ]);
-    expect(threadLinkRefs(`${HOSTED}/threads/local/task.foo`, local)).toEqual([
-      ref("local", "task.foo"),
-    ]);
-    expect(threadLinkRefs(`${HOSTED}/threads/local/task.foo?prompt=go`, local)).toEqual([]);
   });
 });

@@ -1,4 +1,3 @@
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import {
   MAX_HANDOFF_SUBAGENT_BRANCHES,
   YUNOO_PROJECT_FILE_NAME,
@@ -1560,15 +1559,12 @@ const make = Effect.gen(function* () {
           ? null
           : // Read repoRoot's own HEAD so incoming bundle content cannot override destination policy.
             yield* Effect.gen(function* () {
-              for (const name of [YUNOO_PROJECT_FILE_NAME, LEGACY_PROJECT_FILE_NAME]) {
-                const result = yield* git(repoRoot, ["show", `HEAD:${name}`], {
-                  allowNonZeroExit: true,
-                });
-                if (result.exitCode === 0 && !result.stdoutTruncated) {
-                  return parseYunooProjectFile(result.stdout);
-                }
-              }
-              return null;
+              const result = yield* git(repoRoot, ["show", `HEAD:${YUNOO_PROJECT_FILE_NAME}`], {
+                allowNonZeroExit: true,
+              });
+              return result.exitCode === 0 && !result.stdoutTruncated
+                ? parseYunooProjectFile(result.stdout)
+                : null;
             }).pipe(Effect.orElseSucceed(() => null));
       return resolveProjectFileBackedSetting(
         "worktreeSubmodules",

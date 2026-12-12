@@ -1,4 +1,3 @@
-import { LEGACY_LINK_SCHEME_PREFIX } from "@yunoo/shared/legacyBrand";
 import { Platform } from "react-native";
 import { useState } from "react";
 import { useGT } from "gt-react-native";
@@ -26,9 +25,7 @@ export type {
 export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
   const [citation, setCitation] = useState<AssistantCitation | null>(null);
   const gt = useGT();
-  const hasCitations =
-    props.markdown.includes("yunoo-citation:") ||
-    props.markdown.includes(`${LEGACY_LINK_SCHEME_PREFIX}-citation:`);
+  const hasCitations = props.markdown.includes("yunoo-citation:");
   const theme = useUniwindTheme();
   const selectionColor = themeColorWithAlpha(theme["--color-focus"], 0.32);
   const selectionHandleColor = theme["--color-focus"];
