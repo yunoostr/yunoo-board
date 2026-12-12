@@ -18,7 +18,8 @@ jobs:
   # Pushes to main (and manual runs) run the full suite below, which blocks
   # nothing. A pull request runs `check_changed` for a small change, or the same
   # jobs as main for one that touches 20 or more packages (`sharded`, decided by
-  # .github/scripts/ci-changes.cjs). `check` at the bottom of this file is the
+  # .github/scripts/ci-changes.cjs). A pull request that touches the app's launch
+  # also runs `build`, which opens the built desktop app. `check` at the bottom of this file is the
   # one status a pull request waits for.
 
   # Skips jobs a pull request cannot affect: a web change does not run the
@@ -124,7 +125,7 @@ jobs:
   build:
     name: Build and Typecheck
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true' || needs.changes.outputs.desktop_launch == 'true') && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -627,6 +628,8 @@ jobs:
           required=(changes check_changed)
           if [[ "$(jq -r '.changes.outputs.sharded' <<< "$NEEDS")" == true ]]; then
             required=(changes lint build)
+          elif [[ "$(jq -r '.changes.outputs.desktop_launch' <<< "$NEEDS")" == true ]]; then
+            required=(changes check_changed build)
           fi
           failed=0
           for job in $(jq -r 'keys[]' <<< "$NEEDS"); do
