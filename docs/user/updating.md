@@ -6,6 +6,10 @@ yunoo has no update button and no update check: it never looks for a new version
 
 Download the new file from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and install it over the old one. Your threads and settings stay.
 
+## Update the `yunoo` command
+
+If you installed the command with the install script, run it again: it follows the latest stable release. If you unpacked an archive, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
+
 ## Update from source
 
 In your clone of [yunoostr/yunoo-board](https://github.com/yunoostr/yunoo-board):

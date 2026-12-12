@@ -10,7 +10,7 @@ Release workflow: `.github/workflows/release.yml`. The tag is the source of trut
 
 To rehearse without publishing, dispatch **Release** with a `version` (for example `0.2.0-test.1`) and `publish=false`: it builds and smoke-tests everything and keeps the files as run artifacts. With `publish=true` it creates the draft `v<version>` without a tag until it is published.
 
-Only a commit on `main` can be released: a publishing dispatch must run from `main`, and a pushed tag must point at a commit `main` contains. A version with a `-suffix` (`0.2.0-rc.1`) becomes a prerelease and is never marked as the latest release. Every desktop app is launched on its platform before the draft is created.
+Only a commit on `main` can be released: a publishing dispatch must run from `main`, and a pushed tag must point at a commit `main` contains. A version with a `-suffix` (`0.2.0-rc.1`) becomes a prerelease and is never marked as the latest release. Before the draft is created, the macOS arm64 app and the Linux x64 app are launched on the old-state smoke fixture until its thread shows, and the Windows x64 and arm64 apps have their native modules loaded and their resource monitor tested on Windows runners, without launching the app. The macOS x64 app is neither launched nor verified.
 
 ### Files in a release
 
@@ -32,6 +32,16 @@ For version `0.2.0`:
 | `SHA256SUMS`                      | SHA-256 of every file above   |
 
 Desktop apps carry no auto-update feed: the build writes no `latest*.yml`, the `.blockmap` files and the macOS update `.zip` stay unpublished, and the release job fails if a manifest reaches it.
+
+### Checking the draft
+
+Before publishing the first release, and whenever signing changes, on the draft's files:
+
+1. `sha256sum -c SHA256SUMS --ignore-missing`.
+2. `spctl -a -vvv -t install yunoo-<version>-arm64.dmg` must print `accepted` and `source=Notarized Developer ID`.
+3. `xcrun stapler validate yunoo-<version>-arm64.dmg`.
+4. Install the app on a Mac and launch it.
+5. On Windows, if a machine is available, run the installer through SmartScreen.
 
 ### Removing a bad release
 
@@ -55,7 +65,7 @@ The macOS app, its disk image and the macOS CLI archive are signed with a Develo
 - **Secrets:** `CSC_LINK` (the Developer ID Application certificate and its private key as a base64 `.p12`), `CSC_KEY_PASSWORD` (the `.p12` password), `APPLE_API_KEY` (the App Store Connect API key, raw `.p8` contents), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`, `MACOS_PROVISIONING_PROFILE` (base64 provisioning profile for `dev.yunoo.app`).
 - **Variables:** `APPLE_TEAM_ID`.
 
-The workflow fails before building if one of them is empty. The packager only enables passkey entitlements (`keychain-access-groups`, `com.apple.developer.web-browser.public-key-credential`) present in the provisioning profile; regenerate and re-upload `MACOS_PROVISIONING_PROFILE` after Apple approves managed capabilities.
+For a pushed tag or a dispatch with `publish=true`, the workflow fails before building if one of them is empty. A dispatch with `publish=false` keeps building unsigned and logs `macOS signing disabled (missing …)`. The macOS CLI archive only needs the five secrets `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`; `MACOS_PROVISIONING_PROFILE` and `APPLE_TEAM_ID` are for the desktop app only. The packager only enables passkey entitlements (`keychain-access-groups`, `com.apple.developer.web-browser.public-key-credential`) present in the provisioning profile; regenerate and re-upload `MACOS_PROVISIONING_PROFILE` after Apple approves managed capabilities.
 
 ### Windows
 

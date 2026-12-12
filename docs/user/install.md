@@ -12,13 +12,15 @@ Each [release](https://github.com/yunoostr/yunoo-board/releases/latest) carries 
 
 ```bash
 # macOS / Linux
-# not available in yunoo: there is no install script yet, build from source (see the README)
+curl -fsSL https://code.yunoo.dev/install.sh | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-# not available in yunoo: there is no install script yet, build from source (see the README)
+irm https://code.yunoo.dev/install.ps1 | iex
 ```
+
+The scripts install the latest published release. You can also unpack an archive from a release yourself.
 
 | Task                          | Command                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------- |
