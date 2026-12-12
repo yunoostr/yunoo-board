@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>Meet <img src="./assets/brand/mark-128.png" alt="yunoo" width="64" align="absmiddle" /> yunoo</h1>
+<h1><img src="./assets/brand/mark-128.png" alt="yunoo" width="64" align="absmiddle" /> yunoo</h1>
 
 <p>A team of coding bots on your machine. Each bot has a role, they pass work to each other, and you make the calls.</p>
 
