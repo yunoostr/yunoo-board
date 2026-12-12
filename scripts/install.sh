@@ -5,7 +5,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.sh | sh
 #
 # Environment:
-#   YUNOO_CHANNEL           release train to follow: stable, nightly, or preview
+#   YUNOO_CHANNEL           release train to follow: stable or preview
 #                            (default: stable; preview is a maintainers' test train)
 #   YUNOO_VERSION           exact version to install (overrides YUNOO_CHANNEL)
 #   YUNOO_HOME              yunoo home directory (default: ~/.yunoo)
@@ -187,13 +187,13 @@ version="${YUNOO_VERSION:-}"
 if [ -z "$version" ]; then
   case "$channel" in
     stable) tag_pattern='v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)' ;;
-    nightly | preview) tag_pattern="v\([0-9][^\"]*-${channel}\.[0-9]*\.[0-9]*\)" ;;
-    *) fail "YUNOO_CHANNEL must be stable, nightly, or preview" ;;
+    preview) tag_pattern="v\([0-9][^\"]*-preview\.[0-9]*\.[0-9]*\)" ;;
+    *) fail "YUNOO_CHANNEL must be stable or preview" ;;
   esac
   tmp_index="$(mktemp)"
   if [ "$channel" = stable ]; then
     # release.yml marks only plain stable releases latest. This is a github.com
-    # page, so it is not cut off by a page of newer nightlies or the API quota.
+    # page, so it is not cut off by a page of newer previews or the API quota.
     fetch "https://github.com/${repo}/releases/latest" "$tmp_index" application/json
     version="$(sed -n "s/.*\"tag_name\": *\"${tag_pattern}\".*/\1/p" "$tmp_index" | head -n 1)"
   else

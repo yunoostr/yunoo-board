@@ -113,7 +113,6 @@ async function renderAssets(marks: Marks) {
       P.developmentDesktopIconPng,
       P.developmentUniversalIconPng,
     ],
-    ["nightly", P.nightlyIosIconPng, P.nightlyMacIconPng, P.nightlyLinuxIconPng],
     ["production", P.productionIosIconPng, P.productionMacIconPng, P.productionLinuxIconPng],
   ] as const;
   const webAndWindows = [
@@ -125,12 +124,6 @@ async function renderAssets(marks: Marks) {
     [P.developmentWebFaviconIco, ico],
     [P.developmentWindowsIconIco, ico],
     [P.nightlyWebAppleTouchIconPng, appleTouch],
-    [P.nightlyWebIcon192Png, icon192],
-    [P.nightlyWebIcon512Png, icon512],
-    [P.nightlyWebFavicon16Png, favicon16],
-    [P.nightlyWebFavicon32Png, favicon32],
-    [P.nightlyWebFaviconIco, ico],
-    [P.nightlyWindowsIconIco, ico],
     [P.productionWebAppleTouchIconPng, appleTouch],
     [P.productionWebIcon192Png, icon192],
     [P.productionWebIcon512Png, icon512],
@@ -165,6 +158,7 @@ async function renderAssets(marks: Marks) {
     generated.set(macPath, mac);
     generated.set(universalPath, universal);
   }
+  generated.set(P.nightlyIosIconPng, await renderChannelIosIcon(CHANNEL_ICONS.nightly));
   for (const [path, contents] of webAndWindows) generated.set(path, contents);
   for (const [path, contents] of iconComposerFiles({
     development: P.developmentIconComposerProject,
