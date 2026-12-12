@@ -4,7 +4,7 @@ Unified release workflow: `.github/workflows/release.yml`. Beta is a product lab
 
 ## Channels and triggers
 
-The fork publishes nothing from CI. `ci.yml` only runs checks; its manual `dmg` job builds an unsigned macOS arm64 `.dmg` and uploads it as a workflow artifact. The sections below describe the upstream pipeline and are kept as reference for the signing and packaging details.
+Pushing a `vX.Y.Z` tag runs `release.yml`: it builds the five CLI archives, smoke-tests each on a runner of its own platform and architecture, and creates a draft GitHub release with the archives and `SHA256SUMS`. A version with a `-suffix` becomes a prerelease. A manual dispatch takes a `version` and keeps the files as run artifacts unless `publish` is set, which creates the draft `v<version>` without a tag until it is published. Desktop apps are not released yet; `ci.yml`'s manual `dmg` job builds an unsigned macOS arm64 `.dmg` as a workflow artifact. The sections below describe the upstream pipeline and are kept as reference for the signing and packaging details.
 
 ## Critical release invariants
 
