@@ -16,7 +16,7 @@ yunoo is a team of coding bots, each with a name, a job and its own skills. They
 
 ## How yunoo works
 
-Under the bots, yunoo is a control plane for the coding agents already installed on your computer (or server). It gives them one fast, unified interface across **desktop** and **web**.
+Your bots work through the coding agents already installed on your computer (or server). yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
 
 > The mobile apps, the cloud relay and automatic updates are not available in yunoo. Pages that describe them are kept for reference.
 
