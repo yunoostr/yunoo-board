@@ -124,8 +124,6 @@
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
       // The build task in vite.config.ts depends on @yunoo/docs#build and copies its output.
       "ignoreDependencies": ["@astrojs/check", "@yunoo/docs"],
-      // The landing page sections of the next tickets render it; no page uses it yet.
-      "ignore": ["src/components/Bouille.astro"],
     },
     "apps/mobile-nitro": {
       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
