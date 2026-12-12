@@ -43,8 +43,8 @@ import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
-import type * as EffectAcpSchema from "effect-acp/compat";
-import * as EffectAcpErrors from "effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
+import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 
 import * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
