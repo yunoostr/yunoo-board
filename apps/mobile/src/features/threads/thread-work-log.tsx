@@ -145,12 +145,7 @@ function WorkLogIcon(props: {
 }) {
   const colorClassName = props.highlighted ? "accent-foreground" : props.colorClassName;
   if (props.icon === "yunoo") {
-    return (
-      <YunooWordmark
-        height={10}
-        {...(colorClassName ? { colorClassName } : { color: props.color })}
-      />
-    );
+    return <YunooWordmark height={10} />;
   }
   if (props.icon === "computer") {
     return (
