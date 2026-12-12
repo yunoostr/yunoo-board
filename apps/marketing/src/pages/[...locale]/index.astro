@@ -14,12 +14,12 @@ const t = messagesFor(locale).home;
 const downloadHref = localizedHref(locale, "/download");
 
 const crew = [
-  { bot: "arthur", size: 112, y: 0, rotate: -6 },
-  { bot: "thomas", size: 104, y: 30, rotate: 5 },
-  { bot: "hugo", size: 108, y: 6, rotate: -3 },
-  { bot: "etienne", size: 104, y: 38, rotate: 6 },
-  { bot: "camille", size: 104, y: 10, rotate: -5 },
-  { bot: "lea", size: 112, y: 34, rotate: 4 },
+  { bot: "arthur", size: 112, y: 0, rotate: -6, seconds: 5.2, delay: 0 },
+  { bot: "thomas", size: 104, y: 30, rotate: 5, seconds: 4.6, delay: -1.2 },
+  { bot: "hugo", size: 108, y: 6, rotate: -3, seconds: 5.8, delay: -2.6 },
+  { bot: "etienne", size: 104, y: 38, rotate: 6, seconds: 4.9, delay: -0.7 },
+  { bot: "camille", size: 104, y: 10, rotate: -5, seconds: 5.5, delay: -3.1 },
+  { bot: "lea", size: 112, y: 34, rotate: 4, seconds: 4.4, delay: -1.9 },
 ] as const;
 
 const timelineWho = ["you", "hugo", "arthur", "you", "arthur", "lea", "thomas", "you"] as const;
@@ -56,7 +56,7 @@ const macBots = ["arthur", "camille", "lea"] as const;
     <div class="crew" aria-hidden="true">
       {crew.map((c) => (
         <span class="crew-bot" style={`--w:${c.size}px;transform:translateY(${c.y}px) rotate(${c.rotate}deg)`}>
-          <Bouille bot={c.bot} size={c.size} />
+          <Bouille bot={c.bot} size={c.size} float={{ seconds: c.seconds, delay: c.delay }} />
         </span>
       ))}
     </div>
@@ -323,6 +323,14 @@ const macBots = ["arthur", "camille", "lea"] as const;
   .end h2 { font-size: 72px; line-height: 1; letter-spacing: -0.05em; }
   .end p { max-width: 560px; margin-top: 22px; color: var(--mute); font-size: 18px; line-height: 1.55; }
   .end .actions { flex-wrap: nowrap; padding-top: 18px; }
+
+  @media (max-width: 1100px) {
+    .jobs { grid-template-columns: minmax(0, 1fr); }
+    .jobs .grid { grid-column: auto; }
+    .phone-col { position: static; }
+    .trio { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .end { grid-template-columns: minmax(0, 1fr); }
+  }
 
   @media (max-width: 720px) {
     .hero-head { padding-top: 36px; }
