@@ -62,23 +62,31 @@ export const iconComposerJson = (icon: ChannelIcon) => {
     position: { scale: 8, "translation-in-points": [0, 0] },
   });
   const fill = { solid: srgb(icon.color) };
-  return `${JSON.stringify(
-    {
-      "fill-specializations": [{ value: fill }, { appearance: "dark", value: fill }],
-      groups: [
-        {
-          layers: [
-            ...(icon.accessory ? [layer("accessory.svg", "Accessory")] : []),
-            layer("face.svg", "Face"),
-          ],
-          shadow: { kind: "neutral", opacity: 0.5 },
-          translucency: { enabled: false, value: 0.5 },
-        },
-      ],
-      "supported-platforms": { circles: ["watchOS"], squares: "shared" },
-    },
-    null,
-    2,
+  // Matches the formatter, which keeps short arrays of numbers and strings on one line.
+  const inlineArrays = (json: string) =>
+    json.replace(
+      /\[\s*([^[\]{}]*?)\s*\]/g,
+      (_, items: string) => `[${items.replace(/\s*\n\s*/g, " ")}]`,
+    );
+  return `${inlineArrays(
+    JSON.stringify(
+      {
+        "fill-specializations": [{ value: fill }, { appearance: "dark", value: fill }],
+        groups: [
+          {
+            layers: [
+              ...(icon.accessory ? [layer("accessory.svg", "Accessory")] : []),
+              layer("face.svg", "Face"),
+            ],
+            shadow: { kind: "neutral", opacity: 0.5 },
+            translucency: { enabled: false, value: 0.5 },
+          },
+        ],
+        "supported-platforms": { circles: ["watchOS"], squares: "shared" },
+      },
+      null,
+      2,
+    ),
   )}\n`;
 };
 
