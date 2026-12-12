@@ -110,12 +110,11 @@ try {
     step = "opening the thread";
     await thread.click();
     await page.getByText(THREAD_MESSAGE).waitFor({ timeout: STEP_TIMEOUT_MS });
-  } catch (error) {
+  } finally {
     NodeFS.mkdirSync(artifactsDir, { recursive: true });
     await page
       .screenshot({ path: NodePath.join(artifactsDir, "window.png"), timeout: 10_000 })
       .catch(() => {});
-    throw error;
   }
   console.log("Desktop launch check passed: the app opened and showed the seeded thread.");
 } catch (error) {

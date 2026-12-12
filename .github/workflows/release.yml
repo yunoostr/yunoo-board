@@ -525,7 +525,7 @@ jobs:
             --verbose
           )
           if [[ "${{ matrix.platform }}" == win ]]; then
-            args+=(--wsl-runtime "$GITHUB_WORKSPACE"/wsl-runtime/yunoo-*-linux-${{ matrix.arch }}.tar.gz)
+            args+=(--keep-stage --wsl-runtime "$GITHUB_WORKSPACE"/wsl-runtime/yunoo-*-linux-${{ matrix.arch }}.tar.gz)
           fi
           vp run dist:desktop:artifact "${args[@]}"
 
@@ -543,9 +543,148 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+      # Windows apps are packaged on Linux, so their natives never load during the build.
+      # The verify job loads them on Windows; its script is bundled so that job needs no install.
+      - name: Stage verification inputs
+        if: matrix.platform == 'win'
+        run: |
+          set -euo pipefail
+          mkdir -p verify
+          unpacked=$(ls -d "${TMPDIR:-/tmp}"/yunoo-desktop-win-stage-*/app/dist/*-unpacked)
+          tar -C "$(dirname "$unpacked")" -cf verify/unpacked.tar "$(basename "$unpacked")"
+          # build-desktop-artifact.ts's own import.meta.main guard must not run its CLI in this bundle.
+          scripts/node_modules/.bin/esbuild scripts/verify-windows-desktop-artifact.ts --bundle --platform=node --format=esm \
+            --target=node24 --define:import.meta.main=false \
+            --banner:js="import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);" \
+            --outfile=verify/verify-windows-desktop-artifact.mjs
+
+      - name: Upload verification inputs
+        if: matrix.platform == 'win'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-${{ matrix.key }}
+          path: verify/*
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  # Opens the shipped app on an old database and waits for its thread, so a build whose
+  # embedded server cannot start or migrate is never released. The x64 dmg is not launched:
+  # the macOS runner is arm64.
+  launch:
+    name: Launch ${{ matrix.key }}
+    needs: [version, desktop]
+    if: github.repository == 'yunoostr/yunoo-board'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: mac-arm64
+            runner: macos-latest
+          - key: linux-x64
+            runner: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Download desktop app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-${{ matrix.key }}
+          path: release
+
+      - name: Install Linux launch libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+
+      - name: Launch check
+        run: |
+          set -euo pipefail
+          check=(node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/desktop-launch-check")
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            mount="$RUNNER_TEMP/desktop-launch-dmg"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
+            trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+            app=$(ls -d "$mount"/*.app)
+            executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+            "${check[@]}" --executable "$app/Contents/MacOS/$executable"
+          else
+            appimage="$PWD/$(ls release/*.AppImage)"
+            chmod +x "$appimage"
+            (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract >/dev/null)
+            xvfb-run -a "${check[@]}" --executable "$RUNNER_TEMP/squashfs-root/yunoo"
+          fi
+
+      - name: Upload launch check output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-check-${{ matrix.key }}
+          path: ${{ runner.temp }}/desktop-launch-check
+          if-no-files-found: ignore
+
+  verify:
+    name: Verify ${{ matrix.key }}
+    needs: [version, desktop]
+    if: github.repository == 'yunoostr/yunoo-board'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: win-x64
+            runner: windows-latest
+            arch: x64
+          - key: win-arm64
+            runner: windows-11-arm
+            arch: arm64
+    steps:
+      - name: Checkout package.json
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: /package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      - name: Download verification inputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-${{ matrix.key }}
+          path: verify
+
+      - name: Verify packaged natives
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -C verify -xf verify/unpacked.tar
+          node verify/verify-windows-desktop-artifact.mjs \
+            --app-dir "$(cygpath -w "$(ls -d "$PWD"/verify/*-unpacked)")" \
+            --arch "${{ matrix.arch }}" --build-version "${{ needs.version.outputs.version }}" --verbose
+
   release:
     name: Release
-    needs: [version, cli, smoke, desktop]
+    needs: [version, cli, smoke, desktop, launch, verify]
     if: github.repository == 'yunoostr/yunoo-board'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
