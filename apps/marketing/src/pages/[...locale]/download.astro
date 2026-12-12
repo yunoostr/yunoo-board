@@ -187,7 +187,7 @@ const imageProps = {
   const tabs = page.querySelectorAll<HTMLButtonElement>(".channel-toggle button");
   // Only release-asset links; mobile store cards have no data-asset and keep their href.
   const cards = page.querySelectorAll<HTMLAnchorElement>("a[data-asset]");
-  const languageLinks = document.querySelectorAll<HTMLAnchorElement>(".nav-lang-menu a");
+  const languageLinks = document.querySelectorAll<HTMLAnchorElement>("footer a[hreflang]");
   const loadLatestRelease = createLatestReleaseLoader();
 
   function readChannel(): ReleaseChannel {
