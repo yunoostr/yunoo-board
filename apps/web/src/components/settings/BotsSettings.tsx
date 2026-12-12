@@ -4,7 +4,7 @@ import { PlusIcon } from "lucide-react";
 
 import { useCreateBot, usePrimaryBots } from "~/state/bots";
 import { Button } from "../ui/button";
-import { BotAvatar } from "../bots/BotAvatar";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 export function BotsSettings() {
@@ -32,7 +32,7 @@ export function BotsSettings() {
               data-testid={`settings-bot-${bot.id}`}
               title={
                 <span className="flex items-center gap-2">
-                  <BotAvatar environmentId={environmentId} bot={bot} className="size-6" />
+                  <StillBotAvatar environmentId={environmentId} bot={bot} size={24} />
                   {bot.name}
                 </span>
               }

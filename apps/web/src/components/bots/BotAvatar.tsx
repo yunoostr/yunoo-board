@@ -3,6 +3,7 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { yunooCharacterUrl } from "~/assets/yunooCharacters";
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
+import { Bouille, type BouilleState } from "./Bouille";
 
 const AVATAR_CLASS = "shrink-0 rounded-full object-cover";
 
@@ -35,4 +36,33 @@ export function BotAvatar(props: {
     );
   }
   return <img src={yunooCharacterUrl(picture)} alt="" className={className} />;
+}
+
+/** The bot's picture for lists and menus: a still bouille for a built-in character, the image otherwise. */
+export function StillBotAvatar(props: {
+  environmentId: EnvironmentId | null;
+  bot: Bot;
+  /** Edge in px. */
+  size: number;
+  state?: BouilleState;
+}) {
+  const { picture } = props.bot;
+  return picture.kind === "yunoo" ? (
+    <Bouille
+      still
+      color={picture.color}
+      accessory={picture.accessory}
+      state={props.state ?? "idle"}
+      size={props.size}
+      className="shrink-0"
+    />
+  ) : (
+    <span className="flex shrink-0" style={{ width: props.size, height: props.size }}>
+      <BotAvatar
+        environmentId={props.environmentId}
+        bot={props.bot}
+        className="size-full bg-muted"
+      />
+    </span>
+  );
 }
