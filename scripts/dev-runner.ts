@@ -680,13 +680,7 @@ const prepareFirstStart = Effect.fn("dev-runner.prepareFirstStart")(function* (i
       "userdata",
       "statev2.sqlite",
     );
-    // A V1 state.sqlite counts as data too: the server imports it only while
-    // statev2.sqlite is missing, so seeding would hide it.
-    if (
-      input.seed &&
-      !(yield* exists(path.join(stateDir, "statev2.sqlite"))) &&
-      !(yield* exists(path.join(stateDir, "state.sqlite")))
-    ) {
+    if (input.seed && !(yield* exists(path.join(stateDir, "statev2.sqlite")))) {
       const info = yield* fs.stat(source).pipe(Effect.option);
       if (Option.isSome(info)) {
         if (Number(info.value.size) > LARGE_DEV_DATABASE_BYTES) {

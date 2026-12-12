@@ -406,7 +406,6 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
     });
     const items = yield* subscription.pipe(
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         getShellSnapshot: () => Effect.die("shell resume must not load a full snapshot"),
         listActiveSubagentThreadIds: () => Effect.succeed([]),
         streamStoredEventsFrom: (
@@ -496,7 +495,6 @@ it.effect("coalesces streaming replay before synchronization and the live tail",
     }).pipe(
       Effect.flatMap(Stream.runCollect),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () =>
           Stream.unwrap(
             insert(4, "Next", false).pipe(
@@ -1358,7 +1356,6 @@ it.effect("shares each live event item across subscribers and dedupes bodies per
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(live),
         } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       );
@@ -3544,7 +3541,6 @@ it.effect.each([
       });
       const exit = yield* subscription.pipe(
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
@@ -3613,7 +3609,6 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
     const items = yield* subscribeOrchestrationV2Thread({ threadId, afterSequence: 0 }).pipe(
       Effect.flatMap(Stream.runCollect),
       Effect.provideService(ThreadManagement.ThreadManagementService, {
-        ensureLegacyTranscript: () => Effect.void,
         streamStoredEventsFrom: () => Stream.empty,
       } as unknown as ThreadManagement.ThreadManagementService["Service"]),
     );
@@ -3749,7 +3744,6 @@ it.effect("subscribeOrchestrationV2Thread emits text-deltas only when opted in",
         Effect.flatMap(Stream.runCollect),
         Effect.map((items) => Array.from(items)),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: () => Stream.fromIterable(liveEvents),
         } as unknown as ThreadManagement.ThreadManagementService["Service"]),
       );
@@ -3841,7 +3835,6 @@ it.effect(
           Effect.flatMap(Stream.runCollect),
           Effect.map((items) => Array.from(items)),
           Effect.provideService(ThreadManagement.ThreadManagementService, {
-            ensureLegacyTranscript: () => Effect.void,
             streamStoredEventsFrom: () => Stream.fromIterable(live),
           } as unknown as ThreadManagement.ThreadManagementService["Service"]),
         );
@@ -4033,7 +4026,6 @@ it.effect(
         onAfterSequence?: (afterSequence: number | undefined) => void,
       ) =>
         ({
-          ensureLegacyTranscript: () => Effect.void,
           streamStoredEventsFrom: (
             input: Parameters<
               ThreadManagement.ThreadManagementService["Service"]["streamStoredEventsFrom"]
@@ -4301,7 +4293,6 @@ it.effect.each(["thread", "shell"] as const)(
       }).pipe(
         Effect.provideService(Statement.CurrentTransformer, gateReplayRead),
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
@@ -4427,7 +4418,6 @@ it.effect.each([
       });
       const exit = yield* subscription.pipe(
         Effect.provideService(ThreadManagement.ThreadManagementService, {
-          ensureLegacyTranscript: () => Effect.void,
           getThreadSnapshot: () => Effect.die("snapshot"),
           listActiveShellIndex: () => Effect.die("snapshot"),
           readShellSnapshot: () => Effect.die("snapshot"),
