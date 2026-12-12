@@ -46,19 +46,19 @@ export interface McpClientCaller {
    * session as `linkOrigin`, and it changes only that work (`linkOrigin.ts`).
    */
   readonly linked?: boolean | undefined;
-  /** When a peer link's session ends unless it is used again, answered as `Yunoo-Link-Expires-At`. */
+  /** When a peer link's session ends unless it is used again, answered as `yunoo-link-expires-at`. */
   readonly linkExpiresAt?: DateTime.Utc | undefined;
   /**
-   * Narrower modes the client asked for on this request (`Yunoo-Mode-Limit`):
+   * Narrower modes the client asked for on this request (`yunoo-mode-limit`):
    * another environment passing on the limits of the agent it calls for.
    */
   readonly narrowedTo?: ClientModes | undefined;
-  /** A linked environment's thread this request is made for (`Yunoo-Sender-Thread`). */
+  /** A linked environment's thread this request is made for (`yunoo-sender-thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
 }
 
 /**
- * `Yunoo-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
+ * `yunoo-mode-limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
  * a request below what it was approved with: another environment passes on
  * the limits of the agent it calls for. It can only narrow (see
  * `clientModeCeiling`), so a client gains nothing by sending a broad one.
@@ -66,20 +66,20 @@ export interface McpClientCaller {
 export const MODE_LIMIT_HEADER = "yunoo-mode-limit";
 
 /**
- * `Yunoo-Link-Expires-At: <ISO time>` answers a peer link's request with when its
+ * `yunoo-link-expires-at: <ISO time>` answers a peer link's request with when its
  * session now ends. Using a link renews it, so the linking side keeps this.
  */
 export const LINK_EXPIRES_AT_HEADER = "yunoo-link-expires-at";
 
 /**
- * `Yunoo-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
+ * `yunoo-sender-thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
  * thread another environment makes a request for, so what it sends here can name
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "yunoo-sender-thread";
 
 /**
- * `Yunoo-Link-Label: <URI-encoded name>`: a linked environment's current name. The
+ * `yunoo-link-label: <URI-encoded name>`: a linked environment's current name. The
  * session keeps the name it had when it paired, so a rename reaches here this way.
  * Read only from a linked client.
  */

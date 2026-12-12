@@ -7681,35 +7681,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Nieprawidłowa konfiguracja skrótów klawiszowych",
-  "5f1cce2a6ac695db": "Przywracanie Twoich wątków…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [
-          "Migracja ",
-          ["total"],
-          " wątków z poprzedniej wersji. Możesz dalej pracować, gdy się to zakończy."
-        ],
-        "many": [
-          "Migracja ",
-          ["total"],
-          " wątków z poprzedniej wersji. Możesz dalej pracować, gdy się to zakończy."
-        ],
-        "one": [
-          "Migracja ",
-          ["total"],
-          " wątku z poprzedniej wersji. Możesz dalej pracować, gdy się to zakończy."
-        ],
-        "other": [
-          "Migracja ",
-          ["total"],
-          " wątków z poprzedniej wersji. Możesz dalej pracować, gdy się to zakończy."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "To środowisko jest zarządzane przez ",
     {
@@ -16648,7 +16619,7 @@
   "a8df2967c0a42400": "Dołączane do promptu nazywania. Model zwraca pełną nazwę gałęzi; nie jest dodawany żaden prefiks ani sufiks.",
   "70f2226cebb3a0b0": "Przywróć domyślne instrukcje nazywania gałęzi",
   "fbda18083a6279a9": "Mieszane. Wprowadź instrukcje, które mają obowiązywać dla wszystkich wybranych celów.",
-  "dbbca9164c6ebe4b": "Użyj julius/, po którym następuje identyfikator zgłoszenia i krótki opis.",
+  "31f06e899e393522": "Użyj yunoo/, po którym następuje identyfikator zgłoszenia i krótki opis.",
   "39960648c227d717": "brak plików cookie",
   "71d689a2e5a69553": [
     [

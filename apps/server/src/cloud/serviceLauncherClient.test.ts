@@ -1,4 +1,3 @@
-import { LEGACY_LAUNCHER_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -57,7 +56,7 @@ const makeClient = (host: FakeLauncherProcess, currentVersion: string) =>
     Effect.provide(NodeServices.layer),
   );
 
-// regression: #34502 a remote update never replaces the launcher, so an installed one stays protocol 3
+// regression: a remote update never replaces the launcher, so an installed one stays protocol 3
 it.effect.each([
   { protocol: 3, launcherHome: "service spelling" },
   { protocol: 3, launcherHome: "symlink to the service home" },
@@ -276,7 +275,7 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  // regression: #45698 an update from the app left the Windows yunoo.cmd shim on the old runtime
+  // regression: an update from the app left the Windows yunoo.cmd shim on the old runtime
   it.effect("moves the Windows yunoo.cmd shim the installer wrote to the new runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -303,30 +302,6 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
 
       assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${exe("2.0.0")}" %*`);
     }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
-  );
-
-  it.effect("moves a launcher installed before the rename to the new yunoo runtime", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
-      const baseDir = path.join(root, ".yunoo");
-      const oldExe = path.join(baseDir, "runtime/versions/1.0.0", LEGACY_LAUNCHER_NAME);
-      const newExe = path.join(baseDir, "runtime/versions/2.0.0/yunoo");
-      const launcher = path.join(root, ".local/bin", LEGACY_LAUNCHER_NAME);
-      for (const file of [oldExe, newExe, launcher]) {
-        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-      }
-      yield* fs.writeFileString(oldExe, "");
-      yield* fs.writeFileString(newExe, "");
-      yield* fs.writeFileString(launcher, posixLauncherScript(oldExe), { mode: 0o755 });
-
-      yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
-        Effect.provideService(HostProcess.Environment, { HOME: root, PATH: "" }),
-      );
-
-      assert.equal(yield* fs.readFileString(launcher), posixLauncherScript(newExe));
-    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
   it.effect("leaves unowned install files and PATH symlinks untouched after self-update", () =>

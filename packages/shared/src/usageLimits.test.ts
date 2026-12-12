@@ -908,7 +908,7 @@ describe("pooled account columns", () => {
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
   });
 
-  // regression: #20349 sessions stay visible while the weekly quota is exhausted
+  // regression: sessions stay visible while the weekly quota is exhausted
   it.each([
     ["claudeAgent", "13:00", 40, "14:00", 100],
     ["claudeAgent", "15:00", 100, "15:00", 100],

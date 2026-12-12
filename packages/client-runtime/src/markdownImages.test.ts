@@ -7,8 +7,8 @@ describe("classifyMarkdownImageSource", () => {
     ["images/result.png", "/workspace/project", "/workspace/project/images/result.png"],
     [
       "images\\result.png",
-      "C:\\Users\\dara\\project",
-      "C:\\Users\\dara\\project\\images\\result.png",
+      "C:\\Users\\alice\\project",
+      "C:\\Users\\alice\\project\\images\\result.png",
     ],
     ["file:///workspace/project/image%20one.png", null, "/workspace/project/image one.png"],
   ])("maps %s to a workspace file", (source, workspaceRoot, path) => {

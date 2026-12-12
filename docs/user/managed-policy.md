@@ -37,8 +37,8 @@ Use **one** source per machine (having both a native policy and a policy file pr
 
 | OS          | Native policy                                                                     | Policy file (admin-writable only)                |
 | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
-| **macOS**   | Device configuration profile for `dev.yunoo.app`                                  | `/Library/Application Support/Yunoo/policy.json` |
-| **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\yunoostr\Yunoo` | `C:\Program Files\Yunoo\policy.json`             |
+| **macOS**   | Device configuration profile for `dev.yunoo.app`                                  | `/Library/Application Support/yunoo/policy.json` |
+| **Windows** | GPO template or `Policy` (`REG_SZ`) under `HKLM\SOFTWARE\Policies\yunoostr\yunoo` | `C:\Program Files\yunoo\policy.json`             |
 | **Linux**   | None                                                                              | `/etc/yunoo/policy.json`                         |
 
 - **macOS profile**: Generate `macos/yunoo.mobileconfig` with `yunoo policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o dev.yunoo.app.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).

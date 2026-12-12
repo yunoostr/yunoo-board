@@ -6859,25 +6859,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Invalid keybindings configuration",
-  "5f1cce2a6ac695db": "Restoring your threads…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migrating ",
-          ["total"],
-          " thread from the previous version. You can keep working while this finishes."
-        ],
-        "other": [
-          "Migrating ",
-          ["total"],
-          " threads from the previous version. You can keep working while this finishes."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "This environment is managed by ",
     {
@@ -15209,7 +15190,7 @@
   "a8df2967c0a42400": "Appended to the naming prompt. The model returns the complete branch name; no prefix or suffix is added.",
   "70f2226cebb3a0b0": "Reset branch naming instructions to default",
   "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "dbbca9164c6ebe4b": "Use julius/ followed by the issue ID and a short description.",
+  "31f06e899e393522": "Use yunoo/ followed by the issue ID and a short description.",
   "39960648c227d717": "no cookies",
   "71d689a2e5a69553": [
     [

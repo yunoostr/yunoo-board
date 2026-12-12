@@ -206,7 +206,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         });
 
         yield* git(cwd, ["init"]);
-        yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/yunoo.git"]);
+        yield* git(cwd, ["remote", "add", "origin", "git@github.com:alice/yunoo.git"]);
         if (change === "replace") {
           yield* git(cwd, ["remote", "add", "upstream", "git@github.com:yunoostr/previous.git"]);
         }
@@ -214,7 +214,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
         const initialIdentity = yield* resolver.resolve(cwd);
         expect(initialIdentity?.canonicalKey).toBe(
-          change === "add" ? "github.com/julius/yunoo" : "github.com/yunoostr/previous",
+          change === "add" ? "github.com/alice/yunoo" : "github.com/yunoostr/previous",
         );
 
         yield* git(cwd, [
@@ -242,7 +242,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       });
 
       yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/yunoo-fork.git"]);
+      yield* git(cwd, ["remote", "add", "origin", "git@github.com:alice/yunoo-fork.git"]);
       yield* git(cwd, ["remote", "add", "upstream", "git@github.com:yunoostr/yunoo.git"]);
 
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
@@ -251,9 +251,9 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(identity?.canonicalKey).toBe("github.com/yunoostr/yunoo");
       expect(identity?.displayName).toBe("yunoostr/yunoo");
       expect(identity?.origin).toEqual({
-        canonicalKey: "github.com/julius/yunoo-fork",
-        remoteUrl: "git@github.com:julius/yunoo-fork.git",
-        displayName: "julius/yunoo-fork",
+        canonicalKey: "github.com/alice/yunoo-fork",
+        remoteUrl: "git@github.com:alice/yunoo-fork.git",
+        displayName: "alice/yunoo-fork",
       });
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
@@ -266,14 +266,14 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       });
 
       yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "git@github.com:julius/yunoo-fork.git"]);
+      yield* git(cwd, ["remote", "add", "origin", "git@github.com:alice/yunoo-fork.git"]);
       yield* git(cwd, ["remote", "add", "upstream", "git@github.com:yunoostr/yunoo.git"]);
       yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
 
       const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
       const identity = yield* resolver.resolve(cwd);
 
-      expect(identity?.canonicalKey).toBe("github.com/julius/yunoo-fork");
+      expect(identity?.canonicalKey).toBe("github.com/alice/yunoo-fork");
       expect(identity?.locator.remoteName).toBe("origin");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );

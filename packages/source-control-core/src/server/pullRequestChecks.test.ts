@@ -26,7 +26,7 @@ function entry(
 }
 
 describe("dedupeChecks", () => {
-  // regression: #20094 runs were compared as timestamp text, picking the older run
+  // regression: runs were compared as timestamp text, picking the older run
   it.each([["2026-10-16T12:00:00+02:00", "2026-10-16T10:30:00Z"]])(
     "keeps the newer instant between %s and %s in either listing order",
     (older, newer) => {

@@ -1,10 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import { LEGACY_PROJECT_FILE_NAME } from "@yunoo/shared/legacyBrand";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 
 import {
-  YUNOO_PROJECT_FILE_NAME,
   type FilesystemEntryMetadata,
   type FilesystemGetMetadataInput,
   type FilesystemGetMetadataResult,
@@ -25,7 +23,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
-import { warnLegacyProjectFile } from "../project/legacyProjectFile.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -396,8 +393,8 @@ export const make = Effect.gen(function* () {
     };
   });
 
-  const readFileAt: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
-    "WorkspaceFileSystem.readFileAt",
+  const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
+    "WorkspaceFileSystem.readFile",
   )(function* (input) {
     const target = yield* resolveReadTarget(input);
     const absentResult = {
@@ -662,19 +659,6 @@ export const make = Effect.gen(function* () {
       yield* workspaceEntries.refresh(input.cwd);
     }
     return { relativePath: target.relativePath };
-  });
-
-  const readFile: WorkspaceFileSystem["Service"]["readFile"] = Effect.fn(
-    "WorkspaceFileSystem.readFile",
-  )(function* (input) {
-    const result = yield* readFileAt(input);
-    if (input.relativePath !== YUNOO_PROJECT_FILE_NAME || result.exists !== false) return result;
-    const legacy = yield* readFileAt({ ...input, relativePath: LEGACY_PROJECT_FILE_NAME }).pipe(
-      Effect.orElseSucceed(() => result),
-    );
-    if (legacy.exists === false) return result;
-    yield* warnLegacyProjectFile(input.cwd);
-    return { ...legacy, relativePath: result.relativePath };
   });
 
   return WorkspaceFileSystem.of({ getMetadata, readFile, writeFile });

@@ -6967,25 +6967,6 @@
     }
   ],
   "e7f16bdbdf14c95c": "Configuration des raccourcis clavier non valide",
-  "5f1cce2a6ac695db": "Restauration de vos fils…",
-  "a1c67239ce1621a9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "Migration de ",
-          ["total"],
-          " fil depuis la version précédente. Vous pouvez continuer à travailler en attendant."
-        ],
-        "other": [
-          "Migration de ",
-          ["total"],
-          " fils depuis la version précédente. Vous pouvez continuer à travailler en attendant."
-        ]
-      }
-    ]
-  ],
   "2a4f4579de5fe8cc": [
     "Cet environnement est géré par ",
     {
@@ -15375,7 +15356,7 @@
   "a8df2967c0a42400": "Ajoutées au prompt de nommage. Le modèle renvoie le nom de branche complet ; aucun préfixe ni suffixe n’est ajouté.",
   "70f2226cebb3a0b0": "Réinitialiser les instructions de nommage des branches à la valeur par défaut",
   "fbda18083a6279a9": "Mixte. Saisissez des instructions à appliquer à toutes les cibles sélectionnées.",
-  "dbbca9164c6ebe4b": "Utilise julius/ suivi de l’ID du ticket et d’une courte description.",
+  "31f06e899e393522": "Utilise yunoo/ suivi de l’ID du ticket et d’une courte description.",
   "39960648c227d717": "aucun cookie",
   "71d689a2e5a69553": [
     [

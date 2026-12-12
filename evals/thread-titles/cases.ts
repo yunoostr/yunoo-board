@@ -3,7 +3,7 @@ import type { ThreadTitleMessage } from "@yunoo/provider-core/server/threadTitle
 export const threadTitleEvaluationCases = [
   {
     id: "referenced-thread-startup",
-    source: "Maintainer report of chart thread references overriding a startup question",
+    source: "Report of chart thread references overriding a startup question",
     request: "Explain why one example thread failed to start and another needed a retry.",
     previousTitle: "Fix Chart Formatting",
     messages: [
@@ -17,7 +17,7 @@ export const threadTitleEvaluationCases = [
   },
   {
     id: "referenced-thread-subject",
-    source: "Control for maintainer report of referenced thread titles overriding the request",
+    source: "Control for the report of referenced thread titles overriding the request",
     request: "Continue the actual chart formatting work in a referenced thread.",
     previousTitle: "Chart Label Number Formats",
     messages: [
@@ -31,15 +31,15 @@ export const threadTitleEvaluationCases = [
   },
   {
     id: "linked-reset-credits",
-    source: "upstream PR 10462",
+    source: "Linked PR reference without a subject",
     request: "Review the reset credit routing change.",
-    previousTitle: "Review PR 10462",
-    messages: [{ role: "user", text: "Review upstream PR 10462" }],
+    previousTitle: "Review PR 142",
+    messages: [{ role: "user", text: "Review PR 142" }],
     rubric: "Name reset credit routing. Distinguish it from displaying credit balances.",
   },
   {
     id: "onboarding-merge",
-    source: "upstream PR 10465",
+    source: "Onboarding PR merge request",
     request: "Make onboarding one shared wizard across computers, then merge when green.",
     previousTitle: "Finish onboarding PR",
     messages: [
@@ -118,7 +118,7 @@ export const threadTitleEvaluationCases = [
   },
   {
     id: "research",
-    source: "Maintainer title generation request",
+    source: "Title generation request",
     request: "How can we improve title generation in yunoo?",
     previousTitle: "Research title gen improvements",
     messages: [
@@ -136,7 +136,7 @@ export const threadTitleEvaluationCases = [
   },
   {
     id: "project-name",
-    source: "upstream PR 33418",
+    source: "Project name left out of the title",
     request: "Make hyperdrive init create a default config instead of crashing.",
     projectTitle: "Hyperdrive",
     previousTitle: "Hyperdrive Init Missing Config Crash",
@@ -154,7 +154,7 @@ export const threadTitleEvaluationCases = [
   },
   {
     id: "custom-title-scheme",
-    source: "upstream PR 37565",
+    source: "Custom title scheme from user instructions",
     request: "Relay chat to the lead agent, titled with the user's naming scheme.",
     previousTitle: "Relay chat to lead agent",
     instructions: 'Title every thread "Owner: what it does (model effort)".',

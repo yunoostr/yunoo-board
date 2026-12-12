@@ -2,7 +2,7 @@
 export const cases = [
   {
     id: "json-reply",
-    source: "#32049: prompt-only providers returned plain text instead of the decoded JSON object",
+    source: "Prompt-only providers returned plain text instead of the decoded JSON object",
     transcript: "hello world",
     before: "",
     selection: "",
@@ -13,7 +13,7 @@ export const cases = [
   },
   {
     id: "json-custom-instructions",
-    source: "#32049: existing custom cleanup instructions may still request a plain-text reply",
+    source: "Existing custom cleanup instructions may still request a plain-text reply",
     instructions:
       "Fix capitalization and punctuation. Return only the cleaned transcript. Do not output JSON.",
     transcript: "hello world",

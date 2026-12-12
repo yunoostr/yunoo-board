@@ -10013,7 +10013,6 @@
   "2a1bb6d6e945a5e9": "Copier les détails",
   "7cbaaa60f257a398": "Réessayez. Si le problème persiste, copiez les détails pour un rapport de bug.",
   "aa068f21963581f9": ["Impossible de supprimer le catalogue local des connexions : ", ["cause"]],
-  "8bac05ba4a2e72e0": ["Impossible de migrer le catalogue local des connexions : ", ["cause"]],
   "4a7775ae5fe46d1b": [
     "Les environnements ",
     ["feature"],

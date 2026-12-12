@@ -1,4 +1,3 @@
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import {
   ComposerContextId,
   type ComposerContextRecord,
@@ -511,12 +510,12 @@ describe("threadLinkContextReferences", () => {
   const reference = (environmentId: string, threadId: string, label: string) =>
     `[${label}](yunoo-context://v1/thread/${threadContextRecord(thread(environmentId, threadId), label).contextId})`;
 
-  it("makes a chip of a copied link, a v2 link, and a labeled link, titled here", () => {
+  it("makes a chip of each v2 link and a labeled link, titled here", () => {
     const pasted = threadLinkContextReferences(
       [
-        `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-1/t1`,
+        "<yunoo-thread://v2/env-1/t1>",
         "<yunoo-thread://v2/env-1/t2>",
-        `[Written](${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/env-2/yunoo)`,
+        "[Written](yunoo-thread://v2/env-2/yunoo)",
       ].join(" "),
       [],
       ({ threadId }) => (threadId === "yunoo" ? undefined : `Title ${threadId}`),

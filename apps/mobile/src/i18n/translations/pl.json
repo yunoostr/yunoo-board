@@ -10774,10 +10774,6 @@
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
   "7cbaaa60f257a398": "Spróbuj ponownie. Jeśli to się powtarza, skopiuj szczegóły do zgłoszenia błędu.",
   "aa068f21963581f9": ["Nie udało się usunąć lokalnego katalogu połączeń: ", ["cause"]],
-  "8bac05ba4a2e72e0": [
-    "Nie udało się przeprowadzić migracji lokalnego katalogu połączeń: ",
-    ["cause"]
-  ],
   "4a7775ae5fe46d1b": ["Środowiska ", ["feature"], " są dostępne tylko w aplikacji desktopowej."],
   "8d312dd412580772": "Połącz się ponownie z tym środowiskiem i spróbuj ponownie.",
   "5cc512fd5cc02f57": "Lokalny plik jest niedostępny.",

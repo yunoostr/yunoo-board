@@ -232,7 +232,7 @@ it.layer(NodeServices.layer)("yunoo install", (it) => {
         // Scripts, CI, sudo, dumb terminals, background jobs, and help never ask.
         yield* offer(false, { interactive: false });
         yield* offer(false, { env: { CI: "true" } });
-        yield* offer(false, { env: { SUDO_USER: "theo" } });
+        yield* offer(false, { env: { SUDO_USER: "bob" } });
         yield* offer(false, { env: { TERM: "dumb" } });
         yield* offer(false, { env: { npm_config_yes: "true" } });
         yield* offer(false, { args: ["--completions", "zsh"] });

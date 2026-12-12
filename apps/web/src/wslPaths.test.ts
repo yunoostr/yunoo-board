@@ -9,9 +9,9 @@ import {
 
 describe("parseWslUncPath", () => {
   it("parses wsl.localhost UNC paths into distro and POSIX path", () => {
-    expect(parseWslUncPath("\\\\wsl.localhost\\Ubuntu-22.04\\home\\josh\\repo")).toEqual({
+    expect(parseWslUncPath("\\\\wsl.localhost\\Ubuntu-22.04\\home\\alice\\repo")).toEqual({
       distro: "Ubuntu-22.04",
-      linuxPath: "/home/josh/repo",
+      linuxPath: "/home/alice/repo",
     });
     expect(parseWslUncPath("\\\\wsl$\\Debian Dev\\tmp\\demo")).toEqual({
       distro: "Debian Dev",
@@ -23,14 +23,14 @@ describe("parseWslUncPath", () => {
 describe("resolveWslProjectSelection", () => {
   it("routes a UNC path to the matching WSL backend", () => {
     expect(
-      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", [
+      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\bob\\repo", [
         { environmentId: "env-debian", backendId: "wsl:Debian", runningDistro: null },
         { environmentId: "env-ubuntu", backendId: "wsl:Ubuntu", runningDistro: null },
       ]),
     ).toEqual({
       distro: "Ubuntu",
       environmentId: "env-ubuntu",
-      linuxPath: "/home/theo/repo",
+      linuxPath: "/home/bob/repo",
     });
   });
 
@@ -40,14 +40,14 @@ describe("resolveWslProjectSelection", () => {
     ];
 
     expect(
-      resolveWslProjectSelection("\\\\wsl.localhost\\Debian\\home\\theo\\repo", candidates),
+      resolveWslProjectSelection("\\\\wsl.localhost\\Debian\\home\\bob\\repo", candidates),
     ).toEqual({
       distro: "Debian",
       environmentId: "env-wsl",
-      linuxPath: "/home/theo/repo",
+      linuxPath: "/home/bob/repo",
     });
     expect(
-      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
+      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\bob\\repo", candidates),
     ).toBeNull();
   });
 });
@@ -79,11 +79,11 @@ describe("applyWslEnvironmentConfiguration", () => {
       { environmentId: "env-primary", backendId: "wsl:default", runningDistro: "Ubuntu" },
     ]);
     expect(
-      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\theo\\repo", candidates),
+      resolveWslProjectSelection("\\\\wsl.localhost\\Ubuntu\\home\\bob\\repo", candidates),
     ).toEqual({
       distro: "Ubuntu",
       environmentId: "env-primary",
-      linuxPath: "/home/theo/repo",
+      linuxPath: "/home/bob/repo",
     });
   });
 });

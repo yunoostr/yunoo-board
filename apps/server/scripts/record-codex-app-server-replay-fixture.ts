@@ -21,8 +21,8 @@ import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import * as CodexClient from "effect-codex-app-server/client";
-import type * as CodexSchema from "effect-codex-app-server/schema";
+import * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import type * as CodexSchema from "@yunoo/effect-codex-app-server/schema";
 
 import {
   MESSAGE_STEERING_INITIAL_PROMPT,

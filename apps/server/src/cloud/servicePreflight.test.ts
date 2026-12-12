@@ -15,7 +15,7 @@ import { migrationManifest } from "../persistence/Migrations.ts";
 import { runServicePreflight } from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
-// regression: #13239 a stale CLI shadowing the updated one kept "updating" to itself
+// regression: a stale CLI shadowing the updated one kept "updating" to itself
 it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (launcherProtocol) => {
   const result = runServicePreflight({
     databasePath: "/missing/state.sqlite",
@@ -33,7 +33,7 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   expect(reason).toContain("which -a yunoo");
 });
 
-// regression: #34502 every installed launcher was protocol 3, so protocol 4 blocked every remote update
+// regression: every installed launcher was protocol 3, so protocol 4 blocked every remote update
 it.each([3, SERVICE_LAUNCHER_PROTOCOL])(
   "is ready under launcher protocol %i and reports it back",
   (launcherProtocol) => {
@@ -78,25 +78,6 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
         migrationManifest.at(-1)![1],
         BUILD_MIGRATION_HEAD,
       );
-
-      // Startup reconciles this V2 preview history, so it must not block an update.
-      const preview = path.join(path.dirname(databasePath), "preview.sqlite");
-      const previewDb = new NodeSqlite.DatabaseSync(preview);
-      previewDb.exec(
-        "CREATE TABLE effect_sql_migrations (migration_id INTEGER PRIMARY KEY, name TEXT)",
-      );
-      const insertPreview = previewDb.prepare("INSERT INTO effect_sql_migrations VALUES (?, ?)");
-      for (const [id, name] of migrationManifest.filter(([id]) => id < 53)) {
-        insertPreview.run(id, name);
-      }
-      insertPreview.run(53, "PullRequestFilesViewed");
-      insertPreview.run(54, "OrchestrationV2");
-      insertPreview.run(55, "RemoveRedundantProjectionIndexes");
-      previewDb.close();
-      expect(
-        runServicePreflight({ databasePath: preview, launcherProtocol: SERVICE_LAUNCHER_PROTOCOL })
-          .status,
-      ).toBe("ready");
 
       const newerId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
       insert.run(newerId, "FromNightly");
