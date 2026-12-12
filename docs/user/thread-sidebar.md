@@ -32,6 +32,8 @@ If a turn fails because its workspace folder is missing, yunoo pauses sending an
 
 ## Sidebar layout and organization
 
+The sidebar also holds your [Inbox](./inbox.md), [Issues](./issues.md) and [Bots](./bots.md).
+
 - **Resize or hide**: Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
 - **Drop files onto a thread**: Drag files from your computer onto any thread row to open it and attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). Custom order syncs across your devices (requires an up-to-date server).

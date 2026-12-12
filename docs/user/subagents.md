@@ -4,6 +4,8 @@ yunoo supports running parallel agents, either spawned natively by a provider or
 
 ![A parent thread starts a yunoo-delegated subagent that has its own composer, or a provider starts a native subagent that is read-only](./images/subagents-flow.svg)
 
+For named teammates that keep their own instructions and memory and write to each other, see [Bots](./bots.md) and [Mail between bots](./bot-mail.md).
+
 ## Two kinds of subagents
 
 | Type                         | How it starts                                                                                                                                                        | Interactive?                                  | Where approvals go                                       |

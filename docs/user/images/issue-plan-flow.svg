@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-labelledby="issue-plan-title issue-plan-desc">
+  <title id="issue-plan-title">From an assigned issue to a pull request</title>
+  <desc id="issue-plan-desc">You assign an issue to a bot. The bot plans without editing anything and posts its plan as a comment. The plan lands in your Inbox. If you approve, the issue moves to In Progress and the bot works and opens a pull request, which moves the issue to In Review. If you request changes, the bot plans again.</desc>
+  <defs>
+    <marker id="issue-plan-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#8b7bff"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 16.5px; font-weight: 600; }
+    .sub { font-size: 14px; fill: #a3a3a3; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .chip { font-size: 14.5px; font-weight: 600; }
+    .card { fill: #1c1c1e; stroke: rgba(255,255,255,0.16); }
+    .soft { fill: #161617; stroke: rgba(255,255,255,0.1); }
+    .accent { fill: #1a1730; stroke: #8b7bff; stroke-opacity: 0.6; }
+    .warn { fill: #2a2110; stroke: #f5b83d; stroke-opacity: 0.8; }
+    .ok { fill: #12261d; stroke: #3fcf8e; stroke-opacity: 0.7; }
+    .line { stroke: #8b7bff; stroke-width: 2; fill: none; }
+    .thin { stroke: rgba(255,255,255,0.25); stroke-width: 1.5; fill: none; }
+  </style>
+  <rect width="960" height="390" rx="16" fill="#121212"/>
+  <text x="40" y="44" class="eyebrow">FROM ASSIGNMENT TO PULL REQUEST</text>  <rect x="40" y="90" width="128" height="88" rx="12" class="card"/>  <text x="104" y="126" class="label" text-anchor="middle">You assign</text>  <text x="104" y="150" class="sub" text-anchor="middle">to a bot</text>  <path d="M168 134 H190" class="line" marker-end="url(#issue-plan-arrow)"/>  <rect x="192" y="90" width="128" height="88" rx="12" class="card"/>  <text x="256" y="126" class="label" text-anchor="middle">Bot plans</text>  <text x="256" y="150" class="sub" text-anchor="middle">no edits yet</text>  <path d="M320 134 H342" class="line" marker-end="url(#issue-plan-arrow)"/>  <rect x="344" y="90" width="128" height="88" rx="12" class="warn"/>  <text x="408" y="126" class="label" text-anchor="middle">Plan in Inbox</text>  <text x="408" y="150" class="sub" text-anchor="middle">Plans to approve</text>  <path d="M472 134 H494" class="line" marker-end="url(#issue-plan-arrow)"/>  <rect x="496" y="90" width="128" height="88" rx="12" class="warn"/>  <text x="560" y="126" class="label" text-anchor="middle">You decide</text>  <text x="560" y="150" class="sub" text-anchor="middle">approve or ask</text>  <path d="M624 134 H646" class="line" marker-end="url(#issue-plan-arrow)"/>  <rect x="648" y="90" width="128" height="88" rx="12" class="card"/>  <text x="712" y="126" class="label" text-anchor="middle">Bot works</text>  <text x="712" y="150" class="sub" text-anchor="middle">opens a PR</text>  <path d="M776 134 H798" class="line" marker-end="url(#issue-plan-arrow)"/>  <rect x="800" y="90" width="128" height="88" rx="12" class="ok"/>  <text x="864" y="126" class="label" text-anchor="middle">PR opened</text>  <text x="864" y="150" class="sub" text-anchor="middle">linked to issue</text>  <rect x="656" y="196" width="112" height="26" rx="13" class="soft"/>  <text x="712" y="214" class="sub" text-anchor="middle">In Progress</text>  <rect x="808" y="196" width="112" height="26" rx="13" class="soft"/>  <text x="864" y="214" class="sub" text-anchor="middle">In Review</text>  <path d="M560 178 V262 H256 V182" class="line" marker-end="url(#issue-plan-arrow)"/>  <text x="408" y="250" class="sub" text-anchor="middle">Request changes: the bot plans again</text><g transform="translate(54 300) scale(0.52)"><g fill="#38a8f5"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z"/></g><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/></g>  <text x="118" y="322" class="label">Arthur</text>  <text x="118" y="342" class="sub">Assigned bot</text>  <text x="300" y="322" class="sub">While it plans, the task runs in Supervised mode. After you approve,</text>  <text x="300" y="342" class="sub">it goes back to the permissions you gave the bot.</text>
+</svg>
