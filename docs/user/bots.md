@@ -50,7 +50,7 @@ A bot's tasks run in a worktree of their own, never in your project's main check
 
 ### Skills
 
-**Add skill** offers three sources: skills the bot already owns, skills from your Claude Code setup, and skills from the project folders. You can also write a new one (it creates `skills/<name>/SKILL.md` in the bot's folder) or import a folder that contains a `SKILL.md`. An import is refused above 5 MB or 500 files, and symbolic links are not followed.
+**Add skill** offers three sources: skills the bot already owns, skills from your Claude Code setup, and skills from the project folders. You can also write a new one (it creates `skills/<name>/SKILL.md` in the bot's folder) or import a folder that contains a `SKILL.md`. An import is refused above 5 MB, 500 files, 100 folders or a folder depth of 8, and symbolic links are not followed.
 
 Only the skills you turned on are available to the bot. Any other skill yunoo knows about is switched off for its tasks.
 
