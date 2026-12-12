@@ -9,6 +9,17 @@ import * as Path from "effect/Path";
 import sharp from "sharp";
 
 import { BRAND_ASSET_PATHS, DEVELOPMENT_PUBLIC_ICON_OVERRIDES } from "./lib/brand-assets.ts";
+import {
+  accessoryMarkup,
+  CHANNEL_ICONS,
+  FACE_MARKUP,
+  iconComposerJson,
+  layerSvg,
+  markSvg as channelMarkSvg,
+  MARK_BLUE,
+  type ChannelIcon,
+  type ChannelIconName,
+} from "./lib/channel-icons.ts";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./lib/icon-export.ts";
 import { SOCIAL_CARD_SIZE, socialCardSvg } from "./lib/site-social-card.ts";
 
@@ -18,16 +29,16 @@ const MARK_PATHS = {
   tiny: "apps/web/src/assets/yunoo-mark-16.svg",
 } as const;
 const MARK_GRID = { large: 100, small: 32, tiny: 16 } as const;
-const MARK_BLUE = "#5b7cf6";
 const MARKETING_DIRECTORY = "apps/marketing";
 const MAC_BODY_INSET = 100 / 1024;
 
 type Shape = "rounded" | "mac" | "square";
 type Marks = Record<keyof typeof MARK_PATHS, string>;
 
-// Pixel-grid drawings serve 32 px and below; the large drawing serves the rest.
+// Pixel-grid drawings serve 32 px and below (the 16 grid also serves 24, at 150%); the large
+// drawing serves the rest.
 const markFor = (marks: Marks, size: number) =>
-  size <= 16
+  size <= 24
     ? ([marks.tiny, MARK_GRID.tiny] as const)
     : size <= 32
       ? ([marks.small, MARK_GRID.small] as const)
@@ -47,6 +58,30 @@ function iconSvg(marks: Marks, size: number, shape: Shape) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${square}${nestedMark}</svg>`;
 }
 
+// iOS rounds the corners itself, so the channel icons are opaque squares.
+const renderChannelIosIcon = (icon: ChannelIcon) =>
+  sharp(
+    Buffer.from(channelMarkSvg(icon, true).replace("<svg ", '<svg width="1024" height="1024" ')),
+  )
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+
+// The Icon Composer projects are generated too: a flat colour, the face and the accessory.
+const NITRO_ICON_COMPOSER_PROJECT = "apps/mobile-nitro/ios/ReactNitro/AppIcon.icon";
+
+function iconComposerFiles(projects: Record<ChannelIconName, string>) {
+  const files = new Map<string, Buffer>();
+  for (const [name, project] of Object.entries(projects) as Array<[ChannelIconName, string]>) {
+    const icon: ChannelIcon = CHANNEL_ICONS[name];
+    files.set(`${project}/Assets/face.svg`, Buffer.from(layerSvg(FACE_MARKUP)));
+    if (icon.accessory) {
+      files.set(`${project}/Assets/accessory.svg`, Buffer.from(layerSvg(accessoryMarkup(icon))));
+    }
+    files.set(`${project}/icon.json`, Buffer.from(iconComposerJson(icon)));
+  }
+  return files;
+}
+
 const renderIcon = (marks: Marks, size: number, shape: Shape = "rounded") =>
   sharp(Buffer.from(iconSvg(marks, size, shape)), { density: 72 * Math.max(1, 1024 / size) })
     .resize(size, size)
@@ -55,17 +90,15 @@ const renderIcon = (marks: Marks, size: number, shape: Shape = "rounded") =>
 
 async function renderAssets(marks: Marks) {
   const render = (size: number, shape: Shape = "rounded") => renderIcon(marks, size, shape);
-  const [universal, mac, ios, appleTouch, icon192, icon512, favicon16, favicon32] =
-    await Promise.all([
-      render(1024),
-      render(1024, "mac"),
-      render(1024, "square"),
-      render(180),
-      render(192),
-      render(512),
-      render(16),
-      render(32),
-    ]);
+  const [universal, mac, appleTouch, icon192, icon512, favicon16, favicon32] = await Promise.all([
+    render(1024),
+    render(1024, "mac"),
+    render(180, "square"),
+    render(192),
+    render(512),
+    render(16),
+    render(32),
+  ]);
   const ico = encodePngIco(
     await Promise.all(
       WINDOWS_ICON_SIZES.map(async (size) => ({ size, contents: await render(size) })),
@@ -74,9 +107,14 @@ async function renderAssets(marks: Marks) {
 
   const P = BRAND_ASSET_PATHS;
   const variants = [
-    [P.developmentIosIconPng, P.developmentDesktopIconPng, P.developmentUniversalIconPng],
-    [P.nightlyIosIconPng, P.nightlyMacIconPng, P.nightlyLinuxIconPng],
-    [P.productionIosIconPng, P.productionMacIconPng, P.productionLinuxIconPng],
+    [
+      "development",
+      P.developmentIosIconPng,
+      P.developmentDesktopIconPng,
+      P.developmentUniversalIconPng,
+    ],
+    ["nightly", P.nightlyIosIconPng, P.nightlyMacIconPng, P.nightlyLinuxIconPng],
+    ["production", P.productionIosIconPng, P.productionMacIconPng, P.productionLinuxIconPng],
   ] as const;
   const webAndWindows = [
     [P.developmentWebAppleTouchIconPng, appleTouch],
@@ -122,12 +160,27 @@ async function renderAssets(marks: Marks) {
     ["src/assets/social-card.webp", siteCard],
   ] as const;
   for (const [file, contents] of site) generated.set(`${MARKETING_DIRECTORY}/${file}`, contents);
-  for (const [iosPath, macPath, universalPath] of variants) {
-    generated.set(iosPath, ios);
+  for (const [channel, iosPath, macPath, universalPath] of variants) {
+    generated.set(iosPath, await renderChannelIosIcon(CHANNEL_ICONS[channel]));
     generated.set(macPath, mac);
     generated.set(universalPath, universal);
   }
   for (const [path, contents] of webAndWindows) generated.set(path, contents);
+  for (const [path, contents] of iconComposerFiles({
+    development: P.developmentIconComposerProject,
+    nightly: P.nightlyIconComposerProject,
+    production: P.productionIconComposerProject,
+    nitro: NITRO_ICON_COMPOSER_PROJECT,
+  })) {
+    generated.set(path, contents);
+  }
+  // The docs and marketing sites keep their own copies of the favicon set.
+  for (const dir of ["apps/docs/public", "apps/marketing/public"]) {
+    generated.set(`${dir}/apple-touch-icon.png`, appleTouch);
+    generated.set(`${dir}/favicon.ico`, ico);
+  }
+  generated.set("apps/marketing/public/favicon-16x16.png", favicon16);
+  generated.set("apps/marketing/public/favicon-32x32.png", favicon32);
   for (const override of DEVELOPMENT_PUBLIC_ICON_OVERRIDES) {
     generated.set(override.targetRelativePath, generated.get(override.sourceRelativePath)!);
   }
