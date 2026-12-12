@@ -3,7 +3,7 @@ import type { APIRoute } from "astro";
 import {
   DEFAULT_LOCALE,
   isLocalizedPath,
-  LOCALES,
+  INDEXED_LOCALES,
   type LocalizedPath,
   localizedHref,
 } from "../i18n/locales";
@@ -12,7 +12,10 @@ import { absoluteUrl, STATIC_PAGES } from "../lib/seo";
 // Each localized URL lists every translation plus x-default, as Google's sitemap hreflang format asks.
 const alternateLinks = (path: LocalizedPath) =>
   [
-    ...LOCALES.map((entry) => ({ hreflang: entry.code, href: localizedHref(entry.code, path) })),
+    ...INDEXED_LOCALES.map((entry) => ({
+      hreflang: entry.code,
+      href: localizedHref(entry.code, path),
+    })),
     { hreflang: "x-default", href: localizedHref(DEFAULT_LOCALE, path) },
   ]
     .map(
@@ -28,7 +31,7 @@ export const GET: APIRoute = () => {
       return [`  <url><loc>${absoluteUrl(path)}</loc><priority>${page.priority}</priority></url>`];
     }
     const alternates = alternateLinks(path);
-    return LOCALES.map(
+    return INDEXED_LOCALES.map(
       (entry) =>
         `  <url>\n    <loc>${absoluteUrl(localizedHref(entry.code, path))}</loc>\n    <priority>${page.priority}</priority>\n${alternates}\n  </url>`,
     );

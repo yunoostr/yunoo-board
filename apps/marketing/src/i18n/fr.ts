@@ -3,9 +3,10 @@ import { en, type Messages } from "./en";
 export const fr: Messages = {
   layout: {
     defaultTitle: "yunoo",
-    defaultDescription: "yunoo. Le poste de pilotage open source pour agents de codage.",
+    defaultDescription:
+      "Une équipe de bots de code qui ont un nom, un métier et des compétences. Ils planifient, écrivent, relisent et testent, et ne vous apportent que les décisions.",
     socialImageAlt:
-      "yunoo : le poste de pilotage open source pour agents de codage, avec Claude Code, Codex, OpenCode, Grok Build, Muse Code et Antigravity.",
+      "yunoo, avec ses six bots tout ronds à côté de la phrase : Hand them an issue at nine. Read the PR at six.",
     homeLabel: "Accueil yunoo",
     docs: "Docs",
     download: "Télécharger",
@@ -26,7 +27,12 @@ export const fr: Messages = {
     about: "Une équipe de bots de code sur votre Mac ou votre serveur. Bureau, web et téléphone.",
     openSource: "Licence MIT. Construit au grand jour.",
   },
-  home: en.home,
+  home: {
+    ...en.home,
+    title: "yunoo | Une équipe de code qui vit sur votre machine",
+    description:
+      "Une équipe de bots de code qui ont un nom, un métier et des compétences. Ils planifient, écrivent, relisent et testent, et ne vous apportent que les décisions.",
+  },
   download: {
     title: "Télécharger yunoo pour macOS, Windows et Linux | yunoo",
     description:
