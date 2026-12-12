@@ -10,8 +10,7 @@ export const OFFICIAL_PROFILES = [GITHUB_REPOSITORY_URL, "https://discord.gg/jn4
 
 export type JsonLd = Record<string, unknown>;
 
-export const absoluteUrl = (pathname: string): string =>
-  SITE_ORIGIN === undefined ? pathname : new URL(pathname, SITE_ORIGIN).href;
+export const absoluteUrl = (pathname: string): string => new URL(pathname, SITE_ORIGIN).href;
 
 const ORGANIZATION_ID = absoluteUrl("/#organization");
 const WEBSITE_ID = absoluteUrl("/#website");
