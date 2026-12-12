@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="516" viewBox="0 0 960 516" role="img" aria-labelledby="t d">
+<title id="t">Architecture at a glance</title>
+<desc id="d">Desktop, web and mobile clients talk to the yunoo server over WebSocket. The server holds the bots, orchestration and state, and drives provider CLIs such as Claude Code, Codex, OpenCode and other ACP agents installed on your machine.</desc>
+<defs>
+<marker id="head" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8a8a96"/></marker>
+<marker id="head-s" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0 0 5 10 10z" fill="#8a8a96"/></marker>
+</defs>
+<style>
+text{font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;fill:#f2f2f4}
+.h{font-size:19px;font-weight:700}
+.hs{font-size:13px;fill:#a0a0aa}
+.t{font-size:16px;font-weight:650}
+.s{font-size:13px;fill:#a0a0aa}
+.e{font-size:11px;font-weight:700;letter-spacing:.14em;fill:#8a8a94}
+.n{font-size:14px;font-weight:800;fill:#121212}
+.tag{font-size:11.5px;font-weight:600;fill:#8a8a94}
+.m{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px;fill:#f2f2f4}
+</style>
+<rect width="960" height="516" rx="18" fill="#121212"/>
+<g transform="translate(32 24) scale(0.340)"><rect width="100" height="100" rx="22.5" fill="#5b7cf6"/><ellipse cx="31" cy="55" rx="10.8" ry="16" fill="#121318"/><ellipse cx="69" cy="55" rx="10.8" ry="16" fill="#121318"/><circle cx="27.6" cy="48.7" r="3.2" fill="#fff"/><circle cx="65.6" cy="48.7" r="3.2" fill="#fff"/><ellipse cx="14" cy="75" rx="8.6" ry="4.8" fill="#ff8fb1"/><ellipse cx="86" cy="75" rx="8.6" ry="4.8" fill="#ff8fb1"/></g>
+<text x="80" y="42" class="h">Architecture at a glance</text>
+<text x="80" y="62" class="hs">Clients talk to one server. The server runs the bots and drives your agents.</text>
+<text x="36" y="112" class="e">CLIENTS</text>
+<text x="346" y="112" class="e">SERVER (apps/server)</text>
+<text x="726" y="112" class="e">PROVIDERS (on your machine)</text>
+<rect x="36" y="126" width="214" height="78" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="54" y="160" class="t">Desktop app</text>
+<text x="54" y="182" class="s">Electron, bundles the server</text>
+<polyline points="250,165 346,165" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<rect x="36" y="226" width="214" height="78" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="54" y="260" class="t">Web</text>
+<text x="54" y="282" class="s">served by the server</text>
+<polyline points="250,265 346,265" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<rect x="36" y="326" width="214" height="78" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="54" y="360" class="t">Mobile</text>
+<text x="54" y="382" class="s">in the repo, not shipped</text>
+<polyline points="250,365 346,365" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<text x="298" y="188" class="s" text-anchor="middle">WebSocket</text>
+<rect x="346" y="120" width="290" height="346" rx="14" fill="#1a1a1d" stroke="#38a8f5" stroke-width="1.5"/>
+<rect x="366" y="140" width="250" height="112" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="384" y="168" class="t">Bots</text>
+<text x="384" y="188" class="s">role, memory, skills, mail</text>
+<g transform="translate(384 202) scale(0.340)"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" fill="#38a8f5"/><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><path d="M13 58 Q13 13 50 13 Q87 13 87 58" fill="none" stroke="#1d1d22" stroke-width="5" stroke-linecap="round"/><rect x="4" y="48" width="13" height="21" rx="6.5" fill="#2c2c33" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/><rect x="83" y="48" width="13" height="21" rx="6.5" fill="#2c2c33" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/></g>
+<g transform="translate(426 202) scale(0.340)"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" fill="#8b5cf6"/><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><g fill="#fff" fill-opacity=".08" stroke="#141418" stroke-width="2.6"><circle cx="37" cy="54" r="12"/><circle cx="63" cy="54" r="12"/></g><path d="M48 52 Q50 50 52 52" fill="none" stroke="#141418" stroke-width="2.6"/></g>
+<g transform="translate(468 202) scale(0.340)"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" fill="#3fb8a1"/><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><path d="M19 31 Q21 7 50 7 Q79 7 81 31 Z" fill="#f5c542"/><rect x="13" y="27" width="74" height="7.5" rx="3.75" fill="#dfab22"/><rect x="46.5" y="7.5" width="7" height="21" rx="3" fill="#e8b628"/></g>
+<g transform="translate(510 202) scale(0.340)"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" fill="#e9e4da"/><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><g fill="#fff" fill-opacity=".08" stroke="#141418" stroke-width="2.6"><circle cx="37" cy="54" r="12"/><circle cx="63" cy="54" r="12"/></g><path d="M48 52 Q50 50 52 52" fill="none" stroke="#141418" stroke-width="2.6"/></g>
+<g transform="translate(552 202) scale(0.340)"><path d="M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z" fill="#e05a9c"/><g transform="translate(37 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><g transform="translate(63 55)"><ellipse rx="5.7" ry="8.4" fill="#121318"/><circle cx="-1.8" cy="-3.3" r="1.7" fill="#fff"/></g><ellipse cx="23" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="77" cy="70" rx="4.5" ry="2.5" fill="#ff8fb1" opacity=".9"/><ellipse cx="45" cy="19" rx="27" ry="8.5" transform="rotate(-12 45 19)" fill="#24242c" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/><circle cx="40" cy="9.5" r="3.2" fill="#24242c" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/></g>
+<rect x="366" y="266" width="250" height="88" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="384" y="296" class="t">Orchestration</text>
+<text x="384" y="318" class="s">commands, events, effects</text>
+<rect x="366" y="368" width="250" height="82" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="384" y="398" class="t">State and Git</text>
+<text x="384" y="420" class="s">SQLite, checkpoints, worktrees</text>
+<rect x="726" y="126" width="196" height="64" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="744" y="165" class="t">Claude Code</text>
+<polyline points="636,158 726,158" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<rect x="726" y="208" width="196" height="64" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="744" y="247" class="t">Codex</text>
+<polyline points="636,240 726,240" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<rect x="726" y="290" width="196" height="64" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="744" y="329" class="t">OpenCode</text>
+<polyline points="636,322 726,322" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<rect x="726" y="372" width="196" height="64" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
+<text x="744" y="400" class="t">More providers</text>
+<text x="744" y="420" class="s">Kiro, Pi, any ACP agent</text>
+<polyline points="636,404 726,404" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
+<text x="681" y="150" class="s" text-anchor="middle">CLI or ACP</text>
+<text x="36" y="494" class="s">Shared code: packages/contracts holds the wire types, packages/client-runtime the client state.</text>
+</svg>
