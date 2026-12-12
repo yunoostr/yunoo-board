@@ -56,6 +56,29 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
 
+## Agent rules for dev servers and test data
+
+- Start dev servers, Metro and builds from your own shell so they exit with your session. Do not detach them with `systemd-run`, `nohup`, `setsid` or `tmux` unless asked, and stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite and server processes).
+- With `vp run dev --share`, wait for `pairingUrl:` and hand the full URL to the user. Do not wire `tailscale serve` by hand, open the URL yourself or consume the user's one-time pairing link. `node apps/server/src/bin.ts pair` mints another.
+- Test data: copy in, never symlink, and refresh `statev2.sqlite`, not `state.sqlite`. Bring `secrets` and `settings.json` only if the flow under test needs them.
+- Put extra `git worktree add` checkouts next to the current worktree, not in `/tmp`, and remove them when done.
+- Kill a port owner only after confirming `/proc/<pid>/cwd` is your worktree.
+
+## Before calling frontend work done
+
+Most defects here are a change that works on the tested path and is missing elsewhere. Check each entry and say which applied:
+
+- **Entry points:** chat view, settings, command palette, keybindings.
+- **Clients:** web, desktop (Electron shell and IPC), `apps/mobile` and `apps/mobile-nitro`. Shared logic lives in `packages/client-runtime`.
+- **Providers:** every adapter needs a decision, even "not supported here".
+- **Agents:** a capability a user triggers should be a service method reachable by MCP tools and scheduled tasks, not inline handler code.
+- **Contracts:** wire changes live in `packages/contracts`.
+- **Reverse states:** every way in has a way out and a way to see it (snooze and unsnooze, close and reopen).
+- **Connection modes:** local and remote (LAN, Tailscale), multi-device, multi-environment.
+- **Languages:** translations in `apps/{web,mobile}/src/i18n/translations` and `apps/marketing/src/i18n`.
+- **Docs:** does the change make existing guidance inaccurate?
+- **Real client pass:** use `test-yunoo-app` (web) or `test-yunoo-mobile` (mobile), with the free `Replay (dev)` provider unless the change needs a real one. Subagents do not launch dev servers. On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro.
+
 ## Desktop artifacts
 
 Unsigned local builds write to `release/`:

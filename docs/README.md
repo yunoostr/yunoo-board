@@ -40,8 +40,15 @@ Start with the [development runbook](./operations/00_development.md),
 
 Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting
 traps that the source alone does not explain. Most code changes do not need an internal
-documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
-anything.
+documentation update. Before adding anything, ask what a maintainer would get wrong without it:
+
+- `internals/` holds architectural decisions and their reasons, constraints that span components,
+  and traps the source does not show. Do not enumerate fields, methods, constants or timeouts, do
+  not narrate control flow, and do not append PR summaries. A local reason goes in a short code
+  comment instead.
+- When a documented decision changes, rewrite or remove the affected text instead of appending.
+- `user/` helps users finish a task, without implementation details or contributor tooling.
+- `operations/` holds maintainer setup, release and debugging runbooks.
 
 ### Internals (in reading order)
 
