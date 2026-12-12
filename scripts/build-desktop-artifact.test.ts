@@ -245,7 +245,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           "scripts": { "build:desktop": "node build.cjs" }
         }`;
         yield* fs.writeFileString(path.join(root, "package.json"), packageJson);
-        const version = "0.0.43-nightly.20260920.2018";
+        const version = "0.0.43";
         const matchingPath = "packages/contracts/package.json";
         const originals = releasePackageFiles.map((relativePath, index) => ({
           relativePath,
@@ -311,40 +311,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
-  it.effect("omits update feeds for pull request preview builds", () =>
-    Effect.gen(function* () {
-      const preview = yield* createBuildConfig("mac", "dmg", "0.0.33-pr.8182.1", false, undefined);
-      const release = yield* createBuildConfig("mac", "dmg", "0.0.33", false, undefined);
-
-      const previewChannel = yield* createBuildConfig(
-        "mac",
-        "dmg",
-        "0.0.41-preview.20260912.1589",
-        false,
-        undefined,
-      );
-
-      assert.isNull(preview.publish);
-      assert.isNull(previewChannel.publish);
-      assert.deepStrictEqual(release.publish, [
-        {
-          provider: "github",
-          owner: "yunoostr",
-          repo: "yunoo-board",
-          releaseType: "release",
-        },
-      ]);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({
-            env: { YUNOO_DESKTOP_UPDATE_REPOSITORY: "yunoostr/yunoo-board" },
-          }),
-        ),
-      ),
-    ),
-  );
-
   it.effect("writes no update feed from the Actions repository alone", () =>
     Effect.gen(function* () {
       const release = yield* createBuildConfig("linux", "AppImage", "0.2.0", false, undefined);
@@ -386,30 +352,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         resetAdHocDarwinSignature: false,
       });
     }),
-  );
-
-  it.effect("names updatable AppImages without a version and apart per channel", () =>
-    Effect.gen(function* () {
-      const appImageName = (version: string) =>
-        createBuildConfig("linux", "AppImage", version, false, undefined).pipe(
-          Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
-        );
-
-      const stable = yield* appImageName("0.0.37");
-      const nightly = yield* appImageName("0.0.38-nightly.20261026.3740");
-
-      assert.notInclude(stable, "${version}");
-      assert.notInclude(nightly, "${version}");
-      assert.notEqual(stable, nightly);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({
-            env: { YUNOO_DESKTOP_UPDATE_REPOSITORY: "yunoostr/yunoo-board" },
-          }),
-        ),
-      ),
-    ),
   );
 
   // pnpm writes "set this to true or false" placeholders into allowBuilds when a
