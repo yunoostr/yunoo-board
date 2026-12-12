@@ -47,7 +47,7 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 - [Install yunoo](./install.md) — Desktop app, `yunoo` CLI, mobile app, WSL, and provider setup.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
-- [Threads from older yunoo versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
+- [Threads from older yunoo versions](./thread-migration.md) - V1 → V2 database migration, the move from `~/.t3`, and recovery backups.
 
 ### Everyday workflow
 
@@ -110,11 +110,11 @@ yunoo is an open-source control plane for coding agents. It gives the coding age
 ### Operations, monitoring & admin
 
 - [Running yunoo in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
-- [Updating yunoo](./updating.md) — Updating from source, providers, and restart continuation.
+- [Updating yunoo](./updating.md) - Updating from a release or source, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
 - [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
 - [CLI reference (`yunoo`)](./cli.md) — Complete overview of `yunoo` subcommands.
-- [Data yunoo sends and diagnostics](./telemetry.md) — What leaves your machine, relay diagnostics, and OTLP export.
-- [Triage an issue](./triage.md) — Letting an agent investigate a yunoo bug and draft an issue.
+- [Data yunoo sends and diagnostics](./telemetry.md) - What leaves your machine and OTLP export.
+- [Triage an issue](./triage.md) - Letting an agent investigate a yunoo bug and draft an issue, in the app or with `yunoo triage`.
 - [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
 - [Open source licenses](./open-source-licenses.md) — Viewing third-party license notices in the app.
