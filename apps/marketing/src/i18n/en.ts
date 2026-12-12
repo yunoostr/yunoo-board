@@ -183,7 +183,7 @@ export const en = {
     installOnServer: "Install on a server",
   },
   download: {
-    title: "Download yunoo for macOS, Windows, and Linux | yunoo",
+    title: "Download yunoo for macOS, Windows and Linux | yunoo",
     description:
       "Download the official yunoo desktop app for macOS, Windows, or Linux, or get the iOS and Android apps.",
     breadcrumb: "Download",
