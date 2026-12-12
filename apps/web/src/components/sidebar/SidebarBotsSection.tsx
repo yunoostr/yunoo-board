@@ -11,8 +11,8 @@ import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
+import { FreeSpot, useCanCreateBot } from "../bots/BotsEmptyState";
 import { Bouille } from "../bots/Bouille";
-import { Button } from "../ui/button";
 import {
   type BotThread,
   botThreads,
@@ -178,6 +178,7 @@ export function SidebarBotsSection(props: {
 }) {
   const gt = useGT();
   const draft = useBotDraftStore((state) => state.draft);
+  const canCreate = useCanCreateBot();
   const { environmentId, bots } = usePrimaryBots();
   const threads = useVisibleThreadShells();
   const { messages } = usePrimaryBotMail();
@@ -199,11 +200,19 @@ export function SidebarBotsSection(props: {
         </SidebarHeaderIconButton>
       </div>
       {bots.length === 0 && draft === null ? (
-        <div className="flex flex-col items-start gap-2 px-2 py-1.5">
-          <p className="text-sm text-sidebar-muted-foreground">{gt`No bots yet`}</p>
-          <Button size="xs" variant="outline" onClick={props.onCreateBot}>
-            {gt`Create a bot`}
-          </Button>
+        <div className="flex items-center gap-2 px-2 py-1.5">
+          <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
+          <div className="flex min-w-0 flex-col items-start">
+            <span className="text-sm">{gt`Nobody here`}</span>
+            <button
+              type="button"
+              disabled={!canCreate}
+              onClick={props.onCreateBot}
+              className="cursor-pointer text-xs text-sidebar-muted-foreground underline underline-offset-2 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {gt`Create a bot`}
+            </button>
+          </div>
         </div>
       ) : (
         <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
