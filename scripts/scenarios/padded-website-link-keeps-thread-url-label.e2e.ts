@@ -1,5 +1,4 @@
 /// <reference lib="dom" />
-import { LEGACY_HOSTED_THREAD_LINK_ORIGIN } from "@yunoo/shared/legacyBrand";
 import { expect } from "e2e";
 
 import { test, WEB } from "./yunoo.ts";
@@ -21,11 +20,11 @@ test(
 
     await browser.evaluate((threadId) => {
       const environment = window.location.pathname.split("/")[1];
-      const href = `${LEGACY_HOSTED_THREAD_LINK_ORIGIN}/threads/${environment}/${encodeURIComponent(threadId)}`;
+      const href = `yunoo-thread://v2/${environment}/${encodeURIComponent(threadId)}`;
       const clipboardData = new DataTransfer();
       clipboardData.setData(
         "text/plain",
-        `See [${href}]( https://example.com "Example") and ${href}`,
+        `See [${href}]( https://example.com "Example") and <${href}>`,
       );
       const editor = document.activeElement;
       if (!editor?.matches('[contenteditable="true"]')) throw new Error("Composer is not focused");
@@ -38,6 +37,6 @@ test(
     await chip.first().waitFor();
     await app.screenshot("pasted-website-link");
     await expect(chip).toHaveCount(1);
-    await expect(composer.getByText(/\[https:\/\/app\.yunoo\.codes\/threads\//)).toBeVisible();
+    await expect(composer.getByText(/\[yunoo-thread:\/\/v2\//)).toBeVisible();
   },
 );

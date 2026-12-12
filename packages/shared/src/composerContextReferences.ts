@@ -15,7 +15,6 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 
 import { expandAssistantCitationsForProvider } from "./assistantCitations.ts";
-import { LEGACY_LINK_SCHEME_PREFIX, renamedLinkHref } from "./legacyBrand.ts";
 import { graphemeCutIndex, trimCutPrefix } from "./String.ts";
 import { replaceThreadLinks, threadLinkCandidates, threadLinkLabelText } from "./threadLinks.ts";
 
@@ -25,7 +24,7 @@ const CONTEXT_KIND_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 const CONTEXT_ID_PATTERN = /^[a-z0-9_-]{1,128}$/i;
 const MAX_LINK_LABEL_LENGTH = 512;
 const CONTEXT_LINK = new RegExp(
-  String.raw`(!?)\[([^[\]\n]{0,${MAX_LINK_LABEL_LENGTH}})\]\(((?:yunoo|${LEGACY_LINK_SCHEME_PREFIX})-context://v1/[^\s)]{1,200})\)`,
+  String.raw`(!?)\[([^[\]\n]{0,${MAX_LINK_LABEL_LENGTH}})\]\((yunoo-context://v1/[^\s)]{1,200})\)`,
   "g",
 );
 
@@ -66,7 +65,6 @@ export function formatComposerContextHref(kind: ComposerContextKind, contextId: 
 export function parseComposerContextHref(
   href: string,
 ): { kind: ComposerContextKind; contextId: ComposerContextId } | null {
-  href = renamedLinkHref(href);
   if (!href.startsWith(COMPOSER_CONTEXT_HREF_PREFIX)) return null;
   const rest = href.slice(COMPOSER_CONTEXT_HREF_PREFIX.length);
   const parts = rest.split("/");

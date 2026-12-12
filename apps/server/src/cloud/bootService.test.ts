@@ -3,8 +3,6 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@yunoo/shared/HostProcess";
-import { LEGACY_BOOT_SERVICE } from "@yunoo/shared/legacyBrand";
-import { legacyEnvName } from "@yunoo/shared/legacyEnv";
 import * as Clock from "effect/Clock";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Duration from "effect/Duration";
@@ -962,48 +960,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         ]);
       }
     }),
-  );
-
-  it.effect.each(["linux", "darwin"] as const)(
-    "removes the %s service installed before the rename on uninstall, and replaces it on install",
-    (platform) =>
-      Effect.gen(function* () {
-        const { service, fs, home, baseDir, commands } = yield* makeHarness(platform);
-        const path = yield* Path.Path;
-        const unitDir =
-          platform === "linux"
-            ? path.join(home, ".config", "systemd", "user")
-            : path.join(home, "Library", "LaunchAgents");
-        const legacyUnit = path.join(
-          unitDir,
-          platform === "linux"
-            ? LEGACY_BOOT_SERVICE.systemdUnitFile
-            : `${LEGACY_BOOT_SERVICE.launchdLabel}.plist`,
-        );
-        const retireCommand =
-          platform === "linux"
-            ? `systemctl --user disable --now ${LEGACY_BOOT_SERVICE.systemdUnitFile}`
-            : `launchctl bootout --wait gui/501/${LEGACY_BOOT_SERVICE.launchdLabel}`;
-        const writeLegacyUnit = fs.writeFileString(
-          legacyUnit,
-          platform === "linux"
-            ? `Environment=${legacyEnvName("YUNOO_HOME")}=${baseDir}\n`
-            : `<key>${legacyEnvName("YUNOO_HOME")}</key>\n<string>${baseDir}</string>\n`,
-        );
-        yield* fs.makeDirectory(unitDir, { recursive: true });
-
-        yield* writeLegacyUnit;
-        expect(yield* service.uninstall).toBe(true);
-        expect(yield* fs.readDirectory(unitDir)).toEqual([]);
-        expect(commands).toContain(retireCommand);
-
-        yield* writeLegacyUnit;
-        commands.length = 0;
-        const plan = yield* service.install();
-
-        expect(yield* fs.readDirectory(unitDir)).toEqual([path.basename(plan.unitPath)]);
-        expect(commands).toContain(retireCommand);
-      }),
   );
 
   it.effect("installs, reports current state, and uninstalls on macOS", () =>

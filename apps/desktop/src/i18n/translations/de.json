@@ -1,13 +1,5 @@
 {
   "29b1f1b424176cee": "yunoo konnte nicht gestartet werden",
-  "8c717789012cf0ab": "yunoo konnte deine Daten nicht verschieben",
-  "dd234af27b61d00e": [
-    "Deine Daten liegen weiterhin unverändert in ",
-    ["legacy"],
-    ", und yunoo verwendet sie vorerst. Das Verschieben nach ",
-    ["home"],
-    " wird beim nächsten Start erneut versucht."
-  ],
   "447da93fca4d689b": "Dieses yunoo-Home ist nicht verfügbar",
   "db9dc58345583135": "Gib die Basis-URL eines laufenden yunoo-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
   "be9c862bf6362cf6": "Gib den vollständigen Pfad zu einem Build-Ordner mit index.html ein.",
