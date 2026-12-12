@@ -24,7 +24,7 @@ export const fr: Messages = {
     roleReviewer: "Relecteur",
     roleTeamLead: "Chef d'équipe",
     roleQa: "QA",
-    about: "Une équipe de bots de code sur ton Mac ou ton serveur. Bureau, web et téléphone.",
+    about: "Une équipe de bots de code sur ton Mac ou ton serveur. Bureau et web.",
     openSource: "Licence MIT. Construit au grand jour.",
   },
   home: {
@@ -40,8 +40,6 @@ export const fr: Messages = {
     downloadForMac: "Télécharger pour macOS",
     downloadForWindows: "Télécharger pour Windows",
     downloadForLinux: "Télécharger pour Linux",
-    downloadForIos: "Télécharger pour iOS",
-    downloadForAndroid: "Télécharger pour Android",
     sourceLink: "Lire le code source",
     dayTitle: "Suis l'équipe de 9 h à 18 h.",
     dayLead: "Un jeudi sur le frontend d'une petite boutique en ligne.",

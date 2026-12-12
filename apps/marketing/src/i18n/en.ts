@@ -24,7 +24,7 @@ export const en = {
     roleReviewer: "Reviewer",
     roleTeamLead: "Team lead",
     roleQa: "QA",
-    about: "A team of coding bots on your Mac or your server. Desktop, web and phone.",
+    about: "A team of coding bots on your Mac or your server. Desktop and web.",
     openSource: "MIT licensed. Built in the open.",
   },
   home: {
@@ -38,8 +38,6 @@ export const en = {
     downloadForMac: "Download for macOS",
     downloadForWindows: "Download for Windows",
     downloadForLinux: "Download for Linux",
-    downloadForIos: "Download for iOS",
-    downloadForAndroid: "Download for Android",
     sourceLink: "Read the source",
     dayTitle: "Follow the team from nine to six.",
     dayLead: "One Thursday on a small shop front end.",
