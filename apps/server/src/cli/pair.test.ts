@@ -471,7 +471,7 @@ describe("yunoo pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `yunoo@0.0.45 pair --base-dir ${baseDir}`,
+              `yunoo 0.0.45 instead: \`yunoo pair --base-dir ${baseDir}\``,
             );
           }
         }),

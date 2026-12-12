@@ -18,7 +18,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { copyText, showAlert } from "../../ui/uikit.ts";
 
-const CLI_COMMAND = "npx yunoo triage";
+const CLI_COMMAND = "yunoo triage";
 
 function nitroClientMetadata(): AuthClientPresentationMetadata {
   const build = yunooPlatform().getAppBuild();

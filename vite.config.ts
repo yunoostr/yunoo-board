@@ -390,14 +390,6 @@ export default defineConfig({
         rules: { "yunoo/no-global-process-runtime": "off" },
       },
       {
-        // The `yunoo` npm launcher is published as plain, dependency-free Node.
-        files: ["scripts/npm-launcher/**"],
-        rules: {
-          "yunoo/no-global-process-runtime": "off",
-          "yunoo/namespace-node-imports": "off",
-        },
-      },
-      {
         files: ["apps/server/src/mcp/McpHttpServer.ts"],
         rules: { "yunoo/no-raw-mcp-registration": "off" },
       },

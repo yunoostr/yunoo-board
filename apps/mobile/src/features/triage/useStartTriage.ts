@@ -21,7 +21,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { usePrepareTriage } from "./usePrepareTriage";
 
-const CLI_COMMAND = "npx yunoo triage";
+const CLI_COMMAND = "yunoo triage";
 
 /**
  * In-app `yunoo triage`, as on web: the server writes the session files and

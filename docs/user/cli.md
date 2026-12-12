@@ -2,7 +2,7 @@
 
 The `yunoo` command runs and manages yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `yunoo --help` or `yunoo <command> --help` for full flags.
 
-See [Install yunoo](./install.md#command-line) for installation (there is no `npx yunoo@latest`).
+See [Install yunoo](./install.md#command-line) for installation.
 
 ## Running and connecting
 

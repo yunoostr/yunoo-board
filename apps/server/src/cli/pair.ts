@@ -92,7 +92,7 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
   override get message(): string {
     return [
       `The running yunoo server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
-      `Pair with the matching CLI instead: \`${this.pairCommand}\`.`,
+      `Run the pair command of yunoo ${this.serverVersion} instead: \`${this.pairCommand}\`.`,
     ].join("\n");
   }
 }
@@ -557,7 +557,7 @@ export const pairCommand = Command.make("pair", {
         return yield* new IncompatibleServerProtocolError({
           serverVersion: target.descriptor.serverVersion,
           serverProtocolVersion,
-          pairCommand: `npx yunoo@${target.descriptor.serverVersion} pair${baseDirArgs}`,
+          pairCommand: `yunoo pair${baseDirArgs}`,
         });
       }
 
