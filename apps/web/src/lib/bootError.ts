@@ -1,7 +1,8 @@
-import { REPOSITORY_URL, type DesktopBridge } from "@yunoo/contracts";
+import type { DesktopBridge } from "@yunoo/contracts";
 
 const FALLBACK_TRIAGE_COMMAND = "npx yunoo triage";
-const ISSUE_URL = `${REPOSITORY_URL}/issues/new`;
+// A literal: the boot script runs before the app bundle, so it cannot import the shared constant.
+const ISSUE_URL = "https://github.com/yunoostr/yunoo-board/issues/new";
 const LAST_FAILURE_KEY = "yunoo:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
