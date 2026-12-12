@@ -221,7 +221,12 @@ const parts = (svg: SVGSVGElement): BouilleNode | null => {
  * Flat drawing of a bot's face. `bouilleEngine` animates it through its `data-part` groups; with
  * `prefers-reduced-motion` it draws the same still picture.
  */
-export function Bouille(props: {
+export function Bouille(props: BouilleProps) {
+  // The "done" face has no open/joy parts: remount so the engine looks its parts up again.
+  return <BouilleFace key={props.state === "done" ? "closed" : "open"} {...props} />;
+}
+
+type BouilleProps = {
   color: string;
   accessory: BouilleAccessory;
   state: BouilleState;
@@ -229,7 +234,9 @@ export function Bouille(props: {
   className?: string;
   /** Draws the picture without arming the engine: no gaze, blink or breathing. */
   still?: boolean;
-}) {
+};
+
+function BouilleFace(props: BouilleProps) {
   const uid = useId();
   const { state } = props;
   const shape = EYE_SHAPES[state];

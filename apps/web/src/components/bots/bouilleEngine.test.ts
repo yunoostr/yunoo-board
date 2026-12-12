@@ -232,3 +232,14 @@ it("breathes only when large and active, and stops on a 20 px bouille", () => {
   small.advance(2000);
   expect(small.node.root.style.transform).toBe(still);
 });
+
+it("a 20 px waiting bouille hops only once the mouse has moved", () => {
+  const { advance, move, node } = setup(20, "waiting");
+  const still = setup(20, "waiting");
+  still.advance(4300);
+  expect(still.node.root.style.transform).toMatch(/^translateY\(0%\)/);
+  advance(3900);
+  move(50, 50);
+  advance(300);
+  expect(node.root.style.transform).not.toMatch(/^translateY\(0%\)/);
+});

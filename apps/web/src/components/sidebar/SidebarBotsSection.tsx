@@ -9,6 +9,7 @@ import { useCreateBot, usePrimaryBotMail, usePrimaryBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
+import { Bouille } from "../bots/Bouille";
 import { Button } from "../ui/button";
 import {
   type BotThread,
@@ -47,11 +48,21 @@ function BotRow(props: {
           data-testid={`sidebar-bot-${props.bot.id}`}
           className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
-          <BotAvatar
-            environmentId={props.environmentId}
-            bot={props.bot}
-            className="size-5 bg-sidebar-muted-foreground/20"
-          />
+          {props.bot.picture.kind === "yunoo" ? (
+            <Bouille
+              color={props.bot.picture.color}
+              accessory={props.bot.picture.accessory}
+              state={mood}
+              size={20}
+              className="shrink-0"
+            />
+          ) : (
+            <BotAvatar
+              environmentId={props.environmentId}
+              bot={props.bot}
+              className="size-5 bg-sidebar-muted-foreground/20"
+            />
+          )}
           <span className="min-w-0 truncate font-medium">{props.bot.name}</span>
           {props.bot.role === "" ? null : (
             <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
@@ -158,6 +169,7 @@ function BotRow(props: {
 }
 
 export function SidebarBotsSection(props: {
+  onOpenAll: () => void;
   onOpenBot: (bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
@@ -170,7 +182,16 @@ export function SidebarBotsSection(props: {
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
-        <h2>{gt`Bots`}</h2>
+        <h2>
+          <button
+            type="button"
+            data-testid="sidebar-bots-all"
+            onClick={props.onOpenAll}
+            className="cursor-pointer rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {gt`Bots`}
+          </button>
+        </h2>
         <SidebarHeaderIconButton
           label={gt`New bot`}
           className="size-6"
