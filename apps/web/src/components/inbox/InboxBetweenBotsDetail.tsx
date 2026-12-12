@@ -62,6 +62,8 @@ export function InboxBetweenBotsMessages(props: {
             <InboxItemAvatar
               environmentId={environmentId}
               bot={botFor(message.fromBotId)}
+              state="waiting"
+              size={32}
               className="size-8"
             />
             <div className="min-w-0 flex-1">

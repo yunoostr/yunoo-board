@@ -3,7 +3,12 @@ import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { cn } from "~/lib/utils";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import type { InboxGroup } from "./inbox.logic";
-import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
+import {
+  INBOX_KIND_CLASS,
+  inboxBouilleState,
+  useInboxKindLabel,
+  useInboxOutcomeLabel,
+} from "./inboxKind";
 
 function InboxRow(props: {
   item: InboxItem;
@@ -28,7 +33,13 @@ function InboxRow(props: {
           props.selected && "bg-accent",
         )}
       >
-        <InboxItemAvatar environmentId={props.environmentId} bot={props.bot} className="size-8" />
+        <InboxItemAvatar
+          environmentId={props.environmentId}
+          bot={props.bot}
+          state={inboxBouilleState(item.kind)}
+          size={24}
+          className="size-6"
+        />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span
