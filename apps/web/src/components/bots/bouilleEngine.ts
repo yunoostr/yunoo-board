@@ -203,15 +203,18 @@ export function createBouilleEngine(env: BouilleEnv) {
     inst.targetY = Math.max(-1, Math.min(1, dy * k)) * GAZE_Y;
   };
 
+  // A small bouille stays still until the mouse has moved.
+  const awake = (inst: Instance, now: number) =>
+    inst.size > SMALL_SIZE || now - lastMove < SMALL_MOUSE_WINDOW_MS;
+
   const stepEvents = (inst: Instance, now: number) => {
     if (now >= inst.blinkAt) {
       const fresh = now - inst.blinkAt < STALE_MS;
-      const awake = inst.size > SMALL_SIZE || now - lastMove < SMALL_MOUSE_WINDOW_MS;
-      if (fresh && awake && blinkable(inst)) inst.blinkStart = now;
+      if (fresh && awake(inst, now) && blinkable(inst)) inst.blinkStart = now;
       inst.blinkAt = now + gap();
     }
     if (inst.state === "waiting" && now >= inst.hopAt) {
-      if (now - inst.hopAt < STALE_MS) inst.hopStart = now;
+      if (now - inst.hopAt < STALE_MS && awake(inst, now)) inst.hopStart = now;
       inst.hopAt = now + WAIT_HOP_EVERY_MS;
     }
   };
