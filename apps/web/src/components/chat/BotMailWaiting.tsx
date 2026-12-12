@@ -3,7 +3,7 @@ import type { ThreadId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 
 import { usePrimaryBotMail, usePrimaryBots } from "../../state/bots";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotFace } from "../bots/BotFace";
 
 /** One line per bot this thread wrote to that has not answered yet; gone once the reply arrives. */
 export function BotMailWaiting({ threadId }: { readonly threadId: ThreadId | null }) {
@@ -25,11 +25,7 @@ export function BotMailWaiting({ threadId }: { readonly threadId: ThreadId | nul
             className="flex items-center gap-2 px-1 text-muted-foreground text-xs"
           >
             {recipient === undefined ? null : (
-              <BotAvatar
-                environmentId={environmentId}
-                bot={recipient}
-                className="size-4 bg-muted"
-              />
+              <BotFace environmentId={environmentId} bot={recipient} size={16} />
             )}
             {gt`Waiting for ${{ name }}'s reply`}
           </p>

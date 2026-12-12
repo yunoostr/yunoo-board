@@ -5,7 +5,7 @@ import { BotIcon, ChevronDownIcon } from "lucide-react";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { usePrimaryBots, usePrimaryBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotFace } from "../bots/BotFace";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { botComposerSkills } from "./composerBotItems";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
@@ -79,7 +79,7 @@ export function ComposerBotPicker(props: {
       {bot === null ? (
         <BotIcon aria-hidden />
       ) : (
-        <BotAvatar environmentId={environmentId} bot={bot} className="size-5 bg-muted" />
+        <BotFace environmentId={environmentId} bot={bot} size={20} />
       )}
       <span data-composer-control-label className="max-w-32 truncate">
         {bot === null ? gt`No bot` : bot.name}
@@ -130,11 +130,7 @@ export function ComposerBotPicker(props: {
           {bots.map((candidate) => (
             <MenuRadioItem key={candidate.id} value={candidate.id}>
               <span className="flex min-w-0 items-center gap-2">
-                <BotAvatar
-                  environmentId={environmentId}
-                  bot={candidate}
-                  className="size-5 bg-muted"
-                />
+                <BotFace environmentId={environmentId} bot={candidate} size={20} />
                 <span className="truncate">{candidate.name}</span>
                 {candidate.role === "" ? null : (
                   <span className="truncate text-muted-foreground">{candidate.role}</span>

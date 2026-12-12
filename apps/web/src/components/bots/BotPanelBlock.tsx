@@ -4,7 +4,7 @@ import { part, plural, useGT } from "gt-react";
 
 import { usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
 import { Badge } from "../ui/badge";
-import { BotAvatar } from "./BotAvatar";
+import { BotMoodFace } from "./BotFace";
 import { parseMemoryIndex } from "./botProfile.logic";
 
 const LINK_CLASS = "cursor-pointer rounded-sm outline-none hover:underline focus-visible:underline";
@@ -38,7 +38,7 @@ function BotPanelContent({
       className="flex shrink-0 gap-3 border-b px-4 py-3"
       data-testid="bot-panel-block"
     >
-      <BotAvatar environmentId={environmentId} bot={bot} className="size-10 bg-muted" />
+      <BotMoodFace environmentId={environmentId} bot={bot} size={40} />
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
         <div className="min-w-0">
           <button
