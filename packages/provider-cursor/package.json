@@ -7,10 +7,6 @@
       "types": "./src/client.ts",
       "import": "./src/client.ts"
     },
-    "./settings": {
-      "types": "./src/settings.ts",
-      "import": "./src/settings.ts"
-    },
     "./server": {
       "types": "./src/server.ts",
       "import": "./src/server.ts"
@@ -30,10 +26,6 @@
     "./server/worker": {
       "types": "./src/server/CursorAgentSdkWorker.ts",
       "import": "./src/server/CursorAgentSdkWorker.ts"
-    },
-    "./server/accountUsage": {
-      "types": "./src/server/accountUsage.ts",
-      "import": "./src/server/accountUsage.ts"
     },
     "./server/CursorAccountReader": {
       "types": "./src/server/CursorAccountReader.ts",
