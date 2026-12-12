@@ -41,7 +41,7 @@ const bitbucketPullRequest = {
     branch: { name: "main" },
     repository: {
       full_name: "yunoostr/yunoo-board",
-      workspace: { slug: "pingdotgg" },
+      workspace: { slug: "acme" },
     },
   },
 };

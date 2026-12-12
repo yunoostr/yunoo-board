@@ -246,7 +246,7 @@ describe("sanitizeFeatureBranchName", () => {
     );
   });
 
-  // regression: #15615 generated branch namespaces are preserved
+  // regression: generated branch namespaces are preserved
   it.each([["refine toolbar", "feature/refine-toolbar"]])(
     "keeps the fallback for unprefixed input %s",
     (input, expected) => {
@@ -265,7 +265,7 @@ describe("resolveAutoFeatureBranchName", () => {
     ).toBe("fix/refine-toolbar-3");
   });
 
-  // regression: #15615 generated branch namespaces are preserved
+  // regression: generated branch namespaces are preserved
   it.each([["fix/name", ["fix"], "fix-2/name"]])(
     "resolves %s against namespace blockers %j",
     (preferredBranch, existingNames, expected) => {

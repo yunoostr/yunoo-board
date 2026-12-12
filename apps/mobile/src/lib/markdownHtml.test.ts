@@ -207,7 +207,7 @@ describe("file embeds in native thread and file Markdown", () => {
 });
 
 describe("Windows paths in native Markdown", () => {
-  // regression: #23722 Markdown escapes ate the separator before `.yunoo` and `_build`
+  // regression: Markdown escapes ate the separator before `.yunoo` and `_build`
   it("keeps backslashes in Windows image and link destinations", async () => {
     const image = String.raw`C:\work\.yunoo\_build\shot.png`;
     const link = String.raw`\\server\share\.yunoo\notes.md`;

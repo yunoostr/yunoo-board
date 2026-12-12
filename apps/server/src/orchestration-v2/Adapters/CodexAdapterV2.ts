@@ -1,4 +1,3 @@
-import { legacyEnvName } from "@yunoo/shared/legacyEnv";
 import { pipe } from "effect/Function";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import { brokenRuntimeError } from "../../provider/providerCompatibility.ts";
@@ -99,9 +98,9 @@ import type {
   ResolvedMcpServer,
   RuntimeMode,
 } from "@yunoo/contracts";
-import * as CodexClient from "effect-codex-app-server/client";
-import * as CodexErrors from "effect-codex-app-server/errors";
-import * as CodexSchema from "effect-codex-app-server/schema";
+import * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import * as CodexErrors from "@yunoo/effect-codex-app-server/errors";
+import * as CodexSchema from "@yunoo/effect-codex-app-server/schema";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -1808,15 +1807,12 @@ function codexThreadRuntimeParams(input: {
         ? {}
         : {
             [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
-            [`shell_environment_policy.set.${legacyEnvName(PortScanner.AGENT_THREAD_ENV)}`]:
-              input.threadId,
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
-              (input.stdioMcpServers ?? []).flatMap((name) =>
-                [PortScanner.AGENT_THREAD_ENV, legacyEnvName(PortScanner.AGENT_THREAD_ENV)].map(
-                  (envName) => [`mcp_servers.${name}.env.${envName}`, input.threadId],
-                ),
-              ),
+              (input.stdioMcpServers ?? []).map((name) => [
+                `mcp_servers.${name}.env.${PortScanner.AGENT_THREAD_ENV}`,
+                input.threadId,
+              ]),
             ),
           }),
       ...(yunooServer === undefined

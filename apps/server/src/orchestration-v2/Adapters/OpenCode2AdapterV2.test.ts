@@ -680,7 +680,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #29289 Claude weekly limits through claude-agent lost their usage-limit reset
+  // regression: Claude weekly limits through claude-agent lost their usage-limit reset
   it.effect(
     "classifies a Claude weekly limit as a usage limit that resets at its reported time",
     () =>
@@ -1958,7 +1958,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       Effect.forkScoped,
     );
 
-  // regression: #30193 an unanswered Stop showed the turn interrupted while its tool kept running
+  // regression: an unanswered Stop showed the turn interrupted while its tool kept running
   it.effect("reports a Stop OpenCode never answers as an interrupt timeout", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed(stopTimedOut);
@@ -3517,7 +3517,6 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #37816
   it.effect("keeps the answer and shows a shell report delivered into the turn after it", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed([
@@ -3762,7 +3761,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #16142 OpenCode 2 threads were missing yunoo's MCP tools
+  // regression: OpenCode 2 threads were missing yunoo's MCP tools
   it.effect("names each thread's MCP server within OpenCode's limits, one name per thread", () =>
     Effect.gen(function* () {
       const project = "thread:project:ce04e4e2-6c29-4ff0-a1d7-b089dd63e258";
@@ -4531,7 +4530,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #16775 unchanged session status updates were rewritten on every event
+  // regression: unchanged session status updates were rewritten on every event
   it.effect("reports the shared session's status only when it changes", () =>
     Effect.gen(function* () {
       const OTHER = "ses_f148ca2deffeOtherSession000";
@@ -4761,7 +4760,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  // regression: #24549 a Stop whose interrupted event never arrives blocked the next fork
+  // regression: a Stop whose interrupted event never arrives blocked the next fork
   it.effect("forks a stopped session whose interrupted event never arrived", () =>
     Effect.gen(function* () {
       const FORK = "ses_f1484db83ffeLGtrRCFimo1H0e";

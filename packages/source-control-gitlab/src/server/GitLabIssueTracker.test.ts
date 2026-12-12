@@ -18,14 +18,14 @@ const ISSUE = {
   created_at: "2026-07-01T00:00:00Z",
   updated_at: "2026-07-03T00:00:00Z",
   closed_at: "2026-07-03T00:00:00Z",
-  assignees: [{ id: 2, username: "theo", name: null }],
+  assignees: [{ id: 2, username: "bob", name: null }],
   labels: ["bug", " "],
   user_notes_count: 3,
 };
 
 /** Every endpoint the detail read touches, answered by the path `glab api` is given. */
 function answer(path: string): string {
-  if (path === "user") return encode({ username: "julius" });
+  if (path === "user") return encode({ username: "alice" });
   if (path === "projects/acme%2Fweb/issues?iids[]=42&with_labels_details=true&per_page=1") {
     return encode([
       {
@@ -42,27 +42,27 @@ function answer(path: string): string {
       {
         id: 7,
         body: "Repro attached.",
-        author: { username: "julius" },
+        author: { username: "alice" },
         created_at: "2026-07-02T00:00:00Z",
       },
       {
         id: 8,
         body: "closed",
-        author: { username: "theo" },
+        author: { username: "bob" },
         created_at: "2026-07-03T00:00:00Z",
         system: true,
       },
       {
         id: 9,
         body: "added ~7 label",
-        author: { username: "theo" },
+        author: { username: "bob" },
         created_at: "2026-07-03T00:00:00Z",
         system: true,
       },
       {
         id: 10,
         body: "mentioned in merge request api!51",
-        author: { username: "theo" },
+        author: { username: "bob" },
         created_at: "2026-07-04T00:00:00Z",
         system: true,
       },
@@ -74,7 +74,7 @@ function answer(path: string): string {
         id: 3,
         action: "add",
         created_at: "2026-07-01T01:00:00Z",
-        user: { username: "theo" },
+        user: { username: "bob" },
         label: { name: "bug" },
       },
     ]);
@@ -110,12 +110,12 @@ function answer(path: string): string {
     ]);
   }
   if (path.startsWith("projects/acme%2Fweb/issues/42/award_emoji")) {
-    return encode([{ id: 11, name: "eyes", user: { username: "theo" } }]);
+    return encode([{ id: 11, name: "eyes", user: { username: "bob" } }]);
   }
   if (path === "graphql") {
     return encode({
       data: {
-        currentUser: { username: "julius" },
+        currentUser: { username: "alice" },
         project: {
           mergeRequest: {
             notes: {
@@ -125,8 +125,8 @@ function answer(path: string): string {
                   id: "gid://gitlab/Note/7",
                   awardEmoji: {
                     nodes: [
-                      { name: "thumbsup", user: { username: "julius" } },
-                      { name: "thumbsup", user: { username: "theo" } },
+                      { name: "thumbsup", user: { username: "alice" } },
+                      { name: "thumbsup", user: { username: "bob" } },
                     ],
                   },
                 },
@@ -191,22 +191,22 @@ describe("GitLabIssueTracker", () => {
           { category: "closed", name: "Closed" },
         ],
         author: { login: "octocat", name: "Octo Cat" },
-        assignees: [{ login: "theo" }],
+        assignees: [{ login: "bob" }],
         labels: [{ name: "bug", color: "#E24329", description: "Something is broken" }],
         commentCount: 3,
-        viewer: "julius",
+        viewer: "alice",
         viewerPermissions: { setState: true, edit: true, labels: true, assignees: true },
         commentsCursor: null,
-        reactions: [{ content: "eyes", count: 1, actors: ["theo"], viewerHasReacted: false }],
+        reactions: [{ content: "eyes", count: 1, actors: ["bob"], viewerHasReacted: false }],
       });
       expect(issue.comments).toEqual([
         {
           id: "7",
-          author: { login: "julius", name: null, avatarUrl: null },
+          author: { login: "alice", name: null, avatarUrl: null },
           body: "Repro attached.",
           createdAt: "2026-07-02T00:00:00Z",
           url: null,
-          reactions: [{ content: "thumbs-up", count: 2, actors: ["theo"], viewerHasReacted: true }],
+          reactions: [{ content: "thumbs-up", count: 2, actors: ["bob"], viewerHasReacted: true }],
         },
       ]);
       // System notes become events; label notes are dropped in favour of the label events.
@@ -244,13 +244,13 @@ describe("GitLabIssueTracker", () => {
         scope: "acme/web",
         state: "open",
         involvement: "assigned",
-        viewer: "julius",
+        viewer: "alice",
         sort: "updated",
         limit: 1,
         cursor: "3",
       });
       expect(paths[0]).toBe(
-        "projects/acme%2Fweb/issues?state=opened&assignee_username=julius&order_by=updated_at&sort=desc&with_labels_details=true&per_page=1&page=3",
+        "projects/acme%2Fweb/issues?state=opened&assignee_username=alice&order_by=updated_at&sort=desc&with_labels_details=true&per_page=1&page=3",
       );
       // A named assignee takes the one parameter GitLab reads, so "assigned to me" drops rows here.
       const both = yield* api.listIssues({
@@ -259,14 +259,14 @@ describe("GitLabIssueTracker", () => {
         scope: "acme/web",
         state: "open",
         involvement: "assigned",
-        viewer: "julius",
+        viewer: "alice",
         labels: ["bug", "needs triage"],
-        assignee: "theo",
+        assignee: "bob",
         sort: "created",
         limit: 1,
       });
       expect(paths[1]).toBe(
-        "projects/acme%2Fweb/issues?state=opened&labels=bug%2Cneeds%20triage&assignee_username=theo&order_by=created_at&sort=desc&with_labels_details=true&per_page=1&page=1",
+        "projects/acme%2Fweb/issues?state=opened&labels=bug%2Cneeds%20triage&assignee_username=bob&order_by=created_at&sort=desc&with_labels_details=true&per_page=1&page=1",
       );
       expect(both.items).toEqual([]);
       expect(page.items[0]?.key).toBe("42");
@@ -284,14 +284,14 @@ describe("GitLabIssueTracker", () => {
         const path = args[1]!;
         calls.push(path);
         if (input.stdin !== undefined) bodies.push(input.stdin);
-        if (path === "users?username=theo") return encode([{ id: 2, username: "theo" }]);
+        if (path === "users?username=bob") return encode([{ id: 2, username: "bob" }]);
         if (path.startsWith("users?username=")) return "[]";
         return "{}";
       });
       const target = { cwd: "/w", host: "gitlab.com", scope: "acme/web", key: "42" };
       // The issue's own assignee comes back by login; a newly picked one by id.
-      yield* api.update!({ ...target, assignees: ["theo", "7"] });
-      expect(calls).toEqual(["users?username=theo", "projects/acme%2Fweb/issues/42"]);
+      yield* api.update!({ ...target, assignees: ["bob", "7"] });
+      expect(calls).toEqual(["users?username=bob", "projects/acme%2Fweb/issues/42"]);
       expect(JSON.parse(bodies.at(-1)!)).toEqual({ assignee_ids: [2, 7] });
       const error = yield* Effect.flip(api.update!({ ...target, assignees: ["nobody"] }));
       expect(error.reason).toBe("failed");

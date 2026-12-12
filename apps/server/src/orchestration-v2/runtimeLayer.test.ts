@@ -1901,7 +1901,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
     }),
   );
 
-  // regression: #37412 one thread's busy lock held up every other thread's run-end reaction
+  // regression: one thread's busy lock held up every other thread's run-end reaction
   it.effect("starts an idle thread's queued run while another thread's lock is busy", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -4668,7 +4668,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       return { threadId, activeRun, wakeRun };
     });
 
-  // regression: #29898 settle on merge cancelled a watch wake queued behind the finished run
+  // regression: settle on merge cancelled a watch wake queued behind the finished run
   it.effect("automatic settlement refuses a held wake only within the queued-turn grace", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -4942,7 +4942,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       }),
   );
 
-  // regression: watched #26248 merged and its agent kept saying it was still watching
+  // regression: a watched pull request merged and its agent kept saying it was still watching
   it.effect("wakes once when a watched pull request merges, naming the merge commit", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -4995,7 +4995,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
                   state: "merged" as const,
                   mergedAt: "2026-10-02T12:00:00.000Z",
                   mergeCommitSha: "3b2f958603a51d8c42c4ede02eee7b8cb310b2d9",
-                  mergedBy: { login: "juliusmarminge", name: null, avatarUrl: null },
+                  mergedBy: { login: "alice", name: null, avatarUrl: null },
                 }),
               activity: () =>
                 Effect.succeed({
@@ -5021,7 +5021,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         wakes.map((message) => message.notification?.summary),
         ["#15: merged, stopped watching"],
       );
-      assert.include(wakes[0]!.text, "merged into main by juliusmarminge as 3b2f958");
+      assert.include(wakes[0]!.text, "merged into main by alice as 3b2f958");
     }),
   );
 
@@ -5825,7 +5825,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     }),
   );
 
-  // regression: #23701 a head no check runs on never woke the watch
+  // regression: a head no check runs on never woke the watch
   it.effect("wakes once when no checks report on the head, without saying they passed", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;

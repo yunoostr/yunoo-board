@@ -132,7 +132,7 @@ function isWordStart(
   character: string,
   next: string,
 ): boolean {
-  // "Julius’s": a possessive or contraction does not start a word.
+  // "Alice’s": a possessive or contraction does not start a word.
   const afterApostrophe = APOSTROPHE.test(previous) && ALPHANUMERIC.test(beforePrevious);
   return (
     (ALPHANUMERIC.test(character) || SYMBOL.test(character)) &&
@@ -1396,12 +1396,12 @@ export interface SearchMatchHint {
   readonly ranges: ReadonlyArray<SearchRange>;
 }
 
-// Most threads' branches start with the app's own worktree prefix ("yunoo/", and
-// "yunoo/" before it, "yunoo-<hex>" when a "yunoo" branch blocks nested refs), so
-// "yunoo release" would match nearly every thread.
+// Most threads' branches start with the app's own worktree prefix ("yunoo/", or
+// "yunoo-<hex>" when a "yunoo" branch blocks nested refs), so a query starting with
+// "yunoo" would match nearly every thread.
 // Only before more text, so typing "yunoo/" does not empty the list for a keystroke.
 const WORKTREE_BRANCH_PREFIX_PATTERN = new RegExp(
-  `^(?:(?:${WORKTREE_BRANCH_PREFIX}|yunoo)/(?=\\S)|${WORKTREE_BRANCH_PREFIX}-(?=[0-9a-f]{8}$))`,
+  `^(?:${WORKTREE_BRANCH_PREFIX}/(?=\\S)|${WORKTREE_BRANCH_PREFIX}-(?=[0-9a-f]{8}$))`,
 );
 
 // The flat prefix anywhere in a query, while its hex is still being typed, so

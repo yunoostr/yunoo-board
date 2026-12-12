@@ -593,13 +593,13 @@ describe("lifecycle, automated-thread demotion, and project path helpers", () =>
   });
 
   it("trims home directory prefixes from project search paths without leaking usernames or dropping middle folders", () => {
-    expect(projectSearchPathTerm("/Users/theo/code/yunoo")).toBe("code/yunoo");
-    expect(projectSearchPathTerm("/Users/theo")).toBe("");
-    expect(projectSearchPathTerm("/home/theo/yunoo")).toBe("yunoo");
-    expect(projectSearchPathTerm("/home/theo")).toBe("");
-    expect(projectSearchPathTerm("/var/home/theo/app")).toBe("app");
-    expect(projectSearchPathTerm("/mnt/c/Users/theo/app")).toBe("app");
-    expect(projectSearchPathTerm("C:\\Users\\theo\\dev\\app\\")).toBe("dev/app");
+    expect(projectSearchPathTerm("/Users/bob/code/yunoo")).toBe("code/yunoo");
+    expect(projectSearchPathTerm("/Users/bob")).toBe("");
+    expect(projectSearchPathTerm("/home/bob/yunoo")).toBe("yunoo");
+    expect(projectSearchPathTerm("/home/bob")).toBe("");
+    expect(projectSearchPathTerm("/var/home/bob/app")).toBe("app");
+    expect(projectSearchPathTerm("/mnt/c/Users/bob/app")).toBe("app");
+    expect(projectSearchPathTerm("C:\\Users\\bob\\dev\\app\\")).toBe("dev/app");
     expect(projectSearchPathTerm("/work/acme/clients/api")).toBe("work/acme/clients/api");
   });
 });
@@ -626,13 +626,13 @@ describe("recordThreadOpen", () => {
   it("advances openedAt on quick reopens while keeping the open score deduped and decayed from scoredAt", () => {
     const first = recordThreadOpen(null, NOW, "  Upl ");
     expect(first).toEqual({ openedAt: NOW, score: 1, picks: [{ query: "upl", at: NOW }] });
-    const reopened = recordThreadOpen(first, NOW + 60_000, "uploadthing");
+    const reopened = recordThreadOpen(first, NOW + 60_000, "app");
     expect(reopened).toEqual({
       openedAt: NOW + 60_000,
       scoredAt: NOW,
       score: 1,
       picks: [
-        { query: "uploadthing", at: NOW + 60_000 },
+        { query: "app", at: NOW + 60_000 },
         { query: "upl", at: NOW },
       ],
     });
@@ -647,12 +647,12 @@ describe("recordThreadOpen", () => {
     const later = recordThreadOpen(reopened, NOW + SEARCH_RECENCY_HALF_LIFE_MS, "x".repeat(50));
     expect(later.score).toBe(1.5);
     expect(later.scoredAt).toBeUndefined();
-    expect(later.picks.map((pick) => pick.query)).toEqual(["x".repeat(32), "uploadthing", "upl"]);
+    expect(later.picks.map((pick) => pick.query)).toEqual(["x".repeat(32), "app", "upl"]);
     const repicked = recordThreadOpen(later, later.openedAt + DAY, "upl");
     expect(repicked.picks).toEqual([
       { query: "upl", at: later.openedAt + DAY },
       { query: "x".repeat(32), at: later.openedAt },
-      { query: "uploadthing", at: NOW + 60_000 },
+      { query: "app", at: NOW + 60_000 },
     ]);
   });
 });

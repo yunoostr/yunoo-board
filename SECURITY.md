@@ -45,7 +45,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
    `mcp-client` session reaching a non-`/mcp` route; a read-only MCP grant
    calling a write tool.
 3. **Mode or policy escalation.** An agent, MCP client, or peer link acting
-   above its runtime-mode ceiling, `linkOrigin`, `Yunoo-Mode-Limit`, or managed
+   above its runtime-mode ceiling, `linkOrigin`, `yunoo-mode-limit`, or managed
    policy.
 4. **Revocation that doesn't take effect.** A revoked session, device key,
    pairing link, or peer link that still works. Documented exception: signed
@@ -104,7 +104,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   or around the request remain covered by 5.
 - The machine owner's own configuration. Whoever sets a provider's launch
   arguments, an environment variable, a binary path, or the endpoint or file yunoo
-  Code points at already holds the OS account, so a value weakening their own
+  points at already holds the OS account, so a value weakening their own
   setup is their choice. It is a finding when a narrower principal can set it
   for them (a narrow client, an MCP client, an agent below full access,
   repository content), when [managed policy](docs/user/managed-policy.md) locks

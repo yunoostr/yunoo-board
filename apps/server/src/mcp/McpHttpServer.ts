@@ -241,7 +241,7 @@ const parseModeLimit = (value: string) => {
 const invalidModeLimit = HttpServerResponse.jsonUnsafe(
   {
     error: "invalid_mode_limit",
-    message: "Yunoo-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
+    message: "yunoo-mode-limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
   },
   { status: 400, headers: { "cache-control": "no-store" } },
 );

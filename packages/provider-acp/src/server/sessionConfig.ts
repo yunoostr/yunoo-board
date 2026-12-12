@@ -4,7 +4,7 @@ import type {
   ProviderOptionSelection,
 } from "@yunoo/contracts";
 import { LEGACY_ACP_ID_PREFIX } from "@yunoo/shared/legacyBrand";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import type { AcpSessionModeState } from "./runtimeModel.ts";
 

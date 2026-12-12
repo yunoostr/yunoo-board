@@ -799,12 +799,12 @@ it.effect("keeps healthy repositories when one of them cannot be read", () =>
           workspaceRoot: "/a",
           repository: "yunoostr/yunoo-board",
         }),
-        project({ id: "p2", title: "broken", workspaceRoot: "/b", repository: "pingdotgg/broken" }),
+        project({ id: "p2", title: "broken", workspaceRoot: "/b", repository: "acme/broken" }),
       ],
       providers: [
         fakePullRequestProvider(SourceControlProviderKind.make("github"), {
           listChangeRequests: (input) =>
-            input.repository === "pingdotgg/broken"
+            input.repository === "acme/broken"
               ? Effect.fail(requestFailed)
               : Effect.succeed({
                   items: [changeRequest(1, "2026-07-02T00:00:00Z")],
