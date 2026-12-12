@@ -1,6 +1,14 @@
-# yunoo
+<div align="center">
+
+<h1>Meet <img src="./assets/brand/mark-128.png" alt="yunoo" width="64" align="absmiddle" /> yunoo</h1>
+
+<p>A team of coding bots on your machine. Each bot has a role, they pass work to each other, and you make the calls.</p>
 
 **Unofficial fork, not affiliated with the original project. See [Fork](#fork).**
+
+<img src="./assets/brand/banner.png" alt="Thomas reviews a pull request and hands the fix to Arthur, Etienne checks the migration and waits for your go, Camille is typing." width="100%" />
+
+</div>
 
 yunoo runs coding agents on your machine and gives them one fast interface. The direction of the project is a team of bots in a coding interface, where each bot has a role and they work together on the same project. This is under construction and not delivered yet.
 
