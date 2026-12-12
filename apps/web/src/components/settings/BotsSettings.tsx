@@ -4,12 +4,13 @@ import { PlusIcon } from "lucide-react";
 
 import { usePrimaryBots } from "~/state/bots";
 import { Button } from "../ui/button";
+import { BotsEmptyState } from "../bots/BotsEmptyState";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 
 export function BotsSettings() {
   const gt = useGT();
-  const { environmentId, bots } = usePrimaryBots();
+  const { environmentId, bots, loaded } = usePrimaryBots();
   return (
     <SettingsPageContainer className="gap-6">
       <SettingsSection
@@ -22,8 +23,8 @@ export function BotsSettings() {
           </Button>
         }
       >
-        {bots.length === 0 ? (
-          <p className="px-3 py-2 text-sm text-muted-foreground sm:px-4">{gt`No bots yet`}</p>
+        {loaded && bots.length === 0 ? (
+          <BotsEmptyState />
         ) : (
           bots.map((bot) => (
             <SettingsRow

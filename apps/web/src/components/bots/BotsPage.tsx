@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { LayoutGridIcon, ListIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
@@ -13,14 +13,13 @@ import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "../sidebar/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
-import { Button } from "../ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
+import { BotsEmptyState } from "./BotsEmptyState";
 import { Bouille } from "./Bouille";
 
 const BotsView = Schema.Literals(["grid", "list"]);
@@ -135,21 +134,7 @@ function BotsContent(props: { environmentId: EnvironmentId | null; bots: Readonl
   const gt = useGT();
   const [view, setView] = useLocalStorage(VIEWS_KEY, "grid", BotsView);
   if (props.bots.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>
-            <T>No bots yet</T>
-          </EmptyTitle>
-          <EmptyDescription>
-            <T>Create a bot to build your team.</T>
-          </EmptyDescription>
-        </EmptyHeader>
-        <Button render={<Link to="/bots/new" />}>
-          <T>Create a bot</T>
-        </Button>
-      </Empty>
-    );
+    return <BotsEmptyState />;
   }
   return (
     <WorkspacePageContainer>
