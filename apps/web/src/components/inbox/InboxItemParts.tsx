@@ -31,6 +31,7 @@ export function InboxItemAvatar(props: {
       accessory={props.bot.picture.accessory}
       state={props.state}
       size={props.size}
+      className="shrink-0"
     />
   ) : (
     <BotAvatar

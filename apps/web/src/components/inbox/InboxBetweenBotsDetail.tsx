@@ -22,6 +22,7 @@ import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { inboxBouilleState } from "./inboxKind";
 
 function useMessageTypeLabel() {
   const gt = useGT();
@@ -62,7 +63,7 @@ export function InboxBetweenBotsMessages(props: {
             <InboxItemAvatar
               environmentId={environmentId}
               bot={botFor(message.fromBotId)}
-              state="waiting"
+              state={inboxBouilleState(item)}
               size={32}
               className="size-8"
             />

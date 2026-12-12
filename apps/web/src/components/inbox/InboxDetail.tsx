@@ -177,7 +177,7 @@ export function InboxDetail(props: {
         <InboxItemAvatar
           environmentId={props.environmentId}
           bot={props.bot}
-          state={inboxBouilleState(item.kind)}
+          state={inboxBouilleState(item)}
           size={48}
           className="size-12"
         />
