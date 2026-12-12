@@ -6,7 +6,7 @@
 
 using namespace facebook::react;
 
-@interface YunooSourceTextRun () <RCTT3SourceTextRunViewProtocol>
+@interface YunooSourceTextRun () <RCTYunooSourceTextRunViewProtocol>
 
 @end
 

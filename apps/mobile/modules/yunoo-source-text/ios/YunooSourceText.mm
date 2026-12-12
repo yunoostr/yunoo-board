@@ -117,7 +117,7 @@ YunooSourceTextOutsideTapCoordinatorForWindow(UIWindow *window) {
   return coordinator;
 }
 
-@interface YunooSourceText () <RCTT3SourceTextViewProtocol, UITextViewDelegate,
+@interface YunooSourceText () <RCTYunooSourceTextViewProtocol, UITextViewDelegate,
                             YunooSourceTextOutsideTapTarget>
 @end
 
