@@ -1,6 +1,7 @@
 ---
 import Bouille from "../../components/Bouille.astro";
 import YunooIcon from "../../components/YunooIcon.astro";
+import TagSwap from "../../components/TagSwap.astro";
 import Layout from "../../layouts/Layout.astro";
 import { GITHUB_REPOSITORY_URL } from "../../lib/site";
 import { softwareJsonLd } from "../../lib/seo";
@@ -29,6 +30,7 @@ const roleTone = [["ok", "ok", "ok"], ["wait", "wait", "ok"], ["ok", "info", "wa
 const tagClass = (tone: string) => (tone ? `tag tag-${tone}` : "tag");
 const placeTone = [["ok", "ok", "info"], [], ["wait", "wait"]] as const;
 const macBots = ["arthur", "camille", "lea"] as const;
+const typedLength = `$ ${t.serverLines[0]}`.length;
 ---
 
 <Layout
@@ -69,16 +71,16 @@ const macBots = ["arthur", "camille", "lea"] as const;
       </div>
       <div class="card daycard">
         <div class="dh"><h3>{t.dayCardTitle}</h3><p>{t.dayCardBody}</p></div>
-        <div class="piece full">
+        <div class="piece full" data-scene data-pace="1000" data-hold="4200">
           {t.timeline.map((row, i) => (
-            <div class:list={["tl", { you: timelineWho[i] === "you" }]}>
+            <div class:list={["tl", { you: timelineWho[i] === "you" }]} data-step={i + 1}>
               <time>{row.time}</time>
               {timelineWho[i] === "you" ? <YunooIcon size={26} /> : <Bouille bot={timelineWho[i] as "hugo"} size={26} />}
               <span class="t">{row.text}{row.note && <small>{row.note}</small>}</span>
               <span class={tagClass(timelineTone[i]!)}>{row.label}</span>
             </div>
           ))}
-          <div class="float notif" style="bottom:16px">
+          <div class="float notif" style="bottom:16px" data-step="9">
             <Bouille bot="thomas" size={30} state="waiting" />
             <span><b>{t.thomasName}</b><span class="m">{t.thomasNotification}</span></span>
           </div>
@@ -94,20 +96,22 @@ const macBots = ["arthur", "camille", "lea"] as const;
             <div><small>{t.after}</small><span class="a">{t.afterText}</span></div>
           </div>
         </div>
-        <div class="panel">
+        <div class="panel" data-scene data-pace="1300" data-hold="4000">
           <div class="box">
             <div class="cap">{t.inbox}</div>
             {t.inboxRows.map((row, i) => (
-              <div class="lr">
+              <div class="lr" data-step={i === 1 ? 2 : undefined}>
                 {i === 0 && <Bouille bot="arthur" size={24} />}
                 {i === 1 && <Bouille bot="thomas" size={24} />}
                 {i === 2 && <YunooIcon size={24} />}
                 <span class:list={["t", { dim: i === 2 }]}>{row.text}</span>
-                <span class={tagClass(["ok", "wait", ""][i]!)}>{row.label}</span>
+                {i === 0
+                  ? <TagSwap at={1} from={t.pending.waiting} fromTone="wait" to={row.label} tone="ok" />
+                  : <span class={tagClass(["ok", "wait", ""][i]!)}>{row.label}</span>}
               </div>
             ))}
           </div>
-          <div class="float hugo">
+          <div class="float hugo" data-step="3">
             <Bouille bot="hugo" size={30} />
             <span><b>{t.hugoName}</b><span class="m">{t.hugoNotification}</span></span>
           </div>
@@ -130,12 +134,14 @@ const macBots = ["arthur", "camille", "lea"] as const;
                 <Bouille bot={roleBots[i]!} size={56} />
               </div>
               <p>{role.text}</p>
-              <div class="piece">
-                <div class="cap">{role.cap}{"capLabel" in role && <span class="tag tag-ok">{role.capLabel}</span>}</div>
+              <div class="piece" data-scene data-pace={i === 0 ? 900 : 1000}>
+                <div class="cap">{role.cap}{"capLabel" in role && role.capLabel && <TagSwap at={4} from={t.pending.draft} to={role.capLabel} tone="ok" />}</div>
                 {role.rows.map((row, j) => (
-                  <div class="lr">
+                  <div class="lr" data-step={i === 1 || i === 2 ? j + 1 : undefined}>
                     <span class:list={["t", { mono: i !== 2 && !(i === 3 && j === 1) && !(i === 1 && j === 2) }]}>{row.text}</span>
-                    <span class={tagClass(roleTone[i]![j]!)}>{row.label}</span>
+                    {i === 0 || i === 3
+                      ? <TagSwap at={j + 1} from={i === 0 ? t.pending.loading : t.pending.running} to={row.label} tone={roleTone[i]![j]!} />
+                      : <span class={tagClass(roleTone[i]![j]!)}>{row.label}</span>}
                   </div>
                 ))}
               </div>
@@ -150,15 +156,19 @@ const macBots = ["arthur", "camille", "lea"] as const;
               <span class="pill2"><Bouille bot="arthur" size={24} />{t.roles[0]!.name}<small>{t.roles[0]!.role}</small></span>
               <span class="ic">⋯</span>
             </div>
-            <div class="msgs">
-              <div class="bot">{t.phoneFirst}</div>
-              <div class="plan">
+            <div class="msgs" data-scene data-pace="1200" data-hold="4500">
+              <div class="bot" data-step="1">
+                <span class="swap" data-swap="2"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneFirst}</span></span>
+              </div>
+              <div class="plan" data-step="3">
                 <b>{t.planTitle}</b>
                 <ol>{t.planSteps.map((step) => <li>{step}</li>)}</ol>
-                <div class="acts"><span class="ppill white">{t.approved}</span><span class="ppill">{t.edit}</span></div>
+                <div class="acts"><span class="swap" data-swap="4"><span class="ppill white" aria-hidden="true">{t.approve}</span><span class="ppill white">{t.approved}</span></span><span class="ppill">{t.edit}</span></div>
               </div>
-              <div class="me">{t.phoneReply}</div>
-              <div class="bot">{t.phoneLast}</div>
+              <div class="me" data-step="5">{t.phoneReply}</div>
+              <div class="bot" data-step="6">
+                <span class="swap" data-swap="7"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>{t.phoneLast}</span></span>
+              </div>
             </div>
             <div class="comp"><span>{t.phoneMessageHint}</span></div>
           </div>
@@ -178,23 +188,25 @@ const macBots = ["arthur", "camille", "lea"] as const;
           <div class="card">
             <h3>{place.title}</h3>
             <p>{place.text}</p>
-            <div class:list={["piece", { "term-piece": i === 1 }]}>
+            <div class:list={["piece", { "term-piece": i === 1 }]} data-scene data-pace={[1400, 900, 1400][i]} data-hold={i === 1 ? 3500 : undefined}>
               {i === 0 && t.macRows.map((row, j) => (
                 <div class="lr">
                   <Bouille bot={macBots[j]!} size={22} />
                   <span class="t">{row.text}</span>
-                  <span class={tagClass(placeTone[0]![j]!)}>{row.label}</span>
+                  {j === 0
+                    ? <span class={tagClass(placeTone[0]![j]!)}>{row.label}</span>
+                    : <TagSwap at={j} from={j === 1 ? t.pending.idle : t.pending.working} fromTone={j === 1 ? "" : "ok"} to={row.label} tone={placeTone[0]![j]!} />}
                 </div>
               ))}
               {i === 1 && (
                 <div class="term">
-                  <div><span class="d">$</span> {t.serverLines[0]}</div>
-                  <div><span class="g">✓</span> {t.serverLines[1]}</div>
-                  <div><span class="g">✓</span> {t.serverLines[2]}</div>
+                  <div><span class="type" data-step="1" style={`--n:${typedLength}`}><span class="d">$</span> {t.serverLines[0]}</span></div>
+                  <div data-step="3"><span class="g">✓</span> {t.serverLines[1]}</div>
+                  <div data-step="4"><span class="g">✓</span> {t.serverLines[2]}</div>
                 </div>
               )}
               {i === 2 && t.phoneRows.map((row, j) => (
-                <div class="lr">
+                <div class="lr" data-step={j + 1}>
                   <Bouille bot={j === 0 ? "thomas" : "etienne"} size={22} />
                   <span class="t">{row.text}</span>
                   <span class={tagClass(placeTone[2]![j]!)}>{row.label}</span>
@@ -221,6 +233,9 @@ const macBots = ["arthur", "camille", "lea"] as const;
 
 <script>
   import { detectPlatform } from "../../lib/platform";
+  import { startScenes } from "../../lib/scenes";
+
+  startScenes();
 
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
   if (platform && platform.os !== "mac") {

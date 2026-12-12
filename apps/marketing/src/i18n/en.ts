@@ -77,6 +77,14 @@ export const en = {
     beforeText: "You prompt one agent, watch it, review it, test it and merge it yourself.",
     afterText: "2 decisions from you, all day.",
     inbox: "Inbox",
+    pending: {
+      waiting: "waiting",
+      loading: "loading",
+      running: "running",
+      draft: "draft",
+      idle: "idle",
+      working: "working",
+    },
     inboxRows: [
       { text: "Plan for #214, Safari session", label: "approved 09:40" },
       { text: "Merge PR #231 into main?", label: "waiting" },
@@ -144,6 +152,7 @@ export const en = {
       "Set the cookie before the redirect",
       "Add an e2e test",
     ],
+    approve: "Approve",
     approved: "Approved ✓",
     edit: "Edit",
     phoneReply: "go. ask Léa for the test",
