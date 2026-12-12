@@ -1923,6 +1923,17 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  actionItems.push({
+    kind: "action",
+    value: "action:bots",
+    searchTerms: ["bots", "bot", "team", "agents", "characters"],
+    title: gt`Open bots`,
+    icon: <BotIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/bots" });
+    },
+  });
+
   if (workflowsReachable) {
     actionItems.push({
       kind: "action",

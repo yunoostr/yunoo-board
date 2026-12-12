@@ -23,6 +23,7 @@ import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
 import { Route as ChatInboxRouteImport } from './routes/_chat.inbox'
 import { Route as ChatYunooIssuesIndexRouteImport } from './routes/_chat.yunoo-issues.index'
+import { Route as ChatBotsIndexRouteImport } from './routes/_chat.bots.index'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
 import { Route as ChatYunooIssuesIssueIdRouteImport } from './routes/_chat.yunoo-issues.$issueId'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
@@ -127,6 +128,11 @@ const ChatInboxRoute = ChatInboxRouteImport.update({
 const ChatYunooIssuesIndexRoute = ChatYunooIssuesIndexRouteImport.update({
   id: '/yunoo-issues/',
   path: '/yunoo-issues/',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatBotsIndexRoute = ChatBotsIndexRouteImport.update({
+  id: '/bots/',
+  path: '/bots/',
   getParentRoute: () => ChatRoute,
 } as any)
 const ThreadsEnvironmentIdThreadIdRoute =
@@ -365,6 +371,7 @@ export interface FileRoutesByFullPath {
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/bots/': typeof ChatBotsIndexRoute
   '/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
   '/settings/bots/$botId': typeof ChatSettingsBotsBotIdRoute
   '/settings/bots/': typeof ChatSettingsBotsIndexRoute
@@ -416,6 +423,7 @@ export interface FileRoutesByTo {
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/bots': typeof ChatBotsIndexRoute
   '/yunoo-issues': typeof ChatYunooIssuesIndexRoute
   '/settings/bots/$botId': typeof ChatSettingsBotsBotIdRoute
   '/settings/bots': typeof ChatSettingsBotsIndexRoute
@@ -469,6 +477,7 @@ export interface FileRoutesById {
   '/_chat/settings/worktrees': typeof ChatSettingsWorktreesRoute
   '/_chat/yunoo-issues/$issueId': typeof ChatYunooIssuesIssueIdRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/_chat/bots/': typeof ChatBotsIndexRoute
   '/_chat/yunoo-issues/': typeof ChatYunooIssuesIndexRoute
   '/_chat/settings/bots/$botId': typeof ChatSettingsBotsBotIdRoute
   '/_chat/settings/bots/': typeof ChatSettingsBotsIndexRoute
@@ -522,6 +531,7 @@ export interface FileRouteTypes {
     | '/settings/worktrees'
     | '/yunoo-issues/$issueId'
     | '/threads/$environmentId/$threadId'
+    | '/bots/'
     | '/yunoo-issues/'
     | '/settings/bots/$botId'
     | '/settings/bots/'
@@ -573,6 +583,7 @@ export interface FileRouteTypes {
     | '/settings/worktrees'
     | '/yunoo-issues/$issueId'
     | '/threads/$environmentId/$threadId'
+    | '/bots'
     | '/yunoo-issues'
     | '/settings/bots/$botId'
     | '/settings/bots'
@@ -625,6 +636,7 @@ export interface FileRouteTypes {
     | '/_chat/settings/worktrees'
     | '/_chat/yunoo-issues/$issueId'
     | '/threads/$environmentId/$threadId'
+    | '/_chat/bots/'
     | '/_chat/yunoo-issues/'
     | '/_chat/settings/bots/$botId'
     | '/_chat/settings/bots/'
@@ -738,6 +750,13 @@ declare module '@tanstack/react-router' {
       path: '/yunoo-issues'
       fullPath: '/yunoo-issues/'
       preLoaderRoute: typeof ChatYunooIssuesIndexRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/bots/': {
+      id: '/_chat/bots/'
+      path: '/bots'
+      fullPath: '/bots/'
+      preLoaderRoute: typeof ChatBotsIndexRouteImport
       parentRoute: typeof ChatRoute
     }
     '/threads/$environmentId/$threadId': {
@@ -1078,6 +1097,7 @@ interface ChatRouteChildren {
   ChatBotsBotIdRoute: typeof ChatBotsBotIdRoute
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
   ChatYunooIssuesIssueIdRoute: typeof ChatYunooIssuesIssueIdRoute
+  ChatBotsIndexRoute: typeof ChatBotsIndexRoute
   ChatYunooIssuesIndexRoute: typeof ChatYunooIssuesIndexRoute
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute: typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
 }
@@ -1095,6 +1115,7 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatBotsBotIdRoute: ChatBotsBotIdRoute,
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
   ChatYunooIssuesIssueIdRoute: ChatYunooIssuesIssueIdRoute,
+  ChatBotsIndexRoute: ChatBotsIndexRoute,
   ChatYunooIssuesIndexRoute: ChatYunooIssuesIndexRoute,
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute:
     ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute,

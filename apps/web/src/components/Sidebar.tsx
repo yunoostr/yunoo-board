@@ -3842,6 +3842,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               }}
             />
             <SidebarBotsSection
+              onOpenAll={() => {
+                if (isMobile) setOpenMobile(false);
+                void router.navigate({ to: "/bots" });
+              }}
               onOpenBot={(bot) => {
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/bots/$botId", params: { botId: bot.id } });

@@ -158,6 +158,7 @@ function BotRow(props: {
 }
 
 export function SidebarBotsSection(props: {
+  onOpenAll: () => void;
   onOpenBot: (bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
@@ -170,7 +171,16 @@ export function SidebarBotsSection(props: {
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
-        <h2>{gt`Bots`}</h2>
+        <h2>
+          <button
+            type="button"
+            data-testid="sidebar-bots-all"
+            onClick={props.onOpenAll}
+            className="cursor-pointer rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {gt`Bots`}
+          </button>
+        </h2>
         <SidebarHeaderIconButton
           label={gt`New bot`}
           className="size-6"
