@@ -2663,6 +2663,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ],
       iconSize: 120,
       iconTextSize: 12,
+      sign: signed,
     };
   }
 
