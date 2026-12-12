@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="title desc">
+  <title id="title">Routes from a device to a yunoo host</title>
+  <desc id="desc">A browser or desktop app reaches the host running the yunoo server over a LAN, Tailscale HTTPS, SSH from the desktop app, or a public URL or VPN. The first connection uses a one-time pairing link made with yunoo pair.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#38a8f5"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .card { fill: #1c1c1c; stroke: rgba(255,255,255,0.14); }
+    .host { fill: #161616; stroke: #38a8f5; stroke-opacity: 0.6; }
+    .link { fill: none; stroke: #38a8f5; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="440" rx="16" fill="#121212"/>
+
+  <text x="40" y="42" class="eyebrow">YOUR DEVICE</text>
+  <rect x="40" y="148" width="220" height="96" rx="10" class="card"/>
+  <text x="60" y="184" class="label">Browser or desktop app</text>
+  <text x="60" y="206" class="sub">Wherever you work</text>
+
+  <text x="340" y="42" class="eyebrow">ROUTES</text>
+  <rect x="340" y="64" width="240" height="56" rx="10" class="card"/>
+  <text x="358" y="88" class="label">Local network</text>
+  <text x="358" y="108" class="sub">yunoo serve --lan</text>
+  <rect x="340" y="140" width="240" height="56" rx="10" class="card"/>
+  <text x="358" y="164" class="label">Tailscale HTTPS</text>
+  <text x="358" y="184" class="sub">yunoo serve --tailscale-serve</text>
+  <rect x="340" y="216" width="240" height="56" rx="10" class="card"/>
+  <text x="358" y="240" class="label">SSH</text>
+  <text x="358" y="260" class="sub">From the desktop app</text>
+  <rect x="340" y="292" width="240" height="56" rx="10" class="card"/>
+  <text x="358" y="316" class="label">Public URL or VPN</text>
+  <text x="358" y="336" class="sub">Any address you can reach</text>
+
+  <text x="660" y="42" class="eyebrow">HOST</text>
+  <rect x="660" y="64" width="260" height="284" rx="14" class="host"/>
+  <rect x="680" y="148" width="220" height="96" rx="10" class="card"/>
+  <text x="700" y="184" class="label">yunoo server</text>
+  <text x="700" y="206" class="sub">Agents, projects, terminals</text>
+
+  <path d="M262 196 C 300 196, 300 92, 332 92" class="link" marker-end="url(#arrow)"/>
+  <path d="M262 196 C 300 196, 300 168, 332 168" class="link" marker-end="url(#arrow)"/>
+  <path d="M262 196 C 300 196, 300 244, 332 244" class="link" marker-end="url(#arrow)"/>
+  <path d="M262 196 C 300 196, 300 320, 332 320" class="link" marker-end="url(#arrow)"/>
+  <path d="M582 92 L 652 92" class="link" marker-end="url(#arrow)"/>
+  <path d="M582 168 L 652 168" class="link" marker-end="url(#arrow)"/>
+  <path d="M582 244 L 652 244" class="link" marker-end="url(#arrow)"/>
+  <path d="M582 320 L 652 320" class="link" marker-end="url(#arrow)"/>
+
+  <text x="40" y="392" class="sub">First connection: run yunoo pair on the host and open the one-time link on the device.</text>
+  <text x="40" y="412" class="sub">Paired devices stay signed in while they are used; after 30 days idle, pair again.</text>
+</svg>

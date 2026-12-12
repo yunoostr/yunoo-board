@@ -29,7 +29,7 @@ CODEX_HOME=~/.codex_personal codex login
 
 ![Settings → Providers with a Codex instance selected; its CODEX_HOME path and Shadow home path fields are highlighted](./images/provider-instance-card.webp)
 
-- Both instances must share the same **CODEX_HOME path**. Keep the shadow directory fresh—don't copy your full Codex home into it.
+- Both instances must share the same **CODEX_HOME path**. Keep the shadow directory fresh - don't copy your full Codex home into it.
 - The shadow account needs file-based credential storage (`auth.json`); see [OpenAI's credential storage guide](https://learn.chatgpt.com/docs/auth#credential-storage).
 - Use a separate **CODEX_HOME path** (no shadow home) if you want completely isolated sessions.
 
@@ -57,4 +57,4 @@ yunoo can also run its own Codex runtime on a ChatGPT account connection. Open *
 
 ## OpenAI Chrome extension
 
-Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL—yunoo's built-in preview browser uses its own separate session.
+Using your signed-in Chrome profile via [OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension) requires a browser connection for the Codex thread. For remote environments, forward the remote page's port or use a reachable URL - yunoo's built-in preview browser uses its own separate session.

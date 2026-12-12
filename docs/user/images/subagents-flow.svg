@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
+  <title id="title">Two kinds of subagents</title>
+  <desc id="desc">A parent thread starts a yunoo-delegated subagent with delegate_task, which has its own composer, or a provider starts a native subagent, which is read-only. You message the delegated subagent directly, and you message the parent for a native one.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#38a8f5"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
+    .label { font-size: 15px; font-weight: 600; }
+    .sub { font-size: 12.5px; fill: #a3a3a3; }
+    .eyebrow { font-size: 11px; letter-spacing: 0.12em; fill: #8a8a8a; font-weight: 600; }
+    .card { fill: #1c1c1c; stroke: rgba(255,255,255,0.14); }
+    .link { fill: none; stroke: #38a8f5; stroke-width: 1.6; }
+  </style>
+  <rect width="960" height="360" rx="16" fill="#121212"/>
+
+  <text x="40" y="40" class="eyebrow">PARENT</text>
+  <rect x="40" y="124" width="190" height="96" rx="10" class="card"/>
+  <text x="58" y="160" class="label">Parent thread</text>
+  <text x="58" y="182" class="sub">Receives native approvals</text>
+
+  <text x="330" y="40" class="eyebrow">SUBAGENT</text>
+  <rect x="330" y="60" width="300" height="108" rx="10" class="card"/>
+  <text x="350" y="90" class="label">yunoo-delegated</text>
+  <text x="350" y="112" class="sub">Started with delegate_task</text>
+  <text x="350" y="132" class="sub">Other model, worktree or linked machine</text>
+  <text x="350" y="152" class="sub">Never exceeds the parent's permission mode</text>
+  <rect x="330" y="192" width="300" height="108" rx="10" class="card"/>
+  <text x="350" y="222" class="label">Provider-native</text>
+  <text x="350" y="244" class="sub">Started by the provider itself</text>
+  <text x="350" y="264" class="sub">Claude, Codex, Grok Build, Antigravity,</text>
+  <text x="350" y="282" class="sub">fx, Pi</text>
+
+  <text x="730" y="40" class="eyebrow">YOU</text>
+  <rect x="730" y="60" width="190" height="108" rx="10" class="card"/>
+  <text x="748" y="96" class="label">Message it</text>
+  <text x="748" y="118" class="sub">It has its own composer</text>
+  <rect x="730" y="192" width="190" height="108" rx="10" class="card"/>
+  <text x="748" y="228" class="label">Read it</text>
+  <text x="748" y="250" class="sub">Message the parent</text>
+  <text x="748" y="268" class="sub">instead</text>
+
+  <path d="M232 160 C 280 160, 280 114, 322 114" class="link" marker-end="url(#arrow)"/>
+  <path d="M232 184 C 280 184, 280 246, 322 246" class="link" marker-end="url(#arrow)"/>
+  <path d="M632 114 L 722 114" class="link" marker-end="url(#arrow)"/>
+  <path d="M632 246 L 722 246" class="link" marker-end="url(#arrow)"/>
+
+  <text x="40" y="340" class="sub">Stop on the parent also stops its delegated subagents.</text>
+</svg>
