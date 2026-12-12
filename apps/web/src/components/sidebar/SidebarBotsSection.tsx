@@ -9,6 +9,7 @@ import { useCreateBot, usePrimaryBotMail, usePrimaryBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
+import { Bouille } from "../bots/Bouille";
 import { Button } from "../ui/button";
 import {
   type BotThread,
@@ -47,11 +48,21 @@ function BotRow(props: {
           data-testid={`sidebar-bot-${props.bot.id}`}
           className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
-          <BotAvatar
-            environmentId={props.environmentId}
-            bot={props.bot}
-            className="size-5 bg-sidebar-muted-foreground/20"
-          />
+          {props.bot.picture.kind === "yunoo" ? (
+            <Bouille
+              color={props.bot.picture.color}
+              accessory={props.bot.picture.accessory}
+              state={mood}
+              size={20}
+              className="shrink-0"
+            />
+          ) : (
+            <BotAvatar
+              environmentId={props.environmentId}
+              bot={props.bot}
+              className="size-5 bg-sidebar-muted-foreground/20"
+            />
+          )}
           <span className="min-w-0 truncate font-medium">{props.bot.name}</span>
           {props.bot.role === "" ? null : (
             <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">

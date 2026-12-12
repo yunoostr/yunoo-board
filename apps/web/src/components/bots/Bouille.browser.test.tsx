@@ -84,3 +84,18 @@ it("animates a rendered bouille: working paints the root, done never blinks", as
     vi.restoreAllMocks();
   }
 });
+
+it("keeps animating after a switch from done to working and back", async () => {
+  const bouille = (state: "done" | "working") => (
+    <Bouille color="#38a8f5" accessory="beret" state={state} size={80} />
+  );
+  await using screen = await render(bouille("done"));
+  expect(screen.container.querySelector('[data-part="joy"]')).toBeNull();
+  await screen.rerender(bouille("working"));
+  const svg = screen.container.querySelector("svg")!;
+  await vi.waitFor(() => expect(svg.style.transform).not.toBe(""));
+  svg.dispatchEvent(new MouseEvent("click"));
+  await vi.waitFor(() =>
+    expect(svg.querySelector<SVGElement>('[data-part="joy"]')!.style.opacity).toBe("1"),
+  );
+});
