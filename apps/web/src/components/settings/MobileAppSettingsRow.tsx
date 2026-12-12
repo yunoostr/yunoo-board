@@ -11,7 +11,7 @@ const stores = [
   {
     label: msg("iPhone and iPad"),
     store: "App Store",
-    url: "https://apps.apple.com/us/app/yunoo-remote-claude-more/id6787819824",
+    url: "https://apps.apple.com/us/app/yunoo/id0000000000",
     Icon: AppleIcon,
   },
   {
