@@ -5,7 +5,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import packageJson from "../../package.json" with { type: "json" };
 import { resolveRootCliCommand } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
@@ -35,13 +34,11 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
   it.effect("keeps a user-installed Node reachable when the command runs under sudo", () =>
     Effect.gen(function* () {
-      const npx = "/home/theo/.npm/_npx/abc/node_modules/yunoo/dist/bin.mjs";
-      expect(yield* rootCommand({ node: "/usr/bin/node", entry: npx })).toBe(
-        "sudo npx yunoo browser setup",
-      );
+      const entry = "/home/theo/.local/lib/node_modules/yunoo/dist/bin.mjs";
+      expect(yield* rootCommand({ node: "/usr/bin/node", entry })).toBe("sudo yunoo browser setup");
       expect(
-        yield* rootCommand({ node: "/home/theo/.nvm/versions/node/v24/bin/node", entry: npx }),
-      ).toBe('sudo env "PATH=$PATH" npx yunoo browser setup');
+        yield* rootCommand({ node: "/home/theo/.nvm/versions/node/v24/bin/node", entry }),
+      ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
       expect(
         yield* rootCommand({
           node: "/home/theo/.local/node/bin/node",
@@ -68,7 +65,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
       expect(yield* rootCommand(desktop)).toBe(`sudo '${shim}' browser setup`);
 
-      // An unrelated `yunoo` on PATH, such as an older npm global, is another install's CLI.
+      // An unrelated `yunoo` on PATH is another install's CLI.
       expect(yield* rootCommand({ ...desktop, path: yield* pathWithYunoo })).toBe(
         `sudo '${shim}' browser setup`,
       );
@@ -97,27 +94,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
           path: yield* pathWithYunoo,
         }),
       ).toBe("sudo /opt/yunoo/yunoo browser setup");
-
-      // A global npm launcher runs the downloaded executable; PATH's `yunoo` is that launcher.
-      const prefix = path.join(home, "npm");
-      const npmLauncher = path.join(prefix, "lib/node_modules/yunoo/bin/yunoo.mjs");
-      yield* fs.makeDirectory(path.dirname(npmLauncher), { recursive: true });
-      yield* fs.makeDirectory(path.join(prefix, "bin"));
-      yield* fs.writeFileString(npmLauncher, "", { mode: 0o755 });
-      yield* fs.writeFileString(
-        path.join(prefix, "lib/node_modules/yunoo/package.json"),
-        `{"name":"yunoo","version":"${packageJson.version}"}`,
-      );
-      yield* fs.symlink(npmLauncher, path.join(prefix, "bin/yunoo"));
-      expect(
-        yield* rootCommand({
-          node: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
-          entry: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
-          executable: true,
-          path: path.join(prefix, "bin"),
-          env: { YUNOO_NPM_LAUNCHER_PATH: npmLauncher },
-        }),
-      ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
 
       expect(
         yield* rootCommand({ ...desktop, env: { YUNOO_CLI_PATH: path.join(home, "gone") } }),

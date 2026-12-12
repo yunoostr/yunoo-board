@@ -29,7 +29,7 @@
   "f6bd81fbe3a76eac": "yunoo will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "7fdaebfbac88a0c4": "Falling back to the Windows backend so yunoo can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "dac98da853d3674d": "Another yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Use `npx yunoo@latest` if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command. Then reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "74558bdac8c9129c": "Another yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command. Then reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
   "37fa613fe9d90d33": [
     "The yunoo background service is using this yunoo home (PID ",
     ["pid"],

@@ -28,8 +28,8 @@ the database.
 
 Its triage CLI version (called "Installed version" in older context files) is only
 the version of the \`yunoo\` that ran \`yunoo triage\`. It is often not the build the bug
-happened on: \`npx yunoo triage\` runs whatever \`yunoo\` npm resolves, while the user may
-run the desktop app, the background service, or a nightly. The server process line
+happened on: the \`yunoo\` on PATH can be another install than the desktop app or
+the background service the user runs. The server process line
 gives the local server's version when the server recorded one.
 
 ## 3. Check for a newer playbook
@@ -69,7 +69,7 @@ Diagnosis grounded in source beats guessing.
 First establish the shape of the install, because the same symptom points at
 different code depending on it:
 
-- How is yunoo running on this machine: \`npx yunoo serve\` in a terminal, the
+- How is yunoo running on this machine: \`yunoo serve\` in a terminal, the
   background service, or the desktop app?
 - Which surface is the user connecting from: the hosted website, the
   desktop app against a local server, the desktop app against a remote server,
