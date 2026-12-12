@@ -38,8 +38,8 @@ export const ACCESSORY_MARKUP = {
     `<rect x="3" y="44" width="13" height="22" rx="6.5" fill="#2c2c33" ${RIM}/>` +
     `<rect x="84" y="44" width="13" height="22" rx="6.5" fill="#2c2c33" ${RIM}/>`,
   magnifier:
-    `<path d="M81 87 L87 93" stroke="#141418" stroke-width="4.5" stroke-linecap="round"/>` +
-    `<circle cx="74" cy="80" r="9" fill="#fff" fill-opacity=".25" stroke="#141418" stroke-width="3.2"/>`,
+    `<path d="M77.7 84.7 L81 88" stroke="#141418" stroke-width="4.5" stroke-linecap="round"/>` +
+    `<circle cx="72" cy="79" r="8" fill="#fff" fill-opacity=".25" stroke="#141418" stroke-width="3.2"/>`,
 } as const satisfies Record<Accessory, string>;
 
 const SVG_NS = `xmlns="http://www.w3.org/2000/svg"`;

@@ -1,6 +1,7 @@
 import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
+import { CHANNEL_ICONS } from "../../scripts/lib/channel-icons.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -39,21 +40,21 @@ const DEVELOPMENT_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.developmentIconComposerProject),
   androidAdaptiveForeground: "./assets/android-icon-foreground-dev.png",
-  androidAdaptiveBackgroundColor: "#3fb8a1",
+  androidAdaptiveBackgroundColor: CHANNEL_ICONS.development.color,
 } as const;
 
 const PREVIEW_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.nightlyIconComposerProject),
   androidAdaptiveForeground: "./assets/android-icon-foreground-nightly.png",
-  androidAdaptiveBackgroundColor: "#8b5cf6",
+  androidAdaptiveBackgroundColor: CHANNEL_ICONS.nightly.color,
 } as const;
 
 const RELEASE_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
   androidAdaptiveForeground: "./assets/android-icon-foreground-prod.png",
-  androidAdaptiveBackgroundColor: "#5b7cf6",
+  androidAdaptiveBackgroundColor: CHANNEL_ICONS.production.color,
 } as const;
 
 const VARIANT_CONFIG = {
