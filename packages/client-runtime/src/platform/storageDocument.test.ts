@@ -48,35 +48,6 @@ const BEARER_CREDENTIAL = new BearerConnectionCredential({
   token: "bearer-token",
 });
 describe("ConnectionCatalogDocument", () => {
-  it("drops cloud relay routes and key-bound credentials an older build saved", () => {
-    const encode = Schema.encodeSync(ConnectionCatalogDocument);
-    const saved = encode({
-      ...EMPTY_CONNECTION_CATALOG_DOCUMENT,
-      targets: [BEARER_TARGET],
-      profiles: [BEARER_PROFILE],
-      credentials: [{ connectionId: BEARER_TARGET.connectionId, credential: BEARER_CREDENTIAL }],
-    });
-    const document = decodeCatalogDocument({
-      ...saved,
-      targets: [
-        { _tag: "RelayConnectionTarget", environmentId: "environment-2", label: "Relay" },
-        ...saved.targets,
-      ],
-      credentials: [
-        ...saved.credentials,
-        {
-          connectionId: "dpop-1",
-          credential: { _tag: "DpopConnectionCredential", accessToken: "a", expiresAtEpochMs: 1 },
-        },
-      ],
-      remoteDpopTokens: [],
-    });
-    expect(document.targets).toEqual([BEARER_TARGET]);
-    expect(document.credentials.map((stored) => stored.connectionId)).toEqual([
-      BEARER_TARGET.connectionId,
-    ]);
-  });
-
   it.effect("persists explicit GitHub trust and forgets it when a connection is removed", () =>
     Effect.gen(function* () {
       let document = EMPTY_CONNECTION_CATALOG_DOCUMENT;

@@ -223,15 +223,15 @@ describe("scoreThreadSearch", () => {
   it("ranks a title holding the words above the app's own branch prefix and project name", () => {
     const busy = { activityAt: NOW, opens: { openedAt: NOW, score: 6, picks: [] } };
     expect(
-      rankTitles("yunoo connect", [
-        thread("Diagnose Connect provisioning failures", {
+      rankTitles("yunoo release", [
+        thread("Diagnose release packaging failures", {
           ...busy,
-          branch: "yunoo/diagnose-connect",
+          branch: "yunoo/diagnose-release",
           projectTitle: "yunoo",
         }),
-        thread("yunoo Connect Tunnel Lifecycle Review", { projectTitle: "yunoo" }),
+        thread("yunoo Release Checklist Review", { projectTitle: "yunoo" }),
       ])[0],
-    ).toBe("yunoo Connect Tunnel Lifecycle Review");
+    ).toBe("yunoo Release Checklist Review");
     expect(
       rankTitles("yunoo", [
         thread("Fix sidebar lag", { ...busy, projectTitle: "yunoo", branch: "yunoo/sidebar" }),
