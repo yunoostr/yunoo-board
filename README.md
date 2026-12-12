@@ -4,19 +4,85 @@
 
 <p>A team of coding bots on your machine. Each bot has a role, they pass work to each other, and you make the calls.</p>
 
-**Unofficial fork, not affiliated with the original project. See [Fork](#fork).**
-
 <img src="./assets/brand/banner.png" alt="Thomas reviews a pull request and hands the fix to Arthur, Etienne checks the migration and waits for your go, Camille is typing." width="100%" />
+
+<p>
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-38a8f5?labelColor=17181c"></a>
+  <a href="https://github.com/yunoostr/yunoo-board/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/yunoostr/yunoo-board/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <img alt="macOS, Linux and Windows" src="https://img.shields.io/badge/macOS%20%7C%20Linux%20%7C%20Windows-38a8f5?labelColor=17181c">
+  <img alt="Bring your own subscription" src="https://img.shields.io/badge/agents-bring%20your%20own-38a8f5?labelColor=17181c">
+</p>
+
+<p>
+  <a href="#install"><strong>Install</strong></a>
+  &nbsp;-&nbsp;
+  <a href="#the-team">The team</a>
+  &nbsp;-&nbsp;
+  <a href="#the-agents-it-drives">Agents</a>
+  &nbsp;-&nbsp;
+  <a href="./docs/README.md">Docs</a>
+  &nbsp;-&nbsp;
+  <a href="https://code.yunoo.dev">Website</a>
+  &nbsp;-&nbsp;
+  <a href="https://github.com/yunoostr/yunoo-board/releases">Releases</a>
+</p>
 
 </div>
 
-yunoo runs coding agents on your machine and gives them one fast interface. The direction of the project is a team of bots in a coding interface, where each bot has a role and they work together on the same project. This is under construction and not delivered yet.
+## What is yunoo
 
-It drives the agents you already have installed and signed in to, such as Claude Code, Codex, OpenCode, or any [ACP](./docs/user/providers-acp.md) agent. yunoo does not resell tokens.
+yunoo is a desktop and web app for coding agents. Instead of one chat with one agent, you build a small team: Thomas reviews, Arthur fixes, Etienne checks migrations. You give each bot a name and a role, and they work on the same project.
 
-## Install from source
+yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider and nowhere else. yunoo does not resell tokens.
 
-You need [Vite+](https://viteplus.dev) (`vp`) and at least one installed, signed-in agent. For example, run `claude auth login` for [Claude Code](https://claude.com/product/claude-code) or `codex login` for [Codex CLI](https://developers.openai.com/codex/cli).
+yunoo is young. The bots, their mail and the inbox work today, but no release is published yet: until the first one is out, [build from source](#from-source).
+
+## The team
+
+- **Names and roles.** Every bot has a name, a role, a color and a small character (glasses, headphones, hardhat, magnifier or beret). A "Team lead" template comes with skills to split an issue and hand each task to the bot whose role fits.
+- **Skills.** Skills are instructions you attach to one bot, like a review checklist for the reviewer or a migration routine for the bot that runs them.
+- **Mail between bots.** A bot hands work to another with a message: "PR #128 leaves the inbox badge stuck, Arthur, can you take it?" The other bot picks it up and replies.
+- **Decisions in your inbox.** When a bot needs you (an approval, a question, a pull request ready to merge), it lands in your inbox. Your decision goes back to the bot and the work continues.
+- **Your Mac or a VPS.** The server runs on the machine that holds your code: a laptop, a workstation or a VPS. The desktop app and any browser connect to it, locally or from another device with [remote access](./docs/user/remote-access.md).
+
+You can also run plain threads and [subagents](./docs/user/subagents.md) without a bot, and give any thread its own Git worktree so several agents don't step on each other.
+
+## Install
+
+### Desktop app
+
+Download the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
+
+| System | File |
+| --- | --- |
+| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg` |
+| Mac, Intel | `yunoo-<version>-x64.dmg` |
+| Windows | `yunoo-<version>-x64.exe` (`arm64.exe` on Arm PCs) |
+| Linux | `yunoo-<version>-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
+
+The desktop app bundles the server and the `yunoo` command. [Install yunoo](./docs/user/install.md) covers the Windows SmartScreen prompt, the Linux packages and how to verify a download with `SHA256SUMS`.
+
+### Server or command line
+
+On a VPS, or any machine where you want the `yunoo` command without the desktop app:
+
+```bash
+curl -fsSL https://code.yunoo.dev/install.sh | sh
+```
+
+On Windows, use `irm https://code.yunoo.dev/install.ps1 | iex` in PowerShell. Then:
+
+```bash
+yunoo serve            # start the server without opening a browser
+yunoo up               # set up remote access from another device
+yunoo service install  # keep it running in the background
+```
+
+See [Remote access](./docs/user/remote-access.md), [Background service](./docs/user/background-service.md) and the [CLI reference](./docs/user/cli.md).
+
+### From source
+
+You need [Vite+](https://viteplus.dev) (`vp`) and at least one installed, signed-in agent.
 
 ```bash
 git clone https://github.com/yunoostr/yunoo-board.git
@@ -25,26 +91,39 @@ vp i
 vp run dev
 ```
 
-Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/operations/00_development.md#first-checkout) has ports and test data, and [Install yunoo](./docs/user/install.md#providers) has the steps for each agent.
+Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/operations/00_development.md#first-checkout) has ports and test data.
 
-Download the desktop app or the `yunoo` command from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest). The mobile apps, the cloud relay and automatic updates are not available in yunoo.
+## The agents it drives
+
+Install and sign in to the agent on the machine that runs yunoo, then enable it in **Settings → Providers**. [Install yunoo](./docs/user/install.md#providers) has the steps for each one.
+
+- [Claude Code](./docs/user/providers-claude.md)
+- [Codex](./docs/user/providers-codex.md)
+- [Grok Build](./docs/user/providers-grok.md)
+- [Google Antigravity](./docs/user/providers-antigravity.md)
+- [OpenCode](./docs/user/providers-opencode.md)
+- [Kiro](./docs/user/providers-kiro.md)
+- [Pi](./docs/user/providers-pi.md)
+- [Muse Code](./docs/user/providers-muse.md)
+- [fx](./docs/user/providers-fx.md)
+- GitHub Copilot and other [ACP](./docs/user/providers-acp.md) agents
 
 ## Documentation
 
-- [User guide](./docs/user/README.md)
-- [Install and first run](./docs/user/install.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [FAQ](./docs/user/faq.md)
+- [User guide](./docs/user/README.md) for how yunoo works and what to expect
+- [Install yunoo](./docs/user/install.md) and the [FAQ](./docs/user/faq.md)
+- [Permission modes](./docs/user/permission-modes.md) to choose when an agent asks before acting
+- [Source control](./docs/user/source-control.md) for branches, diffs and pull requests
+- [All docs](./docs/README.md), and the [architecture overview](./docs/internals/01_architecture.md) if you want to see how it works
 
-[All docs](./docs/README.md) has the full list. The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
+Website: [code.yunoo.dev](https://code.yunoo.dev). Downloads: [releases](https://github.com/yunoostr/yunoo-board/releases).
 
 ## Contributing
 
-Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a pull request.
+Bug fixes are what we can review. New features, new providers and UI overhauls are better raised in an issue or a discussion first. [CONTRIBUTING.md](./CONTRIBUTING.md) has the details, so read it before you open a pull request. Security reports go through [SECURITY.md](./SECURITY.md).
 
-## Fork
+## Credits and license
 
-yunoo is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) (`pingdotgg/t3code`). It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
+yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and has since diverged: the bots, their mail and the inbox are new. The original copyright stays in the [LICENSE](./LICENSE).
 
-The source code is licensed under the [MIT License](./LICENSE), with the original copyright kept. The MIT license covers the source code only, not T3 Tools, Inc.'s trademarks. See [TRADEMARK.md](./TRADEMARK.md).
+The source code is under the [MIT License](./LICENSE). The license covers source code only, not names and logos; see [TRADEMARK.md](./TRADEMARK.md).
