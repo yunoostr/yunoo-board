@@ -251,7 +251,6 @@ const command = Effect.fn("nativeClient.command")(function* (
         ...environment,
         ...(sdk ? { ANDROID_HOME: sdk } : {}),
         APP_VARIANT: "development",
-        MOBILE_VERSION_POLICY: "appVersion",
         YUNOO_IOS_PERSONAL_TEAM: "0",
         CI: "1",
         EXPO_NO_GIT_STATUS: "1",
