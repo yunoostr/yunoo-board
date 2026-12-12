@@ -3,8 +3,10 @@ import type { VercelConfig } from "@vercel/config/v1";
 const REMOVED_LOCALES = ["de", "es", "ja", "ko", "pl", "pt-br", "ru", "zh"];
 
 export const config: VercelConfig = {
+  // `**` also matches branch names with a slash; `main` matches both rules and one `true` wins.
+  // Source: https://vercel.com/docs/project-configuration/git-configuration
   git: {
-    deploymentEnabled: false,
+    deploymentEnabled: { main: true, "**": false },
   },
   // Vercel's cached node_modules is linked to the workspace's .pnpm-store.
   installCommand:
