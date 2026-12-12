@@ -1,7 +1,7 @@
-import type { DesktopBridge } from "@yunoo/contracts";
+import { REPOSITORY_URL, type DesktopBridge } from "@yunoo/contracts";
 
 const FALLBACK_TRIAGE_COMMAND = "npx yunoo triage";
-const ISSUE_URL = "https://github.com/yunoostr/yunoo-board/issues/new";
+const ISSUE_URL = `${REPOSITORY_URL}/issues/new`;
 const LAST_FAILURE_KEY = "yunoo:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
