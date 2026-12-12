@@ -22,9 +22,6 @@ export const LEGACY_PROJECT_CONFIG_DIR = ".t3code";
 /** The home folder name before the rename; its worktrees stay there (see legacyHome.ts). */
 export const LEGACY_HOME_DIR_NAME = ".t3";
 
-/** Checkpoint refs live in users' repositories under this root; moving it would orphan them. */
-export const CHECKPOINT_REF_ROOT = "refs/t3";
-
 /** The background service as installed before the rename, for each service manager. */
 export const LEGACY_BOOT_SERVICE = {
   systemdUnitFile: "t3code.service",
