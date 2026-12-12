@@ -8,27 +8,22 @@ The macOS PNG follows the classic safe area: an 824×824 body inset 100 pixels o
 
 The macOS icon has no native shadow: it is the flat 824×824 body only.
 
-The Icon Composer projects (`dev`, `nightly`, `prod` `app-icon.icon`) are hand-kept: each has a `face.svg` layer (the Pastille's eyes and cheeks, from `yunoo-mark.svg`) over its own background. Production is a flat `#5b7cf6`; development (blueprint) and nightly (night sky and clouds) keep their decor so the channels stay apart on a home screen. `apps/mobile-nitro/ios/ReactNitro/AppIcon.icon` follows the same drawing. `apps/mobile/app.config.ts` reads them (`iosIcon`), and the mobile `appIcon` uses the generated `*-ios-1024.png` files. `prod/logo.svg` is not part of the export.
+## Channel icons
+
+The mobile apps tell their release channels apart by the Pastille's colour and an accessory, drawn like the ones of `Bouille` and kept in `scripts/lib/channel-icons.ts`: production is the blue `#5b7cf6` with nothing on it, development is teal `#3fb8a1` with a hard hat, nightly is violet `#8b5cf6` with a magnifier, and React Nitro is orange `#f08a3c` with headphones. The accessory is dropped below 28 px, so at 32 and 16 px only the colour differs, and the desktop and web icons stay the blue Pastille.
+
+`vp run icons:export` writes, for each channel, the iOS `*-ios-1024.png` (an opaque square) and the Icon Composer project (`assets/{dev,nightly,prod}/app-icon.icon`, and `apps/mobile-nitro/ios/ReactNitro/AppIcon.icon`): a flat colour, a `face.svg` layer and an `accessory.svg` layer. Icon Composer cannot opt out of the system's tinted appearance, so on iOS 26 the icon is still tinted when the user picks that mode. `prod/logo.svg` is not part of the export.
 
 Do not edit the generated PNG or ICO files directly.
 
 ## Android launcher artwork
 
-Android masks the central 72dp of a 108dp adaptive canvas, so the Icon Composer exports cannot be
-used directly. The Android artwork is rendered by `vp run icons:export:android` from the Icon
-Composer `face.svg` and the dev and nightly background layers:
+Android masks the central 72dp of a 108dp adaptive canvas, so the Android artwork is rendered by `vp run icons:export:android` instead of reusing the iOS icons: the face and the accessory, sized to stay inside the 66dp circular safe zone, on a transparent layer.
 
-- `apps/mobile/assets/android-icon-foreground.png`: the face, sized so its cheeks, the farthest
-  points, stay inside the 66dp circular safe zone.
-- `apps/mobile/assets/android-icon-mark.png`: the themed (monochrome) icon, two eyes with the
-  glints cut out, since Android tints only the alpha channel.
-- `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
-  artwork (blueprint grid and annotations; night sky and clouds). Production uses the solid
-  `#5b7cf6` set in `app.config.ts`.
+- `apps/mobile/assets/android-icon-foreground-{prod,dev,nightly}.png`: the foreground. The background is the channel colour, set in `apps/mobile/app.config.ts`.
+- `apps/mobile-nitro`'s `ic_launcher_foreground.png`: React Nitro's foreground, with its colour in `values/colors.xml`.
 
-`apps/mobile-nitro`'s `ic_launcher_foreground.png` is written by the same script as a copy of the foreground; `vp run icons:check` fails if the two differ.
-
-Rerun the export after changing a layer SVG.
+There is no themed (monochrome) icon: Android would tint it. `vp run icons:check` also runs this script with `--check`.
 
 ## README banner
 

@@ -619,7 +619,12 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       file.startsWith("apps/web/src/assets/yunoo-mark") ||
       file.startsWith("scripts/export-brand-icons.ts") ||
       file.startsWith("scripts/lib/icon-export.ts") ||
-      file.startsWith("scripts/lib/brand-assets.ts"),
+      file.startsWith("scripts/lib/brand-assets.ts") ||
+      file.startsWith("scripts/lib/channel-icons.ts") ||
+      file.startsWith("scripts/export-android-icons.ts") ||
+      file.includes("android-icon-foreground") ||
+      file.endsWith("ic_launcher_foreground.png") ||
+      file.endsWith("AppIcon.icon/icon.json"),
   );
   const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
   const typecheckWorkers = Math.min(concurrency, affected.length);
