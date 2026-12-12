@@ -7,7 +7,12 @@ import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetween
 import { InboxIssuePlan, InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
-import { INBOX_KIND_CLASS, useInboxKindLabel, useInboxOutcomeLabel } from "./inboxKind";
+import {
+  INBOX_KIND_CLASS,
+  inboxBouilleState,
+  useInboxKindLabel,
+  useInboxOutcomeLabel,
+} from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { cn } from "~/lib/utils";
 
@@ -169,7 +174,13 @@ export function InboxDetail(props: {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
       <header className="flex items-start gap-4">
-        <InboxItemAvatar environmentId={props.environmentId} bot={props.bot} className="size-12" />
+        <InboxItemAvatar
+          environmentId={props.environmentId}
+          bot={props.bot}
+          state={inboxBouilleState(item)}
+          size={48}
+          className="size-12"
+        />
         <div className="min-w-0 flex-1">
           <p className={cn("text-xs font-medium", INBOX_KIND_CLASS[item.kind])}>
             {kindLabel(item.kind)}
