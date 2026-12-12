@@ -33,15 +33,12 @@ describe("authorization grants", () => {
       "review:write",
       "access:read",
       "access:write",
-      "relay:read",
-      "relay:write",
     ]),
   );
 
   const decodeOldScopes = Schema.decodeUnknownSync(oldScopes);
 
-  // Retired relay scopes decode but nothing requires them.
-  it.each(AuthEnvironmentScope.literals.filter((scope) => !scope.startsWith("relay:")))(
+  it.each(AuthEnvironmentScope.literals)(
     "keeps %s permission errors decodable by old clients",
     (scope) => {
       const response = authScopeRequiredResponse(scope);

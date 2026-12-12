@@ -785,17 +785,17 @@ it.live("one-click approves only access the browser session holds the scopes for
       );
       expect(new URL(readOnly.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
-      // The hosted app approves with the owner's cloud relay session, which sends no cookie.
-      const connect = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
-      const connectDetails = yield* details(connect);
-      expect(connectDetails.oneClickAccess).toContain("full-access");
-      const viaConnect = yield* decide(
+      // The hosted app approves with the owner's bearer session, which sends no cookie.
+      const hosted = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
+      const hostedDetails = yield* details(hosted);
+      expect(hostedDetails.oneClickAccess).toContain("full-access");
+      const viaHosted = yield* decide(
         handler,
         params,
-        { _tag: "browser-session", access: "auto", csrfToken: connectDetails.csrfToken! },
-        connect,
+        { _tag: "browser-session", access: "auto", csrfToken: hostedDetails.csrfToken! },
+        hosted,
       );
-      expect(new URL(viaConnect.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
+      expect(new URL(viaHosted.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
       // The hosted app may load and decide with two credentials minted for the same browser key.
       const key = makeDpopKey();
