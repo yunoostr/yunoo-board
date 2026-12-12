@@ -121,7 +121,7 @@ it("completes @mentions and !references on Enter, and Escape closes the list unt
   permissions.allowed.add(secondary);
   await using screen = await openEditor({ value: "" });
   const textarea = screen.container.querySelector("textarea")!;
-  await userEvent.type(textarea, "Thanks @ju");
+  await userEvent.type(textarea, "Thanks @al");
   await expect.element(page.getByRole("option", { name: /alice/ })).toBeVisible();
 
   await userEvent.keyboard("{Enter}");
@@ -132,13 +132,13 @@ it("completes @mentions and !references on Enter, and Escape closes the list unt
   await expect.element(page.getByRole("option", { name: /bob/ })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("listbox")).not.toBeInTheDocument();
-  await userEvent.type(textarea, "t");
+  await userEvent.type(textarea, "b");
   await expect.element(page.getByRole("option", { name: /bob/ })).toBeVisible();
 
   await userEvent.type(textarea, " fixes !1");
   await expect.element(page.getByRole("option", { name: /Fix/ })).toBeVisible();
   await userEvent.keyboard("{Enter}");
-  expect(textarea.value).toBe("Thanks @alice and @t fixes !12 ");
+  expect(textarea.value).toBe("Thanks @alice and @b fixes !12 ");
   expect(onCancel).not.toHaveBeenCalled();
   expect(onSave).not.toHaveBeenCalled();
 });
