@@ -1,6 +1,6 @@
 # Contributing to yunoo
 
-yunoo is a team of coding bots on your machine: each bot has a role, they pass work to each other, and you make the calls. It is built by a small team and it is an unofficial fork (see [Fork](README.md#fork)).
+yunoo is a team of coding bots on your machine: each bot has a role, they pass work to each other, and you make the calls. It is built by a small team. It started from [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with it.
 
 This page covers how to set up the repository, what to run before you open a pull request, how a change gets from your branch to a release, and where the docs live.
 
@@ -45,13 +45,13 @@ On Windows, clone with `git clone -c core.longpaths=true` and install Vite+ with
 
 Open the pairing URL that `vp run dev` prints: the bare origin does not sign a new browser in. You need at least one installed, signed-in agent such as Claude Code or Codex to run a real thread. `vp run dev` also registers a free `Replay (dev)` provider that streams recorded transcripts, which is enough to check most interface changes.
 
-| Command                | Starts                     |
-| ---------------------- | -------------------------- |
-| `vp run dev`           | server and web app         |
-| `vp run dev:desktop`   | the Electron app           |
-| `vp run dev:server`    | the server alone           |
-| `vp run dev:web`       | the web app alone          |
-| `vp run dev:marketing` | the site at code.yunoo.dev |
+| Command                | Starts             |
+| ---------------------- | ------------------ |
+| `vp run dev`           | server and web app |
+| `vp run dev:desktop`   | the Electron app   |
+| `vp run dev:server`    | the server alone   |
+| `vp run dev:web`       | the web app alone  |
+| `vp run dev:marketing` | the marketing site |
 
 For mobile, see [apps/mobile/README.md](apps/mobile/README.md). Ports, test data, sharing a dev server over Tailscale and the other options are in the [development runbook](docs/operations/00_development.md).
 
@@ -88,7 +88,7 @@ A few things that checks cannot decide for you:
 - **User-facing text** is translated. Run `vp run i18n:generate` after you add or change copy, then fill in the catalogs under `apps/{web,mobile}/src/i18n/translations`. See [Translating the UI](docs/internals/14_i18n.md).
 - **Tests.** A fix needs proof in the PR, and not always a new test. [Testing](docs/internals/15_testing.md) has the bar for committing one.
 - **Interface changes** get one pass in a real client before you ask for review: walk the flow as a user would and look at the result.
-- **Every surface.** A change that works in the chat view may be missing from Settings, the command palette, keybindings, desktop or mobile. The list in [AGENTS.md](AGENTS.md#hit-every-surface) is the one to walk.
+- **Every surface.** A change that works in the chat view may be missing from Settings, the command palette, keybindings, desktop or mobile. The checklist in the [development runbook](docs/operations/00_development.md#before-calling-frontend-work-done) is the one to walk.
 
 ## Commits and pull requests
 
@@ -110,7 +110,7 @@ The scope is the app or package (`web`, `server`, `desktop`, `marketing`, `ci`, 
 
 **The description** follows [the template](.github/pull_request_template.md): the problem, the change, why it is in scope, and how you checked it. "Tests pass" is not evidence; say what you ran and what you saw. UI changes need before and after screenshots, and a short video when the change is about motion or timing. Upload them to the PR, never commit them (CI rejects files under `.github/pr-assets`). If an agent did the work, end the description with the model and harness.
 
-Titles and descriptions can be in English or French. Code, comments and docs are in English.
+Commit titles are in English. PR titles and descriptions can be in English or French. Code, comments and docs are in English.
 
 **Keep the branch up to date.** `main` requires it. When `main` moves, run `gh pr update-branch <number> --rebase`, or merge `origin/main` into your branch. Never force-push.
 
@@ -133,9 +133,9 @@ Spam through automation, repeated pings, arguing a closure and opening a second 
 | [docs/user](docs/user/README.md)                     | How to use the product, in its own voice: tasks, what is unintuitive          |
 | [docs/internals](docs/README.md)                     | Architectural decisions, cross-component constraints and traps the code hides |
 | [docs/operations](docs/operations/00_development.md) | Setup, release and debugging runbooks for maintainers                         |
-| [AGENTS.md](AGENTS.md)                               | Conventions for agents and humans: taste, safety, verification, doc rules     |
+| [AGENTS.md](AGENTS.md)                               | Commands, hard rules and conventions for agents, with links to the docs       |
 
-Most changes need no doc change. Check whether yours makes a page wrong, and fix that page. Internal docs record why, not what: do not list fields or file catalogs, and rewrite a paragraph when a decision changes instead of appending a second one. The rules are in [Documentation](AGENTS.md#documentation).
+Most changes need no doc change. Check whether yours makes a page wrong, and fix that page. Internal docs record why, not what: do not list fields or file catalogs, and rewrite a paragraph when a decision changes instead of appending a second one. The rules are in [docs/README.md](docs/README.md#working-on-yunoo).
 
 A PR that only touches `docs/` or root Markdown files runs only the format check.
 

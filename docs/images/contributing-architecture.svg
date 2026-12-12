@@ -11,9 +11,9 @@ text{font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial
 .hs{font-size:13px;fill:#a0a0aa}
 .t{font-size:16px;font-weight:650}
 .s{font-size:13px;fill:#a0a0aa}
-.e{font-size:11px;font-weight:700;letter-spacing:.14em;fill:#74747e}
+.e{font-size:11px;font-weight:700;letter-spacing:.14em;fill:#8a8a94}
 .n{font-size:14px;font-weight:800;fill:#121212}
-.tag{font-size:11.5px;font-weight:600;fill:#74747e}
+.tag{font-size:11.5px;font-weight:600;fill:#8a8a94}
 .m{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;font-size:12.5px;fill:#f2f2f4}
 </style>
 <rect width="960" height="516" rx="18" fill="#121212"/>
@@ -61,9 +61,9 @@ text{font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial
 <text x="744" y="329" class="t">OpenCode</text>
 <polyline points="636,322 726,322" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
 <rect x="726" y="372" width="196" height="64" rx="12" fill="#1a1a1d" stroke="#2c2c32" stroke-width="1.5"/>
-<text x="744" y="400" class="t">More over ACP</text>
-<text x="744" y="420" class="s">Cursor, Grok, Kiro, Pi...</text>
+<text x="744" y="400" class="t">More providers</text>
+<text x="744" y="420" class="s">Kiro, Pi, any ACP agent</text>
 <polyline points="636,404 726,404" fill="none" stroke="#8a8a96" stroke-width="1.8" stroke-linejoin="round" marker-start="url(#head-s)" marker-end="url(#head)"/>
-<text x="681" y="150" class="s" text-anchor="middle">stdio, ACP</text>
+<text x="681" y="150" class="s" text-anchor="middle">CLI or ACP</text>
 <text x="36" y="494" class="s">Shared code: packages/contracts holds the wire types, packages/client-runtime the client state.</text>
 </svg>
