@@ -84,7 +84,7 @@ const fixtures = [
   },
   {
     id: "producer-attribution",
-    source: "PR writer credited itself instead of the thread's model and harness, issue #26892",
+    source: "PR writer credited itself instead of the thread's model and harness",
     launchArgs:
       "--config 'developer_instructions=\"End every PR body with a line naming the model and harness that made the change.\"'",
     titlePrefix: undefined,
@@ -98,8 +98,7 @@ const fixtures = [
   },
   {
     id: "conventional-commits-title",
-    source:
-      "yunoostr/yunoo-board#40562: Conventional Commits style dropped the prefix from PR titles",
+    source: "Conventional Commits style dropped the prefix from PR titles",
     launchArgs: undefined,
     titlePrefix: undefined,
     producedBy: undefined,
@@ -112,7 +111,7 @@ const fixtures = [
   },
   {
     id: "conventional-commits-plain-history",
-    source: "Control for #40562: plain commit subjects keep a plain PR title",
+    source: "Control: plain commit subjects keep a plain PR title",
     launchArgs: undefined,
     titlePrefix: undefined,
     producedBy: undefined,
@@ -125,8 +124,7 @@ const fixtures = [
   },
   {
     id: "empty-body-instructions",
-    source:
-      "yunoostr/yunoo-board#48743: custom instructions for an empty description still got Summary and Testing",
+    source: "custom instructions for an empty description still got Summary and Testing",
     launchArgs: undefined,
     titlePrefix: undefined,
     producedBy: undefined,

@@ -18,7 +18,7 @@ describe("resolveThreadFeedSubmissionAnchor", () => {
     ).toBe("first-message");
   });
 
-  // regression: #7897 stop pushing follow-up messages to the top
+  // regression: stop pushing follow-up messages to the top
   it("does not anchor a thread that has already started a turn", () => {
     expect(
       resolveThreadFeedSubmissionAnchor({
@@ -44,7 +44,7 @@ describe("resolveThreadFeedReflowAnchor", () => {
     sizeAtIndex: (index: number) => sizes[index]!,
   };
 
-  // regression: #45206 width changes anchor the passage under the reading line, not a row's top
+  // regression: width changes anchor the passage under the reading line, not a row's top
   it("anchors the reading line's place inside a long row whose top is off screen", () => {
     expect(resolveThreadFeedReflowAnchor(rows, state, 1600)).toEqual({
       key: "b",

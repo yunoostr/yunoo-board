@@ -15209,7 +15209,7 @@
   "a8df2967c0a42400": "Appended to the naming prompt. The model returns the complete branch name; no prefix or suffix is added.",
   "70f2226cebb3a0b0": "Reset branch naming instructions to default",
   "fbda18083a6279a9": "Mixed. Enter instructions to apply to all selected targets.",
-  "dbbca9164c6ebe4b": "Use julius/ followed by the issue ID and a short description.",
+  "31f06e899e393522": "Use yunoo/ followed by the issue ID and a short description.",
   "39960648c227d717": "no cookies",
   "71d689a2e5a69553": [
     [
@@ -18427,7 +18427,7 @@
     ["organization"],
     ". Some settings and features follow its policy."
   ],
-  "f21837892a7c1322": "See your agents, import projects, and set up your phone.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Legal",
   "2265ff84e6c88e77": "Notices for dependencies, assets, and optional tools used by yunoo.",
   "cbf6a6bbc17e75e1": "Show a toast when another thread finishes, fails, or needs input or approval while this app has focus.",

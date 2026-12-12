@@ -250,7 +250,7 @@ describe("HostResources.layer", () => {
           "/": { bavail: 20 * 1024 * 1024, blocks: 100 * 1024 * 1024, bsize: 1024 },
           "/work": workDisk,
           [config.baseDir]: workDisk,
-          "/run/media/theo/Backup": {
+          "/run/media/bob/Backup": {
             bavail: 1000 * 1024 * 1024,
             blocks: 2000 * 1024 * 1024,
             bsize: 1024,
@@ -265,7 +265,7 @@ describe("HostResources.layer", () => {
           "48 1 252:0 / / rw,relatime - ext4 /dev/mapper/vg-root rw",
           "54 48 259:2 / /boot rw,relatime - ext4 /dev/nvme0n1p2 rw",
           "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/vg-work rw",
-          "410 48 259:3 / /run/media/theo/Backup rw,noatime - exfat /dev/nvme1n1p1 rw",
+          "410 48 259:3 / /run/media/bob/Backup rw,noatime - exfat /dev/nvme1n1p1 rw",
         ].join("\n");
 
         const snapshot = yield* read.pipe(
@@ -274,7 +274,7 @@ describe("HostResources.layer", () => {
 
         expect(snapshot.disks).toEqual([
           { mount: "/work", freeBytes: 750 * GiB, totalBytes: 1500 * GiB, isYunooStorage: true },
-          { mount: "/run/media/theo/Backup", freeBytes: 1000 * GiB, totalBytes: 2000 * GiB },
+          { mount: "/run/media/bob/Backup", freeBytes: 1000 * GiB, totalBytes: 2000 * GiB },
           { mount: "/", freeBytes: 20 * GiB, totalBytes: 100 * GiB },
         ]);
       }).pipe(Effect.provide(layerConfig)),
@@ -452,8 +452,8 @@ describe("host mount parsers", () => {
       "60 48 7:0 / /snap/core/1 ro,nodev - squashfs /dev/loop0 ro",
       "62 48 8:16 / /mnt/readonly ro,relatime - ext4 /dev/sdb1 ro",
       "67 48 252:4 / /work rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
-      "395 48 252:4 /.yunoo /home/theo/.yunoo rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
-      "410 48 0:45 / /run/media/theo/My\\040Drive rw,relatime - exfat /dev/sdc1 rw",
+      "395 48 252:4 /.yunoo /home/bob/.yunoo rw,noatime - xfs /dev/mapper/ubuntu--vg-work rw",
+      "410 48 0:45 / /run/media/bob/My\\040Drive rw,relatime - exfat /dev/sdc1 rw",
       "420 48 0:51 /@ /mnt/btrfs rw,relatime - btrfs /dev/nvme1n1p1 rw",
       "421 48 0:52 /@home /mnt/btrfs/home rw,relatime - btrfs /dev/nvme1n1p1 rw",
       "430 48 0:60 / /tank/projects rw,noatime - zfs tank/projects rw",
@@ -462,14 +462,11 @@ describe("host mount parsers", () => {
     ].join("\n");
 
     expect(
-      HostResources.parseLinuxMounts(mountInfo, [
-        "/home/theo/.yunoo",
-        "/home/theo/.yunoo/worktrees",
-      ]),
+      HostResources.parseLinuxMounts(mountInfo, ["/home/bob/.yunoo", "/home/bob/.yunoo/worktrees"]),
     ).toEqual([
       { mount: "/", isYunooStorage: false },
       { mount: "/work", isYunooStorage: true },
-      { mount: "/run/media/theo/My Drive", isYunooStorage: false },
+      { mount: "/run/media/bob/My Drive", isYunooStorage: false },
       { mount: "/mnt/btrfs", isYunooStorage: false },
       { mount: "/mnt/c", isYunooStorage: false },
     ]);
@@ -488,7 +485,7 @@ describe("host mount parsers", () => {
 
     expect(
       HostResources.parseDarwinMounts(mountOutput, [
-        "/System/Volumes/Data/Users/theo/.yunoo",
+        "/System/Volumes/Data/Users/bob/.yunoo",
         "/Volumes/Samsung T7/worktrees",
       ]),
     ).toEqual([

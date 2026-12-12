@@ -1,6 +1,6 @@
-import type * as CodexSchema from "effect-codex-app-server/schema";
-import type * as CodexClient from "effect-codex-app-server/client";
-import * as CodexErrors from "effect-codex-app-server/errors";
+import type * as CodexSchema from "@yunoo/effect-codex-app-server/schema";
+import type * as CodexClient from "@yunoo/effect-codex-app-server/client";
+import * as CodexErrors from "@yunoo/effect-codex-app-server/errors";
 import * as Effect from "effect/Effect";
 
 type CodexRevertClient = Pick<CodexClient.CodexAppServerClient["Service"], "request">;

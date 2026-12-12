@@ -35,7 +35,7 @@ describe("pull request review drafts", () => {
     expect(usePullRequestReviewStore.getState().summaries["review-a"]).toBe("Revised body");
   });
 
-  // regression: #42078 line comments and the summary were lost when the window reloaded
+  // regression: line comments and the summary were lost when the window reloaded
   it("keeps unsubmitted line comments, the summary and a comment across a reload", async () => {
     vi.stubGlobal("localStorage", createMemoryStorage());
     vi.useFakeTimers();

@@ -26,7 +26,7 @@ function ThreadProbe(props: { threadId: string }) {
   );
 }
 
-// regression: #27195 double-clicking another thread's row lost its rename field to the composer
+// regression: double-clicking another thread's row lost its rename field to the composer
 it("keeps the sidebar rename input when a double-click opens another thread", async () => {
   // Focus lands immediately on mount and must not steal a rename input on the next frame either.
   using _frames = fakeTimers();

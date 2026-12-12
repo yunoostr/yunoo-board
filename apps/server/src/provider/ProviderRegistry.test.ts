@@ -694,7 +694,7 @@ it.layer(
       }),
     );
 
-    it.effect("reads the version of a Codex CLI too old to run app-server (#20351)", () =>
+    it.effect("reads the version of a Codex CLI too old to run app-server", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
         const codexHome = yield* FileSystem.FileSystem.pipe(
@@ -1246,7 +1246,7 @@ it.layer(
       },
     );
 
-    it("drops a Claude gateway model the same gateway no longer lists (#43603)", () => {
+    it("drops a Claude gateway model the same gateway no longer lists", () => {
       const auth = {
         status: "authenticated",
         type: "customEndpoint",

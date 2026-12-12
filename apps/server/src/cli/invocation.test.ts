@@ -35,17 +35,17 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
 
   it.effect("keeps a user-installed Node reachable when the command runs under sudo", () =>
     Effect.gen(function* () {
-      const npx = "/home/theo/.npm/_npx/abc/node_modules/yunoo/dist/bin.mjs";
+      const npx = "/home/bob/.npm/_npx/abc/node_modules/yunoo/dist/bin.mjs";
       expect(yield* rootCommand({ node: "/usr/bin/node", entry: npx })).toBe(
         "sudo npx yunoo browser setup",
       );
       expect(
-        yield* rootCommand({ node: "/home/theo/.nvm/versions/node/v24/bin/node", entry: npx }),
+        yield* rootCommand({ node: "/home/bob/.nvm/versions/node/v24/bin/node", entry: npx }),
       ).toBe('sudo env "PATH=$PATH" npx yunoo browser setup');
       expect(
         yield* rootCommand({
-          node: "/home/theo/.local/node/bin/node",
-          entry: "/home/theo/.local/lib/node_modules/yunoo/dist/bin.mjs",
+          node: "/home/bob/.local/node/bin/node",
+          entry: "/home/bob/.local/lib/node_modules/yunoo/dist/bin.mjs",
           path: yield* pathWithYunoo,
         }),
       ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
@@ -111,8 +111,8 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       yield* fs.symlink(npmLauncher, path.join(prefix, "bin/yunoo"));
       expect(
         yield* rootCommand({
-          node: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
-          entry: "/home/theo/.yunoo/runtime/versions/1.0.0/yunoo",
+          node: "/home/bob/.yunoo/runtime/versions/1.0.0/yunoo",
+          entry: "/home/bob/.yunoo/runtime/versions/1.0.0/yunoo",
           executable: true,
           path: path.join(prefix, "bin"),
           env: { YUNOO_NPM_LAUNCHER_PATH: npmLauncher },

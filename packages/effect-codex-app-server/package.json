@@ -1,5 +1,5 @@
 {
-  "name": "effect-codex-app-server",
+  "name": "@yunoo/effect-codex-app-server",
   "private": true,
   "type": "module",
   "exports": {

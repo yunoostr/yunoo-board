@@ -26,8 +26,8 @@ import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import * as PtyAdapter from "@yunoo/shared/PtyAdapter";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";

@@ -32,7 +32,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import * as TestProviderHost from "@yunoo/provider-testing/TestProviderHost";
 import type * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";

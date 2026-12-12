@@ -401,7 +401,7 @@ describe("yunoo pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  // regression: #10516 minting opens the target database with this checkout's
+  // regression: minting opens the target database with this checkout's
   // migrations, so a worktree must never fall back to the live install.
   it.effect("does not fall back to the shared home from a linked worktree", () =>
     withDescriptorServer((origin) =>
@@ -443,7 +443,7 @@ describe("yunoo pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  // regression: #15492 an older CLI minted into a V1 database the protocol 2
+  // regression: an older CLI minted into a V1 database the protocol 2
   // server never reads, so pairing must refuse before opening the database.
   it.effect("rejects a server on another protocol before opening its database", () =>
     withDescriptorServer(

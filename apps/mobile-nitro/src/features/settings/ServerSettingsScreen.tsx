@@ -401,7 +401,7 @@ function BranchNamingSettings(props: {
                 props.instructions === null
                   ? m(msg("Mixed. Enter instructions for all selected targets."))
                   : m(
-                      msg`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`,
+                      msg`Use ${{ prefix: "yunoo/" }} followed by the issue ID and a short description.`,
                     )
               }
               multiline

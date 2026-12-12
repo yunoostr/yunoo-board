@@ -16648,7 +16648,7 @@
   "a8df2967c0a42400": "Dołączane do promptu nazywania. Model zwraca pełną nazwę gałęzi; nie jest dodawany żaden prefiks ani sufiks.",
   "70f2226cebb3a0b0": "Przywróć domyślne instrukcje nazywania gałęzi",
   "fbda18083a6279a9": "Mieszane. Wprowadź instrukcje, które mają obowiązywać dla wszystkich wybranych celów.",
-  "dbbca9164c6ebe4b": "Użyj julius/, po którym następuje identyfikator zgłoszenia i krótki opis.",
+  "31f06e899e393522": "Użyj yunoo/, po którym następuje identyfikator zgłoszenia i krótki opis.",
   "39960648c227d717": "brak plików cookie",
   "71d689a2e5a69553": [
     [
@@ -19980,7 +19980,7 @@
     ["organization"],
     ". Niektóre ustawienia i funkcje podlegają jej zasadom."
   ],
-  "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
+  "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Informacje prawne",
   "2265ff84e6c88e77": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez yunoo.",
   "cbf6a6bbc17e75e1": "Pokazuj powiadomienie, gdy inny wątek kończy się, kończy się niepowodzeniem lub wymaga danych wejściowych lub zatwierdzenia, gdy ta aplikacja ma fokus.",

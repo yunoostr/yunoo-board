@@ -24,8 +24,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import type * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/compat";
+import type * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 
 import type * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
 import { parseSessionModeState } from "@yunoo/provider-acp/server/runtimeModel";

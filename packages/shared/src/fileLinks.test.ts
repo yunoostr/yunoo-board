@@ -107,7 +107,7 @@ describe("resolveMarkdownLinkPath", () => {
 });
 
 describe("resolvePathLinkTarget", () => {
-  // regression: #21199 Windows terminal file links resolve against a Windows cwd
+  // regression: Windows terminal file links resolve against a Windows cwd
   it.each([
     [
       String.raw`src\index.ts:12:7`,
@@ -126,11 +126,11 @@ describe("resolvePathLinkTarget", () => {
 
   it("keeps Windows absolute paths with forward slashes unchanged", () => {
     expect(
-      resolvePathLinkTarget("C:/Users/julius/project/src/main.ts:12", "C:\\Users\\julius\\project"),
-    ).toBe("C:/Users/julius/project/src/main.ts:12");
+      resolvePathLinkTarget("C:/Users/carol/project/src/main.ts:12", "C:\\Users\\carol\\project"),
+    ).toBe("C:/Users/carol/project/src/main.ts:12");
   });
 
-  // regression: #19627 Windows home paths match case-insensitively
+  // regression: Windows home paths match case-insensitively
   it.each([["C:\\users\\alice\\project", "C:\\users\\alice\\notes.md:3"]])(
     "resolves home paths against the Windows cwd %s",
     (cwd, expected) => {

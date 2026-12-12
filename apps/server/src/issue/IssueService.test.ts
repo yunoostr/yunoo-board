@@ -36,13 +36,13 @@ function fakeStandaloneTracker(
 ): StandaloneIssueTrackerApi {
   return {
     ...fakeTracker({
-      getViewer: () => Effect.succeed("usr_julius"),
+      getViewer: () => Effect.succeed("usr_alice"),
       getIssue: (input) =>
         Effect.succeed({
           ...issue(input.key),
           url: `https://linear.app/acme/issue/${input.key}/canonical-title`,
           displayKey: input.key,
-          viewer: "usr_julius",
+          viewer: "usr_alice",
         }),
       ...overrides,
     }),
@@ -67,7 +67,7 @@ function fakeStandaloneTracker(
         ? null
         : { host: "linear.app", workspace, scope: "ENG", key: "ENG-1" };
     },
-    probeCredential: () => Effect.succeed({ account: "julius", scopes: [] }),
+    probeCredential: () => Effect.succeed({ account: "alice", scopes: [] }),
   };
 }
 
@@ -118,7 +118,7 @@ function issue(key: string, updatedAt = "2026-07-02T00:00:00Z"): TrackerIssueDet
     labels: [],
     commentCount: 0,
     body: "",
-    viewer: "julius",
+    viewer: "alice",
     viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
     states: [],
     comments: [],
@@ -143,7 +143,7 @@ function fakeTracker(overrides: Partial<IssueTrackerApi> = {}): IssueTrackerApi 
       events: true,
       search: true,
     },
-    getViewer: () => Effect.succeed("julius"),
+    getViewer: () => Effect.succeed("alice"),
     listIssues: () => Effect.succeed({ items: [], nextCursor: null }),
     getIssue: (input) => Effect.succeed(issue(input.key)),
     getComments: () => Effect.succeed({ comments: [], nextCursor: null }),
@@ -467,7 +467,7 @@ describe("IssueService", () => {
         host: "github.com",
         involvement: "assigned",
       });
-      expect(narrowed.viewers).toEqual({ "github.com": "julius" });
+      expect(narrowed.viewers).toEqual({ "github.com": "alice" });
       expect(narrowed.entries.every((entry) => entry.host === "github.com")).toBe(true);
       expect(narrowed.trackers.map((tracker) => tracker.host)).toEqual([
         "github.com",
