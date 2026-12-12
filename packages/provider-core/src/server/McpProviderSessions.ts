@@ -2,7 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import type { ProviderApprovalPushHooks, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
 import type { HtmlRenderReference } from "@yunoo/shared/htmlRender";
-import { stableStringify } from "@yunoo/shared/relaySigning";
+import { stableStringify } from "@yunoo/shared/stableStringify";
 import { resolveYunooMcpToolId } from "@yunoo/shared/yunooMcpToolPresentation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
