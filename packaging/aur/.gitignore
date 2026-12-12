@@ -1,9 +1,0 @@
-src/
-pkg/
-*.AppImage
-*.pkg.tar.zst
-.SRCINFO
-yunoo-bin-*.png
-yunoo-bin-*-LICENSE
-yunoo-nightly-bin-*.png
-yunoo-nightly-bin-*-LICENSE

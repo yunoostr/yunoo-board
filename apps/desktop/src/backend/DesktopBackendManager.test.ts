@@ -1004,7 +1004,7 @@ describe("DesktopBackendManager", () => {
       yield* instance.start;
       yield* Deferred.await(spawned);
 
-      // App quit and the updater stop every backend with this deadline.
+      // App quit stops every backend with this deadline.
       const quitDone = yield* Deferred.make<void>();
       const quitFiber = yield* instance
         .stop({ timeout: DesktopBackendManager.BACKEND_QUIT_STOP_TIMEOUT })
