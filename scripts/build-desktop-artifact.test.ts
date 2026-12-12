@@ -311,12 +311,19 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
-  it.effect("writes no update feed from the Actions repository alone", () =>
+  it.effect("publishes the update feed to yunoostr/yunoo-board without a dmg blockmap", () =>
     Effect.gen(function* () {
       const release = yield* createBuildConfig("linux", "AppImage", "0.2.0", false, undefined);
+      const mac = yield* createBuildConfig("mac", "dmg", "0.2.0", false, undefined);
 
-      assert.isNull(release.publish);
+      assert.deepStrictEqual(release.publish, {
+        provider: "github",
+        owner: "yunoostr",
+        repo: "yunoo-board",
+        releaseType: "release",
+      });
       assert.isUndefined(release.appImage);
+      assert.deepInclude(mac.dmg, { writeUpdateInfo: false });
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
