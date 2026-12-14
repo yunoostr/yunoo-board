@@ -59,7 +59,7 @@ export const LocalUpdateFeedBuild = Context.Reference<boolean>(
 /** A Linux install the app cannot replace: it announces the update and links the package. */
 type ManualPackage = DesktopUpdateManualInstall["kind"];
 
-export const manualInstallFor = (
+const manualInstallFor = (
   kind: ManualPackage,
   version: string,
   arch: "x64" | "arm64" | "other",
