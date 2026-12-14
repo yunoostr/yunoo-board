@@ -24,8 +24,11 @@
   WriteRegStr SHCTX "Software\Classes\yunoo\shell\open\command" "" '"$appExe" "%1"'
 
   # The template relaunches after a silent install only with --force-run, which WinGet does not pass.
+  # electron-updater passes --updated, and --force-run only from quitAndInstall: installing on quit
+  # must not reopen the app the user just quit.
   ${If} ${Silent}
   ${AndIfNot} ${isForceRun}
+  ${AndIfNot} ${isUpdated}
   ${AndIf} $yunooAppWasRunning == 1
     HideWindow
     ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""

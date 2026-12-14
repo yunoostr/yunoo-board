@@ -2636,6 +2636,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       signExts: [".node", ".dll"],
       // Resource editing sets product icons even when code signing is disabled.
       signAndEditExecutable: true,
+      // electron-updater refuses an installer not signed by app-update.yml's publisherName, so an
+      // unsigned build writes none and trusts latest.yml's sha512; a signed one writes
+      // AZURE_TRUSTED_SIGNING_PUBLISHER_NAME.
+      verifyUpdateCodeSignature: signed,
     };
     if (signed && (yield* HostProcess.Platform) === "win32") {
       winConfig.azureSignOptions = yield* AzureTrustedSigningOptionsConfig;
