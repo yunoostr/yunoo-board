@@ -134,10 +134,7 @@ describe("DesktopUpdates", () => {
     const release = Deferred.makeUnsafe<void>();
     const harness = makeHarness({
       autoCheck: false,
-      answers: [
-        { events: NEWER.events, hold: Deferred.await(release) },
-        { events: UP_TO_DATE.events },
-      ],
+      answers: [{ ...NEWER, hold: Deferred.await(release) }, { events: UP_TO_DATE.events }],
     });
     return Effect.gen(function* () {
       const updates = yield* DesktopUpdates.DesktopUpdates;

@@ -20,6 +20,7 @@ import {
 } from "./hooks/useLocalStorage";
 import { m } from "./i18n/messages";
 import { appAtomRegistry } from "./rpc/atomRegistry";
+import { getDesktopUpdatesBridge } from "./state/desktopUpdates";
 import { localRunningTurnCountAtom } from "./state/threads";
 
 const NOTICED_VERSION_KEY = "yunoo:desktop-update:noticed-version";
@@ -59,8 +60,6 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-let updatesBridge: NonNullable<NonNullable<Window["desktopBridge"]>["updates"]> | undefined;
-
 const readSnapshot = () => snapshot;
 
 export const useDesktopUpdateDialog = () => useSyncExternalStore(subscribe, readSnapshot).dialog;
@@ -89,7 +88,7 @@ function openWhatsNew(target: WhatsNewTarget): void {
 
 async function installUpdate(version: string): Promise<void> {
   try {
-    if (await updatesBridge?.install(version)) return;
+    if (await getDesktopUpdatesBridge()?.install(version)) return;
   } catch {}
   toastManager.add({ type: "error", title: m(msg("Unable to restart to update")) });
 }
@@ -166,26 +165,13 @@ function announceInstalledUpdate(state: DesktopUpdateState): void {
   });
 }
 
-/** Wires the main process's update state to the notice, the reminder and the dialogs. */
-export function startDesktopUpdates(): () => void {
-  const updates = window.desktopBridge?.updates;
-  if (updates === undefined) return () => {};
-  updatesBridge = updates;
-  const apply = (state: DesktopUpdateState) => {
-    const first = snapshot.state === null;
-    publish({ state });
-    if (first) announceInstalledUpdate(state);
-    const update = asDownloaded(state);
-    if (update === null) return;
-    writeStorage(DOWNLOADED_UPDATE_KEY, toWhatsNewTarget(update), DownloadedRecord);
-    if (shouldShowNotice(state, readNoticedVersion())) showNotice(update);
-  };
-  const unsubscribe = updates.onState(apply);
-  void updates
-    .getState()
-    .then((state) => {
-      if (snapshot.state === null) apply(state);
-    })
-    .catch(() => undefined);
-  return unsubscribe;
+/** Takes each state the updater reports; the coordinator feeds it from the shared state hook. */
+export function applyDesktopUpdateState(state: DesktopUpdateState): void {
+  const first = snapshot.state === null;
+  publish({ state });
+  if (first) announceInstalledUpdate(state);
+  const update = asDownloaded(state);
+  if (update === null) return;
+  writeStorage(DOWNLOADED_UPDATE_KEY, toWhatsNewTarget(update), DownloadedRecord);
+  if (shouldShowNotice(state, readNoticedVersion())) showNotice(update);
 }
