@@ -6900,6 +6900,13 @@
     ["host"],
     "."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "Este cliente exige um servidor mais recente. Atualize o yunoo em host para se conectar.",
   "061db4286660c980": "Este dispositivo está offline",
   "9139e8a5850e9039": "host usa uma versão antiga do yunoo",
@@ -7030,6 +7037,8 @@
   "8e52844c1ee827e5": ["A conexão com ", ["host"], " falhou inesperadamente."],
   "29896686c8f8f380": [["host"], " não respondeu durante a configuração da conexão."],
   "9d272cd97e977ff6": [["host"], " não respondeu a uma verificação de integridade da conexão."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Falha ao capturar a tela (", ["status"], "). Tente novamente."],
   "8bf1ca24166bd111": ["Concessão do dispositivo encerrada: ", ["reason"]],
   "6c373bba6ca49e44": "Nenhum vídeo recebido do dispositivo. Reconecte para tentar novamente.",

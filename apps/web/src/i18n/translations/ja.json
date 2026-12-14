@@ -2375,6 +2375,13 @@
     ["host"],
     " に接続するには、アプリを更新するか、互換性のあるリリースを使用してください。"
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "このクライアントには新しいサーバーが必要です。接続するには host の yunoo を更新してください。",
   "061db4286660c980": "このデバイスはオフラインです",
   "9139e8a5850e9039": "host の yunoo は古いバージョンです",
@@ -2494,6 +2501,8 @@
   "8e52844c1ee827e5": [["host"], " への接続が予期せず失敗しました。"],
   "29896686c8f8f380": [["host"], " は接続のセットアップ中に応答しませんでした。"],
   "9d272cd97e977ff6": [["host"], " は接続のヘルスチェックに応答しませんでした。"],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": [
     "スクリーンショットのキャプチャに失敗しました (",
     ["status"],
@@ -5574,7 +5583,6 @@
   "6d29eb163aa86dc7": [["duration"], " 後に期限切れ"],
   "33097b99f6ffff3b": "このファイルはこのコンピューターでは利用できません。",
   "5e082ee6394012c0": "ファイルをドラッグできません",
-  "0dab0ec9f37286c0": "バージョンが一致しません。クライアントとサーバーを同じ yunoo バージョンに揃えてください。",
   "5a9071da109c45cb": "そのテーマファイルは有効な JSON ではありません。",
   "891e0ec4c7b45484": "VS Code テーマ",
   "a7bcc4ed3e4e3383": "その VS Code テーマには \"editor.background\" の色がないため、パレットを作成できません。",
@@ -17115,7 +17123,6 @@
   "2fb402f2177b704f": "MCP URL をコピーできませんでした",
   "98bf1d8f67015315": "トレース ID をコピーできませんでした",
   "5e0da5abb10c02b6": "オフ",
-  "6b5aa09ae863501a": ["バージョンの不一致: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "ルート",
   "079b2bbb90b80932": [
     [
@@ -19156,6 +19163,10 @@
   "d0c48c036ea14b08": [["name"], " · 無効"],
   "c792e744936dbe1b": "HTTP ソースを追加",
   "4032a03ee5301037": "保存済みの接続とその認証情報がこの環境から削除されます。",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "自動",
   "48127190ce8060ad": "タップで切り替え、長押しで話す",
   "cd68c58680f1bf16": "長押し",
