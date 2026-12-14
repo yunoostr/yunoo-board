@@ -137,8 +137,9 @@ mkdir -p release-mock && cp release/*.zip release/*.blockmap release/latest-mac.
 # To offer an update, raise `version:` in release-mock/latest-mac.yml above the build's version.
 YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT=3999 vp run start:mock-update-server
 ditto -x -k release/yunoo-*-arm64.zip /tmp/yunoo-update-test
+rm /tmp/yunoo-update-test/Yunoo.app/Contents/Resources/app-update.yml
 HOME=/tmp/yunoo-update-test/home YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT=3999 \
   /tmp/yunoo-update-test/Yunoo.app/Contents/MacOS/Yunoo --use-mock-keychain
 ```
 
-`YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT` makes the app read `http://localhost:<port>` instead of GitHub. The scratch `HOME` keeps the run away from your real state, and `--use-mock-keychain` avoids a Keychain prompt. The first check runs 30 seconds after launch; the `desktop-updater` lines in the app's output show each step. An unsigned build accepts only an update whose bundle is identical to its own, so the same zip under a higher version works. Squirrel.Mac keeps its files in `~/Library/Caches/dev.yunoo.app.ShipIt` whatever `HOME` is, and installs the update into the tested copy when it quits.
+`YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT` makes the app read `http://localhost:<port>` instead of GitHub. It applies only to a build without `app-update.yml`, which every release build ships, so deleting that file is what opts the test copy in. The scratch `HOME` keeps the run away from your real state, and `--use-mock-keychain` avoids a Keychain prompt. The first check runs 30 seconds after launch; the `desktop-updater` lines in the app's output show each step. An unsigned build accepts only an update whose bundle is identical to its own, so the same zip under a higher version works. Squirrel.Mac keeps its files in `~/Library/Caches/dev.yunoo.app.ShipIt` whatever `HOME` is, and installs the update into the tested copy when it quits.

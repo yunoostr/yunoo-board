@@ -38,6 +38,7 @@ export const INSTALL_QUIT_TIMEOUT = Duration.seconds(30);
 const encodeState = Schema.encodeEffect(DesktopUpdateStateSchema);
 
 const RELEASE_URL_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/tag/v";
+const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 type CheckReason = "startup" | "interval" | "resume" | "auto-check-enabled" | "manual";
 
@@ -77,7 +78,6 @@ export const make = Effect.gen(function* () {
     Machine.initialState(environment.appVersion, true, "not-packaged"),
   );
   const lastCheckStartRef = yield* Ref.make(Option.none<number>());
-  const pendingDownloadRef = yield* Ref.make(Option.none<Machine.DownloadedUpdate>());
   const checkLock = yield* Semaphore.make(1);
 
   const setState = Effect.fnUntraced(function* (
@@ -94,13 +94,49 @@ export const make = Effect.gen(function* () {
     return next;
   });
 
-  const resolveDisabledReason = Effect.gen(function* () {
+  const resolveFeed = Effect.gen(function* (): Effect.fn.Return<{
+    readonly disabledReason: DesktopUpdateDisabledReason | null;
+    readonly mockPort: Option.Option<number>;
+  }> {
     if (!environment.isPackaged || environment.isDevelopment) {
-      return "not-packaged" satisfies DesktopUpdateDisabledReason;
+      return {
+        disabledReason: "not-packaged",
+        mockPort: Option.none<number>(),
+      };
     }
     const appUpdateYml = environment.path.join(environment.resourcesPath, "app-update.yml");
     const hasFeed = yield* fileSystem.exists(appUpdateYml).pipe(Effect.orElseSucceed(() => false));
-    return hasFeed ? null : ("no-feed" satisfies DesktopUpdateDisabledReason);
+    // A release build ships app-update.yml, so the mock port only applies to a build that lacks it.
+    const mockPort = hasFeed ? Option.none<number>() : config.mockUpdateServerPort;
+    if (hasFeed && Option.isSome(config.mockUpdateServerPort)) {
+      yield* logWarning("ignored the mock update feed port: this build has its own feed");
+    }
+    return {
+      disabledReason: hasFeed || Option.isSome(mockPort) ? null : "no-feed",
+      mockPort,
+    };
+  });
+
+  const markDownloaded = Effect.fn("desktop.updates.markDownloaded")(function* (
+    downloaded: ElectronUpdater.ElectronUpdaterDownload,
+  ) {
+    if (!RELEASE_VERSION.test(downloaded.version)) {
+      yield* logError("the update feed returned an invalid version", {
+        version: downloaded.version.slice(0, 100),
+      });
+      yield* setState((state) =>
+        Machine.onError(state, "The update feed returned an invalid version."),
+      );
+      return;
+    }
+    yield* logInfo("update ready to install", { version: downloaded.version });
+    yield* setState((state) =>
+      Machine.onDownloaded(state, {
+        version: downloaded.version,
+        releaseNotes: downloaded.releaseNotes,
+        releaseUrl: `${RELEASE_URL_PREFIX}${downloaded.version}`,
+      }),
+    );
   });
 
   const runCheck = (reason: CheckReason) =>
@@ -112,18 +148,8 @@ export const make = Effect.gen(function* () {
           yield* Ref.set(lastCheckStartRef, Option.some(yield* Clock.currentTimeMillis));
           yield* setState(Machine.onCheckStart);
           yield* logInfo("checking for updates", { reason });
-          yield* Ref.set(pendingDownloadRef, Option.none());
           yield* electronUpdater.checkForUpdates.pipe(
-            Effect.andThen(Ref.getAndSet(pendingDownloadRef, Option.none())),
-            Effect.flatMap(
-              Option.match({
-                onNone: () => Effect.void,
-                onSome: (downloaded) =>
-                  logInfo("update ready to install", { version: downloaded.version }).pipe(
-                    Effect.andThen(setState((state) => Machine.onDownloaded(state, downloaded))),
-                  ),
-              }),
-            ),
+            Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: markDownloaded })),
             Effect.catchTags({
               ElectronUpdaterCheckError: (error) =>
                 logError(error.message, { reason, cause: String(error.cause) }).pipe(
@@ -171,21 +197,8 @@ export const make = Effect.gen(function* () {
               : Effect.void,
           ),
         );
-      // On macOS this fires before Squirrel.Mac has fetched and verified the update, so the
-      // state turns to downloaded only once the download promise resolves.
       case "update-downloaded":
-        return logInfo("update downloaded", { version: event.version }).pipe(
-          Effect.andThen(
-            Ref.set(
-              pendingDownloadRef,
-              Option.some({
-                version: event.version,
-                releaseNotes: event.releaseNotes,
-                releaseUrl: `${RELEASE_URL_PREFIX}${event.version}`,
-              }),
-            ),
-          ),
-        );
+        return logInfo("update downloaded", { version: event.version });
       case "error":
         return logWarning("updater error", { message: event.message }).pipe(
           Effect.andThen(setState((state) => Machine.onError(state, event.message))),
@@ -197,7 +210,7 @@ export const make = Effect.gen(function* () {
     const context = yield* Effect.context<never>();
     const runFork = Effect.runForkWith(context);
     const { updateAutoCheck } = yield* settings.get;
-    const disabledReason = yield* resolveDisabledReason;
+    const { disabledReason, mockPort } = yield* resolveFeed;
     yield* setState(() =>
       Machine.initialState(environment.appVersion, updateAutoCheck, disabledReason),
     );
@@ -218,8 +231,8 @@ export const make = Effect.gen(function* () {
         debug: () => undefined,
       },
     });
-    if (Option.isSome(config.mockUpdateServerPort)) {
-      const url = `http://localhost:${config.mockUpdateServerPort.value}`;
+    if (Option.isSome(mockPort)) {
+      const url = `http://localhost:${mockPort.value}`;
       yield* electronUpdater.setGenericFeedUrl(url);
       yield* logWarning("using the local mock update feed", { url });
     }

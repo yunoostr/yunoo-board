@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
@@ -25,12 +26,13 @@ export type ElectronUpdaterEvent =
   | { readonly type: "update-available"; readonly version: string }
   | { readonly type: "update-not-available" }
   | { readonly type: "download-progress"; readonly percent: number }
-  | {
-      readonly type: "update-downloaded";
-      readonly version: string;
-      readonly releaseNotes: string | null;
-    }
+  | { readonly type: "update-downloaded"; readonly version: string }
   | { readonly type: "error"; readonly message: string };
+
+export interface ElectronUpdaterDownload {
+  readonly version: string;
+  readonly releaseNotes: string | null;
+}
 
 export class ElectronUpdaterCheckError extends Schema.TaggedError<ElectronUpdaterCheckError>()(
   "ElectronUpdaterCheckError",
@@ -56,8 +58,14 @@ export class ElectronUpdater extends Context.Service<
     readonly setOptions: (options: ElectronUpdaterOptions) => Effect.Effect<void>;
     /** Replaces the feed of app-update.yml with a generic one, as the local mock feed serves. */
     readonly setGenericFeedUrl: (url: string) => Effect.Effect<void>;
-    /** Checks, then waits for the download that `autoDownload` starts. */
-    readonly checkForUpdates: Effect.Effect<void, ElectronUpdaterCheckError>;
+    /**
+     * Checks, then waits for the download that `autoDownload` starts. The download comes from the
+     * check result, not from the `update-downloaded` event, which is emitted on its own schedule.
+     */
+    readonly checkForUpdates: Effect.Effect<
+      Option.Option<ElectronUpdaterDownload>,
+      ElectronUpdaterCheckError
+    >;
     readonly quitAndInstall: Effect.Effect<void, ElectronUpdaterInstallError>;
     readonly onEvent: (
       listener: (event: ElectronUpdaterEvent) => void,
@@ -81,11 +89,7 @@ const listen = (listener: (event: ElectronUpdaterEvent) => void) => {
   const onProgress = (info: { readonly percent: number }) =>
     listener({ type: "download-progress", percent: info.percent });
   const onDownloaded = (info: UpdateInfo) =>
-    listener({
-      type: "update-downloaded",
-      version: info.version,
-      releaseNotes: releaseNotesText(info.releaseNotes),
-    });
+    listener({ type: "update-downloaded", version: info.version });
   const onError = (error: Error) => listener({ type: "error", message: firstLine(error.message) });
   autoUpdater.on("update-available", onAvailable);
   autoUpdater.on("update-not-available", onNotAvailable);
@@ -120,7 +124,12 @@ export const make = ElectronUpdater.of({
   checkForUpdates: Effect.tryPromise({
     try: async () => {
       const result = await autoUpdater.checkForUpdates();
-      await result?.downloadPromise;
+      if (!result?.downloadPromise) return Option.none<ElectronUpdaterDownload>();
+      await result.downloadPromise;
+      return Option.some<ElectronUpdaterDownload>({
+        version: result.updateInfo.version,
+        releaseNotes: releaseNotesText(result.updateInfo.releaseNotes),
+      });
     },
     catch: (cause) => new ElectronUpdaterCheckError({ cause }),
   }),
