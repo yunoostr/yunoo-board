@@ -33,7 +33,7 @@ it("asks a browser to update the app without a button", async () => {
   expect(screen.getByRole("button").elements()).toHaveLength(0);
 });
 
-it("runs the desktop update check from the button", async () => {
+it("runs the desktop update check without waiting and opens the Updates settings", async () => {
   const check = vi.fn(() => new Promise<void>(() => {}));
   vi.stubGlobal("desktopBridge", { updates: { check } });
   const screen = await render(
@@ -41,5 +41,9 @@ it("runs the desktop update check from the button", async () => {
   );
   await screen.getByRole("button", { name: "Update the app" }).click();
   expect(check).toHaveBeenCalledOnce();
+  await vi.waitFor(() => {
+    expect(screen.router?.state.location.pathname).toBe("/settings/about");
+    expect(screen.router?.state.location.hash).toBe("updates");
+  });
   vi.unstubAllGlobals();
 });
