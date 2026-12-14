@@ -15,6 +15,7 @@ import {
   type VendorCliInstallDriver,
   vendorCliBinary,
   vendorCliInstallCommand,
+  vendorCliInstallDirectories,
 } from "@yunoo/shared/vendorCliInstall";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -144,15 +145,24 @@ const AGENTS: ReadonlyArray<{
   { name: "OpenCode", binary: "opencode" },
 ];
 
-/** The PATH of a login shell, not of this terminal: it is the one the background service sees. */
+/**
+ * The PATH of a login shell, not of this terminal's, plus the vendor install folders: the service
+ * gets both when it launches an agent.
+ */
 const isOnLoginPath = Effect.fn("cli.up.is_on_login_path")(function* (binary: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const windows = (yield* HostProcess.Platform) === "win32";
+  const platform = yield* HostProcess.Platform;
+  const windows = platform === "win32";
+  const folders = vendorCliInstallDirectories({
+    platform,
+    home: yield* HostProcess.HomeDirectory,
+    env: yield* HostProcess.Environment,
+  }).join(":");
   return yield* spawner
     .exitCode(
       ChildProcess.make(
         windows ? "where.exe" : "sh",
-        windows ? [binary] : ["-lc", `command -v ${binary}`],
+        windows ? [binary] : ["-lc", 'PATH="$PATH:$1"; command -v "$2"', "sh", folders, binary],
         { stdin: "ignore", stdout: "ignore", stderr: "ignore" },
       ),
     )

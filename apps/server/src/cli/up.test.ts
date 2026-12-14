@@ -50,20 +50,22 @@ const asTerminal = Effect.acquireRelease(
     }),
 );
 
-/** Answers `sh -lc "command -v <binary>"` as a login shell whose PATH holds only `found`. */
+/** Answers the login-shell lookup `sh -lc "command -v <binary>"` with a PATH that holds only `found`. */
 const loginShell = (found: ReadonlyArray<string>) =>
   ChildProcessSpawner.make((command) => {
     const { command: program, args } = command as unknown as {
       readonly command: string;
       readonly args: ReadonlyArray<string>;
     };
-    const binary = /^command -v (\S+)$/.exec(args[1] ?? "")?.[1];
-    if (program !== "sh" || args[0] !== "-lc" || binary === undefined) {
+    const binary = args[4];
+    if (program !== "sh" || args[0] !== "-lc" || args[1]?.endsWith('command -v "$2"') !== true) {
       return Effect.fail(
         PlatformError.systemError({ _tag: "NotFound", module: "test", method: "spawn" }),
       );
     }
-    const exitCode = Effect.succeed(ChildProcessSpawner.ExitCode(found.includes(binary) ? 0 : 1));
+    const exitCode = Effect.succeed(
+      ChildProcessSpawner.ExitCode(found.includes(binary ?? "") ? 0 : 1),
+    );
     return Effect.succeed(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
