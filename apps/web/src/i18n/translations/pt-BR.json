@@ -2639,6 +2639,13 @@
     ["host"],
     "."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "Este cliente exige um servidor mais recente. Atualize o yunoo em host para se conectar.",
   "061db4286660c980": "Este dispositivo está offline",
   "9139e8a5850e9039": "host usa uma versão antiga do yunoo",
@@ -2772,6 +2779,8 @@
   "8e52844c1ee827e5": ["A conexão com ", ["host"], " falhou inesperadamente."],
   "29896686c8f8f380": [["host"], " não respondeu durante a configuração da conexão."],
   "9d272cd97e977ff6": [["host"], " não respondeu a uma verificação de integridade da conexão."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Falha ao capturar a tela (", ["status"], "). Tente novamente."],
   "8bf1ca24166bd111": ["Concessão do dispositivo encerrada: ", ["reason"]],
   "6c373bba6ca49e44": "Nenhum vídeo recebido do dispositivo. Reconecte para tentar novamente.",
@@ -5895,7 +5904,6 @@
   "6d29eb163aa86dc7": ["Expira em ", ["duration"]],
   "33097b99f6ffff3b": "O arquivo não está disponível neste computador.",
   "5e082ee6394012c0": "Não foi possível arrastar o arquivo",
-  "0dab0ec9f37286c0": "Versões incompatíveis. Tente sincronizar o cliente e o servidor na mesma versão do yunoo.",
   "5a9071da109c45cb": "Esse arquivo de tema não é um JSON válido.",
   "891e0ec4c7b45484": "Tema do VS Code",
   "a7bcc4ed3e4e3383": "Esse tema do VS Code não tem a cor \"editor.background\", então não há base para criar uma paleta.",
@@ -18000,7 +18008,6 @@
   "2fb402f2177b704f": "Não foi possível copiar a URL do MCP",
   "98bf1d8f67015315": "Não foi possível copiar o ID do trace",
   "5e0da5abb10c02b6": "Desligado",
-  "6b5aa09ae863501a": ["Versões diferentes: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "Rotas",
   "079b2bbb90b80932": [
     [
@@ -20040,6 +20047,10 @@
   "d0c48c036ea14b08": [["name"], " · Desativado"],
   "c792e744936dbe1b": "Adicionar fonte HTTP",
   "4032a03ee5301037": "A conexão salva e suas credenciais são removidas deste ambiente.",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "Automático",
   "48127190ce8060ad": "Toque para alternar, segure para falar",
   "cd68c58680f1bf16": "Manter pressionado",

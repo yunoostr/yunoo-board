@@ -6838,6 +6838,13 @@
     ["host"],
     "."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": [
     "This client requires a newer server. Update yunoo on ",
     ["host"],
@@ -6978,6 +6985,8 @@
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],
   "29896686c8f8f380": [["host"], " did not respond during connection setup."],
   "9d272cd97e977ff6": [["host"], " did not respond to a connection health check."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Screenshot capture failed (", ["status"], "). Try again."],
   "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",

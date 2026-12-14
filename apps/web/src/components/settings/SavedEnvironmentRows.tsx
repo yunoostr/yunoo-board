@@ -17,7 +17,10 @@ import {
   connectionStatusText,
   environmentMcpUrl,
   localEnvironmentMcpUrl,
+  resolveConnectionVersionGap,
+  versionGapText,
   type ConnectionCatalogEntry,
+  type VersionGap,
 } from "@yunoo/client-runtime/connection";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -43,7 +46,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
-import { resolveServerConfigVersionMismatch } from "~/versionSkew";
+import { APP_VERSION } from "~/branding";
+import { VersionGapNotice } from "./VersionGapNotice";
 import { environmentCatalog } from "~/connection/catalog";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import type { EnvironmentPresentation } from "~/state/environments";
@@ -168,7 +172,20 @@ export function SavedBackendListRow({
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
   const status = savedBackendStatus(environment, messages);
   const serverVersion = environment.serverConfig?.environment.serverVersion ?? null;
-  const versionMismatch = resolveServerConfigVersionMismatch(environment.serverConfig, messages);
+  const versionGap = resolveConnectionVersionGap({
+    serverVersion,
+    appVersion: APP_VERSION,
+    serverUpdateRequired: environment.entry.serverUpdateRequired === true,
+  });
+  const blockedUpdateText =
+    environment.entry.serverUpdateRequired === true
+      ? connectionErrorText(environment.connection, messages)
+      : null;
+  const noticeGap: VersionGap | null =
+    versionGap ??
+    (blockedUpdateText === null
+      ? null
+      : { side: "server", serverVersion: serverVersion ?? "", appVersion: APP_VERSION });
   const retryNow = useAtomCommand(environmentCatalog.retryNow);
   const { diagnosis, state: connectionState } = useConnectionDiagnosis(environment);
   const prepared = usePreparedConnection(environmentId);
@@ -183,7 +200,7 @@ export function SavedBackendListRow({
     environmentTransportLabel(environment, connectedTarget, messages),
     // The headline below names the failure in full.
     diagnosis ? null : status.text,
-    enabled && versionMismatch ? serverVersion : null,
+    enabled && versionGap ? serverVersion : null,
   ]
     .filter((value): value is string => value !== null)
     .join(" · ");
@@ -195,11 +212,7 @@ export function SavedBackendListRow({
       : enabled
         ? connectionStatusText(environment.connection, messages)
         : gt`Switched off`
-  }${
-    versionMismatch
-      ? `\n${gt`Version mismatch: ${{ serverVersion: versionMismatch.serverVersion }} → ${{ clientVersion: versionMismatch.clientVersion }}`}`
-      : ""
-  }`;
+  }${versionGap ? `\n${versionGapText(versionGap, messages)}` : ""}`;
 
   return (
     <EnvironmentRow
@@ -284,6 +297,12 @@ export function SavedBackendListRow({
               attempt={connectionState.attempt}
               expanded={diagnosisOpen}
               onToggle={() => setDiagnosisOpen((open) => !open)}
+            />
+          ) : null}
+          {noticeGap ? (
+            <VersionGapNotice
+              gap={noticeGap}
+              serverUpdateText={versionGap ? null : blockedUpdateText}
             />
           ) : null}
         </>
