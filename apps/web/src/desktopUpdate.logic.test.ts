@@ -1,5 +1,5 @@
 import type { DesktopUpdateState } from "@yunoo/contracts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 
 import {
   isInstalledUpdate,

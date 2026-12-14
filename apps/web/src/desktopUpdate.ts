@@ -83,7 +83,7 @@ export function closeDesktopUpdateDialog(): void {
   publish({ dialog: null });
 }
 
-export function openWhatsNew(target: WhatsNewTarget): void {
+function openWhatsNew(target: WhatsNewTarget): void {
   publish({ dialog: { kind: "whats-new", target } });
 }
 
