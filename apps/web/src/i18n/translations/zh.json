@@ -5144,6 +5144,14 @@
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "想问什么都可以。@ 引用文件，$ 使用技能，/ 输入命令",
   "33d049d4935616a6": "上下文菜单",
+  "4e2dae5c8bcc5804": "Unable to restart to update",
+  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " is ready"],
+  "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
+  "4abee348e58b2712": "Restart to update",
+  "3921cceee05d5540": "What's new",
+  "e821adbeb7085e2f": "Later",
+  "428693c339324ea7": "The update installs the next time you quit yunoo.",
+  "8c190c6dd5cd42cb": ["Updated to yunoo ", ["version"]],
   "e692e031f82cd6d3": "编辑器",
   "9cabf6351248fa9d": "在编辑器中打开",
   "e24e37b097fc521a": ["在 ", ["editor"], " 中打开"],
@@ -5886,6 +5894,20 @@
   "909d75a87db4ea85": "天",
   "a91dd8bf0432d8e7": "编辑稍后处理选项",
   "8637f52504a3e1d3": "稍后处理",
+  "4b28c0c50af58655": ["What's new in yunoo ", ["version"]],
+  "e52a8b8c6ce33c89": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent turn is running. It stops now and resumes after the update."],
+        "other": [["count"], " agent turns are running. They stop now and resume after the update."]
+      }
+    ]
+  ],
+  "c3b483da3d1794db": "View on GitHub",
+  "1189da9ade063b83": "Restart now?",
+  "bd90fd96c98e9c6f": "Restart",
   "696e95c6606be836": "回放需要包含项目和 Replay (dev) 提供方的开发服务器。",
   "76f973099c6a6d74": ["未知的回放场景“", ["model"], "”。"],
   "414d7c745e8f1b98": "回放失败",
@@ -19292,6 +19314,7 @@
   "c4828c33d09ed09c": "前进",
   "f66c0f73dc103e0b": "yunoo 首页",
   "21143a7105afc4b5": "Tracker issues",
+  "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

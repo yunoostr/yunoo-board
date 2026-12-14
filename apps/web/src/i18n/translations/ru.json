@@ -6325,6 +6325,14 @@
   "d09775b3946ffc98": "Ассемблер",
   "2e90146a23faa738": "Спросите что угодно. @ файлы, $ навыки, / команды",
   "33d049d4935616a6": "Контекстное меню",
+  "4e2dae5c8bcc5804": "Unable to restart to update",
+  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " is ready"],
+  "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
+  "4abee348e58b2712": "Restart to update",
+  "3921cceee05d5540": "What's new",
+  "e821adbeb7085e2f": "Later",
+  "428693c339324ea7": "The update installs the next time you quit yunoo.",
+  "8c190c6dd5cd42cb": ["Updated to yunoo ", ["version"]],
   "e692e031f82cd6d3": "Редактор",
   "9cabf6351248fa9d": "Открыть в редакторе",
   "e24e37b097fc521a": ["Открыть в ", ["editor"]],
@@ -7126,6 +7134,20 @@
   "909d75a87db4ea85": "Дни",
   "a91dd8bf0432d8e7": "Изменить варианты откладывания",
   "8637f52504a3e1d3": "Отложить",
+  "4b28c0c50af58655": ["What's new in yunoo ", ["version"]],
+  "e52a8b8c6ce33c89": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent turn is running. It stops now and resumes after the update."],
+        "other": [["count"], " agent turns are running. They stop now and resume after the update."]
+      }
+    ]
+  ],
+  "c3b483da3d1794db": "View on GitHub",
+  "1189da9ade063b83": "Restart now?",
+  "bd90fd96c98e9c6f": "Restart",
   "696e95c6606be836": "Для воспроизведения нужен dev-сервер с проектом и провайдером Replay (dev).",
   "76f973099c6a6d74": ["Неизвестный сценарий воспроизведения «", ["model"], "»."],
   "414d7c745e8f1b98": "Ошибка воспроизведения",
@@ -21876,6 +21898,7 @@
   "c4828c33d09ed09c": "Вперёд",
   "f66c0f73dc103e0b": "Главная yunoo",
   "21143a7105afc4b5": "Tracker issues",
+  "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
