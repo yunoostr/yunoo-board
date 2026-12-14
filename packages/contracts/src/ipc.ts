@@ -276,6 +276,9 @@ const desktopUpdateCommonFields = {
 export const DesktopUpdateDisabledReasonSchema = Schema.Literals([
   "not-packaged",
   "no-feed",
+  "unsigned",
+  "not-in-applications",
+  "read-only",
   "unsupported-install",
 ]);
 export type DesktopUpdateDisabledReason = typeof DesktopUpdateDisabledReasonSchema.Type;
@@ -1202,6 +1205,8 @@ export interface DesktopBridge {
     /** Resolves false when `version` is not the downloaded update. */
     install: (version: string) => Promise<boolean>;
     setAutoCheck: (enabled: boolean) => Promise<DesktopUpdateState>;
+    /** macOS: moves the app to /Applications and relaunches it; false when nothing moved. */
+    moveToApplications: () => Promise<boolean>;
     onState: (listener: (state: DesktopUpdateState) => void) => () => void;
   };
   preview: DesktopPreviewBridge;

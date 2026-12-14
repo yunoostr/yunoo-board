@@ -42,6 +42,7 @@ function layerElectronApp(
     quit: Effect.void,
     exit: () => Effect.void,
     relaunch: () => Effect.void,
+    moveToApplicationsFolder: Effect.succeed(false),
     setPath: () => Effect.void,
     setName: () => Effect.void,
     setAboutPanelOptions: () => Effect.void,

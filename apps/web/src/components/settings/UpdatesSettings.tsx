@@ -21,21 +21,30 @@ import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings } from "./useScopedSettings";
 
-const DISABLED_REASONS = {
-  "not-packaged": msg("Updates are off in development builds."),
-  "no-feed": msg("This build has no update feed."),
-  "unsupported-install": msg(
-    "Updates are not available for this install. Download yunoo from GitHub.",
-  ),
-} as const;
-
 function useUpdateStatusLine(state: DesktopUpdateState) {
   const resolve = useMessages();
   const { timestampFormat } = useScopedSettings();
   const appName = APP_BASE_NAME;
   switch (state.status) {
     case "disabled":
-      return resolve(DISABLED_REASONS[state.reason]);
+      switch (state.reason) {
+        case "not-packaged":
+          return resolve(msg("Updates are off in development builds."));
+        case "no-feed":
+          return resolve(msg("This build has no update feed."));
+        case "unsigned":
+          return resolve(msg`Updates need a signed build. Download ${{ appName }} from GitHub.`);
+        case "not-in-applications":
+          return resolve(msg`Move ${{ appName }} to the Applications folder to get updates.`);
+        case "read-only":
+          return resolve(
+            msg`${{ appName }} cannot update itself here. Move it to the Applications folder.`,
+          );
+        case "unsupported-install":
+          return resolve(
+            msg`Updates are not available for this install. Download ${{ appName }} from GitHub.`,
+          );
+      }
     case "checking":
       return resolve(msg("Checking for updates…"));
     case "available": {
@@ -102,6 +111,19 @@ export function UpdatesSettings() {
               }
             >
               {gt`Restart to update`}
+            </Button>
+          ) : state.status === "disabled" && state.reason === "not-in-applications" ? (
+            <Button
+              size="sm"
+              onClick={() =>
+                void bridge
+                  .moveToApplications()
+                  .catch((error: unknown) =>
+                    reportFailure(gt`Could not move to Applications`, error),
+                  )
+              }
+            >
+              {gt`Move to Applications`}
             </Button>
           ) : (
             <Button

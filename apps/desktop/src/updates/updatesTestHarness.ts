@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
+import { ChildProcessSpawner } from "effect/process";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -55,12 +56,25 @@ export interface UpdatesHarnessOptions {
   readonly answers?: ReadonlyArray<FeedAnswer>;
   readonly quitAndInstallFails?: boolean;
   readonly localFeedBuild?: boolean;
-  readonly platform?: NodeJS.Platform;
-  /** Paths `access(path, { writable: true })` refuses. */
+  /** Where the packaged yunoo.app runs from; /Applications by default. */
+  readonly bundlePath?: string;
+  /** Paths the user cannot write to. */
   readonly readOnlyPaths?: ReadonlyArray<string>;
+  /** What `codesign --display --verbose=2` prints for the bundle. */
+  readonly codesignOutput?: string;
+  readonly moveFails?: boolean;
+  readonly platform?: NodeJS.Platform;
   /** Content of resources/package-type; absent when undefined. */
   readonly packageType?: string;
 }
+
+const DEVELOPER_ID_SIGNATURE = [
+  "Identifier=dev.yunoo.app",
+  "Authority=Developer ID Application: Example (ABCDE12345)",
+  "Authority=Developer ID Certification Authority",
+  "Authority=Apple Root CA",
+  "TeamIdentifier=ABCDE12345",
+].join("\n");
 
 const notFound = (method: string, path: string) =>
   PlatformError.systemError({
@@ -76,6 +90,11 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const options_: ElectronUpdater.ElectronUpdaterOptions[] = [];
   const feedUrls: string[] = [];
   const steps: string[] = [];
+  const commands: string[] = [];
+  const bundlePath = options.bundlePath ?? "/Applications/yunoo.app";
+  const resourcesPath =
+    options.platform === "linux" ? "/opt/Yunoo/resources" : `${bundlePath}/Contents/Resources`;
+  const readOnlyPaths = new Set(options.readOnlyPaths ?? []);
   let checkCount = 0;
   let listener: ((event: ElectronUpdater.ElectronUpdaterEvent) => void) | undefined;
   let resume: (() => void) | undefined;
@@ -132,7 +151,26 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
         }),
       destroyAll: Effect.sync(() => void steps.push("destroyAll")),
     }),
-    Layer.mock(ElectronApp.ElectronApp, { quit: Effect.sync(() => void steps.push("quit")) }),
+    Layer.mock(ElectronApp.ElectronApp, {
+      quit: Effect.sync(() => void steps.push("quit")),
+      moveToApplicationsFolder: Effect.suspend(() => {
+        steps.push("moveToApplicationsFolder");
+        return options.moveFails
+          ? Effect.fail(new ElectronApp.ElectronAppMoveError({ cause: "EACCES" }))
+          : Effect.succeed(true);
+      }),
+    }),
+    Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
+      string: (command) =>
+        Effect.sync(() => {
+          commands.push(
+            command._tag === "StandardCommand"
+              ? [command.command, ...command.args].join(" ")
+              : command._tag,
+          );
+          return options.codesignOutput ?? DEVELOPER_ID_SIGNATURE;
+        }),
+    }),
     Layer.mock(DesktopWindow.DesktopWindow, {
       flushMainWindowBounds: Effect.sync(() => void steps.push("flushMainWindowBounds")),
     }),
@@ -147,15 +185,17 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     appVersion: "0.3.0",
     appPath: "/repo",
     isPackaged: options.isPackaged ?? true,
-    resourcesPath: "/app/resources",
+    resourcesPath,
     runningUnderArm64Translation: false,
   }).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, DesktopConfig.layerTest(env))));
 
   const layerFileSystem = FileSystem.layerNoop({
     exists: (path) =>
-      Effect.succeed(path === "/app/resources/app-update.yml" && (options.hasAppUpdateYml ?? true)),
+      Effect.succeed(
+        path === `${resourcesPath}/app-update.yml` && (options.hasAppUpdateYml ?? true),
+      ),
     access: (path) =>
-      options.readOnlyPaths?.includes(path)
+      readOnlyPaths.has(path)
         ? Effect.fail(
             PlatformError.systemError({
               _tag: "PermissionDenied",
@@ -166,7 +206,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
           )
         : Effect.void,
     readFileString: (path) =>
-      path === "/app/resources/package-type" && options.packageType !== undefined
+      path === `${resourcesPath}/package-type` && options.packageType !== undefined
         ? Effect.succeed(options.packageType)
         : Effect.fail(notFound("readFileString", path)),
   });
@@ -197,6 +237,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     updaterOptions: options_,
     feedUrls,
     steps,
+    commands,
     checkCount: () => checkCount,
     resume: () => resume?.(),
   };

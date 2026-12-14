@@ -19078,7 +19078,25 @@
   "a1fdf30827883729": [["title"], " 글꼴 패밀리"],
   "bdade34397ff47d9": "Updates are off in development builds.",
   "316388896cd20186": "This build has no update feed.",
-  "fd66a95efde93806": "이 설치 방식에서는 업데이트를 사용할 수 없습니다. GitHub에서 yunoo를 다운로드하세요.",
+  "4810fd7251c2298b": [
+    "업데이트하려면 서명된 빌드가 필요합니다. GitHub에서 ",
+    ["appName"],
+    "을(를) 다운로드하세요."
+  ],
+  "d5c23049fac035a1": [
+    "업데이트를 받으려면 ",
+    ["appName"],
+    "을(를) 응용 프로그램 폴더로 옮기세요."
+  ],
+  "c09c2abdd11831c9": [
+    ["appName"],
+    "은(는) 이 위치에서 스스로 업데이트할 수 없습니다. 응용 프로그램 폴더로 옮기세요."
+  ],
+  "2244405e6ceda19a": [
+    "이 설치 방식에서는 업데이트를 사용할 수 없습니다. GitHub에서 ",
+    ["appName"],
+    "를 다운로드하세요."
+  ],
   "090e7070ddac5217": "Checking for updates…",
   "e25df6b9850e7bcf": ["Downloading ", ["appName"], " ", ["version"], "…"],
   "00d0ac5f600ac195": ["Downloading ", ["appName"], " ", ["version"], "… ", ["percent"], "%"],
@@ -19088,6 +19106,8 @@
   "0657eb8ff8e05e4b": [["appName"], " is up to date."],
   "4f04b7c20e43056a": [["appName"], " is up to date. Last checked ", ["time"], "."],
   "d2fbc5b9c74083cf": "Could not restart to update",
+  "cde4f9469f659d04": "응용 프로그램으로 옮길 수 없음",
+  "dc165cf0bb3e4f03": "응용 프로그램으로 옮기기",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
   "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
