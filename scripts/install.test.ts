@@ -65,6 +65,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
                 ...process.env,
                 YUNOO_VERSION: "",
                 YUNOO_CHANNEL: channel,
+                YUNOO_NO_SETUP: "1",
                 YUNOO_HOME: NodePath.join(root, "home"),
                 YUNOO_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
                 // A wrong version must fail here instead of downloading a real release.
@@ -116,6 +117,7 @@ async function installOver(input: {
       YUNOO_HOME: input.home,
       YUNOO_INSTALL_BIN_DIR: input.binDir,
       YUNOO_RELEASE_BASE_URL: "http://127.0.0.1:9",
+      YUNOO_NO_SETUP: "1",
       ...input.env,
     },
   });
@@ -236,6 +238,93 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
     }
   });
 });
+
+const SETUP_QUESTION =
+  "Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n]";
+
+/** Runs install.sh over an unpacked fake yunoo that records its arguments and the first line it reads. */
+async function installThenAsk(input: {
+  readonly terminal: boolean;
+  readonly typed?: string;
+  readonly env?: NodeJS.ProcessEnv;
+}) {
+  const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-setup-"));
+  try {
+    const home = NodePath.join(root, "home");
+    const target = NodePath.join(home, "runtime/versions/1.2.3");
+    const record = NodePath.join(root, "ran");
+    await NodeFSP.mkdir(target, { recursive: true });
+    await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
+    await NodeFSP.writeFile(
+      NodePath.join(target, "yunoo"),
+      `#!/bin/sh\nread -r line\nprintf '%s %s\\n' "$*" "$line" > '${record}'\nexit 7\n`,
+      { mode: 0o755 },
+    );
+    const installer = NodePath.resolve(import.meta.dirname, "install.sh");
+    const env = {
+      ...process.env,
+      YUNOO_CHANNEL: "",
+      YUNOO_VERSION: "1.2.3",
+      YUNOO_HOME: home,
+      YUNOO_INSTALL_BIN_DIR: NodePath.join(root, "bin"),
+      YUNOO_RELEASE_BASE_URL: "http://127.0.0.1:9",
+      YUNOO_NO_SETUP: "",
+      INSTALLER: installer,
+      ...input.env,
+    };
+    // script gives the installer a pseudo-terminal; setsid (detached) leaves it without one.
+    const child = input.terminal
+      ? NodeChildProcess.spawn("script", ["-qec", 'sh "$INSTALLER"', "/dev/null"], { env })
+      : NodeChildProcess.spawn("sh", [installer], { env, detached: true, stdio: "pipe" });
+    let output = "";
+    child.stdout?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stderr?.on("data", (chunk: Buffer) => (output += chunk.toString()));
+    child.stdin?.write(input.typed ?? "");
+    const code = await new Promise<number | null>((resolve, reject) => {
+      child.on("error", reject);
+      child.on("close", resolve);
+    });
+    const ran = await NodeFSP.readFile(record, "utf8").catch(() => undefined);
+    return { code, output, ran };
+  } finally {
+    await NodeFSP.rm(root, { recursive: true, force: true });
+  }
+}
+
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
+  "install.sh setup question",
+  () => {
+    it("runs yunoo up with the terminal on Enter and returns its exit code", async () => {
+      const result = await installThenAsk({ terminal: true, typed: "\nhello\n" });
+      expect(result.output).toContain(SETUP_QUESTION);
+      expect(result.ran).toBe("up hello\n");
+      expect(result.code).toBe(7);
+    });
+
+    it("prints the PATH message and installs nothing more on n", async () => {
+      const result = await installThenAsk({ terminal: true, typed: "n\n" });
+      expect(result.output).toContain(SETUP_QUESTION);
+      expect(result.output).toContain("PATH");
+      expect(result.ran).toBeUndefined();
+      expect(result.code).toBe(0);
+    });
+
+    it("does not ask without a terminal", async () => {
+      const result = await installThenAsk({ terminal: false });
+      expect(result.output).not.toContain(SETUP_QUESTION);
+      expect(result.output).toContain("PATH");
+      expect(result.ran).toBeUndefined();
+      expect(result.code).toBe(0);
+    });
+
+    it("does not ask with YUNOO_NO_SETUP=1", async () => {
+      const result = await installThenAsk({ terminal: true, env: { YUNOO_NO_SETUP: "1" } });
+      expect(result.output).not.toContain(SETUP_QUESTION);
+      expect(result.ran).toBeUndefined();
+      expect(result.code).toBe(0);
+    });
+  },
+);
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
   "install.ps1 yunoo command",

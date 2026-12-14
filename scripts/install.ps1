@@ -1,7 +1,7 @@
 # Installs the yunoo CLI from a GitHub Release archive on Windows. Needs
 # only PowerShell 5.1+; no Node, npm, or compiler.
 #
-#   irm https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.ps1 | iex
+#   irm https://code.yunoo.dev/install.ps1 | iex
 #
 # Environment:
 #   YUNOO_CHANNEL           release train to follow: stable or preview
