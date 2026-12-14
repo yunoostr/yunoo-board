@@ -63,7 +63,7 @@ const decodeLatestRelease = Schema.decodeUnknownEffect(
 );
 
 /** The latest stable release, found the same way as install.sh. */
-export const resolveLatestVersion = Effect.gen(function* () {
+const resolveLatestVersion = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const body = yield* httpClient
     .execute(
