@@ -59,6 +59,8 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+let updatesBridge: NonNullable<NonNullable<Window["desktopBridge"]>["updates"]> | undefined;
+
 const readSnapshot = () => snapshot;
 
 export const useDesktopUpdateDialog = () => useSyncExternalStore(subscribe, readSnapshot).dialog;
@@ -87,7 +89,7 @@ export function openWhatsNew(target: WhatsNewTarget): void {
 
 async function installUpdate(version: string): Promise<void> {
   try {
-    if (await window.desktopBridge?.updates?.install(version)) return;
+    if (await updatesBridge?.install(version)) return;
   } catch {}
   toastManager.add({ type: "error", title: m(msg("Unable to restart to update")) });
 }
@@ -168,6 +170,7 @@ function announceInstalledUpdate(state: DesktopUpdateState): void {
 export function startDesktopUpdates(): () => void {
   const updates = window.desktopBridge?.updates;
   if (updates === undefined) return () => {};
+  updatesBridge = updates;
   const apply = (state: DesktopUpdateState) => {
     const first = snapshot.state === null;
     publish({ state });
