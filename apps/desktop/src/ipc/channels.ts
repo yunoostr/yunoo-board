@@ -32,6 +32,7 @@ export const UPDATE_GET_STATE_CHANNEL = "desktop:update-get-state";
 export const UPDATE_CHECK_CHANNEL = "desktop:update-check";
 export const UPDATE_INSTALL_CHANNEL = "desktop:update-install";
 export const UPDATE_SET_AUTO_CHECK_CHANNEL = "desktop:update-set-auto-check";
+export const UPDATE_MOVE_TO_APPLICATIONS_CHANNEL = "desktop:update-move-to-applications";
 export const CLI_COMMAND_GET_STATE_CHANNEL = "desktop:cli-command-get-state";
 export const CLI_COMMAND_INSTALL_CHANNEL = "desktop:cli-command-install";
 export const CLI_COMMAND_UNINSTALL_CHANNEL = "desktop:cli-command-uninstall";
