@@ -273,8 +273,19 @@ const desktopUpdateCommonFields = {
   autoCheck: Schema.Boolean,
 };
 
-export const DesktopUpdateDisabledReasonSchema = Schema.Literals(["not-packaged", "no-feed"]);
+export const DesktopUpdateDisabledReasonSchema = Schema.Literals([
+  "not-packaged",
+  "no-feed",
+  "unsupported-install",
+]);
 export type DesktopUpdateDisabledReason = typeof DesktopUpdateDisabledReasonSchema.Type;
+
+/** An update the app cannot install itself: the user downloads `url` and installs it. */
+export const DesktopUpdateManualInstallSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("deb"), url: Schema.String, command: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("appimage"), url: Schema.String }),
+]);
+export type DesktopUpdateManualInstall = typeof DesktopUpdateManualInstallSchema.Type;
 
 export const DesktopUpdateStateSchema = Schema.Union([
   Schema.Struct({
@@ -288,6 +299,7 @@ export const DesktopUpdateStateSchema = Schema.Union([
     ...desktopUpdateCommonFields,
     status: Schema.Literal("available"),
     version: Schema.String,
+    manualInstall: Schema.optionalKey(DesktopUpdateManualInstallSchema),
   }),
   Schema.Struct({
     ...desktopUpdateCommonFields,

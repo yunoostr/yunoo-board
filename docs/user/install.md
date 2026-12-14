@@ -48,12 +48,12 @@ node apps/server/dist/bin.mjs
 
 Download the file for your system from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest):
 
-| System             | File                                                             |
-| ------------------ | ---------------------------------------------------------------- |
-| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg`                                      |
-| Mac, Intel         | `yunoo-<version>-x64.dmg`                                        |
-| Windows            | `yunoo-<version>-x64.exe` (or `arm64.exe` on Arm PCs)            |
-| Linux              | `yunoo-<version>-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
+| System             | File                                                   |
+| ------------------ | ------------------------------------------------------ |
+| Mac, Apple Silicon | `yunoo-<version>-arm64.dmg`                            |
+| Mac, Intel         | `yunoo-<version>-x64.dmg`                              |
+| Windows            | `yunoo-<version>-x64.exe` (or `arm64.exe` on Arm PCs)  |
+| Linux              | `yunoo-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
 
 ### Windows
 
@@ -64,9 +64,11 @@ The installer is not signed yet, so SmartScreen shows "Windows protected your PC
 Make the AppImage executable and run it, or install the `.deb`:
 
 ```bash
-chmod +x yunoo-<version>-x86_64.AppImage
+chmod +x yunoo-x86_64.AppImage
 sudo apt install ./yunoo-<version>-amd64.deb
 ```
+
+The AppImage updates itself in place when you can write to it and to its folder, so keep it somewhere like `~/Applications`. The `.deb`, and an AppImage in a read-only folder, show a notice with a link to the new file instead; install the new `.deb` with `sudo apt install ./yunoo-<version>-amd64.deb`. A copy extracted by hand does not update.
 
 ### Verify a download
 

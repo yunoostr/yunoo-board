@@ -322,7 +322,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         repo: "yunoo-board",
         releaseType: "release",
       });
-      assert.isUndefined(release.appImage);
+      assert.deepStrictEqual(release.appImage, { artifactName: "yunoo-${arch}.${ext}" });
       assert.deepInclude(mac.dmg, { writeUpdateInfo: false });
     }).pipe(
       Effect.provide(

@@ -1,24 +1,28 @@
 import type { DesktopUpdateState } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { msg, type M } from "gt-react";
 import { useSyncExternalStore } from "react";
 
 import { toastManager } from "./components/ui/toast";
 import {
   asDownloaded,
+  asManual,
   isInstalledUpdate,
   shouldShowNotice,
   shouldShowReminder,
   toWhatsNewTarget,
   type DownloadedDesktopUpdate,
+  type ManualDesktopUpdate,
   type WhatsNewTarget,
 } from "./desktopUpdate.logic";
+import { writeTextToClipboard } from "./hooks/useCopyToClipboard";
 import {
   readLocalStorageValue,
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "./hooks/useLocalStorage";
 import { m } from "./i18n/messages";
+import { readLocalApi } from "./localApi";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { getDesktopUpdatesBridge } from "./state/desktopUpdates";
 import { localRunningTurnCountAtom } from "./state/threads";
@@ -149,6 +153,74 @@ function showNotice(update: DownloadedDesktopUpdate): void {
   });
 }
 
+/** The notice and Settings › Updates share this text for an update the user installs. */
+export function manualUpdateText(update: ManualDesktopUpdate, resolve: M) {
+  const { manualInstall, version } = update;
+  return {
+    title: resolve(msg`yunoo ${{ version }} is available`),
+    description:
+      manualInstall.kind === "deb"
+        ? resolve(
+            msg`Download the new package, then install it with: ${{ command: manualInstall.command }}`,
+          )
+        : resolve(
+            msg(
+              "This AppImage or its folder is read-only. Download the new AppImage and replace this one with it.",
+            ),
+          ),
+    download:
+      manualInstall.kind === "deb"
+        ? resolve(msg("Download .deb"))
+        : resolve(msg("Download AppImage")),
+  };
+}
+
+export function openManualUpdateDownload(update: ManualDesktopUpdate): void {
+  void readLocalApi()
+    ?.shell.openExternal(update.manualInstall.url)
+    .catch(() => toastManager.add({ type: "error", title: m(msg("Unable to open link.")) }));
+}
+
+export function copyManualUpdateCommand(command: string): void {
+  void writeTextToClipboard(command).then(
+    () => toastManager.add({ type: "success", title: m(msg("Command copied")) }),
+    () => toastManager.add({ type: "error", title: m(msg("Could not copy the command")) }),
+  );
+}
+
+function showManualNotice(update: ManualDesktopUpdate): void {
+  writeStorage(NOTICED_VERSION_KEY, update.version, NoticedVersion);
+  const { manualInstall } = update;
+  const text = manualUpdateText(update, m);
+  const id = toastManager.add({
+    title: text.title,
+    description: text.description,
+    timeout: 0,
+    actionProps: { children: text.download, onClick: () => openManualUpdateDownload(update) },
+    data: {
+      actionLayout: "stacked-end",
+      ...(manualInstall.kind === "deb"
+        ? {
+            additionalActions: [
+              {
+                id: "copy-command",
+                props: {
+                  children: m(msg("Copy command")),
+                  onClick: () => copyManualUpdateCommand(manualInstall.command),
+                },
+              },
+            ],
+          }
+        : {}),
+      secondaryActionProps: {
+        children: m(msg("Later")),
+        onClick: () => toastManager.close(id),
+      },
+      secondaryActionVariant: "ghost",
+    },
+  });
+}
+
 function announceInstalledUpdate(state: DesktopUpdateState): void {
   const record = readLocalStorageValue(DOWNLOADED_UPDATE_KEY, null, DownloadedRecord);
   if (!isInstalledUpdate(state, record)) return;
@@ -170,6 +242,8 @@ export function applyDesktopUpdateState(state: DesktopUpdateState): void {
   const first = snapshot.state === null;
   publish({ state });
   if (first) announceInstalledUpdate(state);
+  const manual = asManual(state);
+  if (manual !== null && manual.version !== readNoticedVersion()) showManualNotice(manual);
   const update = asDownloaded(state);
   if (update === null) return;
   writeStorage(DOWNLOADED_UPDATE_KEY, toWhatsNewTarget(update), DownloadedRecord);

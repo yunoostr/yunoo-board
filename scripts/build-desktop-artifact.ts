@@ -2600,6 +2600,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         },
       },
     };
+    // electron-updater replaces an AppImage in place only when its file name has no version:
+    // AppImageUpdater.doInstall, https://github.com/electron-userland/electron-builder/issues/2964
+    buildConfig.appImage = { artifactName: "yunoo-${arch}.${ext}" };
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: [

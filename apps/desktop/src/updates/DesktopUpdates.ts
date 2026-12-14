@@ -1,6 +1,7 @@
 import {
   DesktopUpdateStateSchema,
   type DesktopUpdateDisabledReason,
+  type DesktopUpdateManualInstall,
   type DesktopUpdateState,
 } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
@@ -38,6 +39,7 @@ export const INSTALL_QUIT_TIMEOUT = Duration.seconds(30);
 const encodeState = Schema.encodeEffect(DesktopUpdateStateSchema);
 
 const RELEASE_URL_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/tag/v";
+const RELEASE_DOWNLOAD_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/download/v";
 const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
 declare const __YUNOO_LOCAL_UPDATE_FEED__: boolean | undefined;
@@ -53,6 +55,26 @@ export const LocalUpdateFeedBuild = Context.Reference<boolean>(
       typeof __YUNOO_LOCAL_UPDATE_FEED__ !== "undefined" && __YUNOO_LOCAL_UPDATE_FEED__ === true,
   },
 );
+
+/** A Linux install the app cannot replace: it announces the update and links the package. */
+type ManualPackage = DesktopUpdateManualInstall["kind"];
+
+export const manualInstallFor = (
+  kind: ManualPackage,
+  version: string,
+  arch: "x64" | "arm64" | "other",
+): DesktopUpdateManualInstall => {
+  if (kind === "appimage") {
+    const fileName = `yunoo-${arch === "arm64" ? "arm64" : "x86_64"}.AppImage`;
+    return { kind, url: `${RELEASE_DOWNLOAD_PREFIX}${version}/${fileName}` };
+  }
+  const fileName = `yunoo-${version}-${arch === "arm64" ? "arm64" : "amd64"}.deb`;
+  return {
+    kind,
+    url: `${RELEASE_DOWNLOAD_PREFIX}${version}/${fileName}`,
+    command: `sudo apt install ./${fileName}`,
+  };
+};
 
 type CheckReason = "startup" | "interval" | "resume" | "auto-check-enabled" | "manual";
 
@@ -112,14 +134,50 @@ export const make = Effect.gen(function* () {
     return next;
   });
 
+  const isWritable = (path: string) =>
+    fileSystem.access(path, { writable: true }).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+
+  // The AppImage runtime sets APPIMAGE; electron-builder writes resources/package-type in the .deb.
+  const resolveLinuxInstall = Effect.gen(function* (): Effect.fn.Return<{
+    readonly disabledReason: "unsupported-install" | null;
+    readonly manualPackage: ManualPackage | null;
+  }> {
+    if (Option.isSome(environment.appImagePath)) {
+      const appImage = environment.appImagePath.value;
+      // electron-updater deletes the AppImage, then moves the download into its folder.
+      const writable =
+        (yield* isWritable(appImage)) && (yield* isWritable(environment.path.dirname(appImage)));
+      if (!writable) {
+        yield* logWarning("the AppImage or its folder is read-only: the update is manual", {
+          appImage,
+        });
+      }
+      return { disabledReason: null, manualPackage: writable ? null : "appimage" };
+    }
+    const packageType = yield* fileSystem
+      .readFileString(environment.path.join(environment.resourcesPath, "package-type"))
+      .pipe(
+        Effect.map((text) => text.trim()),
+        Effect.orElseSucceed(() => ""),
+      );
+    return packageType === "deb"
+      ? { disabledReason: null, manualPackage: "deb" }
+      : { disabledReason: "unsupported-install", manualPackage: null };
+  });
+
   const resolveFeed = Effect.gen(function* (): Effect.fn.Return<{
     readonly disabledReason: DesktopUpdateDisabledReason | null;
     readonly mockPort: Option.Option<number>;
+    readonly manualPackage: ManualPackage | null;
   }> {
     if (!environment.isPackaged || environment.isDevelopment) {
       return {
         disabledReason: "not-packaged",
         mockPort: Option.none<number>(),
+        manualPackage: null,
       };
     }
     const appUpdateYml = environment.path.join(environment.resourcesPath, "app-update.yml");
@@ -127,10 +185,12 @@ export const make = Effect.gen(function* () {
     if (!localFeedBuild && Option.isSome(config.mockUpdateServerPort)) {
       yield* logWarning("ignored the mock update feed port: this is not a local feed build");
     }
-    return {
-      disabledReason: hasFeed ? null : "no-feed",
-      mockPort: localFeedBuild ? config.mockUpdateServerPort : Option.none<number>(),
-    };
+    const mockPort = localFeedBuild ? config.mockUpdateServerPort : Option.none<number>();
+    if (!hasFeed) return { disabledReason: "no-feed", mockPort, manualPackage: null };
+    if (environment.platform !== "linux") {
+      return { disabledReason: null, mockPort, manualPackage: null };
+    }
+    return { ...(yield* resolveLinuxInstall), mockPort };
   });
 
   const markDownloaded = Effect.fn("desktop.updates.markDownloaded")(function* (
@@ -197,9 +257,32 @@ export const make = Effect.gen(function* () {
     yield* runCheck(reason);
   });
 
-  const handleEvent = (event: ElectronUpdater.ElectronUpdaterEvent) => {
+  // The version ends up in a URL and a shell command the user copies.
+  const announceManualUpdate = Effect.fn("desktop.updates.announceManualUpdate")(function* (
+    version: string,
+    manualPackage: ManualPackage,
+  ) {
+    if (!RELEASE_VERSION.test(version)) {
+      yield* logError("the update feed returned an invalid version", {
+        version: version.slice(0, 100),
+      });
+      yield* setState((state) =>
+        Machine.onError(state, "The update feed returned an invalid version."),
+      );
+      return;
+    }
+    const manualInstall = manualInstallFor(manualPackage, version, environment.runtimeInfo.appArch);
+    yield* logInfo("update available to install by hand", { version, url: manualInstall.url });
+    yield* setState((state) => Machine.onUpdateAvailable(state, version, manualInstall));
+  });
+
+  const handleEvent = (
+    event: ElectronUpdater.ElectronUpdaterEvent,
+    manualPackage: ManualPackage | null,
+  ) => {
     switch (event.type) {
       case "update-available":
+        if (manualPackage !== null) return announceManualUpdate(event.version, manualPackage);
         return logInfo("update available", { version: event.version }).pipe(
           Effect.andThen(setState((state) => Machine.onUpdateAvailable(state, event.version))),
           // autoDownload starts the download as soon as electron-updater announces the update.
@@ -230,7 +313,7 @@ export const make = Effect.gen(function* () {
     const context = yield* Effect.context<never>();
     const runFork = Effect.runForkWith(context);
     const { updateAutoCheck } = yield* settings.get;
-    const { disabledReason, mockPort } = yield* resolveFeed;
+    const { disabledReason, mockPort, manualPackage } = yield* resolveFeed;
     yield* setState(() =>
       Machine.initialState(environment.appVersion, updateAutoCheck, disabledReason),
     );
@@ -240,8 +323,8 @@ export const make = Effect.gen(function* () {
     }
 
     yield* electronUpdater.setOptions({
-      autoDownload: true,
-      autoInstallOnAppQuit: true,
+      autoDownload: manualPackage === null,
+      autoInstallOnAppQuit: manualPackage === null,
       allowPrerelease: false,
       allowDowngrade: false,
       logger: {
@@ -256,7 +339,7 @@ export const make = Effect.gen(function* () {
       yield* electronUpdater.setGenericFeedUrl(url);
       yield* logWarning("using the local mock update feed", { url });
     }
-    yield* electronUpdater.onEvent((event) => void runFork(handleEvent(event)));
+    yield* electronUpdater.onEvent((event) => void runFork(handleEvent(event, manualPackage)));
 
     yield* Effect.sleep(STARTUP_CHECK_DELAY).pipe(
       Effect.andThen(autoCheck("startup")),
@@ -281,7 +364,10 @@ export const make = Effect.gen(function* () {
         }),
       );
     });
-    yield* logInfo("automatic updates configured", { autoCheck: updateAutoCheck });
+    yield* logInfo("automatic updates configured", {
+      autoCheck: updateAutoCheck,
+      manualPackage,
+    });
   }).pipe(Effect.withSpan("desktop.updates.configure"));
 
   const install = Effect.fn("desktop.updates.install")(function* (version: string) {

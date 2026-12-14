@@ -376,3 +376,114 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 });
+
+describe("DesktopUpdates on Linux", () => {
+  const APPIMAGE = "/home/ada/Applications/yunoo-x86_64.AppImage";
+  const ANNOUNCED = { events: [{ type: "update-available", version: "0.3.1" }] } as const;
+
+  it.effect("replaces a writable AppImage with background downloads", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      env: { APPIMAGE },
+      answers: [NEWER],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepInclude(harness.updaterOptions[0], { autoDownload: true });
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("links the new AppImage when its folder is read-only, and downloads nothing", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      env: { APPIMAGE },
+      readOnlyPaths: ["/home/ada/Applications"],
+      answers: [ANNOUNCED],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepInclude(harness.updaterOptions[0], {
+        autoDownload: false,
+        autoInstallOnAppQuit: false,
+      });
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "available",
+        version: "0.3.1",
+        manualInstall: {
+          kind: "appimage",
+          url: "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/yunoo-x86_64.AppImage",
+        },
+      });
+      assert.isFalse(yield* updates.install("0.3.1"));
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("announces the .deb with its link and apt command, and stays available", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      packageType: "deb\n",
+      answers: [ANNOUNCED, ANNOUNCED],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepInclude(harness.updaterOptions[0], { autoDownload: false });
+      yield* startupCheck;
+      yield* intervalCheck;
+      assert.deepEqual(harness.statuses(), [
+        "idle",
+        "checking",
+        "available",
+        "available",
+        "checking",
+        "available",
+        "available",
+      ]);
+      assert.deepInclude(yield* updates.getState, {
+        status: "available",
+        version: "0.3.1",
+        manualInstall: {
+          kind: "deb",
+          url: "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/yunoo-0.3.1-amd64.deb",
+          command: "sudo apt install ./yunoo-0.3.1-amd64.deb",
+        },
+      });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("refuses a .deb version that would end up in the apt command", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      packageType: "deb",
+      answers: [{ events: [{ type: "update-available", version: "0.3.1; rm -rf ~" }] }],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "error",
+        message: "The update feed returned an invalid version.",
+      });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("is disabled for an install that is neither an AppImage nor the .deb", () => {
+    const harness = makeHarness({ platform: "linux" });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "disabled",
+        reason: "unsupported-install",
+      });
+      assert.equal(harness.checkCount(), 0);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+});

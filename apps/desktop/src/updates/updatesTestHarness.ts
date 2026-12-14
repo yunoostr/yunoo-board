@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -54,7 +55,20 @@ export interface UpdatesHarnessOptions {
   readonly answers?: ReadonlyArray<FeedAnswer>;
   readonly quitAndInstallFails?: boolean;
   readonly localFeedBuild?: boolean;
+  readonly platform?: NodeJS.Platform;
+  /** Paths `access(path, { writable: true })` refuses. */
+  readonly readOnlyPaths?: ReadonlyArray<string>;
+  /** Content of resources/package-type; absent when undefined. */
+  readonly packageType?: string;
 }
+
+const notFound = (method: string, path: string) =>
+  PlatformError.systemError({
+    _tag: "NotFound",
+    module: "FileSystem",
+    method,
+    pathOrDescriptor: path,
+  });
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const answers = [...(options.answers ?? [])];
@@ -128,8 +142,8 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
     homeDirectory: `/tmp/yunoo-desktop-updates-home-${process.pid}`,
-    platform: "darwin",
-    processArch: "arm64",
+    platform: options.platform ?? "darwin",
+    processArch: options.platform === "linux" ? "x64" : "arm64",
     appVersion: "0.3.0",
     appPath: "/repo",
     isPackaged: options.isPackaged ?? true,
@@ -140,6 +154,21 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const layerFileSystem = FileSystem.layerNoop({
     exists: (path) =>
       Effect.succeed(path === "/app/resources/app-update.yml" && (options.hasAppUpdateYml ?? true)),
+    access: (path) =>
+      options.readOnlyPaths?.includes(path)
+        ? Effect.fail(
+            PlatformError.systemError({
+              _tag: "PermissionDenied",
+              module: "FileSystem",
+              method: "access",
+              pathOrDescriptor: path,
+            }),
+          )
+        : Effect.void,
+    readFileString: (path) =>
+      path === "/app/resources/package-type" && options.packageType !== undefined
+        ? Effect.succeed(options.packageType)
+        : Effect.fail(notFound("readFileString", path)),
   });
 
   const layer = DesktopUpdates.layer.pipe(
