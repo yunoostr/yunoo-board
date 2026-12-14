@@ -9,6 +9,13 @@ import * as References from "effect/References";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import {
+  type VendorCliInstallDriver,
+  vendorCliBinary,
+  vendorCliInstallCommand,
+} from "@yunoo/shared/vendorCliInstall";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -126,6 +133,59 @@ const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints
         ]),
   ].join("\n");
 
+const AGENTS: ReadonlyArray<{
+  readonly name: string;
+  readonly binary: string;
+  readonly driver?: VendorCliInstallDriver;
+}> = [
+  { name: "Claude Code", binary: vendorCliBinary("claudeAgent"), driver: "claudeAgent" },
+  { name: "Codex", binary: vendorCliBinary("codex"), driver: "codex" },
+  { name: "Antigravity", binary: vendorCliBinary("antigravity"), driver: "antigravity" },
+  { name: "OpenCode", binary: "opencode" },
+];
+
+/** The PATH of a login shell, not of this terminal: it is the one the background service sees. */
+const isOnLoginPath = Effect.fn("cli.up.is_on_login_path")(function* (binary: string) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const windows = (yield* HostProcess.Platform) === "win32";
+  return yield* spawner
+    .exitCode(
+      ChildProcess.make(
+        windows ? "where.exe" : "sh",
+        windows ? [binary] : ["-lc", `command -v ${binary}`],
+        { stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+      ),
+    )
+    .pipe(
+      Effect.map((code) => code === 0),
+      Effect.orElseSucceed(() => false),
+    );
+});
+
+const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
+  const hostPlatform = yield* HostProcess.Platform;
+  const platform =
+    hostPlatform === "win32" ? "windows" : hostPlatform === "darwin" ? "darwin" : "linux";
+  const agents = yield* Effect.forEach(AGENTS, (agent) =>
+    Effect.map(isOnLoginPath(agent.binary), (found) => ({ ...agent, found })),
+  );
+  const missing = agents.filter((agent) => !agent.found);
+  return [
+    ...(missing.length === AGENTS.length
+      ? ["No coding agent found. yunoo needs at least one to run threads.", ""]
+      : []),
+    "Agents on this server",
+    ...agents.flatMap((agent) => [
+      `  ${agent.name.padEnd(15)}${agent.found ? "found" : "not installed"}`,
+      ...(!agent.found && agent.driver !== undefined
+        ? [`    ${vendorCliInstallCommand(agent.driver, platform)}`]
+        : []),
+    ]),
+    "",
+    "Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+  ].join("\n");
+});
+
 const interactiveTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 const setUp = Effect.fn("cli.up")(function* (flags: {
@@ -180,6 +240,7 @@ ${formatSetup(before, hints)}
   // Nothing to run in the background, but a route left on still gets turned off.
   if (!before.service.installed && !routes.lan) {
     if (current.lan) yield* CliService.writeServiceEnv(baseDir, { YUNOO_LAN: "false" });
+    yield* Console.log(`${yield* formatAgents()}\n`);
     return yield* Console.log(formatNextSteps(routes, false, hints));
   }
   const { installedVersion } = before.service;
@@ -290,6 +351,7 @@ ${formatSetup(before, hints)}
   }
 
   const after = yield* readSetup();
+  yield* Console.log(`\n${yield* formatAgents()}`);
   yield* Console.log(
     // From what took effect: a failed service step can undo a choice.
     `\nThis machine\n${formatSetup(after, hints)}\n\n${formatNextSteps(
@@ -309,6 +371,7 @@ const runUpCommand = Effect.fn("cli.up.run")(function* <A, E>(
     | ManagedPolicy.ManagedPolicy
     | ServerConfig.ServerConfig
     | ServerSecretStore.ServerSecretStore
+    | ChildProcessSpawner.ChildProcessSpawner
     | Prompt.Environment
   >,
 ) {

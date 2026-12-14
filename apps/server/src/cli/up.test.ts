@@ -9,10 +9,14 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as Terminal from "effect/Terminal";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -45,6 +49,38 @@ const asTerminal = Effect.acquireRelease(
       }
     }),
 );
+
+/** Answers `sh -lc "command -v <binary>"` as a login shell whose PATH holds only `found`. */
+const loginShell = (found: ReadonlyArray<string>) =>
+  ChildProcessSpawner.make((command) => {
+    const { command: program, args } = command as unknown as {
+      readonly command: string;
+      readonly args: ReadonlyArray<string>;
+    };
+    const binary = /^command -v (\S+)$/.exec(args[1] ?? "")?.[1];
+    if (program !== "sh" || args[0] !== "-lc" || binary === undefined) {
+      return Effect.fail(
+        PlatformError.systemError({ _tag: "NotFound", module: "test", method: "spawn" }),
+      );
+    }
+    const exitCode = Effect.succeed(ChildProcessSpawner.ExitCode(found.includes(binary) ? 0 : 1));
+    return Effect.succeed(
+      ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode,
+        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        unref: Effect.succeed(Effect.void),
+        stdin: Sink.drain,
+        stdout: Stream.empty,
+        stderr: Stream.empty,
+        all: Stream.empty,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+      }),
+    );
+  });
 
 const answering = (text: string) =>
   Terminal.make({
@@ -81,6 +117,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       /** Lines the run prints, with `<baseDir>` standing for the test's home. */
       readonly prints?: ReadonlyArray<string>;
       readonly omits?: string;
+      /** Binaries on the login shell's PATH. */
+      readonly onPath?: ReadonlyArray<string>;
       readonly json?: object;
       readonly env: string;
       readonly args: ReadonlyArray<string>;
@@ -169,6 +207,45 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         restarts: 0,
         envAfter: "YUNOO_LAN=true\n",
       },
+      {
+        label: "no agent on the server",
+        prints: [
+          "No coding agent found. yunoo needs at least one to run threads.",
+          "Claude Code    not installed\n    curl -fsSL https://claude.ai/install.sh | bash",
+          "Codex          not installed\n    curl -fsSL https://chatgpt.com/codex/install.sh",
+          "Antigravity    not installed\n    curl -fsSL https://antigravity.google/cli/install.sh | bash",
+          "OpenCode       not installed\n\nSign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+        ],
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "an agent on the login PATH",
+        onPath: ["claude"],
+        prints: ["Claude Code    found\n  Codex          not installed"],
+        omits: "No coding agent found",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "agents are listed without a service",
+        onPath: ["opencode"],
+        prints: ["OpenCode       found", "Remote access is off."],
+        installed: false,
+        env: "",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "",
+      },
     ])("keeps service changes and access settings consistent: $label", (input) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -229,6 +306,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           : Command.runWith(upCommand, { version: packageJson.version });
         const { exit, lines } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
           Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            loginShell(input.onPath ?? []),
+          ),
           input.answer === undefined
             ? (effect) => effect
             : Effect.provideService(Terminal.Terminal, answering(input.answer)),
