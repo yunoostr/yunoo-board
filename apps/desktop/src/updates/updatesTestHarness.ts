@@ -65,7 +65,7 @@ export interface UpdatesHarnessOptions {
   readonly moveFails?: boolean;
 }
 
-export const DEVELOPER_ID_SIGNATURE = [
+const DEVELOPER_ID_SIGNATURE = [
   "Identifier=dev.yunoo.app",
   "Authority=Developer ID Application: Example (ABCDE12345)",
   "Authority=Developer ID Certification Authority",
