@@ -63,7 +63,9 @@ export function VersionGapNotice({
             variant="outline"
             onClick={() => {
               // The check resolves after the download, so the click must not wait for it.
-              void updates.check();
+              updates
+                .check()
+                .catch((error) => console.error("Could not check for app updates", error));
             }}
           >
             <T>Update the app</T>

@@ -17,7 +17,7 @@ import {
   connectionStatusText,
   environmentMcpUrl,
   localEnvironmentMcpUrl,
-  resolveVersionGap,
+  resolveConnectionVersionGap,
   versionGapText,
   type ConnectionCatalogEntry,
   type VersionGap,
@@ -172,7 +172,11 @@ export function SavedBackendListRow({
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
   const status = savedBackendStatus(environment, messages);
   const serverVersion = environment.serverConfig?.environment.serverVersion ?? null;
-  const versionGap = resolveVersionGap(serverVersion, APP_VERSION);
+  const versionGap = resolveConnectionVersionGap({
+    serverVersion,
+    appVersion: APP_VERSION,
+    serverUpdateRequired: environment.entry.serverUpdateRequired === true,
+  });
   const blockedUpdateText =
     environment.entry.serverUpdateRequired === true
       ? connectionErrorText(environment.connection, messages)

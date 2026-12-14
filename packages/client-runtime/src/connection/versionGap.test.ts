@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveVersionGap, versionGapText } from "./versionGap.ts";
+import { resolveConnectionVersionGap, resolveVersionGap, versionGapText } from "./versionGap.ts";
 
 describe("resolveVersionGap", () => {
   it("names the server as behind when it is older than the app", () => {
@@ -28,5 +28,27 @@ describe("resolveVersionGap", () => {
     expect(resolveVersionGap(undefined, "0.3.1")).toBeNull();
     expect(resolveVersionGap("0.3.0", null)).toBeNull();
     expect(resolveVersionGap("dev", "0.3.1")).toBeNull();
+  });
+});
+
+describe("resolveConnectionVersionGap", () => {
+  it("ignores the 0.0.0 dev marker", () => {
+    expect(
+      resolveConnectionVersionGap({
+        serverVersion: "0.3.0",
+        appVersion: "0.0.0",
+        serverUpdateRequired: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("blames the server when the connection is blocked for a server update", () => {
+    const input = { appVersion: "0.3.1", serverUpdateRequired: true };
+    expect(resolveConnectionVersionGap({ ...input, serverVersion: "0.3.2" })?.side).toBe("server");
+    expect(resolveConnectionVersionGap({ ...input, serverVersion: "0.3.0" })?.side).toBe("server");
+    expect(
+      resolveConnectionVersionGap({ ...input, serverVersion: "0.3.2", serverUpdateRequired: false })
+        ?.side,
+    ).toBe("app");
   });
 });
