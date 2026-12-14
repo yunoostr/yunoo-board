@@ -2,7 +2,7 @@
 # Installs the yunoo CLI from a GitHub Release archive. Needs only sh, tar,
 # sha256sum or shasum, and curl or wget; no Node, npm, or compiler.
 #
-#   curl -fsSL https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.sh | sh
+#   curl -fsSL https://code.yunoo.dev/install.sh | sh
 #
 # Environment:
 #   YUNOO_CHANNEL           release train to follow: stable or preview
@@ -11,6 +11,8 @@
 #   YUNOO_HOME              yunoo home directory (default: ~/.yunoo)
 #   YUNOO_INSTALL_BIN_DIR   where the `yunoo` command goes (default: ~/.local/bin)
 #   YUNOO_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
+#   YUNOO_NO_SETUP          set to any value to skip the question that runs `yunoo up` at the end
+#                            on Linux (it is also skipped when there is no terminal)
 #
 # The archive is unpacked into $YUNOO_HOME/runtime/versions/<version>, the
 # same layout `yunoo service install` uses, so the service reuses this download
@@ -349,6 +351,17 @@ launchers="${yunoo_home}/runtime/launchers"
 grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
 printf '  %sInstalled yunoo %s%s\n\n' "$green" "$version" "$reset" >&2
+# The script's stdin is the curl pipe, so the answer and `yunoo up` read /dev/tty. Opening it
+# fails without a controlling terminal (ssh without -t, CI), where [ -r ] would still say yes.
+if [ "$platform" = linux ] && [ -z "${YUNOO_NO_SETUP:-}" ] && (: </dev/tty) 2>/dev/null; then
+  printf '  Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n] ' >&2
+  answer=n
+  read -r answer </dev/tty || answer=n
+  printf '\n' >&2
+  case "$answer" in
+    "" | [Yy] | [Yy][Ee][Ss]) exec "${target_dir}/yunoo" up </dev/tty ;;
+  esac
+fi
 # The folder a shell reads its startup file from: $1 when set and safe to paste, else $2 when
 # unset. A set but unsafe folder prints nothing, since the default would never be read.
 read_from() {
