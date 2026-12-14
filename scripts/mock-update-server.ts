@@ -87,6 +87,18 @@ const resolveRequestedFilePath = Effect.fn("mock-update-server.resolveRequestedF
   },
 );
 
+/** One `bytes=start-end` or `bytes=start-` range; other forms get the whole file, as RFC 9110 allows. */
+export function parseByteRange(
+  header: string | undefined,
+  fileSize: number,
+): { readonly start: number; readonly end: number } | "unsatisfiable" | undefined {
+  const match = header?.trim().match(/^bytes=(\d+)-(\d*)$/);
+  if (!match) return undefined;
+  const start = Number(match[1]);
+  const end = match[2] ? Math.min(Number(match[2]), fileSize - 1) : fileSize - 1;
+  return start > end || start >= fileSize ? "unsatisfiable" : { start, end };
+}
+
 const isServableFile = Effect.fn("mock-update-server.isServableFile")(function* (
   rootRealPath: string,
   filePath: string,
@@ -126,8 +138,31 @@ const makeMockUpdateRouteLayer = (rootRealPath: string) => {
         return HttpServerResponse.text("Not Found", { status: 404 });
       }
 
+      const fileSize = Number((yield* (yield* FileSystem.FileSystem).stat(filePath)).size);
+      const range = parseByteRange(request.headers["range"], fileSize);
+      if (range === "unsatisfiable") {
+        return HttpServerResponse.empty({
+          status: 416,
+          headers: { "content-range": `bytes */${fileSize}` },
+        });
+      }
+      if (range) {
+        yield* Effect.logInfo(`Serving ${filePath} bytes ${range.start}-${range.end}`);
+        return yield* HttpServerResponse.file(filePath, {
+          status: 206,
+          offset: range.start,
+          bytesToRead: range.end - range.start + 1,
+          headers: {
+            "accept-ranges": "bytes",
+            "content-range": `bytes ${range.start}-${range.end}/${fileSize}`,
+          },
+        });
+      }
       yield* Effect.logInfo(`Serving file: ${filePath}`);
-      return yield* HttpServerResponse.file(filePath, { status: 200 });
+      return yield* HttpServerResponse.file(filePath, {
+        status: 200,
+        headers: { "accept-ranges": "bytes" },
+      });
     }).pipe(
       Effect.catchCause((cause) =>
         Effect.gen(function* () {
