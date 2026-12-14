@@ -100,6 +100,11 @@ export default defineConfig({
       },
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
+      define: {
+        __YUNOO_LOCAL_UPDATE_FEED__: JSON.stringify(
+          process.env.YUNOO_DESKTOP_LOCAL_UPDATE_FEED === "1",
+        ),
+      },
       clean: true,
       deps: {
         alwaysBundle: (id) => !id.startsWith("node:") && !isMainProcessExternal(id),

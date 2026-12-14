@@ -53,6 +53,7 @@ export interface UpdatesHarnessOptions {
   readonly env?: Record<string, string>;
   readonly answers?: ReadonlyArray<FeedAnswer>;
   readonly quitAndInstallFails?: boolean;
+  readonly localFeedBuild?: boolean;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -142,6 +143,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   });
 
   const layer = DesktopUpdates.layer.pipe(
+    Layer.provide(
+      Layer.succeed(DesktopUpdates.LocalUpdateFeedBuild, options.localFeedBuild ?? false),
+    ),
     Layer.provide(layerFileSystem),
     Layer.provideMerge(layerUpdater),
     Layer.provideMerge(layerElectron),

@@ -40,6 +40,20 @@ const encodeState = Schema.encodeEffect(DesktopUpdateStateSchema);
 const RELEASE_URL_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/tag/v";
 const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 
+declare const __YUNOO_LOCAL_UPDATE_FEED__: boolean | undefined;
+
+/**
+ * True only in a build made with YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 (the update rehearsals and local
+ * tests); release.yml never sets it, so release builds ignore the mock feed port.
+ */
+export const LocalUpdateFeedBuild = Context.Reference<boolean>(
+  "@yunoo/desktop/updates/LocalUpdateFeedBuild",
+  {
+    defaultValue: () =>
+      typeof __YUNOO_LOCAL_UPDATE_FEED__ !== "undefined" && __YUNOO_LOCAL_UPDATE_FEED__ === true,
+  },
+);
+
 type CheckReason = "startup" | "interval" | "resume" | "auto-check-enabled" | "manual";
 
 export class DesktopUpdates extends Context.Service<
@@ -63,6 +77,7 @@ const { logInfo, logWarning, logError } = makeComponentLogger("desktop-updater")
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const config = yield* DesktopConfig.DesktopConfig;
+  const localFeedBuild = yield* LocalUpdateFeedBuild;
   const fileSystem = yield* FileSystem.FileSystem;
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const desktopState = yield* DesktopState.DesktopState;
@@ -106,14 +121,12 @@ export const make = Effect.gen(function* () {
     }
     const appUpdateYml = environment.path.join(environment.resourcesPath, "app-update.yml");
     const hasFeed = yield* fileSystem.exists(appUpdateYml).pipe(Effect.orElseSucceed(() => false));
-    // A release build ships app-update.yml, so the mock port only applies to a build that lacks it.
-    const mockPort = hasFeed ? Option.none<number>() : config.mockUpdateServerPort;
-    if (hasFeed && Option.isSome(config.mockUpdateServerPort)) {
-      yield* logWarning("ignored the mock update feed port: this build has its own feed");
+    if (!localFeedBuild && Option.isSome(config.mockUpdateServerPort)) {
+      yield* logWarning("ignored the mock update feed port: this is not a local feed build");
     }
     return {
-      disabledReason: hasFeed || Option.isSome(mockPort) ? null : "no-feed",
-      mockPort,
+      disabledReason: hasFeed ? null : "no-feed",
+      mockPort: localFeedBuild ? config.mockUpdateServerPort : Option.none<number>(),
     };
   });
 

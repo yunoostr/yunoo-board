@@ -155,9 +155,9 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("reads the local mock feed when its port is set and the build has no feed", () => {
+  it.effect("reads the local mock feed when its port is set in a local feed build", () => {
     const harness = makeHarness({
-      hasAppUpdateYml: false,
+      localFeedBuild: true,
       env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
     });
     return Effect.gen(function* () {
@@ -168,27 +168,32 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("ignores the mock feed port in a build that ships its own feed", () => {
+  it.effect("ignores the mock feed port in a release build", () => {
     const harness = makeHarness({ env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" } });
-    return Effect.gen(function* () {
-      yield* (yield* DesktopUpdates.DesktopUpdates).configure;
-      assert.deepEqual(harness.feedUrls, []);
-    }).pipe(Effect.provide(harness.layer), Effect.scoped);
-  });
-
-  it.effect("ignores the mock feed port when the app is not packaged", () => {
-    const harness = makeHarness({
-      isPackaged: false,
-      hasAppUpdateYml: false,
-      env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
-    });
     return Effect.gen(function* () {
       const updates = yield* DesktopUpdates.DesktopUpdates;
       yield* updates.configure;
       assert.deepEqual(harness.feedUrls, []);
-      assert.equal((yield* updates.getState).status, "disabled");
+      assert.equal((yield* updates.getState).status, "idle");
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
+
+  it.effect(
+    "ignores the mock feed port when the app is not packaged, even in a local build",
+    () => {
+      const harness = makeHarness({
+        isPackaged: false,
+        localFeedBuild: true,
+        env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
+      });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.deepEqual(harness.feedUrls, []);
+        assert.equal((yield* updates.getState).status, "disabled");
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
 
   it.effect("reaches downloaded from the check result when no downloaded event came", () => {
     const harness = makeHarness({
