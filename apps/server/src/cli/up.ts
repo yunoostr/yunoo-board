@@ -145,40 +145,60 @@ const AGENTS: ReadonlyArray<{
   { name: "OpenCode", binary: "opencode" },
 ];
 
+const AGENT_LOOKUP_TIMEOUT = "5 seconds";
+
 /**
- * The PATH of a login shell, not of this terminal's, plus the vendor install folders: the service
- * gets both when it launches an agent.
+ * Which binaries a login shell finds, on its own PATH and not this terminal's, plus the vendor
+ * install folders: the service gets both when it launches an agent. A slow or stuck profile ends
+ * the lookup and finds nothing.
  */
-const isOnLoginPath = Effect.fn("cli.up.is_on_login_path")(function* (binary: string) {
+const binariesOnLoginPath = Effect.fn("cli.up.binaries_on_login_path")(function* (
+  binaries: ReadonlyArray<string>,
+) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const platform = yield* HostProcess.Platform;
-  const windows = platform === "win32";
-  const folders = vendorCliInstallDirectories({
-    platform,
-    home: yield* HostProcess.HomeDirectory,
-    env: yield* HostProcess.Environment,
-  }).join(":");
-  return yield* spawner
-    .exitCode(
-      ChildProcess.make(
-        windows ? "where.exe" : "sh",
-        windows ? [binary] : ["-lc", 'PATH="$PATH:$1"; command -v "$2"', "sh", folders, binary],
-        { stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-      ),
-    )
-    .pipe(
-      Effect.map((code) => code === 0),
-      Effect.orElseSucceed(() => false),
-    );
+  const options = { stdin: "ignore", stderr: "ignore" } as const;
+  const lookup =
+    platform === "win32"
+      ? Effect.forEach(binaries, (binary) =>
+          spawner
+            .exitCode(ChildProcess.make("where.exe", [binary], { ...options, stdout: "ignore" }))
+            .pipe(Effect.map((code) => (code === 0 ? [binary] : []))),
+        ).pipe(Effect.map((found) => found.flat()))
+      : Effect.gen(function* () {
+          const folders = vendorCliInstallDirectories({
+            platform,
+            home: yield* HostProcess.HomeDirectory,
+            env: yield* HostProcess.Environment,
+          }).join(":");
+          const output = yield* spawner.string(
+            ChildProcess.make(
+              "sh",
+              [
+                "-lc",
+                'PATH="$PATH:$1"; shift; for b; do command -v "$b" >/dev/null && echo "$b"; done',
+                "sh",
+                folders,
+                ...binaries,
+              ],
+              options,
+            ),
+          );
+          return output.split("\n").map((line) => line.trim());
+        });
+  const found = yield* lookup.pipe(
+    Effect.timeout(AGENT_LOOKUP_TIMEOUT),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
+  return new Set(found);
 });
 
 const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
   const hostPlatform = yield* HostProcess.Platform;
   const platform =
     hostPlatform === "win32" ? "windows" : hostPlatform === "darwin" ? "darwin" : "linux";
-  const agents = yield* Effect.forEach(AGENTS, (agent) =>
-    Effect.map(isOnLoginPath(agent.binary), (found) => ({ ...agent, found })),
-  );
+  const onPath = yield* binariesOnLoginPath(AGENTS.map((agent) => agent.binary));
+  const agents = AGENTS.map((agent) => ({ ...agent, found: onPath.has(agent.binary) }));
   const missing = agents.filter((agent) => !agent.found);
   return [
     ...(missing.length === AGENTS.length
