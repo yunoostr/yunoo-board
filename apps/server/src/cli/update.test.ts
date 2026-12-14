@@ -114,12 +114,14 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
     readonly requestedVersion?: string;
     readonly allowDowngrade?: boolean;
     readonly service?: { readonly running: boolean };
+    readonly bundledWithDesktopApp?: boolean;
   }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
       const checksum = input.checksum ?? (yield* sha256(archiveBytes));
+      const earlierLines = (yield* TestConsole.logLines).length;
       const serviceInstalls: Array<{
         readonly version: string;
         readonly start: boolean | undefined;
@@ -128,6 +130,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         baseDir,
         logsDir: path.join(baseDir, "logs"),
         currentVersion: "0.2.0",
+        bundledWithDesktopApp: input.bundledWithDesktopApp ?? false,
         requestedVersion: input.requestedVersion,
         allowDowngrade: input.allowDowngrade ?? false,
         assumeYes: true,
@@ -161,12 +164,32 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         fs.exists(pinnedRuntimePaths(path, baseDir, version, "linux").sentinelPath);
       return {
         exit,
+        versionsDirExists: yield* fs.exists(path.join(baseDir, "runtime", "versions")),
         error: exit._tag === "Failure" ? String(exit.cause) : undefined,
-        output: (yield* TestConsole.logLines).join("\n"),
+        output: (yield* TestConsole.logLines).slice(earlierLines).join("\n"),
         installed,
         serviceInstalls,
       };
     }).pipe(Effect.provide(TestConsole.layer));
+
+  it.effect("sends the desktop app's command back to the app without contacting GitHub", () =>
+    Effect.gen(function* () {
+      for (const requested of [{}, { requestedVersion: "0.3.0" }]) {
+        const result = yield* update({
+          latest: "0.3.0",
+          offline: true,
+          bundledWithDesktopApp: true,
+          ...requested,
+        });
+        assert.equal(result.exit._tag, "Success");
+        assert.equal(
+          result.output,
+          "This yunoo command comes with the desktop app and updates with it.\nOpen yunoo, then Settings → Updates → Check for Updates.",
+        );
+        assert.isFalse(result.versionsDirExists);
+      }
+    }).pipe(Effect.scoped),
+  );
 
   it.effect("says so when the latest release is already installed", () =>
     Effect.gen(function* () {
@@ -182,6 +205,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       assert.equal(result.exit._tag, "Success");
       assert.include(result.output, "Updated to yunoo 0.3.0.");
       assert.isTrue(yield* result.installed("0.3.0"));
+      assert.isTrue(result.versionsDirExists);
     }).pipe(Effect.scoped),
   );
 

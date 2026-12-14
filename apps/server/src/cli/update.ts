@@ -59,6 +59,10 @@ const SERVICE_NOT_RESTARTED =
   "Updated, but the service did not restart. Run yunoo service status to see why.";
 const SERVICE_NOT_UPDATED =
   "Updated, but the stopped service still points at the old version. Run yunoo service status to see why.";
+const UPDATES_WITH_DESKTOP_APP = [
+  "This yunoo command comes with the desktop app and updates with it.",
+  "Open yunoo, then Settings → Updates → Check for Updates.",
+].join("\n");
 
 const decodeLatestRelease = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ tag_name: Schema.String })),
@@ -245,6 +249,8 @@ export const updateCommand = Command.make("update", {
         baseDir: config.baseDir,
         logsDir: config.logsDir,
         currentVersion: packageJson.version,
+        // Only the desktop app's Electron runs the bundled CLI; install.sh's is a Node executable.
+        bundledWithDesktopApp: process.versions.electron !== undefined,
         requestedVersion: Option.getOrUndefined(flags.version),
         allowDowngrade: flags.allowDowngrade,
         assumeYes: flags.yes,
@@ -298,12 +304,17 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   readonly baseDir: string;
   readonly logsDir: string;
   readonly currentVersion: string;
+  readonly bundledWithDesktopApp: boolean;
   readonly requestedVersion: string | undefined;
   readonly allowDowngrade: boolean;
   readonly assumeYes: boolean;
   /** The service manager that installs `cliVersion`, since the running one installs only itself. */
   readonly serviceFor: (cliVersion: string) => ReturnType<typeof BootService.layer>;
 }) {
+  if (input.bundledWithDesktopApp) {
+    yield* Console.log(UPDATES_WITH_DESKTOP_APP);
+    return;
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const runner = yield* ProcessRunner.ProcessRunner;
