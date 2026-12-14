@@ -1,0 +1,271 @@
+import { assert, describe, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as DesktopShutdown from "../app/DesktopShutdown.ts";
+import * as DesktopUpdates from "./DesktopUpdates.ts";
+import { makeHarness, NEWER, OFFLINE, UP_TO_DATE } from "./updatesTestHarness.ts";
+
+const startupCheck = TestClock.adjust(DesktopUpdates.STARTUP_CHECK_DELAY);
+const intervalCheck = TestClock.adjust(DesktopUpdates.CHECK_INTERVAL);
+const settle = Effect.yieldNow.pipe(Effect.repeat({ times: 10 }));
+
+describe("DesktopUpdates", () => {
+  it.effect("configures electron-updater for the stable feed with background downloads", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      yield* (yield* DesktopUpdates.DesktopUpdates).configure;
+      const [options] = harness.updaterOptions;
+      assert.deepInclude(options, {
+        autoDownload: true,
+        autoInstallOnAppQuit: true,
+        allowPrerelease: false,
+        allowDowngrade: false,
+      });
+      assert.deepEqual(harness.feedUrls, []);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect(
+    "goes through checking, available, downloading and downloaded for a newer version",
+    () => {
+      const harness = makeHarness({ answers: [NEWER] });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* TestClock.adjust(Duration.seconds(29));
+        assert.equal(harness.checkCount(), 0);
+        yield* TestClock.adjust(Duration.seconds(1));
+
+        assert.equal(harness.checkCount(), 1);
+        assert.deepEqual(harness.statuses(), [
+          "idle",
+          "checking",
+          "available",
+          "downloading",
+          "downloading",
+          "downloading",
+          "downloaded",
+          "downloaded",
+        ]);
+        const state = yield* updates.getState;
+        assert.deepInclude(state, {
+          status: "downloaded",
+          version: "0.3.1",
+          currentVersion: "0.3.0",
+          releaseNotes: "<p>Fixes</p>",
+          releaseUrl: "https://github.com/yunoostr/yunoo-board/releases/tag/v0.3.1",
+        });
+        assert.isNotNull(state.lastCheckedAt);
+        assert.deepEqual(
+          harness.sentStates.flatMap((sent) =>
+            sent.status === "downloading" ? [sent.percent] : [],
+          ),
+          [0, 42, 100],
+        );
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
+
+  it.effect("returns to idle with a fresh lastCheckedAt when there is no newer version", () => {
+    const harness = makeHarness({ answers: [UP_TO_DATE, UP_TO_DATE] });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      const first = yield* updates.getState;
+      assert.equal(first.status, "idle");
+      assert.isNotNull(first.lastCheckedAt);
+
+      yield* intervalCheck;
+      const second = yield* updates.getState;
+      assert.equal(harness.checkCount(), 2);
+      assert.equal(second.status, "idle");
+      assert.isTrue(second.lastCheckedAt! > first.lastCheckedAt!);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("turns an offline check into an error without a window, and checks again later", () => {
+    const harness = makeHarness({ answers: [OFFLINE, UP_TO_DATE] });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "error",
+        message: "net::ERR_INTERNET_DISCONNECTED",
+      });
+
+      yield* intervalCheck;
+      assert.equal(harness.checkCount(), 2);
+      assert.equal((yield* updates.getState).status, "idle");
+      assert.deepEqual(harness.statuses().slice(-3), ["checking", "idle", "idle"]);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect(
+    "sends no request with updateAutoCheck off until the user checks or turns it on",
+    () => {
+      const harness = makeHarness({ autoCheck: false });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* startupCheck;
+        yield* intervalCheck;
+        yield* intervalCheck;
+        harness.resume();
+        assert.equal(harness.checkCount(), 0);
+        assert.isFalse((yield* updates.getState).autoCheck);
+
+        yield* updates.check;
+        assert.equal(harness.checkCount(), 1);
+
+        const state = yield* updates.setAutoCheck(true);
+        assert.equal(harness.checkCount(), 2);
+        assert.isTrue(state.autoCheck);
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
+
+  it.effect("is disabled and sends no request when the app is not packaged", () => {
+    const harness = makeHarness({ isPackaged: false });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      yield* intervalCheck;
+      harness.resume();
+      const state = yield* updates.check;
+      assert.deepInclude(state, { status: "disabled", reason: "not-packaged" });
+      assert.equal(harness.checkCount(), 0);
+      assert.deepEqual(harness.updaterOptions, []);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("is disabled when the app has no app-update.yml", () => {
+    const harness = makeHarness({ hasAppUpdateYml: false });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, { status: "disabled", reason: "no-feed" });
+      assert.equal(harness.checkCount(), 0);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("reads the local mock feed when its port is set", () => {
+    const harness = makeHarness({ env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" } });
+    return Effect.gen(function* () {
+      yield* (yield* DesktopUpdates.DesktopUpdates).configure;
+      assert.deepEqual(harness.feedUrls, ["http://localhost:4141"]);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("runs one check at a time", () =>
+    Effect.gen(function* () {
+      const release = yield* Deferred.make<void>();
+      const harness = makeHarness({
+        answers: [{ events: UP_TO_DATE.events, hold: Deferred.await(release) }],
+      });
+      yield* Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* startupCheck;
+        yield* updates.check;
+        assert.equal(harness.checkCount(), 1);
+        yield* Deferred.succeed(release, undefined);
+        yield* settle;
+        yield* updates.check;
+        assert.equal(harness.checkCount(), 2);
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    }),
+  );
+
+  it.effect("checks on wake only when the last check is more than 4 hours old", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      yield* (yield* DesktopUpdates.DesktopUpdates).configure;
+      harness.resume();
+      assert.equal(harness.checkCount(), 1);
+      yield* TestClock.adjust(Duration.hours(3));
+      harness.resume();
+      assert.equal(harness.checkCount(), 2);
+      yield* TestClock.adjust(Duration.minutes(59));
+      harness.resume();
+      assert.equal(harness.checkCount(), 2);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("does not offer an update whose download fails after its downloaded event", () => {
+    const harness = makeHarness({
+      answers: [
+        {
+          events: [...NEWER.events, { type: "error", message: "Code signature did not match" }],
+          fails: true,
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "error",
+        message: "Code signature did not match",
+      });
+      assert.notInclude(harness.statuses(), "downloaded");
+      assert.isFalse(yield* updates.install("0.3.1"));
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("refuses to install a version other than the downloaded one", () => {
+    const harness = makeHarness({ answers: [NEWER] });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.isFalse(yield* updates.install("0.3.1"));
+      yield* startupCheck;
+      assert.isFalse(yield* updates.install("0.3.2"));
+      assert.isFalse(yield* updates.install("0.3.0"));
+      assert.deepEqual(harness.steps, []);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("installs the downloaded version after the same shutdown as Quit", () => {
+    const harness = makeHarness({ answers: [NEWER] });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      const shutdown = yield* DesktopShutdown.DesktopShutdown;
+      yield* updates.configure;
+      yield* startupCheck;
+
+      assert.isTrue(yield* updates.install("0.3.1"));
+      yield* shutdown.awaitRequest;
+      assert.deepEqual(harness.steps, ["flushMainWindowBounds", "destroyAll"]);
+      assert.isFalse(yield* updates.install("0.3.1"));
+
+      yield* shutdown.markComplete;
+      yield* settle;
+      assert.deepEqual(harness.steps, ["flushMainWindowBounds", "destroyAll", "quitAndInstall"]);
+
+      yield* TestClock.adjust(DesktopUpdates.INSTALL_QUIT_TIMEOUT);
+      assert.equal(harness.steps.at(-1), "quit");
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("quits when installing fails after the shutdown", () => {
+    const harness = makeHarness({ answers: [NEWER], quitAndInstallFails: true });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      const shutdown = yield* DesktopShutdown.DesktopShutdown;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.isTrue(yield* updates.install("0.3.1"));
+      yield* shutdown.markComplete;
+      yield* settle;
+      assert.deepEqual(harness.steps.slice(-2), ["quitAndInstall", "quit"]);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+});

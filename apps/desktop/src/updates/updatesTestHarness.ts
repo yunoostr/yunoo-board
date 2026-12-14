@@ -1,0 +1,165 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { DesktopUpdateStateSchema, type DesktopUpdateState } from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+
+import * as DesktopConfig from "../app/DesktopConfig.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopShutdown from "../app/DesktopShutdown.ts";
+import * as DesktopState from "../app/DesktopState.ts";
+import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
+import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import * as IpcChannels from "../ipc/channels.ts";
+import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+import * as DesktopWindow from "../window/DesktopWindow.ts";
+import * as DesktopUpdates from "./DesktopUpdates.ts";
+
+const decodeState = Schema.decodeUnknownSync(DesktopUpdateStateSchema);
+
+/** What the feed answers to one check: the events electron-updater emits, then success or failure. */
+export interface FeedAnswer {
+  readonly events: ReadonlyArray<ElectronUpdater.ElectronUpdaterEvent>;
+  readonly fails?: boolean;
+  /** Holds the check open until this effect completes. */
+  readonly hold?: Effect.Effect<void>;
+}
+
+export const NEWER: FeedAnswer = {
+  events: [
+    { type: "update-available", version: "0.3.1" },
+    { type: "download-progress", percent: 42.7 },
+    { type: "download-progress", percent: 100 },
+    { type: "update-downloaded", version: "0.3.1", releaseNotes: "<p>Fixes</p>" },
+  ],
+};
+export const UP_TO_DATE: FeedAnswer = { events: [{ type: "update-not-available" }] };
+export const OFFLINE: FeedAnswer = {
+  events: [{ type: "error", message: "net::ERR_INTERNET_DISCONNECTED" }],
+  fails: true,
+};
+
+export interface UpdatesHarnessOptions {
+  readonly isPackaged?: boolean;
+  readonly hasAppUpdateYml?: boolean;
+  readonly autoCheck?: boolean;
+  readonly env?: Record<string, string>;
+  readonly answers?: ReadonlyArray<FeedAnswer>;
+  readonly quitAndInstallFails?: boolean;
+}
+
+export function makeHarness(options: UpdatesHarnessOptions = {}) {
+  const answers = [...(options.answers ?? [])];
+  const sentStates: DesktopUpdateState[] = [];
+  const options_: ElectronUpdater.ElectronUpdaterOptions[] = [];
+  const feedUrls: string[] = [];
+  const steps: string[] = [];
+  let checkCount = 0;
+  let listener: ((event: ElectronUpdater.ElectronUpdaterEvent) => void) | undefined;
+  let resume: (() => void) | undefined;
+
+  const layerUpdater = Layer.succeed(ElectronUpdater.ElectronUpdater, {
+    setOptions: (value) => Effect.sync(() => void options_.push(value)),
+    setGenericFeedUrl: (url) => Effect.sync(() => void feedUrls.push(url)),
+    checkForUpdates: Effect.gen(function* () {
+      checkCount += 1;
+      const answer = answers.shift() ?? UP_TO_DATE;
+      for (const event of answer.events) listener?.(event);
+      if (answer.hold) yield* answer.hold;
+      if (answer.fails) {
+        return yield* new ElectronUpdater.ElectronUpdaterCheckError({ cause: "offline" });
+      }
+    }),
+    quitAndInstall: Effect.suspend(() => {
+      steps.push("quitAndInstall");
+      return options.quitAndInstallFails
+        ? Effect.fail(new ElectronUpdater.ElectronUpdaterInstallError({ cause: "boom" }))
+        : Effect.void;
+    }),
+    onEvent: (next) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          listener = next;
+        }),
+        () =>
+          Effect.sync(() => {
+            listener = undefined;
+          }),
+      ),
+  } satisfies ElectronUpdater.ElectronUpdater["Service"]);
+
+  const layerElectron = Layer.mergeAll(
+    Layer.mock(ElectronPowerMonitor.ElectronPowerMonitor, {
+      onSimpleEvent: (_event, next) =>
+        Effect.acquireRelease(
+          Effect.sync(() => {
+            resume = next;
+          }),
+          () =>
+            Effect.sync(() => {
+              resume = undefined;
+            }),
+        ),
+    }),
+    // Any other ElectronWindow call, such as opening a window, dies.
+    Layer.mock(ElectronWindow.ElectronWindow, {
+      sendAll: (channel, state) =>
+        Effect.sync(() => {
+          if (channel === IpcChannels.UPDATE_STATE_CHANNEL) sentStates.push(decodeState(state));
+        }),
+      destroyAll: Effect.sync(() => void steps.push("destroyAll")),
+    }),
+    Layer.mock(ElectronApp.ElectronApp, { quit: Effect.sync(() => void steps.push("quit")) }),
+    Layer.mock(DesktopWindow.DesktopWindow, {
+      flushMainWindowBounds: Effect.sync(() => void steps.push("flushMainWindowBounds")),
+    }),
+  );
+
+  const env = { YUNOO_HOME: `/tmp/yunoo-desktop-updates-test-${process.pid}`, ...options.env };
+  const layerEnvironment = DesktopEnvironment.layer({
+    dirname: "/repo/apps/desktop/src",
+    homeDirectory: `/tmp/yunoo-desktop-updates-home-${process.pid}`,
+    platform: "darwin",
+    processArch: "arm64",
+    appVersion: "0.3.0",
+    appPath: "/repo",
+    isPackaged: options.isPackaged ?? true,
+    resourcesPath: "/app/resources",
+    runningUnderArm64Translation: false,
+  }).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, DesktopConfig.layerTest(env))));
+
+  const layerFileSystem = FileSystem.layerNoop({
+    exists: (path) =>
+      Effect.succeed(path === "/app/resources/app-update.yml" && (options.hasAppUpdateYml ?? true)),
+  });
+
+  const layer = DesktopUpdates.layer.pipe(
+    Layer.provide(layerFileSystem),
+    Layer.provideMerge(layerUpdater),
+    Layer.provideMerge(layerElectron),
+    Layer.provideMerge(DesktopShutdown.layer),
+    Layer.provideMerge(DesktopState.layer),
+    Layer.provideMerge(
+      DesktopAppSettings.layerTest({
+        ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+        updateAutoCheck: options.autoCheck ?? true,
+      }),
+    ),
+    Layer.provideMerge(DesktopConfig.layerTest(env)),
+    Layer.provideMerge(layerEnvironment),
+  );
+
+  return {
+    layer,
+    sentStates,
+    statuses: () => sentStates.map((state) => state.status),
+    updaterOptions: options_,
+    feedUrls,
+    steps,
+    checkCount: () => checkCount,
+    resume: () => resume?.(),
+  };
+}
