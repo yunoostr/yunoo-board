@@ -1045,6 +1045,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("about version update source rebuild")],
   },
   {
+    id: "update-auto-check",
+    title: msg("Check for updates automatically"),
+    to: "/settings/about",
+    searchTerms: [msg("updates upgrade new version release github download restart")],
+    desktopOnly: true,
+  },
+  {
     id: "cli-command",
     title: msg("yunoo command"),
     to: "/settings/about",

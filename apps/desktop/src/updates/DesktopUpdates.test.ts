@@ -123,11 +123,44 @@ describe("DesktopUpdates", () => {
         assert.equal(harness.checkCount(), 1);
 
         const state = yield* updates.setAutoCheck(true);
+        yield* settle;
         assert.equal(harness.checkCount(), 2);
         assert.isTrue(state.autoCheck);
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     },
   );
+
+  it.effect("does not wait for the download when the switch turns on or a check starts", () => {
+    const release = Deferred.makeUnsafe<void>();
+    const harness = makeHarness({
+      autoCheck: false,
+      answers: [
+        { events: NEWER.events, hold: Deferred.await(release) },
+        { events: UP_TO_DATE.events },
+      ],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+
+      const enabled = yield* updates.setAutoCheck(true);
+      assert.isTrue(enabled.autoCheck);
+      assert.equal(harness.checkCount(), 1);
+      assert.equal((yield* updates.getState).status, "downloading");
+
+      const started = yield* updates.checkInBackground;
+      assert.equal(started.status, "downloading");
+      assert.equal(harness.checkCount(), 1);
+
+      yield* Deferred.succeed(release, undefined);
+      yield* settle;
+      assert.equal((yield* updates.getState).status, "downloaded");
+
+      yield* updates.checkInBackground;
+      yield* settle;
+      assert.equal(harness.checkCount(), 2);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
 
   it.effect("is disabled and sends no request when the app is not packaged", () => {
     const harness = makeHarness({ isPackaged: false });

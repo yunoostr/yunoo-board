@@ -29,6 +29,8 @@ import { resolvePastedPath } from "@yunoo/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { AboutVersionTitle } from "./AboutVersionTitle";
+import { UpdatesSettings } from "./UpdatesSettings";
+import { getDesktopUpdatesBridge } from "~/state/desktopUpdates";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
@@ -149,11 +151,13 @@ function AboutVersionSection() {
 
   return (
     <>
-      <SettingsRow
-        id={setting("app-version").id}
-        title={<AboutVersionTitle />}
-        description={gt`Updates come from source. Pull the latest changes in the repository and rebuild.`}
-      />
+      {getDesktopUpdatesBridge() ? null : (
+        <SettingsRow
+          id={setting("app-version").id}
+          title={<AboutVersionTitle />}
+          description={gt`Updates come from source. Pull the latest changes in the repository and rebuild.`}
+        />
+      )}
       {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
     </>
   );
@@ -2173,6 +2177,7 @@ export function AboutSettingsPanel() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   return (
     <SettingsPageContainer>
+      <UpdatesSettings />
       <SettingsSection id="about" title={gt`App`}>
         {primaryPolicy ? (
           <SettingsRow
