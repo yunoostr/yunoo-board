@@ -39,6 +39,9 @@ export function cliArchiveFileName(version: string, platformKey: CliArchivePlatf
 
 const CLI_RELEASE_DEFAULT_BASE_URL = `https://github.com/${REPOSITORY_SLUG}/releases/download`;
 
+/** release.yml marks only stable releases latest; asked for JSON, github.com answers `{ "tag_name": ... }`. */
+export const CLI_RELEASE_LATEST_URL = `https://github.com/${REPOSITORY_SLUG}/releases/latest`;
+
 export function cliReleaseDownloadBaseUrl(
   version: string,
   baseUrl: string | undefined = CLI_RELEASE_DEFAULT_BASE_URL,

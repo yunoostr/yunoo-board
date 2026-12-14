@@ -1,6 +1,6 @@
 # Updating yunoo
 
-yunoo never checks for a new version of itself, so you update it yourself.
+The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update`.
 
 ## Update the desktop app
 
@@ -8,7 +8,26 @@ Download the new file from the [latest release](https://github.com/yunoostr/yuno
 
 ## Update the `yunoo` command
 
-If you installed the command with the install script, run it again: it follows the latest stable release. If you unpacked an archive, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
+```bash
+yunoo update
+```
+
+It looks up the latest stable release, asks before it goes on (running agent turns stop), downloads the archive for your machine and checks its SHA256. Then it points the `yunoo` command and the background service at the new version. A running service restarts; a stopped one stays stopped until `yunoo service restart`. Your threads and settings stay, and clients reconnect on their own.
+
+| Command                                | What it does                                            |
+| -------------------------------------- | ------------------------------------------------------- |
+| `yunoo update`                         | Move to the latest stable release.                      |
+| `yunoo update 0.2.1`                   | Install this exact version.                             |
+| `yunoo update 0.2.0 --allow-downgrade` | Go back to an older version.                            |
+| `yunoo update --yes`                   | Don't ask. Needed from a script or over `ssh host cmd`. |
+
+It exits with 1 when it fails, and 0 otherwise. When it fails, the `yunoo` command keeps pointing at a version that works:
+
+- `Could not reach GitHub. Nothing changed.`: check the network and run it again.
+- `Checksum mismatch for <archive>. Nothing changed.`: the download was altered or cut short. Run it again; report it if it keeps happening.
+- `Updated, but the service did not restart.`: the new version is installed. `yunoo service status` says why the service is down.
+
+To download from a mirror of the GitHub release files, set `YUNOO_RELEASE_BASE_URL`, as for the install script. The latest version is still looked up on github.com, so on a machine that reaches only the mirror, run `yunoo update <version>`. If you unpacked an archive by hand, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
 
 ## Update from source
 
@@ -20,7 +39,7 @@ vp i
 vp run build
 ```
 
-Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own. `yunoo update` prints these steps.
+Then restart yunoo. With `vp run dev`, the dev server picks up the new code on its own.
 
 Clients and servers can run on different machines and must share a compatible orchestration protocol. When a connection is blocked because the server is older than the client, update yunoo on the server's machine the same way.
 

@@ -510,7 +510,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 
 /** Whether an install failed because the release source does not publish the version for this machine. */
-const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
+export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
     (error.step.startsWith("downloading the yunoo release") &&
@@ -643,6 +643,36 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
 
 export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =>
   pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
+
+/** A `validate` for {@link ensurePinnedRuntimeInstalled}: the runtime starts and reports `version`. */
+export const checkPinnedRuntimeVersion =
+  (runner: ProcessRunner.ProcessRunner["Service"], version: string) =>
+  (runtime: PinnedRuntimePaths) =>
+    runner
+      .run({
+        command: pinnedRuntimeCommand(runtime).command,
+        args: [...pinnedRuntimeCommand(runtime).args, "--version"],
+        timeout: Duration.seconds(30),
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new PinnedRuntimeInstallError({ step: "verifying the pinned yunoo runtime", cause }),
+        ),
+        Effect.flatMap((result) => {
+          const reportedVersion = /\bv(\S+)\s*$/.exec(result.stdout)?.[1];
+          return result.code === 0 && reportedVersion === version
+            ? Effect.void
+            : Effect.fail(
+                new PinnedRuntimeInstallError({
+                  step: "verifying the pinned yunoo runtime",
+                  exitCode: Number(result.code),
+                  stdoutLength: result.stdout.length,
+                  stderrLength: result.stderr.length,
+                }),
+              );
+        }),
+      );
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
 const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";
@@ -805,7 +835,7 @@ export const readPosixLauncherTarget = Effect.fn("cloud.pinned_runtime.read_posi
  * into this home's runtime/versions it was run through, if any, then, since a script execs the
  * executable and argv0 names it, every unedited {@link posixLauncherScript} that runs it, PATH first.
  */
-const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers")(
+export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers")(
   function* (input: { readonly launchedAs: string; readonly versionsDir: string }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
