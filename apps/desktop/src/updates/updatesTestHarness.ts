@@ -3,6 +3,7 @@ import { DesktopUpdateStateSchema, type DesktopUpdateState } from "@yunoo/contra
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -23,6 +24,8 @@ const decodeState = Schema.decodeUnknownSync(DesktopUpdateStateSchema);
 /** What the feed answers to one check: the events electron-updater emits, then success or failure. */
 export interface FeedAnswer {
   readonly events: ReadonlyArray<ElectronUpdater.ElectronUpdaterEvent>;
+  /** What the check result carries once the download has finished. */
+  readonly downloaded?: ElectronUpdater.ElectronUpdaterDownload;
   readonly fails?: boolean;
   /** Holds the check open until this effect completes. */
   readonly hold?: Effect.Effect<void>;
@@ -33,8 +36,9 @@ export const NEWER: FeedAnswer = {
     { type: "update-available", version: "0.3.1" },
     { type: "download-progress", percent: 42.7 },
     { type: "download-progress", percent: 100 },
-    { type: "update-downloaded", version: "0.3.1", releaseNotes: "<p>Fixes</p>" },
+    { type: "update-downloaded", version: "0.3.1" },
   ],
+  downloaded: { version: "0.3.1", releaseNotes: "<p>Fixes</p>" },
 };
 export const UP_TO_DATE: FeedAnswer = { events: [{ type: "update-not-available" }] };
 export const OFFLINE: FeedAnswer = {
@@ -49,6 +53,7 @@ export interface UpdatesHarnessOptions {
   readonly env?: Record<string, string>;
   readonly answers?: ReadonlyArray<FeedAnswer>;
   readonly quitAndInstallFails?: boolean;
+  readonly localFeedBuild?: boolean;
 }
 
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
@@ -72,6 +77,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       if (answer.fails) {
         return yield* new ElectronUpdater.ElectronUpdaterCheckError({ cause: "offline" });
       }
+      return Option.fromNullishOr(answer.downloaded);
     }),
     quitAndInstall: Effect.suspend(() => {
       steps.push("quitAndInstall");
@@ -137,6 +143,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   });
 
   const layer = DesktopUpdates.layer.pipe(
+    Layer.provide(
+      Layer.succeed(DesktopUpdates.LocalUpdateFeedBuild, options.localFeedBuild ?? false),
+    ),
     Layer.provide(layerFileSystem),
     Layer.provideMerge(layerUpdater),
     Layer.provideMerge(layerElectron),

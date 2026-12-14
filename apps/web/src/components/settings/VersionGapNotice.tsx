@@ -11,7 +11,6 @@ import { msg, T, useGT, useMessages } from "gt-react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { revealSettingsSearchTarget } from "./settingsSearch";
 
 export function VersionGapNotice({
   gap,
@@ -68,7 +67,6 @@ export function VersionGapNotice({
               updates
                 .check()
                 .catch((error) => console.error("Could not check for app updates", error));
-              revealSettingsSearchTarget("updates");
               void navigate({
                 to: "/settings/about",
                 hash: "updates",

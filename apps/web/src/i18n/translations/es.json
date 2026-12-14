@@ -5679,6 +5679,14 @@
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "Pregunta lo que quieras. @ archivos, $ skills, / comandos",
   "33d049d4935616a6": "Menú contextual",
+  "4e2dae5c8bcc5804": "Unable to restart to update",
+  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " is ready"],
+  "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
+  "4abee348e58b2712": "Restart to update",
+  "3921cceee05d5540": "What's new",
+  "e821adbeb7085e2f": "Later",
+  "428693c339324ea7": "The update installs the next time you quit yunoo.",
+  "8c190c6dd5cd42cb": ["Updated to yunoo ", ["version"]],
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir en el editor",
   "e24e37b097fc521a": ["Abrir en ", ["editor"]],
@@ -6457,6 +6465,20 @@
   "909d75a87db4ea85": "Días",
   "a91dd8bf0432d8e7": "Editar opciones de posponer",
   "8637f52504a3e1d3": "Posponer",
+  "4b28c0c50af58655": ["What's new in yunoo ", ["version"]],
+  "e52a8b8c6ce33c89": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent turn is running. It stops now and resumes after the update."],
+        "other": [["count"], " agent turns are running. They stop now and resume after the update."]
+      }
+    ]
+  ],
+  "c3b483da3d1794db": "View on GitHub",
+  "1189da9ade063b83": "Restart now?",
+  "bd90fd96c98e9c6f": "Restart",
   "696e95c6606be836": "Replay necesita un servidor de desarrollo con un proyecto y el proveedor Replay (dev).",
   "76f973099c6a6d74": ["Escenario de replay desconocido \"", ["model"], "\"."],
   "414d7c745e8f1b98": "Falló el replay",
@@ -20027,11 +20049,11 @@
   "e25df6b9850e7bcf": ["Downloading ", ["appName"], " ", ["version"], "…"],
   "00d0ac5f600ac195": ["Downloading ", ["appName"], " ", ["version"], "… ", ["percent"], "%"],
   "1f2822c8bcc01312": [["appName"], " ", ["version"], " is ready."],
+  "fb032e90c2de002d": ["Could not check for updates: ", ["message"]],
   "9fef611bb9011d93": ["Could not check for updates: ", ["message"], "."],
   "0657eb8ff8e05e4b": [["appName"], " is up to date."],
   "4f04b7c20e43056a": [["appName"], " is up to date. Last checked ", ["time"], "."],
   "d2fbc5b9c74083cf": "Could not restart to update",
-  "4abee348e58b2712": "Restart to update",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
   "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
@@ -20587,6 +20609,7 @@
   "c4828c33d09ed09c": "Adelante",
   "f66c0f73dc103e0b": "Inicio de yunoo",
   "21143a7105afc4b5": "Tracker issues",
+  "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
