@@ -334,6 +334,25 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.WINDOW_FULLSCREEN_STATE_CHANNEL, wrappedListener);
     };
   },
+  updates: {
+    getState: () => ipcRenderer.invoke(IpcChannels.UPDATE_GET_STATE_CHANNEL),
+    check: () => ipcRenderer.invoke(IpcChannels.UPDATE_CHECK_CHANNEL),
+    install: (version) => ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, version),
+    setAutoCheck: (enabled) =>
+      ipcRenderer.invoke(IpcChannels.UPDATE_SET_AUTO_CHECK_CHANNEL, enabled),
+    onState: (listener) => {
+      const wrappedListener = (
+        _event: Electron.IpcRendererEvent,
+        state: Parameters<typeof listener>[0],
+      ) => {
+        listener(state);
+      };
+      ipcRenderer.on(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.UPDATE_STATE_CHANNEL, wrappedListener);
+      };
+    },
+  },
   cliCommand: {
     getState: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_GET_STATE_CHANNEL),
     install: () => ipcRenderer.invoke(IpcChannels.CLI_COMMAND_INSTALL_CHANNEL),

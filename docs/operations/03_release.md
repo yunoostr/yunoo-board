@@ -16,28 +16,28 @@ Only a commit on `main` can be released: a publishing dispatch must run from `ma
 
 For version `0.2.0`:
 
-| File                               | What it is                                                             |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| `yunoo-0.2.0-darwin-arm64.tar.gz`  | CLI, macOS Apple Silicon                                               |
-| `yunoo-0.2.0-linux-x64.tar.gz`     | CLI, Linux x64                                                         |
-| `yunoo-0.2.0-linux-arm64.tar.gz`   | CLI, Linux arm64                                                       |
-| `yunoo-0.2.0-win32-x64.zip`        | CLI, Windows x64                                                       |
-| `yunoo-0.2.0-win32-arm64.zip`      | CLI, Windows arm64                                                     |
-| `yunoo-0.2.0-arm64.dmg`            | Desktop, macOS Apple Silicon                                           |
-| `yunoo-0.2.0-x64.dmg`              | Desktop, macOS Intel                                                   |
-| `yunoo-0.2.0-arm64.zip`            | Desktop update, macOS Apple Silicon (the signed app, zipped)           |
-| `yunoo-0.2.0-x64.zip`              | Desktop update, macOS Intel (the signed app, zipped)                   |
-| `yunoo-0.2.0-x64.exe`              | Desktop, Windows x64 (NSIS)                                            |
-| `yunoo-0.2.0-arm64.exe`            | Desktop, Windows arm64 (NSIS)                                          |
-| `yunoo-0.2.0-x86_64.AppImage`      | Desktop, Linux x64                                                     |
-| `yunoo-0.2.0-amd64.deb`            | Desktop, Linux x64                                                     |
-| `latest-mac.yml`                   | Update manifest, macOS: version, both `.zip` files and their SHA-512   |
-| `latest.yml`                       | Update manifest, Windows: version, both `.exe` files and their SHA-512 |
-| `latest-linux.yml`                 | Update manifest, Linux: version, the AppImage and its SHA-512          |
-| `*.zip.blockmap`, `*.exe.blockmap` | Block maps that let the updater download only the changed blocks       |
-| `SHA256SUMS`                       | SHA-256 of the CLI archives and the desktop apps above                 |
+| File                               | What it is                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `yunoo-0.2.0-darwin-arm64.tar.gz`  | CLI, macOS Apple Silicon                                                    |
+| `yunoo-0.2.0-linux-x64.tar.gz`     | CLI, Linux x64                                                              |
+| `yunoo-0.2.0-linux-arm64.tar.gz`   | CLI, Linux arm64                                                            |
+| `yunoo-0.2.0-win32-x64.zip`        | CLI, Windows x64                                                            |
+| `yunoo-0.2.0-win32-arm64.zip`      | CLI, Windows arm64                                                          |
+| `yunoo-0.2.0-arm64.dmg`            | Desktop, macOS Apple Silicon                                                |
+| `yunoo-0.2.0-x64.dmg`              | Desktop, macOS Intel                                                        |
+| `yunoo-0.2.0-arm64.zip`            | Desktop update, macOS Apple Silicon (the signed app, zipped)                |
+| `yunoo-0.2.0-x64.zip`              | Desktop update, macOS Intel (the signed app, zipped)                        |
+| `yunoo-0.2.0-x64.exe`              | Desktop, Windows x64 (NSIS)                                                 |
+| `yunoo-0.2.0-arm64.exe`            | Desktop, Windows arm64 (NSIS)                                               |
+| `yunoo-0.2.0-x86_64.AppImage`      | Desktop, Linux x64                                                          |
+| `yunoo-0.2.0-amd64.deb`            | Desktop, Linux x64                                                          |
+| `latest-mac.yml`                   | Update manifest, macOS: version, both `.zip` files and their SHA-512        |
+| `latest.yml`                       | Update manifest, Windows: version, both `.exe` files and their SHA-512      |
+| `latest-linux.yml`                 | Update manifest, Linux: version, the AppImage, the `.deb` and their SHA-512 |
+| `*.zip.blockmap`, `*.exe.blockmap` | Block maps that let the updater download only the changed blocks            |
+| `SHA256SUMS`                       | SHA-256 of the CLI archives and the desktop apps above                      |
 
-The desktop app reads `latest-mac.yml`, `latest.yml` or `latest-linux.yml` from the latest published release on GitHub, so a draft stays invisible to installed apps until it is published. Each desktop job builds its own manifest; the release job merges the two macOS and the two Windows ones, fails if one is missing, and checks every file each manifest lists against its SHA-512.
+Desktop apps released after 0.2.0 check for updates 30 seconds after launch, every 4 hours, and on wake when the last check is older than 4 hours, unless the user turned automatic checks off. They read `latest-mac.yml`, `latest.yml` or `latest-linux.yml` from the latest published release on GitHub (`releases/latest`) and download the update in the background, so a draft or a prerelease stays invisible to installed apps until it is published as the latest release. Each desktop job builds its own manifest; the release job merges the two macOS and the two Windows ones, fails if one is missing, and checks every file each manifest lists against its SHA-512.
 
 ### Checking the draft
 

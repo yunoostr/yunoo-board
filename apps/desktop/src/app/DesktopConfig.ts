@@ -54,6 +54,7 @@ export const DesktopConfig = Config.all({
   ),
   desktopLauncherPath: trimmedString("YUNOO_DESKTOP_LAUNCHER_PATH"),
   appImagePath: trimmedString("APPIMAGE"),
+  mockUpdateServerPort: Config.Port("YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(Config.option),
 });
 
 export const layerTest = (env: Readonly<Record<string, string | undefined>>) =>
