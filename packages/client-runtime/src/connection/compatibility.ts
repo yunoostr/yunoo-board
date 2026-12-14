@@ -10,15 +10,18 @@ import {
 } from "@yunoo/contracts";
 
 import { ConnectionBlockedError } from "./model.ts";
+import { resolveVersionGap } from "./versionGap.ts";
 
 export function orchestrationProtocolCompatibilityError(
   descriptor: ExecutionEnvironmentDescriptor,
+  appVersion?: string,
 ): ConnectionBlockedError | null {
   // Servers shipped before negotiation use the original wire protocol.
   const serverProtocolVersion = descriptor.orchestrationProtocolVersion ?? 1;
   if (serverProtocolVersion === ORCHESTRATION_PROTOCOL_VERSION) {
     return null;
   }
+  const serverVersion = resolveVersionGap(descriptor.serverVersion, appVersion)?.serverVersion;
   return serverProtocolVersion > ORCHESTRATION_PROTOCOL_VERSION
     ? new ConnectionBlockedError({
         reason: "unsupported",
@@ -29,7 +32,9 @@ export function orchestrationProtocolCompatibilityError(
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg`This client requires a newer server. Update yunoo on ${{ host: descriptor.label }} to connect.`,
+          serverVersion !== undefined && appVersion !== undefined
+            ? msg`Server on yunoo ${{ serverVersion }}, this app is ${{ appVersion }}.`
+            : msg`This client requires a newer server. Update yunoo on ${{ host: descriptor.label }} to connect.`,
         ),
         serverUpdateRequired: true,
       });
