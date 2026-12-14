@@ -328,8 +328,13 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
 
 const ROOT_QUESTION = "Create a user named yunoo and install yunoo there? [Y/n]";
 
-/** Runs install.sh as a fake root: id, useradd, runuser, loginctl, and tailscale only record their arguments. */
-async function installAsRoot(input: Parameters<typeof installThenAsk>[0]) {
+/**
+ * Runs install.sh as a fake root: id, useradd, runuser, loginctl, and tailscale only record their arguments.
+ * With `without`, that command is missing and PATH holds nothing else but sh and uname.
+ */
+async function installAsRoot(
+  input: Parameters<typeof installThenAsk>[0] & { readonly without?: string },
+) {
   const tools = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-root-"));
   try {
     const calls = NodePath.join(tools, "calls");
@@ -347,9 +352,24 @@ async function installAsRoot(input: Parameters<typeof installThenAsk>[0]) {
       `${recorder}printf 'url %s\\n' "$YUNOO_INSTALL_SCRIPT_URL" >> '${calls}'\n`,
       { mode: 0o755 },
     );
+    if (input.without !== undefined) {
+      await NodeFSP.rm(NodePath.join(tools, input.without));
+      for (const command of ["sh", "uname"]) {
+        const executable = NodeChildProcess.execFileSync(
+          "sh",
+          ["-c", 'command -v "$1"', "sh", command],
+          { encoding: "utf8" },
+        ).trim();
+        await NodeFSP.symlink(executable, NodePath.join(tools, command));
+      }
+    }
     const result = await installThenAsk({
       ...input,
-      env: { PATH: `${tools}:${process.env.PATH ?? ""}`, SUDO_USER: "", ...input.env },
+      env: {
+        PATH: input.without === undefined ? `${tools}:${process.env.PATH ?? ""}` : tools,
+        SUDO_USER: "",
+        ...input.env,
+      },
     });
     const log = await NodeFSP.readFile(calls, "utf8");
     return { ...result, calls: log.split("\n").filter((line) => line && !line.startsWith("id ")) };
@@ -373,9 +393,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as 
     expect(result.output).not.toContain(ROOT_QUESTION);
     expect(result.output).toContain("useradd --create-home --shell /bin/bash yunoo");
     expect(result.output).toContain("loginctl enable-linger yunoo");
-    expect(result.output).toContain(
-      "curl -fsSL https://raw.githubusercontent.com/yunoostr/yunoo-board/main/scripts/install.sh | sh",
-    );
+    expect(result.output).toContain("curl -fsSL https://code.yunoo.dev/install.sh | sh");
     expect(result.calls).toEqual([]);
     expect(result.code).toBe(1);
   });
@@ -398,11 +416,25 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as 
       "useradd --create-home --shell /bin/bash yunoo",
       "loginctl enable-linger yunoo",
       "tailscale set --operator=yunoo",
-      'runuser -l yunoo -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL -c curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL" | sh',
+      'runuser -l yunoo -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP -c curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL" | sh',
       "url http://127.0.0.1:9/install.sh",
     ]);
-    expect(result.output).toContain("Next time, connect as yunoo: ssh yunoo@<this server>");
+    // Root has no key to copy here, so yunoo cannot be reached over SSH yet.
+    expect(result.output).toContain("yunoo has no SSH key");
+    expect(result.output).toContain("run passwd yunoo");
+    expect(result.output).not.toContain("Next time, connect as yunoo");
     expect(result.code).toBe(0);
+  });
+
+  it("changes nothing when runuser is missing", async () => {
+    const result = await installAsRoot({
+      terminal: false,
+      without: "runuser",
+      env: { YUNOO_CREATE_USER: "1" },
+    });
+    expect(result.output).toContain("runuser is required to create the yunoo user");
+    expect(result.calls).toEqual([]);
+    expect(result.code).toBe(1);
   });
 });
 

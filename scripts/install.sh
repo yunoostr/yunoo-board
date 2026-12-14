@@ -16,7 +16,7 @@
 #   YUNOO_CREATE_USER       set to 1 to create the yunoo user without asking when run as root on Linux
 #                            (without a terminal and without it, root gets the commands to run by hand)
 #   YUNOO_INSTALL_SCRIPT_URL  installer the yunoo user runs after root creates it
-#                            (default: scripts/install.sh on main, from raw.githubusercontent.com)
+#                            (default: https://code.yunoo.dev/install.sh)
 #
 # The archive is unpacked into $YUNOO_HOME/runtime/versions/<version>, the
 # same layout `yunoo service install` uses, so the service reuses this download
@@ -187,7 +187,7 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
     printf '  Run this command without sudo, as %s.\n' "$SUDO_USER" >&2
     exit 1
   fi
-  install_url="${YUNOO_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/${repo}/main/scripts/install.sh}"
+  install_url="${YUNOO_INSTALL_SCRIPT_URL:-https://code.yunoo.dev/install.sh}"
   create_user=false
   if [ "${YUNOO_CREATE_USER:-}" = 1 ]; then
     create_user=true
@@ -209,6 +209,9 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
     printf '    su - yunoo\n    curl -fsSL %s | sh\n\n' "$install_url" >&2
     exit 1
   fi
+  for tool in useradd runuser loginctl; do
+    command -v "$tool" >/dev/null 2>&1 || fail "${tool} is required to create the yunoo user; nothing was changed"
+  done
   if id yunoo >/dev/null 2>&1; then
     printf '  Using the existing user yunoo.\n' >&2
   else
@@ -220,6 +223,8 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
     runuser -u yunoo -- sh -c 'cd "$1" && { [ -e .ssh/authorized_keys ] || { umask 077 && mkdir -p .ssh && cat > .ssh/authorized_keys; }; }' \
       sh "$yunoo_dir" < /root/.ssh/authorized_keys || fail "could not copy root's SSH keys to yunoo"
   fi
+  yunoo_has_key=false
+  if [ -s "${yunoo_dir}/.ssh/authorized_keys" ]; then yunoo_has_key=true; fi
   loginctl enable-linger yunoo || fail "could not enable lingering for yunoo"
   if command -v tailscale >/dev/null 2>&1; then
     tailscale set --operator=yunoo || printf '  Could not make yunoo a Tailscale operator; run tailscale set --operator=yunoo later.\n' >&2
@@ -231,13 +236,18 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   fi
   export YUNOO_INSTALL_SCRIPT_URL="$install_url"
   relaunch() {
-    runuser -l yunoo "$@" -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL \
+    runuser -l yunoo "$@" -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL,YUNOO_NO_SETUP \
       -c "${fetch_script} | sh"
   }
   status=0
   # su(1)/runuser(1): a -c command has no controlling terminal; --pty gives it one.
   if (: </dev/tty) 2>/dev/null; then relaunch --pty </dev/tty || status=$?; else relaunch || status=$?; fi
-  if [ "$status" -eq 0 ]; then printf '  Next time, connect as yunoo: ssh yunoo@<this server>\n\n' >&2; fi
+  if ! "$yunoo_has_key"; then
+    printf '  yunoo has no SSH key, because root has none in /root/.ssh/authorized_keys.\n' >&2
+    printf '  Add a public key to %s/.ssh/authorized_keys, or run passwd yunoo, to connect as yunoo.\n\n' "$yunoo_dir" >&2
+  elif [ "$status" -eq 0 ]; then
+    printf '  Next time, connect as yunoo: ssh yunoo@<this server>\n\n' >&2
+  fi
   exit "$status"
 fi
 command -v tar >/dev/null 2>&1 || fail "tar is required"
