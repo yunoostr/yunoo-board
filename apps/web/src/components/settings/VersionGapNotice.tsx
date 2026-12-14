@@ -5,11 +5,13 @@ import {
   versionGapText,
   type VersionGap,
 } from "@yunoo/client-runtime/connection";
+import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { revealSettingsSearchTarget } from "./settingsSearch";
 
 export function VersionGapNotice({
   gap,
@@ -22,6 +24,7 @@ export function VersionGapNotice({
   const gt = useGT();
   const m = useMessages();
   const updates = window.desktopBridge?.updates;
+  const navigate = useNavigate();
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "update command",
@@ -62,10 +65,16 @@ export function VersionGapNotice({
             size="xs"
             variant="outline"
             onClick={() => {
-              // The check resolves after the download, so the click must not wait for it.
               updates
                 .check()
                 .catch((error) => console.error("Could not check for app updates", error));
+              revealSettingsSearchTarget("updates");
+              void navigate({
+                to: "/settings/about",
+                hash: "updates",
+                hashScrollIntoView: false,
+                state: { settingsTargetHighlight: true },
+              });
             }}
           >
             <T>Update the app</T>

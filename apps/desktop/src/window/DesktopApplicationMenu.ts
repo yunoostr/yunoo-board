@@ -18,6 +18,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { applyLanguage, m, onLocaleChange } from "../i18n/messages.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { pickCustomFrontend } from "./DesktopFrontendPicker.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 
@@ -79,6 +80,8 @@ export const make = Effect.gen(function* () {
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
+  const electronDialog = yield* ElectronDialog.ElectronDialog;
+  const updates = yield* DesktopUpdates.DesktopUpdates;
   const clientSettings = yield* Effect.serviceOption(DesktopClientSettings.DesktopClientSettings);
   const context = yield* Effect.context<DesktopApplicationMenuRuntimeServices>();
   const runPromise = Effect.runPromiseWith(context);
@@ -113,6 +116,24 @@ export const make = Effect.gen(function* () {
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
     };
+    const checkForUpdates = Effect.gen(function* () {
+      yield* dispatchMenuAction("open-updates-settings");
+      const state = yield* updates.check;
+      if (state.status !== "idle") return;
+      yield* electronDialog.showMessageBox({
+        type: "info",
+        message: m(msg("You're up to date")),
+        detail: m(
+          msg`${{ appName: environment.displayName }} ${{ version: state.currentVersion }} is the latest version.`,
+        ),
+        buttons: [m(msg("OK"))],
+        noLink: true,
+      });
+    });
+    const checkForUpdatesItem: Electron.MenuItemConstructorOptions = {
+      label: m(msg("Check for Updates…")),
+      click: () => runMenuEffect("check-for-updates", checkForUpdates),
+    };
     const pasteAsTextClick = (
       _item: Electron.MenuItem,
       _window: Electron.BaseWindow | undefined,
@@ -141,6 +162,7 @@ export const make = Effect.gen(function* () {
         label: environment.displayName,
         submenu: [
           { role: "about", label: m(msg`About ${{ appName: environment.displayName }}`) },
+          checkForUpdatesItem,
           { type: "separator" },
           {
             label: m(msg("Settings...")),
@@ -328,6 +350,15 @@ export const make = Effect.gen(function* () {
             : []),
         ],
       },
+      ...(environment.platform === "darwin"
+        ? []
+        : [
+            {
+              role: "help" as const,
+              label: m(msg({ context: "menu bar title" })`Help`),
+              submenu: [checkForUpdatesItem],
+            },
+          ]),
     );
 
     yield* electronMenu.setApplicationMenu(template);
