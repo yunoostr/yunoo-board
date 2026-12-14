@@ -18195,6 +18195,57 @@
     },
     " och kommer att avmarkeras. Själva hemligheterna påverkas inte."
   ],
+  "ad7f2ced09f65d41": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": den här enheten får inte uppdatera den."
+  ],
+  "20832d9ecd7ad5a8": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": yunoo körs inte som tjänst där. Kör yunoo update på den datorn."
+  ],
+  "69b9d6cacaefed53": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": yunoo körs i skrivbordsappen där. Uppdatera den appen."
+  ],
+  "75a1fd562d3104cd": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": den kör redan den här versionen eller en nyare."
+  ],
+  "cc7d007628ea95e5": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": en uppdatering pågår redan där."
+  ],
+  "8854f61d55523add": ["Det gick inte att uppdatera ", ["host"], ": den kunde inte nå GitHub."],
+  "159fc0ac0b83d1e9": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": den här enheten kunde inte nå den."
+  ],
+  "f86876440f0e435f": [
+    "Det gick inte att uppdatera ",
+    ["host"],
+    ": den kom inte tillbaka inom 10 minuter."
+  ],
+  "43f019329c652bc0": ["Det gick inte att uppdatera ", ["host"], ": ", ["message"], "."],
+  "6866dd9c8655b6f9": ["Uppdaterar ", ["host"], "…"],
+  "8b023643ab8c64ef": [["host"], " kör yunoo ", ["version"]],
+  "f1d42b26fae9d703": ["Uppdatera ", ["host"], "?"],
+  "928e07362f10bff3": [
+    "yunoo på ",
+    ["host"],
+    " går från ",
+    ["fromVersion"],
+    " till ",
+    ["targetVersion"],
+    " och startar om. Agentturer som körs där stoppas och fortsätter efter omstarten."
+  ],
+  "bbcecf4812943489": "Uppdatera",
+  "a60e4199926f5697": "Uppdatera servern",
   "1c683ad0ce1116f0": "Tillåtet",
   "a7074e485249126d": "Inte beviljat",
   "32659cddbd37d220": "De här behörigheterna gäller din aktiva rutt. Andra rutter kan ha andra behörigheter.",

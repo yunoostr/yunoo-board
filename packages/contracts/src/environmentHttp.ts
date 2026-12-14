@@ -986,6 +986,70 @@ class EnvironmentPeerLinkHttpApi extends HttpApiGroup.make("peerLink").add(
   }),
 ) {}
 
+export const ServerUpdateRequest = Schema.Struct({
+  /** An exact release such as 0.3.1; without it, the latest stable release. */
+  version: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/)),
+  ),
+});
+export type ServerUpdateRequest = typeof ServerUpdateRequest.Type;
+
+export const ServerUpdateAccepted = Schema.Struct({
+  from: Schema.String,
+  to: Schema.String,
+}).pipe(HttpApiSchema.status(202));
+export type ServerUpdateAccepted = typeof ServerUpdateAccepted.Type;
+
+/** What `yunoo update` wrote to `runtime/last-update.json` when it last ran. */
+export const ServerLastUpdate = Schema.Struct({
+  from: Schema.String,
+  to: Schema.String,
+  ok: Schema.Boolean,
+  message: Schema.String,
+  at: Schema.String,
+});
+export type ServerLastUpdate = typeof ServerLastUpdate.Type;
+
+export const ServerUpdateStatus = Schema.Struct({
+  version: Schema.String,
+  lastUpdate: Schema.NullOr(ServerLastUpdate),
+});
+export type ServerUpdateStatus = typeof ServerUpdateStatus.Type;
+
+export const ServerUpdateForbidden = Schema.Struct({
+  error: Schema.Literal("forbidden"),
+}).pipe(HttpApiSchema.status(403));
+export const ServerUpdateConflict = Schema.Struct({
+  error: Schema.Literals(["not-a-service", "desktop-managed", "up-to-date", "in-progress"]),
+}).pipe(HttpApiSchema.status(409));
+export const ServerUpdateUpstreamError = Schema.Struct({
+  error: Schema.Literal("github-unreachable"),
+}).pipe(HttpApiSchema.status(502));
+export const ServerUpdateRefusal = Schema.Union([
+  ServerUpdateForbidden,
+  ServerUpdateConflict,
+  ServerUpdateUpstreamError,
+]);
+export type ServerUpdateRefusal = typeof ServerUpdateRefusal.Type;
+
+/** Plain HTTP so a client blocked by the orchestration protocol can still update the server. */
+class EnvironmentServerUpdateHttpApi extends HttpApiGroup.make("serverUpdate")
+  .add(
+    HttpApiEndpoint.get("status", "/api/server/update", {
+      headers: OptionalBearerHeaders,
+      success: ServerUpdateStatus,
+      error: [ServerUpdateForbidden],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  )
+  .add(
+    HttpApiEndpoint.post("update", "/api/server/update", {
+      headers: OptionalBearerHeaders,
+      payload: ServerUpdateRequest,
+      success: ServerUpdateAccepted,
+      error: [ServerUpdateForbidden, ServerUpdateConflict, ServerUpdateUpstreamError],
+    }).middleware(EnvironmentAuthenticatedAuth),
+  ) {}
+
 // Path tokens and optional body signatures authenticate webhooks; read raw bytes to verify signatures.
 const WebhookParams = Schema.Struct({
   hookId: TrimmedNonEmptyString,
@@ -1016,4 +1080,5 @@ export class EnvironmentHttpApi extends HttpApi.make("environment")
   .add(EnvironmentProjectsHttpApi)
   .add(EnvironmentVoiceHttpApi)
   .add(EnvironmentWebhooksHttpApi)
-  .add(EnvironmentPeerLinkHttpApi) {}
+  .add(EnvironmentPeerLinkHttpApi)
+  .add(EnvironmentServerUpdateHttpApi) {}

@@ -18322,6 +18322,50 @@
     },
     " und werden geleert. Die Geheimnisse selbst bleiben unberührt."
   ],
+  "ad7f2ced09f65d41": [
+    ["host"],
+    " konnte nicht aktualisiert werden: Dieses Gerät darf es nicht aktualisieren."
+  ],
+  "20832d9ecd7ad5a8": [
+    ["host"],
+    " konnte nicht aktualisiert werden: yunoo läuft dort nicht als Dienst. Führe yunoo update auf diesem Rechner aus."
+  ],
+  "69b9d6cacaefed53": [
+    ["host"],
+    " konnte nicht aktualisiert werden: yunoo läuft dort in der Desktop-App. Aktualisiere diese App."
+  ],
+  "75a1fd562d3104cd": [
+    ["host"],
+    " konnte nicht aktualisiert werden: Dort läuft bereits diese oder eine neuere Version."
+  ],
+  "cc7d007628ea95e5": [
+    ["host"],
+    " konnte nicht aktualisiert werden: Dort läuft bereits ein Update."
+  ],
+  "8854f61d55523add": [["host"], " konnte nicht aktualisiert werden: GitHub war nicht erreichbar."],
+  "159fc0ac0b83d1e9": [
+    ["host"],
+    " konnte nicht aktualisiert werden: Dieses Gerät hat es nicht erreicht."
+  ],
+  "f86876440f0e435f": [
+    ["host"],
+    " konnte nicht aktualisiert werden: Es war nach 10 Minuten nicht wieder erreichbar."
+  ],
+  "43f019329c652bc0": [["host"], " konnte nicht aktualisiert werden: ", ["message"], "."],
+  "6866dd9c8655b6f9": [["host"], " wird aktualisiert…"],
+  "8b023643ab8c64ef": [["host"], " läuft mit yunoo ", ["version"]],
+  "f1d42b26fae9d703": [["host"], " aktualisieren?"],
+  "928e07362f10bff3": [
+    "yunoo auf ",
+    ["host"],
+    " wird von ",
+    ["fromVersion"],
+    " auf ",
+    ["targetVersion"],
+    " aktualisiert und neu gestartet. Dort laufende Agent-Turns werden angehalten und nach dem Neustart fortgesetzt."
+  ],
+  "bbcecf4812943489": "Aktualisieren",
+  "a60e4199926f5697": "Server aktualisieren",
   "1c683ad0ce1116f0": "Erlaubt",
   "a7074e485249126d": "Nicht gewährt",
   "32659cddbd37d220": "Diese Berechtigungen gelten für deine aktive Route. Andere Routen können andere Berechtigungen haben.",

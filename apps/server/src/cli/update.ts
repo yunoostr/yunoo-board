@@ -18,6 +18,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } fr
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { writeLastUpdate } from "../cloud/lastUpdate.ts";
 import {
   checkPinnedRuntimeVersion,
   ensurePinnedRuntimeInstalled,
@@ -69,7 +70,7 @@ const decodeLatestRelease = Schema.decodeUnknownEffect(
 );
 
 /** The latest stable release, found the same way as install.sh. */
-const resolveLatestVersion = Effect.gen(function* () {
+export const resolveLatestVersion = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const body = yield* httpClient
     .execute(
@@ -362,13 +363,14 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     });
   }
 
+  const from =
+    (targetVersion === input.currentVersion ? serviceVersion : undefined) ?? input.currentVersion;
   if (!input.assumeYes) {
     if (!(process.stdin.isTTY && process.stdout.isTTY)) {
       return yield* new CliUpdateError({
         reason: "Not a terminal, so nothing changed. Rerun with --yes to update from a script.",
       });
     }
-    const from = targetVersion === input.currentVersion ? serviceVersion : input.currentVersion;
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
         message: `Update yunoo ${from} to ${targetVersion}? Running agent turns will stop.`,
@@ -382,90 +384,97 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     }
   }
 
-  const releaseBaseUrl = environment[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
-  const progress = createUpdateProgress();
-  const runtime = yield* ensurePinnedRuntimeInstalled({
-    onProgress: progress.report,
-    baseDir: input.baseDir,
-    version: targetVersion,
-    fs,
-    path,
-    runner,
-    httpClient,
-    platform,
-    arch,
-    releaseBaseUrl,
-    validate: checkPinnedRuntimeVersion(runner, targetVersion),
-  }).pipe(
-    Effect.ensuring(Effect.sync(progress.finish)),
-    Effect.mapError(
-      (cause) =>
-        new CliUpdateError({
-          reason: describeInstallFailure(cause, {
-            version: targetVersion,
-            platform,
-            arch,
-            fromGithub: releaseBaseUrl === undefined,
-          }),
-          cause,
-        }),
-    ),
-  );
-
-  const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
-  const repointed = yield* repointLauncher({
-    launchedAs,
-    baseDir: input.baseDir,
-    targetEntryPath: runtime.entryPath,
-  });
-
-  let handedOff = false;
-  // A service stopped on purpose stays stopped; it starts on the new version next time.
-  const serviceRunning = status.problems?.includes("service-stopped") !== true;
-  if (serviceVersion !== undefined && serviceBehind) {
-    progress.status(serviceRunning ? "Restarting the service..." : "Updating the service...");
-    const plan = yield* BootService.BootService.pipe(
-      Effect.flatMap((target) =>
-        target.install({ allowDowngrade: input.allowDowngrade, start: serviceRunning }),
-      ),
-      Effect.provide(input.serviceFor(targetVersion)),
+  const record = (ok: boolean, message: string) =>
+    writeLastUpdate(input.baseDir, { from, to: targetVersion, ok, message }).pipe(
+      Effect.ignore({ log: true }),
+    );
+  const done = yield* Effect.gen(function* () {
+    const releaseBaseUrl = environment[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
+    const progress = createUpdateProgress();
+    const runtime = yield* ensurePinnedRuntimeInstalled({
+      onProgress: progress.report,
+      baseDir: input.baseDir,
+      version: targetVersion,
+      fs,
+      path,
+      runner,
+      httpClient,
+      platform,
+      arch,
+      releaseBaseUrl,
+      validate: checkPinnedRuntimeVersion(runner, targetVersion),
+    }).pipe(
       Effect.ensuring(Effect.sync(progress.finish)),
       Effect.mapError(
         (cause) =>
           new CliUpdateError({
-            reason: serviceRunning ? SERVICE_NOT_RESTARTED : SERVICE_NOT_UPDATED,
+            reason: describeInstallFailure(cause, {
+              version: targetVersion,
+              platform,
+              arch,
+              fromGithub: releaseBaseUrl === undefined,
+            }),
             cause,
           }),
       ),
     );
-    handedOff = plan.handedOff === true;
-  }
 
-  // A handed-off install rewrites the unit later; prune on the next update instead.
-  if (!handedOff) {
-    // A stopped service's unit still names the launcher runtime it will start.
-    const unit = yield* fs
-      .readFile(status.unitPath)
-      .pipe(Effect.map(decodeServiceUnit), Effect.option);
-    yield* prunePinnedRuntimes({
+    const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
+    const repointed = yield* repointLauncher({
+      launchedAs,
       baseDir: input.baseDir,
-      keep: [input.currentVersion, targetVersion],
-      references: Option.toArray(Option.flatMapNullishOr(unit, BootService.bootServiceProgramOf)),
-    }).pipe(Effect.ignore({ log: true }));
-  }
+      targetEntryPath: runtime.entryPath,
+    });
 
-  yield* Console.log(
-    handedOff
+    let handedOff = false;
+    // A service stopped on purpose stays stopped; it starts on the new version next time.
+    const serviceRunning = status.problems?.includes("service-stopped") !== true;
+    if (serviceVersion !== undefined && serviceBehind) {
+      progress.status(serviceRunning ? "Restarting the service..." : "Updating the service...");
+      const plan = yield* BootService.BootService.pipe(
+        Effect.flatMap((target) =>
+          target.install({ allowDowngrade: input.allowDowngrade, start: serviceRunning }),
+        ),
+        Effect.provide(input.serviceFor(targetVersion)),
+        Effect.ensuring(Effect.sync(progress.finish)),
+        Effect.mapError(
+          (cause) =>
+            new CliUpdateError({
+              reason: serviceRunning ? SERVICE_NOT_RESTARTED : SERVICE_NOT_UPDATED,
+              cause,
+            }),
+        ),
+      );
+      handedOff = plan.handedOff === true;
+    }
+
+    // A handed-off install rewrites the unit later; prune on the next update instead.
+    if (!handedOff) {
+      // A stopped service's unit still names the launcher runtime it will start.
+      const unit = yield* fs
+        .readFile(status.unitPath)
+        .pipe(Effect.map(decodeServiceUnit), Effect.option);
+      yield* prunePinnedRuntimes({
+        baseDir: input.baseDir,
+        keep: [input.currentVersion, targetVersion],
+        references: Option.toArray(Option.flatMapNullishOr(unit, BootService.bootServiceProgramOf)),
+      }).pipe(Effect.ignore({ log: true }));
+    }
+
+    const done = handedOff
       ? `Updated to yunoo ${targetVersion}. The service restarts in the background.`
-      : `Updated to yunoo ${targetVersion}.`,
-  );
-  if (serviceBehind && !serviceRunning) {
-    yield* Console.log("The service is stopped; start it with yunoo service restart.");
-  }
-  if (Option.isNone(repointed)) {
-    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
-    const entry =
-      platform === "win32" ? runtime.entryPath : hostShellWord(platform, runtime.entryPath);
-    yield* Console.log(`Run ${entry} to use it.`);
-  }
+      : `Updated to yunoo ${targetVersion}.`;
+    yield* Console.log(done);
+    if (serviceBehind && !serviceRunning) {
+      yield* Console.log("The service is stopped; start it with yunoo service restart.");
+    }
+    if (Option.isNone(repointed)) {
+      // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+      const entry =
+        platform === "win32" ? runtime.entryPath : hostShellWord(platform, runtime.entryPath);
+      yield* Console.log(`Run ${entry} to use it.`);
+    }
+    return done;
+  }).pipe(Effect.tapError((error) => record(false, error.message)));
+  yield* record(true, done);
 });

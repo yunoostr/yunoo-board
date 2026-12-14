@@ -5,20 +5,25 @@ import {
   versionGapText,
   type VersionGap,
 } from "@yunoo/client-runtime/connection";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { ServerUpdateButton } from "./ServerUpdateButton";
 
 export function VersionGapNotice({
   gap,
   serverUpdateText,
+  server,
 }: {
   readonly gap: VersionGap;
   /** The blocked connection's own sentence, shown instead of the versions when the server did not report any. */
   readonly serverUpdateText?: string | null;
+  /** The saved server behind, which a device allowed to maintain it can update from here. */
+  readonly server?: { readonly environmentId: EnvironmentId; readonly host: string };
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -56,6 +61,13 @@ export function VersionGapNotice({
           >
             <T>Copy command</T>
           </Button>
+          {server ? (
+            <ServerUpdateButton
+              environmentId={server.environmentId}
+              host={server.host}
+              targetVersion={gap.appVersion}
+            />
+          ) : null}
         </p>
       ) : updates ? (
         <p>
