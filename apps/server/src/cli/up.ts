@@ -9,6 +9,14 @@ import * as References from "effect/References";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import { FetchHttpClient } from "effect/http";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import {
+  type VendorCliInstallDriver,
+  vendorCliBinary,
+  vendorCliInstallCommand,
+  vendorCliInstallDirectories,
+} from "@yunoo/shared/vendorCliInstall";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -126,6 +134,88 @@ const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints
         ]),
   ].join("\n");
 
+const AGENTS: ReadonlyArray<{
+  readonly name: string;
+  readonly binary: string;
+  readonly driver?: VendorCliInstallDriver;
+}> = [
+  { name: "Claude Code", binary: vendorCliBinary("claudeAgent"), driver: "claudeAgent" },
+  { name: "Codex", binary: vendorCliBinary("codex"), driver: "codex" },
+  { name: "Antigravity", binary: vendorCliBinary("antigravity"), driver: "antigravity" },
+  { name: "OpenCode", binary: "opencode" },
+];
+
+const AGENT_LOOKUP_TIMEOUT = "5 seconds";
+
+/**
+ * Which binaries a login shell finds, on its own PATH and not this terminal's, plus the vendor
+ * install folders: the service gets both when it launches an agent. A slow or stuck profile ends
+ * the lookup and finds nothing.
+ */
+const binariesOnLoginPath = Effect.fn("cli.up.binaries_on_login_path")(function* (
+  binaries: ReadonlyArray<string>,
+) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const platform = yield* HostProcess.Platform;
+  const options = { stdin: "ignore", stderr: "ignore" } as const;
+  const lookup =
+    platform === "win32"
+      ? Effect.forEach(binaries, (binary) =>
+          spawner
+            .exitCode(ChildProcess.make("where.exe", [binary], { ...options, stdout: "ignore" }))
+            .pipe(Effect.map((code) => (code === 0 ? [binary] : []))),
+        ).pipe(Effect.map((found) => found.flat()))
+      : Effect.gen(function* () {
+          const folders = vendorCliInstallDirectories({
+            platform,
+            home: yield* HostProcess.HomeDirectory,
+            env: yield* HostProcess.Environment,
+          }).join(":");
+          const output = yield* spawner.string(
+            ChildProcess.make(
+              "sh",
+              [
+                "-lc",
+                'PATH="$PATH:$1"; shift; for b; do command -v "$b" >/dev/null && echo "$b"; done',
+                "sh",
+                folders,
+                ...binaries,
+              ],
+              options,
+            ),
+          );
+          return output.split("\n").map((line) => line.trim());
+        });
+  const found = yield* lookup.pipe(
+    Effect.timeout(AGENT_LOOKUP_TIMEOUT),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
+  return new Set(found);
+});
+
+const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
+  const hostPlatform = yield* HostProcess.Platform;
+  const platform =
+    hostPlatform === "win32" ? "windows" : hostPlatform === "darwin" ? "darwin" : "linux";
+  const onPath = yield* binariesOnLoginPath(AGENTS.map((agent) => agent.binary));
+  const agents = AGENTS.map((agent) => ({ ...agent, found: onPath.has(agent.binary) }));
+  const missing = agents.filter((agent) => !agent.found);
+  return [
+    ...(missing.length === AGENTS.length
+      ? ["No coding agent found. yunoo needs at least one to run threads.", ""]
+      : []),
+    "Agents on this server",
+    ...agents.flatMap((agent) => [
+      `  ${agent.name.padEnd(15)}${agent.found ? "found" : "not installed"}`,
+      ...(!agent.found && agent.driver !== undefined
+        ? [`    ${vendorCliInstallCommand(agent.driver, platform)}`]
+        : []),
+    ]),
+    "",
+    "Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+  ].join("\n");
+});
+
 const interactiveTerminal = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
 
 const setUp = Effect.fn("cli.up")(function* (flags: {
@@ -180,6 +270,7 @@ ${formatSetup(before, hints)}
   // Nothing to run in the background, but a route left on still gets turned off.
   if (!before.service.installed && !routes.lan) {
     if (current.lan) yield* CliService.writeServiceEnv(baseDir, { YUNOO_LAN: "false" });
+    yield* Console.log(`${yield* formatAgents()}\n`);
     return yield* Console.log(formatNextSteps(routes, false, hints));
   }
   const { installedVersion } = before.service;
@@ -290,6 +381,7 @@ ${formatSetup(before, hints)}
   }
 
   const after = yield* readSetup();
+  yield* Console.log(`\n${yield* formatAgents()}`);
   yield* Console.log(
     // From what took effect: a failed service step can undo a choice.
     `\nThis machine\n${formatSetup(after, hints)}\n\n${formatNextSteps(
@@ -309,6 +401,7 @@ const runUpCommand = Effect.fn("cli.up.run")(function* <A, E>(
     | ManagedPolicy.ManagedPolicy
     | ServerConfig.ServerConfig
     | ServerSecretStore.ServerSecretStore
+    | ChildProcessSpawner.ChildProcessSpawner
     | Prompt.Environment
   >,
 ) {
