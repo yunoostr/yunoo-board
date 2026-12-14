@@ -63,7 +63,9 @@ const startDetachedUpdate = Effect.fn("cloud.server_update.start")(function* (in
     input.baseDir,
   ];
   const passedEnvironment = {
-    [SERVICE_UNIT_ENV]: "",
+    // Task Scheduler stops every process the task started, so on Windows the update stays
+    // "inside the service" and lets bootService hand the restart to the scheduler.
+    ...(platform === "win32" ? {} : { [SERVICE_UNIT_ENV]: "" }),
     ...Object.fromEntries(
       [CLI_RELEASE_BASE_URL_ENV, "YUNOO_INSTALL_BIN_DIR"].flatMap((name) => {
         const value = environment[name];

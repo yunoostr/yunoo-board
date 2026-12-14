@@ -110,9 +110,9 @@ const updateServer = Effect.fn("clientRuntime.serverUpdate.update")(function* (
   if ("refused" in answer) return yield* fail(answer.refused);
 
   const finished = (status: ServerUpdateStatus) => {
+    if (status.version === answer.accepted.to) return true;
     const last = status.lastUpdate;
-    if (last === null || last.at === before.lastUpdate?.at) return false;
-    return !last.ok || status.version === answer.accepted.to;
+    return last !== null && last.at !== before.lastUpdate?.at && !last.ok;
   };
   // The server stops while it restarts, so a failed poll only means it is not back yet.
   const done = yield* fetchStatus(prepared).pipe(
@@ -124,9 +124,9 @@ const updateServer = Effect.fn("clientRuntime.serverUpdate.update")(function* (
     Effect.timeoutOption(RESTART_TIMEOUT),
     Effect.map(Option.flatten),
   );
-  if (Option.isNone(done) || done.value.lastUpdate === null) return yield* fail("timeout");
-  if (!done.value.lastUpdate.ok) {
-    return yield* fail("failed", done.value.lastUpdate.message);
+  if (Option.isNone(done)) return yield* fail("timeout");
+  if (done.value.version !== answer.accepted.to) {
+    return yield* fail("failed", done.value.lastUpdate?.message);
   }
   yield* registry.setCompatibility(environmentId, null).pipe(Effect.ignore({ log: true }));
   yield* registry.retryNow(environmentId);

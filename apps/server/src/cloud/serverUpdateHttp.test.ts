@@ -10,6 +10,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { FetchHttpClient } from "effect/http";
 import * as Etag from "effect/http/Etag";
 import * as HttpPlatform from "effect/http/HttpPlatform";
@@ -42,14 +43,26 @@ const serve = (input: {
     const routes = HttpApiBuilder.layer(ServerUpdateTestApi).pipe(
       Layer.provide(ServerUpdateHttp.layer),
       Layer.provide(
-        Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({ managed: input.managed }),
+        Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({
+          managed: input.managed,
+          protocol: undefined,
+        }),
       ),
       Layer.provide(
         Layer.mock(ProcessRunner.ProcessRunner)({
           run: (run) =>
             Effect.sync(() => {
               input.runs.push([run.command, ...run.args]);
-              return { stdout: "", stderr: "", code: 0, signal: null, timedOut: false };
+              return {
+                stdout: "",
+                stderr: "",
+                code: ChildProcessSpawner.ExitCode(0),
+                timedOut: false,
+                stdoutTruncated: false,
+                stderrTruncated: false,
+                stdoutInvalidUtf8: false,
+                stderrInvalidUtf8: false,
+              };
             }),
         }),
       ),
