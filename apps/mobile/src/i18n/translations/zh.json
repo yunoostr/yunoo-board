@@ -6339,6 +6339,13 @@
     ["host"],
     "。"
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "此客户端需要更新的服务器。请更新 host 上的 yunoo 后再连接。",
   "061db4286660c980": "此设备离线",
   "9139e8a5850e9039": "host 运行的 yunoo 版本较旧",
@@ -6440,6 +6447,8 @@
   "8e52844c1ee827e5": [["host"], " 连接意外失败。"],
   "29896686c8f8f380": [["host"], " 在连接设置期间无响应。"],
   "9d272cd97e977ff6": [["host"], " 未响应连接健康检查。"],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["截屏失败（", ["status"], "），请重试。"],
   "8bf1ca24166bd111": ["设备租用已结束：", ["reason"]],
   "6c373bba6ca49e44": "未收到来自设备的视频，请重新连接后重试。",

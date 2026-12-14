@@ -21,6 +21,7 @@ export function VersionGapNotice({
 }) {
   const gt = useGT();
   const m = useMessages();
+  const updates = window.desktopBridge?.updates;
   const { copyToClipboard } = useCopyToClipboard({
     target: {
       target: "update command",
@@ -52,6 +53,20 @@ export function VersionGapNotice({
             onClick={() => copyToClipboard(SERVER_UPDATE_COMMAND, undefined)}
           >
             <T>Copy command</T>
+          </Button>
+        </p>
+      ) : updates ? (
+        <p>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => {
+              // The check resolves after the download, so the click must not wait for it.
+              void updates.check();
+            }}
+          >
+            <T>Update the app</T>
           </Button>
         </p>
       ) : (
