@@ -2331,6 +2331,13 @@
     ["host"],
     "에 연결하려면 앱을 업데이트하거나 호환되는 릴리스를 사용하세요."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "이 클라이언트에는 더 최신 서버가 필요합니다. 연결하려면 host의 yunoo를 업데이트하세요.",
   "061db4286660c980": "이 기기는 오프라인입니다",
   "9139e8a5850e9039": "host에서 이전 버전의 yunoo를 실행 중입니다",
@@ -2452,6 +2459,8 @@
   "8e52844c1ee827e5": [["host"], " 연결이 예기치 않게 실패했습니다."],
   "29896686c8f8f380": [["host"], "이(가) 연결 설정 중에 응답하지 않았습니다."],
   "9d272cd97e977ff6": [["host"], "이(가) 연결 상태 확인에 응답하지 않았습니다."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["스크린샷 캡처에 실패했습니다(", ["status"], "). 다시 시도하세요."],
   "8bf1ca24166bd111": ["기기 임대 종료: ", ["reason"]],
   "6c373bba6ca49e44": "기기에서 영상을 받지 못했습니다. 다시 연결하여 시도하세요.",
@@ -5494,7 +5503,6 @@
   "6d29eb163aa86dc7": [["duration"], " 후 만료"],
   "33097b99f6ffff3b": "이 컴퓨터에서는 파일을 사용할 수 없습니다.",
   "5e082ee6394012c0": "파일을 끌 수 없습니다",
-  "0dab0ec9f37286c0": "버전이 일치하지 않습니다. 클라이언트와 서버를 같은 yunoo 버전으로 맞춰 보세요.",
   "5a9071da109c45cb": "해당 테마 파일은 유효한 JSON이 아닙니다.",
   "891e0ec4c7b45484": "VS Code 테마",
   "a7bcc4ed3e4e3383": "해당 VS Code 테마에는 \"editor.background\" 색이 없어 팔레트를 만들 수 없습니다.",
@@ -17067,7 +17075,6 @@
   "2fb402f2177b704f": "MCP URL을 복사할 수 없습니다",
   "98bf1d8f67015315": "추적 ID를 복사할 수 없습니다",
   "5e0da5abb10c02b6": "꺼짐",
-  "6b5aa09ae863501a": ["버전 불일치: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "경로",
   "079b2bbb90b80932": [
     [
@@ -19067,6 +19074,10 @@
   "d0c48c036ea14b08": [["name"], " · 사용 안 함"],
   "c792e744936dbe1b": "HTTP 소스 추가",
   "4032a03ee5301037": "저장된 연결과 인증 정보가 이 환경에서 삭제됩니다.",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "자동",
   "48127190ce8060ad": "탭하면 전환, 길게 누르면 말하기",
   "cd68c58680f1bf16": "길게 누르기",

@@ -20,7 +20,7 @@ curl -fsSL https://code.yunoo.dev/install.sh | sh
 irm https://code.yunoo.dev/install.ps1 | iex
 ```
 
-The scripts install the latest published release. You can also unpack an archive from a release yourself.
+The scripts install the latest published release. On Linux, when a terminal is attached, `install.sh` ends by asking whether to set up yunoo on this server now; answer yes to run `yunoo up`. Set `YUNOO_NO_SETUP=1` to skip the question. You can also unpack an archive from a release yourself.
 
 | Task                          | Command                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------- |

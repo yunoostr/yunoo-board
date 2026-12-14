@@ -237,6 +237,7 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
 /** @public */
 export const make = Effect.gen(function* () {
   const primary = yield* makePrimaryBroker();
+  const presentation = yield* ClientCapabilities.ClientPresentation;
   const bearer = yield* makeBearerBroker();
   const ssh = yield* makeSshBroker();
   const httpClient = yield* HttpClient.HttpClient;
@@ -283,7 +284,10 @@ export const make = Effect.gen(function* () {
     entry: ConnectionCatalogEntry,
   ) {
     const { prepared, descriptor } = yield* authorize(entry);
-    const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);
+    const compatibilityError = orchestrationProtocolCompatibilityError(
+      descriptor,
+      presentation.metadata?.appVersion,
+    );
     if (compatibilityError !== null) {
       return yield* compatibilityError;
     }
