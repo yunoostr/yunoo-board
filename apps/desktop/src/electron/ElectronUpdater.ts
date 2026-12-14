@@ -5,7 +5,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
-import { autoUpdater, type UpdateInfo } from "electron-updater";
+import {
+  autoUpdater,
+  type ProgressInfo,
+  type UpdateDownloadedEvent,
+  type UpdateInfo,
+} from "electron-updater";
 
 export interface ElectronUpdaterLogger {
   readonly info: (message: string) => void;
@@ -26,7 +31,13 @@ export type ElectronUpdaterEvent =
   | { readonly type: "update-available"; readonly version: string }
   | { readonly type: "update-not-available" }
   | { readonly type: "download-progress"; readonly percent: number }
-  | { readonly type: "update-downloaded"; readonly version: string }
+  | {
+      readonly type: "update-downloaded";
+      readonly version: string;
+      readonly file: string;
+      /** Bytes this download fetched: the changed blocks of a differential one, 0 from the cache. */
+      readonly fetchedBytes: number;
+    }
   | { readonly type: "error"; readonly message: string };
 
 export interface ElectronUpdaterDownload {
@@ -83,13 +94,23 @@ const releaseNotesText = (notes: UpdateInfo["releaseNotes"]): string | null =>
       : null;
 
 const listen = (listener: (event: ElectronUpdaterEvent) => void) => {
-  const onAvailable = (info: UpdateInfo) =>
+  let fetchedBytes = 0;
+  const onAvailable = (info: UpdateInfo) => {
+    fetchedBytes = 0;
     listener({ type: "update-available", version: info.version });
+  };
   const onNotAvailable = () => listener({ type: "update-not-available" });
-  const onProgress = (info: { readonly percent: number }) =>
+  const onProgress = (info: ProgressInfo) => {
+    fetchedBytes = info.transferred;
     listener({ type: "download-progress", percent: info.percent });
-  const onDownloaded = (info: UpdateInfo) =>
-    listener({ type: "update-downloaded", version: info.version });
+  };
+  const onDownloaded = (info: UpdateDownloadedEvent) =>
+    listener({
+      type: "update-downloaded",
+      version: info.version,
+      file: info.downloadedFile,
+      fetchedBytes,
+    });
   const onError = (error: Error) => listener({ type: "error", message: firstLine(error.message) });
   autoUpdater.on("update-available", onAvailable);
   autoUpdater.on("update-not-available", onNotAvailable);
@@ -118,7 +139,8 @@ export const make = ElectronUpdater.of({
   }),
   setGenericFeedUrl: Effect.fn("ElectronUpdater.setGenericFeedUrl")(function* (url) {
     yield* Effect.sync(() => {
-      autoUpdater.setFeedURL({ provider: "generic", url });
+      // Single ranges, as the GitHub provider asks for; the mock server serves no multipart ranges.
+      autoUpdater.setFeedURL({ provider: "generic", url, useMultipleRangeRequest: false });
     });
   }),
   checkForUpdates: Effect.tryPromise({

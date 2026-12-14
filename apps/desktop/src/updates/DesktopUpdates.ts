@@ -249,7 +249,23 @@ export const make = Effect.gen(function* () {
           ),
         );
       case "update-downloaded":
-        return logInfo("update downloaded", { version: event.version });
+        return fileSystem.stat(event.file).pipe(
+          Effect.map((info) => Number(info.size)),
+          Effect.orElseSucceed(() => null),
+          Effect.flatMap((fileBytes) =>
+            logInfo("update downloaded", {
+              version: event.version,
+              download:
+                event.fetchedBytes === 0
+                  ? "cached"
+                  : fileBytes !== null && event.fetchedBytes < fileBytes
+                    ? "differential"
+                    : "full",
+              fetchedBytes: event.fetchedBytes,
+              fileBytes,
+            }),
+          ),
+        );
       case "error":
         return logWarning("updater error", { message: event.message }).pipe(
           Effect.andThen(setState((state) => Machine.onError(state, event.message))),
