@@ -13,6 +13,10 @@
 #   YUNOO_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #   YUNOO_NO_SETUP          set to any value to skip the question that runs `yunoo up` at the end
 #                            on Linux (it is also skipped when there is no terminal)
+#   YUNOO_CREATE_USER       set to 1 to create the yunoo user without asking when run as root on Linux
+#                            (without a terminal and without it, root gets the commands to run by hand)
+#   YUNOO_INSTALL_SCRIPT_URL  installer the yunoo user runs after root creates it
+#                            (default: scripts/install.sh on main, from raw.githubusercontent.com)
 #
 # The archive is unpacked into $YUNOO_HOME/runtime/versions/<version>, the
 # same layout `yunoo service install` uses, so the service reuses this download
@@ -174,6 +178,67 @@ case "$(uname -m)" in
 esac
 if [ "${platform}-${arch}" = darwin-x64 ]; then
   fail "there is no yunoo CLI for Intel Macs. Install the desktop app from https://github.com/yunoostr/yunoo-board#install, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
+fi
+# Chrome's sandbox refuses root, and agents would get the whole machine.
+if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
+  if "$interactive"; then printf '\r\033[2K' >&2; fi
+  printf '  yunoo does not run as root.\n' >&2
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+    printf '  Run this command without sudo, as %s.\n' "$SUDO_USER" >&2
+    exit 1
+  fi
+  install_url="${YUNOO_INSTALL_SCRIPT_URL:-https://raw.githubusercontent.com/${repo}/main/scripts/install.sh}"
+  create_user=false
+  if [ "${YUNOO_CREATE_USER:-}" = 1 ]; then
+    create_user=true
+  elif (: </dev/tty) 2>/dev/null; then
+    printf '  Create a user named yunoo and install yunoo there? [Y/n] ' >&2
+    answer=n
+    read -r answer </dev/tty || answer=n
+    printf '\n' >&2
+    case "$answer" in "" | [Yy] | [Yy][Ee][Ss]) create_user=true ;; esac
+  fi
+  if ! "$create_user"; then
+    printf '  To install it as another user, run:\n\n' >&2
+    printf '    %s\n' \
+      'useradd --create-home --shell /bin/bash yunoo' \
+      'install -d -m 700 -o yunoo -g yunoo /home/yunoo/.ssh' \
+      'install -m 600 -o yunoo -g yunoo /root/.ssh/authorized_keys /home/yunoo/.ssh/' \
+      'loginctl enable-linger yunoo' >&2
+    if command -v tailscale >/dev/null 2>&1; then printf '    %s\n' 'tailscale set --operator=yunoo' >&2; fi
+    printf '    su - yunoo\n    curl -fsSL %s | sh\n\n' "$install_url" >&2
+    exit 1
+  fi
+  if id yunoo >/dev/null 2>&1; then
+    printf '  Using the existing user yunoo.\n' >&2
+  else
+    useradd --create-home --shell /bin/bash yunoo || fail "could not create the user yunoo"
+  fi
+  # As yunoo, so a link planted in its home cannot make root write elsewhere.
+  yunoo_dir=~yunoo
+  if [ -f /root/.ssh/authorized_keys ]; then
+    runuser -u yunoo -- sh -c 'cd "$1" && { [ -e .ssh/authorized_keys ] || { umask 077 && mkdir -p .ssh && cat > .ssh/authorized_keys; }; }' \
+      sh "$yunoo_dir" < /root/.ssh/authorized_keys || fail "could not copy root's SSH keys to yunoo"
+  fi
+  loginctl enable-linger yunoo || fail "could not enable lingering for yunoo"
+  if command -v tailscale >/dev/null 2>&1; then
+    tailscale set --operator=yunoo || printf '  Could not make yunoo a Tailscale operator; run tailscale set --operator=yunoo later.\n' >&2
+  fi
+  if command -v curl >/dev/null 2>&1; then
+    fetch_script='curl -fsSL "$YUNOO_INSTALL_SCRIPT_URL"'
+  else
+    fetch_script='wget -qO- "$YUNOO_INSTALL_SCRIPT_URL"'
+  fi
+  export YUNOO_INSTALL_SCRIPT_URL="$install_url"
+  relaunch() {
+    runuser -l yunoo "$@" -w YUNOO_INSTALL_SCRIPT_URL,YUNOO_VERSION,YUNOO_CHANNEL,YUNOO_RELEASE_BASE_URL \
+      -c "${fetch_script} | sh"
+  }
+  status=0
+  # su(1)/runuser(1): a -c command has no controlling terminal; --pty gives it one.
+  if (: </dev/tty) 2>/dev/null; then relaunch --pty </dev/tty || status=$?; else relaunch || status=$?; fi
+  if [ "$status" -eq 0 ]; then printf '  Next time, connect as yunoo: ssh yunoo@<this server>\n\n' >&2; fi
+  exit "$status"
 fi
 command -v tar >/dev/null 2>&1 || fail "tar is required"
 if command -v sha256sum >/dev/null 2>&1; then
