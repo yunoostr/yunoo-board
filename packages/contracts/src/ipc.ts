@@ -267,6 +267,49 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
 });
 export type DesktopCliCommandState = typeof DesktopCliCommandStateSchema.Type;
 
+const desktopUpdateCommonFields = {
+  currentVersion: Schema.String,
+  lastCheckedAt: Schema.NullOr(Schema.String),
+  autoCheck: Schema.Boolean,
+};
+
+export const DesktopUpdateDisabledReasonSchema = Schema.Literals(["not-packaged", "no-feed"]);
+export type DesktopUpdateDisabledReason = typeof DesktopUpdateDisabledReasonSchema.Type;
+
+export const DesktopUpdateStateSchema = Schema.Union([
+  Schema.Struct({
+    ...desktopUpdateCommonFields,
+    status: Schema.Literal("disabled"),
+    reason: DesktopUpdateDisabledReasonSchema,
+  }),
+  Schema.Struct({ ...desktopUpdateCommonFields, status: Schema.Literal("idle") }),
+  Schema.Struct({ ...desktopUpdateCommonFields, status: Schema.Literal("checking") }),
+  Schema.Struct({
+    ...desktopUpdateCommonFields,
+    status: Schema.Literal("available"),
+    version: Schema.String,
+  }),
+  Schema.Struct({
+    ...desktopUpdateCommonFields,
+    status: Schema.Literal("downloading"),
+    version: Schema.String,
+    percent: Schema.Number,
+  }),
+  Schema.Struct({
+    ...desktopUpdateCommonFields,
+    status: Schema.Literal("downloaded"),
+    version: Schema.String,
+    releaseNotes: Schema.NullOr(Schema.String),
+    releaseUrl: Schema.String,
+  }),
+  Schema.Struct({
+    ...desktopUpdateCommonFields,
+    status: Schema.Literal("error"),
+    message: Schema.String,
+  }),
+]);
+export type DesktopUpdateState = typeof DesktopUpdateStateSchema.Type;
+
 export const PRIMARY_LOCAL_ENVIRONMENT_ID = "primary";
 
 export interface DesktopEnvironmentBootstrap {
@@ -1139,6 +1182,15 @@ export interface DesktopBridge {
     setReady: (ready: boolean) => Promise<void>;
     complete: (response: DesktopAppActivationResponse) => Promise<void>;
     onRequest: (listener: (request: DesktopAppActivationRequest) => void) => () => void;
+  };
+  /** Absent in desktop builds released before the updater. */
+  updates?: {
+    getState: () => Promise<DesktopUpdateState>;
+    check: () => Promise<DesktopUpdateState>;
+    /** Resolves false when `version` is not the downloaded update. */
+    install: (version: string) => Promise<boolean>;
+    setAutoCheck: (enabled: boolean) => Promise<DesktopUpdateState>;
+    onState: (listener: (state: DesktopUpdateState) => void) => () => void;
   };
   preview: DesktopPreviewBridge;
   /** On-device dictation through macOS 26 SpeechAnalyzer; absent in older desktop builds. */

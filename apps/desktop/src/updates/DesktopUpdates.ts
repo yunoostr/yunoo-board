@@ -1,0 +1,308 @@
+import {
+  DesktopUpdateStateSchema,
+  type DesktopUpdateDisabledReason,
+  type DesktopUpdateState,
+} from "@yunoo/contracts";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
+
+import * as DesktopConfig from "../app/DesktopConfig.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { requestDesktopShutdownAndWait } from "../app/DesktopLifecycle.ts";
+import { makeComponentLogger } from "../app/DesktopObservability.ts";
+import * as DesktopShutdown from "../app/DesktopShutdown.ts";
+import * as DesktopState from "../app/DesktopState.ts";
+import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
+import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
+import * as IpcChannels from "../ipc/channels.ts";
+import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+import * as DesktopWindow from "../window/DesktopWindow.ts";
+import * as Machine from "./updateMachine.ts";
+
+export const STARTUP_CHECK_DELAY = Duration.seconds(30);
+export const CHECK_INTERVAL = Duration.hours(4);
+export const INSTALL_QUIT_TIMEOUT = Duration.seconds(30);
+
+const encodeState = Schema.encodeEffect(DesktopUpdateStateSchema);
+
+const RELEASE_URL_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/tag/v";
+
+type CheckReason = "startup" | "interval" | "resume" | "auto-check-enabled" | "manual";
+
+export class DesktopUpdates extends Context.Service<
+  DesktopUpdates,
+  {
+    readonly getState: Effect.Effect<DesktopUpdateState>;
+    /** Wires electron-updater and starts the automatic checks; needs the app to be ready. */
+    readonly configure: Effect.Effect<void, never, Scope.Scope>;
+    readonly check: Effect.Effect<DesktopUpdateState>;
+    /** Runs the same shutdown as Quit, then installs. False when `version` is not the download. */
+    readonly install: (version: string) => Effect.Effect<boolean>;
+    readonly setAutoCheck: (
+      enabled: boolean,
+    ) => Effect.Effect<DesktopUpdateState, DesktopAppSettings.DesktopSettingsWriteError>;
+  }
+>()("@yunoo/desktop/updates/DesktopUpdates") {}
+
+const { logInfo, logWarning, logError } = makeComponentLogger("desktop-updater");
+
+/** @public */
+export const make = Effect.gen(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  const config = yield* DesktopConfig.DesktopConfig;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const settings = yield* DesktopAppSettings.DesktopAppSettings;
+  const desktopState = yield* DesktopState.DesktopState;
+  const electronApp = yield* ElectronApp.ElectronApp;
+  const electronUpdater = yield* ElectronUpdater.ElectronUpdater;
+  const electronWindow = yield* ElectronWindow.ElectronWindow;
+  const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
+  const shutdownContext = yield* Effect.context<
+    DesktopShutdown.DesktopShutdown | DesktopWindow.DesktopWindow
+  >();
+
+  const stateRef = yield* Ref.make(
+    Machine.initialState(environment.appVersion, true, "not-packaged"),
+  );
+  const lastCheckStartRef = yield* Ref.make(Option.none<number>());
+  const pendingDownloadRef = yield* Ref.make(Option.none<Machine.DownloadedUpdate>());
+  const checkLock = yield* Semaphore.make(1);
+
+  const setState = Effect.fnUntraced(function* (
+    update: (state: DesktopUpdateState) => DesktopUpdateState,
+  ) {
+    const previous = yield* Ref.get(stateRef);
+    const next = update(previous);
+    if (next === previous) return next;
+    yield* Ref.set(stateRef, next);
+    yield* electronWindow.sendAll(
+      IpcChannels.UPDATE_STATE_CHANNEL,
+      yield* encodeState(next).pipe(Effect.orDie),
+    );
+    return next;
+  });
+
+  const resolveDisabledReason = Effect.gen(function* () {
+    if (!environment.isPackaged || environment.isDevelopment) {
+      return "not-packaged" satisfies DesktopUpdateDisabledReason;
+    }
+    const appUpdateYml = environment.path.join(environment.resourcesPath, "app-update.yml");
+    const hasFeed = yield* fileSystem.exists(appUpdateYml).pipe(Effect.orElseSucceed(() => false));
+    return hasFeed ? null : ("no-feed" satisfies DesktopUpdateDisabledReason);
+  });
+
+  const runCheck = (reason: CheckReason) =>
+    checkLock
+      .withPermitsIfAvailable(1)(
+        Effect.gen(function* () {
+          if ((yield* Ref.get(stateRef)).status === "disabled") return;
+          if (yield* Ref.get(desktopState.quitting)) return;
+          yield* Ref.set(lastCheckStartRef, Option.some(yield* Clock.currentTimeMillis));
+          yield* setState(Machine.onCheckStart);
+          yield* logInfo("checking for updates", { reason });
+          yield* Ref.set(pendingDownloadRef, Option.none());
+          yield* electronUpdater.checkForUpdates.pipe(
+            Effect.andThen(Ref.getAndSet(pendingDownloadRef, Option.none())),
+            Effect.flatMap(
+              Option.match({
+                onNone: () => Effect.void,
+                onSome: (downloaded) =>
+                  logInfo("update ready to install", { version: downloaded.version }).pipe(
+                    Effect.andThen(setState((state) => Machine.onDownloaded(state, downloaded))),
+                  ),
+              }),
+            ),
+            Effect.catchTags({
+              ElectronUpdaterCheckError: (error) =>
+                logError(error.message, { reason, cause: String(error.cause) }).pipe(
+                  Effect.andThen(
+                    setState((state) =>
+                      state.status === "error" ? state : Machine.onError(state, error.message),
+                    ),
+                  ),
+                ),
+            }),
+          );
+          const checkedAt = DateTime.formatIso(yield* DateTime.now);
+          yield* setState((state) => Machine.onCheckFinish(state, checkedAt));
+        }),
+      )
+      .pipe(
+        Effect.tap((ran) =>
+          Option.isNone(ran) ? logInfo("update check already running", { reason }) : Effect.void,
+        ),
+        Effect.asVoid,
+      );
+
+  const autoCheck = Effect.fn("desktop.updates.autoCheck")(function* (reason: CheckReason) {
+    if (!(yield* settings.get).updateAutoCheck) return;
+    yield* runCheck(reason);
+  });
+
+  const handleEvent = (event: ElectronUpdater.ElectronUpdaterEvent) => {
+    switch (event.type) {
+      case "update-available":
+        return logInfo("update available", { version: event.version }).pipe(
+          Effect.andThen(setState((state) => Machine.onUpdateAvailable(state, event.version))),
+          // autoDownload starts the download as soon as electron-updater announces the update.
+          Effect.andThen(setState((state) => Machine.onDownloadProgress(state, 0))),
+        );
+      case "update-not-available":
+        return logInfo("no update available").pipe(
+          Effect.andThen(setState(Machine.onUpdateNotAvailable)),
+        );
+      case "download-progress":
+        return setState((state) => Machine.onDownloadProgress(state, event.percent)).pipe(
+          Effect.flatMap((state) =>
+            state.status === "downloading" && state.percent % 10 === 0
+              ? logInfo("downloading update", { version: state.version, percent: state.percent })
+              : Effect.void,
+          ),
+        );
+      // On macOS this fires before Squirrel.Mac has fetched and verified the update, so the
+      // state turns to downloaded only once the download promise resolves.
+      case "update-downloaded":
+        return logInfo("update downloaded", { version: event.version }).pipe(
+          Effect.andThen(
+            Ref.set(
+              pendingDownloadRef,
+              Option.some({
+                version: event.version,
+                releaseNotes: event.releaseNotes,
+                releaseUrl: `${RELEASE_URL_PREFIX}${event.version}`,
+              }),
+            ),
+          ),
+        );
+      case "error":
+        return logWarning("updater error", { message: event.message }).pipe(
+          Effect.andThen(setState((state) => Machine.onError(state, event.message))),
+        );
+    }
+  };
+
+  const configure = Effect.gen(function* () {
+    const context = yield* Effect.context<never>();
+    const runFork = Effect.runForkWith(context);
+    const { updateAutoCheck } = yield* settings.get;
+    const disabledReason = yield* resolveDisabledReason;
+    yield* setState(() =>
+      Machine.initialState(environment.appVersion, updateAutoCheck, disabledReason),
+    );
+    if (disabledReason !== null) {
+      yield* logInfo("automatic updates disabled", { reason: disabledReason });
+      return;
+    }
+
+    yield* electronUpdater.setOptions({
+      autoDownload: true,
+      autoInstallOnAppQuit: true,
+      allowPrerelease: false,
+      allowDowngrade: false,
+      logger: {
+        info: (message) => void runFork(logInfo(String(message))),
+        warn: (message) => void runFork(logWarning(String(message))),
+        error: (message) => void runFork(logError(String(message))),
+        debug: () => undefined,
+      },
+    });
+    if (Option.isSome(config.mockUpdateServerPort)) {
+      const url = `http://localhost:${config.mockUpdateServerPort.value}`;
+      yield* electronUpdater.setGenericFeedUrl(url);
+      yield* logWarning("using the local mock update feed", { url });
+    }
+    yield* electronUpdater.onEvent((event) => void runFork(handleEvent(event)));
+
+    yield* Effect.sleep(STARTUP_CHECK_DELAY).pipe(
+      Effect.andThen(autoCheck("startup")),
+      Effect.andThen(
+        Effect.sleep(CHECK_INTERVAL).pipe(Effect.andThen(autoCheck("interval")), Effect.forever),
+      ),
+      Effect.forkScoped,
+    );
+    // Timers stop while the computer sleeps, so a long sleep would delay the next check by hours.
+    yield* powerMonitor.onSimpleEvent("resume", () => {
+      void runFork(
+        Effect.gen(function* () {
+          const lastStart = yield* Ref.get(lastCheckStartRef);
+          const now = yield* Clock.currentTimeMillis;
+          if (
+            Option.isSome(lastStart) &&
+            now - lastStart.value < Duration.toMillis(CHECK_INTERVAL)
+          ) {
+            return;
+          }
+          yield* autoCheck("resume");
+        }),
+      );
+    });
+    yield* logInfo("automatic updates configured", { autoCheck: updateAutoCheck });
+  }).pipe(Effect.withSpan("desktop.updates.configure"));
+
+  const install = Effect.fn("desktop.updates.install")(function* (version: string) {
+    const state = yield* Ref.get(stateRef);
+    if (state.status !== "downloaded" || state.version !== version) {
+      yield* logWarning("refused to install an update that is not the downloaded one", {
+        requested: version,
+        status: state.status,
+        downloaded: state.status === "downloaded" ? state.version : null,
+      });
+      return false;
+    }
+    if (yield* Ref.getAndSet(desktopState.quitting, true)) {
+      yield* logWarning("refused to install an update while the app quits", { version });
+      return false;
+    }
+    yield* logInfo("installing update", { version });
+    yield* requestDesktopShutdownAndWait(
+      electronWindow.destroyAll.pipe(
+        Effect.catchCause((cause) =>
+          logError("failed to destroy windows before installing", { cause: String(cause) }),
+        ),
+      ),
+    ).pipe(
+      Effect.andThen(electronUpdater.quitAndInstall),
+      // The app has no backend or window left: if the installer never quits it, quit anyway.
+      Effect.andThen(
+        Effect.sleep(INSTALL_QUIT_TIMEOUT).pipe(
+          Effect.andThen(logError("the update installer did not quit the app", { version })),
+        ),
+      ),
+      Effect.catchTags({
+        ElectronUpdaterInstallError: (error) =>
+          logError(error.message, { version, cause: String(error.cause) }),
+      }),
+      Effect.andThen(electronApp.quit),
+      Effect.provideContext(shutdownContext),
+      Effect.forkDetach,
+    );
+    return true;
+  });
+
+  return DesktopUpdates.of({
+    getState: Ref.get(stateRef),
+    configure,
+    check: runCheck("manual").pipe(Effect.andThen(Ref.get(stateRef))),
+    install,
+    setAutoCheck: Effect.fn("desktop.updates.setAutoCheck")(function* (enabled: boolean) {
+      const { changed } = yield* settings.setUpdateAutoCheck(enabled);
+      yield* setState((state) => Machine.withAutoCheck(state, enabled));
+      if (changed && enabled) yield* runCheck("auto-check-enabled");
+      return yield* Ref.get(stateRef);
+    }),
+  });
+});
+
+export const layer = Layer.effect(DesktopUpdates, make);

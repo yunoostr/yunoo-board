@@ -87,6 +87,12 @@ import {
   uninstallCliCommand,
   addCliCommandToPath,
 } from "./methods/cliCommand.ts";
+import {
+  checkForUpdate,
+  getUpdateState,
+  installUpdate,
+  setUpdateAutoCheck,
+} from "./methods/updates.ts";
 
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -176,6 +182,10 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(installCliCommand);
   yield* ipc.handle(uninstallCliCommand);
   yield* ipc.handle(addCliCommandToPath);
+  yield* ipc.handle(getUpdateState);
+  yield* ipc.handle(checkForUpdate);
+  yield* ipc.handle(installUpdate);
+  yield* ipc.handle(setUpdateAutoCheck);
   for (const previewMethod of PreviewIpc.methods) {
     // Explicit types preserve the error/service union of these heterogeneous preview methods.
     yield* ipc.handle<
