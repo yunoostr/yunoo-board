@@ -91,6 +91,7 @@ import {
   checkForUpdate,
   getUpdateState,
   installUpdate,
+  moveToApplications,
   setUpdateAutoCheck,
 } from "./methods/updates.ts";
 
@@ -186,6 +187,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(checkForUpdate);
   yield* ipc.handle(installUpdate);
   yield* ipc.handle(setUpdateAutoCheck);
+  yield* ipc.handle(moveToApplications);
   for (const previewMethod of PreviewIpc.methods) {
     // Explicit types preserve the error/service union of these heterogeneous preview methods.
     yield* ipc.handle<

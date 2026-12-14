@@ -21510,6 +21510,20 @@
   "a1fdf30827883729": ["Rodzina ", ["title"]],
   "bdade34397ff47d9": "Updates are off in development builds.",
   "316388896cd20186": "This build has no update feed.",
+  "4810fd7251c2298b": [
+    "Aktualizacje wymagają podpisanej wersji. Pobierz ",
+    ["appName"],
+    " z GitHuba."
+  ],
+  "d5c23049fac035a1": [
+    "Przenieś ",
+    ["appName"],
+    " do folderu Programy, aby otrzymywać aktualizacje."
+  ],
+  "c09c2abdd11831c9": [
+    ["appName"],
+    " nie może się tutaj zaktualizować. Przenieś aplikację do folderu Programy."
+  ],
   "090e7070ddac5217": "Checking for updates…",
   "e25df6b9850e7bcf": ["Downloading ", ["appName"], " ", ["version"], "…"],
   "00d0ac5f600ac195": ["Downloading ", ["appName"], " ", ["version"], "… ", ["percent"], "%"],
@@ -21519,6 +21533,8 @@
   "0657eb8ff8e05e4b": [["appName"], " is up to date."],
   "4f04b7c20e43056a": [["appName"], " is up to date. Last checked ", ["time"], "."],
   "d2fbc5b9c74083cf": "Could not restart to update",
+  "cde4f9469f659d04": "Nie udało się przenieść do folderu Programy",
+  "dc165cf0bb3e4f03": "Przenieś do folderu Programy",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
   "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",

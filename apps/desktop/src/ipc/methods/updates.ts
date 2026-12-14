@@ -41,3 +41,12 @@ export const setUpdateAutoCheck = makeIpcMethod({
     return yield* (yield* DesktopUpdates.DesktopUpdates).setAutoCheck(enabled);
   }),
 });
+
+export const moveToApplications = makeIpcMethod({
+  channel: IpcChannels.UPDATE_MOVE_TO_APPLICATIONS_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.Boolean,
+  handler: Effect.fn("desktop.ipc.updates.moveToApplications")(function* () {
+    return yield* (yield* DesktopUpdates.DesktopUpdates).moveToApplications;
+  }),
+});

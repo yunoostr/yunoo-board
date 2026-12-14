@@ -185,6 +185,126 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
+  const DMG = "/Volumes/Yunoo 0.3.0 Installer/yunoo.app";
+  const TRANSLOCATED = "/private/var/folders/xy/T/AppTranslocation/4C1D-9E2F/d/yunoo.app";
+
+  it.effect.each([
+    {
+      name: "an ad hoc signature",
+      options: { codesignOutput: "Signature=adhoc" },
+      reason: "unsigned",
+    },
+    {
+      name: "no signature",
+      options: { codesignOutput: "yunoo.app: code object is not signed at all" },
+      reason: "unsigned",
+    },
+    {
+      name: "the mounted disk image",
+      options: { bundlePath: DMG, readOnlyPaths: [DMG] },
+      reason: "not-in-applications",
+    },
+    {
+      name: "a translocated path",
+      options: { bundlePath: TRANSLOCATED },
+      reason: "not-in-applications",
+    },
+    {
+      name: "a folder the user cannot write to",
+      options: { readOnlyPaths: ["/Applications"] },
+      reason: "read-only",
+    },
+    {
+      name: "a bundle the user cannot write to",
+      options: { readOnlyPaths: ["/Applications/yunoo.app"] },
+      reason: "read-only",
+    },
+  ] as const)("is disabled on macOS for $name", ({ options, reason }) => {
+    const harness = makeHarness(options);
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, { status: "disabled", reason });
+      assert.equal(harness.checkCount(), 0);
+      assert.deepEqual(harness.updaterOptions, []);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("checks the Developer ID signature of the bundle it runs from", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepEqual(harness.commands, [
+        "/usr/bin/codesign --display --verbose=2 /Applications/yunoo.app",
+      ]);
+      assert.equal((yield* updates.getState).status, "idle");
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("updates from a writable external volume", () => {
+    const harness = makeHarness({ bundlePath: "/Volumes/External/yunoo.app" });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.equal((yield* updates.getState).status, "idle");
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("skips the signature check only for the mock feed of a local feed build", () => {
+    const mockFeed = makeHarness({
+      localFeedBuild: true,
+      codesignOutput: "Signature=adhoc",
+      env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
+    });
+    const githubFeed = makeHarness({ localFeedBuild: true, codesignOutput: "Signature=adhoc" });
+    return Effect.gen(function* () {
+      const states = yield* Effect.forEach([mockFeed, githubFeed], (harness) =>
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          return yield* updates.getState;
+        }).pipe(Effect.provide(harness.layer), Effect.scoped),
+      );
+      assert.deepEqual(mockFeed.commands, []);
+      assert.equal(states[0]?.status, "idle");
+      assert.deepInclude(states[1], { status: "disabled", reason: "unsigned" });
+    });
+  });
+
+  it.effect("moves the app to Applications only when it runs outside of it", () => {
+    const outside = makeHarness({ bundlePath: DMG, readOnlyPaths: [DMG] });
+    const inside = makeHarness();
+    return Effect.gen(function* () {
+      const moved = yield* Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        return yield* updates.moveToApplications;
+      }).pipe(Effect.provide(outside.layer), Effect.scoped);
+      assert.isTrue(moved);
+      assert.deepEqual(outside.steps, ["moveToApplicationsFolder"]);
+
+      const notMoved = yield* Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        return yield* updates.moveToApplications;
+      }).pipe(Effect.provide(inside.layer), Effect.scoped);
+      assert.isFalse(notMoved);
+      assert.deepEqual(inside.steps, []);
+    });
+  });
+
+  it.effect("answers false when the move fails", () => {
+    const harness = makeHarness({ bundlePath: TRANSLOCATED, moveFails: true });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.isFalse(yield* updates.moveToApplications);
+      assert.deepEqual(harness.steps, ["moveToApplicationsFolder"]);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
   it.effect("reads the local mock feed when its port is set in a local feed build", () => {
     const harness = makeHarness({
       localFeedBuild: true,

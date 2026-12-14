@@ -340,6 +340,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
     install: (version) => ipcRenderer.invoke(IpcChannels.UPDATE_INSTALL_CHANNEL, version),
     setAutoCheck: (enabled) =>
       ipcRenderer.invoke(IpcChannels.UPDATE_SET_AUTO_CHECK_CHANNEL, enabled),
+    moveToApplications: () => ipcRenderer.invoke(IpcChannels.UPDATE_MOVE_TO_APPLICATIONS_CHANNEL),
     onState: (listener) => {
       const wrappedListener = (
         _event: Electron.IpcRendererEvent,
