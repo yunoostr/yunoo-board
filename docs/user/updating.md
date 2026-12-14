@@ -1,6 +1,6 @@
 # Updating yunoo
 
-yunoo never checks for a new version of itself on its own. It contacts GitHub only when you run `yunoo update`.
+The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update`.
 
 ## Update the desktop app
 
@@ -21,7 +21,7 @@ It looks up the latest stable release, asks before it goes on (running agent tur
 | `yunoo update 0.2.0 --allow-downgrade` | Go back to an older version.                            |
 | `yunoo update --yes`                   | Don't ask. Needed from a script or over `ssh host cmd`. |
 
-It exits with 0 when yunoo is updated or already up to date, and 1 otherwise. When something fails, the `yunoo` command keeps pointing at a version that works:
+It exits with 1 when it fails, and 0 otherwise. When it fails, the `yunoo` command keeps pointing at a version that works:
 
 - `Could not reach GitHub. Nothing changed.`: check the network and run it again.
 - `Checksum mismatch for <archive>. Nothing changed.`: the download was altered or cut short. Run it again; report it if it keeps happening.
