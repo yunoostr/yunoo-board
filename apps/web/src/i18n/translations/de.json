@@ -2660,6 +2660,13 @@
     ["host"],
     " zu verbinden."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "Dieser Client benötigt einen neueren Server. Aktualisiere yunoo auf host, um dich zu verbinden.",
   "061db4286660c980": "Dieses Gerät ist offline",
   "9139e8a5850e9039": "host verwendet eine ältere yunoo-Version",
@@ -2793,6 +2800,8 @@
   "8e52844c1ee827e5": ["Die Verbindung zu ", ["host"], " ist unerwartet fehlgeschlagen."],
   "29896686c8f8f380": [["host"], " hat während der Verbindungseinrichtung nicht geantwortet."],
   "9d272cd97e977ff6": [["host"], " hat auf eine Verbindungsprüfung nicht geantwortet."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Bildschirmfoto fehlgeschlagen (", ["status"], "). Versuche es erneut."],
   "8bf1ca24166bd111": ["Gerätereservierung beendet: ", ["reason"]],
   "6c373bba6ca49e44": "Kein Video vom Gerät empfangen. Verbinde neu, um es erneut zu versuchen.",
@@ -5939,7 +5948,6 @@
   "6d29eb163aa86dc7": ["Läuft in ", ["duration"], " ab"],
   "33097b99f6ffff3b": "Die Datei ist auf diesem Computer nicht verfügbar.",
   "5e082ee6394012c0": "Datei kann nicht gezogen werden",
-  "0dab0ec9f37286c0": "Versionskonflikt. Bringe Client und Server auf dieselbe yunoo-Version.",
   "5a9071da109c45cb": "Diese Design-Datei ist kein gültiges JSON.",
   "891e0ec4c7b45484": "VS-Code-Design",
   "a7bcc4ed3e4e3383": "Dieses VS-Code-Design hat keine Farbe „editor.background“, daher lässt sich keine Palette daraus erstellen.",
@@ -18003,7 +18011,6 @@
   "2fb402f2177b704f": "MCP-URL konnte nicht kopiert werden",
   "98bf1d8f67015315": "Trace-ID konnte nicht kopiert werden",
   "5e0da5abb10c02b6": "Ausgeschaltet",
-  "6b5aa09ae863501a": ["Versionskonflikt: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "Routen",
   "079b2bbb90b80932": [
     [
@@ -20057,6 +20064,10 @@
   "d0c48c036ea14b08": [["name"], " · Deaktiviert"],
   "c792e744936dbe1b": "HTTP-Quelle hinzufügen",
   "4032a03ee5301037": "Die gespeicherte Verbindung und ihre Zugangsdaten werden aus dieser Umgebung entfernt.",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "Automatisch",
   "48127190ce8060ad": "Tippen zum Umschalten, halten zum Sprechen",
   "cd68c58680f1bf16": "Halten",

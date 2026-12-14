@@ -2295,6 +2295,13 @@
     ["host"],
     "。"
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "此客户端需要更新的服务器。请更新 host 上的 yunoo 后再连接。",
   "061db4286660c980": "此设备离线",
   "9139e8a5850e9039": "host 运行的 yunoo 版本较旧",
@@ -2399,6 +2406,8 @@
   "8e52844c1ee827e5": [["host"], " 连接意外失败。"],
   "29896686c8f8f380": [["host"], " 在连接设置期间无响应。"],
   "9d272cd97e977ff6": [["host"], " 未响应连接健康检查。"],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["截屏失败（", ["status"], "），请重试。"],
   "8bf1ca24166bd111": ["设备租用已结束：", ["reason"]],
   "6c373bba6ca49e44": "未收到来自设备的视频，请重新连接后重试。",
@@ -5348,7 +5357,6 @@
   "6d29eb163aa86dc7": [["duration"], " 后过期"],
   "33097b99f6ffff3b": "这台计算机上无法使用该文件。",
   "5e082ee6394012c0": "无法拖动文件",
-  "0dab0ec9f37286c0": "版本不一致。请让客户端和服务器使用相同的 yunoo 版本。",
   "5a9071da109c45cb": "主题文件不是有效的 JSON。",
   "891e0ec4c7b45484": "VS Code 主题",
   "a7bcc4ed3e4e3383": "该 VS Code 主题没有“editor.background”颜色，无法据此生成配色。",
@@ -16788,7 +16796,6 @@
   "2fb402f2177b704f": "无法复制 MCP URL",
   "98bf1d8f67015315": "无法复制追踪 ID",
   "5e0da5abb10c02b6": "已停用",
-  "6b5aa09ae863501a": ["版本不一致：", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "线路",
   "079b2bbb90b80932": [
     [
@@ -18773,6 +18780,10 @@
   "d0c48c036ea14b08": [["name"], " · 已停用"],
   "c792e744936dbe1b": "添加 HTTP 来源",
   "4032a03ee5301037": "已保存的连接及其凭据将从此环境中移除。",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "自动",
   "48127190ce8060ad": "点按切换，按住说话",
   "cd68c58680f1bf16": "长按",

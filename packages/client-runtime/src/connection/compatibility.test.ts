@@ -45,4 +45,19 @@ describe("orchestration protocol compatibility", () => {
     expect(error).toMatchObject({ reason: "unsupported" });
     expect(error?.message).toContain("This client is not supported");
   });
+
+  it("names both versions when a blocked server is older than the app", () => {
+    const error = orchestrationProtocolCompatibilityError(
+      { ...descriptor(1), serverVersion: "0.3.0" },
+      "0.3.1",
+    );
+    expect(error).toMatchObject({ serverUpdateRequired: true });
+    expect(error?.message).toBe("Server on yunoo 0.3.0, this app is 0.3.1.");
+  });
+
+  it("keeps the generic text when the app version is unknown", () => {
+    expect(orchestrationProtocolCompatibilityError(descriptor(1))?.message).toContain(
+      "requires a newer server",
+    );
+  });
 });

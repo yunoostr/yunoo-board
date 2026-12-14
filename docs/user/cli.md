@@ -6,14 +6,14 @@ See [Install yunoo](./install.md#command-line) for installation.
 
 ## Running and connecting
 
-| Command                        | Description                                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `yunoo [path]` / `yunoo start` | Start a foreground server and open the web app (optionally in a project directory).                          |
-| `yunoo serve`                  | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`). |
-| `yunoo app [path]`             | Open a directory as a project/thread in the running desktop app.                                             |
-| `yunoo up`                     | Interactive setup for LAN access plus background service (`--lan`, `--no-lan`, `--yes`).                     |
-| `yunoo status`                 | Show how other devices can reach this host (`--json`).                                                       |
-| `yunoo pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--ttl`, `--label`, `--scope`).                    |
+| Command                        | Description                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `yunoo [path]` / `yunoo start` | Start a foreground server and open the web app (optionally in a project directory).                                                   |
+| `yunoo serve`                  | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                          |
+| `yunoo app [path]`             | Open a directory as a project/thread in the running desktop app.                                                                      |
+| `yunoo up`                     | Interactive setup for LAN access plus background service (`--lan`, `--no-lan`, `--yes`). Lists the coding agents found on the server. |
+| `yunoo status`                 | Show how other devices can reach this host (`--json`).                                                                                |
+| `yunoo pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--ttl`, `--label`, `--scope`).                                             |
 
 ## Background service, install and updates
 

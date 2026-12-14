@@ -9,10 +9,15 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
+import * as Sink from "effect/Sink";
+import * as Stream from "effect/Stream";
 import * as Terminal from "effect/Terminal";
+import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -45,6 +50,50 @@ const asTerminal = Effect.acquireRelease(
       }
     }),
 );
+
+/** Answers the one login-shell lookup with the binaries of `found`, or never when it is `"hangs"`. */
+const loginShell = (found: ReadonlyArray<string> | "hangs") =>
+  ChildProcessSpawner.make((command) => {
+    const { command: program, args } = command as unknown as {
+      readonly command: string;
+      readonly args: ReadonlyArray<string>;
+    };
+    if (program !== "sh" || args[0] !== "-lc") {
+      return Effect.fail(
+        PlatformError.systemError({ _tag: "NotFound", module: "test", method: "spawn" }),
+      );
+    }
+    const exitCode =
+      found === "hangs" ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(0));
+    const stdout =
+      found === "hangs"
+        ? Stream.never
+        : Stream.make(
+            new TextEncoder().encode(
+              args
+                .slice(4)
+                .filter((binary) => found.includes(binary))
+                .map((binary) => `${binary}\n`)
+                .join(""),
+            ),
+          );
+    return Effect.succeed(
+      ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode,
+        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        unref: Effect.succeed(Effect.void),
+        stdin: Sink.drain,
+        stdout,
+        stderr: Stream.empty,
+        all: stdout,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+      }),
+    );
+  });
 
 const answering = (text: string) =>
   Terminal.make({
@@ -81,6 +130,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       /** Lines the run prints, with `<baseDir>` standing for the test's home. */
       readonly prints?: ReadonlyArray<string>;
       readonly omits?: string;
+      /** Binaries on the login shell's PATH. */
+      readonly onPath?: ReadonlyArray<string> | "hangs";
       readonly json?: object;
       readonly env: string;
       readonly args: ReadonlyArray<string>;
@@ -169,6 +220,56 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         restarts: 0,
         envAfter: "YUNOO_LAN=true\n",
       },
+      {
+        label: "no agent on the server",
+        prints: [
+          "No coding agent found. yunoo needs at least one to run threads.",
+          "Claude Code    not installed\n    curl -fsSL https://claude.ai/install.sh | bash",
+          "Codex          not installed\n    curl -fsSL https://chatgpt.com/codex/install.sh",
+          "Antigravity    not installed\n    curl -fsSL https://antigravity.google/cli/install.sh | bash",
+          "OpenCode       not installed\n\nSign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+        ],
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "the login shell never answers",
+        onPath: "hangs",
+        prints: ["No coding agent found.", "Claude Code    not installed"],
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "an agent on the login PATH",
+        onPath: ["claude"],
+        prints: ["Claude Code    found\n  Codex          not installed"],
+        omits: "No coding agent found",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "agents are listed without a service",
+        onPath: ["opencode"],
+        prints: ["OpenCode       found", "Remote access is off."],
+        installed: false,
+        env: "",
+        args: ["--no-lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "",
+      },
     ])("keeps service changes and access settings consistent: $label", (input) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -227,8 +328,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         const run = input.reportStatus
           ? Command.runWith(statusCommand, { version: packageJson.version })
           : Command.runWith(upCommand, { version: packageJson.version });
-        const { exit, lines } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
+        const program = run(["--base-dir", baseDir, ...input.args]).pipe(
           Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(
+            ChildProcessSpawner.ChildProcessSpawner,
+            loginShell(input.onPath ?? []),
+          ),
           input.answer === undefined
             ? (effect) => effect
             : Effect.provideService(Terminal.Terminal, answering(input.answer)),
@@ -243,6 +348,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
             ),
           ),
         );
+        const advanceClock = Effect.forever(
+          Effect.andThen(TestClock.adjust("1 second"), Effect.yieldNow),
+        );
+        const { exit, lines } = yield* input.onPath === "hangs"
+          ? Effect.raceFirst(program, advanceClock)
+          : program;
         for (const line of input.prints ?? []) {
           expect(lines.join("\n")).toContain(line.replace("<baseDir>", baseDir));
         }

@@ -144,7 +144,10 @@ export const preparePairingRegistration = Effect.fn(
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
   }
-  const compatibilityError = orchestrationProtocolCompatibilityError(descriptor);
+  const compatibilityError = orchestrationProtocolCompatibilityError(
+    descriptor,
+    presentation.metadata?.appVersion,
+  );
   // An outdated server is still saved, so its connection explains what to update.
   if (compatibilityError !== null && compatibilityError.serverUpdateRequired !== true) {
     return yield* compatibilityError;
