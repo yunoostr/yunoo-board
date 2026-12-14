@@ -2609,6 +2609,13 @@
     ["host"],
     "."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": [
     "This client requires a newer server. Update yunoo on ",
     ["host"],
@@ -2752,6 +2759,8 @@
   "8e52844c1ee827e5": [["host"], " connection failed unexpectedly."],
   "29896686c8f8f380": [["host"], " did not respond during connection setup."],
   "9d272cd97e977ff6": [["host"], " did not respond to a connection health check."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Screenshot capture failed (", ["status"], "). Try again."],
   "8bf1ca24166bd111": ["Device lease ended: ", ["reason"]],
   "6c373bba6ca49e44": "No video received from the device. Reconnect to try again.",
@@ -5819,7 +5828,6 @@
   "6d29eb163aa86dc7": ["Expires in ", ["duration"]],
   "33097b99f6ffff3b": "The file is unavailable on this computer.",
   "5e082ee6394012c0": "Unable to drag file",
-  "0dab0ec9f37286c0": "Version mismatch. Try syncing the client and server to the same yunoo version.",
   "5a9071da109c45cb": "That theme file is not valid JSON.",
   "891e0ec4c7b45484": "VS Code theme",
   "a7bcc4ed3e4e3383": "That VS Code theme has no \"editor.background\" color, so there is nothing to build a palette from.",
@@ -17846,7 +17854,6 @@
   "2fb402f2177b704f": "Could not copy MCP URL",
   "98bf1d8f67015315": "Could not copy trace ID",
   "5e0da5abb10c02b6": "Switched off",
-  "6b5aa09ae863501a": ["Version mismatch: ", ["serverVersion"], " → ", ["clientVersion"]],
   "7f209eb6bb209579": "Routes",
   "079b2bbb90b80932": [
     [
@@ -19873,6 +19880,10 @@
   "d0c48c036ea14b08": [["name"], " · Disabled"],
   "c792e744936dbe1b": "Add HTTP source",
   "4032a03ee5301037": "The saved connection and its credentials are removed from this environment.",
+  "206288aec67183d0": "Clipboard API is unavailable while copying the update command.",
+  "41d6afe494857142": "Failed to copy the update command to the clipboard.",
+  "a854b1ea0d27aa51": "Could not copy the command",
+  "65d4a198d2d2bf2a": "Update the app",
   "d4d5c3f7ad6081dc": "Auto",
   "48127190ce8060ad": "Tap to toggle, hold to talk",
   "cd68c58680f1bf16": "Hold",

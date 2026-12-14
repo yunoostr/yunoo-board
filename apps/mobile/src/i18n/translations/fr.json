@@ -6930,6 +6930,13 @@
     ["host"],
     "."
   ],
+  "e2f6e41621acbb5a": [
+    "Server on yunoo ",
+    ["serverVersion"],
+    ", this app is ",
+    ["appVersion"],
+    "."
+  ],
   "34f4cb6cfb393dcf": "Ce client nécessite un serveur plus récent. Mettez à jour yunoo sur host pour vous connecter.",
   "061db4286660c980": "Cet appareil est hors ligne",
   "9139e8a5850e9039": "host utilise une ancienne version de yunoo",
@@ -7072,6 +7079,8 @@
   "8e52844c1ee827e5": ["La connexion à ", ["host"], " a échoué de manière inattendue."],
   "29896686c8f8f380": [["host"], " n’a pas répondu pendant la configuration de la connexion."],
   "9d272cd97e977ff6": [["host"], " n’a pas répondu à une vérification de l’état de la connexion."],
+  "c63bfb2f7f4a1b8e": "Update it on that machine:",
+  "b34c1fe3c964583c": "Update this app to connect.",
   "be5dcef1ec279e2a": ["Échec de la capture d’écran (", ["status"], "). Réessayez."],
   "8bf1ca24166bd111": ["Bail de l’appareil terminé : ", ["reason"]],
   "6c373bba6ca49e44": "Aucune vidéo reçue de l’appareil. Reconnectez-vous pour réessayer.",
