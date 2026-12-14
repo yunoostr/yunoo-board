@@ -38,7 +38,9 @@ function useUpdateStatusLine(state: DesktopUpdateState) {
     case "downloaded":
       return resolve(msg`${{ appName }} ${{ version: state.version }} is ready.`);
     case "error":
-      return resolve(msg`Could not check for updates: ${{ message: state.message }}.`);
+      return state.message.endsWith(".")
+        ? resolve(msg`Could not check for updates: ${{ message: state.message }}`)
+        : resolve(msg`Could not check for updates: ${{ message: state.message }}.`);
     case "idle":
       return state.lastCheckedAt === null
         ? resolve(msg`${{ appName }} is up to date.`)

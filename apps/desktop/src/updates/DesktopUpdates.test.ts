@@ -134,10 +134,7 @@ describe("DesktopUpdates", () => {
     const release = Deferred.makeUnsafe<void>();
     const harness = makeHarness({
       autoCheck: false,
-      answers: [
-        { events: NEWER.events, hold: Deferred.await(release) },
-        { events: UP_TO_DATE.events },
-      ],
+      answers: [{ ...NEWER, hold: Deferred.await(release) }, { events: UP_TO_DATE.events }],
     });
     return Effect.gen(function* () {
       const updates = yield* DesktopUpdates.DesktopUpdates;
@@ -188,11 +185,88 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("reads the local mock feed when its port is set", () => {
+  it.effect("reads the local mock feed when its port is set in a local feed build", () => {
+    const harness = makeHarness({
+      localFeedBuild: true,
+      env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepEqual(harness.feedUrls, ["http://localhost:4141"]);
+      assert.equal((yield* updates.getState).status, "idle");
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("ignores the mock feed port in a release build", () => {
     const harness = makeHarness({ env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" } });
     return Effect.gen(function* () {
-      yield* (yield* DesktopUpdates.DesktopUpdates).configure;
-      assert.deepEqual(harness.feedUrls, ["http://localhost:4141"]);
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepEqual(harness.feedUrls, []);
+      assert.equal((yield* updates.getState).status, "idle");
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect(
+    "ignores the mock feed port when the app is not packaged, even in a local build",
+    () => {
+      const harness = makeHarness({
+        isPackaged: false,
+        localFeedBuild: true,
+        env: { YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "4141" },
+      });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        assert.deepEqual(harness.feedUrls, []);
+        assert.equal((yield* updates.getState).status, "disabled");
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
+
+  it.effect("reaches downloaded from the check result when no downloaded event came", () => {
+    const harness = makeHarness({
+      answers: [
+        {
+          events: [
+            { type: "update-available", version: "0.3.1" },
+            { type: "download-progress", percent: 100 },
+          ],
+          downloaded: { version: "0.3.1", releaseNotes: null },
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "downloaded",
+        version: "0.3.1",
+        releaseNotes: null,
+      });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("rejects a manifest version that is not a plain semver", () => {
+    const harness = makeHarness({
+      answers: [
+        {
+          events: [],
+          downloaded: { version: "0.3.1/../../evil", releaseNotes: null },
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "error",
+        message: "The update feed returned an invalid version.",
+      });
+      assert.isFalse(yield* updates.install("0.3.1/../../evil"));
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 

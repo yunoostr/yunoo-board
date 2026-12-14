@@ -173,3 +173,17 @@ export const runningThreadKeepAliveAtom = createRunningThreadKeepAliveAtom({
   threadsAtom: environmentThreadShells.environmentThreadsAtom,
   stateAtom: environmentThreads.stateAtom,
 });
+
+const localEnvironmentIdsAtom = createLocalKeepAliveEnvironmentIdsAtom(
+  environmentCatalog.catalogValueAtom,
+);
+/** Threads on desktop-managed backends with a turn in flight: the ones a restart would interrupt. */
+export const localRunningTurnCountAtom = Atom.make((get): number => {
+  let count = 0;
+  for (const environmentId of get(localEnvironmentIdsAtom)) {
+    for (const thread of get(environmentThreadShells.environmentThreadsAtom(environmentId))) {
+      if (isRunning(thread.status)) count += 1;
+    }
+  }
+  return count;
+}).pipe(Atom.withLabel("web-local-running-turn-count"));

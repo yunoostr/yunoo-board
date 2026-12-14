@@ -132,7 +132,7 @@ WSL support also requires passing the Linux CLI archive via `--wsl-runtime`; see
 The updater runs only in a packaged app that has `resources/app-update.yml`; in `vp run dev` its state stays `disabled`. To exercise it without a GitHub release, serve a feed from `release-mock/` (gitignored) and point a packaged build at it:
 
 ```sh
-vp run dist:desktop:dmg:arm64                    # release/: the .zip, its .blockmap and latest-mac.yml
+YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 vp run dist:desktop:dmg:arm64   # release/: the .zip, its .blockmap and latest-mac.yml
 mkdir -p release-mock && cp release/*.zip release/*.blockmap release/latest-mac.yml release-mock/
 # To offer an update, raise `version:` in release-mock/latest-mac.yml above the build's version.
 YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT=3999 vp run start:mock-update-server
@@ -141,4 +141,4 @@ HOME=/tmp/yunoo-update-test/home YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT=3999 \
   /tmp/yunoo-update-test/Yunoo.app/Contents/MacOS/Yunoo --use-mock-keychain
 ```
 
-`YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT` makes the app read `http://localhost:<port>` instead of GitHub. The scratch `HOME` keeps the run away from your real state, and `--use-mock-keychain` avoids a Keychain prompt. The first check runs 30 seconds after launch; the `desktop-updater` lines in the app's output show each step. An unsigned build accepts only an update whose bundle is identical to its own, so the same zip under a higher version works. Squirrel.Mac keeps its files in `~/Library/Caches/dev.yunoo.app.ShipIt` whatever `HOME` is, and installs the update into the tested copy when it quits.
+`YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT` makes the app read `http://localhost:<port>` instead of GitHub. It applies only to a build made with `YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1`, which sets a build-time define in `apps/desktop/vite.config.ts`; `release.yml` never sets it, so release builds ignore the port. The scratch `HOME` keeps the run away from your real state, and `--use-mock-keychain` avoids a Keychain prompt. The first check runs 30 seconds after launch; the `desktop-updater` lines in the app's output show each step. An unsigned build accepts only an update whose bundle is identical to its own, so the same zip under a higher version works. Squirrel.Mac keeps its files in `~/Library/Caches/dev.yunoo.app.ShipIt` whatever `HOME` is, and installs the update into the tested copy when it quits.

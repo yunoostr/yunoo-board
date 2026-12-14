@@ -5690,6 +5690,14 @@
   "d09775b3946ffc98": "Assembleur",
   "2e90146a23faa738": "Demandez ce que vous voulez. @ fichiers, $ skills, / commandes",
   "33d049d4935616a6": "Menu contextuel",
+  "4e2dae5c8bcc5804": "Impossible de redémarrer pour mettre à jour",
+  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " est prêt"],
+  "2565092d388d115b": "Redémarrez pour terminer la mise à jour. Vos fils restent là où ils sont.",
+  "4abee348e58b2712": "Redémarrer pour mettre à jour",
+  "3921cceee05d5540": "Nouveautés",
+  "e821adbeb7085e2f": "Plus tard",
+  "428693c339324ea7": "La mise à jour s’installe à la prochaine fermeture de yunoo.",
+  "8c190c6dd5cd42cb": ["yunoo ", ["version"], " est à jour"],
   "e692e031f82cd6d3": "Éditeur",
   "9cabf6351248fa9d": "Ouvrir dans l’éditeur",
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
@@ -6483,6 +6491,26 @@
   "909d75a87db4ea85": "Jours",
   "a91dd8bf0432d8e7": "Modifier les options de report",
   "8637f52504a3e1d3": "Reporter",
+  "4b28c0c50af58655": ["Nouveautés de yunoo ", ["version"]],
+  "e52a8b8c6ce33c89": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["count"],
+          " tour d’agent est en cours. Il s’arrête maintenant et reprend après la mise à jour."
+        ],
+        "other": [
+          ["count"],
+          " tours d’agent sont en cours. Ils s’arrêtent maintenant et reprennent après la mise à jour."
+        ]
+      }
+    ]
+  ],
+  "c3b483da3d1794db": "Voir sur GitHub",
+  "1189da9ade063b83": "Redémarrer maintenant ?",
+  "bd90fd96c98e9c6f": "Redémarrer",
   "696e95c6606be836": "Replay nécessite un serveur de dev avec un projet et le fournisseur Replay (dev).",
   "76f973099c6a6d74": ["Scénario de replay inconnu « ", ["model"], " »."],
   "414d7c745e8f1b98": "Échec du replay",
@@ -20119,11 +20147,11 @@
   "e25df6b9850e7bcf": ["Downloading ", ["appName"], " ", ["version"], "…"],
   "00d0ac5f600ac195": ["Downloading ", ["appName"], " ", ["version"], "… ", ["percent"], "%"],
   "1f2822c8bcc01312": [["appName"], " ", ["version"], " is ready."],
+  "fb032e90c2de002d": ["Impossible de vérifier les mises à jour : ", ["message"]],
   "9fef611bb9011d93": ["Could not check for updates: ", ["message"], "."],
   "0657eb8ff8e05e4b": [["appName"], " is up to date."],
   "4f04b7c20e43056a": [["appName"], " is up to date. Last checked ", ["time"], "."],
   "d2fbc5b9c74083cf": "Could not restart to update",
-  "4abee348e58b2712": "Restart to update",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
   "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
@@ -20680,6 +20708,7 @@
   "c4828c33d09ed09c": "Avancer",
   "f66c0f73dc103e0b": "Accueil yunoo",
   "21143a7105afc4b5": "Tracker issues",
+  "013b586a2034d312": "Redémarrer pour mettre à jour",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
