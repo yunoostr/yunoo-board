@@ -39,6 +39,15 @@ export class ElectronAppWhenReadyError extends Schema.TaggedError<ElectronAppWhe
   }
 }
 
+export class ElectronAppMoveError extends Schema.TaggedError<ElectronAppMoveError>()(
+  "ElectronAppMoveError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Failed to move the app to the Applications folder.";
+  }
+}
+
 export class ElectronApp extends Context.Service<
   ElectronApp,
   {
@@ -52,6 +61,8 @@ export class ElectronApp extends Context.Service<
     readonly quit: Effect.Effect<void>;
     readonly exit: (code: number) => Effect.Effect<void>;
     readonly relaunch: (options: Electron.RelaunchOptions) => Effect.Effect<void>;
+    /** macOS: on success the app quits and relaunches from /Applications. */
+    readonly moveToApplicationsFolder: Effect.Effect<boolean, ElectronAppMoveError>;
     readonly setPath: (
       name: Parameters<Electron.App["setPath"]>[0],
       path: string,
@@ -174,6 +185,10 @@ export const make = ElectronApp.of({
     return Effect.sync(() => {
       Electron.app.relaunch(options);
     });
+  }),
+  moveToApplicationsFolder: Effect.try({
+    try: () => Electron.app.moveToApplicationsFolder(),
+    catch: (cause) => new ElectronAppMoveError({ cause }),
   }),
   setPath: Effect.fn("ElectronApp.setPath")(function (name, path) {
     return Effect.sync(() => {

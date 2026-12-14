@@ -15,6 +15,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -71,6 +72,8 @@ export class DesktopUpdates extends Context.Service<
     readonly setAutoCheck: (
       enabled: boolean,
     ) => Effect.Effect<DesktopUpdateState, DesktopAppSettings.DesktopSettingsWriteError>;
+    /** macOS: false when the app was not moved, otherwise it quits and relaunches. */
+    readonly moveToApplications: Effect.Effect<boolean>;
   }
 >()("@yunoo/desktop/updates/DesktopUpdates") {}
 
@@ -82,6 +85,7 @@ export const make = Effect.gen(function* () {
   const config = yield* DesktopConfig.DesktopConfig;
   const localFeedBuild = yield* LocalUpdateFeedBuild;
   const fileSystem = yield* FileSystem.FileSystem;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const desktopState = yield* DesktopState.DesktopState;
   const electronApp = yield* ElectronApp.ElectronApp;
@@ -112,6 +116,31 @@ export const make = Effect.gen(function* () {
     return next;
   });
 
+  const isWritable = (target: string) =>
+    fileSystem.access(target, { writable: true }).pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+
+  // Squirrel.Mac replaces the bundle in place and needs a signed app:
+  // https://www.electronjs.org/docs/latest/api/auto-updater#macos
+  const resolveMacBlocker = Effect.gen(
+    function* (): Effect.fn.Return<DesktopUpdateDisabledReason | null> {
+      const bundle = environment.path.resolve(environment.resourcesPath, "..", "..");
+      if (bundle.includes("/AppTranslocation/")) return "not-in-applications";
+      if (!(yield* isWritable(bundle)) || !(yield* isWritable(environment.path.dirname(bundle)))) {
+        return bundle.startsWith("/Volumes/") ? "not-in-applications" : "read-only";
+      }
+      if (localFeedBuild && Option.isSome(config.mockUpdateServerPort)) return null;
+      const signature = yield* spawner
+        .string(ChildProcess.make("/usr/bin/codesign", ["--display", "--verbose=2", bundle]), {
+          includeStderr: true,
+        })
+        .pipe(Effect.orElseSucceed(() => ""));
+      return /^Authority=Developer ID Application: /m.test(signature) ? null : "unsigned";
+    },
+  );
+
   const resolveFeed = Effect.gen(function* (): Effect.fn.Return<{
     readonly disabledReason: DesktopUpdateDisabledReason | null;
     readonly mockPort: Option.Option<number>;
@@ -122,6 +151,8 @@ export const make = Effect.gen(function* () {
         mockPort: Option.none<number>(),
       };
     }
+    const macBlocker = environment.platform === "darwin" ? yield* resolveMacBlocker : null;
+    if (macBlocker !== null) return { disabledReason: macBlocker, mockPort: Option.none<number>() };
     const appUpdateYml = environment.path.join(environment.resourcesPath, "app-update.yml");
     const hasFeed = yield* fileSystem.exists(appUpdateYml).pipe(Effect.orElseSucceed(() => false));
     if (!localFeedBuild && Option.isSome(config.mockUpdateServerPort)) {
@@ -324,12 +355,26 @@ export const make = Effect.gen(function* () {
     return true;
   });
 
+  const moveToApplications = Effect.gen(function* () {
+    const state = yield* Ref.get(stateRef);
+    if (state.status !== "disabled" || state.reason !== "not-in-applications") return false;
+    yield* logInfo("moving the app to the Applications folder");
+    return yield* electronApp.moveToApplicationsFolder;
+  }).pipe(
+    Effect.catchTags({
+      ElectronAppMoveError: (error) =>
+        logError(error.message, { cause: String(error.cause) }).pipe(Effect.as(false)),
+    }),
+    Effect.withSpan("desktop.updates.moveToApplications"),
+  );
+
   return DesktopUpdates.of({
     getState: Ref.get(stateRef),
     configure,
     check: runCheck("manual").pipe(Effect.andThen(Ref.get(stateRef))),
     checkInBackground: runCheckInBackground("manual").pipe(Effect.andThen(Ref.get(stateRef))),
     install,
+    moveToApplications,
     setAutoCheck: Effect.fn("desktop.updates.setAutoCheck")(function* (enabled: boolean) {
       const { changed } = yield* settings.setUpdateAutoCheck(enabled);
       yield* setState((state) => Machine.withAutoCheck(state, enabled));
