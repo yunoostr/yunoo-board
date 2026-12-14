@@ -62,7 +62,10 @@ export class DesktopUpdates extends Context.Service<
     readonly getState: Effect.Effect<DesktopUpdateState>;
     /** Wires electron-updater and starts the automatic checks; needs the app to be ready. */
     readonly configure: Effect.Effect<void, never, Scope.Scope>;
+    /** Resolves after the check and any download it starts; use `checkInBackground` to not wait. */
     readonly check: Effect.Effect<DesktopUpdateState>;
+    /** Starts a check without waiting for its download, and returns the state as it is now. */
+    readonly checkInBackground: Effect.Effect<DesktopUpdateState>;
     /** Runs the same shutdown as Quit, then installs. False when `version` is not the download. */
     readonly install: (version: string) => Effect.Effect<boolean>;
     readonly setAutoCheck: (
@@ -184,6 +187,10 @@ export const make = Effect.gen(function* () {
         ),
         Effect.asVoid,
       );
+
+  // The yield lets the forked check reach its first wait, so the state read after it is "checking".
+  const runCheckInBackground = (reason: CheckReason) =>
+    Effect.forkDetach(runCheck(reason)).pipe(Effect.andThen(Effect.yieldNow));
 
   const autoCheck = Effect.fn("desktop.updates.autoCheck")(function* (reason: CheckReason) {
     if (!(yield* settings.get).updateAutoCheck) return;
@@ -321,11 +328,12 @@ export const make = Effect.gen(function* () {
     getState: Ref.get(stateRef),
     configure,
     check: runCheck("manual").pipe(Effect.andThen(Ref.get(stateRef))),
+    checkInBackground: runCheckInBackground("manual").pipe(Effect.andThen(Ref.get(stateRef))),
     install,
     setAutoCheck: Effect.fn("desktop.updates.setAutoCheck")(function* (enabled: boolean) {
       const { changed } = yield* settings.setUpdateAutoCheck(enabled);
       yield* setState((state) => Machine.withAutoCheck(state, enabled));
-      if (changed && enabled) yield* runCheck("auto-check-enabled");
+      if (changed && enabled) yield* runCheckInBackground("auto-check-enabled");
       return yield* Ref.get(stateRef);
     }),
   });

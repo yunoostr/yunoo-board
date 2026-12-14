@@ -5,6 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import type { DesktopUpdateState } from "@yunoo/contracts";
 import * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -18,6 +19,7 @@ import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as DesktopCustomFrontend from "../app/DesktopCustomFrontend.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopApplicationMenu from "./DesktopApplicationMenu.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
@@ -61,7 +63,15 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 
 interface MenuServices {
   readonly shownMessageBox?: Deferred.Deferred<Electron.MessageBoxOptions>;
+  readonly updateState?: DesktopUpdateState;
 }
+
+const IDLE_UPDATE_STATE: DesktopUpdateState = {
+  status: "idle",
+  currentVersion: "1.2.3",
+  lastCheckedAt: null,
+  autoCheck: true,
+};
 
 const layerElectronDialog = ({ shownMessageBox }: MenuServices) =>
   Layer.succeed(ElectronDialog.ElectronDialog, {
@@ -132,6 +142,11 @@ const configureMenu = (
           ),
         ),
         Layer.provideMerge(DesktopCustomFrontend.layer),
+        Layer.provideMerge(
+          Layer.mock(DesktopUpdates.DesktopUpdates, {
+            check: Effect.succeed(services.updateState ?? IDLE_UPDATE_STATE),
+          }),
+        ),
         Layer.provideMerge(layerDesktopWindow(selectedAction)),
         Layer.provideMerge(DesktopAppSettings.layerTest()),
         Layer.provideMerge(ElectronShell.layer),
@@ -321,4 +336,82 @@ describe("DesktopApplicationMenu", () => {
       }
     }),
   );
+
+  describe("Check for Updates…", () => {
+    const findItem = (
+      template: readonly Electron.MenuItemConstructorOptions[],
+      menuLabel: string,
+    ) => {
+      const menu = template.find((item) => item.label === menuLabel);
+      if (!Array.isArray(menu?.submenu)) throw new Error(`Expected a ${menuLabel} submenu.`);
+      return menu.submenu.find((item) => item.label === "Check for Updates…");
+    };
+
+    it.effect("sits in the app menu below About on macOS and not in Help", () =>
+      Effect.gen(function* () {
+        const template = Deferred.makeUnsafe<readonly Electron.MenuItemConstructorOptions[]>();
+        yield* configureMenu(Deferred.makeUnsafe<string>(), template, { platform: "darwin" });
+        const built = yield* Deferred.await(template);
+        const appMenu = built.find((item) => item.label === "Yunoo");
+        if (!Array.isArray(appMenu?.submenu)) throw new Error("Expected the app menu.");
+        const labels = appMenu.submenu.map((item) => item.label ?? item.role);
+        assert.equal(labels.indexOf("Check for Updates…"), labels.indexOf("About Yunoo") + 1);
+        assert.isUndefined(built.find((item) => item.label === "Help"));
+      }),
+    );
+
+    it.effect.each(["linux", "win32"] as const)("sits in the Help menu on %s", (platform) =>
+      Effect.gen(function* () {
+        const template = Deferred.makeUnsafe<readonly Electron.MenuItemConstructorOptions[]>();
+        yield* configureMenu(Deferred.makeUnsafe<string>(), template, { platform });
+        const built = yield* Deferred.await(template);
+        assert.isDefined(findItem(built, "Help"));
+        assert.isUndefined(built.find((item) => item.label === "Yunoo"));
+      }),
+    );
+
+    it.effect("opens the Updates settings, then says the app is up to date", () =>
+      Effect.gen(function* () {
+        const action = Deferred.makeUnsafe<string>();
+        const template = Deferred.makeUnsafe<readonly Electron.MenuItemConstructorOptions[]>();
+        const shown = Deferred.makeUnsafe<Electron.MessageBoxOptions>();
+        yield* configureMenu(action, template, {}, { shownMessageBox: shown });
+        const item = findItem(yield* Deferred.await(template), "Help");
+        item?.click?.({} as Electron.MenuItem, undefined, {} as KeyboardEvent);
+
+        assert.equal(yield* Deferred.await(action), "open-updates-settings");
+        const box = yield* Deferred.await(shown);
+        assert.equal(box.message, "You're up to date");
+        assert.equal(box.detail, "Yunoo 1.2.3 is the latest version.");
+      }),
+    );
+
+    it.effect("shows no dialog when a version is ready or the check failed", () =>
+      Effect.gen(function* () {
+        for (const updateState of [
+          {
+            ...IDLE_UPDATE_STATE,
+            status: "downloaded",
+            version: "1.2.4",
+            releaseNotes: null,
+            releaseUrl: "https://example.test",
+          },
+          { ...IDLE_UPDATE_STATE, status: "error", message: "offline" },
+        ] satisfies DesktopUpdateState[]) {
+          const action = Deferred.makeUnsafe<string>();
+          const template = Deferred.makeUnsafe<readonly Electron.MenuItemConstructorOptions[]>();
+          const shown = Deferred.makeUnsafe<Electron.MessageBoxOptions>();
+          yield* configureMenu(action, template, {}, { shownMessageBox: shown, updateState });
+          findItem(yield* Deferred.await(template), "Help")?.click?.(
+            {} as Electron.MenuItem,
+            undefined,
+            {} as KeyboardEvent,
+          );
+          yield* Deferred.await(action);
+          yield* Effect.yieldNow.pipe(Effect.repeat({ times: 10 }));
+          assert.isFalse(yield* Deferred.isDone(shown), updateState.status);
+        }
+      }),
+    );
+  });
 });
