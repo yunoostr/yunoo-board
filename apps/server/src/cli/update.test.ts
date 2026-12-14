@@ -4,6 +4,7 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import { CLI_RELEASE_LATEST_URL } from "@yunoo/shared/cliRelease";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
@@ -68,16 +69,38 @@ const releaseRunner = (fs: FileSystem.FileSystem, path: Path.Path, version: stri
       }),
   });
 
-const noService = (baseDir: string) =>
+/** This home's service on 0.2.0, running or stopped; `installs` records what the update asks of it. */
+const fakeService = (
+  baseDir: string,
+  service: { readonly running: boolean } | undefined,
+  installs: Array<{ readonly version: string; readonly start: boolean | undefined }>,
+  version = "0.2.0",
+) =>
   BootService.BootService.of({
     status: Effect.succeed({
       supported: true,
-      installed: false,
+      installed: service !== undefined,
       current: false,
+      ...(service === undefined
+        ? {}
+        : {
+            installedVersion: "0.2.0",
+            installedBaseDir: baseDir,
+            problems: service.running ? [] : ["service-stopped" as const],
+          }),
       unitPath: `${baseDir}/yunoo.service`,
       logPath: `${baseDir}/boot-service.log`,
     }),
-    install: () => Effect.die("unexpected service install"),
+    install: (options) =>
+      Effect.sync(() => {
+        installs.push({ version, start: options?.start });
+        return {
+          program: [`${baseDir}/runtime/versions/${version}/yunoo`, "__service-launcher"],
+          baseDir,
+          logPath: `${baseDir}/boot-service.log`,
+          unitPath: `${baseDir}/yunoo.service`,
+        };
+      }),
     restart: Effect.die("unexpected service restart"),
     withStopped: (operation) => operation,
     uninstall: Effect.die("unexpected service uninstall"),
@@ -90,12 +113,17 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
     readonly offline?: boolean;
     readonly requestedVersion?: string;
     readonly allowDowngrade?: boolean;
+    readonly service?: { readonly running: boolean };
   }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-update-" });
       const checksum = input.checksum ?? (yield* sha256(archiveBytes));
+      const serviceInstalls: Array<{
+        readonly version: string;
+        readonly start: boolean | undefined;
+      }> = [];
       const exit = yield* runUpdate({
         baseDir,
         logsDir: path.join(baseDir, "logs"),
@@ -103,6 +131,11 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         requestedVersion: input.requestedVersion,
         allowDowngrade: input.allowDowngrade ?? false,
         assumeYes: true,
+        serviceFor: (version) =>
+          Layer.succeed(
+            BootService.BootService,
+            fakeService(baseDir, input.service, serviceInstalls, version),
+          ),
       }).pipe(
         Effect.provideService(
           HttpClient.HttpClient,
@@ -114,7 +147,10 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
           ProcessRunner.ProcessRunner,
           releaseRunner(fs, path, (input.requestedVersion ?? input.latest).replace(/^v/, "")),
         ),
-        Effect.provideService(BootService.BootService, noService(baseDir)),
+        Effect.provideService(
+          BootService.BootService,
+          fakeService(baseDir, input.service, serviceInstalls),
+        ),
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(HostProcess.Architecture, "x64"),
         Effect.provideService(HostProcess.Environment, {}),
@@ -128,6 +164,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         error: exit._tag === "Failure" ? String(exit.cause) : undefined,
         output: (yield* TestConsole.logLines).join("\n"),
         installed,
+        serviceInstalls,
       };
     }).pipe(Effect.provide(TestConsole.layer));
 
@@ -145,6 +182,25 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       assert.equal(result.exit._tag, "Success");
       assert.include(result.output, "Updated to yunoo 0.3.0.");
       assert.isTrue(yield* result.installed("0.3.0"));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("restarts a running service on the new version", () =>
+    Effect.gen(function* () {
+      const result = yield* update({ latest: "0.3.0", service: { running: true } });
+      assert.equal(result.error, undefined);
+      assert.deepStrictEqual(result.serviceInstalls, [{ version: "0.3.0", start: true }]);
+      assert.include(result.output, "Updated to yunoo 0.3.0.");
+      assert.notInclude(result.output, "stopped");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("points a stopped service at the new version and leaves it stopped", () =>
+    Effect.gen(function* () {
+      const result = yield* update({ latest: "0.3.0", service: { running: false } });
+      assert.equal(result.error, undefined);
+      assert.deepStrictEqual(result.serviceInstalls, [{ version: "0.3.0", start: false }]);
+      assert.include(result.output, "The service is stopped; start it with yunoo service restart.");
     }).pipe(Effect.scoped),
   );
 

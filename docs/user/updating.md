@@ -12,7 +12,7 @@ Download the new file from the [latest release](https://github.com/yunoostr/yuno
 yunoo update
 ```
 
-It looks up the latest stable release, asks before it goes on (running agent turns stop), downloads the archive for your machine and checks its SHA256. Then it points the `yunoo` command at the new version and restarts the background service if one is installed. Your threads and settings stay, and clients reconnect on their own.
+It looks up the latest stable release, asks before it goes on (running agent turns stop), downloads the archive for your machine and checks its SHA256. Then it points the `yunoo` command and the background service at the new version. A running service restarts; a stopped one stays stopped until `yunoo service restart`. Your threads and settings stay, and clients reconnect on their own.
 
 | Command                                | What it does                                            |
 | -------------------------------------- | ------------------------------------------------------- |
@@ -27,7 +27,7 @@ It exits with 1 when it fails, and 0 otherwise. When it fails, the `yunoo` comma
 - `Checksum mismatch for <archive>. Nothing changed.`: the download was altered or cut short. Run it again; report it if it keeps happening.
 - `Updated, but the service did not restart.`: the new version is installed. `yunoo service status` says why the service is down.
 
-To download from a mirror of the GitHub release files, set `YUNOO_RELEASE_BASE_URL`, as for the install script. If you unpacked an archive by hand, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
+To download from a mirror of the GitHub release files, set `YUNOO_RELEASE_BASE_URL`, as for the install script. The latest version is still looked up on github.com, so on a machine that reaches only the mirror, run `yunoo update <version>`. If you unpacked an archive by hand, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
 
 ## Update from source
 

@@ -57,6 +57,8 @@ export class CliUpdateError extends Schema.TaggedError<CliUpdateError>()("CliUpd
 const UNREACHABLE = "Could not reach GitHub. Nothing changed.";
 const SERVICE_NOT_RESTARTED =
   "Updated, but the service did not restart. Run yunoo service status to see why.";
+const SERVICE_NOT_UPDATED =
+  "Updated, but the stopped service still points at the old version. Run yunoo service status to see why.";
 
 const decodeLatestRelease = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ tag_name: Schema.String })),
@@ -246,6 +248,8 @@ export const updateCommand = Command.make("update", {
         requestedVersion: Option.getOrUndefined(flags.version),
         allowDowngrade: flags.allowDowngrade,
         assumeYes: flags.yes,
+        serviceFor: (cliVersion) =>
+          BootService.layer({ baseDir: config.baseDir, logsDir: config.logsDir, cliVersion }),
       }).pipe(
         Effect.provide(
           Layer.mergeAll(CliService.layer(config), ProcessRunner.layer, FetchHttpClient.layer),
@@ -297,6 +301,8 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   readonly requestedVersion: string | undefined;
   readonly allowDowngrade: boolean;
   readonly assumeYes: boolean;
+  /** The service manager that installs `cliVersion`, since the running one installs only itself. */
+  readonly serviceFor: (cliVersion: string) => ReturnType<typeof BootService.layer>;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -403,21 +409,23 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   });
 
   let handedOff = false;
+  // A service stopped on purpose stays stopped; it starts on the new version next time.
+  const serviceRunning = status.problems?.includes("service-stopped") !== true;
   if (serviceVersion !== undefined && serviceBehind) {
-    progress.status("Restarting the service...");
+    progress.status(serviceRunning ? "Restarting the service..." : "Updating the service...");
     const plan = yield* BootService.BootService.pipe(
       Effect.flatMap((target) =>
-        target.install({ allowDowngrade: input.allowDowngrade, start: true }),
+        target.install({ allowDowngrade: input.allowDowngrade, start: serviceRunning }),
       ),
-      Effect.provide(
-        BootService.layer({
-          baseDir: input.baseDir,
-          logsDir: input.logsDir,
-          cliVersion: targetVersion,
-        }),
-      ),
+      Effect.provide(input.serviceFor(targetVersion)),
       Effect.ensuring(Effect.sync(progress.finish)),
-      Effect.mapError((cause) => new CliUpdateError({ reason: SERVICE_NOT_RESTARTED, cause })),
+      Effect.mapError(
+        (cause) =>
+          new CliUpdateError({
+            reason: serviceRunning ? SERVICE_NOT_RESTARTED : SERVICE_NOT_UPDATED,
+            cause,
+          }),
+      ),
     );
     handedOff = plan.handedOff === true;
   }
@@ -440,6 +448,9 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       ? `Updated to yunoo ${targetVersion}. The service restarts in the background.`
       : `Updated to yunoo ${targetVersion}.`,
   );
+  if (serviceBehind && !serviceRunning) {
+    yield* Console.log("The service is stopped; start it with yunoo service restart.");
+  }
   if (Option.isNone(repointed)) {
     // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
     const entry =
