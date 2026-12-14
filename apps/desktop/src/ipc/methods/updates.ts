@@ -20,7 +20,7 @@ export const checkForUpdate = makeIpcMethod({
   payload: Schema.Void,
   result: DesktopUpdateStateSchema,
   handler: Effect.fn("desktop.ipc.updates.check")(function* () {
-    return yield* (yield* DesktopUpdates.DesktopUpdates).check;
+    return yield* (yield* DesktopUpdates.DesktopUpdates).checkInBackground;
   }),
 });
 
