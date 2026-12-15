@@ -251,9 +251,9 @@ export const en = {
       copied: "Copied",
       stepsTitle: "Then, on the server",
       steps: [
-        "Run yunoo up. It asks how your apps reach the server: Tailscale, SSH or your local network.",
-        "It shows a pairing link and a QR code.",
-        "In the desktop app, open Settings → Environments → Add environment and paste the link.",
+        "Answer yes when the installer offers to set up yunoo, or run yunoo up yourself. It asks how your apps reach the server: Tailscale, SSH or the local network. For Tailscale, install it and join your tailnet first, as root.",
+        "With Tailscale or the local network, it shows a pairing link and a QR code. In the desktop app, open Settings → Environments → Add environment and paste the link.",
+        "With SSH there is no link. In the desktop app, open Settings → Environments → Add environment → SSH and enter yunoo@<your server>.",
       ],
       guide: "Read the full guide",
     },
