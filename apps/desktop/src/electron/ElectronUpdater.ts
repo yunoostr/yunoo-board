@@ -47,8 +47,11 @@ export type ElectronUpdaterEvent =
 export interface ElectronUpdaterCheckOptions {
   /** A version Squirrel.Mac refused: the check reports it refused again without downloading it. */
   readonly skipVersion: string | null;
-  /** Off while Squirrel.Mac holds an update: it may not answer a second hand-off. */
-  readonly waitForInstaller: boolean;
+  /**
+   * The version Squirrel.Mac already holds. The check does not download it again: Squirrel.Mac may
+   * never fetch the same zip twice, and its download promise would then never settle.
+   */
+  readonly stagedVersion: string | null;
 }
 
 export interface ElectronUpdaterDownload {
@@ -232,22 +235,26 @@ export const make = ElectronUpdater.of({
   }),
   checkForUpdates: Effect.fn("ElectronUpdater.checkForUpdates")(function* ({
     skipVersion,
-    waitForInstaller,
+    stagedVersion,
   }) {
-    // MacUpdater only hands the download to Squirrel.Mac when autoInstallOnAppQuit is on.
+    // MacUpdater only hands the download to Squirrel.Mac when autoInstallOnAppQuit is on. Once it
+    // holds an update, it may not answer a second hand-off.
     const squirrel =
-      waitForInstaller && autoUpdater instanceof MacUpdater && autoUpdater.autoInstallOnAppQuit
+      stagedVersion === null &&
+      autoUpdater instanceof MacUpdater &&
+      autoUpdater.autoInstallOnAppQuit
         ? yield* Effect.acquireRelease(
             Effect.sync(() => watchSquirrel(squirrelMac)),
             (watch) => Effect.sync(watch.stop),
           )
         : null;
     const { autoDownload, result } = yield* Effect.tryPromise({
-      try: () => checkHoldingDownload(skipVersion !== null),
+      try: () => checkHoldingDownload(skipVersion !== null || stagedVersion !== null),
       catch: (cause) => new ElectronUpdaterCheckError({ cause }),
     });
     if (!autoDownload || !result?.isUpdateAvailable) return Option.none<ElectronUpdaterDownload>();
     const version = result.updateInfo.version;
+    if (version === stagedVersion) return Option.none<ElectronUpdaterDownload>();
     if (version === skipVersion) {
       return yield* new ElectronUpdaterRefusedError({
         version,

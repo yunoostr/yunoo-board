@@ -3,14 +3,40 @@ import * as NodeEvents from "node:events";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 vi.mock("electron", () => ({ autoUpdater: undefined }));
 
+// The feed always offers `version`. Like Squirrel.Mac when it already holds that zip, the
+// download that autoDownload starts never settles.
+const feed = vi.hoisted(() => ({ version: "0.3.1", checksWithAutoDownload: [] as boolean[] }));
+const fakeUpdater = vi.hoisted(() => ({
+  autoDownload: true,
+  autoInstallOnAppQuit: true,
+  downloads: [] as string[],
+  checkForUpdates: async () => {
+    feed.checksWithAutoDownload.push(fakeUpdater.autoDownload);
+    return {
+      isUpdateAvailable: true,
+      updateInfo: { version: feed.version, releaseNotes: null },
+      downloadPromise: fakeUpdater.autoDownload ? new Promise<never>(() => undefined) : null,
+    };
+  },
+  downloadUpdate: async () => {
+    fakeUpdater.downloads.push(feed.version);
+    return [];
+  },
+}));
+vi.mock("electron-updater", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("electron-updater")>();
+  return { MacUpdater: actual.MacUpdater, autoUpdater: fakeUpdater };
+});
+
 import { MacUpdater } from "electron-updater";
 
-import { awaitSquirrel, SQUIRREL_ANSWER_TIMEOUT, watchSquirrel } from "./ElectronUpdater.ts";
+import { awaitSquirrel, make, SQUIRREL_ANSWER_TIMEOUT, watchSquirrel } from "./ElectronUpdater.ts";
 
 const FEED = "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/";
 
@@ -71,6 +97,21 @@ describe("Squirrel.Mac answer", () => {
         squirrel.listenerCount("update-downloaded") + squirrel.listenerCount("error"),
         0,
       );
+    }),
+  );
+});
+
+describe("checkForUpdates with an update staged", () => {
+  it.effect("does not download the staged version again, but downloads a newer one", () =>
+    Effect.gen(function* () {
+      const staged = yield* make.checkForUpdates({ skipVersion: null, stagedVersion: "0.3.1" });
+      assert.isTrue(Option.isNone(staged));
+      feed.version = "0.3.2";
+      const newer = yield* make.checkForUpdates({ skipVersion: null, stagedVersion: "0.3.1" });
+      assert.deepEqual(Option.getOrNull(newer), { version: "0.3.2", releaseNotes: null });
+      assert.deepEqual(feed.checksWithAutoDownload, [false, false]);
+      assert.deepEqual(fakeUpdater.downloads, ["0.3.2"]);
+      assert.isTrue(fakeUpdater.autoDownload);
     }),
   );
 });
