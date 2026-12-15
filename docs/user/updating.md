@@ -16,7 +16,7 @@ The app must be signed (the release builds are) and sit in the **Applications** 
 
 ### Windows
 
-The installer runs silently when you restart: no wizard, and the app reopens when it is done. Only the changed blocks of the installer are downloaded when the previous one is still on disk. The first install from the website shows SmartScreen ("Windows protected your PC", see [Install](./install.md#windows)) because the installer is not signed. The installer the app downloads for an update carries no Mark of the Web, the tag SmartScreen looks for, so it shows no SmartScreen prompt. We checked this on a Windows Server runner in CI, not yet on a Windows 11 PC.
+The installer runs silently when you restart: no wizard, and the app reopens when it is done. Only the changed blocks of the installer are downloaded when the previous one is still on disk. The first install from the website shows SmartScreen ("Windows protected your PC", see [Install](./install.md#windows)) because the installer is not signed. The installer the app downloads for an update carries no Mark of the Web, the tag SmartScreen looks for, so it should not show a SmartScreen prompt. We checked the missing tag on a Windows Server runner in CI, which has no Smart App Control, not yet on a Windows 11 PC.
 
 ### Linux
 
