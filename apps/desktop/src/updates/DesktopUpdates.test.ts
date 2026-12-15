@@ -477,7 +477,7 @@ describe("DesktopUpdates", () => {
   });
 
   it.effect(
-    "does not wait for Squirrel.Mac when a check runs with an update already staged",
+    "passes the staged version to a check that runs with an update already downloaded",
     () => {
       const harness = makeHarness({ answers: [NEWER, NEWER] });
       return Effect.gen(function* () {
@@ -486,10 +486,38 @@ describe("DesktopUpdates", () => {
         yield* startupCheck;
         yield* updates.check;
         assert.deepEqual(
-          harness.checkOptions.map((options) => options.waitForInstaller),
-          [true, false],
+          harness.checkOptions.map((options) => options.stagedVersion),
+          [null, "0.3.1"],
         );
         assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
+
+  it.effect(
+    "keeps the staged update when a newer one fails, and tries it at the next check",
+    () => {
+      const announced = { type: "update-available", version: "0.3.2" } as const;
+      const downloaded = { version: "0.3.2", releaseNotes: null };
+      const harness = makeHarness({
+        answers: [
+          NEWER,
+          { events: [announced, { type: "download-progress", percent: 100 }], fails: true },
+          { events: [announced], downloaded },
+        ],
+      });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* startupCheck;
+        yield* intervalCheck;
+        assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
+        yield* intervalCheck;
+        assert.deepEqual(
+          harness.checkOptions.map((options) => options.stagedVersion),
+          [null, "0.3.1", "0.3.1"],
+        );
+        assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.2" });
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
     },
   );

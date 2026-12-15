@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
 import * as Cause from "effect/Cause";
@@ -21,6 +22,8 @@ import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { ServerAuthPairingLinkCreationError } from "../auth/EnvironmentAuth.ts";
+import * as Pair from "./pair.ts";
 import { upsertServiceEnv } from "./service.ts";
 import { statusCommand, upCommand } from "./up.ts";
 import {
@@ -34,6 +37,7 @@ const DESCRIPTOR = {
   label: "up-test",
   platform: { os: "linux", arch: "x64" },
   serverVersion: "0.0.1",
+  orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
   capabilities: { repositoryIdentity: true },
 };
 
@@ -103,6 +107,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       /** Lines the run prints, with `<baseDir>` standing for the test's home. */
       readonly prints?: ReadonlyArray<string>;
       readonly omits?: string;
+      /** Text in the warnings. */
+      readonly warns?: string;
+      /** Issuing the pairing link fails. */
+      readonly pairingFails?: boolean;
       /** Binaries on the login shell's PATH. */
       readonly onPath?: ReadonlyArray<string> | "hangs";
       readonly json?: object;
@@ -113,7 +121,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         readonly prefs?: object;
         readonly serveFails?: boolean;
       };
-      /** A yunoo server answers on 127.0.0.1:3773, and on the tailnet once Serve publishes it. */
+      /**
+       * A yunoo server answers on 127.0.0.1:3773, and on the tailnet once Serve publishes it.
+       * When false, none ever answers and the clock runs through the wait.
+       */
       readonly serverRuns?: boolean;
       readonly platform?: NodeJS.Platform;
       readonly uninstalls?: number;
@@ -138,7 +149,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       },
       {
         label: "the local network opens",
-        prints: ["Run `yunoo pair --base-dir <baseDir>`."],
+        prints: ["Run `yunoo pair --base-dir <baseDir>` on this server to pair a device."],
+        omits: "Pairing URL",
         installed: true,
         env: "YUNOO_LAN=false\n",
         args: ["--lan"],
@@ -268,7 +280,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         serveChanges: [["serve", "--bg", "--https=443", "http://127.0.0.1:3773"]],
         prints: [
           "Access         Tailscale · https://box.tail1234.ts.net",
-          "Tailscale: https://box.tail1234.ts.net",
+          "Tailscale: https://box.tail1234.ts.net\n\nRun `yunoo pair --base-dir <baseDir>` on this server to pair a device.",
+        ],
+        omits: "Pairing URL",
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "Tailscale in a terminal ends with a pairing link on the tailnet",
+        answer: "y",
+        tailscale: {},
+        serverRuns: true,
+        prints: [
+          "Tailscale: https://box.tail1234.ts.net\n\n",
+          "█",
+          "Pairing URL: https://box.tail1234.ts.net/pair#token=",
+          "App link: yunoo://",
+          "Note: Tailscale Serve now maps https://box.tail1234.ts.net/ to this server",
+          "In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair --base-dir <baseDir>` for a new one.",
         ],
         installed: true,
         env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
@@ -276,6 +309,88 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         installs: 0,
         restarts: 1,
         envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "the local network in a terminal ends with a pairing link",
+        answer: "y",
+        serverRuns: true,
+        prints: ["Pairing URL: http", "paste the pairing URL"],
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--lan"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "a link that cannot be issued sends the user to yunoo pair",
+        answer: "y",
+        serverRuns: true,
+        pairingFails: true,
+        warns: "Could not create a pairing link: Failed to create pairing link.",
+        prints: [
+          "This machine\n  Service        installed",
+          "Run `yunoo pair --base-dir <baseDir>` on this server to pair a device.",
+        ],
+        omits: "Pairing URL",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--lan"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "--yes in a terminal prints no pairing link",
+        answer: "y",
+        serverRuns: true,
+        prints: ["Run `yunoo pair --base-dir <baseDir>` on this server to pair a device."],
+        omits: "Pairing URL",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--lan", "--yes"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "SSH in a terminal prints no pairing link",
+        answer: "y",
+        serverRuns: true,
+        prints: ["Add environment → SSH and enter me@<this server>."],
+        omits: "Pairing URL",
+        installed: false,
+        env: "",
+        args: ["--ssh"],
+        installs: 1,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "a server that never answers gets no pairing link",
+        answer: "y",
+        serverRuns: false,
+        prints: ["The server did not start. Run `yunoo service status` to see why."],
+        omits: "Pairing URL",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--lan"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "Tailscale with a server that never answers puts service.env back",
+        fails: true,
+        error: "The server did not start. Run `yunoo service status` to see why.",
+        tailscale: {},
+        serverRuns: false,
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 2,
+        envAfter: "YUNOO_LAN=true\n",
       },
       {
         label: "a refused publish puts service.env back and restarts on it",
@@ -564,6 +679,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         const published = () =>
           tailscale?.serveFails !== true &&
           (tailscale?.changes.some((args) => args.includes("--bg")) ?? false);
+        if (input.pairingFails === true) {
+          vi.spyOn(Pair, "issuePairingLink").mockReturnValue(
+            Effect.fail(new ServerAuthPairingLinkCreationError({ cause: "locked" })),
+          );
+        }
         if (input.answer !== undefined) yield* asTerminal;
         const run = input.reportStatus
           ? Command.runWith(statusCommand, { version: packageJson.version })
@@ -589,7 +709,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
             : Effect.provideService(Terminal.Terminal, answering(input.answer)),
           Effect.exit,
           Effect.flatMap((exit) =>
-            Effect.map(TestConsole.logLines, (lines) => ({ exit, lines: lines.map(String) })),
+            Effect.all({ logs: TestConsole.logLines, warns: TestConsole.warnLines }).pipe(
+              Effect.map(({ logs, warns }) => ({
+                exit,
+                lines: logs.map(String),
+                warnings: warns.map(String),
+              })),
+            ),
           ),
           Effect.provide(
             Layer.mergeAll(
@@ -601,11 +727,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         const advanceClock = Effect.forever(
           Effect.andThen(TestClock.adjust("1 second"), Effect.yieldNow),
         );
-        const { exit, lines } = yield* input.onPath === "hangs"
+        const { exit, lines, warnings } = yield* input.onPath === "hangs" ||
+        input.serverRuns === false
           ? Effect.raceFirst(program, advanceClock)
           : program;
         for (const line of input.prints ?? []) {
           expect(lines.join("\n")).toContain(line.replace("<baseDir>", baseDir));
+        }
+        if (input.warns !== undefined) {
+          expect(warnings.join("\n")).toContain(input.warns);
         }
         if (input.omits !== undefined) {
           expect(lines.join("\n")).not.toContain(input.omits);

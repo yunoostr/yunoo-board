@@ -1,7 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off globalFetch:off globalDate:off
 // Rehearses a desktop update from version N to N+1. It starts N, a build made with
 // YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 that reads the mock update feed, opens the seeded thread,
-// waits for the update notice, clicks "Restart to update", then checks that the app comes back
+// waits for the update notice, checks once more (it must return quickly with the update still
+// downloaded), clicks "Restart to update", then checks that the app comes back
 // as N+1 and still shows the thread. With --expect-refusal, N+1 is unsigned: the app must show
 // macOS's refusal and keep running N. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
@@ -12,13 +13,22 @@ import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
 import * as Schema from "effect/Schema";
 import { chromium, type Browser, type Page } from "playwright-core";
+import type { DesktopBridge } from "@yunoo/contracts";
 
 import { appEnvironment, openSeededThread, seedYunooHome } from "./lib/desktop-launch.ts";
+
+declare global {
+  interface Window {
+    desktopBridge?: DesktopBridge;
+  }
+}
 
 const STEP_TIMEOUT_MS = 60_000;
 // The app checks 30 seconds after launch, then downloads the whole update from the mock feed.
 const UPDATE_READY_TIMEOUT_MS = 5 * 60_000;
 const RELAUNCH_TIMEOUT_MS = 3 * 60_000;
+// A check with the update staged downloads nothing, so it answers in about a feed round trip.
+const STAGED_CHECK_TIMEOUT_MS = 10_000;
 
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -177,6 +187,38 @@ try {
       .getByText(`yunoo ${expectedVersion} is ready`)
       .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
     await screenshot(app.page, "update-ready.png");
+
+    // Squirrel.Mac may never fetch the zip it already holds: a check that waited for it would
+    // hold the check lock until the app restarts.
+    step = "checking for updates again with the update staged";
+    const staged = await app.page.evaluate(async (timeout) => {
+      const updates = window.desktopBridge?.updates;
+      if (!updates) throw new Error("The page has no desktop updates bridge.");
+      const deadline = Date.now() + timeout;
+      // "is ready" shows before the first check releases its lock; a check then returns at once.
+      let before = await updates.getState();
+      while (before.lastCheckedAt === null && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        before = await updates.getState();
+      }
+      // The bridge runs the check in the background and returns at once.
+      await updates.check();
+      const checkDeadline = Date.now() + timeout;
+      let after = await updates.getState();
+      while (after.lastCheckedAt === before.lastCheckedAt && Date.now() < checkDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        after = await updates.getState();
+      }
+      return { before, after };
+    }, STAGED_CHECK_TIMEOUT_MS);
+    if (staged.after.lastCheckedAt === staged.before.lastCheckedAt) {
+      throw new Error(`The check did not finish within ${STAGED_CHECK_TIMEOUT_MS}ms.`);
+    }
+    if (staged.after.status !== "downloaded" || staged.after.version !== expectedVersion) {
+      throw new Error(
+        `The check should run and keep ${expectedVersion} downloaded, got ${JSON.stringify(staged.after)}.`,
+      );
+    }
 
     step = 'clicking "Restart to update"';
     // The app can quit before the click returns; the next step checks that it quit.

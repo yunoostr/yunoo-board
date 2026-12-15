@@ -284,12 +284,12 @@ export const make = Effect.gen(function* () {
           if ((yield* Ref.get(stateRef)).status === "disabled") return;
           if (yield* Ref.get(desktopState.quitting)) return;
           yield* Ref.set(lastCheckStartRef, Option.some(yield* Clock.currentTimeMillis));
-          const staged = (yield* setState(Machine.onCheckStart)).status === "downloaded";
+          const started = yield* setState(Machine.onCheckStart);
           yield* logInfo("checking for updates", { reason });
           yield* electronUpdater
             .checkForUpdates({
               skipVersion: yield* Ref.get(refusedVersionRef),
-              waitForInstaller: !staged,
+              stagedVersion: started.status === "downloaded" ? started.version : null,
             })
             .pipe(
               Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: markDownloaded })),
