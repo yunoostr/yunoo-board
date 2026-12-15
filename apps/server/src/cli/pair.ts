@@ -169,7 +169,7 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
   }
 }
 
-const resolveDirectPairingBaseUrl = (
+export const resolveDirectPairingBaseUrl = (
   state: PersistedServerRuntimeState,
   platform: NodeJS.Platform,
 ): string =>
@@ -210,6 +210,15 @@ const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
+/** The QR code, pairing URL and app link that `yunoo pair` and `yunoo up` print. */
+export const formatPairingLink = (pairingUrl: string): string =>
+  [
+    renderTerminalQrCode(pairingUrl),
+    "",
+    `Pairing URL: ${pairingUrl}`,
+    `App link: ${buildPairingAppLink(pairingUrl)}`,
+  ].join("\n");
+
 const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
@@ -221,10 +230,7 @@ const formatPairOutput = (input: {
   [
     `Pairing with ${input.serverLabel} (${input.origin}).`,
     "",
-    renderTerminalQrCode(input.pairingUrl),
-    "",
-    `Pairing URL: ${input.pairingUrl}`,
-    `App link: ${buildPairingAppLink(input.pairingUrl)}`,
+    formatPairingLink(input.pairingUrl),
     `Token: ${input.token}`,
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
     ...input.notes.flatMap((note) => ["", `Note: ${note}`]),
@@ -261,7 +267,7 @@ const probeEnvironmentDescriptor: (
   Effect.catch((outcome) => Effect.succeed(outcome)),
 );
 
-interface DiscoveredPairTarget {
+export interface DiscoveredPairTarget {
   readonly baseDir: string;
   readonly variant: PairStateVariant;
   readonly state: PersistedServerRuntimeState;
@@ -476,6 +482,29 @@ export const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairi
   },
 );
 
+/**
+ * Each protocol keeps auth in its own database, so a token minted here for another protocol's
+ * server would never be accepted by it. Refuse before any local layer opens (and migrates) that
+ * database.
+ */
+export const checkPairProtocol = Effect.fn("pair.checkPairProtocol")(function* (
+  target: DiscoveredPairTarget,
+  explicitBaseDir: string | undefined,
+) {
+  const serverProtocolVersion = target.descriptor.orchestrationProtocolVersion ?? 1;
+  if (serverProtocolVersion === ORCHESTRATION_PROTOCOL_VERSION) return;
+  const platform = yield* HostProcess.Platform;
+  const baseDirArgs =
+    explicitBaseDir !== undefined && explicitBaseDir.trim().length > 0
+      ? ` --base-dir ${hostShellWord(platform, explicitBaseDir)}`
+      : "";
+  return yield* new IncompatibleServerProtocolError({
+    serverVersion: target.descriptor.serverVersion,
+    serverProtocolVersion,
+    pairCommand: `yunoo pair${baseDirArgs}`,
+  });
+});
+
 const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
@@ -498,6 +527,25 @@ const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
       ),
     ),
   );
+});
+
+/** Mints a one-time pairing link in the target's database, for `pairingBaseUrl`. */
+export const issuePairingLink = Effect.fn("pair.issuePairingLink")(function* (input: {
+  readonly target: DiscoveredPairTarget;
+  readonly pairingBaseUrl: string;
+  readonly logLevel: ServerConfig.ServerConfig["Service"]["logLevel"];
+  readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
+  readonly ttl: Option.Option<Duration.Duration>;
+  readonly label: Option.Option<string>;
+}) {
+  const config = yield* makePairServerConfig({ target: input.target, logLevel: input.logLevel });
+  const issued = yield* mintPairingLink({
+    config,
+    scopes: input.scopes,
+    ttl: input.ttl,
+    label: input.label,
+  });
+  return { ...issued, pairingUrl: buildPairingUrl(input.pairingBaseUrl, issued.credential) };
 });
 
 const ttlFlag = Flag.String("ttl").pipe(
@@ -544,22 +592,7 @@ export const pairCommand = Command.make("pair", {
 
       const explicitBaseDir = Option.getOrUndefined(flags.baseDir);
       const target = yield* discoverPairTarget(explicitBaseDir);
-      // Each protocol keeps auth in its own database, so a token minted here
-      // for another protocol's server would never be accepted by it. Refuse
-      // before any local layer opens (and migrates) that database.
-      const serverProtocolVersion = target.descriptor.orchestrationProtocolVersion ?? 1;
-      if (serverProtocolVersion !== ORCHESTRATION_PROTOCOL_VERSION) {
-        const platform = yield* HostProcess.Platform;
-        const baseDirArgs =
-          explicitBaseDir !== undefined && explicitBaseDir.trim().length > 0
-            ? ` --base-dir ${hostShellWord(platform, explicitBaseDir)}`
-            : "";
-        return yield* new IncompatibleServerProtocolError({
-          serverVersion: target.descriptor.serverVersion,
-          serverProtocolVersion,
-          pairCommand: `yunoo pair${baseDirArgs}`,
-        });
-      }
+      yield* checkPairProtocol(target, explicitBaseDir);
 
       const notes: Array<string> = [];
       let pairingBaseUrl: string;
@@ -596,20 +629,20 @@ export const pairCommand = Command.make("pair", {
         }
       }
 
-      const config = yield* makePairServerConfig({ target, logLevel });
-      const issued = yield* mintPairingLink({
-        config,
+      const issued = yield* issuePairingLink({
+        target,
+        pairingBaseUrl,
+        logLevel,
         scopes: flags.scopes,
         ttl: flags.ttl,
         label: flags.label,
       });
-      const pairingUrl = buildPairingUrl(pairingBaseUrl, issued.credential);
 
       yield* Console.log(
         formatPairOutput({
           serverLabel: target.descriptor.label,
           origin: target.state.origin,
-          pairingUrl,
+          pairingUrl: issued.pairingUrl,
           token: issued.credential,
           expiresAt: issued.expiresAt,
           notes,

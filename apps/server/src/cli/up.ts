@@ -1,3 +1,4 @@
+import { AuthStandardClientScopes } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
 import {
@@ -12,6 +13,10 @@ import {
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
+import * as Digest from "effect/crypto/Digest";
+import * as Mac from "effect/crypto/Mac";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -40,8 +45,13 @@ import { readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import {
+  checkPairProtocol,
+  type DiscoveredPairTarget,
   discoverPairTarget,
+  formatPairingLink,
+  issuePairingLink,
   MagicDnsNameMissingError,
+  resolveDirectPairingBaseUrl,
   resolveTailscalePairingBase,
   TailscaleOperatorRequiredError,
   TailscaleServeNotEnabledError,
@@ -279,16 +289,62 @@ const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
   setup: Setup,
   hints: Hints,
   printedServeCommand: boolean,
+  pairing: string | undefined,
 ) {
-  if (setup.access === "lan") return `Run \`${hints.pair}\`. Use the code on your other device.`;
-  if (setup.access === "tailscale") {
-    if (setup.tailscaleUrl === null) return "";
-    return printedServeCommand
-      ? `Tailscale: ${setup.tailscaleUrl} once the serve command above runs.`
-      : `Tailscale: ${setup.tailscaleUrl}`;
+  if (setup.access === "ssh") {
+    const user = (yield* HostProcess.Username) ?? "<user>";
+    return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
   }
-  const user = (yield* HostProcess.Username) ?? "<user>";
-  return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
+  const pair = pairing ?? `Run \`${hints.pair}\` on this server to pair a device.`;
+  return setup.access === "tailscale" && printedServeCommand && setup.tailscaleUrl !== null
+    ? `Tailscale: ${setup.tailscaleUrl} once the serve command above runs.\n${pair}`
+    : pair;
+});
+
+const SERVER_DID_NOT_START = "The server did not start. Run `yunoo service status` to see why.";
+const PAIRING_TTL_MINUTES = 5;
+
+/** A restarted or new service needs a moment before it answers. */
+const awaitServer = (baseDir: string) =>
+  discoverPairTarget(baseDir).pipe(
+    Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
+  );
+
+/** A one-time pairing link for the running service, or why there is none. */
+const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
+  readonly baseDir: string;
+  readonly explicitBaseDir: string | undefined;
+  readonly tailscale:
+    | { readonly target: DiscoveredPairTarget; readonly baseUrl: string }
+    | undefined;
+  readonly hints: Hints;
+}) {
+  const target =
+    input.tailscale?.target ??
+    Option.getOrUndefined(yield* Effect.option(awaitServer(input.baseDir)));
+  if (target === undefined) return SERVER_DID_NOT_START;
+  return yield* Effect.gen(function* () {
+    yield* checkPairProtocol(target, input.explicitBaseDir);
+    const issued = yield* issuePairingLink({
+      target,
+      pairingBaseUrl:
+        input.tailscale?.baseUrl ??
+        resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform),
+      logLevel: (yield* ServerConfig.ServerConfig).logLevel,
+      scopes: AuthStandardClientScopes,
+      ttl: Option.some(Duration.minutes(PAIRING_TTL_MINUTES)),
+      label: Option.some("yunoo up"),
+    });
+    return [
+      formatPairingLink(issued.pairingUrl),
+      "",
+      `In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
+    ].join("\n");
+  }).pipe(
+    Effect.catchTags({
+      IncompatibleServerProtocolError: (error) => Effect.succeed(error.message),
+    }),
+  );
 });
 
 const AGENTS: ReadonlyArray<{
@@ -577,14 +633,16 @@ ${formatSetup(before, hints)}
     }
   }
 
+  let tailscale: { target: DiscoveredPairTarget; baseUrl: string } | undefined;
   if (serviceRuns && access === "tailscale") {
-    // A restarted or new service needs a moment before it answers.
-    const target = yield* discoverPairTarget(baseDir).pipe(
-      Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
+    const target = yield* awaitServer(baseDir).pipe(
       Effect.tapError(() => undoPublish),
-      Effect.mapError((error) => tailscaleRefused(error.message)),
+      Effect.mapError(() => tailscaleRefused(SERVER_DID_NOT_START)),
     );
-    yield* resolveTailscalePairingBase({ target, servePort: before.tailscaleServePort }).pipe(
+    const { baseUrl } = yield* resolveTailscalePairingBase({
+      target,
+      servePort: before.tailscaleServePort,
+    }).pipe(
       Effect.tapError(() => undoPublish),
       Effect.mapError((error) =>
         error._tag === "ServePortOccupiedError" || error._tag === "ServesOtherEnvironmentError"
@@ -592,6 +650,7 @@ ${formatSetup(before, hints)}
           : tailscaleRefused(error.message),
       ),
     );
+    tailscale = { target, baseUrl };
   }
   if (serviceRuns && before.tailscaleServe && access !== "tailscale") {
     yield* removeOwnTailscaleServe({
@@ -604,11 +663,21 @@ ${formatSetup(before, hints)}
     );
   }
 
+  // A link printed by a script would sit in its logs, still usable.
+  const pairing =
+    serviceRuns && interactive && access !== "ssh"
+      ? yield* formatPairing({
+          baseDir,
+          explicitBaseDir: Option.getOrUndefined(flags.baseDir),
+          tailscale,
+          hints,
+        })
+      : undefined;
   const after = yield* readSetup();
   yield* Console.log(`\n${yield* formatAgents()}`);
   yield* Console.log(
     // From what took effect: a failed service step can undo a choice.
-    `\nThis machine\n${formatSetup(after, hints)}\n\n${yield* formatNextSteps(after, hints, printedServeCommand)}`,
+    `\nThis machine\n${formatSetup(after, hints)}\n\n${yield* formatNextSteps(after, hints, printedServeCommand, pairing)}`,
   );
 });
 
@@ -625,6 +694,9 @@ const runUpCommand = Effect.fn("cli.up.run")(function* <A, E>(
     | HttpClient.HttpClient
     | NetService.NetService
     | Prompt.Environment
+    | Digest.Digest
+    | Mac.Mac
+    | SecureRandom.SecureRandom
   >,
 ) {
   const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
