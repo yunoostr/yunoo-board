@@ -28,7 +28,7 @@ The scripts install the latest published release. On Linux, when a terminal is a
 | Start server without browser  | `yunoo serve`                                                              |
 | Set up remote access          | `yunoo up` ([Remote access](./remote-access.md))                           |
 | Run in the background         | `yunoo service install` ([Background service](./background-service.md))    |
-| Update                        | `yunoo update`                                                             |
+| Update                        | `yunoo update` ([Updating](./updating.md#update-the-yunoo-command))        |
 | Reclaim database space        | `yunoo doctor` ([Details](./background-service.md#reclaim-database-space)) |
 | Uninstall                     | `yunoo uninstall`                                                          |
 
@@ -76,9 +76,13 @@ Download `SHA256SUMS` from the same release, then from the folder holding your f
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
+### Updates
+
+The desktop app updates itself ([Updating yunoo](./updating.md#update-the-desktop-app)). v0.2.0 cannot: install the next version by hand once.
+
 ### The `yunoo` command
 
-The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → yunoo command**). Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → yunoo command**); it updates with the app. Use **Add to PATH** if needed, then open a new terminal.
 
 - **Open a folder in the running desktop app**: Run `yunoo app` (or `yunoo app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 

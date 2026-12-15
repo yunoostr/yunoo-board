@@ -1,16 +1,36 @@
 # Updating yunoo
 
-The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update` or click **Update server** in the app.
+The desktop app updates itself. The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update` or click **Update server** in the app.
 
 ## Update the desktop app
 
-Download the new file from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and install it over the old one. Your threads and settings stay.
+The app asks GitHub for a new version 30 seconds after launch and every 4 hours, and on wake when the last check is older than 4 hours. It downloads the update in the background. When it is ready, a notice says so: click **Restart to update** to install it now, or **Later** to let it install the next time you quit yunoo. Your threads and settings stay.
+
+Open **Settings → Updates** to see the state of the app, or click **Check for Updates** there (or **Check for Updates…** in the app menu) to ask right away. Turn off **Check for updates automatically** in the same section to stop the periodic checks: the app then asks GitHub only when you click **Check for Updates**. What the request carries is listed in [Data yunoo sends](./telemetry.md#what-still-leaves-your-machine).
+
+If you installed v0.2.0, it cannot update itself: download the next version by hand from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) once, and it updates itself from then on.
+
+### macOS
+
+The app must be signed (the release builds are) and sit in the **Applications** folder. Opened from the disk image or from a folder that is not writable, it says "Move yunoo to the Applications folder to get updates." and **Settings → Updates** shows **Move to Applications**. Click it and the app moves itself and reopens.
+
+### Windows
+
+The installer runs silently when you restart: no wizard, and the app reopens when it is done. Only the changed blocks of the installer are downloaded when the previous one is still on disk. The first install from the website shows SmartScreen ("Windows protected your PC", see [Install](./install.md#windows)) because the installer is not signed. The installer the app writes itself for an update is not a download from the browser; we have not seen a SmartScreen prompt on it, but we have not tested it on a real Windows 11 machine either.
+
+### Linux
+
+- **AppImage**: the file replaces itself, at the same path, and the app reopens in the new version. This needs the file and its folder to be writable. If one is read-only, the app shows the `.deb` notice below with the AppImage link instead, and downloads nothing.
+- **`.deb`**: apt owns the files, so the app downloads nothing. A notice says "yunoo <version> is available" with **Download .deb**, **Copy command** and **Later**. Download the package, then run `sudo apt install ./yunoo-<version>-amd64.deb`.
+- **An app unpacked by hand** or any other install says "Updates are not available for this install."
 
 ## Update the `yunoo` command
 
 ```bash
 yunoo update
 ```
+
+The `yunoo` command that the desktop app installs updates with the app, so run `yunoo update` only for a command you installed with `install.sh` or `install.ps1`. From the app's command, `yunoo update` tells you to update the app instead.
 
 It looks up the latest stable release, asks before it goes on (running agent turns stop), downloads the archive for your machine and checks its SHA256. Then it points the `yunoo` command and the background service at the new version. A running service restarts; a stopped one stays stopped until `yunoo service restart`. Your threads and settings stay, and clients reconnect on their own.
 
@@ -60,5 +80,6 @@ Open **Settings → Providers** and click **Update now** on individual providers
 
 ## Troubleshooting
 
-- **Version mismatch**: Update whichever side (app or server) the connection notice names.
+- **Version mismatch**: A notice says which side is behind. If the app is behind, update the app as above. If the server is behind, run `yunoo update` on its machine, or click **Update server** in **Settings → Environments** when the row offers it ([details above](#update-a-server-from-the-app)).
+- **Settings → Updates says the build has no update feed, or needs a signed build**: this is a build from source or an unofficial one. Download the app from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest).
 - **Desktop won't start**: The recovery window shows the failure details. Use **Copy details** for a bug report, then install the previous release, or pull and rebuild from source.
