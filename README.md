@@ -78,6 +78,8 @@ yunoo up               # set up remote access from another device
 yunoo service install  # keep it running in the background
 ```
 
+Run it on a VPS: [Install yunoo on a VPS](./docs/user/vps.md) goes from a fresh server to your first thread.
+
 See [Remote access](./docs/user/remote-access.md), [Background service](./docs/user/background-service.md) and the [CLI reference](./docs/user/cli.md).
 
 ### From source

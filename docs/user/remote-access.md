@@ -1,6 +1,6 @@
 # Remote access
 
-Drive yunoo from a browser or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive yunoo from a browser or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work. To set up a rented server from scratch, see [Install yunoo on a VPS](./vps.md).
 
 ![A browser or desktop app reaches the host's yunoo server over a local network, Tailscale HTTPS, SSH from the desktop app, or a public URL or VPN](./images/remote-routes.svg)
 

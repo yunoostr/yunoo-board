@@ -12,6 +12,7 @@ yunoo is a team of coding bots, each with a name, a job and its own skills. They
 
 - [Install yunoo](./install.md): the desktop app, or the `yunoo` command.
 - [Your first bot](./bots.md): create a bot and hand it an issue.
+- [Install yunoo on a VPS](./vps.md): one command from a fresh server to your first thread.
 - [Run yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
 ## How yunoo works
@@ -42,7 +43,7 @@ Your bots work through the coding agents already installed on your computer (or 
 
 ## Quickstart
 
-1. **Install yunoo** on the machine where your agents will run ([Install yunoo](./install.md)).
+1. **Install yunoo** on the machine where your agents will run ([Install yunoo](./install.md), or [on a VPS](./vps.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
 4. **Optional — connect another computer**: Run `yunoo up` on the host ([Remote access](./remote-access.md)).
@@ -54,6 +55,7 @@ Your bots work through the coding agents already installed on your computer (or 
 ### Getting started
 
 - [Install yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
+- [Install yunoo on a VPS](./vps.md): From a fresh server to your first thread, with Tailscale or SSH.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md): Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 
