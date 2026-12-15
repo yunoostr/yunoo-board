@@ -464,21 +464,11 @@ jobs:
           name: js-bundle
           path: apps
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+      - name: Setup desktop build
+        uses: ./.github/actions/setup-desktop-build
         with:
-          toolchain: stable
-          targets: ${{ matrix.rust_target }}
-
-      - name: Install cargo-xwin
-        if: matrix.platform == 'win'
-        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
-        with:
-          tool: cargo-xwin@0.23.1
-
-      # The desktop build runs plain cargo, which cannot link the Windows target from Linux.
-      - name: Build resource monitor
-        run: cargo ${{ matrix.platform == 'win' && 'xwin build' || 'build' }} --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${{ matrix.rust_target }}"
+          platform: ${{ matrix.platform }}
+          rust-target: ${{ matrix.rust_target }}
 
       - name: Cache Linux capture helpers
         if: matrix.platform == 'linux'

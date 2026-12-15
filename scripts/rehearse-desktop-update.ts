@@ -1,0 +1,184 @@
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off globalTimers:off globalFetch:off globalDate:off
+// Rehearses a desktop update from version N to N+1. It starts N, a build made with
+// YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 that reads the mock update feed, opens the seeded thread,
+// waits for the update notice, clicks "Restart to update", then checks that the app comes back
+// as N+1 and still shows the thread. .github/workflows/update-rehearsal.yml runs it.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeTimersPromises from "node:timers/promises";
+import * as NodeUtil from "node:util";
+import * as Schema from "effect/Schema";
+import { chromium, type Browser, type Page } from "playwright-core";
+
+import { openSeededThread, seedYunooHome } from "./lib/desktop-launch.ts";
+
+const STEP_TIMEOUT_MS = 60_000;
+// The app checks 30 seconds after launch, then downloads the whole update from the mock feed.
+const UPDATE_READY_TIMEOUT_MS = 5 * 60_000;
+const RELAUNCH_TIMEOUT_MS = 3 * 60_000;
+
+const { values } = NodeUtil.parseArgs({
+  options: {
+    executable: { type: "string" },
+    "expect-version": { type: "string" },
+    "artifacts-dir": { type: "string" },
+  },
+});
+const executable = values.executable;
+const expectedVersion = values["expect-version"];
+if (!executable || !expectedVersion) {
+  throw new Error(
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--artifacts-dir <dir>]",
+  );
+}
+const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
+
+// An update relaunches the app without our arguments or environment, so the workflow also
+// exports these where the relaunched app reads them (launchctl setenv on macOS).
+const requiredEnv = (name: string): string => {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} must be set for the update rehearsal.`);
+  return value;
+};
+const yunooHome = requiredEnv("YUNOO_HOME");
+const backendPort = requiredEnv("YUNOO_PORT");
+const debuggingPort = requiredEnv("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT");
+requiredEnv("YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT");
+
+const decodeDescriptor = Schema.decodeUnknownSync(Schema.Struct({ serverVersion: Schema.String }));
+
+const readServerVersion = async (): Promise<string | null> => {
+  try {
+    const response = await fetch(`http://127.0.0.1:${backendPort}/.well-known/yunoo/environment`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    return response.ok ? decodeDescriptor(await response.json()).serverVersion : null;
+  } catch {
+    return null;
+  }
+};
+
+const connectToApp = async (timeout: number): Promise<{ browser: Browser; page: Page }> => {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    try {
+      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debuggingPort}`, {
+        timeout: 5_000,
+      });
+      const context = browser.contexts()[0];
+      if (!context) throw new Error("The app exposed no browser context over DevTools.");
+      const page =
+        context.pages()[0] ?? (await context.waitForEvent("page", { timeout: STEP_TIMEOUT_MS }));
+      return { browser, page };
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+      await NodeTimersPromises.setTimeout(1_000);
+    }
+  }
+};
+
+const screenshot = (page: Page, name: string) =>
+  page
+    .screenshot({ path: NodePath.join(artifactsDir, name), timeout: 10_000 })
+    .then(() => undefined)
+    .catch(() => undefined);
+
+NodeFS.mkdirSync(artifactsDir, { recursive: true });
+const appLogPath = NodePath.join(artifactsDir, "app.log");
+seedYunooHome(yunooHome);
+
+let step = "launching the app";
+let lastServerVersion: string | null = null;
+let child: NodeChildProcess.ChildProcess | undefined;
+let browser: Browser | undefined;
+try {
+  const appLog = NodeFS.openSync(appLogPath, "a");
+  child = NodeChildProcess.spawn(executable, [], {
+    stdio: ["ignore", appLog, appLog],
+    env: { ...process.env, YUNOO_TELEMETRY_ENABLED: "false" },
+  });
+  NodeFS.closeSync(appLog);
+  const exited = new Promise<void>((resolve) => child?.once("exit", () => resolve()));
+
+  step = "connecting to the app over DevTools";
+  let app = await connectToApp(STEP_TIMEOUT_MS);
+  browser = app.browser;
+  await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
+    step = next;
+  });
+
+  step = "reading the server version";
+  const startDeadline = Date.now() + STEP_TIMEOUT_MS;
+  while ((lastServerVersion = await readServerVersion()) === null && Date.now() < startDeadline) {
+    await NodeTimersPromises.setTimeout(1_000);
+  }
+  if (lastServerVersion === null) throw new Error("The backend never answered.");
+  if (lastServerVersion === expectedVersion) {
+    throw new Error(`The app already runs ${expectedVersion}; launch the older build.`);
+  }
+  console.log(`The app runs ${lastServerVersion}.`);
+
+  step = `waiting for "yunoo ${expectedVersion} is ready"`;
+  await app.page
+    .getByText(`yunoo ${expectedVersion} is ready`)
+    .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+  await screenshot(app.page, "update-ready.png");
+
+  step = 'clicking "Restart to update"';
+  await app.page.getByRole("button", { name: "Restart to update" }).first().click();
+
+  step = `waiting for ${lastServerVersion} to quit`;
+  await Promise.race([
+    exited,
+    NodeTimersPromises.setTimeout(STEP_TIMEOUT_MS).then(() => {
+      throw new Error(`The app did not quit within ${STEP_TIMEOUT_MS}ms.`);
+    }),
+  ]);
+  await browser.close().catch(() => undefined);
+  browser = undefined;
+
+  step = `waiting for the app to come back as ${expectedVersion}`;
+  const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
+  for (;;) {
+    const version = await readServerVersion();
+    if (version !== null) lastServerVersion = version;
+    if (version === expectedVersion) break;
+    if (Date.now() > relaunchDeadline) {
+      throw new Error(`The app did not come back as ${expectedVersion}.`);
+    }
+    await NodeTimersPromises.setTimeout(1_000);
+  }
+
+  step = "connecting to the relaunched app over DevTools";
+  app = await connectToApp(STEP_TIMEOUT_MS);
+  browser = app.browser;
+  try {
+    await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
+      step = `${next} after the update`;
+    });
+  } finally {
+    await screenshot(app.page, "after-update.png");
+  }
+  console.log(`Update rehearsal passed: the app came back as ${expectedVersion} with its thread.`);
+} catch (error) {
+  console.error(`Update rehearsal failed while ${step}.`);
+  console.error(error instanceof Error ? error.message : error);
+  console.error(`The app stayed at ${lastServerVersion ?? "an unknown version"}.`);
+  if (NodeFS.existsSync(appLogPath)) {
+    const updaterLines = NodeFS.readFileSync(appLogPath, "utf8")
+      .split("\n")
+      .filter((line) => line.includes("desktop-updater"));
+    console.error("\nLast desktop-updater lines of the app:");
+    console.error(updaterLines.slice(-30).join("\n") || "(none)");
+  }
+  const logs = NodePath.join(yunooHome, "userdata/logs");
+  if (NodeFS.existsSync(logs)) {
+    NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
+  }
+  process.exitCode = 1;
+} finally {
+  await browser?.close().catch(() => undefined);
+  // Only N is our child; the app an update relaunches belongs to the runner, which ends with the job.
+  if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+}

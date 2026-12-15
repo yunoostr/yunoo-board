@@ -1,0 +1,189 @@
+name: Update rehearsal
+
+# Builds a version N and N+1 of the desktop app, installs N, serves N+1 on a local feed and
+# checks that "Restart to update" brings the app back as N+1. Nothing is published.
+on:
+  workflow_dispatch:
+    inputs:
+      next-build:
+        description: "macOS N+1: signed like N, or unsigned to check that the app refuses it"
+        type: choice
+        options:
+          - signed
+          - unsigned
+        default: signed
+  pull_request:
+    paths:
+      - apps/desktop/src/updates/**
+      - apps/desktop/src/electron/ElectronUpdater.ts
+      - scripts/build-desktop-artifact.ts
+      - scripts/merge-*update-manifests.ts
+      - scripts/rehearse-desktop-update.ts
+      - scripts/mock-update-server.ts
+      - .github/workflows/release.yml
+      - .github/workflows/update-rehearsal.yml
+      - .github/actions/setup-desktop-build/**
+
+concurrency:
+  group: update-rehearsal-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  REHEARSAL_FROM: 0.0.1
+  REHEARSAL_TO: 0.0.2
+
+jobs:
+  # The release environment holds the Developer ID certificate and accepts only main and v* tags.
+  macos-needs-main:
+    name: macOS (skipped)
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Explain the skip
+        run: |
+          echo "::notice::macOS rehearsal needs the release environment: run it from main."
+
+  # Squirrel.Mac installs an update only when it is signed by the same Developer ID as the
+  # running app, so the macOS rehearsal must sign both builds:
+  # https://github.com/Squirrel/Squirrel.Mac#code-signing
+  macos:
+    name: macOS arm64
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'yunoostr/yunoo-board'
+    environment: release
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      YUNOO_DESKTOP_LOCAL_UPDATE_FEED: "1"
+      YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
+      YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "3999"
+      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333"
+      YUNOO_PORT: "3773"
+      YUNOO_TELEMETRY_ENABLED: "false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=yunoo... --filter=@yunoo/web... --filter=@yunoo/desktop... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Setup desktop build
+        uses: ./.github/actions/setup-desktop-build
+        with:
+          platform: mac
+          rust-target: aarch64-apple-darwin
+
+      # As release.yml's desktop job, without notarization: Squirrel.Mac checks the signature only.
+      - name: Configure macOS signing
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          MACOS_PROVISIONING_PROFILE: ${{ secrets.MACOS_PROVISIONING_PROFILE }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_TEAM_ID MACOS_PROVISIONING_PROFILE; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::macOS signing is incomplete: ${missing[*]}"
+            exit 1
+          fi
+          cert="$RUNNER_TEMP/yunoo-signing.p12"
+          (umask 077 && printf '%s' "$CSC_LINK" | base64 -D > "$cert")
+          profile="$RUNNER_TEMP/yunoo.provisionprofile"
+          printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile"
+          security cms -D -i "$profile" >/dev/null
+          {
+            echo "YUNOO_DESKTOP_SIGNED=true"
+            echo "YUNOO_APPLE_TEAM_ID=$APPLE_TEAM_ID"
+            echo "YUNOO_MACOS_PROVISIONING_PROFILE=$profile"
+            echo "CSC_LINK=$cert"
+            echo "CSC_KEY_PASSWORD=$CSC_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "macOS signing enabled."
+
+      - name: Build N
+        run: vp run dist:desktop:artifact --platform mac --target zip --arch arm64 --build-version "$REHEARSAL_FROM" --output-dir "$RUNNER_TEMP/release-n" --verbose
+
+      - name: Build N+1
+        env:
+          NEXT_BUILD: ${{ inputs.next-build }}
+        run: |
+          set -euo pipefail
+          if [[ "$NEXT_BUILD" == unsigned ]]; then
+            export YUNOO_DESKTOP_SIGNED=false
+            echo "::warning::N+1 is unsigned: this run must fail with the app still at $REHEARSAL_FROM."
+          fi
+          vp run dist:desktop:artifact --platform mac --target zip --arch arm64 --build-version "$REHEARSAL_TO" --output-dir "$RUNNER_TEMP/feed" --verbose
+          ls -l "$RUNNER_TEMP/feed"
+          grep -q "^version: $REHEARSAL_TO\$" "$RUNNER_TEMP/feed/latest-mac.yml"
+
+      - name: Install N in /Applications
+        run: |
+          set -euo pipefail
+          unpacked="$RUNNER_TEMP/n-app"
+          ditto -x -k "$RUNNER_TEMP"/release-n/*.zip "$unpacked"
+          app_name="$(basename "$(ls -d "$unpacked"/*.app)")"
+          ditto "$unpacked/$app_name" "/Applications/$app_name"
+          app="/Applications/$app_name"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          {
+            echo "REHEARSAL_APP=$app"
+            echo "REHEARSAL_EXECUTABLE=$app/Contents/MacOS/$executable"
+            echo "YUNOO_HOME=$RUNNER_TEMP/yunoo-home"
+          } >> "$GITHUB_ENV"
+
+      - name: Start the update feed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/update-rehearsal"
+          YUNOO_DESKTOP_MOCK_UPDATE_SERVER_ROOT="$RUNNER_TEMP/feed" \
+            nohup node scripts/mock-update-server.ts > "$RUNNER_TEMP/update-rehearsal/feed.log" 2>&1 &
+          for _ in $(seq 30); do
+            curl -fsS "http://localhost:$YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT/latest-mac.yml" && exit 0
+            sleep 1
+          done
+          echo "::error::The update feed did not start."
+          cat "$RUNNER_TEMP/update-rehearsal/feed.log"
+          exit 1
+
+      # Squirrel.Mac relaunches the updated app through launchd, without this step's environment.
+      - name: Expose the rehearsal environment to the relaunched app
+        run: |
+          for name in YUNOO_HOME YUNOO_PORT YUNOO_TELEMETRY_ENABLED YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT; do
+            launchctl setenv "$name" "${!name}"
+          done
+
+      - name: Rehearse the update
+        run: node scripts/rehearse-desktop-update.ts --executable "$REHEARSAL_EXECUTABLE" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal"
+
+      - name: Check the updated app
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$REHEARSAL_APP/Contents/Info.plist")
+          echo "$REHEARSAL_APP is $version."
+          [[ "$version" == "$REHEARSAL_TO" ]]
+          codesign --verify --deep --strict --verbose=2 "$REHEARSAL_APP"
+
+      - name: Upload rehearsal output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-rehearsal-macos
+          path: ${{ runner.temp }}/update-rehearsal
+          if-no-files-found: ignore
