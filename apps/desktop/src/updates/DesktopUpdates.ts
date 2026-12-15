@@ -20,7 +20,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { requestDesktopShutdownAndWait } from "../app/DesktopLifecycle.ts";
+import { relaunchStoppedApp, requestDesktopShutdownAndWait } from "../app/DesktopLifecycle.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopShutdown from "../app/DesktopShutdown.ts";
 import * as DesktopState from "../app/DesktopState.ts";
@@ -102,7 +102,10 @@ export const make = Effect.gen(function* () {
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   const shutdownContext = yield* Effect.context<
-    DesktopShutdown.DesktopShutdown | DesktopWindow.DesktopWindow
+    | DesktopShutdown.DesktopShutdown
+    | DesktopWindow.DesktopWindow
+    | ElectronApp.ElectronApp
+    | DesktopEnvironment.DesktopEnvironment
   >();
 
   const stateRef = yield* Ref.make(
@@ -293,6 +296,10 @@ export const make = Effect.gen(function* () {
                     ),
                   ),
                 ),
+              ElectronUpdaterRefusedError: (error) =>
+                logError(error.message, { reason, cause: String(error.cause) }).pipe(
+                  Effect.andThen(setState((state) => Machine.onError(state, error.message))),
+                ),
             }),
           );
           const checkedAt = DateTime.formatIso(yield* DateTime.now);
@@ -466,18 +473,15 @@ export const make = Effect.gen(function* () {
         ),
       ),
     ).pipe(
-      Effect.andThen(electronUpdater.quitAndInstall),
-      // The app has no backend or window left: if the installer never quits it, quit anyway.
-      Effect.andThen(
-        Effect.sleep(INSTALL_QUIT_TIMEOUT).pipe(
-          Effect.andThen(logError("the update installer did not quit the app", { version })),
-        ),
-      ),
+      Effect.andThen(electronUpdater.quitAndInstall.pipe(Effect.timeout(INSTALL_QUIT_TIMEOUT))),
+      // The app has no backend or window left: start the current version again.
       Effect.catchTags({
         ElectronUpdaterInstallError: (error) =>
           logError(error.message, { version, cause: String(error.cause) }),
+        TimeoutError: () => logError("the update installer did not quit the app", { version }),
       }),
-      Effect.andThen(electronApp.quit),
+      Effect.andThen(logInfo("relaunching the current version", { version })),
+      Effect.andThen(relaunchStoppedApp),
       Effect.provideContext(shutdownContext),
       Effect.forkDetach,
     );

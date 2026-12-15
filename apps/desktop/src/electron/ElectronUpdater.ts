@@ -5,8 +5,10 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
+import { autoUpdater as squirrelMac } from "electron";
 import {
   autoUpdater,
+  MacUpdater,
   type ProgressInfo,
   type UpdateDownloadedEvent,
   type UpdateInfo,
@@ -63,6 +65,15 @@ export class ElectronUpdaterInstallError extends Schema.TaggedError<ElectronUpda
   }
 }
 
+export class ElectronUpdaterRefusedError extends Schema.TaggedError<ElectronUpdaterRefusedError>()(
+  "ElectronUpdaterRefusedError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "macOS refused to install the update.";
+  }
+}
+
 export class ElectronUpdater extends Context.Service<
   ElectronUpdater,
   {
@@ -75,9 +86,10 @@ export class ElectronUpdater extends Context.Service<
      */
     readonly checkForUpdates: Effect.Effect<
       Option.Option<ElectronUpdaterDownload>,
-      ElectronUpdaterCheckError
+      ElectronUpdaterCheckError | ElectronUpdaterRefusedError
     >;
-    readonly quitAndInstall: Effect.Effect<void, ElectronUpdaterInstallError>;
+    /** Never succeeds: the app quits, or the install fails. */
+    readonly quitAndInstall: Effect.Effect<never, ElectronUpdaterInstallError>;
     /** Hides an APPIMAGE this app does not run from: AppImageUpdater would replace that file. */
     readonly forgetAppImage: Effect.Effect<void>;
     readonly onEvent: (
@@ -128,6 +140,34 @@ const listen = (listener: (event: ElectronUpdaterEvent) => void) => {
   };
 };
 
+const isRefusedError = Schema.is(ElectronUpdaterRefusedError);
+
+type SquirrelEvents = Pick<NodeJS.EventEmitter, "once" | "off">;
+
+// MacUpdater hands the download to Squirrel.Mac, which checks its signature against the running
+// app and only then emits update-downloaded; until then MacUpdater.quitAndInstall waits for it.
+export const watchSquirrel = (squirrel: SquirrelEvents) => {
+  let stop: () => void = () => undefined;
+  const ready = new Promise<void>((resolve, reject) => {
+    const onReady = () => {
+      stop();
+      resolve();
+    };
+    const onError = (error: Error) => {
+      stop();
+      reject(new ElectronUpdaterRefusedError({ cause: error }));
+    };
+    squirrel.once("update-downloaded", onReady);
+    squirrel.once("error", onError);
+    stop = () => {
+      squirrel.off("update-downloaded", onReady);
+      squirrel.off("error", onError);
+    };
+  });
+  ready.catch(() => undefined);
+  return { ready, stop };
+};
+
 const forgetAppImage = () => {
   delete process.env.APPIMAGE;
 };
@@ -151,19 +191,36 @@ export const make = ElectronUpdater.of({
   }),
   checkForUpdates: Effect.tryPromise({
     try: async () => {
-      const result = await autoUpdater.checkForUpdates();
-      if (!result?.downloadPromise) return Option.none<ElectronUpdaterDownload>();
-      await result.downloadPromise;
-      return Option.some<ElectronUpdaterDownload>({
-        version: result.updateInfo.version,
-        releaseNotes: releaseNotesText(result.updateInfo.releaseNotes),
-      });
+      // MacUpdater only hands the download to Squirrel.Mac when autoInstallOnAppQuit is on.
+      const squirrel =
+        autoUpdater instanceof MacUpdater && autoUpdater.autoInstallOnAppQuit
+          ? watchSquirrel(squirrelMac)
+          : null;
+      try {
+        const result = await autoUpdater.checkForUpdates();
+        if (!result?.downloadPromise) return Option.none<ElectronUpdaterDownload>();
+        await result.downloadPromise;
+        await squirrel?.ready;
+        return Option.some<ElectronUpdaterDownload>({
+          version: result.updateInfo.version,
+          releaseNotes: releaseNotesText(result.updateInfo.releaseNotes),
+        });
+      } finally {
+        squirrel?.stop();
+      }
     },
-    catch: (cause) => new ElectronUpdaterCheckError({ cause }),
+    catch: (cause) => (isRefusedError(cause) ? cause : new ElectronUpdaterCheckError({ cause })),
   }),
-  quitAndInstall: Effect.try({
-    try: () => autoUpdater.quitAndInstall(true, true),
-    catch: (cause) => new ElectronUpdaterInstallError({ cause }),
+  quitAndInstall: Effect.callback<never, ElectronUpdaterInstallError>((resume) => {
+    const onError = (cause: Error) =>
+      resume(Effect.fail(new ElectronUpdaterInstallError({ cause })));
+    autoUpdater.once("error", onError);
+    try {
+      autoUpdater.quitAndInstall(true, true);
+    } catch (cause) {
+      resume(Effect.fail(new ElectronUpdaterInstallError({ cause })));
+    }
+    return Effect.sync(() => void autoUpdater.off("error", onError));
   }),
   forgetAppImage: Effect.sync(forgetAppImage),
   onEvent: Effect.fn("ElectronUpdater.onEvent")(function* (listener) {

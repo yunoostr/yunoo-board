@@ -216,29 +216,34 @@ function quitFromSignal(
   );
 }
 
+/** Starts the app again and exits; the backend and windows must already be stopped. */
+export const relaunchStoppedApp = Effect.gen(function* () {
+  const electronApp = yield* ElectronApp.ElectronApp;
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  if (environment.isDevelopment) {
+    yield* electronApp.exit(75);
+    return;
+  }
+  // Startup already acted on the app link that launched it; passing it on replays it.
+  const appLinkPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
+  const args = yield* HostProcess.Arguments;
+  yield* electronApp.relaunch({
+    execPath: yield* HostProcess.ExecutablePath,
+    args: args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
+  });
+  yield* electronApp.exit(0);
+});
+
 /** @public */
 export const make = DesktopLifecycle.of({
   relaunch: Effect.fn("desktop.lifecycle.relaunch")(function* (reason) {
-    const electronApp = yield* ElectronApp.ElectronApp;
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const state = yield* DesktopState.DesktopState;
     yield* logLifecycleInfo("desktop relaunch requested", { reason });
     yield* Effect.gen(function* () {
       yield* Effect.yieldNow;
       yield* Ref.set(state.quitting, true);
       yield* requestDesktopShutdownAndWait();
-      if (environment.isDevelopment) {
-        yield* electronApp.exit(75);
-        return;
-      }
-      // Startup already acted on the app link that launched it; passing it on replays it.
-      const appLinkPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
-      const args = yield* HostProcess.Arguments;
-      yield* electronApp.relaunch({
-        execPath: yield* HostProcess.ExecutablePath,
-        args: args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
-      });
-      yield* electronApp.exit(0);
+      yield* relaunchStoppedApp;
     }).pipe(
       Effect.catchCause((cause) => {
         const error = new DesktopLifecycleRelaunchError({ reason, cause });

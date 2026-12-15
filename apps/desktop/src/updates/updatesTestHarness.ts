@@ -31,6 +31,8 @@ export interface FeedAnswer {
   /** What the check result carries once the download has finished. */
   readonly downloaded?: ElectronUpdater.ElectronUpdaterDownload;
   readonly fails?: boolean;
+  /** Squirrel.Mac refuses the download it was handed. */
+  readonly refused?: boolean;
   /** Holds the check open until this effect completes. */
   readonly hold?: Effect.Effect<void>;
 }
@@ -118,6 +120,11 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       if (answer.fails) {
         return yield* new ElectronUpdater.ElectronUpdaterCheckError({ cause: "offline" });
       }
+      if (answer.refused) {
+        return yield* new ElectronUpdater.ElectronUpdaterRefusedError({
+          cause: "code failed to satisfy specified code requirement(s)",
+        });
+      }
       return Option.fromNullishOr(answer.downloaded);
     }),
     forgetAppImage: Effect.sync(() => void steps.push("forgetAppImage")),
@@ -125,7 +132,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       steps.push("quitAndInstall");
       return options.quitAndInstallFails
         ? Effect.fail(new ElectronUpdater.ElectronUpdaterInstallError({ cause: "boom" }))
-        : Effect.void;
+        : Effect.never;
     }),
     onEvent: (next) =>
       Effect.acquireRelease(
@@ -162,6 +169,8 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     }),
     Layer.mock(ElectronApp.ElectronApp, {
       quit: Effect.sync(() => void steps.push("quit")),
+      relaunch: () => Effect.sync(() => void steps.push("relaunch")),
+      exit: (code) => Effect.sync(() => void steps.push(`exit ${code}`)),
       moveToApplicationsFolder: Effect.suspend(() => {
         steps.push("moveToApplicationsFolder");
         return options.moveFails
