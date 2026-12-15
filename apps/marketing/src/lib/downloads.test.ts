@@ -32,6 +32,16 @@ it("picks the six installers by suffix and ignores CLI archives", () => {
   });
 });
 
+it("finds the AppImage without a version, as releases from 0.3.0 name it", () => {
+  const assets = ["yunoo-0.3.0-amd64.deb", "yunoo-x86_64.AppImage"].map((name) => ({
+    name,
+    browser_download_url: `https://dl/${name}`,
+  }));
+  const found = installerAssets({ tag_name: "v0.3.0", html_url: "", assets });
+  expect(found["x86_64.AppImage"]?.name).toBe("yunoo-x86_64.AppImage");
+  expect(found["amd64.deb"]?.name).toBe("yunoo-0.3.0-amd64.deb");
+});
+
 it("finds nothing in a release without installers", () => {
   expect(installerAssets({ tag_name: "v1", html_url: "", assets: [] })).toEqual({});
 });
