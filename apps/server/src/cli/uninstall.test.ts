@@ -10,11 +10,13 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
+import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
+import { loginShell, serveStatus, TAILSCALE_STATUS } from "../testUtils/fakeSpawner.ts";
 import {
   findOwnedLauncher,
   findRecordedLaunchers,
@@ -85,6 +87,63 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("yunoo uninstall 
       );
       assert.deepStrictEqual(uninstalls, input.removed);
       assert.include(output, input.output);
+    }),
+  );
+
+  it.effect("removes the Tailscale Serve route yunoo up made", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uninstall-cli-test-" });
+      yield* fs.writeFileString(
+        `${baseDir}/service.env`,
+        "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      );
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(
+          BootService.BootService,
+          BootService.BootService.of({
+            status: Effect.succeed({
+              supported: true,
+              installed: true,
+              current: true,
+              installedBaseDir: baseDir,
+              unitPath: "/home/me/.config/systemd/user/yunoo.service",
+              logPath: "/home/me/.yunoo/userdata/logs/boot-service.log",
+            }),
+            withStopped: (operation) => operation,
+            restart: Effect.die("unexpected restart"),
+            install: () => Effect.die("unexpected install"),
+            uninstall: Effect.succeed(true),
+          }),
+        ),
+      );
+      const tailscale = {
+        status: TAILSCALE_STATUS,
+        serve: serveStatus("http://127.0.0.1:3773"),
+        prefs: {},
+        changes: [],
+      };
+
+      const output = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+        "--base-dir",
+        baseDir,
+        "--yes",
+      ]).pipe(
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, loginShell([], tailscale)),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provideService(HostProcess.IsExecutable, false),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+      assert.include(output, "  the Tailscale Serve route on HTTPS port 443");
+      assert.include(output, "Removed the Tailscale Serve route.");
+      assert.deepStrictEqual(tailscale.changes, [["serve", "--https=443", "--set-path=/", "off"]]);
     }),
   );
 

@@ -6,17 +6,16 @@ import * as NetService from "@yunoo/shared/Net";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
-import * as Sink from "effect/Sink";
-import * as Stream from "effect/Stream";
 import * as Terminal from "effect/Terminal";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { FetchHttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
@@ -24,6 +23,19 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { upsertServiceEnv } from "./service.ts";
 import { statusCommand, upCommand } from "./up.ts";
+import {
+  makePersistedServerRuntimeState,
+  persistServerRuntimeState,
+} from "../serverRuntimeState.ts";
+import { loginShell, serveStatus, TAILSCALE_STATUS } from "../testUtils/fakeSpawner.ts";
+
+const DESCRIPTOR = {
+  environmentId: "up-test-environment",
+  label: "up-test",
+  platform: { os: "linux", arch: "x64" },
+  serverVersion: "0.0.1",
+  capabilities: { repositoryIdentity: true },
+};
 
 const SERVICE = {
   supported: true,
@@ -51,50 +63,7 @@ const asTerminal = Effect.acquireRelease(
     }),
 );
 
-/** Answers the one login-shell lookup with the binaries of `found`, or never when it is `"hangs"`. */
-const loginShell = (found: ReadonlyArray<string> | "hangs") =>
-  ChildProcessSpawner.make((command) => {
-    const { command: program, args } = command as unknown as {
-      readonly command: string;
-      readonly args: ReadonlyArray<string>;
-    };
-    if (program !== "sh" || args[0] !== "-lc") {
-      return Effect.fail(
-        PlatformError.systemError({ _tag: "NotFound", module: "test", method: "spawn" }),
-      );
-    }
-    const exitCode =
-      found === "hangs" ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(0));
-    const stdout =
-      found === "hangs"
-        ? Stream.never
-        : Stream.make(
-            new TextEncoder().encode(
-              args
-                .slice(4)
-                .filter((binary) => found.includes(binary))
-                .map((binary) => `${binary}\n`)
-                .join(""),
-            ),
-          );
-    return Effect.succeed(
-      ChildProcessSpawner.makeHandle({
-        pid: ChildProcessSpawner.ProcessId(1),
-        exitCode,
-        exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
-        isRunning: Effect.succeed(false),
-        kill: () => Effect.void,
-        unref: Effect.succeed(Effect.void),
-        stdin: Sink.drain,
-        stdout,
-        stderr: Stream.empty,
-        all: stdout,
-        getInputFd: () => Sink.drain,
-        getOutputFd: () => Stream.empty,
-      }),
-    );
-  });
-
+/** Answers each question with `text`, or quits, as Escape does, when it is `"escape"`. */
 const answering = (text: string) =>
   Terminal.make({
     columns: Effect.succeed(80),
@@ -102,6 +71,10 @@ const answering = (text: string) =>
     size: Queue.unbounded<Terminal.Size, Cause.Done>(),
     readInput: Effect.gen(function* () {
       const input = yield* Queue.unbounded<Terminal.UserInput, Cause.Done>();
+      if (text === "escape") {
+        yield* Queue.end(input);
+        return input;
+      }
       yield* Queue.offer(input, {
         input: Option.some(text),
         key: { name: text, ctrl: false, meta: false, shift: false },
@@ -133,6 +106,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       /** Binaries on the login shell's PATH. */
       readonly onPath?: ReadonlyArray<string> | "hangs";
       readonly json?: object;
+      /** Tailscale's status and Serve status, or not installed when absent. */
+      readonly tailscale?: {
+        readonly status?: object;
+        readonly serve?: object | null;
+        readonly prefs?: object;
+        readonly serveFails?: boolean;
+      };
+      /** A yunoo server answers on 127.0.0.1:3773, and on the tailnet once Serve publishes it. */
+      readonly serverRuns?: boolean;
+      readonly platform?: NodeJS.Platform;
+      readonly uninstalls?: number;
+      /** The Serve commands that ran, each as its arguments. */
+      readonly serveChanges?: ReadonlyArray<ReadonlyArray<string>>;
+      /** Text in the failure. */
+      readonly error?: string;
       readonly env: string;
       readonly args: ReadonlyArray<string>;
       readonly installs: number;
@@ -142,11 +130,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       {
         label: "nothing changed",
         installed: true,
-        env: "YUNOO_LAN=false\n",
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
         args: ["--no-lan"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=false\n",
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "the local network opens",
@@ -156,7 +144,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--lan"],
         installs: 0,
         restarts: 1,
-        envAfter: "YUNOO_LAN=true\n",
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "a new service starts with its settings",
@@ -165,7 +153,233 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--lan"],
         installs: 1,
         restarts: 0,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "SSH installs the service and names the desktop app's steps",
+        prints: [
+          "Access         SSH from the desktop app",
+          "In the desktop app, open Settings → Environments → Add environment → SSH and enter",
+        ],
+        installed: false,
+        env: "",
+        args: ["--ssh", "--yes"],
+        installs: 1,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "two access flags",
+        fails: true,
+        error: "Choose one of --tailscale, --ssh and --lan.",
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--tailscale", "--lan"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
+      },
+      {
+        label: "no terminal and no flag",
+        fails: true,
+        error: "Choose access with --tailscale, --ssh or --lan",
+        installed: false,
+        env: "",
+        args: [],
+        installs: 0,
+        restarts: 0,
+        envAfter: "",
+      },
+      {
+        label: "Escape at the question",
+        answer: "escape",
+        prints: ["Nothing changed."],
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: [],
+        installs: 0,
+        restarts: 0,
         envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "Tailscale is not installed",
+        fails: true,
+        error:
+          "Tailscale is not installed. Run these, then run yunoo up again:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    sudo tailscale up",
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale", "--yes"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "Tailscale is not connected",
+        fails: true,
+        error: "Tailscale is not connected. Run sudo tailscale up, then run yunoo up again.",
+        tailscale: { status: { ...TAILSCALE_STATUS, BackendState: "NeedsLogin" } },
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "HTTPS certificates are off on the tailnet",
+        fails: true,
+        error: "Enable HTTPS certificates at https://login.tailscale.com/admin/dns",
+        tailscale: {
+          status: { ...TAILSCALE_STATUS, Self: { DNSName: "box.tail1234.ts.net.", CapMap: {} } },
+        },
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "leaving Tailscale turns off the route yunoo made",
+        tailscale: { serve: serveStatus("http://127.0.0.1:3773") },
+        serveChanges: [["serve", "--https=443", "--set-path=/", "off"]],
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        args: ["--ssh"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "leaving Tailscale keeps another program's route",
+        tailscale: { serve: serveStatus("http://127.0.0.1:8080") },
+        serveChanges: [],
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        args: ["--lan"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "Tailscale publishes the route and prints its URL",
+        tailscale: {},
+        serverRuns: true,
+        serveChanges: [["serve", "--bg", "--https=443", "http://127.0.0.1:3773"]],
+        prints: [
+          "Access         Tailscale · https://box.tail1234.ts.net",
+          "Tailscale: https://box.tail1234.ts.net",
+        ],
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "a refused publish puts service.env back and restarts on it",
+        fails: true,
+        error: "tailscale serve failed for HTTPS port 443",
+        tailscale: { serveFails: true },
+        serverRuns: true,
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 2,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "a refused publish takes back a service this run installed",
+        fails: true,
+        error: "tailscale serve failed for HTTPS port 443",
+        tailscale: { serveFails: true },
+        serverRuns: true,
+        installed: false,
+        env: "",
+        args: ["--tailscale", "--yes"],
+        installs: 1,
+        uninstalls: 1,
+        restarts: 0,
+        envAfter: "",
+      },
+      {
+        label: "not Tailscale's operator: nothing changes or restarts",
+        fails: true,
+        error: "this user is not its operator",
+        platform: "linux",
+        tailscale: { prefs: { OperatorUser: "" } },
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "port 443 taken by another program: nothing changes or restarts",
+        fails: true,
+        error: "Set YUNOO_TAILSCALE_SERVE_PORT in <baseDir>/service.env",
+        tailscale: { serve: serveStatus("http://192.0.2.1:8080") },
+        serveChanges: [],
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "without a service manager the URL waits for the serve command",
+        tailscale: {},
+        prints: [
+          "--no-lan --tailscale-serve",
+          "Tailscale: https://box.tail1234.ts.net once the serve command above runs.",
+        ],
+        serveChanges: [],
+        installed: false,
+        status: { supported: false },
+        env: "",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "status shows Tailscale and its URL",
+        reportStatus: true,
+        tailscale: {},
+        prints: ["Access         Tailscale · https://box.tail1234.ts.net"],
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        args: [],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "status --json names the access",
+        reportStatus: true,
+        tailscale: {},
+        json: { access: "tailscale", tailscaleUrl: "https://box.tail1234.ts.net" },
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        args: ["--json"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "status --json without Tailscale",
+        reportStatus: true,
+        json: { access: "ssh", tailscaleUrl: null },
+        installed: true,
+        env: "YUNOO_LAN=false\n",
+        args: ["--json"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\n",
       },
       {
         label: "a failed update keeps service.env matching the old service",
@@ -209,7 +423,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--lan"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=true\n",
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "the old default is kept",
@@ -218,7 +432,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--yes"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=true\n",
+        envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "no agent on the server",
@@ -234,7 +448,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--no-lan"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=false\n",
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "the login shell never answers",
@@ -245,7 +459,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--no-lan"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=false\n",
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "an agent on the login PATH",
@@ -257,18 +471,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         args: ["--no-lan"],
         installs: 0,
         restarts: 0,
-        envAfter: "YUNOO_LAN=false\n",
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
         label: "agents are listed without a service",
         onPath: ["opencode"],
-        prints: ["OpenCode       found", "Remote access is off."],
+        prints: ["OpenCode       found"],
         installed: false,
         env: "",
         args: ["--no-lan"],
-        installs: 0,
+        installs: 1,
         restarts: 0,
-        envAfter: "",
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
     ])("keeps service changes and access settings consistent: $label", (input) =>
       Effect.gen(function* () {
@@ -277,6 +491,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         yield* fs.writeFileString(`${baseDir}/service.env`, input.env);
         let installs = 0;
         let restarts = 0;
+        let uninstalls = 0;
         const status = {
           ...SERVICE,
           installed: input.installed,
@@ -319,20 +534,55 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
                           logPath: status.logPath,
                         };
                       }),
-              uninstall: Effect.succeed(false),
+              uninstall: Effect.sync(() => {
+                uninstalls++;
+                return true;
+              }),
             }),
           ),
         );
 
+        const tailscale =
+          input.tailscale === undefined
+            ? undefined
+            : {
+                status: input.tailscale.status ?? TAILSCALE_STATUS,
+                serve: input.tailscale.serve ?? null,
+                prefs: input.tailscale.prefs ?? { OperatorUser: "me" },
+                ...(input.tailscale.serveFails === true ? { serveFails: true } : {}),
+                changes: [] as Array<ReadonlyArray<string>>,
+              };
+        if (input.serverRuns === true) {
+          yield* persistServerRuntimeState({
+            path: `${baseDir}/userdata/server-runtime.json`,
+            state: yield* makePersistedServerRuntimeState({
+              config: { host: undefined, devUrl: undefined },
+              port: 3773,
+            }),
+          });
+        }
+        const published = () =>
+          tailscale?.serveFails !== true &&
+          (tailscale?.changes.some((args) => args.includes("--bg")) ?? false);
         if (input.answer !== undefined) yield* asTerminal;
         const run = input.reportStatus
           ? Command.runWith(statusCommand, { version: packageJson.version })
           : Command.runWith(upCommand, { version: packageJson.version });
         const program = run(["--base-dir", baseDir, ...input.args]).pipe(
           Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(HostProcess.Username, "me"),
+          Effect.provideService(HostProcess.UserId, 1000),
+          Effect.provideService(FetchHttpClient.Fetch, async (url) =>
+            String(url).startsWith("http://127.0.0.1:3773/") || published()
+              ? Response.json(DESCRIPTOR)
+              : new Response(null, { status: 503 }),
+          ),
+          input.platform === undefined
+            ? (effect) => effect
+            : Effect.provideService(HostProcess.Platform, input.platform),
           Effect.provideService(
             ChildProcessSpawner.ChildProcessSpawner,
-            loginShell(input.onPath ?? []),
+            loginShell(input.onPath ?? [], tailscale),
           ),
           input.answer === undefined
             ? (effect) => effect
@@ -366,10 +616,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         expect(exit._tag).toBe(
           input.restartFails === true || input.fails === true ? "Failure" : "Success",
         );
+        if (input.error !== undefined) {
+          expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
+            input.error.replace("<baseDir>", baseDir),
+          );
+        }
+        if (input.serveChanges !== undefined) {
+          expect(tailscale?.changes).toEqual(input.serveChanges);
+        }
         expect({ installs, restarts }).toEqual({
           installs: input.installs,
           restarts: input.restarts,
         });
+        expect(uninstalls).toBe(input.uninstalls ?? 0);
         expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.envAfter);
       }),
     );

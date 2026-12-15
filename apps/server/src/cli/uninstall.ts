@@ -25,6 +25,7 @@ import {
 } from "../cloud/pinnedRuntime.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import * as CliService from "./service.ts";
+import { holdsOwnTailscaleServe, readAccessEnv, removeOwnTailscaleServe } from "./up.ts";
 import { awaitDetachedSpawn } from "../process/windowsVerbatimSpawn.ts";
 import { windowsSystem32Path } from "@yunoo/shared/windowsSystem";
 import { findWindowsShim } from "./update.ts";
@@ -47,6 +48,8 @@ export interface UninstallPlan {
   readonly launchers: ReadonlyArray<string>;
   readonly runtimeDir: string | undefined;
   readonly userdataDir: string;
+  /** The HTTPS port of the Tailscale Serve route `yunoo up` made for this home. */
+  readonly tailscaleServePort: number | undefined;
 }
 
 /** Delete only launchers targeting this home's runtime/versions. */
@@ -195,6 +198,7 @@ export function spawnWindowsRemoval(environment: NodeJS.ProcessEnv, dir: string)
 
 const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   readonly baseDir: string;
+  readonly serverRuntimeStatePath: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -207,6 +211,18 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   const runtimeDir = path.dirname(versionsDir);
   const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
   const launchedFrom = yield* findOwnedLauncher({ launchedAs, versionsDir });
+  const access = yield* CliService.readServiceEnv(input.baseDir).pipe(
+    Effect.flatMap(({ entries }) => readAccessEnv(entries)),
+    Effect.orElseSucceed(() => undefined),
+  );
+  const tailscaleServePort =
+    access?.tailscaleServe === true &&
+    (yield* holdsOwnTailscaleServe({
+      serverRuntimeStatePath: input.serverRuntimeStatePath,
+      servePort: access.tailscaleServePort,
+    }))
+      ? access.tailscaleServePort
+      : undefined;
   const plan: UninstallPlan = {
     service: servesThisHome,
     otherHomeService: servesThisHome ? undefined : installedBaseDir,
@@ -226,6 +242,7 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
       ? runtimeDir
       : undefined,
     userdataDir: path.join(input.baseDir, "userdata"),
+    tailscaleServePort,
   };
   return plan;
 });
@@ -247,9 +264,11 @@ export const uninstallCommand = Command.make("uninstall", {
     Effect.gen(function* () {
       const logLevel = yield* GlobalFlag.LogLevel;
       const config = yield* resolveCliAuthConfig(flags, logLevel);
-      return yield* runUninstall({ baseDir: config.baseDir, assumeYes: flags.yes }).pipe(
-        Effect.provide(CliService.layer(config)),
-      );
+      return yield* runUninstall({
+        baseDir: config.baseDir,
+        serverRuntimeStatePath: config.serverRuntimeStatePath,
+        assumeYes: flags.yes,
+      }).pipe(Effect.provide(CliService.layer(config)));
     }),
   ),
 );
@@ -267,15 +286,21 @@ const logLeftService = (plan: UninstallPlan) =>
 
 const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   readonly baseDir: string;
+  readonly serverRuntimeStatePath: string;
   readonly assumeYes: boolean;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const service = yield* BootService.BootService;
-  const plan = yield* planUninstall({ baseDir: input.baseDir });
+  const plan = yield* planUninstall(input);
 
-  if (!plan.service && plan.launchers.length === 0 && plan.runtimeDir === undefined) {
+  if (
+    !plan.service &&
+    plan.launchers.length === 0 &&
+    plan.runtimeDir === undefined &&
+    plan.tailscaleServePort === undefined
+  ) {
     yield* Console.log(`Nothing to remove: yunoo is not installed for ${input.baseDir}.`);
     if (!(yield* HostProcess.IsExecutable)) {
       yield* Console.log(
@@ -288,6 +313,9 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
 
   yield* Console.log("This will remove:");
   if (plan.service) yield* Console.log("  the background service (stopping it first)");
+  if (plan.tailscaleServePort !== undefined) {
+    yield* Console.log(`  the Tailscale Serve route on HTTPS port ${plan.tailscaleServePort}`);
+  }
   for (const launcher of plan.launchers) yield* Console.log(`  the launcher at ${launcher}`);
   if (plan.runtimeDir !== undefined) {
     yield* Console.log(`  every downloaded version under ${plan.runtimeDir}`);
@@ -318,6 +346,19 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   } else if (plan.service) {
     yield* service.uninstall;
     yield* Console.log("Removed the background service.");
+  }
+  if (plan.tailscaleServePort !== undefined) {
+    yield* removeOwnTailscaleServe({
+      serverRuntimeStatePath: input.serverRuntimeStatePath,
+      servePort: plan.tailscaleServePort,
+    }).pipe(
+      Effect.andThen(Console.log("Removed the Tailscale Serve route.")),
+      Effect.catch(() =>
+        Console.log(
+          `Could not turn off the Tailscale Serve route. Run \`tailscale serve --https=${plan.tailscaleServePort} --set-path=/ off\`.`,
+        ),
+      ),
+    );
   }
   for (const launcher of plan.launchers) {
     if (!(yield* ownsLauncher(launcher, plan.versionsDir))) {
