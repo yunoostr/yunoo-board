@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           if [[ "$NEXT_BUILD" == unsigned ]]; then
             export YUNOO_DESKTOP_SIGNED=false
-            echo "::warning::N+1 is unsigned: this run must fail with the app still at $REHEARSAL_FROM."
+            echo "::warning::N+1 is unsigned: macOS must refuse it and the app must stay at $REHEARSAL_FROM."
           fi
           vp run dist:desktop:artifact --platform mac --target zip --arch arm64 --build-version "$REHEARSAL_TO" --output-dir "$RUNNER_TEMP/feed" --verbose
           ls -l "$RUNNER_TEMP/feed"
@@ -183,9 +183,16 @@ jobs:
           done
 
       - name: Rehearse the update
-        run: node scripts/rehearse-desktop-update.ts --executable "$REHEARSAL_EXECUTABLE" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal"
+        env:
+          NEXT_BUILD: ${{ inputs.next-build }}
+        run: |
+          set -euo pipefail
+          args=(--executable "$REHEARSAL_EXECUTABLE" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal")
+          if [[ "$NEXT_BUILD" == unsigned ]]; then args+=(--expect-refusal); fi
+          node scripts/rehearse-desktop-update.ts "${args[@]}"
 
       - name: Check the updated app
+        if: inputs.next-build != 'unsigned'
         run: |
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$REHEARSAL_APP/Contents/Info.plist")

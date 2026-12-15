@@ -1,13 +1,17 @@
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
+import { autoUpdater as squirrelMac } from "electron";
 import {
   autoUpdater,
+  MacUpdater,
   type ProgressInfo,
+  type UpdateCheckResult,
   type UpdateDownloadedEvent,
   type UpdateInfo,
 } from "electron-updater";
@@ -40,6 +44,13 @@ export type ElectronUpdaterEvent =
     }
   | { readonly type: "error"; readonly message: string };
 
+export interface ElectronUpdaterCheckOptions {
+  /** A version Squirrel.Mac refused: the check reports it refused again without downloading it. */
+  readonly skipVersion: string | null;
+  /** Off while Squirrel.Mac holds an update: it may not answer a second hand-off. */
+  readonly waitForInstaller: boolean;
+}
+
 export interface ElectronUpdaterDownload {
   readonly version: string;
   readonly releaseNotes: string | null;
@@ -63,6 +74,15 @@ export class ElectronUpdaterInstallError extends Schema.TaggedError<ElectronUpda
   }
 }
 
+export class ElectronUpdaterRefusedError extends Schema.TaggedError<ElectronUpdaterRefusedError>()(
+  "ElectronUpdaterRefusedError",
+  { version: Schema.String, cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "macOS refused to install the update.";
+  }
+}
+
 export class ElectronUpdater extends Context.Service<
   ElectronUpdater,
   {
@@ -73,11 +93,14 @@ export class ElectronUpdater extends Context.Service<
      * Checks, then waits for the download that `autoDownload` starts. The download comes from the
      * check result, not from the `update-downloaded` event, which is emitted on its own schedule.
      */
-    readonly checkForUpdates: Effect.Effect<
+    readonly checkForUpdates: (
+      options: ElectronUpdaterCheckOptions,
+    ) => Effect.Effect<
       Option.Option<ElectronUpdaterDownload>,
-      ElectronUpdaterCheckError
+      ElectronUpdaterCheckError | ElectronUpdaterRefusedError
     >;
-    readonly quitAndInstall: Effect.Effect<void, ElectronUpdaterInstallError>;
+    /** Never succeeds: the app quits, or the install fails. */
+    readonly quitAndInstall: Effect.Effect<never, ElectronUpdaterInstallError>;
     /** Hides an APPIMAGE this app does not run from: AppImageUpdater would replace that file. */
     readonly forgetAppImage: Effect.Effect<void>;
     readonly onEvent: (
@@ -128,6 +151,64 @@ const listen = (listener: (event: ElectronUpdaterEvent) => void) => {
   };
 };
 
+export const SQUIRREL_ANSWER_TIMEOUT = Duration.minutes(2);
+
+type SquirrelEvents = Pick<NodeJS.EventEmitter, "once" | "off">;
+
+export type SquirrelAnswer =
+  | { readonly _tag: "accepted" }
+  | { readonly _tag: "refused"; readonly error: Error };
+
+// MacUpdater hands the download to Squirrel.Mac, which checks its signature against the running
+// app and only then emits update-downloaded; until then MacUpdater.quitAndInstall waits for it.
+export const watchSquirrel = (squirrel: SquirrelEvents) => {
+  let stop: () => void = () => undefined;
+  const answer = new Promise<SquirrelAnswer>((resolve) => {
+    const onAccepted = () => {
+      stop();
+      resolve({ _tag: "accepted" });
+    };
+    const onRefused = (error: Error) => {
+      stop();
+      resolve({ _tag: "refused", error });
+    };
+    squirrel.once("update-downloaded", onAccepted);
+    squirrel.once("error", onRefused);
+    stop = () => {
+      squirrel.off("update-downloaded", onAccepted);
+      squirrel.off("error", onRefused);
+    };
+  });
+  return { answer, stop };
+};
+
+export const awaitSquirrel = Effect.fnUntraced(function* (
+  answer: Promise<SquirrelAnswer>,
+  version: string,
+) {
+  const result = yield* Effect.promise(() => answer).pipe(
+    Effect.timeoutOption(SQUIRREL_ANSWER_TIMEOUT),
+  );
+  if (Option.isNone(result)) {
+    return yield* new ElectronUpdaterCheckError({ cause: "Squirrel.Mac did not answer in time." });
+  }
+  if (result.value._tag === "refused") {
+    return yield* new ElectronUpdaterRefusedError({ version, cause: result.value.error });
+  }
+});
+
+// autoDownload is read when the check result is built, so it stays off until the check returns.
+const checkHoldingDownload = async (holdDownload: boolean) => {
+  const autoDownload = autoUpdater.autoDownload;
+  if (holdDownload) autoUpdater.autoDownload = false;
+  try {
+    const result: UpdateCheckResult | null = await autoUpdater.checkForUpdates();
+    return { autoDownload, result };
+  } finally {
+    autoUpdater.autoDownload = autoDownload;
+  }
+};
+
 const forgetAppImage = () => {
   delete process.env.APPIMAGE;
 };
@@ -149,21 +230,50 @@ export const make = ElectronUpdater.of({
       autoUpdater.setFeedURL({ provider: "generic", url, useMultipleRangeRequest: false });
     });
   }),
-  checkForUpdates: Effect.tryPromise({
-    try: async () => {
-      const result = await autoUpdater.checkForUpdates();
-      if (!result?.downloadPromise) return Option.none<ElectronUpdaterDownload>();
-      await result.downloadPromise;
-      return Option.some<ElectronUpdaterDownload>({
-        version: result.updateInfo.version,
-        releaseNotes: releaseNotesText(result.updateInfo.releaseNotes),
+  checkForUpdates: Effect.fn("ElectronUpdater.checkForUpdates")(function* ({
+    skipVersion,
+    waitForInstaller,
+  }) {
+    // MacUpdater only hands the download to Squirrel.Mac when autoInstallOnAppQuit is on.
+    const squirrel =
+      waitForInstaller && autoUpdater instanceof MacUpdater && autoUpdater.autoInstallOnAppQuit
+        ? yield* Effect.acquireRelease(
+            Effect.sync(() => watchSquirrel(squirrelMac)),
+            (watch) => Effect.sync(watch.stop),
+          )
+        : null;
+    const { autoDownload, result } = yield* Effect.tryPromise({
+      try: () => checkHoldingDownload(skipVersion !== null),
+      catch: (cause) => new ElectronUpdaterCheckError({ cause }),
+    });
+    if (!autoDownload || !result?.isUpdateAvailable) return Option.none<ElectronUpdaterDownload>();
+    const version = result.updateInfo.version;
+    if (version === skipVersion) {
+      return yield* new ElectronUpdaterRefusedError({
+        version,
+        cause: "Squirrel.Mac already refused this version.",
       });
-    },
-    catch: (cause) => new ElectronUpdaterCheckError({ cause }),
-  }),
-  quitAndInstall: Effect.try({
-    try: () => autoUpdater.quitAndInstall(true, true),
-    catch: (cause) => new ElectronUpdaterInstallError({ cause }),
+    }
+    yield* Effect.tryPromise({
+      try: () => result.downloadPromise ?? autoUpdater.downloadUpdate(),
+      catch: (cause) => new ElectronUpdaterCheckError({ cause }),
+    });
+    if (squirrel !== null) yield* awaitSquirrel(squirrel.answer, version);
+    return Option.some<ElectronUpdaterDownload>({
+      version,
+      releaseNotes: releaseNotesText(result.updateInfo.releaseNotes),
+    });
+  }, Effect.scoped),
+  quitAndInstall: Effect.callback<never, ElectronUpdaterInstallError>((resume) => {
+    const onError = (cause: Error) =>
+      resume(Effect.fail(new ElectronUpdaterInstallError({ cause })));
+    autoUpdater.once("error", onError);
+    try {
+      autoUpdater.quitAndInstall(true, true);
+    } catch (cause) {
+      resume(Effect.fail(new ElectronUpdaterInstallError({ cause })));
+    }
+    return Effect.sync(() => void autoUpdater.off("error", onError));
   }),
   forgetAppImage: Effect.sync(forgetAppImage),
   onEvent: Effect.fn("ElectronUpdater.onEvent")(function* (listener) {

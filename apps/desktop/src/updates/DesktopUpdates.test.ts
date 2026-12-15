@@ -425,13 +425,12 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("does not offer an update whose download fails after its downloaded event", () => {
+  it.effect("turns an update Squirrel.Mac refuses into an error and stays open", () => {
+    const squirrelError =
+      "Code signature at URL file:///cache/yunoo.app/ did not pass validation: code failed to satisfy specified code requirement(s)";
     const harness = makeHarness({
       answers: [
-        {
-          events: [...NEWER.events, { type: "error", message: "Code signature did not match" }],
-          fails: true,
-        },
+        { events: [...NEWER.events, { type: "error", message: squirrelError }], refused: "0.3.1" },
       ],
     });
     return Effect.gen(function* () {
@@ -440,12 +439,60 @@ describe("DesktopUpdates", () => {
       yield* startupCheck;
       assert.deepInclude(yield* updates.getState, {
         status: "error",
-        message: "Code signature did not match",
+        message: "macOS refused to install the update.",
       });
       assert.notInclude(harness.statuses(), "downloaded");
       assert.isFalse(yield* updates.install("0.3.1"));
+      yield* TestClock.adjust(DesktopUpdates.INSTALL_QUIT_TIMEOUT);
+      assert.deepEqual(harness.steps, []);
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
+
+  it.effect("does not download a version Squirrel.Mac refused again, but tries a newer one", () => {
+    const harness = makeHarness({
+      answers: [
+        { events: NEWER.events.slice(0, 1), refused: "0.3.1" },
+        { events: NEWER.events.slice(0, 1), refused: "0.3.1" },
+        {
+          events: [{ type: "update-available", version: "0.3.2" }],
+          downloaded: { version: "0.3.2", releaseNotes: null },
+        },
+      ],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      yield* startupCheck;
+      yield* intervalCheck;
+      assert.deepEqual(
+        harness.checkOptions.map((options) => options.skipVersion),
+        [null, "0.3.1"],
+      );
+      // The second check announces 0.3.1 again but never shows it as available or downloading.
+      assert.deepEqual(harness.statuses().slice(-3), ["checking", "error", "error"]);
+      yield* intervalCheck;
+      assert.equal(harness.checkOptions[2]?.skipVersion, "0.3.1");
+      assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.2" });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect(
+    "does not wait for Squirrel.Mac when a check runs with an update already staged",
+    () => {
+      const harness = makeHarness({ answers: [NEWER, NEWER] });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* startupCheck;
+        yield* updates.check;
+        assert.deepEqual(
+          harness.checkOptions.map((options) => options.waitForInstaller),
+          [true, false],
+        );
+        assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
 
   it.effect("refuses to install a version other than the downloaded one", () => {
     const harness = makeHarness({ answers: [NEWER] });
@@ -460,7 +507,7 @@ describe("DesktopUpdates", () => {
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("installs the downloaded version after the same shutdown as Quit", () => {
+  it.effect("installs after the same shutdown as Quit, and relaunches if the app stays", () => {
     const harness = makeHarness({ answers: [NEWER] });
     return Effect.gen(function* () {
       const updates = yield* DesktopUpdates.DesktopUpdates;
@@ -478,11 +525,11 @@ describe("DesktopUpdates", () => {
       assert.deepEqual(harness.steps, ["flushMainWindowBounds", "destroyAll", "quitAndInstall"]);
 
       yield* TestClock.adjust(DesktopUpdates.INSTALL_QUIT_TIMEOUT);
-      assert.equal(harness.steps.at(-1), "quit");
+      assert.deepEqual(harness.steps.slice(-2), ["relaunch", "exit 0"]);
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 
-  it.effect("quits when installing fails after the shutdown", () => {
+  it.effect("relaunches the current version when installing fails after the shutdown", () => {
     const harness = makeHarness({ answers: [NEWER], quitAndInstallFails: true });
     return Effect.gen(function* () {
       const updates = yield* DesktopUpdates.DesktopUpdates;
@@ -492,6 +539,24 @@ describe("DesktopUpdates", () => {
       assert.isTrue(yield* updates.install("0.3.1"));
       yield* shutdown.markComplete;
       yield* settle;
+      assert.deepEqual(harness.steps.slice(-3), ["quitAndInstall", "relaunch", "exit 0"]);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+});
+
+describe("DesktopUpdates on Windows", () => {
+  it.effect("quits without relaunching when the installer does not quit the app", () => {
+    const harness = makeHarness({ platform: "win32", answers: [NEWER] });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      const shutdown = yield* DesktopShutdown.DesktopShutdown;
+      yield* updates.configure;
+      yield* startupCheck;
+      assert.isTrue(yield* updates.install("0.3.1"));
+      yield* shutdown.markComplete;
+      yield* settle;
+      yield* TestClock.adjust(DesktopUpdates.INSTALL_QUIT_TIMEOUT);
+      // The NSIS installer may already run: a relaunched app would hold the files it replaces.
       assert.deepEqual(harness.steps.slice(-2), ["quitAndInstall", "quit"]);
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });

@@ -2,7 +2,8 @@
 // Rehearses a desktop update from version N to N+1. It starts N, a build made with
 // YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 that reads the mock update feed, opens the seeded thread,
 // waits for the update notice, clicks "Restart to update", then checks that the app comes back
-// as N+1 and still shows the thread. .github/workflows/update-rehearsal.yml runs it.
+// as N+1 and still shows the thread. With --expect-refusal, N+1 is unsigned: the app must show
+// macOS's refusal and keep running N. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -23,13 +24,14 @@ const { values } = NodeUtil.parseArgs({
     executable: { type: "string" },
     "expect-version": { type: "string" },
     "artifacts-dir": { type: "string" },
+    "expect-refusal": { type: "boolean", default: false },
   },
 });
 const executable = values.executable;
 const expectedVersion = values["expect-version"];
 if (!executable || !expectedVersion) {
   throw new Error(
-    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--artifacts-dir <dir>]",
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal] [--artifacts-dir <dir>]",
   );
 }
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
@@ -119,56 +121,81 @@ try {
   }
   console.log(`The app runs ${lastServerVersion}.`);
 
-  step = `waiting for "yunoo ${expectedVersion} is ready"`;
-  await app.page
-    .getByText(`yunoo ${expectedVersion} is ready`)
-    .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
-  await screenshot(app.page, "update-ready.png");
-
-  step = 'clicking "Restart to update"';
-  await app.page.getByRole("button", { name: "Restart to update" }).first().click();
-
-  step = `waiting for ${lastServerVersion} to quit`;
-  await Promise.race([
-    exited,
-    NodeTimersPromises.setTimeout(STEP_TIMEOUT_MS).then(() => {
-      throw new Error(`The app did not quit within ${STEP_TIMEOUT_MS}ms.`);
-    }),
-  ]);
-  await browser.close().catch(() => undefined);
-  browser = undefined;
-
-  step = `waiting for the app to come back as ${expectedVersion}`;
-  const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
-  let relaunched = false;
-  for (;;) {
-    const version = await readServerVersion();
-    if (version !== null) {
-      relaunched = true;
-      lastServerVersion = version;
-    }
-    if (version === expectedVersion) break;
-    if (Date.now() > relaunchDeadline) {
-      throw new Error(
-        relaunched
-          ? `The app came back as ${lastServerVersion}, not ${expectedVersion}.`
-          : `The app did not relaunch within ${RELAUNCH_TIMEOUT_MS}ms.`,
-      );
-    }
-    await NodeTimersPromises.setTimeout(1_000);
-  }
-
-  step = "connecting to the relaunched app over DevTools";
-  app = await connectToApp(STEP_TIMEOUT_MS);
-  browser = app.browser;
-  try {
-    await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
-      step = `${next} after the update`;
+  if (values["expect-refusal"]) {
+    // Settings › About shows the updater's error; the desktop app routes with the location hash.
+    step = 'waiting for "macOS refused to install the update." in Settings › About';
+    await app.page.evaluate(() => {
+      window.location.hash = "#/settings/about";
     });
-  } finally {
-    await screenshot(app.page, "after-update.png");
+    try {
+      await app.page
+        .getByText("macOS refused to install the update.")
+        .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    } finally {
+      await screenshot(app.page, "update-refused.png");
+    }
+    step = `checking that the app still runs ${lastServerVersion}`;
+    const version = await readServerVersion();
+    if (child.exitCode !== null || child.signalCode !== null || version !== lastServerVersion) {
+      throw new Error(`The app should still answer as ${lastServerVersion}, got ${version}.`);
+    }
+    console.log(
+      `Update rehearsal passed: macOS refused ${expectedVersion} and ${version} stayed open.`,
+    );
+  } else {
+    step = `waiting for "yunoo ${expectedVersion} is ready"`;
+    await app.page
+      .getByText(`yunoo ${expectedVersion} is ready`)
+      .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    await screenshot(app.page, "update-ready.png");
+
+    step = 'clicking "Restart to update"';
+    await app.page.getByRole("button", { name: "Restart to update" }).first().click();
+
+    step = `waiting for ${lastServerVersion} to quit`;
+    await Promise.race([
+      exited,
+      NodeTimersPromises.setTimeout(STEP_TIMEOUT_MS).then(() => {
+        throw new Error(`The app did not quit within ${STEP_TIMEOUT_MS}ms.`);
+      }),
+    ]);
+    await browser.close().catch(() => undefined);
+    browser = undefined;
+
+    step = `waiting for the app to come back as ${expectedVersion}`;
+    const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
+    let relaunched = false;
+    for (;;) {
+      const version = await readServerVersion();
+      if (version !== null) {
+        relaunched = true;
+        lastServerVersion = version;
+      }
+      if (version === expectedVersion) break;
+      if (Date.now() > relaunchDeadline) {
+        throw new Error(
+          relaunched
+            ? `The app came back as ${lastServerVersion}, not ${expectedVersion}.`
+            : `The app did not relaunch within ${RELAUNCH_TIMEOUT_MS}ms.`,
+        );
+      }
+      await NodeTimersPromises.setTimeout(1_000);
+    }
+
+    step = "connecting to the relaunched app over DevTools";
+    app = await connectToApp(STEP_TIMEOUT_MS);
+    browser = app.browser;
+    try {
+      await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
+        step = `${next} after the update`;
+      });
+    } finally {
+      await screenshot(app.page, "after-update.png");
+    }
+    console.log(
+      `Update rehearsal passed: the app came back as ${expectedVersion} with its thread.`,
+    );
   }
-  console.log(`Update rehearsal passed: the app came back as ${expectedVersion} with its thread.`);
 } catch (error) {
   console.error(`Update rehearsal failed while ${step}.`);
   console.error(error instanceof Error ? error.message : error);
