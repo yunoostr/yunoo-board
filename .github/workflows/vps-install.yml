@@ -46,9 +46,6 @@ jobs:
           - base: ubuntu
             name: yunoo-vps
             port: 2222
-          - base: debian
-            name: yunoo-vps-debian
-            port: 2223
     env:
       BASE: ${{ matrix.base }}
       VPS_NAME: ${{ matrix.name }}
