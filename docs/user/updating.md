@@ -20,9 +20,9 @@ The installer runs silently when you restart: no wizard, and the app reopens whe
 
 ### Linux
 
-- **AppImage**: the file replaces itself, at the same path, and the app reopens in the new version. This needs the file and its folder to be writable. If one is read-only, the app downloads nothing: the notice says "This AppImage or its folder is read-only. Download the new AppImage and replace this one with it." and has a **Download AppImage** button.
+- **AppImage**: the file replaces itself, at the same path, and the app reopens in the new version. This needs you to be able to write to the file and its folder, and the file to sit on the same disk as `~/.cache` (or `$XDG_CACHE_HOME`). Otherwise the app downloads nothing: a notice says "yunoo <version> is available" and "yunoo cannot replace this AppImage where it is. Download the new AppImage and replace this one with it.", with **Download AppImage** and **Later**.
 - **`.deb`**: apt owns the files, so the app downloads nothing. A notice says "yunoo <version> is available" with **Download .deb**, **Copy command** and **Later**. Download the package, then run `sudo apt install ./yunoo-<version>-amd64.deb`.
-- **An app unpacked by hand** or any other install says "Updates are not available for this install."
+- **An app extracted by hand** (`--appimage-extract`) or any other install says "Updates are not available for this install. Download Yunoo from GitHub." in **Settings → About → Updates**.
 
 ## Update the `yunoo` command
 
