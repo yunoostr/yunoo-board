@@ -225,7 +225,7 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   fi
   yunoo_has_key=false
   if [ -s "${yunoo_dir}/.ssh/authorized_keys" ]; then yunoo_has_key=true; fi
-  :
+  loginctl enable-linger yunoo || fail "could not enable lingering for yunoo"
   if command -v tailscale >/dev/null 2>&1; then
     tailscale set --operator=yunoo || printf '  Could not make yunoo a Tailscale operator; run tailscale set --operator=yunoo later.\n' >&2
   fi

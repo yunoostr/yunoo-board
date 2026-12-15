@@ -104,6 +104,7 @@ jobs:
 
       - name: Check the service after a restart
         run: |
+          vps root 'loginctl disable-linger yunoo' < /dev/null
           scripts/vps-sim/vps.sh restart --base "$BASE"
           vps root check-yunoo < /dev/null
 
