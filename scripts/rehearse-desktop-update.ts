@@ -136,7 +136,12 @@ try {
     await screenshot(app.page, "update-ready.png");
 
     step = 'clicking "Restart to update"';
-    await app.page.getByRole("button", { name: "Restart to update" }).first().click();
+    // The app can quit before the click returns; the next step checks that it quit.
+    await app.page
+      .getByRole("button", { name: "Restart to update" })
+      .first()
+      .click()
+      .catch(() => undefined);
 
     step = `waiting for ${lastServerVersion} to quit`;
     await Promise.race([
