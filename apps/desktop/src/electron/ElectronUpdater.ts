@@ -200,6 +200,39 @@ export const awaitSquirrel = Effect.fnUntraced(function* (
   }
 });
 
+// MacUpdater emits update-downloaded, then its download waits for Squirrel.Mac to fetch the zip
+// (MacUpdater.updateDownloaded), which one holding an update may never do. Until it settles,
+// downloadUpdate returns that same download (AppUpdater.downloadUpdate, electron-updater 6.8.11),
+// so after a timeout no check can download until the app restarts.
+let handOffUnanswered = false;
+
+const watchHandOff = () => {
+  let stop: () => void = () => undefined;
+  const handedOff = new Promise<void>((resolve) => {
+    const onDownloaded = () => resolve();
+    autoUpdater.once("update-downloaded", onDownloaded);
+    stop = () => void autoUpdater.off("update-downloaded", onDownloaded);
+  });
+  return {
+    timeout: Effect.promise(() => handedOff).pipe(
+      Effect.andThen(Effect.sleep(SQUIRREL_ANSWER_TIMEOUT)),
+      Effect.andThen(
+        Effect.sync(() => {
+          handOffUnanswered = true;
+        }),
+      ),
+      Effect.andThen(
+        Effect.fail(
+          new ElectronUpdaterCheckError({
+            cause: "Squirrel.Mac did not fetch the update in time.",
+          }),
+        ),
+      ),
+    ),
+    stop: () => stop(),
+  };
+};
+
 // autoDownload is read when the check result is built, so it stays off until the check returns.
 const checkHoldingDownload = async (holdDownload: boolean) => {
   const autoDownload = autoUpdater.autoDownload;
@@ -237,6 +270,11 @@ export const make = ElectronUpdater.of({
     skipVersion,
     stagedVersion,
   }) {
+    if (handOffUnanswered) {
+      return yield* new ElectronUpdaterCheckError({
+        cause: "Squirrel.Mac did not fetch the last update; the app checks again after a restart.",
+      });
+    }
     // MacUpdater only hands the download to Squirrel.Mac when autoInstallOnAppQuit is on. Once it
     // holds an update, it may not answer a second hand-off.
     const squirrel =
@@ -248,6 +286,12 @@ export const make = ElectronUpdater.of({
             (watch) => Effect.sync(watch.stop),
           )
         : null;
+    const handOff =
+      stagedVersion === null
+        ? null
+        : yield* Effect.acquireRelease(Effect.sync(watchHandOff), (watch) =>
+            Effect.sync(watch.stop),
+          );
     const { autoDownload, result } = yield* Effect.tryPromise({
       try: () => checkHoldingDownload(skipVersion !== null || stagedVersion !== null),
       catch: (cause) => new ElectronUpdaterCheckError({ cause }),
@@ -261,10 +305,11 @@ export const make = ElectronUpdater.of({
         cause: "Squirrel.Mac already refused this version.",
       });
     }
-    yield* Effect.tryPromise({
+    const download = Effect.tryPromise({
       try: () => result.downloadPromise ?? autoUpdater.downloadUpdate(),
       catch: (cause) => new ElectronUpdaterCheckError({ cause }),
     });
+    yield* handOff === null ? download : Effect.raceFirst(download, handOff.timeout);
     if (squirrel !== null) yield* awaitSquirrel(squirrel.answer, version);
     return Option.some<ElectronUpdaterDownload>({
       version,

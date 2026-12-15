@@ -494,6 +494,34 @@ describe("DesktopUpdates", () => {
     },
   );
 
+  it.effect(
+    "keeps the staged update when a newer one fails, and tries it at the next check",
+    () => {
+      const announced = { type: "update-available", version: "0.3.2" } as const;
+      const downloaded = { version: "0.3.2", releaseNotes: null };
+      const harness = makeHarness({
+        answers: [
+          NEWER,
+          { events: [announced, { type: "download-progress", percent: 100 }], fails: true },
+          { events: [announced], downloaded },
+        ],
+      });
+      return Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* startupCheck;
+        yield* intervalCheck;
+        assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
+        yield* intervalCheck;
+        assert.deepEqual(
+          harness.checkOptions.map((options) => options.stagedVersion),
+          [null, "0.3.1", "0.3.1"],
+        );
+        assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.2" });
+      }).pipe(Effect.provide(harness.layer), Effect.scoped);
+    },
+  );
+
   it.effect("refuses to install a version other than the downloaded one", () => {
     const harness = makeHarness({ answers: [NEWER] });
     return Effect.gen(function* () {
