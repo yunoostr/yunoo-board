@@ -294,7 +294,10 @@ describe("yunoo pair", () => {
 
         const token = /#token=([A-Z2-9]+)/.exec(output)?.[1];
         assert.isString(token);
-        assert.include(output, `App link: ${buildPairingAppLink(`${origin}/pair#token=${token}`)}`);
+        assert.include(
+          output,
+          `\n\nPairing URL: ${origin}/pair#token=${token}\nApp link: ${buildPairingAppLink(`${origin}/pair#token=${token}`)}\nToken: ${token}\nExpires: `,
+        );
 
         const listed = yield* captureStdout(
           runCli(["auth", "pairing", "list", "--base-dir", baseDir, "--json"]),
