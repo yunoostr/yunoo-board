@@ -163,11 +163,6 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const isInside = (child: string, parent: string) => {
-    const relative = environment.path.relative(parent, child);
-    return relative !== "" && !relative.startsWith("..") && !environment.path.isAbsolute(relative);
-  };
-
   // electron-updater keeps its download under XDG_CACHE_HOME (or ~/.cache), which may not exist yet.
   const updaterCacheDevice = Effect.gen(function* () {
     const cacheBase = Option.getOrElse(config.xdgCacheHome, () =>
@@ -211,21 +206,20 @@ export const make = Effect.gen(function* () {
     return null;
   });
 
-  // The AppImage runtime sets APPIMAGE and APPDIR; electron-builder writes resources/package-type
-  // in the .deb. Children of another AppImage (an editor's terminal) inherit both variables, so
-  // this app is the AppImage only when it runs from that mount.
+  // electron-builder writes resources/package-type in the .deb.
   const resolveLinuxInstall = Effect.gen(function* (): Effect.fn.Return<{
     readonly disabledReason: "unsupported-install" | null;
     readonly manualPackage: ManualPackage | null;
   }> {
     if (Option.isSome(environment.appImagePath)) {
-      const appImage = environment.appImagePath.value;
-      const mount = config.appImageMountPath;
-      if (Option.isSome(mount) && isInside(environment.resourcesPath, mount.value)) {
-        return { disabledReason: null, manualPackage: yield* resolveAppImageInstall(appImage) };
-      }
+      return {
+        disabledReason: null,
+        manualPackage: yield* resolveAppImageInstall(environment.appImagePath.value),
+      };
+    }
+    if (Option.isSome(config.appImagePath)) {
       yield* logWarning("ignored an APPIMAGE this app does not run from", {
-        appImage,
+        appImage: config.appImagePath.value,
         resourcesPath: environment.resourcesPath,
       });
       yield* electronUpdater.forgetAppImage;

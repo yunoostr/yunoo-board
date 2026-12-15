@@ -46,6 +46,7 @@ const makeRecovery = Effect.gen(function* () {
   return DesktopBackendRecoveryProcess.make({
     appDataDirectory: environment.appDataDirectory,
     stateDir: environment.stateDir,
+    appImagePath: Option.getOrUndefined(environment.appImagePath),
     onRecovery: (pid) =>
       runFork(logBackendPoolInfo("recovering a backend left by a previous desktop", { pid })),
     onError: (operation) =>

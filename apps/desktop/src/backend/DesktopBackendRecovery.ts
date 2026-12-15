@@ -186,6 +186,8 @@ async function canonicalHome(path: string): Promise<string> {
 export function make(input: {
   readonly appDataDirectory: string;
   readonly stateDir: string;
+  /** The APPIMAGE this desktop really runs from, if any. */
+  readonly appImagePath?: string | undefined;
   /** The desktop main process; this module runs in a helper so native calls stay off main. */
   readonly launcherPid: number;
   readonly onRecovery: (pid: number) => void;
@@ -193,7 +195,7 @@ export function make(input: {
 }) {
   const directory = recoveryDirectory(input.appDataDirectory);
   const scope = async () => {
-    const appImage = isDarwin ? undefined : NodeProcess.env.APPIMAGE?.trim();
+    const appImage = input.appImagePath;
     const [home, executable, installation] = await Promise.all([
       canonicalHome(input.stateDir),
       NodeFSP.realpath(NodeProcess.execPath),
