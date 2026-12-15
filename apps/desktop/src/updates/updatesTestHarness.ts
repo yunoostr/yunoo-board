@@ -31,8 +31,8 @@ export interface FeedAnswer {
   /** What the check result carries once the download has finished. */
   readonly downloaded?: ElectronUpdater.ElectronUpdaterDownload;
   readonly fails?: boolean;
-  /** Squirrel.Mac refuses the download it was handed. */
-  readonly refused?: boolean;
+  /** Squirrel.Mac refuses this version. */
+  readonly refused?: string;
   /** Holds the check open until this effect completes. */
   readonly hold?: Effect.Effect<void>;
 }
@@ -96,6 +96,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const answers = [...(options.answers ?? [])];
   const sentStates: DesktopUpdateState[] = [];
   const options_: ElectronUpdater.ElectronUpdaterOptions[] = [];
+  const checkOptions: ElectronUpdater.ElectronUpdaterCheckOptions[] = [];
   const feedUrls: string[] = [];
   const steps: string[] = [];
   const commands: string[] = [];
@@ -112,16 +113,18 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const layerUpdater = Layer.succeed(ElectronUpdater.ElectronUpdater, {
     setOptions: (value) => Effect.sync(() => void options_.push(value)),
     setGenericFeedUrl: (url) => Effect.sync(() => void feedUrls.push(url)),
-    checkForUpdates: Effect.gen(function* () {
+    checkForUpdates: Effect.fn("checkForUpdates")(function* (checkOption) {
       checkCount += 1;
+      checkOptions.push(checkOption);
       const answer = answers.shift() ?? UP_TO_DATE;
       for (const event of answer.events) listener?.(event);
       if (answer.hold) yield* answer.hold;
       if (answer.fails) {
         return yield* new ElectronUpdater.ElectronUpdaterCheckError({ cause: "offline" });
       }
-      if (answer.refused) {
+      if (answer.refused !== undefined) {
         return yield* new ElectronUpdater.ElectronUpdaterRefusedError({
+          version: answer.refused,
           cause: "code failed to satisfy specified code requirement(s)",
         });
       }
@@ -268,6 +271,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     sentStates,
     statuses: () => sentStates.map((state) => state.status),
     updaterOptions: options_,
+    checkOptions,
     feedUrls,
     steps,
     commands,
