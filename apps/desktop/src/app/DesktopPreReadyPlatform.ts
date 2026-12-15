@@ -12,7 +12,7 @@ import * as Electron from "electron";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 
 import * as DesktopEarlyElectronStartup from "./DesktopEarlyElectronStartup.ts";
-import { trimmedString } from "./DesktopConfig.ts";
+import { runningAppImagePath, trimmedString } from "./DesktopConfig.ts";
 import { resolveDesktopAppBranding } from "./DesktopEnvironment.ts";
 import {
   appImageUrlHandlerPath,
@@ -60,6 +60,7 @@ const LinuxDesktopEntryConfig = Config.all({
   xdgDataHome: trimmedString("XDG_DATA_HOME"),
   launcherPath: trimmedString("YUNOO_DESKTOP_LAUNCHER_PATH"),
   appImagePath: trimmedString("APPIMAGE"),
+  appImageMountPath: trimmedString("APPDIR"),
 });
 
 /** @public */
@@ -121,7 +122,12 @@ export const make = Effect.gen(function* () {
           } catch {}
         }
         const desktopEntryPath = NodePath.posix.join(applicationsDir, linux.linuxDesktopEntryName);
-        const { appImagePath } = linuxDesktopEntryConfig;
+        const appImagePath = runningAppImagePath({
+          appImagePath: linuxDesktopEntryConfig.appImagePath,
+          appImageMountPath: linuxDesktopEntryConfig.appImageMountPath,
+          resourcesPath: process.resourcesPath,
+          path: NodePath.posix,
+        });
         let execTarget =
           Option.getOrUndefined(linuxDesktopEntryConfig.launcherPath) ?? process.execPath;
         if (Option.isNone(linuxDesktopEntryConfig.launcherPath) && Option.isSome(appImagePath)) {

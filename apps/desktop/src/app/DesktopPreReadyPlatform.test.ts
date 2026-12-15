@@ -83,6 +83,7 @@ describe("DesktopPreReadyPlatform", () => {
     { previousEntry: 'Exec="/Applications/deleted-previous.AppImage" %U', label: "stale" },
   ])("prepares a $label Linux desktop entry before startup yields", ({ previousEntry }) => {
     vi.stubEnv("VITE_DEV_SERVER_URL", "");
+    Object.assign(process, { resourcesPath: "/tmp/.mount_yunoo/resources" });
     getSwitchValueMock.mockReturnValue("");
     let desktopName = "yunoo.desktop";
     let desktopEntry = previousEntry;
@@ -119,6 +120,7 @@ describe("DesktopPreReadyPlatform", () => {
               DesktopConfig.layerTest({
                 XDG_DATA_HOME: "/xdg",
                 APPIMAGE: "/Applications/current.AppImage",
+                APPDIR: "/tmp/.mount_yunoo",
               }),
             ),
           ),

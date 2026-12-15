@@ -215,7 +215,12 @@ const make = Effect.fn("desktop.environment.make")(function* (
     linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
     linuxApplicationsDir,
     desktopLauncherPath: config.desktopLauncherPath,
-    appImagePath: config.appImagePath,
+    appImagePath: DesktopConfig.runningAppImagePath({
+      appImagePath: config.appImagePath,
+      appImageMountPath: config.appImageMountPath,
+      resourcesPath,
+      path,
+    }),
     defaultDesktopSettings: DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
     runtimeInfo: resolveDesktopRuntimeInfo({
       platform: input.platform,

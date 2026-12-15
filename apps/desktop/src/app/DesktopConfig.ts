@@ -2,6 +2,7 @@ import { OtlpHeadersFromString, OtlpProtocol } from "@yunoo/shared/observability
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
 
 const trimNonEmptyOption = (value: string): Option.Option<string> => {
   const trimmed = value.trim();
@@ -61,3 +62,17 @@ export const DesktopConfig = Config.all({
 
 export const layerTest = (env: Readonly<Record<string, string | undefined>>) =>
   ConfigProvider.layer(ConfigProvider.fromEnv({ env: compactEnv(env) }));
+
+// Children of another AppImage (an editor's terminal) inherit its APPIMAGE and APPDIR, so the
+// variable counts only when this app's resources are under that mount.
+export const runningAppImagePath = (input: {
+  readonly appImagePath: Option.Option<string>;
+  readonly appImageMountPath: Option.Option<string>;
+  readonly resourcesPath: string;
+  readonly path: Pick<Path.Path, "relative" | "isAbsolute">;
+}): Option.Option<string> => {
+  if (Option.isNone(input.appImageMountPath)) return Option.none();
+  const relative = input.path.relative(input.appImageMountPath.value, input.resourcesPath);
+  const inside = relative !== "" && !relative.startsWith("..") && !input.path.isAbsolute(relative);
+  return inside ? input.appImagePath : Option.none();
+};
