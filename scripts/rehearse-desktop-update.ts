@@ -140,12 +140,20 @@ try {
 
   step = `waiting for the app to come back as ${expectedVersion}`;
   const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
+  let relaunched = false;
   for (;;) {
     const version = await readServerVersion();
-    if (version !== null) lastServerVersion = version;
+    if (version !== null) {
+      relaunched = true;
+      lastServerVersion = version;
+    }
     if (version === expectedVersion) break;
     if (Date.now() > relaunchDeadline) {
-      throw new Error(`The app did not come back as ${expectedVersion}.`);
+      throw new Error(
+        relaunched
+          ? `The app came back as ${lastServerVersion}, not ${expectedVersion}.`
+          : `The app did not relaunch within ${RELAUNCH_TIMEOUT_MS}ms.`,
+      );
     }
     await NodeTimersPromises.setTimeout(1_000);
   }
@@ -166,9 +174,11 @@ try {
   console.error(error instanceof Error ? error.message : error);
   console.error(`The app stayed at ${lastServerVersion ?? "an unknown version"}.`);
   if (NodeFS.existsSync(appLogPath)) {
+    // Each log entry is a header line followed by indented fields such as its component.
     const updaterLines = NodeFS.readFileSync(appLogPath, "utf8")
-      .split("\n")
-      .filter((line) => line.includes("desktop-updater"));
+      .split(/\n(?=\S)/)
+      .filter((entry) => entry.includes("component: desktop-updater"))
+      .map((entry) => entry.split("\n", 1)[0]);
     console.error("\nLast desktop-updater lines of the app:");
     console.error(updaterLines.slice(-30).join("\n") || "(none)");
   }
