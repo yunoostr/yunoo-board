@@ -14,12 +14,14 @@ const send = (message: RecoveryWorkerMessage) => {
 };
 
 async function run() {
-  const [operation, appDataDirectory, stateDir, launcherPid, backendPid] = process.argv.slice(2);
+  const [operation, appDataDirectory, stateDir, launcherPid, appImagePath, backendPid] =
+    process.argv.slice(2);
   if (appDataDirectory === undefined || stateDir === undefined) return;
   const recovery = make({
     appDataDirectory,
     stateDir,
     launcherPid: Number(launcherPid),
+    appImagePath: appImagePath || undefined,
     onRecovery: (pid) => void send({ type: "recovering", pid }),
     onError: (failed) => void send({ type: "error", operation: failed }),
   });

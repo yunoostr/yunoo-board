@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off - Pre-ready startup code cannot use Effect services.
+import * as NodeFS from "node:fs";
 import { OtlpHeadersFromString, OtlpProtocol } from "@yunoo/shared/observability";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -64,7 +66,8 @@ export const layerTest = (env: Readonly<Record<string, string | undefined>>) =>
   ConfigProvider.layer(ConfigProvider.fromEnv({ env: compactEnv(env) }));
 
 // Children of another AppImage (an editor's terminal) inherit its APPIMAGE and APPDIR, so the
-// variable counts only when this app's resources are under that mount.
+// variable counts only when this app's resources are under that mount. A symlinked TMPDIR makes
+// the same directory reachable by two names, so both sides are resolved first.
 export const runningAppImagePath = (input: {
   readonly appImagePath: Option.Option<string>;
   readonly appImageMountPath: Option.Option<string>;
@@ -72,7 +75,17 @@ export const runningAppImagePath = (input: {
   readonly path: Pick<Path.Path, "relative" | "isAbsolute">;
 }): Option.Option<string> => {
   if (Option.isNone(input.appImageMountPath)) return Option.none();
-  const relative = input.path.relative(input.appImageMountPath.value, input.resourcesPath);
+  const real = (path: string) => {
+    try {
+      return NodeFS.realpathSync(path);
+    } catch {
+      return path;
+    }
+  };
+  const relative = input.path.relative(
+    real(input.appImageMountPath.value),
+    real(input.resourcesPath),
+  );
   const inside = relative !== "" && !relative.startsWith("..") && !input.path.isAbsolute(relative);
   return inside ? input.appImagePath : Option.none();
 };

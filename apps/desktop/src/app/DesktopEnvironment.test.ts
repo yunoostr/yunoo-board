@@ -1,8 +1,12 @@
-import * as NodePath from "@effect/platform-node/NodePath";
+// @effect-diagnostics nodeBuiltinImport:off - The symlink fixture needs the real file system.
+import * as NodePathLayer from "@effect/platform-node/NodePath";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import * as Option from "effect/Option";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -29,7 +33,7 @@ const layerEnvironment = (
     ...overrides,
   }).pipe(
     Layer.provide(
-      Layer.mergeAll(NodeServices.layer, NodePath.layerPosix, DesktopConfig.layerTest(env)),
+      Layer.mergeAll(NodeServices.layer, NodePathLayer.layerPosix, DesktopConfig.layerTest(env)),
     ),
   );
 
@@ -48,6 +52,23 @@ describe("DesktopEnvironment", () => {
   it.effect("keeps APPIMAGE when the app runs from that AppImage", () =>
     Effect.gen(function* () {
       const environment = yield* makeEnvironment(linux, appImageEnv);
+      assert.deepEqual(environment.appImagePath, Option.some(appImageEnv.APPIMAGE));
+    }),
+  );
+
+  it.effect("keeps APPIMAGE when APPDIR is a symlink to the mount holding the resources", () =>
+    Effect.gen(function* () {
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-appdir-"));
+      const mount = NodePath.join(root, "real", ".mount_yunooAbC123");
+      NodeFS.mkdirSync(NodePath.join(mount, "resources"), { recursive: true });
+      NodeFS.symlinkSync(NodePath.join(root, "real"), NodePath.join(root, "link"));
+      const environment = yield* makeEnvironment(
+        { platform: "linux", resourcesPath: NodePath.join(mount, "resources") },
+        {
+          APPIMAGE: appImageEnv.APPIMAGE,
+          APPDIR: NodePath.join(root, "link", ".mount_yunooAbC123"),
+        },
+      ).pipe(Effect.ensuring(Effect.sync(() => NodeFS.rmSync(root, { recursive: true }))));
       assert.deepEqual(environment.appImagePath, Option.some(appImageEnv.APPIMAGE));
     }),
   );
