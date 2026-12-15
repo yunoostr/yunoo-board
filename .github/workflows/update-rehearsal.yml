@@ -221,7 +221,6 @@ jobs:
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
       ELECTRON_ENABLE_LOGGING: "1"
-      ELECTRON_LOG_FILE: ${{ runner.temp }}/update-rehearsal/chromium.log
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -276,6 +275,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/update-rehearsal"
+          echo "ELECTRON_LOG_FILE=$RUNNER_TEMP/update-rehearsal/chromium.log" >> "$GITHUB_ENV"
           YUNOO_DESKTOP_MOCK_UPDATE_SERVER_ROOT="$RUNNER_TEMP/feed" \
             nohup node scripts/mock-update-server.ts > "$RUNNER_TEMP/update-rehearsal/feed.log" 2>&1 &
           for _ in $(seq 30); do
@@ -419,7 +419,6 @@ jobs:
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
       ELECTRON_ENABLE_LOGGING: "1"
-      ELECTRON_LOG_FILE: ${{ runner.temp }}\update-rehearsal\chromium.log
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -450,6 +449,7 @@ jobs:
           (Get-Item $exe).VersionInfo | Format-List FileName, ProductVersion
           "REHEARSAL_EXECUTABLE=$exe" >> $env:GITHUB_ENV
           "YUNOO_HOME=$env:RUNNER_TEMP\yunoo-home" >> $env:GITHUB_ENV
+          "ELECTRON_LOG_FILE=$env:RUNNER_TEMP\update-rehearsal\chromium.log" >> $env:GITHUB_ENV
 
       # The installer reopens the app through the shell, which may start it with the user's
       # environment rather than the installer's.
