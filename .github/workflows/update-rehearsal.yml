@@ -320,9 +320,9 @@ jobs:
           [[ "$version" == "$REHEARSAL_TO" ]]
           xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$executable" --artifacts-dir "$RUNNER_TEMP/update-rehearsal/deb-after-update"
 
-      - name: Files the app asked the feed for
+      - name: Files the app fetched from the feed (requests per file)
         if: ${{ !cancelled() }}
-        run: grep -oE '(Request received for path|Serving) .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's|/home/runner/work/_temp/feed/||' | sort | uniq -c || true
+        run: grep -oE 'Serving( file:)? .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's#^Serving( file:)? .*[/\\]([^/\\ ]+)( bytes .*)?$#\2#' | sort | uniq -c || true
 
       - name: Upload rehearsal output
         if: ${{ !cancelled() }}
@@ -482,7 +482,7 @@ jobs:
         run: |
           $version = (Get-Item $env:REHEARSAL_EXECUTABLE).VersionInfo.ProductVersion
           "$env:REHEARSAL_EXECUTABLE is $version."
-          if ($version -ne $env:REHEARSAL_TO) { throw "The installed app is $version, not $env:REHEARSAL_TO." }
+          if ($version -notmatch "^$([regex]::Escape($env:REHEARSAL_TO))(\.0)?$") { throw "The installed app is $version, not $env:REHEARSAL_TO." }
 
           $log = Get-Content "$env:RUNNER_TEMP\update-rehearsal\app.log" -Raw
           $downloaded = [regex]::Match($log, '(?m)^\S.*update downloaded(\r?\n\s+.*)*').Value
@@ -505,10 +505,10 @@ jobs:
             "$($_.FullName): $(if ($streams) { $streams -join ', ' } else { 'no alternate stream' })"
           }
 
-      - name: Files the app asked the feed for
+      - name: Files the app fetched from the feed (requests per file)
         if: ${{ !cancelled() }}
         shell: bash
-        run: grep -oE '(Request received for path|Serving) .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's|^Serving .*\\|Serving |' | sort | uniq -c || true
+        run: grep -oE 'Serving( file:)? .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's#^Serving( file:)? .*[/\\]([^/\\ ]+)( bytes .*)?$#\2#' | sort | uniq -c || true
 
       - name: Upload rehearsal output
         if: ${{ !cancelled() }}
