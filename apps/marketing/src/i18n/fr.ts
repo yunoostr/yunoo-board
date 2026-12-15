@@ -267,6 +267,19 @@ export const fr: Messages = {
       win: { title: "Windows", text: "Windows 10 ou plus récent, x64.", installer: "installeur" },
       linux: { title: "Linux", text: "AppImage ou .deb, x64." },
     },
+    server: {
+      title: "Un serveur",
+      text: "N'importe quel VPS Linux. L'équipe continue de travailler la nuit.",
+      copy: "Copier",
+      copied: "Copié",
+      stepsTitle: "Ensuite, sur le serveur",
+      steps: [
+        "Réponds oui quand l'installeur propose de configurer yunoo, ou lance yunoo up toi-même. Il demande comment tes apps joignent le serveur : Tailscale, SSH ou le réseau local. Pour Tailscale, installe-le et rejoins ton tailnet en root avant de lancer la commande ci-dessus.",
+        "Avec Tailscale ou le réseau local, il affiche un lien d'appairage et un QR code. Dans l'app de bureau, ouvre Paramètres → Environnements → Ajouter un environnement et colle le lien.",
+        "Avec SSH, il n'y a pas de lien. Dans l'app de bureau, ouvre Paramètres → Environnements → Ajouter un environnement → SSH et saisis yunoo@<ton serveur>.",
+      ],
+      guide: "Lire le guide complet",
+    },
     terminal: "Terminal",
     missingTitle: "Il manque quelque chose ?",
     missingBody:

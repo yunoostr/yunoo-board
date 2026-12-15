@@ -219,7 +219,7 @@ const typedLength = `$ ${t.serverLines[0]}`.length;
         <div><h2>{t.endTitle}</h2><p>{t.endBody}</p></div>
         <div class="actions">
           <a class="pill pill-white pill-lg" href={downloadHref} data-download data-label-win={t.downloadForWindows} data-label-linux={t.downloadForLinux} data-label-generic={messagesFor(locale).layout.download}>{t.downloadForMac}</a>
-          <a class="pill pill-lg" href={downloadHref}>{t.installOnServer}</a>
+          <a class="pill pill-lg" href={`${downloadHref}#server`}>{t.installOnServer}</a>
         </div>
       </div>
     </section>
