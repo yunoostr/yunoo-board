@@ -1,0 +1,139 @@
+name: VPS install
+
+# Installs the published release with this commit's scripts/install.sh in the VPS test
+# container (scripts/vps-sim), over the SSH path only: Tailscale would need an auth key secret.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/install.sh
+      - scripts/vps-sim/**
+      - .github/workflows/vps-install.yml
+  pull_request:
+    paths:
+      - scripts/install.sh
+      - scripts/vps-sim/**
+      - .github/workflows/vps-install.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-install-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  install:
+    name: ${{ matrix.base }} ${{ matrix.arch }}
+    # Assets releases (audio-assets-v1) carry no CLI.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [ubuntu, debian]
+        arch: [x64, arm64]
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - base: ubuntu
+            name: yunoo-vps
+            port: 2222
+          - base: debian
+            name: yunoo-vps-debian
+            port: 2223
+    env:
+      BASE: ${{ matrix.base }}
+      VPS_NAME: ${{ matrix.name }}
+      VPS_PORT: ${{ matrix.port }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            scripts/install.sh
+            scripts/vps-sim/
+          sparse-checkout-cone-mode: false
+
+      - name: Start the VPS
+        run: |
+          export VPS_SSH_KEY=$RUNNER_TEMP/vps_key.pub
+          echo "VPS_SSH_KEY=$VPS_SSH_KEY" >> "$GITHUB_ENV"
+          ssh-keygen -q -t ed25519 -N '' -f "${VPS_SSH_KEY%.pub}"
+          cat > "$RUNNER_TEMP/vps" <<'SH'
+          #!/bin/sh
+          user=$1; shift
+          exec ssh -T -i "${VPS_SSH_KEY%.pub}" -p "$VPS_PORT" -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "$user@127.0.0.1" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/vps"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          scripts/vps-sim/vps.sh up --base "$BASE"
+          "$RUNNER_TEMP/vps" root 'cat > /usr/local/bin/check-yunoo && chmod 755 /usr/local/bin/check-yunoo' <<'SH'
+          #!/bin/sh
+          manager=user@$(id -u yunoo).service
+          for _ in $(seq 60); do
+            # systemctl --user -M starts the user manager itself, which would hide a missing linger.
+            if systemctl -q is-active "$manager"; then
+              state=$(systemctl --user -M yunoo@ is-active yunoo.service)
+              [ "$state" = active ] && curl -fs -o /dev/null http://127.0.0.1:3773/.well-known/yunoo/environment && exit 0
+            fi
+            sleep 1
+          done
+          echo "$manager is $(systemctl is-active "$manager"), yunoo.service is ${state:-unknown}, or 127.0.0.1:3773 does not answer" >&2
+          exit 1
+          SH
+
+      - name: Install as root without a terminal
+        run: |
+          vps root 'cat > /tmp/install.sh' < scripts/install.sh
+          version=
+          [ -z "$RELEASE_TAG" ] || version=${RELEASE_TAG#v}
+          vps root "YUNOO_CREATE_USER=1 YUNOO_NO_SETUP=1 YUNOO_VERSION='$version' \
+            YUNOO_INSTALL_SCRIPT_URL=file:///tmp/install.sh sh -c 'curl -fsSL file:///tmp/install.sh | sh'" < /dev/null
+
+      # 0.2.0 has no yunoo up --ssh, and its yunoo up --no-lan installs no service.
+      - name: yunoo service install as yunoo
+        run: vps yunoo '~/.local/bin/yunoo service install' < /dev/null
+
+      - name: Check the service
+        run: vps root check-yunoo < /dev/null
+
+      - name: Check the service after a restart
+        run: |
+          scripts/vps-sim/vps.sh restart --base "$BASE"
+          vps root check-yunoo < /dev/null
+
+      - name: Check the server is not reachable from outside the VPS
+        run: |
+          ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$VPS_NAME")
+          timeout 5 bash -c "</dev/tcp/$ip/22"
+          if timeout 5 bash -c "</dev/tcp/$ip/3773" 2>/dev/null; then
+            echo "$ip:3773 accepts connections from the runner" >&2
+            exit 1
+          fi
+
+      - name: yunoo pair
+        run: vps yunoo '~/.local/bin/yunoo pair' < /dev/null > /dev/null 2>&1
+
+      - name: yunoo uninstall
+        run: |
+          vps yunoo '~/.local/bin/yunoo uninstall --yes' < /dev/null
+          vps root 'test ! -e /home/yunoo/.local/bin/yunoo &&
+            [ -z "$(systemctl --user -M yunoo@ list-unit-files yunoo.service --no-legend)" ]' < /dev/null
+
+      # The unit appends its output to boot-service.log, and systemd in the container
+      # writes nothing to docker logs.
+      - name: Logs
+        if: failure()
+        run: |
+          docker exec "$VPS_NAME" sh -c 'systemctl --no-pager --failed
+            journalctl --no-pager -n 300
+            tail -n 200 /home/yunoo/.yunoo/userdata/logs/boot-service.log' || true
