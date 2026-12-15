@@ -33,7 +33,7 @@ on:
       - .github/actions/setup-desktop-build/**
 
 concurrency:
-  group: update-rehearsal-${{ github.ref }}
+  group: update-rehearsal-${{ github.ref }}-${{ inputs.feed }}
   cancel-in-progress: true
 
 permissions:
@@ -322,6 +322,10 @@ jobs:
           sudo apt-get install -y "${deb_n[0]}"
           executable="$(grep -m1 -E '/opt/[^/]+/yunoo$' < <(dpkg -L "$package"))"
           xvfb-run -a node scripts/rehearse-desktop-update.ts --executable "$executable" --expect-version "$REHEARSAL_TO" --manual-update --artifacts-dir "$RUNNER_TEMP/update-rehearsal/deb"
+          if grep '\.deb' "$RUNNER_TEMP/update-rehearsal/feed.log"; then
+            echo "::error::The .deb app downloaded the update instead of only announcing it."
+            exit 1
+          fi
           sudo apt-get install -y "$RUNNER_TEMP"/feed/*.deb
           version="$(dpkg-query -W -f '${Version}' "$package")"
           echo "apt installed yunoo $version."
