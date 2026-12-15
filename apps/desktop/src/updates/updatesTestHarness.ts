@@ -38,7 +38,7 @@ export const NEWER: FeedAnswer = {
     { type: "update-available", version: "0.3.1" },
     { type: "download-progress", percent: 42.7 },
     { type: "download-progress", percent: 100 },
-    { type: "update-downloaded", version: "0.3.1" },
+    { type: "update-downloaded", version: "0.3.1", file: "/cache/installer.exe", fetchedBytes: 1 },
   ],
   downloaded: { version: "0.3.1", releaseNotes: "<p>Fixes</p>" },
 };

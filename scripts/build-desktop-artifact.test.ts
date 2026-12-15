@@ -926,6 +926,14 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.match(signtoolOptions.sign as string, /scripts[\\/]lib[\\/]windows-jsign\.ts$/);
       assert.deepStrictEqual(signtoolOptions.signingHashAlgorithms, ["sha256"]);
       assert.deepStrictEqual(signtoolOptions.publisherName, ["yunoo"]);
+      assert.equal(onLinux.verifyUpdateCodeSignature, true);
+
+      const unsigned = yield* createBuildConfig("win", "nsis", "1.2.3", false, undefined);
+      const unsignedWin = unsigned.win as Record<string, unknown>;
+      assert.equal(unsignedWin.verifyUpdateCodeSignature, false);
+      assert.notProperty(unsignedWin, "azureSignOptions");
+      assert.notProperty(unsignedWin, "signtoolOptions");
+      assert.equal((unsigned.nsis as Record<string, unknown>).differentialPackage, true);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
