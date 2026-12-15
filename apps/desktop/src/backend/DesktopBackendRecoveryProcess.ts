@@ -20,6 +20,7 @@ const fastCheckDeadlineMs = 100;
 export function make(input: {
   readonly appDataDirectory: string;
   readonly stateDir: string;
+  readonly appImagePath?: string | undefined;
   readonly onRecovery: (pid: number) => void;
   readonly onError: (operation: string) => void;
 }) {
@@ -40,6 +41,7 @@ export function make(input: {
             input.appDataDirectory,
             input.stateDir,
             String(process.pid),
+            input.appImagePath ?? "",
             ...(options.backendPid === undefined ? [] : [String(options.backendPid)]),
           ],
           {
