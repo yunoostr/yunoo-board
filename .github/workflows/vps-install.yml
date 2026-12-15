@@ -78,12 +78,16 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/vps" root 'cat > /usr/local/bin/check-yunoo && chmod 755 /usr/local/bin/check-yunoo' <<'SH'
           #!/bin/sh
+          manager=user@$(id -u yunoo).service
           for _ in $(seq 60); do
-            state=$(systemctl --user -M yunoo@ is-active yunoo.service 2>/dev/null)
-            [ "$state" = active ] && curl -fs -o /dev/null http://127.0.0.1:3773/.well-known/yunoo/environment && exit 0
+            # systemctl --user -M starts the user manager itself, which would hide a missing linger.
+            if systemctl -q is-active "$manager"; then
+              state=$(systemctl --user -M yunoo@ is-active yunoo.service)
+              [ "$state" = active ] && curl -fs -o /dev/null http://127.0.0.1:3773/.well-known/yunoo/environment && exit 0
+            fi
             sleep 1
           done
-          echo "yunoo.service is ${state:-unknown}, or 127.0.0.1:3773 does not answer" >&2
+          echo "$manager is $(systemctl is-active "$manager"), yunoo.service is ${state:-unknown}, or 127.0.0.1:3773 does not answer" >&2
           exit 1
           SH
 
@@ -128,9 +132,10 @@ jobs:
 
       # The image has no systemd-machined for journalctl -M, and the unit appends its output
       # to boot-service.log rather than the journal.
-      - name: Service logs
+      - name: Logs
         if: failure()
         run: |
+          docker logs "$VPS_NAME" 2>&1 | tail -n 50 || true
           vps root 'systemctl --user -M yunoo@ status yunoo.service --no-pager
             journalctl --no-pager _UID=$(id -u yunoo)
             tail -n 200 /home/yunoo/.yunoo/userdata/logs/boot-service.log' < /dev/null || true
