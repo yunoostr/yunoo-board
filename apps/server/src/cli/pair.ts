@@ -219,6 +219,30 @@ export const formatPairingLink = (pairingUrl: string): string =>
     `App link: ${buildPairingAppLink(pairingUrl)}`,
   ].join("\n");
 
+export const formatPairingNotes = (notes: ReadonlyArray<string>): ReadonlyArray<string> =>
+  notes.flatMap((note) => ["", `Note: ${note}`]);
+
+/** What limits a direct (not Tailscale Serve) pairing URL. */
+export const directPairingNotes = (
+  target: DiscoveredPairTarget,
+  pairingBaseUrl: string,
+): ReadonlyArray<string> => [
+  ...(isLoopbackHost(new URL(pairingBaseUrl).hostname)
+    ? [
+        "This URL is only reachable from this machine. To reach it from your other devices, run `yunoo up`, or re-run with --tailscale.",
+      ]
+    : target.state.privateNetworkOnly
+      ? [
+          "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale.",
+        ]
+      : []),
+  ...(target.variant === "dev" && target.state.devUrl === undefined
+    ? [
+        "This dev server did not record its web URL; restart it so pairing can go through the web origin.",
+      ]
+    : []),
+];
+
 const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
@@ -233,7 +257,7 @@ const formatPairOutput = (input: {
     formatPairingLink(input.pairingUrl),
     `Token: ${input.token}`,
     `Expires: ${DateTime.formatIso(input.expiresAt)}`,
-    ...input.notes.flatMap((note) => ["", `Note: ${note}`]),
+    ...formatPairingNotes(input.notes),
     "",
   ].join("\n");
 
@@ -613,20 +637,7 @@ export const pairCommand = Command.make("pair", {
         notes.push(...resolved.notes);
       } else {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
-        if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
-          notes.push(
-            "This URL is only reachable from this machine. To reach it from your other devices, run `yunoo up`, or re-run with --tailscale.",
-          );
-        } else if (target.state.privateNetworkOnly) {
-          notes.push(
-            "This URL works only from this machine's local network. From elsewhere, re-run with --tailscale.",
-          );
-        }
-        if (target.variant === "dev" && target.state.devUrl === undefined) {
-          notes.push(
-            "This dev server did not record its web URL; restart it so pairing can go through the web origin.",
-          );
-        }
+        notes.push(...directPairingNotes(target, pairingBaseUrl));
       }
 
       const issued = yield* issuePairingLink({

@@ -46,9 +46,11 @@ import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import {
   checkPairProtocol,
+  directPairingNotes,
   type DiscoveredPairTarget,
   discoverPairTarget,
   formatPairingLink,
+  formatPairingNotes,
   issuePairingLink,
   MagicDnsNameMissingError,
   resolveDirectPairingBaseUrl,
@@ -295,10 +297,17 @@ const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
     const user = (yield* HostProcess.Username) ?? "<user>";
     return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
   }
-  const pair = pairing ?? `Run \`${hints.pair}\` on this server to pair a device.`;
-  return setup.access === "tailscale" && printedServeCommand && setup.tailscaleUrl !== null
-    ? `Tailscale: ${setup.tailscaleUrl} once the serve command above runs.\n${pair}`
-    : pair;
+  const tailscale =
+    setup.access === "tailscale" && setup.tailscaleUrl !== null
+      ? [
+          printedServeCommand
+            ? `Tailscale: ${setup.tailscaleUrl} once the serve command above runs.`
+            : `Tailscale: ${setup.tailscaleUrl}`,
+        ]
+      : [];
+  return [...tailscale, pairing ?? `Run \`${hints.pair}\` on this server to pair a device.`].join(
+    "\n\n",
+  );
 });
 
 const SERVER_DID_NOT_START = "The server did not start. Run `yunoo service status` to see why.";
@@ -310,13 +319,17 @@ const awaitServer = (baseDir: string) =>
     Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
   );
 
-/** A one-time pairing link for the running service, or why there is none. */
+interface TailscalePairingBase {
+  readonly target: DiscoveredPairTarget;
+  readonly baseUrl: string;
+  readonly notes: ReadonlyArray<string>;
+}
+
+/** A one-time pairing link for the running service, why there is none, or nothing to fall back to `yunoo pair`. */
 const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
   readonly baseDir: string;
   readonly explicitBaseDir: string | undefined;
-  readonly tailscale:
-    | { readonly target: DiscoveredPairTarget; readonly baseUrl: string }
-    | undefined;
+  readonly tailscale: TailscalePairingBase | undefined;
   readonly hints: Hints;
 }) {
   const target =
@@ -325,11 +338,12 @@ const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
   if (target === undefined) return SERVER_DID_NOT_START;
   return yield* Effect.gen(function* () {
     yield* checkPairProtocol(target, input.explicitBaseDir);
+    const pairingBaseUrl =
+      input.tailscale?.baseUrl ??
+      resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
     const issued = yield* issuePairingLink({
       target,
-      pairingBaseUrl:
-        input.tailscale?.baseUrl ??
-        resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform),
+      pairingBaseUrl,
       logLevel: (yield* ServerConfig.ServerConfig).logLevel,
       scopes: AuthStandardClientScopes,
       ttl: Option.some(Duration.minutes(PAIRING_TTL_MINUTES)),
@@ -337,6 +351,7 @@ const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
     });
     return [
       formatPairingLink(issued.pairingUrl),
+      ...formatPairingNotes(input.tailscale?.notes ?? directPairingNotes(target, pairingBaseUrl)),
       "",
       `In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
     ].join("\n");
@@ -344,6 +359,10 @@ const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
     Effect.catchTags({
       IncompatibleServerProtocolError: (error) => Effect.succeed(error.message),
     }),
+    // The service is already set up, so a missing link only sends the user to `yunoo pair`.
+    Effect.catch((error) =>
+      Console.warn(`Could not create a pairing link: ${error.message}`).pipe(Effect.as(undefined)),
+    ),
   );
 });
 
@@ -633,13 +652,13 @@ ${formatSetup(before, hints)}
     }
   }
 
-  let tailscale: { target: DiscoveredPairTarget; baseUrl: string } | undefined;
+  let tailscale: TailscalePairingBase | undefined;
   if (serviceRuns && access === "tailscale") {
     const target = yield* awaitServer(baseDir).pipe(
       Effect.tapError(() => undoPublish),
       Effect.mapError(() => tailscaleRefused(SERVER_DID_NOT_START)),
     );
-    const { baseUrl } = yield* resolveTailscalePairingBase({
+    const { baseUrl, notes } = yield* resolveTailscalePairingBase({
       target,
       servePort: before.tailscaleServePort,
     }).pipe(
@@ -650,7 +669,7 @@ ${formatSetup(before, hints)}
           : tailscaleRefused(error.message),
       ),
     );
-    tailscale = { target, baseUrl };
+    tailscale = { target, baseUrl, notes };
   }
   if (serviceRuns && before.tailscaleServe && access !== "tailscale") {
     yield* removeOwnTailscaleServe({
