@@ -220,6 +220,8 @@ jobs:
       YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333"
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
+      ELECTRON_ENABLE_LOGGING: "1"
+      ELECTRON_LOG_FILE: ${{ runner.temp }}/update-rehearsal/chromium.log
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -416,6 +418,8 @@ jobs:
       YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333"
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
+      ELECTRON_ENABLE_LOGGING: "1"
+      ELECTRON_LOG_FILE: ${{ runner.temp }}\update-rehearsal\chromium.log
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -451,7 +455,7 @@ jobs:
       # environment rather than the installer's.
       - name: Expose the rehearsal environment to the relaunched app
         run: |
-          foreach ($name in 'YUNOO_HOME', 'YUNOO_PORT', 'YUNOO_TELEMETRY_ENABLED', 'YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT', 'YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT') {
+          foreach ($name in 'YUNOO_HOME', 'YUNOO_PORT', 'YUNOO_TELEMETRY_ENABLED', 'YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT', 'YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT', 'ELECTRON_ENABLE_LOGGING', 'ELECTRON_LOG_FILE') {
             [Environment]::SetEnvironmentVariable($name, [Environment]::GetEnvironmentVariable($name), 'User')
           }
 
