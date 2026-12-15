@@ -20,6 +20,7 @@ import {
   renderUrlHandlerDesktopEntry,
 } from "./DesktopLinuxUrlHandler.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
+import { LocalUpdateFeedBuild } from "../updates/LocalUpdateFeedBuild.ts";
 
 export interface DesktopPreReadyCommandLineReader {
   readonly hasSwitch: (switchName: string) => boolean;
@@ -68,7 +69,19 @@ export const make = Effect.gen(function* () {
   const platform = yield* HostProcess.Platform;
   const homeDirectory = yield* HostProcess.HomeDirectory;
   const linuxDesktopEntryConfig = yield* LinuxDesktopEntryConfig;
+  const localFeedBuild = yield* LocalUpdateFeedBuild;
+  // The update rehearsal drives the app over DevTools, and an update relaunches it without
+  // arguments, so the port comes from the environment (scripts/rehearse-desktop-update.ts).
+  const rehearsalDebuggingPort = localFeedBuild
+    ? yield* Config.Port("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT").pipe(Config.option)
+    : Option.none<number>();
   return yield* Effect.sync((): DesktopPreReadyElectronOptions["Service"] => {
+    if (Option.isSome(rehearsalDebuggingPort)) {
+      Electron.app.commandLine.appendSwitch(
+        "remote-debugging-port",
+        String(rehearsalDebuggingPort.value),
+      );
+    }
     const linuxPasswordStoreCommandLine =
       platform === "linux"
         ? readCommandLineSwitchValue(Electron.app.commandLine, "password-store")

@@ -31,6 +31,7 @@ import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { LocalUpdateFeedBuild } from "./LocalUpdateFeedBuild.ts";
 import * as Machine from "./updateMachine.ts";
 
 export const STARTUP_CHECK_DELAY = Duration.seconds(30);
@@ -42,20 +43,6 @@ const encodeState = Schema.encodeEffect(DesktopUpdateStateSchema);
 const RELEASE_URL_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/tag/v";
 const RELEASE_DOWNLOAD_PREFIX = "https://github.com/yunoostr/yunoo-board/releases/download/v";
 const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-
-declare const __YUNOO_LOCAL_UPDATE_FEED__: boolean | undefined;
-
-/**
- * True only in a build made with YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 (the update rehearsals and local
- * tests); release.yml never sets it, so release builds ignore the mock feed port.
- */
-export const LocalUpdateFeedBuild = Context.Reference<boolean>(
-  "@yunoo/desktop/updates/LocalUpdateFeedBuild",
-  {
-    defaultValue: () =>
-      typeof __YUNOO_LOCAL_UPDATE_FEED__ !== "undefined" && __YUNOO_LOCAL_UPDATE_FEED__ === true,
-  },
-);
 
 /** A Linux install the app cannot replace: it announces the update and links the package. */
 type ManualPackage = DesktopUpdateManualInstall["kind"];

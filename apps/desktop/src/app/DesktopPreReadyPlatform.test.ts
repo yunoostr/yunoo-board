@@ -60,6 +60,7 @@ vi.mock("node:child_process", () => ({
   execFileSync: execFileSyncMock,
 }));
 
+import { LocalUpdateFeedBuild } from "../updates/LocalUpdateFeedBuild.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 
@@ -149,4 +150,26 @@ describe("DesktopPreReadyPlatform", () => {
       ),
     );
   });
+
+  it.effect.each([
+    { localFeedBuild: true, switches: [["remote-debugging-port", "9333"]] },
+    { localFeedBuild: false, switches: [] },
+  ])(
+    "opens the rehearsal DevTools port only in a local feed build ($localFeedBuild)",
+    ({ localFeedBuild, switches }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* Layer.build(
+            DesktopPreReadyPlatform.layer.pipe(
+              Layer.provide(Layer.succeed(HostProcess.Platform, "darwin")),
+              Layer.provide(Layer.succeed(LocalUpdateFeedBuild, localFeedBuild)),
+              Layer.provide(
+                DesktopConfig.layerTest({ YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333" }),
+              ),
+            ),
+          );
+          assert.deepStrictEqual(appendSwitchMock.mock.calls, switches);
+        }),
+      ),
+  );
 });
