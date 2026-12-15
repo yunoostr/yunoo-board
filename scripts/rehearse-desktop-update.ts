@@ -5,6 +5,7 @@
 // as N+1 and still shows the thread. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
@@ -45,8 +46,26 @@ const requiredEnv = (name: string): string => {
 };
 const yunooHome = requiredEnv("YUNOO_HOME");
 const backendPort = requiredEnv("YUNOO_PORT");
-const debuggingPort = requiredEnv("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT");
+requiredEnv("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT");
 requiredEnv("YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT");
+
+// Electron writes the DevTools port to DevToolsActivePort in the app's userData folder, which
+// app.getPath("appData") holds: https://www.electronjs.org/docs/latest/api/app#appgetpathname
+// oxlint-disable-next-line yunoo/no-global-process-runtime -- Standalone Node script with no Effect runtime.
+const platform = process.platform;
+const appDataDir =
+  platform === "win32"
+    ? requiredEnv("APPDATA")
+    : platform === "darwin"
+      ? NodePath.join(NodeOS.homedir(), "Library/Application Support")
+      : (process.env.XDG_CONFIG_HOME ?? NodePath.join(NodeOS.homedir(), ".config"));
+const devToolsPortFile = NodePath.join(appDataDir, "yunoo", "DevToolsActivePort");
+
+const readDevToolsPort = (): string => {
+  const port = NodeFS.readFileSync(devToolsPortFile, "utf8").split("\n", 1)[0]?.trim();
+  if (!port) throw new Error(`${devToolsPortFile} names no port.`);
+  return port;
+};
 
 const decodeDescriptor = Schema.decodeUnknownSync(Schema.Struct({ serverVersion: Schema.String }));
 
@@ -65,7 +84,7 @@ const connectToApp = async (timeout: number): Promise<{ browser: Browser; page: 
   const deadline = Date.now() + timeout;
   for (;;) {
     try {
-      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debuggingPort}`, {
+      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${readDevToolsPort()}`, {
         timeout: 5_000,
       });
       const context = browser.contexts()[0];
@@ -89,6 +108,7 @@ const screenshot = (page: Page, name: string) =>
 NodeFS.mkdirSync(artifactsDir, { recursive: true });
 const appLogPath = NodePath.join(artifactsDir, "app.log");
 seedYunooHome(yunooHome);
+NodeFS.rmSync(devToolsPortFile, { force: true });
 
 let step = "launching the app";
 let lastServerVersion: string | null = null;

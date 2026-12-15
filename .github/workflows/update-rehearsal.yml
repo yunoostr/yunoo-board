@@ -217,7 +217,7 @@ jobs:
       YUNOO_DESKTOP_LOCAL_UPDATE_FEED: "1"
       YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
       YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "3999"
-      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333"
+      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "0"
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
       ELECTRON_ENABLE_LOGGING: "1"
@@ -307,7 +307,6 @@ jobs:
           YUNOO_HOME: ${{ runner.temp }}/yunoo-home-deb
           XDG_CONFIG_HOME: ${{ runner.temp }}/xdg-config-deb
           YUNOO_PORT: "3774"
-          YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9334"
         run: |
           set -euo pipefail
           deb_n=("$RUNNER_TEMP"/release-n/*.deb)
@@ -415,7 +414,7 @@ jobs:
     timeout-minutes: 30
     env:
       YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "3999"
-      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333"
+      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "0"
       YUNOO_PORT: "3773"
       YUNOO_TELEMETRY_ENABLED: "false"
       ELECTRON_ENABLE_LOGGING: "1"
@@ -495,7 +494,8 @@ jobs:
           $all = Get-CimInstance Win32_Process -Filter "Name = 'Yunoo.exe'"
           $main = @($all | Where-Object { $_.ParentProcessId -notin $all.ProcessId })
           $main | Format-Table ProcessId, ParentProcessId, CommandLine -AutoSize -Wrap | Out-String -Width 300
-          $pages = @(Invoke-RestMethod "http://127.0.0.1:$env:YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT/json/list" | Where-Object type -eq 'page')
+          $port = (Get-Content "$env:APPDATA\yunoo\DevToolsActivePort")[0]
+          $pages = @(Invoke-RestMethod "http://127.0.0.1:$port/json/list" | Where-Object type -eq 'page')
           $pages | Format-Table title, url -AutoSize | Out-String -Width 300
           if ($main.Count -ne 1 -or $pages.Count -ne 1) { throw "Expected one app with one window after the update, found $($main.Count) apps and $($pages.Count) windows." }
 

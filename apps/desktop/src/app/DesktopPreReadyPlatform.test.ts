@@ -152,20 +152,19 @@ describe("DesktopPreReadyPlatform", () => {
   });
 
   it.effect.each([
-    { localFeedBuild: true, switches: [["remote-debugging-port", "9333"]] },
-    { localFeedBuild: false, switches: [] },
+    { localFeedBuild: true, port: "9333", switches: [["remote-debugging-port", "9333"]] },
+    { localFeedBuild: true, port: "0", switches: [["remote-debugging-port", "0"]] },
+    { localFeedBuild: false, port: "9333", switches: [] },
   ])(
-    "opens the rehearsal DevTools port only in a local feed build ($localFeedBuild)",
-    ({ localFeedBuild, switches }) =>
+    "opens the rehearsal DevTools port $port only in a local feed build ($localFeedBuild)",
+    ({ localFeedBuild, port, switches }) =>
       Effect.scoped(
         Effect.gen(function* () {
           yield* Layer.build(
             DesktopPreReadyPlatform.layer.pipe(
               Layer.provide(Layer.succeed(HostProcess.Platform, "darwin")),
               Layer.provide(Layer.succeed(LocalUpdateFeedBuild, localFeedBuild)),
-              Layer.provide(
-                DesktopConfig.layerTest({ YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "9333" }),
-              ),
+              Layer.provide(DesktopConfig.layerTest({ YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: port })),
             ),
           );
           assert.deepStrictEqual(appendSwitchMock.mock.calls, switches);
