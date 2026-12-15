@@ -23,13 +23,15 @@ const { values } = NodeUtil.parseArgs({
     executable: { type: "string" },
     "expect-version": { type: "string" },
     "artifacts-dir": { type: "string" },
+    // A .deb downloads nothing: the app only announces the update and its apt command.
+    "manual-update": { type: "boolean", default: false },
   },
 });
 const executable = values.executable;
 const expectedVersion = values["expect-version"];
 if (!executable || !expectedVersion) {
   throw new Error(
-    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--artifacts-dir <dir>]",
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--artifacts-dir <dir>] [--manual-update]",
   );
 }
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
@@ -119,56 +121,67 @@ try {
   }
   console.log(`The app runs ${lastServerVersion}.`);
 
-  step = `waiting for "yunoo ${expectedVersion} is ready"`;
-  await app.page
-    .getByText(`yunoo ${expectedVersion} is ready`)
-    .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
-  await screenshot(app.page, "update-ready.png");
+  if (values["manual-update"]) {
+    step = `waiting for "yunoo ${expectedVersion} is available"`;
+    await app.page
+      .getByText(`yunoo ${expectedVersion} is available`)
+      .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    await screenshot(app.page, "update-available.png");
+    console.log(`Update rehearsal passed: the app announced ${expectedVersion}.`);
+  } else {
+    step = `waiting for "yunoo ${expectedVersion} is ready"`;
+    await app.page
+      .getByText(`yunoo ${expectedVersion} is ready`)
+      .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    await screenshot(app.page, "update-ready.png");
 
-  step = 'clicking "Restart to update"';
-  await app.page.getByRole("button", { name: "Restart to update" }).first().click();
+    step = 'clicking "Restart to update"';
+    await app.page.getByRole("button", { name: "Restart to update" }).first().click();
 
-  step = `waiting for ${lastServerVersion} to quit`;
-  await Promise.race([
-    exited,
-    NodeTimersPromises.setTimeout(STEP_TIMEOUT_MS).then(() => {
-      throw new Error(`The app did not quit within ${STEP_TIMEOUT_MS}ms.`);
-    }),
-  ]);
-  await browser.close().catch(() => undefined);
-  browser = undefined;
+    step = `waiting for ${lastServerVersion} to quit`;
+    await Promise.race([
+      exited,
+      NodeTimersPromises.setTimeout(STEP_TIMEOUT_MS).then(() => {
+        throw new Error(`The app did not quit within ${STEP_TIMEOUT_MS}ms.`);
+      }),
+    ]);
+    await browser.close().catch(() => undefined);
+    browser = undefined;
 
-  step = `waiting for the app to come back as ${expectedVersion}`;
-  const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
-  let relaunched = false;
-  for (;;) {
-    const version = await readServerVersion();
-    if (version !== null) {
-      relaunched = true;
-      lastServerVersion = version;
+    step = `waiting for the app to come back as ${expectedVersion}`;
+    const relaunchDeadline = Date.now() + RELAUNCH_TIMEOUT_MS;
+    let relaunched = false;
+    for (;;) {
+      const version = await readServerVersion();
+      if (version !== null) {
+        relaunched = true;
+        lastServerVersion = version;
+      }
+      if (version === expectedVersion) break;
+      if (Date.now() > relaunchDeadline) {
+        throw new Error(
+          relaunched
+            ? `The app came back as ${lastServerVersion}, not ${expectedVersion}.`
+            : `The app did not relaunch within ${RELAUNCH_TIMEOUT_MS}ms.`,
+        );
+      }
+      await NodeTimersPromises.setTimeout(1_000);
     }
-    if (version === expectedVersion) break;
-    if (Date.now() > relaunchDeadline) {
-      throw new Error(
-        relaunched
-          ? `The app came back as ${lastServerVersion}, not ${expectedVersion}.`
-          : `The app did not relaunch within ${RELAUNCH_TIMEOUT_MS}ms.`,
-      );
-    }
-    await NodeTimersPromises.setTimeout(1_000);
-  }
 
-  step = "connecting to the relaunched app over DevTools";
-  app = await connectToApp(STEP_TIMEOUT_MS);
-  browser = app.browser;
-  try {
-    await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
-      step = `${next} after the update`;
-    });
-  } finally {
-    await screenshot(app.page, "after-update.png");
+    step = "connecting to the relaunched app over DevTools";
+    app = await connectToApp(STEP_TIMEOUT_MS);
+    browser = app.browser;
+    try {
+      await openSeededThread(app.page, STEP_TIMEOUT_MS, (next) => {
+        step = `${next} after the update`;
+      });
+    } finally {
+      await screenshot(app.page, "after-update.png");
+    }
+    console.log(
+      `Update rehearsal passed: the app came back as ${expectedVersion} with its thread.`,
+    );
   }
-  console.log(`Update rehearsal passed: the app came back as ${expectedVersion} with its thread.`);
 } catch (error) {
   console.error(`Update rehearsal failed while ${step}.`);
   console.error(error instanceof Error ? error.message : error);
@@ -182,12 +195,12 @@ try {
     console.error("\nLast desktop-updater lines of the app:");
     console.error(updaterLines.slice(-30).join("\n") || "(none)");
   }
+  process.exitCode = 1;
+} finally {
   const logs = NodePath.join(yunooHome, "userdata/logs");
   if (NodeFS.existsSync(logs)) {
     NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
   }
-  process.exitCode = 1;
-} finally {
   await browser?.close().catch(() => undefined);
   // Only N is our child; the app an update relaunches belongs to the runner, which ends with the job.
   if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
