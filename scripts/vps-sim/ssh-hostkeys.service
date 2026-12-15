@@ -1,11 +1,11 @@
 [Unit]
 Description=Generate SSH host keys on first boot
 ConditionPathExists=!/etc/ssh/ssh_host_ed25519_key
-Before=ssh.service ssh.socket
+Before=ssh.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/ssh-keygen -A
 
 [Install]
-WantedBy=multi-user.target ssh.service
+WantedBy=multi-user.target
