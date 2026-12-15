@@ -7,37 +7,55 @@ Run yunoo on a rented server so your bots keep working while your computer is of
 - **A server** running Ubuntu 24.04 or Debian 12, on x64 or arm64. 4 GB of RAM is recommended.
 - **A public IPv4 address.** The install downloads from GitHub, which does not answer over IPv6 alone.
 - **SSH access** to the server, as `root` or as a user that can use `sudo`.
-- **A [Tailscale](https://tailscale.com) account** (the free plan is enough) is recommended. It is the safest way to reach the server from your apps.
+- **A [Tailscale](https://tailscale.com) account** (the free plan is enough) is recommended. It is the safest way to reach the server from your apps. Install Tailscale on the server before step 1, as described there.
 
 ## 1. Install
 
-Connect to the server and run:
+If you use Tailscale, install it on the server first, as `root`, so the `yunoo` user can manage it later (the `yunoo` user has no `sudo`):
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+tailscale up
+```
+
+Then connect to the server as `root` and run:
 
 ```bash
 curl -fsSL https://code.yunoo.dev/install.sh | sh
 ```
 
-yunoo does not run as `root`. When you are connected as `root`, the script asks:
+yunoo does not run as `root`, so the script asks:
 
 ```
 Create a user named yunoo and install yunoo there? [Y/n]
 ```
 
-Answer `Y`. It creates the user `yunoo`, copies your SSH keys from `root` to it, turns on lingering so yunoo keeps running after you log out, and installs yunoo as that user. When it is done it says:
+Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, turns on lingering so yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
 
-```
-Next time, connect as yunoo: ssh yunoo@<this server>
-```
-
-If you connect as a regular user, run the same command without `sudo`. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
-
-The script then asks:
+The rest happens in the `yunoo` session. It asks:
 
 ```
 Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n]
 ```
 
 Answer `Y` to go straight to step 2. If you answer `n`, connect as `yunoo` and run `yunoo up` when you are ready.
+
+When that session ends, the script prints how to connect next time:
+
+```
+Next time, connect as yunoo: ssh yunoo@<this server>
+```
+
+If `root` has no key in `/root/.ssh/authorized_keys` (you log in with a password), `yunoo` gets none either, and the script says so instead:
+
+```
+yunoo has no SSH key, because root has none in /root/.ssh/authorized_keys.
+Add a public key to /home/yunoo/.ssh/authorized_keys, or run passwd yunoo, to connect as yunoo.
+```
+
+If you install Tailscale after yunoo, run `tailscale set --operator=yunoo` as `root`.
+
+If you connect as a regular user with `sudo` instead, run the install command as that user, without `sudo`. yunoo installs for that user, so the later `yunoo` commands run as you. Run `sudo loginctl enable-linger $USER` once so the service survives logout, and `sudo tailscale set --operator=$USER` for Tailscale.
 
 ## 2. Choose how your apps connect
 
@@ -50,21 +68,27 @@ Answer `Y` to go straight to step 2. If you answer `n`, connect as `yunoo` and r
   Local network: plain HTTP on your LAN and tailnet, a pairing code is the only lock
 ```
 
-- **Tailscale** publishes the server at `https://machine.tail1234.ts.net`, reachable only from devices on your tailnet. It works from the desktop app and from a browser, and needs no open port. Install Tailscale on the server first (`curl -fsSL https://tailscale.com/install.sh | sh`, then `sudo tailscale up`), and turn on HTTPS certificates for your tailnet.
+- **Tailscale** publishes the server at `https://machine.tail1234.ts.net`, reachable only from devices on your tailnet. It works from the desktop app and from a browser, and needs no open port. Install Tailscale on the server first (see step 1), and turn on HTTPS certificates for your tailnet.
 - **SSH** opens nothing. The desktop app connects to the server over SSH, the same way your terminal does.
 - **Local network** serves plain HTTP on the server's network addresses. Anyone who can reach the port is only stopped by a pairing code. It listens on every address of the server, so do not pick it on a VPS with a public address.
 
-With Tailscale or SSH, nothing on the server is exposed to the internet. Skip the question with `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan`, and change your mind later by running `yunoo up` again. `yunoo status` shows the current choice.
+With Tailscale or SSH, yunoo opens no port. Skip the question with `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan`, and change your mind later by running `yunoo up` again. `yunoo status` shows the current choice.
 
 ## 3. Pair the desktop app
 
-With **Tailscale** (and with **Local network**), `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL:
+With **Tailscale** or **Local network**, `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL:
 
 ```
 In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair` for a new one.
 ```
 
-Run `yunoo pair` on the server for a new link whenever you need one.
+The QR code and link only show in a terminal, and not with `--yes`. Otherwise `yunoo up` prints:
+
+```
+Run `yunoo pair` on this server to pair a device.
+```
+
+In the very first session, right after the install, the command in that message is shown with its full path (`/home/yunoo/.yunoo/runtime/versions/<version>/yunoo pair`). Once you connect as `yunoo` again, plain `yunoo pair` works. Run it whenever you need a new link.
 
 With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH** and enter `yunoo@<this server>`.
 
@@ -99,11 +123,11 @@ It removes the background service, the Tailscale route yunoo made, the `yunoo` c
 ## Troubleshooting
 
 - **The server does not answer.** Run `yunoo service status` as `yunoo`. It shows whether the service is installed and where its log is.
-- **yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`.
-- **`Tailscale is not installed`, or `Tailscale is not connected`.** Install Tailscale and run `sudo tailscale up`, then run `yunoo up` again.
-- **Tailscale refuses to publish the server.** On Linux, the `yunoo` user must be Tailscale's operator. As `root`, run `tailscale set --operator=yunoo`.
+- **yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`. As a regular user with `sudo`, run `sudo loginctl enable-linger $USER`.
+- **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale and run `tailscale up`, then run `yunoo up` again as `yunoo`.
+- **Tailscale refuses to publish the server.** On Linux, the `yunoo` user must be Tailscale's operator. As `root`, run `tailscale set --operator=yunoo` (the install script does this when Tailscale is already installed).
 - **No HTTPS address.** Turn on MagicDNS and HTTPS certificates for your tailnet in the [Tailscale admin console](https://login.tailscale.com/admin/dns), then run `yunoo up` again. See [Remote access](./remote-access.md#tailscale-https).
-- **`There is no yunoo <version> for linux-arm64`** (or `linux-x64`). That version has no archive for this server. Run `yunoo update` for the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
+- **A version has no archive.** `yunoo <version> has no release archive for linux-arm64` (from the install script) and `There is no yunoo <version> for linux-arm64` (from `yunoo update`) mean that version has no archive for this server (`linux-x64` on x64). Install or update to the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
 
 ## Next steps
 
