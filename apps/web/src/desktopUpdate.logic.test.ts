@@ -2,6 +2,7 @@ import type { DesktopUpdateState } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  asManual,
   isInstalledUpdate,
   readableReleaseNotes,
   shouldShowNotice,
@@ -74,5 +75,20 @@ describe("after a restart", () => {
     expect(isInstalledUpdate({ ...common, currentVersion: "0.3.1", status: "idle" }, null)).toBe(
       false,
     );
+  });
+});
+
+describe("manual desktop update", () => {
+  it("is an available update that carries a package to install by hand", () => {
+    const deb = {
+      kind: "deb",
+      url: "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/yunoo-0.3.1-amd64.deb",
+      command: "sudo apt install ./yunoo-0.3.1-amd64.deb",
+    } as const;
+    expect(asManual({ ...common, status: "available", version: "0.3.1" })).toBeNull();
+    expect(asManual(downloaded)).toBeNull();
+    expect(
+      asManual({ ...common, status: "available", version: "0.3.1", manualInstall: deb }),
+    ).toMatchObject({ version: "0.3.1", manualInstall: deb });
   });
 });

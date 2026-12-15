@@ -78,6 +78,8 @@ export class ElectronUpdater extends Context.Service<
       ElectronUpdaterCheckError
     >;
     readonly quitAndInstall: Effect.Effect<void, ElectronUpdaterInstallError>;
+    /** Hides an APPIMAGE this app does not run from: AppImageUpdater would replace that file. */
+    readonly forgetAppImage: Effect.Effect<void>;
     readonly onEvent: (
       listener: (event: ElectronUpdaterEvent) => void,
     ) => Effect.Effect<void, never, Scope.Scope>;
@@ -126,6 +128,10 @@ const listen = (listener: (event: ElectronUpdaterEvent) => void) => {
   };
 };
 
+const forgetAppImage = () => {
+  delete process.env.APPIMAGE;
+};
+
 /** @public */
 export const make = ElectronUpdater.of({
   setOptions: Effect.fn("ElectronUpdater.setOptions")(function* (options) {
@@ -159,6 +165,7 @@ export const make = ElectronUpdater.of({
     try: () => autoUpdater.quitAndInstall(true, true),
     catch: (cause) => new ElectronUpdaterInstallError({ cause }),
   }),
+  forgetAppImage: Effect.sync(forgetAppImage),
   onEvent: Effect.fn("ElectronUpdater.onEvent")(function* (listener) {
     yield* Effect.acquireRelease(
       Effect.sync(() => listen(listener)),

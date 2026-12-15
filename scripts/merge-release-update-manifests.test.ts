@@ -17,7 +17,7 @@ const BUILT = {
   "latest-mac-x64.yml": "yunoo-0.3.0-x64.zip",
   "latest-win-x64.yml": "yunoo-0.3.0-x64.exe",
   "latest-win-arm64.yml": "yunoo-0.3.0-arm64.exe",
-  "latest-linux.yml": "yunoo-0.3.0-x86_64.AppImage",
+  "latest-linux.yml": "yunoo-x86_64.AppImage",
 };
 
 const sha512 = (contents: string) =>
@@ -132,11 +132,11 @@ it.layer(NodeServices.layer)("merge release update manifests", (it) => {
       const path = yield* Path.Path;
       const dir = yield* writeRelease(ALL);
       yield* mergeReleaseUpdateManifestFiles(dir);
-      yield* fs.remove(path.join(dir, "yunoo-0.3.0-x86_64.AppImage"));
+      yield* fs.remove(path.join(dir, "yunoo-x86_64.AppImage"));
 
       assert.equal(
         yield* failureMessage(verifyReleaseUpdateManifests(dir)),
-        "latest-linux.yml : yunoo-0.3.0-x86_64.AppImage absent ou sha512 différent",
+        "latest-linux.yml : yunoo-x86_64.AppImage absent ou sha512 différent",
       );
     }),
   );

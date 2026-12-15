@@ -54,6 +54,8 @@ export const DesktopConfig = Config.all({
   ),
   desktopLauncherPath: trimmedString("YUNOO_DESKTOP_LAUNCHER_PATH"),
   appImagePath: trimmedString("APPIMAGE"),
+  appImageMountPath: trimmedString("APPDIR"),
+  xdgCacheHome: trimmedString("XDG_CACHE_HOME"),
   mockUpdateServerPort: Config.Port("YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT").pipe(Config.option),
 });
 

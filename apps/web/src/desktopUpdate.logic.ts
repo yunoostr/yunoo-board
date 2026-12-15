@@ -1,6 +1,17 @@
-import type { DesktopUpdateState } from "@yunoo/contracts";
+import type { DesktopUpdateManualInstall, DesktopUpdateState } from "@yunoo/contracts";
 
 export type DownloadedDesktopUpdate = Extract<DesktopUpdateState, { status: "downloaded" }>;
+
+/** An update the user downloads and installs: the .deb, or an AppImage in a read-only folder. */
+export type ManualDesktopUpdate = Extract<DesktopUpdateState, { status: "available" }> & {
+  readonly manualInstall: DesktopUpdateManualInstall;
+};
+
+export function asManual(state: DesktopUpdateState | null | undefined): ManualDesktopUpdate | null {
+  return state?.status === "available" && state.manualInstall !== undefined
+    ? { ...state, manualInstall: state.manualInstall }
+    : null;
+}
 
 export interface WhatsNewTarget {
   readonly version: string;
