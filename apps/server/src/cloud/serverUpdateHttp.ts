@@ -17,6 +17,7 @@ import * as FileSystem from "effect/FileSystem";
 import { HttpClient } from "effect/http";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -31,6 +32,13 @@ import { compareExactServiceVersions, SERVICE_UNIT_ENV } from "./serviceProtocol
 
 // A run that never wrote its result (killed, machine rebooted) stops blocking a retry after this.
 const UPDATE_IN_PROGRESS_FOR = Duration.minutes(15);
+
+class ServerUpdateLaunchError extends Schema.TaggedError<ServerUpdateLaunchError>()(
+  "ServerUpdateLaunchError",
+  { reason: Schema.String },
+) {}
+
+const firstLine = (text: string) => text.trim().split(/\r?\n/, 1)[0] ?? "";
 
 const requireMaintain = Effect.gen(function* () {
   const session = yield* EnvironmentAuthenticatedPrincipal;
@@ -76,36 +84,56 @@ const startDetachedUpdate = Effect.fn("cloud.server_update.start")(function* (in
 
   if (platform === "linux") {
     const runner = yield* ProcessRunner.ProcessRunner;
-    yield* runner.run({
-      command: "systemd-run",
-      args: [
-        "--user",
-        "--collect",
-        "--quiet",
-        `--property=StandardOutput=append:${input.logPath}`,
-        `--property=StandardError=append:${input.logPath}`,
-        ...Object.entries(passedEnvironment).map(([name, value]) => `--setenv=${name}=${value}`),
-        // systemd expands $VAR in arguments (not in the executable path).
-        ...command.map((part, index) => (index === 0 ? part : part.replaceAll("$", "$$$$"))),
-      ],
-      timeout: Duration.seconds(30),
-    });
+    yield* runner
+      .run({
+        command: "systemd-run",
+        args: [
+          "--user",
+          "--collect",
+          "--quiet",
+          `--property=StandardOutput=append:${input.logPath}`,
+          `--property=StandardError=append:${input.logPath}`,
+          ...Object.entries(passedEnvironment).map(([name, value]) => `--setenv=${name}=${value}`),
+          // systemd expands $VAR in arguments (not in the executable path).
+          ...command.map((part, index) => (index === 0 ? part : part.replaceAll("$", "$$$$"))),
+        ],
+        timeout: Duration.seconds(30),
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new ServerUpdateLaunchError({ reason: `systemd-run failed: ${cause.message}` }),
+        ),
+        Effect.filterOrFail(
+          (result) => result.code === 0,
+          (result) =>
+            new ServerUpdateLaunchError({
+              reason: `systemd-run exited with ${String(result.code)}: ${firstLine(result.stderr)}`,
+            }),
+        ),
+      );
     return;
   }
 
   // launchd and Task Scheduler stop the service's process group, which a new session leaves.
-  yield* Effect.sync(() => {
-    const log = NodeFS.openSync(input.logPath, "a");
-    try {
-      NodeChildProcess.spawn(command[0]!, command.slice(1), {
-        detached: true,
-        stdio: ["ignore", log, log],
-        windowsHide: true,
-        env: { ...environment, ...passedEnvironment },
-      }).unref();
-    } finally {
-      NodeFS.closeSync(log);
-    }
+  yield* Effect.try({
+    try: () => {
+      const log = NodeFS.openSync(input.logPath, "a");
+      try {
+        NodeChildProcess.spawn(command[0]!, command.slice(1), {
+          detached: true,
+          stdio: ["ignore", log, log],
+          windowsHide: true,
+          env: { ...environment, ...passedEnvironment },
+        }).unref();
+      } finally {
+        NodeFS.closeSync(log);
+      }
+    },
+    catch: (cause) =>
+      new ServerUpdateLaunchError({
+        reason: firstLine(cause instanceof Error ? cause.message : String(cause)),
+      }),
   });
 });
 
@@ -158,32 +186,44 @@ export const layer = HttpApiBuilder.group(
           if (!launcher.managed) {
             return yield* Effect.fail({ error: "not-a-service" as const });
           }
-          const previous = yield* Ref.get(startedAt);
+          // Claimed before any wait, so two requests at once cannot both start an update.
+          const lastUpdate = yield* provide(readLastUpdate(config.baseDir));
           const now = yield* Clock.currentTimeMillis;
-          if (previous !== undefined) {
-            const lastUpdate = yield* provide(readLastUpdate(config.baseDir));
-            const finished = lastUpdate !== null && Date.parse(lastUpdate.at) >= previous;
-            const stale = now - previous > Duration.toMillis(UPDATE_IN_PROGRESS_FOR);
-            if (!finished && !stale) {
-              return yield* Effect.fail({ error: "in-progress" as const });
-            }
+          const previous = yield* Ref.modify(startedAt, (current) => {
+            const running =
+              current !== undefined &&
+              (lastUpdate === null || Date.parse(lastUpdate.at) < current) &&
+              now - current <= Duration.toMillis(UPDATE_IN_PROGRESS_FOR);
+            return [{ claimed: !running, current }, running ? current : now];
+          });
+          if (!previous.claimed) {
+            return yield* Effect.fail({ error: "in-progress" as const });
           }
 
           const from = packageJson.version;
-          const to =
-            args.payload.version ??
-            (yield* provide(resolveLatestVersion).pipe(
-              Effect.mapError(() => ({ error: "github-unreachable" as const })),
-            ));
-          if (compareExactServiceVersions(to, from) <= 0) {
-            return yield* Effect.fail({ error: "up-to-date" as const });
-          }
-
-          yield* Effect.logInfo("Updating yunoo at a client's request.", { from, to });
-          yield* provide(
-            startDetachedUpdate({ version: to, baseDir: config.baseDir, logPath }),
-          ).pipe(Effect.orDie);
-          yield* Ref.set(startedAt, now);
+          const to = yield* Effect.gen(function* () {
+            const target =
+              args.payload.version ??
+              (yield* provide(resolveLatestVersion).pipe(
+                Effect.mapError(() => ({ error: "github-unreachable" as const })),
+              ));
+            if (compareExactServiceVersions(target, from) <= 0) {
+              return yield* Effect.fail({ error: "up-to-date" as const });
+            }
+            yield* Effect.logInfo("Updating yunoo at a client's request.", { from, to: target });
+            yield* provide(
+              startDetachedUpdate({ version: target, baseDir: config.baseDir, logPath }),
+            ).pipe(
+              Effect.tapError((error) =>
+                Effect.logWarning("Could not start yunoo update.", { reason: error.reason }),
+              ),
+              Effect.mapError((error) => ({
+                error: "launch-failed" as const,
+                message: error.reason,
+              })),
+            );
+            return target;
+          }).pipe(Effect.onError(() => Ref.set(startedAt, previous.current)));
           return { from, to };
         }),
       );

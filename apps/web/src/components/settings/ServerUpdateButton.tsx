@@ -57,6 +57,7 @@ export function ServerUpdateButton({
       case "timeout":
         return gt`Could not update ${{ host }}: it did not come back within 10 minutes.`;
       case "failed":
+      case "launch-failed":
         return gt`Could not update ${{ host }}: ${{ message: (detail ?? "").replace(/\.$/, "") }}.`;
     }
   };

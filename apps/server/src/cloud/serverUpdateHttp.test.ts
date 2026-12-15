@@ -8,6 +8,8 @@ import {
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -38,6 +40,13 @@ const serve = (input: {
   readonly mode?: "web" | "desktop";
   readonly managed: boolean;
   readonly runs: Array<ReadonlyArray<string>>;
+  /** systemd-run's answer per call, success when missing. */
+  readonly results?: ReadonlyArray<{ readonly code: number; readonly stderr: string }>;
+  /** Holds the first systemd-run until it succeeds; `started` says it was called. */
+  readonly firstRun?: {
+    readonly started: Deferred.Deferred<void>;
+    readonly gate: Deferred.Deferred<void>;
+  };
 }) =>
   Effect.gen(function* () {
     const routes = HttpApiBuilder.layer(ServerUpdateTestApi).pipe(
@@ -51,12 +60,17 @@ const serve = (input: {
       Layer.provide(
         Layer.mock(ProcessRunner.ProcessRunner)({
           run: (run) =>
-            Effect.sync(() => {
+            Effect.gen(function* () {
               input.runs.push([run.command, ...run.args]);
+              const result = input.results?.[input.runs.length - 1];
+              if (input.firstRun !== undefined && input.runs.length === 1) {
+                yield* Deferred.succeed(input.firstRun.started, undefined);
+                yield* Deferred.await(input.firstRun.gate);
+              }
               return {
                 stdout: "",
-                stderr: "",
-                code: ChildProcessSpawner.ExitCode(0),
+                stderr: result?.stderr ?? "",
+                code: ChildProcessSpawner.ExitCode(result?.code ?? 0),
                 timedOut: false,
                 stdoutTruncated: false,
                 stderrTruncated: false,
@@ -175,6 +189,59 @@ it.effect("starts yunoo update outside the service once, and answers the version
         status: 200,
         body: { version: packageJson.version, lastUpdate: null },
       });
+    }),
+  ),
+);
+
+it.effect("answers a typed error when systemd-run fails, and lets the next request retry", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const runs: Array<ReadonlyArray<string>> = [];
+      const request = yield* serve({
+        scopes: ["environment:maintain"],
+        managed: true,
+        runs,
+        results: [{ code: 1, stderr: "Failed to connect to bus: No medium found\nmore detail\n" }],
+      });
+      expect(yield* request("POST", { version: nextVersion })).toEqual({
+        status: 500,
+        body: {
+          error: "launch-failed",
+          message: "systemd-run exited with 1: Failed to connect to bus: No medium found",
+        },
+      });
+      expect(yield* request("POST", { version: nextVersion })).toEqual({
+        status: 202,
+        body: { from: packageJson.version, to: nextVersion },
+      });
+      expect(runs).toHaveLength(2);
+    }),
+  ),
+);
+
+it.effect("starts one update when two requests arrive together", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const runs: Array<ReadonlyArray<string>> = [];
+      const firstRun = {
+        started: yield* Deferred.make<void>(),
+        gate: yield* Deferred.make<void>(),
+      };
+      const request = yield* serve({
+        scopes: ["environment:maintain"],
+        managed: true,
+        runs,
+        firstRun,
+      });
+      const first = yield* Effect.forkChild(request("POST", { version: nextVersion }));
+      yield* Deferred.await(firstRun.started);
+      expect(yield* request("POST", { version: nextVersion })).toEqual({
+        status: 409,
+        body: { error: "in-progress" },
+      });
+      yield* Deferred.succeed(firstRun.gate, undefined);
+      expect((yield* Fiber.join(first)).status).toBe(202);
+      expect(runs).toHaveLength(1);
     }),
   ),
 );

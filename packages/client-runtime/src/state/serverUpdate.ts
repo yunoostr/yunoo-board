@@ -27,6 +27,7 @@ const ServerUpdateFailureReason = Schema.Literals([
   "up-to-date",
   "in-progress",
   "github-unreachable",
+  "launch-failed",
   "unreachable",
   "timeout",
   "failed",
@@ -104,10 +105,13 @@ const updateServer = Effect.fn("clientRuntime.serverUpdate.update")(function* (
     request: ({ client, headers }) =>
       client.update({ headers, payload: { version } }).pipe(
         Effect.map((accepted) => ({ accepted })),
-        Effect.catchIf(isRefusal, (refusal) => Effect.succeed({ refused: refusal.error })),
+        Effect.catchIf(isRefusal, (refusal) => Effect.succeed({ refused: refusal })),
       ),
   }).pipe(Effect.catch(() => fail("unreachable")));
-  if ("refused" in answer) return yield* fail(answer.refused);
+  if ("refused" in answer) {
+    const { refused } = answer;
+    return yield* fail(refused.error, "message" in refused ? refused.message : undefined);
+  }
 
   const finished = (status: ServerUpdateStatus) => {
     if (status.version === answer.accepted.to) return true;

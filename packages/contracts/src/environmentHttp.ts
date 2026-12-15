@@ -1025,10 +1025,16 @@ export const ServerUpdateConflict = Schema.Struct({
 export const ServerUpdateUpstreamError = Schema.Struct({
   error: Schema.Literal("github-unreachable"),
 }).pipe(HttpApiSchema.status(502));
+/** The server could not start `yunoo update`; `message` is its first line of output. */
+export const ServerUpdateLaunchFailed = Schema.Struct({
+  error: Schema.Literal("launch-failed"),
+  message: Schema.String,
+}).pipe(HttpApiSchema.status(500));
 export const ServerUpdateRefusal = Schema.Union([
   ServerUpdateForbidden,
   ServerUpdateConflict,
   ServerUpdateUpstreamError,
+  ServerUpdateLaunchFailed,
 ]);
 export type ServerUpdateRefusal = typeof ServerUpdateRefusal.Type;
 
@@ -1046,7 +1052,12 @@ class EnvironmentServerUpdateHttpApi extends HttpApiGroup.make("serverUpdate")
       headers: OptionalBearerHeaders,
       payload: ServerUpdateRequest,
       success: ServerUpdateAccepted,
-      error: [ServerUpdateForbidden, ServerUpdateConflict, ServerUpdateUpstreamError],
+      error: [
+        ServerUpdateForbidden,
+        ServerUpdateConflict,
+        ServerUpdateUpstreamError,
+        ServerUpdateLaunchFailed,
+      ],
     }).middleware(EnvironmentAuthenticatedAuth),
   ) {}
 
