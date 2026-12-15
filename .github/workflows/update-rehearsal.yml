@@ -159,8 +159,9 @@ jobs:
       - name: Start the update feed
         run: |
           set -euo pipefail
-          if env | grep -qE '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)'; then
-            echo "::error::Signing variables leaked past the build steps."
+          leaked=$(compgen -e | grep -E '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)' || true)
+          if [[ -n "$leaked" ]]; then
+            echo "::error::Signing variables leaked past the build steps: $(echo $leaked)"
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/update-rehearsal"
