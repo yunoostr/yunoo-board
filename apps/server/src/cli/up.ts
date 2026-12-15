@@ -1,4 +1,12 @@
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as NetService from "@yunoo/shared/Net";
+import {
+  buildTailscaleHttpsBaseUrl,
+  DEFAULT_TAILSCALE_SERVE_PORT,
+  disableTailscaleServe,
+  holdsTailscaleServeRoot,
+  readTailscaleStatus,
+} from "@yunoo/tailscale";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
@@ -6,9 +14,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
+import * as Schedule from "effect/Schedule";
 import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
@@ -25,41 +34,152 @@ import { compareExactServiceVersions } from "../cloud/serviceProtocol.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import { readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
+import {
+  discoverPairTarget,
+  MagicDnsNameMissingError,
+  resolveTailscalePairingBase,
+  TailscaleServeNotEnabledError,
+} from "./pair.ts";
 import * as CliService from "./service.ts";
 
-type Routes = { readonly lan: boolean };
+type Access = "tailscale" | "ssh" | "lan";
 
 /** How other devices reach this machine now. */
 interface Setup {
   readonly service: BootService.BootServiceStatus;
+  readonly access: Access;
   readonly lan: boolean;
   /** An installed service with no YUNOO_LAN or YUNOO_HOST keeps the old default: on. */
   readonly lanFromOldDefault: boolean;
   readonly host: string | undefined;
+  readonly tailscaleServe: boolean;
+  readonly tailscaleServePort: number;
+  readonly tailscaleUrl: string | null;
 }
+
+/** The access settings in `service.env` entries, parsed as the server parses them. */
+export const readAccessEnv = (entries: Readonly<Record<string, string>>) =>
+  Config.all({
+    lan: Config.Boolean("YUNOO_LAN").pipe(Config.option),
+    tailscaleServe: Config.Boolean("YUNOO_TAILSCALE_SERVE").pipe(Config.withDefault(false)),
+    tailscaleServePort: Config.Port("YUNOO_TAILSCALE_SERVE_PORT").pipe(
+      Config.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
+    ),
+  }).parse(ConfigProvider.fromEnv({ env: entries }));
+
+const readTailscaleUrl = (servePort: number) =>
+  readTailscaleStatus.pipe(
+    Effect.map((status) =>
+      status.magicDnsName === null
+        ? null
+        : buildTailscaleHttpsBaseUrl({ magicDnsName: status.magicDnsName, servePort }).replace(
+            /\/$/u,
+            "",
+          ),
+    ),
+    Effect.orElseSucceed(() => null),
+  );
 
 const readSetup = Effect.fn("cli.up.read_setup")(function* () {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* (yield* BootService.BootService).status;
   const { entries } = yield* CliService.readServiceEnv(baseDir);
-  // Parsed as the server parses it.
-  const lan = yield* Config.Boolean("YUNOO_LAN")
-    .pipe(Config.option)
-    .parse(ConfigProvider.fromEnv({ env: entries }));
+  const env = yield* readAccessEnv(entries);
   // Another home's service doesn't read this home's service.env.
   const servesThisHome = service.installed && service.otherBaseDir === undefined;
+  const lan = Option.getOrElse(env.lan, () => servesThisHome);
   return {
     service,
-    lan: Option.getOrElse(lan, () => servesThisHome),
-    lanFromOldDefault: Option.isNone(lan) && servesThisHome && entries.YUNOO_HOST === undefined,
+    access: lan ? "lan" : env.tailscaleServe ? "tailscale" : "ssh",
+    lan,
+    lanFromOldDefault: Option.isNone(env.lan) && servesThisHome && entries.YUNOO_HOST === undefined,
     host: entries.YUNOO_HOST,
+    tailscaleServe: env.tailscaleServe,
+    tailscaleServePort: env.tailscaleServePort,
+    tailscaleUrl: env.tailscaleServe ? yield* readTailscaleUrl(env.tailscaleServePort) : null,
   } satisfies Setup;
 });
 
-/** A running service reads YUNOO_LAN only when it starts. */
-const needsRestart = (before: Routes, after: Routes) => after.lan !== before.lan;
+const accessEnv = (access: Access) => ({
+  YUNOO_LAN: String(access === "lan"),
+  YUNOO_TAILSCALE_SERVE: String(access === "tailscale"),
+});
+
+/**
+ * Whether Tailscale Serve still holds the root route `yunoo up` made on `servePort` for this
+ * home's server. Its last runtime state names the port; a clean stop clears that state, and the
+ * server then took its route down itself.
+ */
+export const holdsOwnTailscaleServe = Effect.fn("cli.up.holds_own_tailscale_serve")(
+  function* (input: { readonly serverRuntimeStatePath: string; readonly servePort: number }) {
+    const state = yield* readPersistedServerRuntimeState(input.serverRuntimeStatePath).pipe(
+      Effect.orElseSucceed(() => Option.none()),
+    );
+    const port = Option.match(state, {
+      onNone: () => ServerConfig.DEFAULT_PORT,
+      onSome: (value) => value.port,
+    });
+    return yield* holdsTailscaleServeRoot(input.servePort, { host: "127.0.0.1", port }).pipe(
+      Effect.orElseSucceed(() => false),
+    );
+  },
+);
+
+/** Turns off the route `holdsOwnTailscaleServe` finds, and no other. */
+export const removeOwnTailscaleServe = Effect.fn("cli.up.remove_own_tailscale_serve")(
+  function* (input: { readonly serverRuntimeStatePath: string; readonly servePort: number }) {
+    if (!(yield* holdsOwnTailscaleServe(input))) return false;
+    yield* disableTailscaleServe({ servePort: input.servePort });
+    return true;
+  },
+);
+
+const TAILSCALE_NOT_INSTALLED =
+  "Tailscale is not installed. Run these, then run yunoo up again:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    sudo tailscale up";
+const TAILSCALE_NOT_CONNECTED =
+  "Tailscale is not connected. Run sudo tailscale up, then run yunoo up again.";
+
+const tailscaleRefused = (userMessage: string) =>
+  new CliError.UserError({ cause: "tailscale", userMessage });
+
+/** What Tailscale Serve needs before anything changes. */
+const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* () {
+  const status = yield* readTailscaleStatus.pipe(
+    Effect.mapError((error) =>
+      tailscaleRefused(
+        error._tag === "TailscaleCommandSpawnError"
+          ? TAILSCALE_NOT_INSTALLED
+          : TAILSCALE_NOT_CONNECTED,
+      ),
+    ),
+  );
+  if (status.running === false) return yield* tailscaleRefused(TAILSCALE_NOT_CONNECTED);
+  if (status.magicDnsName === null) {
+    return yield* tailscaleRefused(new MagicDnsNameMissingError().message);
+  }
+  if (status.httpsServeEnabled === false) {
+    return yield* tailscaleRefused(new TailscaleServeNotEnabledError().message);
+  }
+});
+
+const ACCESS_CHOICES: ReadonlyArray<{ readonly title: string; readonly value: Access }> = [
+  {
+    title:
+      "Tailscale (recommended): private HTTPS on your tailnet, for the desktop app and the web",
+    value: "tailscale",
+  },
+  {
+    title: "SSH from the desktop app: nothing is opened, the app connects over SSH",
+    value: "ssh",
+  },
+  {
+    title: "Local network: plain HTTP on your LAN and tailnet, a pairing code is the only lock",
+    value: "lan",
+  },
+];
 
 /** The commands hints name, run with the caller's --base-dir and launcher. */
 const resolveHints = Effect.fn("cli.up.resolve_hints")(function* (baseDir: Option.Option<string>) {
@@ -70,7 +190,6 @@ const resolveHints = Effect.fn("cli.up.resolve_hints")(function* (baseDir: Optio
   const command = (subcommand: string, args: ReadonlyArray<string> = []) =>
     Effect.map(resolveHostCliCommand(subcommand, [...baseDirArgs, ...args]), (r) => r.command);
   return {
-    run: yield* command(""),
     pair: yield* command("pair"),
     up: yield* command("up"),
     upNoLan: yield* command("up", ["--no-lan"]),
@@ -98,14 +217,16 @@ const formatSetup = (setup: Setup, hints: Hints) => {
           : "not installed",
     ],
     [
-      "Local network",
+      "Access",
       setup.host !== undefined
         ? `overridden · YUNOO_HOST=${setup.host}`
-        : setup.lanFromOldDefault
-          ? "on · kept from an older install"
-          : setup.lan
-            ? "on · pairing code only"
-            : "off",
+        : setup.access === "tailscale"
+          ? `Tailscale · ${setup.tailscaleUrl ?? "not connected"}`
+          : setup.access === "ssh"
+            ? "SSH from the desktop app"
+            : setup.lanFromOldDefault
+              ? "local network · kept from an older install"
+              : "local network · pairing code only",
     ],
   ];
   const notes = [
@@ -122,17 +243,17 @@ const formatSetup = (setup: Setup, hints: Hints) => {
   ].join("\n");
 };
 
-const formatNextSteps = (routes: Routes, serviceInstalled: boolean, hints: Hints) =>
-  [
-    ...(routes.lan ? [`Run \`${hints.pair}\`. Use the code on your other device.`] : []),
-    ...(routes.lan
-      ? []
-      : [
-          serviceInstalled
-            ? "Remote access is off. yunoo still runs here in the background."
-            : `Remote access is off. Run \`${hints.run}\` to use yunoo here.`,
-        ]),
-  ].join("\n");
+const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
+  setup: Setup,
+  hints: Hints,
+) {
+  if (setup.access === "lan") return `Run \`${hints.pair}\`. Use the code on your other device.`;
+  if (setup.access === "tailscale") {
+    return setup.tailscaleUrl === null ? "" : `Tailscale: ${setup.tailscaleUrl}`;
+  }
+  const user = (yield* HostProcess.Username) ?? "<user>";
+  return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
+});
 
 const AGENTS: ReadonlyArray<{
   readonly name: string;
@@ -220,15 +341,30 @@ const interactiveTerminal = () => Boolean(process.stdin.isTTY && process.stdout.
 
 const setUp = Effect.fn("cli.up")(function* (flags: {
   readonly baseDir: Option.Option<string>;
+  readonly tailscale: boolean;
+  readonly ssh: boolean;
   readonly lan: Option.Option<boolean>;
   readonly yes: boolean;
 }) {
-  const { baseDir } = yield* ServerConfig.ServerConfig;
+  const { baseDir, serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
   const baseDirArgs = Option.match(flags.baseDir, {
     onNone: () => [],
     onSome: (dir) => ["--base-dir", dir],
   });
+  const lanFlag = Option.getOrUndefined(flags.lan);
+  const named = new Set<Access>([
+    ...(flags.tailscale ? (["tailscale"] as const) : []),
+    ...(flags.ssh || lanFlag === false ? (["ssh"] as const) : []),
+    ...(lanFlag === true ? (["lan"] as const) : []),
+  ]);
+  if (named.size > 1) {
+    return yield* new CliError.UserError({
+      cause: "access",
+      userMessage: "Choose one of --tailscale, --ssh and --lan.",
+    });
+  }
+  const chosen: Access | undefined = [...named][0];
   const hints = yield* resolveHints(flags.baseDir);
   const before = yield* readSetup();
   // Before any question or write: install would refuse only after both.
@@ -238,54 +374,56 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       baseDir,
     });
   }
-  const current = { lan: before.lan };
   const interactive = !flags.yes && interactiveTerminal();
-  let routes: Routes = { lan: Option.getOrElse(flags.lan, () => before.lan) };
-  if (Option.isNone(flags.lan) && interactive) {
+  let access: Access = chosen ?? before.access;
+  if (chosen === undefined && interactive) {
     if (before.service.installed)
       yield* Console.log(`Current setup
 ${formatSetup(before, hints)}
 `);
-    const lan = yield* Prompt.run(
-      Prompt.Confirm({
-        message: "Allow connections through the local network (LAN and tailnet)?",
-        initial: before.lan,
+    const initial = before.service.installed ? before.access : "tailscale";
+    const picked = yield* Prompt.run(
+      Prompt.Select({
+        message: "How will your apps reach this server?",
+        choices: ACCESS_CHOICES.map((choice) => ({
+          ...choice,
+          selected: choice.value === initial,
+        })),
       }),
     ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(null) }));
-    if (lan === null) return yield* Console.log("Nothing changed.");
-    routes = { lan };
-  } else if (Option.isNone(flags.lan) && !flags.yes && !before.service.installed) {
+    if (picked === null) return yield* Console.log("Nothing changed.");
+    access = picked;
+  } else if (chosen === undefined && !flags.yes && !before.service.installed) {
     return yield* new CliError.UserError({
-      cause: "routes",
+      cause: "access",
       userMessage:
-        "No terminal. Choose access with --lan or --no-lan, or use --yes for the default. See `yunoo up --help`.",
+        "No terminal. Choose access with --tailscale, --ssh or --lan, or use --yes for the default. See `yunoo up --help`.",
     });
   }
-  if (routes.lan && !current.lan) {
+  if (access !== "ssh" && access !== before.access) {
     const policy = yield* ManagedPolicy.ManagedPolicy;
     if (!ManagedLimits.allowsRemoteClients(policy)) {
-      return yield* ManagedLimits.refuseRemoteClients(policy);
+      return yield* ManagedLimits.refuseRemoteClients(
+        policy,
+        access === "tailscale" ? "so Tailscale Serve cannot be turned on" : undefined,
+      );
     }
   }
-  // Nothing to run in the background, but a route left on still gets turned off.
-  if (!before.service.installed && !routes.lan) {
-    if (current.lan) yield* CliService.writeServiceEnv(baseDir, { YUNOO_LAN: "false" });
-    yield* Console.log(`${yield* formatAgents()}\n`);
-    return yield* Console.log(formatNextSteps(routes, false, hints));
-  }
+  if (access === "tailscale") yield* checkTailscale();
   const { installedVersion } = before.service;
   const newer =
     installedVersion !== undefined &&
     compareExactServiceVersions(installedVersion, packageJson.version) > 0;
+  // A running service reads service.env only when it starts.
+  const changed =
+    before.lan !== (access === "lan") || before.tailscaleServe !== (access === "tailscale");
   // Asked before anything changes, so a declined restart leaves service.env
   // matching what the running service read when it started.
   // A stopped service of this version is not current, so reconcile starts it;
   // a newer one is left alone and needs this restart to start.
   const stopped = before.service.problems?.includes("service-stopped") === true;
   const restart =
-    before.service.installed &&
-    (before.service.current || newer) &&
-    (needsRestart(current, routes) || stopped);
+    before.service.installed && (before.service.current || newer) && (changed || stopped);
   // An older or broken service is reinstalled, which restarts it too.
   const update = before.service.installed && !before.service.current && !newer && !stopped;
   if ((restart || update) && interactive && !stopped) {
@@ -300,13 +438,16 @@ ${formatSetup(before, hints)}
     if (!confirmed) return yield* Console.log("Nothing changed.");
   }
 
-  const previousLan = (yield* CliService.readServiceEnv(baseDir)).entries.YUNOO_LAN;
+  const { entries: previous } = yield* CliService.readServiceEnv(baseDir);
   // Also with no service manager: the file records the choice that `yunoo status` shows.
-  yield* CliService.writeServiceEnv(baseDir, { YUNOO_LAN: String(routes.lan) });
+  yield* CliService.writeServiceEnv(baseDir, accessEnv(access));
   // When the service step fails, an installed service still runs with the old
-  // value, so the file goes back to match it.
+  // values, so the file goes back to match it.
   const restoreServiceEnv = before.service.installed
-    ? CliService.writeServiceEnv(baseDir, { YUNOO_LAN: previousLan })
+    ? CliService.writeServiceEnv(baseDir, {
+        YUNOO_LAN: previous.YUNOO_LAN,
+        YUNOO_TAILSCALE_SERVE: previous.YUNOO_TAILSCALE_SERVE,
+      })
     : Effect.void;
   // A failed update or restart may still have started the service with the new
   // settings, so restart it once more on the old ones.
@@ -322,8 +463,9 @@ ${formatSetup(before, hints)}
   const printServeCommand = Effect.fn(function* (reason: string) {
     const { command } = yield* resolveHostCliCommand("serve", [
       ...baseDirArgs,
-      // Explicit either way, so a YUNOO_LAN in the shell cannot override the choice.
-      routes.lan ? "--lan" : "--no-lan",
+      // Explicit either way, so the shell's YUNOO_LAN or YUNOO_TAILSCALE_SERVE cannot override the choice.
+      access === "lan" ? "--lan" : "--no-lan",
+      access === "tailscale" ? "--tailscale-serve" : "--no-tailscale-serve",
     ]);
     yield* Console.log(`${reason} Keep this command running:\n  ${command}`);
     // A host wins over --lan and --no-lan, as it does in service.env.
@@ -334,6 +476,7 @@ ${formatSetup(before, hints)}
       );
     }
   });
+  let serviceRuns = false;
   if (!before.service.supported) {
     yield* printServeCommand("Background service unavailable.");
   } else {
@@ -352,6 +495,7 @@ ${formatSetup(before, hints)}
           }),
           Effect.tapError(() => rollBack),
         );
+    serviceRuns = !("failed" in result);
     if ("failed" in result && before.service.installed) {
       // The old service still runs, so a foreground server would clash with it.
       yield* restoreServiceEnv;
@@ -380,15 +524,34 @@ ${formatSetup(before, hints)}
     }
   }
 
+  if (serviceRuns && access === "tailscale") {
+    // A restarted or new service needs a moment before it answers.
+    const target = yield* discoverPairTarget(baseDir).pipe(
+      Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
+      Effect.tapError(() => rollBack),
+      Effect.mapError((error) => tailscaleRefused(error.message)),
+    );
+    yield* resolveTailscalePairingBase({ target, servePort: before.tailscaleServePort }).pipe(
+      Effect.tapError(() => rollBack),
+      Effect.mapError((error) => tailscaleRefused(error.message)),
+    );
+  }
+  if (serviceRuns && before.tailscaleServe && access !== "tailscale") {
+    yield* removeOwnTailscaleServe({
+      serverRuntimeStatePath,
+      servePort: before.tailscaleServePort,
+    }).pipe(
+      Effect.catch((error) =>
+        Console.warn(`Tailscale Serve could not be turned off: ${error.message}`),
+      ),
+    );
+  }
+
   const after = yield* readSetup();
   yield* Console.log(`\n${yield* formatAgents()}`);
   yield* Console.log(
     // From what took effect: a failed service step can undo a choice.
-    `\nThis machine\n${formatSetup(after, hints)}\n\n${formatNextSteps(
-      { lan: after.lan },
-      after.service.installed,
-      hints,
-    )}`,
+    `\nThis machine\n${formatSetup(after, hints)}\n\n${yield* formatNextSteps(after, hints)}`,
   );
 });
 
@@ -402,6 +565,8 @@ const runUpCommand = Effect.fn("cli.up.run")(function* <A, E>(
     | ServerConfig.ServerConfig
     | ServerSecretStore.ServerSecretStore
     | ChildProcessSpawner.ChildProcessSpawner
+    | HttpClient.HttpClient
+    | NetService.NetService
     | Prompt.Environment
   >,
 ) {
@@ -422,9 +587,19 @@ const runUpCommand = Effect.fn("cli.up.run")(function* <A, E>(
 
 export const upCommand = Command.make("up", {
   ...projectLocationFlags,
+  tailscale: Flag.Boolean("tailscale").pipe(
+    Flag.withDescription(
+      "Reach this server over private HTTPS on your tailnet, with Tailscale Serve.",
+    ),
+    Flag.withDefault(false),
+  ),
+  ssh: Flag.Boolean("ssh").pipe(
+    Flag.withDescription("Open nothing: the desktop app connects over SSH. Same as --no-lan."),
+    Flag.withDefault(false),
+  ),
   lan: Flag.Boolean("lan").pipe(
     Flag.withDescription(
-      "Allow LAN and tailnet connections. Anyone there can reach the port; a pairing code is the only lock. Turn off with --no-lan.",
+      "Allow plain HTTP on your LAN and tailnet. Anyone there can reach the port; a pairing code is the only lock.",
     ),
     Flag.optional,
   ),
@@ -437,12 +612,13 @@ export const upCommand = Command.make("up", {
 }).pipe(
   Command.withShortDescription("Set up remote access and the yunoo background service."),
   Command.withDescription(
-    "Set up remote access and the yunoo background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+    "Set up remote access and the yunoo background service. An access flag (--tailscale, --ssh or --lan) skips the question. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
     { command: "yunoo up", description: "Choose remote access." },
+    { command: "yunoo up --tailscale", description: "Reach it over HTTPS on your tailnet." },
+    { command: "yunoo up --ssh", description: "Reach it over SSH from the desktop app." },
     { command: "yunoo up --lan", description: "Allow LAN access with pairing codes." },
-    { command: "yunoo up --no-lan", description: "Stop LAN access." },
     { command: "yunoo up --yes", description: "Take the defaults with no questions." },
     { command: "yunoo status --json", description: "Read the settings from a script." },
   ]),
@@ -464,6 +640,8 @@ const setupJson = (setup: Setup) =>
         inheritedDefault: setup.lanFromOldDefault,
         hostOverride: setup.host ?? null,
       },
+      access: setup.access,
+      tailscaleUrl: setup.tailscaleUrl,
     },
     null,
     2,

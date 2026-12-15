@@ -22,7 +22,13 @@ Install the `yunoo` CLI first ([Command line](./install.md#command-line)), then 
 
 ## Local network access
 
-New services bind to localhost only. Run `yunoo up --lan` (sets `YUNOO_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct connections from the desktop app or a browser, or `yunoo up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `YUNOO_HOST` overrides `YUNOO_LAN`.
+New services bind to localhost only. `yunoo up` asks how your apps reach the server; each flag below skips that question:
+
+- `yunoo up --tailscale` (recommended): sets `YUNOO_TAILSCALE_SERVE=true` and `YUNOO_LAN=false` in `service.env` and publishes the server at `https://<machine>.<tailnet>.ts.net` with Tailscale Serve. Tailscale must be installed and connected, with HTTPS certificates on in the tailnet.
+- `yunoo up --ssh` (or `--no-lan`): opens nothing. Add the server in the desktop app under **Settings → Environments → Add environment → SSH**.
+- `yunoo up --lan`: sets `YUNOO_LAN=true` to listen on LAN and Tailscale addresses for direct connections from the desktop app or a browser. Anyone on that network can reach the port (gated by pairing).
+
+Leaving Tailscale, or `yunoo uninstall`, removes the Tailscale Serve route yunoo made, never another program's. `yunoo status` shows the current access. `YUNOO_HOST` overrides `YUNOO_LAN`.
 
 ## Configure the service environment
 

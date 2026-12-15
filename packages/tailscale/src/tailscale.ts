@@ -710,6 +710,28 @@ export const readTailscaleServeRootHolder = Effect.fn("tailscale.readTailscaleSe
   },
 );
 
+/**
+ * Whether the root of `servePort` forwards to `target` under this machine's current name, outside
+ * any Tailscale Service: the route `ensureTailscaleServe` adds. Another service may hold the root
+ * by now, or it may sit under a former name, where `off` would act on the current one.
+ */
+export const holdsTailscaleServeRoot = (
+  servePort: number,
+  target: { readonly host: string; readonly port: number },
+) =>
+  Effect.all([readTailscaleServeRoutesTo(target), readTailscaleStatus], { concurrency: 2 }).pipe(
+    Effect.map(([routes, status]) =>
+      routes.some(
+        (entry) =>
+          entry.servePort === servePort &&
+          entry.mount === "/" &&
+          entry.owner === undefined &&
+          entry.ambiguous === undefined &&
+          entry.host?.toLowerCase() === status.magicDnsName?.toLowerCase(),
+      ),
+    ),
+  );
+
 const TAILSCALE_SERVE_REPAIR_INTERVAL = Duration.seconds(30);
 
 /**
@@ -779,21 +801,7 @@ export const manageTailscaleServe = Effect.fn("tailscale.manageTailscaleServe")(
     }),
     (active) =>
       active
-        ? Effect.all([readTailscaleServeRoutesTo(target), readTailscaleStatus], {
-            concurrency: 2,
-          }).pipe(
-            // Another service may hold the root route by now, or it may sit under a
-            // former name, where `off` would act on the current one; only ours goes.
-            Effect.map(([routes, status]) =>
-              routes.some(
-                (entry) =>
-                  entry.servePort === active.servePort &&
-                  entry.mount === "/" &&
-                  entry.owner === undefined &&
-                  entry.ambiguous === undefined &&
-                  entry.host?.toLowerCase() === status.magicDnsName?.toLowerCase(),
-              ),
-            ),
+        ? holdsTailscaleServeRoot(active.servePort, target).pipe(
             Effect.orElseSucceed(() => false),
             Effect.flatMap((ours) =>
               ours

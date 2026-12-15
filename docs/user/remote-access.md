@@ -11,7 +11,7 @@ Environments use their machine's name. To rename one on every device, choose **R
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
-- **CLI host**: Run `yunoo up --lan` (background service) or `yunoo serve --lan` (foreground), then run `yunoo pair` to generate a QR code / pairing URL (`yunoo://pair` opens directly in the desktop app).
+- **CLI host**: Run `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan` (background service), or `yunoo serve --lan` (foreground), then run `yunoo pair` to generate a QR code / pairing URL (`yunoo://pair` opens directly in the desktop app).
 - **HTTPS pages**: A page served over HTTPS cannot reach a plain-HTTP host, so use an HTTPS endpoint such as Tailscale HTTPS. For plain HTTP on a LAN, open the direct pairing URL in a browser on that network or pair from the desktop app.
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
