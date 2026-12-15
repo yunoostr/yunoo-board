@@ -48,7 +48,7 @@ No. yunoo focuses on frontier coding agents.
 
 No. Code and prompts go directly from your machine to your chosen provider.
 
-yunoo sends no product usage data and does not check for updates. See [Data yunoo sends](./telemetry.md).
+yunoo sends no product usage data. The desktop app asks GitHub whether a new version exists at launch and every 4 hours, without any identifier; **Settings → About → Updates → Check for updates automatically** turns that off. See [Data yunoo sends](./telemetry.md).
 
 ## Worktrees are eating my disk. How do I clean them up?
 
