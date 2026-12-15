@@ -267,6 +267,19 @@ export const fr: Messages = {
       win: { title: "Windows", text: "Windows 10 ou plus récent, x64.", installer: "installeur" },
       linux: { title: "Linux", text: "AppImage ou .deb, x64." },
     },
+    server: {
+      title: "Un serveur",
+      text: "N'importe quel VPS Linux. L'équipe continue de travailler la nuit.",
+      copy: "Copier",
+      copied: "Copié",
+      stepsTitle: "Ensuite, sur le serveur",
+      steps: [
+        "Lance yunoo up. Il demande comment tes apps joignent le serveur : Tailscale, SSH ou ton réseau local.",
+        "Il affiche un lien d'appairage et un QR code.",
+        "Dans l'app de bureau, ouvre Paramètres → Environnements → Ajouter un environnement et colle le lien.",
+      ],
+      guide: "Lire le guide complet",
+    },
     terminal: "Terminal",
     missingTitle: "Il manque quelque chose ?",
     missingBody:
