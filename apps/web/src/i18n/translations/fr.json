@@ -5699,7 +5699,7 @@
   "428693c339324ea7": "La mise à jour s’installe à la prochaine fermeture de yunoo.",
   "86bca81811473275": ["yunoo ", ["version"], " est disponible"],
   "c9f5b725c3df1a41": ["Téléchargez le nouveau paquet, puis installez-le avec : ", ["command"]],
-  "2ad302f07a90f758": "Cette AppImage ou son dossier est en lecture seule. Téléchargez la nouvelle AppImage et remplacez celle-ci par elle.",
+  "521cf32325b5cd4e": "yunoo ne peut pas remplacer cette AppImage là où elle est. Téléchargez la nouvelle AppImage et remplacez celle-ci par elle.",
   "c297318a4dc9bd54": "Télécharger le .deb",
   "0a7265dce60a44ef": "Télécharger l’AppImage",
   "1526b2291263031f": "Impossible d’ouvrir le lien.",

@@ -5282,7 +5282,7 @@
   "428693c339324ea7": "The update installs the next time you quit yunoo.",
   "86bca81811473275": ["yunoo ", ["version"], " 버전을 사용할 수 있습니다"],
   "c9f5b725c3df1a41": ["새 패키지를 다운로드한 다음 다음 명령으로 설치하세요: ", ["command"]],
-  "2ad302f07a90f758": "이 AppImage 또는 해당 폴더가 읽기 전용입니다. 새 AppImage를 다운로드해 이 파일을 교체하세요.",
+  "521cf32325b5cd4e": "yunoo가 이 위치의 AppImage를 교체할 수 없습니다. 새 AppImage를 다운로드해 이 파일을 교체하세요.",
   "c297318a4dc9bd54": ".deb 다운로드",
   "0a7265dce60a44ef": "AppImage 다운로드",
   "1526b2291263031f": "링크를 열 수 없습니다.",

@@ -5649,7 +5649,7 @@
   "428693c339324ea7": "The update installs the next time you quit yunoo.",
   "86bca81811473275": ["yunoo ", ["version"], " är tillgänglig"],
   "c9f5b725c3df1a41": ["Ladda ned det nya paketet och installera det sedan med: ", ["command"]],
-  "2ad302f07a90f758": "Den här AppImage-filen eller dess mapp är skrivskyddad. Ladda ned den nya AppImage-filen och ersätt den här med den.",
+  "521cf32325b5cd4e": "yunoo kan inte ersätta den här AppImage-filen där den ligger. Ladda ned den nya AppImage-filen och ersätt den här med den.",
   "c297318a4dc9bd54": "Ladda ned .deb",
   "0a7265dce60a44ef": "Ladda ned AppImage",
   "1526b2291263031f": "Det gick inte att öppna länken.",

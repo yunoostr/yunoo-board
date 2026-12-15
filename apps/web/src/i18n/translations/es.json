@@ -5688,7 +5688,7 @@
   "428693c339324ea7": "The update installs the next time you quit yunoo.",
   "86bca81811473275": ["yunoo ", ["version"], " está disponible"],
   "c9f5b725c3df1a41": ["Descarga el nuevo paquete y luego instálalo con: ", ["command"]],
-  "2ad302f07a90f758": "Este AppImage o su carpeta es de solo lectura. Descarga el nuevo AppImage y reemplaza este con él.",
+  "521cf32325b5cd4e": "yunoo no puede reemplazar este AppImage donde está. Descarga el nuevo AppImage y reemplaza este con él.",
   "c297318a4dc9bd54": "Descargar .deb",
   "0a7265dce60a44ef": "Descargar AppImage",
   "1526b2291263031f": "No se puede abrir el enlace.",

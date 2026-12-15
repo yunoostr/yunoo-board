@@ -499,12 +499,17 @@ describe("DesktopUpdates", () => {
 
 describe("DesktopUpdates on Linux", () => {
   const APPIMAGE = "/home/ada/Applications/yunoo-x86_64.AppImage";
+  const MOUNT = "/tmp/.mount_yunooAbC123";
+  const RUNNING_APPIMAGE = {
+    platform: "linux",
+    env: { APPIMAGE, APPDIR: MOUNT },
+    linuxResourcesPath: `${MOUNT}/resources`,
+  } as const;
   const ANNOUNCED = { events: [{ type: "update-available", version: "0.3.1" }] } as const;
 
   it.effect("replaces a writable AppImage with background downloads", () => {
     const harness = makeHarness({
-      platform: "linux",
-      env: { APPIMAGE },
+      ...RUNNING_APPIMAGE,
       answers: [NEWER],
     });
     return Effect.gen(function* () {
@@ -518,8 +523,7 @@ describe("DesktopUpdates on Linux", () => {
 
   it.effect("links the new AppImage when its folder is read-only, and downloads nothing", () => {
     const harness = makeHarness({
-      platform: "linux",
-      env: { APPIMAGE },
+      ...RUNNING_APPIMAGE,
       readOnlyPaths: ["/home/ada/Applications"],
       answers: [ANNOUNCED],
     });
@@ -604,6 +608,65 @@ describe("DesktopUpdates on Linux", () => {
         reason: "unsupported-install",
       });
       assert.equal(harness.checkCount(), 0);
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("links the new AppImage when the updater cache is on another disk", () => {
+    const harness = makeHarness({
+      ...RUNNING_APPIMAGE,
+      devices: { [APPIMAGE]: 2n },
+      answers: [ANNOUNCED],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepInclude(harness.updaterOptions[0], { autoDownload: false });
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "available",
+        manualInstall: {
+          kind: "appimage",
+          url: "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/yunoo-x86_64.AppImage",
+        },
+      });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("treats a .deb started from another AppImage's terminal as the .deb", () => {
+    const harness = makeHarness({
+      platform: "linux",
+      env: { APPIMAGE, APPDIR: MOUNT },
+      packageType: "deb",
+      answers: [ANNOUNCED],
+    });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepEqual(harness.steps, ["forgetAppImage"]);
+      assert.deepInclude(harness.updaterOptions[0], { autoDownload: false });
+      yield* startupCheck;
+      assert.deepInclude(yield* updates.getState, {
+        status: "available",
+        manualInstall: {
+          kind: "deb",
+          url: "https://github.com/yunoostr/yunoo-board/releases/download/v0.3.1/yunoo-0.3.1-amd64.deb",
+          command: "sudo apt install ./yunoo-0.3.1-amd64.deb",
+        },
+      });
+    }).pipe(Effect.provide(harness.layer), Effect.scoped);
+  });
+
+  it.effect("disables an unpacked app that inherited APPIMAGE without its mount", () => {
+    const harness = makeHarness({ platform: "linux", env: { APPIMAGE } });
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      assert.deepInclude(yield* updates.getState, {
+        status: "disabled",
+        reason: "unsupported-install",
+      });
+      assert.deepEqual(harness.updaterOptions, []);
+      assert.deepEqual(harness.steps, ["forgetAppImage"]);
     }).pipe(Effect.provide(harness.layer), Effect.scoped);
   });
 });

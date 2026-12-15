@@ -68,7 +68,7 @@ chmod +x yunoo-x86_64.AppImage
 sudo apt install ./yunoo-<version>-amd64.deb
 ```
 
-The AppImage updates itself in place when you can write to it and to its folder, so keep it somewhere like `~/Applications`. The `.deb`, and an AppImage in a read-only folder, show a notice with a link to the new file instead; install the new `.deb` with `sudo apt install ./yunoo-<version>-amd64.deb`. A copy extracted by hand does not update.
+The AppImage updates itself in place when you can write to it and to its folder, so keep it somewhere like `~/Applications`. The `.deb`, and an AppImage it cannot replace (a read-only folder, or a different disk than `~/.cache`), show a notice with a link to the new file instead; install the new `.deb` with `sudo apt install ./yunoo-<version>-amd64.deb`. A copy extracted by hand does not update.
 
 ### Verify a download
 

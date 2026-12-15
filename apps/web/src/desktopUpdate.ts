@@ -165,7 +165,7 @@ export function manualUpdateText(update: ManualDesktopUpdate, resolve: M) {
           )
         : resolve(
             msg(
-              "This AppImage or its folder is read-only. Download the new AppImage and replace this one with it.",
+              "yunoo cannot replace this AppImage where it is. Download the new AppImage and replace this one with it.",
             ),
           ),
     download:

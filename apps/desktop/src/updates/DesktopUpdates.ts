@@ -163,22 +163,72 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  // The AppImage runtime sets APPIMAGE; electron-builder writes resources/package-type in the .deb.
+  const isInside = (child: string, parent: string) => {
+    const relative = environment.path.relative(parent, child);
+    return relative !== "" && !relative.startsWith("..") && !environment.path.isAbsolute(relative);
+  };
+
+  // electron-updater keeps its download under XDG_CACHE_HOME (or ~/.cache), which may not exist yet.
+  const updaterCacheDevice = Effect.gen(function* () {
+    const cacheBase = Option.getOrElse(config.xdgCacheHome, () =>
+      environment.path.join(environment.homeDirectory, ".cache"),
+    );
+    return yield* fileSystem.stat(cacheBase).pipe(
+      Effect.catch(() => fileSystem.stat(environment.homeDirectory)),
+      Effect.map((info) => Option.some(info.dev)),
+      Effect.orElseSucceed(() => Option.none<bigint>()),
+    );
+  });
+
+  // electron-updater unlinks the file APPIMAGE names, then moves the download there.
+  const resolveAppImageInstall = Effect.fn("desktop.updates.resolveAppImageInstall")(function* (
+    appImage: string,
+  ) {
+    const writable =
+      (yield* isWritable(appImage)) && (yield* isWritable(environment.path.dirname(appImage)));
+    if (!writable) {
+      yield* logWarning("the AppImage or its folder is read-only: the update is manual", {
+        appImage,
+      });
+      return "appimage" as const;
+    }
+    const appImageDevice = yield* fileSystem.stat(appImage).pipe(
+      Effect.map((info) => Option.some(info.dev)),
+      Effect.orElseSucceed(() => Option.none<bigint>()),
+    );
+    const cacheDevice = yield* updaterCacheDevice;
+    if (
+      Option.isNone(appImageDevice) ||
+      Option.isNone(cacheDevice) ||
+      appImageDevice.value !== cacheDevice.value
+    ) {
+      yield* logWarning(
+        "the AppImage is not on the same disk as the updater cache: the update is manual",
+        { appImage },
+      );
+      return "appimage" as const;
+    }
+    return null;
+  });
+
+  // The AppImage runtime sets APPIMAGE and APPDIR; electron-builder writes resources/package-type
+  // in the .deb. Children of another AppImage (an editor's terminal) inherit both variables, so
+  // this app is the AppImage only when it runs from that mount.
   const resolveLinuxInstall = Effect.gen(function* (): Effect.fn.Return<{
     readonly disabledReason: "unsupported-install" | null;
     readonly manualPackage: ManualPackage | null;
   }> {
     if (Option.isSome(environment.appImagePath)) {
       const appImage = environment.appImagePath.value;
-      // electron-updater deletes the AppImage, then moves the download into its folder.
-      const writable =
-        (yield* isWritable(appImage)) && (yield* isWritable(environment.path.dirname(appImage)));
-      if (!writable) {
-        yield* logWarning("the AppImage or its folder is read-only: the update is manual", {
-          appImage,
-        });
+      const mount = config.appImageMountPath;
+      if (Option.isSome(mount) && isInside(environment.resourcesPath, mount.value)) {
+        return { disabledReason: null, manualPackage: yield* resolveAppImageInstall(appImage) };
       }
-      return { disabledReason: null, manualPackage: writable ? null : "appimage" };
+      yield* logWarning("ignored an APPIMAGE this app does not run from", {
+        appImage,
+        resourcesPath: environment.resourcesPath,
+      });
+      yield* electronUpdater.forgetAppImage;
     }
     const packageType = yield* fileSystem
       .readFileString(environment.path.join(environment.resourcesPath, "package-type"))
