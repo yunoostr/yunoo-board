@@ -477,7 +477,7 @@ describe("DesktopUpdates", () => {
   });
 
   it.effect(
-    "does not wait for Squirrel.Mac when a check runs with an update already staged",
+    "passes the staged version to a check that runs with an update already downloaded",
     () => {
       const harness = makeHarness({ answers: [NEWER, NEWER] });
       return Effect.gen(function* () {
@@ -486,8 +486,8 @@ describe("DesktopUpdates", () => {
         yield* startupCheck;
         yield* updates.check;
         assert.deepEqual(
-          harness.checkOptions.map((options) => options.waitForInstaller),
-          [true, false],
+          harness.checkOptions.map((options) => options.stagedVersion),
+          [null, "0.3.1"],
         );
         assert.deepInclude(yield* updates.getState, { status: "downloaded", version: "0.3.1" });
       }).pipe(Effect.provide(harness.layer), Effect.scoped);
