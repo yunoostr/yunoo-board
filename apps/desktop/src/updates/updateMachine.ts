@@ -1,4 +1,8 @@
-import type { DesktopUpdateDisabledReason, DesktopUpdateState } from "@yunoo/contracts";
+import type {
+  DesktopUpdateDisabledReason,
+  DesktopUpdateManualInstall,
+  DesktopUpdateState,
+} from "@yunoo/contracts";
 
 type Common = Pick<DesktopUpdateState, "currentVersion" | "lastCheckedAt" | "autoCheck">;
 
@@ -32,10 +36,19 @@ export const onCheckFinish = (state: DesktopUpdateState, checkedAt: string): Des
     ? { ...common(state), lastCheckedAt: checkedAt, status: "idle" }
     : { ...state, lastCheckedAt: checkedAt };
 
-export const onUpdateAvailable = (state: DesktopUpdateState, version: string): DesktopUpdateState =>
+export const onUpdateAvailable = (
+  state: DesktopUpdateState,
+  version: string,
+  manualInstall?: DesktopUpdateManualInstall,
+): DesktopUpdateState =>
   state.status === "downloaded" && state.version === version
     ? state
-    : { ...common(state), status: "available", version };
+    : {
+        ...common(state),
+        status: "available",
+        version,
+        ...(manualInstall === undefined ? {} : { manualInstall }),
+      };
 
 export const onUpdateNotAvailable = (state: DesktopUpdateState): DesktopUpdateState =>
   state.status === "downloaded" ? state : { ...common(state), status: "idle" };

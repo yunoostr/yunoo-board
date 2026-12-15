@@ -5,6 +5,12 @@ import type { ReactNode } from "react";
 
 import { getDesktopUpdatesBridge, useDesktopUpdateState } from "~/state/desktopUpdates";
 import { APP_BASE_NAME } from "../../branding";
+import {
+  copyManualUpdateCommand,
+  manualUpdateText,
+  openManualUpdateDownload,
+} from "../../desktopUpdate";
+import { asManual, type ManualDesktopUpdate } from "../../desktopUpdate.logic";
 import { m } from "../../i18n/messages";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
@@ -34,11 +40,21 @@ function useUpdateStatusLine(state: DesktopUpdateState) {
           return resolve(
             msg`${{ appName }} cannot update itself here. Move it to the Applications folder.`,
           );
+        case "unsupported-install":
+          return resolve(
+            msg`Updates are not available for this install. Download ${{ appName }} from GitHub.`,
+          );
       }
     case "checking":
       return resolve(msg("Checking for updates…"));
-    case "available":
+    case "available": {
+      const manual = asManual(state);
+      if (manual !== null) {
+        const text = manualUpdateText(manual, resolve);
+        return `${text.title}. ${text.description}`;
+      }
       return resolve(msg`Downloading ${{ appName }} ${{ version: state.version }}…`);
+    }
     case "downloading":
       return resolve(
         msg`Downloading ${{ appName }} ${{ version: state.version }}… ${{ percent: String(state.percent) }}%`,
@@ -77,12 +93,15 @@ export function UpdatesSettings() {
   if (!bridge || !state) return null;
 
   const checking = state.status === "checking";
+  const manual = asManual(state);
   return (
     <SettingsSection id="updates" title={gt`Updates`}>
       <UpdatesVersionRow
         state={state}
         control={
-          state.status === "downloaded" ? (
+          manual !== null ? (
+            <ManualUpdateButtons update={manual} />
+          ) : state.status === "downloaded" ? (
             <Button
               size="sm"
               onClick={() =>
@@ -154,5 +173,27 @@ function UpdatesVersionRow(props: {
       description={status}
       control={props.control}
     />
+  );
+}
+
+function ManualUpdateButtons(props: { readonly update: ManualDesktopUpdate }) {
+  const resolve = useMessages();
+  const gt = useGT();
+  const { manualInstall } = props.update;
+  return (
+    <div className="flex gap-2">
+      <Button size="sm" onClick={() => openManualUpdateDownload(props.update)}>
+        {manualUpdateText(props.update, resolve).download}
+      </Button>
+      {manualInstall.kind === "deb" ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => copyManualUpdateCommand(manualInstall.command)}
+        >
+          {gt`Copy command`}
+        </Button>
+      ) : null}
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { DesktopUpdateStateSchema, type DesktopUpdateState } from "@yunoo/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -63,6 +64,13 @@ export interface UpdatesHarnessOptions {
   /** What `codesign --display --verbose=2` prints for the bundle. */
   readonly codesignOutput?: string;
   readonly moveFails?: boolean;
+  readonly platform?: NodeJS.Platform;
+  /** Content of resources/package-type; absent when undefined. */
+  readonly packageType?: string;
+  /** Linux resources folder; /opt/Yunoo/resources, where the .deb installs, by default. */
+  readonly linuxResourcesPath?: string;
+  /** Device of each path `stat` sees; other paths are on device 1. */
+  readonly devices?: Readonly<Record<string, bigint>>;
 }
 
 const DEVELOPER_ID_SIGNATURE = [
@@ -73,6 +81,14 @@ const DEVELOPER_ID_SIGNATURE = [
   "TeamIdentifier=ABCDE12345",
 ].join("\n");
 
+const notFound = (method: string, path: string) =>
+  PlatformError.systemError({
+    _tag: "NotFound",
+    module: "FileSystem",
+    method,
+    pathOrDescriptor: path,
+  });
+
 export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const answers = [...(options.answers ?? [])];
   const sentStates: DesktopUpdateState[] = [];
@@ -81,7 +97,10 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const steps: string[] = [];
   const commands: string[] = [];
   const bundlePath = options.bundlePath ?? "/Applications/yunoo.app";
-  const resourcesPath = `${bundlePath}/Contents/Resources`;
+  const resourcesPath =
+    options.platform === "linux"
+      ? (options.linuxResourcesPath ?? "/opt/Yunoo/resources")
+      : `${bundlePath}/Contents/Resources`;
   const readOnlyPaths = new Set(options.readOnlyPaths ?? []);
   let checkCount = 0;
   let listener: ((event: ElectronUpdater.ElectronUpdaterEvent) => void) | undefined;
@@ -100,6 +119,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       }
       return Option.fromNullishOr(answer.downloaded);
     }),
+    forgetAppImage: Effect.sync(() => void steps.push("forgetAppImage")),
     quitAndInstall: Effect.suspend(() => {
       steps.push("quitAndInstall");
       return options.quitAndInstallFails
@@ -168,8 +188,8 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
     homeDirectory: `/tmp/yunoo-desktop-updates-home-${process.pid}`,
-    platform: "darwin",
-    processArch: "arm64",
+    platform: options.platform ?? "darwin",
+    processArch: options.platform === "linux" ? "x64" : "arm64",
     appVersion: "0.3.0",
     appPath: "/repo",
     isPackaged: options.isPackaged ?? true,
@@ -193,6 +213,27 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
             }),
           )
         : Effect.void,
+    stat: (path) =>
+      Effect.succeed({
+        type: "File",
+        mtime: Option.none(),
+        atime: Option.none(),
+        birthtime: Option.none(),
+        dev: options.devices?.[path] ?? 1n,
+        ino: Option.none(),
+        mode: 0o755,
+        nlink: Option.none(),
+        uid: Option.none(),
+        gid: Option.none(),
+        rdev: Option.none(),
+        size: ByteSize.bytes(0),
+        blksize: Option.none(),
+        blocks: Option.none(),
+      }),
+    readFileString: (path) =>
+      path === `${resourcesPath}/package-type` && options.packageType !== undefined
+        ? Effect.succeed(options.packageType)
+        : Effect.fail(notFound("readFileString", path)),
   });
 
   const layer = DesktopUpdates.layer.pipe(
