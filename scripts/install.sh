@@ -299,7 +299,7 @@ case "$version" in
 esac
 
 stem="yunoo-${version}-${platform}-${arch}"
-archive="${stem}.tar.gz"
+archive="${stem}.tgz"
 versions_dir="${yunoo_home}/runtime/versions"
 target_dir="${versions_dir}/${version}"
 
