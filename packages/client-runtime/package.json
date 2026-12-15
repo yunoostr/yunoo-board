@@ -248,6 +248,10 @@
       "types": "./src/state/revisionedQuery.ts",
       "default": "./src/state/revisionedQuery.ts"
     },
+    "./state/serverUpdate": {
+      "types": "./src/state/serverUpdate.ts",
+      "default": "./src/state/serverUpdate.ts"
+    },
     "./state/auth": {
       "types": "./src/state/auth.ts",
       "default": "./src/state/auth.ts"

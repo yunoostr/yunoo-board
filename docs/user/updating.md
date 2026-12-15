@@ -1,6 +1,6 @@
 # Updating yunoo
 
-The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update`.
+The `yunoo` command and its server never look for a new version on their own: they contact GitHub only when you run `yunoo update` or click **Update server** in the app.
 
 ## Update the desktop app
 
@@ -26,6 +26,10 @@ It exits with 1 when it fails, and 0 otherwise. When it fails, the `yunoo` comma
 - `Could not reach GitHub. Nothing changed.`: check the network and run it again.
 - `Checksum mismatch for <archive>. Nothing changed.`: the download was altered or cut short. Run it again; report it if it keeps happening.
 - `Updated, but the service did not restart.`: the new version is installed. `yunoo service status` says why the service is down.
+
+### Update a server from the app
+
+When a server you connect to is older than the app, its row in **Settings → Environments** says so, next to **Copy command**. If that server runs as a background service (`yunoo service install`) and this device may maintain it (the `environment:maintain` permission, part of a default pairing), the row also has **Update server**. After you confirm, the server runs `yunoo update <app version> --yes` on its own, restarts its service, and the app reconnects. This works even when the connection is blocked because the server is too old. If the update fails, the row says why and the server stays on its version. The server writes the outcome to `~/.yunoo/runtime/last-update.json`.
 
 To download from a mirror of the GitHub release files, set `YUNOO_RELEASE_BASE_URL`, as for the install script. The latest version is still looked up on github.com, so on a machine that reaches only the mirror, run `yunoo update <version>`. If you unpacked an archive by hand, download the new one from the [latest release](https://github.com/yunoostr/yunoo-board/releases/latest) and replace the old one.
 

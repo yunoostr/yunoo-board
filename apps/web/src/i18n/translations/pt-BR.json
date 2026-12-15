@@ -18320,6 +18320,57 @@
     },
     " e serão removidas. Os segredos em si não são afetados."
   ],
+  "ad7f2ced09f65d41": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": este dispositivo não pode atualizá-lo."
+  ],
+  "20832d9ecd7ad5a8": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": o yunoo não roda como serviço lá. Execute yunoo update nessa máquina."
+  ],
+  "69b9d6cacaefed53": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": o yunoo roda dentro do app de desktop lá. Atualize esse app."
+  ],
+  "75a1fd562d3104cd": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": ele já roda esta versão ou uma mais recente."
+  ],
+  "cc7d007628ea95e5": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": já há uma atualização em andamento lá."
+  ],
+  "8854f61d55523add": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": ele não conseguiu acessar o GitHub."
+  ],
+  "159fc0ac0b83d1e9": [
+    "Não foi possível atualizar ",
+    ["host"],
+    ": este dispositivo não conseguiu acessá-lo."
+  ],
+  "f86876440f0e435f": ["Não foi possível atualizar ", ["host"], ": ele não voltou em 10 minutos."],
+  "43f019329c652bc0": ["Não foi possível atualizar ", ["host"], ": ", ["message"], "."],
+  "6866dd9c8655b6f9": ["Atualizando ", ["host"], "…"],
+  "8b023643ab8c64ef": [["host"], " está no yunoo ", ["version"]],
+  "f1d42b26fae9d703": ["Atualizar ", ["host"], "?"],
+  "928e07362f10bff3": [
+    "O yunoo em ",
+    ["host"],
+    " passa de ",
+    ["fromVersion"],
+    " para ",
+    ["targetVersion"],
+    " e reinicia. Os turnos de agentes em andamento lá param e continuam após a reinicialização."
+  ],
+  "bbcecf4812943489": "Atualizar",
+  "a60e4199926f5697": "Atualizar servidor",
   "1c683ad0ce1116f0": "Permitido",
   "a7074e485249126d": "Não concedido",
   "32659cddbd37d220": "Estas permissões valem para sua rota ativa. Outras rotas podem ter permissões diferentes.",

@@ -12,6 +12,7 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as BootService from "../cloud/bootService.ts";
+import { readLastUpdate } from "../cloud/lastUpdate.ts";
 import { pinnedRuntimePaths, posixLauncherScript } from "../cloud/pinnedRuntime.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { repointLauncher, runUpdate } from "./update.ts";
@@ -165,6 +166,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       return {
         exit,
         versionsDirExists: yield* fs.exists(path.join(baseDir, "runtime", "versions")),
+        lastUpdate: yield* readLastUpdate(baseDir),
         error: exit._tag === "Failure" ? String(exit.cause) : undefined,
         output: (yield* TestConsole.logLines).slice(earlierLines).join("\n"),
         installed,
@@ -196,6 +198,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       const result = yield* update({ latest: "0.2.0" });
       assert.equal(result.exit._tag, "Success");
       assert.equal(result.output, "yunoo 0.2.0 is up to date.");
+      assert.isNull(result.lastUpdate);
     }).pipe(Effect.scoped),
   );
 
@@ -206,6 +209,12 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       assert.include(result.output, "Updated to yunoo 0.3.0.");
       assert.isTrue(yield* result.installed("0.3.0"));
       assert.isTrue(result.versionsDirExists);
+      assert.deepInclude(result.lastUpdate, {
+        from: "0.2.0",
+        to: "0.3.0",
+        ok: true,
+        message: "Updated to yunoo 0.3.0.",
+      });
     }).pipe(Effect.scoped),
   );
 
@@ -236,6 +245,12 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         "Checksum mismatch for yunoo-0.3.0-linux-x64.tar.gz. Nothing changed.",
       );
       assert.isFalse(yield* result.installed("0.3.0"));
+      assert.deepInclude(result.lastUpdate, {
+        from: "0.2.0",
+        to: "0.3.0",
+        ok: false,
+        message: "Checksum mismatch for yunoo-0.3.0-linux-x64.tar.gz. Nothing changed.",
+      });
     }).pipe(Effect.scoped),
   );
 

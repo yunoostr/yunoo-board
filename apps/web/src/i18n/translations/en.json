@@ -18166,6 +18166,41 @@
     },
     " and will be unset. The secrets themselves are untouched."
   ],
+  "ad7f2ced09f65d41": ["Could not update ", ["host"], ": this device may not update it."],
+  "20832d9ecd7ad5a8": [
+    "Could not update ",
+    ["host"],
+    ": yunoo does not run as a service there. Run yunoo update on that machine."
+  ],
+  "69b9d6cacaefed53": [
+    "Could not update ",
+    ["host"],
+    ": yunoo runs inside the desktop app there. Update that app."
+  ],
+  "75a1fd562d3104cd": [
+    "Could not update ",
+    ["host"],
+    ": it already runs this version or a newer one."
+  ],
+  "cc7d007628ea95e5": ["Could not update ", ["host"], ": an update is already running there."],
+  "8854f61d55523add": ["Could not update ", ["host"], ": it could not reach GitHub."],
+  "159fc0ac0b83d1e9": ["Could not update ", ["host"], ": this device could not reach it."],
+  "f86876440f0e435f": ["Could not update ", ["host"], ": it did not come back within 10 minutes."],
+  "43f019329c652bc0": ["Could not update ", ["host"], ": ", ["message"], "."],
+  "6866dd9c8655b6f9": ["Updating ", ["host"], "…"],
+  "8b023643ab8c64ef": [["host"], " is on yunoo ", ["version"]],
+  "f1d42b26fae9d703": ["Update ", ["host"], "?"],
+  "928e07362f10bff3": [
+    "yunoo on ",
+    ["host"],
+    " goes from ",
+    ["fromVersion"],
+    " to ",
+    ["targetVersion"],
+    " and restarts. Agent turns running there stop and resume after the restart."
+  ],
+  "bbcecf4812943489": "Update",
+  "a60e4199926f5697": "Update server",
   "1c683ad0ce1116f0": "Allowed",
   "a7074e485249126d": "Not granted",
   "32659cddbd37d220": "These permissions apply to your active route. Other routes may have different permissions.",
