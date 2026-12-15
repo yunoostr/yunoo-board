@@ -19710,6 +19710,53 @@
     },
     " i zostaną usunięte. Sekrety pozostają nietknięte."
   ],
+  "ad7f2ced09f65d41": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": to urządzenie nie może go aktualizować."
+  ],
+  "20832d9ecd7ad5a8": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": yunoo nie działa tam jako usługa. Uruchom yunoo update na tej maszynie."
+  ],
+  "69b9d6cacaefed53": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": yunoo działa tam w aplikacji desktopowej. Zaktualizuj tę aplikację."
+  ],
+  "75a1fd562d3104cd": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": działa już ta wersja lub nowsza."
+  ],
+  "cc7d007628ea95e5": ["Nie udało się zaktualizować ", ["host"], ": aktualizacja już tam trwa."],
+  "8854f61d55523add": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": nie udało się połączyć z GitHubem."
+  ],
+  "159fc0ac0b83d1e9": [
+    "Nie udało się zaktualizować ",
+    ["host"],
+    ": to urządzenie nie mogło się z nim połączyć."
+  ],
+  "f86876440f0e435f": ["Nie udało się zaktualizować ", ["host"], ": nie wrócił w ciągu 10 minut."],
+  "43f019329c652bc0": ["Nie udało się zaktualizować ", ["host"], ": ", ["message"], "."],
+  "6866dd9c8655b6f9": ["Aktualizowanie ", ["host"], "…"],
+  "8b023643ab8c64ef": [["host"], " działa na yunoo ", ["version"]],
+  "f1d42b26fae9d703": ["Zaktualizować ", ["host"], "?"],
+  "928e07362f10bff3": [
+    "yunoo na ",
+    ["host"],
+    " zostanie zaktualizowane z ",
+    ["fromVersion"],
+    " do ",
+    ["targetVersion"],
+    " i uruchomione ponownie. Trwające tam tury agentów zatrzymają się i wznowią po ponownym uruchomieniu."
+  ],
+  "bbcecf4812943489": "Zaktualizuj",
+  "a60e4199926f5697": "Zaktualizuj serwer",
   "1c683ad0ce1116f0": "Dozwolone",
   "a7074e485249126d": "Nie przyznano",
   "32659cddbd37d220": "Te uprawnienia dotyczą Twojej aktywnej trasy. Inne trasy mogą mieć inne uprawnienia.",

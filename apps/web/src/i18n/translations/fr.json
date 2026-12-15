@@ -18384,6 +18384,61 @@
     },
     " et seront retirées. Les secrets eux-mêmes ne sont pas touchés."
   ],
+  "ad7f2ced09f65d41": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : cet appareil n’a pas le droit de le mettre à jour."
+  ],
+  "20832d9ecd7ad5a8": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : yunoo n’y tourne pas comme service. Lancez yunoo update sur cette machine."
+  ],
+  "69b9d6cacaefed53": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : yunoo y tourne dans l’app de bureau. Mettez à jour cette app."
+  ],
+  "75a1fd562d3104cd": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : il est déjà sur cette version ou une plus récente."
+  ],
+  "cc7d007628ea95e5": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : une mise à jour y est déjà en cours."
+  ],
+  "8854f61d55523add": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : il n’a pas pu joindre GitHub."
+  ],
+  "159fc0ac0b83d1e9": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : cet appareil n’a pas pu le joindre."
+  ],
+  "f86876440f0e435f": [
+    "Impossible de mettre à jour ",
+    ["host"],
+    " : il n’est pas revenu en 10 minutes."
+  ],
+  "43f019329c652bc0": ["Impossible de mettre à jour ", ["host"], " : ", ["message"], "."],
+  "6866dd9c8655b6f9": ["Mise à jour de ", ["host"], "…"],
+  "8b023643ab8c64ef": [["host"], " est sur yunoo ", ["version"]],
+  "f1d42b26fae9d703": ["Mettre à jour ", ["host"], " ?"],
+  "928e07362f10bff3": [
+    "yunoo sur ",
+    ["host"],
+    " passe de ",
+    ["fromVersion"],
+    " à ",
+    ["targetVersion"],
+    " et redémarre. Les tours d’agents en cours là-bas s’arrêtent et reprennent après le redémarrage."
+  ],
+  "bbcecf4812943489": "Mettre à jour",
+  "a60e4199926f5697": "Mettre à jour le serveur",
   "1c683ad0ce1116f0": "Autorisé",
   "a7074e485249126d": "Non accordé",
   "32659cddbd37d220": "Ces autorisations s’appliquent à votre route active. D’autres routes peuvent avoir des autorisations différentes.",

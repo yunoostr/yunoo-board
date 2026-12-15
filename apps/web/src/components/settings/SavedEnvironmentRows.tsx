@@ -303,6 +303,7 @@ export function SavedBackendListRow({
             <VersionGapNotice
               gap={noticeGap}
               serverUpdateText={versionGap ? null : blockedUpdateText}
+              server={{ environmentId, host: environment.label }}
             />
           ) : null}
         </>
