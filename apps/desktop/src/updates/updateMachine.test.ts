@@ -72,10 +72,20 @@ describe("updateMachine", () => {
     assert.strictEqual(Machine.onError(downloaded, "offline"), downloaded);
     assert.strictEqual(Machine.onUpdateNotAvailable(downloaded), downloaded);
     assert.strictEqual(Machine.onUpdateAvailable(downloaded, "0.3.1"), downloaded);
-    assert.deepInclude(Machine.onUpdateAvailable(downloaded, "0.3.2"), {
-      status: "available",
-      version: "0.3.2",
-    });
+  });
+
+  it("keeps a downloaded update installable until a newer one has downloaded", () => {
+    const offered = Machine.onUpdateAvailable(Machine.onCheckStart(downloaded), "0.3.2");
+    const midway = Machine.onDownloadProgress(Machine.onDownloadProgress(offered, 0), 40);
+    assert.strictEqual(midway, downloaded);
+    assert.deepInclude(
+      Machine.onDownloaded(midway, {
+        version: "0.3.2",
+        releaseNotes: null,
+        releaseUrl: "https://github.com/yunoostr/yunoo-board/releases/tag/v0.3.2",
+      }),
+      { status: "downloaded", version: "0.3.2" },
+    );
   });
 
   it("carries the auto-check flag", () => {

@@ -201,18 +201,20 @@ try {
         await new Promise((resolve) => setTimeout(resolve, 200));
         before = await updates.getState();
       }
-      const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeout));
-      const after = await Promise.race([updates.check(), late]);
+      // The bridge runs the check in the background and returns at once.
+      await updates.check();
+      const checkDeadline = Date.now() + timeout;
+      let after = await updates.getState();
+      while (after.lastCheckedAt === before.lastCheckedAt && Date.now() < checkDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        after = await updates.getState();
+      }
       return { before, after };
     }, STAGED_CHECK_TIMEOUT_MS);
-    if (staged.after === null) {
-      throw new Error(`The check did not return within ${STAGED_CHECK_TIMEOUT_MS}ms.`);
+    if (staged.after.lastCheckedAt === staged.before.lastCheckedAt) {
+      throw new Error(`The check did not finish within ${STAGED_CHECK_TIMEOUT_MS}ms.`);
     }
-    if (
-      staged.after.status !== "downloaded" ||
-      staged.after.version !== expectedVersion ||
-      staged.after.lastCheckedAt === staged.before.lastCheckedAt
-    ) {
+    if (staged.after.status !== "downloaded" || staged.after.version !== expectedVersion) {
       throw new Error(
         `The check should run and keep ${expectedVersion} downloaded, got ${JSON.stringify(staged.after)}.`,
       );

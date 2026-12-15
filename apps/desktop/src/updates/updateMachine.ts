@@ -27,7 +27,8 @@ export const initialState = (
         reason: disabledReason,
       };
 
-// A downloaded update stays installable whatever later checks find: electron-updater keeps it.
+// A downloaded update stays installable until a newer one has downloaded: Squirrel.Mac keeps the
+// staged update until it is handed the next one (electron-updater MacUpdater.quitAndInstall).
 export const onCheckStart = (state: DesktopUpdateState): DesktopUpdateState =>
   state.status === "downloaded" ? state : { ...common(state), status: "checking" };
 
@@ -41,7 +42,7 @@ export const onUpdateAvailable = (
   version: string,
   manualInstall?: DesktopUpdateManualInstall,
 ): DesktopUpdateState =>
-  state.status === "downloaded" && state.version === version
+  state.status === "downloaded"
     ? state
     : {
         ...common(state),
