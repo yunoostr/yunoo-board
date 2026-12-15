@@ -480,30 +480,34 @@ jobs:
 
       - name: Check the updated app
         run: |
+          $failures = @()
           $version = (Get-Item $env:REHEARSAL_EXECUTABLE).VersionInfo.ProductVersion
           "$env:REHEARSAL_EXECUTABLE is $version."
-          if ($version -notmatch "^$([regex]::Escape($env:REHEARSAL_TO))(\.0)?$") { throw "The installed app is $version, not $env:REHEARSAL_TO." }
+          if ($version -notmatch "^$([regex]::Escape($env:REHEARSAL_TO))(\.0)?$") { $failures += "The installed app is $version, not $env:REHEARSAL_TO." }
 
           $log = Get-Content "$env:RUNNER_TEMP\update-rehearsal\app.log" -Raw
           $downloaded = [regex]::Match($log, '(?m)^\S.*update downloaded(\r?\n\s+.*)*').Value
           $downloaded
-          if ($downloaded -notmatch 'download: differential') { throw "The update was not downloaded differentially." }
+          if ($downloaded -notmatch 'download: differential') { $failures += "The update was not downloaded differentially." }
 
           # Electron's helpers are Yunoo.exe too: a main process is one whose parent is not Yunoo.exe.
           Start-Sleep 15
-          $all = Get-CimInstance Win32_Process -Filter "Name = 'Yunoo.exe'"
+          $all = @(Get-CimInstance Win32_Process -Filter "Name = 'Yunoo.exe'")
           $main = @($all | Where-Object { $_.ParentProcessId -notin $all.ProcessId })
           $main | Format-Table ProcessId, ParentProcessId, CommandLine -AutoSize -Wrap | Out-String -Width 300
           $port = (Get-Content "$env:APPDATA\yunoo\DevToolsActivePort")[0]
-          $pages = @(Invoke-RestMethod "http://127.0.0.1:$port/json/list" | Where-Object type -eq 'page')
-          $pages | Format-Table title, url -AutoSize | Out-String -Width 300
-          if ($main.Count -ne 1 -or $pages.Count -ne 1) { throw "Expected one app with one window after the update, found $($main.Count) apps and $($pages.Count) windows." }
+          $targets = @((Invoke-WebRequest "http://127.0.0.1:$port/json/list").Content | ConvertFrom-Json)
+          $targets | Format-Table type, title, url -AutoSize | Out-String -Width 300
+          $pages = @($targets | Where-Object type -eq 'page')
+          if ($main.Count -ne 1 -or $pages.Count -ne 1) { $failures += "Expected one app with one window after the update, found $($main.Count) apps and $($pages.Count) windows." }
 
           # SmartScreen checks a file only when it carries the Mark of the Web (a Zone.Identifier stream).
           Get-ChildItem "$env:LOCALAPPDATA\yunoo-updater" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
             $streams = (Get-Item $_.FullName -Stream * | Where-Object Stream -ne ':$DATA').Stream
             "$($_.FullName): $(if ($streams) { $streams -join ', ' } else { 'no alternate stream' })"
           }
+
+          if ($failures) { throw ($failures -join "`n") }
 
       - name: Files the app fetched from the feed (requests per file)
         if: ${{ !cancelled() }}
