@@ -6,6 +6,7 @@
 // macOS's refusal and keep running N. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
@@ -25,13 +26,15 @@ const { values } = NodeUtil.parseArgs({
     "expect-version": { type: "string" },
     "artifacts-dir": { type: "string" },
     "expect-refusal": { type: "boolean", default: false },
+    // A .deb downloads nothing: the app only announces the update and its apt command.
+    "manual-update": { type: "boolean", default: false },
   },
 });
 const executable = values.executable;
 const expectedVersion = values["expect-version"];
 if (!executable || !expectedVersion) {
   throw new Error(
-    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal] [--artifacts-dir <dir>]",
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal | --manual-update] [--artifacts-dir <dir>]",
   );
 }
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
@@ -45,8 +48,26 @@ const requiredEnv = (name: string): string => {
 };
 const yunooHome = requiredEnv("YUNOO_HOME");
 const backendPort = requiredEnv("YUNOO_PORT");
-const debuggingPort = requiredEnv("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT");
+requiredEnv("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT");
 requiredEnv("YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT");
+
+// Electron writes the DevTools port to DevToolsActivePort in the app's userData folder, which
+// app.getPath("appData") holds: https://www.electronjs.org/docs/latest/api/app#appgetpathname
+// oxlint-disable-next-line yunoo/no-global-process-runtime -- Standalone Node script with no Effect runtime.
+const platform = process.platform;
+const appDataDir =
+  platform === "win32"
+    ? requiredEnv("APPDATA")
+    : platform === "darwin"
+      ? NodePath.join(NodeOS.homedir(), "Library/Application Support")
+      : (process.env.XDG_CONFIG_HOME ?? NodePath.join(NodeOS.homedir(), ".config"));
+const devToolsPortFile = NodePath.join(appDataDir, "yunoo", "DevToolsActivePort");
+
+const readDevToolsPort = (): string => {
+  const port = NodeFS.readFileSync(devToolsPortFile, "utf8").split("\n", 1)[0]?.trim();
+  if (!port) throw new Error(`${devToolsPortFile} names no port.`);
+  return port;
+};
 
 const decodeDescriptor = Schema.decodeUnknownSync(Schema.Struct({ serverVersion: Schema.String }));
 
@@ -65,7 +86,7 @@ const connectToApp = async (timeout: number): Promise<{ browser: Browser; page: 
   const deadline = Date.now() + timeout;
   for (;;) {
     try {
-      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${debuggingPort}`, {
+      const browser = await chromium.connectOverCDP(`http://127.0.0.1:${readDevToolsPort()}`, {
         timeout: 5_000,
       });
       const context = browser.contexts()[0];
@@ -89,6 +110,7 @@ const screenshot = (page: Page, name: string) =>
 NodeFS.mkdirSync(artifactsDir, { recursive: true });
 const appLogPath = NodePath.join(artifactsDir, "app.log");
 seedYunooHome(yunooHome);
+NodeFS.rmSync(devToolsPortFile, { force: true });
 
 let step = "launching the app";
 let lastServerVersion: string | null = null;
@@ -121,7 +143,14 @@ try {
   }
   console.log(`The app runs ${lastServerVersion}.`);
 
-  if (values["expect-refusal"]) {
+  if (values["manual-update"]) {
+    step = `waiting for "yunoo ${expectedVersion} is available"`;
+    await app.page
+      .getByText(`yunoo ${expectedVersion} is available`)
+      .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    await screenshot(app.page, "update-available.png");
+    console.log(`Update rehearsal passed: the app announced ${expectedVersion}.`);
+  } else if (values["expect-refusal"]) {
     // Settings › About shows the updater's error; the desktop app routes with the location hash.
     step = 'waiting for "macOS refused to install the update." in Settings › About';
     await app.page.evaluate(() => {
@@ -150,7 +179,12 @@ try {
     await screenshot(app.page, "update-ready.png");
 
     step = 'clicking "Restart to update"';
-    await app.page.getByRole("button", { name: "Restart to update" }).first().click();
+    // The app can quit before the click returns; the next step checks that it quit.
+    await app.page
+      .getByRole("button", { name: "Restart to update" })
+      .first()
+      .click()
+      .catch(() => undefined);
 
     step = `waiting for ${lastServerVersion} to quit`;
     await Promise.race([
@@ -209,12 +243,12 @@ try {
     console.error("\nLast desktop-updater lines of the app:");
     console.error(updaterLines.slice(-30).join("\n") || "(none)");
   }
+  process.exitCode = 1;
+} finally {
   const logs = NodePath.join(yunooHome, "userdata/logs");
   if (NodeFS.existsSync(logs)) {
     NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
   }
-  process.exitCode = 1;
-} finally {
   await browser?.close().catch(() => undefined);
   // Only N is our child; the app an update relaunches belongs to the runner, which ends with the job.
   if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");

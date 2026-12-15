@@ -12,11 +12,11 @@ If you installed v0.2.0, it cannot update itself: download the next version by h
 
 ### macOS
 
-The app must be signed (the release builds are) and sit in the **Applications** folder. Opened from the disk image or from a folder that is not writable, it says "Move Yunoo to the Applications folder to get updates." and **Settings → About → Updates** shows **Move to Applications**. Click it and the app moves itself and reopens. If macOS refuses an update, for example because it is not signed like the installed app, the app stays on its version and **Settings → About → Updates** says "macOS refused to install the update.".
+The app must be signed (the release builds are) and sit in the **Applications** folder. Opened from the disk image, it says "Move Yunoo to the Applications folder to get updates." and **Settings → About → Updates** shows **Move to Applications**. Click it and the app moves itself and reopens. In another folder you cannot write to, it says "Yunoo cannot update itself here. Move it to the Applications folder." and you move it yourself. If macOS refuses an update, for example because it is not signed like the installed app, the app stays on its version and **Settings → About → Updates** says "macOS refused to install the update.".
 
 ### Windows
 
-The installer runs silently when you restart: no wizard, and the app reopens when it is done. Only the changed blocks of the installer are downloaded when the previous one is still on disk. The first install from the website shows SmartScreen ("Windows protected your PC", see [Install](./install.md#windows)) because the installer is not signed. The installer the app writes itself for an update is not a download from the browser; we have not seen a SmartScreen prompt on it, but we have not tested it on a real Windows 11 machine either.
+The installer runs silently when you restart: no wizard, and the app reopens when it is done. Only the changed blocks of the installer are downloaded when the previous one is still on disk. The first install from the website shows SmartScreen ("Windows protected your PC", see [Install](./install.md#windows)) because the installer is not signed. The installer the app downloads for an update carries no Mark of the Web, the tag SmartScreen looks for, so it shows no SmartScreen prompt. We checked this on a Windows Server runner in CI, not yet on a Windows 11 PC.
 
 ### Linux
 

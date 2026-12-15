@@ -7,6 +7,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import * as Electron from "electron";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -72,8 +73,12 @@ export const make = Effect.gen(function* () {
   const localFeedBuild = yield* LocalUpdateFeedBuild;
   // The update rehearsal drives the app over DevTools, and an update relaunches it without
   // arguments, so the port comes from the environment (scripts/rehearse-desktop-update.ts).
+  // 0 picks a free port: the relaunched app starts while the updater still holds the old one.
   const rehearsalDebuggingPort = localFeedBuild
-    ? yield* Config.Port("YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT").pipe(Config.option)
+    ? yield* Config.schema(
+        Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 })),
+        "YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT",
+      ).pipe(Config.option)
     : Option.none<number>();
   return yield* Effect.sync((): DesktopPreReadyElectronOptions["Service"] => {
     if (Option.isSome(rehearsalDebuggingPort)) {

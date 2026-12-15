@@ -2,6 +2,7 @@ name: Update rehearsal
 
 # Builds a version N and N+1 of the desktop app, installs N, serves N+1 on a local feed and
 # checks that "Restart to update" brings the app back as N+1. Nothing is published.
+# The Linux and Windows jobs need no secret and run only when dispatched, from any branch.
 on:
   workflow_dispatch:
     inputs:
@@ -12,6 +13,13 @@ on:
           - signed
           - unsigned
         default: signed
+      feed:
+        description: "Linux and Windows: serve N+1 as built, or with a wrong sha512 to check that the app refuses it"
+        type: choice
+        options:
+          - valid
+          - wrong-sha512
+        default: valid
   pull_request:
     paths:
       - apps/desktop/src/updates/**
@@ -205,5 +213,319 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: update-rehearsal-macos
+          path: ${{ runner.temp }}/update-rehearsal
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux x64
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      YUNOO_DESKTOP_LOCAL_UPDATE_FEED: "1"
+      YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
+      YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "3999"
+      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "0"
+      YUNOO_PORT: "3773"
+      YUNOO_TELEMETRY_ENABLED: "false"
+      ELECTRON_ENABLE_LOGGING: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=yunoo... --filter=@yunoo/web... --filter=@yunoo/desktop... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Setup desktop build
+        uses: ./.github/actions/setup-desktop-build
+        with:
+          platform: linux
+          rust-target: x86_64-unknown-linux-gnu
+
+      # An AppImage cannot use the setuid sandbox helper, and Ubuntu 24.04 blocks the user
+      # namespaces Chromium falls back to. The relaunched app gets no --no-sandbox flag.
+      - name: Install Linux desktop libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick xvfb fuse3
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Build N
+        run: vp run dist:desktop:artifact --platform linux --target AppImage --arch x64 --build-version "$REHEARSAL_FROM" --output-dir "$RUNNER_TEMP/release-n" --verbose
+
+      - name: Build N+1
+        run: |
+          set -euo pipefail
+          vp run dist:desktop:artifact --platform linux --target AppImage --arch x64 --build-version "$REHEARSAL_TO" --output-dir "$RUNNER_TEMP/feed" --verbose
+          ls -l "$RUNNER_TEMP/release-n" "$RUNNER_TEMP/feed"
+          grep -q "^version: $REHEARSAL_TO\$" "$RUNNER_TEMP/feed/latest-linux.yml"
+
+      - name: Check N's update feed
+        run: scripts/check-update-feed-provider.sh "$RUNNER_TEMP"/release-n/*.AppImage "$RUNNER_TEMP"/release-n/*.deb
+
+      - name: Serve a wrong sha512
+        if: inputs.feed == 'wrong-sha512'
+        run: |
+          wrong=$(printf wrong | openssl dgst -sha512 -binary | base64 -w0)
+          sed -i -E "s|^( *sha512: ).*|\1$wrong|" "$RUNNER_TEMP/feed/latest-linux.yml"
+          echo "::warning::The feed serves a wrong sha512: this run must fail with the app still at $REHEARSAL_FROM."
+
+      - name: Start the update feed
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/update-rehearsal"
+          echo "ELECTRON_LOG_FILE=$RUNNER_TEMP/update-rehearsal/chromium.log" >> "$GITHUB_ENV"
+          YUNOO_DESKTOP_MOCK_UPDATE_SERVER_ROOT="$RUNNER_TEMP/feed" \
+            nohup node scripts/mock-update-server.ts > "$RUNNER_TEMP/update-rehearsal/feed.log" 2>&1 &
+          for _ in $(seq 30); do
+            curl -fsS "http://localhost:$YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT/latest-linux.yml" && exit 0
+            sleep 1
+          done
+          echo "::error::The update feed did not start."
+          cat "$RUNNER_TEMP/update-rehearsal/feed.log"
+          exit 1
+
+      # Where a user keeps an AppImage: writable, and on the same disk as ~/.cache.
+      - name: Rehearse the AppImage update
+        env:
+          YUNOO_HOME: ${{ runner.temp }}/yunoo-home-appimage
+        run: |
+          set -euo pipefail
+          appimage="$HOME/Applications/$(basename "$RUNNER_TEMP"/release-n/*.AppImage)"
+          mkdir -p "$HOME/Applications"
+          cp "$RUNNER_TEMP"/release-n/*.AppImage "$appimage"
+          chmod +x "$appimage"
+          xvfb-run -a node scripts/rehearse-desktop-update.ts --executable "$appimage" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal/appimage"
+          cmp "$appimage" "$RUNNER_TEMP"/feed/*.AppImage
+          echo "$appimage is now N+1's AppImage."
+
+      # apt owns a .deb install: the app only announces N+1, then apt installs it as a user would.
+      # The AppImage step's app may still run, so this one has its own ports and profile.
+      - name: Rehearse the .deb update
+        env:
+          YUNOO_HOME: ${{ runner.temp }}/yunoo-home-deb
+          XDG_CONFIG_HOME: ${{ runner.temp }}/xdg-config-deb
+          YUNOO_PORT: "3774"
+        run: |
+          set -euo pipefail
+          deb_n=("$RUNNER_TEMP"/release-n/*.deb)
+          package="$(dpkg-deb -f "${deb_n[0]}" Package)"
+          sudo apt-get install -y "${deb_n[0]}"
+          executable="$(grep -m1 -E '/opt/[^/]+/yunoo$' < <(dpkg -L "$package"))"
+          xvfb-run -a node scripts/rehearse-desktop-update.ts --executable "$executable" --expect-version "$REHEARSAL_TO" --manual-update --artifacts-dir "$RUNNER_TEMP/update-rehearsal/deb"
+          sudo apt-get install -y "$RUNNER_TEMP"/feed/*.deb
+          version="$(dpkg-query -W -f '${Version}' "$package")"
+          echo "apt installed yunoo $version."
+          [[ "$version" == "$REHEARSAL_TO" ]]
+          xvfb-run -a node scripts/smoke-desktop-app.ts --executable "$executable" --artifacts-dir "$RUNNER_TEMP/update-rehearsal/deb-after-update"
+
+      - name: Files the app fetched from the feed (requests per file)
+        if: ${{ !cancelled() }}
+        run: grep -oE 'Serving( file:)? .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's#^Serving( file:)? .*[/\\]([^/\\ ]+)( bytes .*)?$#\2#' | sort | uniq -c || true
+
+      - name: Upload rehearsal output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-rehearsal-linux
+          path: ${{ runner.temp }}/update-rehearsal
+          if-no-files-found: ignore
+
+  # electron-builder packages Windows on Linux, as release.yml's desktop job does.
+  windows-build:
+    name: Windows x64 build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      YUNOO_DESKTOP_LOCAL_UPDATE_FEED: "1"
+      YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=yunoo... --filter=@yunoo/web... --filter=@yunoo/desktop... --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Setup desktop build
+        uses: ./.github/actions/setup-desktop-build
+        with:
+          platform: win
+          rust-target: x86_64-pc-windows-msvc
+
+      # The JS bundle builds the Linux browser import helper whatever the target platform.
+      - name: Install the helper's build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config
+
+      - name: Build N
+        run: vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "$REHEARSAL_FROM" --output-dir "$RUNNER_TEMP/release-n" --verbose
+
+      - name: Build N+1
+        run: |
+          set -euo pipefail
+          vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version "$REHEARSAL_TO" --output-dir "$RUNNER_TEMP/feed" --verbose
+          grep -q "^version: $REHEARSAL_TO\$" "$RUNNER_TEMP/feed/latest.yml"
+
+      - name: Check N's update feed
+        run: scripts/check-update-feed-provider.sh "$RUNNER_TEMP"/release-n/*.exe
+
+      # electron-updater finds N's blockmap by swapping the version in N+1's URL.
+      - name: Add N's blockmap to the feed
+        run: |
+          cp "$RUNNER_TEMP"/release-n/*.exe.blockmap "$RUNNER_TEMP/feed/"
+          ls -l "$RUNNER_TEMP/release-n" "$RUNNER_TEMP/feed"
+
+      - name: Serve a wrong sha512
+        if: inputs.feed == 'wrong-sha512'
+        run: |
+          wrong=$(printf wrong | openssl dgst -sha512 -binary | base64 -w0)
+          sed -i -E "s|^( *sha512: ).*|\1$wrong|" "$RUNNER_TEMP/feed/latest.yml"
+          echo "::warning::The feed serves a wrong sha512: this run must fail with the app still at $REHEARSAL_FROM."
+
+      - name: Upload builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-rehearsal-windows-builds
+          path: |
+            ${{ runner.temp }}/release-n/*.exe
+            ${{ runner.temp }}/feed/*.exe
+            ${{ runner.temp }}/feed/*.blockmap
+            ${{ runner.temp }}/feed/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  windows:
+    name: Windows x64
+    needs: [windows-build]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT: "3999"
+      YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT: "0"
+      YUNOO_PORT: "3773"
+      YUNOO_TELEMETRY_ENABLED: "false"
+      ELECTRON_ENABLE_LOGGING: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@yunoo/scripts...
+          save-pnpm-store: false
+
+      - name: Download builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update-rehearsal-windows-builds
+          path: ${{ runner.temp }}
+
+      - name: Install N
+        run: |
+          $installer = Get-ChildItem "$env:RUNNER_TEMP\release-n\*.exe"
+          Start-Process -Wait -FilePath $installer.FullName -ArgumentList '/S'
+          $exe = "$env:LOCALAPPDATA\Programs\Yunoo\Yunoo.exe"
+          (Get-Item $exe).VersionInfo | Format-List FileName, ProductVersion
+          "REHEARSAL_EXECUTABLE=$exe" >> $env:GITHUB_ENV
+          "YUNOO_HOME=$env:RUNNER_TEMP\yunoo-home" >> $env:GITHUB_ENV
+          "ELECTRON_LOG_FILE=$env:RUNNER_TEMP\update-rehearsal\chromium.log" >> $env:GITHUB_ENV
+
+      # The installer reopens the app through the shell, which may start it with the user's
+      # environment rather than the installer's.
+      - name: Expose the rehearsal environment to the relaunched app
+        run: |
+          foreach ($name in 'YUNOO_HOME', 'YUNOO_PORT', 'YUNOO_TELEMETRY_ENABLED', 'YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT', 'YUNOO_DESKTOP_REMOTE_DEBUGGING_PORT', 'ELECTRON_ENABLE_LOGGING', 'ELECTRON_LOG_FILE') {
+            [Environment]::SetEnvironmentVariable($name, [Environment]::GetEnvironmentVariable($name), 'User')
+          }
+
+      # A process started in an earlier step may not outlive it on Windows, so the feed runs here.
+      - name: Rehearse the update
+        run: |
+          $out = "$env:RUNNER_TEMP\update-rehearsal"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $env:YUNOO_DESKTOP_MOCK_UPDATE_SERVER_ROOT = "$env:RUNNER_TEMP\feed"
+          $feed = Start-Process node -ArgumentList 'scripts/mock-update-server.ts' -NoNewWindow -PassThru `
+            -RedirectStandardOutput "$out\feed.log" -RedirectStandardError "$out\feed-error.log"
+          try {
+            $ready = $false
+            foreach ($i in 1..30) {
+              try { Invoke-WebRequest "http://localhost:$env:YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT/latest.yml" | Out-Null; $ready = $true; break } catch { Start-Sleep 1 }
+            }
+            if (-not $ready) { throw "The update feed did not start." }
+            node scripts/rehearse-desktop-update.ts --executable "$env:REHEARSAL_EXECUTABLE" --expect-version "$env:REHEARSAL_TO" --artifacts-dir $out
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Stop-Process -Id $feed.Id -ErrorAction SilentlyContinue
+          }
+
+      - name: Check the updated app
+        run: |
+          $failures = @()
+          $version = (Get-Item $env:REHEARSAL_EXECUTABLE).VersionInfo.ProductVersion
+          "$env:REHEARSAL_EXECUTABLE is $version."
+          if ($version -notmatch "^$([regex]::Escape($env:REHEARSAL_TO))(\.0)?$") { $failures += "The installed app is $version, not $env:REHEARSAL_TO." }
+
+          $log = Get-Content "$env:RUNNER_TEMP\update-rehearsal\app.log" -Raw
+          $downloaded = [regex]::Match($log, '(?m)^\S.*update downloaded(\r?\n\s+.*)*').Value
+          $downloaded
+          if ($downloaded -notmatch 'download: differential') { $failures += "The update was not downloaded differentially." }
+
+          # Electron's helpers are Yunoo.exe too: a main process is one whose parent is not Yunoo.exe.
+          Start-Sleep 15
+          $all = @(Get-CimInstance Win32_Process -Filter "Name = 'Yunoo.exe'")
+          $main = @($all | Where-Object { $_.ParentProcessId -notin $all.ProcessId })
+          $main | Format-Table ProcessId, ParentProcessId, CommandLine -AutoSize -Wrap | Out-String -Width 300
+          $port = (Get-Content "$env:APPDATA\yunoo\DevToolsActivePort")[0]
+          $targets = @((Invoke-WebRequest "http://127.0.0.1:$port/json/list").Content | ConvertFrom-Json)
+          $targets | Format-Table type, title, url -AutoSize | Out-String -Width 300
+          $pages = @($targets | Where-Object type -eq 'page')
+          if ($main.Count -ne 1 -or $pages.Count -ne 1) { $failures += "Expected one app with one window after the update, found $($main.Count) apps and $($pages.Count) windows." }
+
+          # SmartScreen checks a file only when it carries the Mark of the Web (a Zone.Identifier stream).
+          Get-ChildItem "$env:LOCALAPPDATA\yunoo-updater" -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object {
+            $streams = (Get-Item $_.FullName -Stream * | Where-Object Stream -ne ':$DATA').Stream
+            "$($_.FullName): $(if ($streams) { $streams -join ', ' } else { 'no alternate stream' })"
+          }
+
+          if ($failures) { throw ($failures -join "`n") }
+
+      - name: Files the app fetched from the feed (requests per file)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: grep -oE 'Serving( file:)? .*' "$RUNNER_TEMP/update-rehearsal/feed.log" | sed -E 's#^Serving( file:)? .*[/\\]([^/\\ ]+)( bytes .*)?$#\2#' | sort | uniq -c || true
+
+      - name: Upload rehearsal output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-rehearsal-windows
           path: ${{ runner.temp }}/update-rehearsal
           if-no-files-found: ignore

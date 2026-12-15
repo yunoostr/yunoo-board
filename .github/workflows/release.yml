@@ -875,6 +875,11 @@ jobs:
           path: release
           merge-multiple: true
 
+      - name: Check update feeds
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: scripts/check-update-feed-provider.sh release/yunoo-"$VERSION"-{arm64,x64}.zip release/yunoo-*.exe release/yunoo-*.AppImage release/yunoo-*.deb
+
       - name: Merge update manifests
         run: node scripts/merge-release-update-manifests.ts release
 
