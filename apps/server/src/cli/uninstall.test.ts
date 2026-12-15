@@ -120,6 +120,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("yunoo uninstall 
       const tailscale = {
         status: TAILSCALE_STATUS,
         serve: serveStatus("http://127.0.0.1:3773"),
+        prefs: {},
         changes: [],
       };
 

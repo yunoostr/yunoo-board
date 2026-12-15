@@ -5,6 +5,8 @@ import {
   DEFAULT_TAILSCALE_SERVE_PORT,
   disableTailscaleServe,
   holdsTailscaleServeRoot,
+  readTailscaleOperatorUser,
+  readTailscaleServeRootHolder,
   readTailscaleStatus,
 } from "@yunoo/tailscale";
 import * as Config from "effect/Config";
@@ -41,6 +43,7 @@ import {
   discoverPairTarget,
   MagicDnsNameMissingError,
   resolveTailscalePairingBase,
+  TailscaleOperatorRequiredError,
   TailscaleServeNotEnabledError,
 } from "./pair.ts";
 import * as CliService from "./service.ts";
@@ -109,20 +112,26 @@ const accessEnv = (access: Access) => ({
 });
 
 /**
- * Whether Tailscale Serve still holds the root route `yunoo up` made on `servePort` for this
- * home's server. Its last runtime state names the port; a clean stop clears that state, and the
- * server then took its route down itself.
+ * The loopback address Tailscale Serve forwards to for this home's server. Its last runtime state
+ * names the port; a clean stop clears that state, and the server then took its route down itself.
  */
+const serveTarget = (serverRuntimeStatePath: string) =>
+  readPersistedServerRuntimeState(serverRuntimeStatePath).pipe(
+    Effect.orElseSucceed(() => Option.none()),
+    Effect.map((state) => ({
+      host: "127.0.0.1",
+      port: Option.match(state, {
+        onNone: () => ServerConfig.DEFAULT_PORT,
+        onSome: (value) => value.port,
+      }),
+    })),
+  );
+
+/** Whether Tailscale Serve still holds the root route `yunoo up` made on `servePort` for this home's server. */
 export const holdsOwnTailscaleServe = Effect.fn("cli.up.holds_own_tailscale_serve")(
   function* (input: { readonly serverRuntimeStatePath: string; readonly servePort: number }) {
-    const state = yield* readPersistedServerRuntimeState(input.serverRuntimeStatePath).pipe(
-      Effect.orElseSucceed(() => Option.none()),
-    );
-    const port = Option.match(state, {
-      onNone: () => ServerConfig.DEFAULT_PORT,
-      onSome: (value) => value.port,
-    });
-    return yield* holdsTailscaleServeRoot(input.servePort, { host: "127.0.0.1", port }).pipe(
+    const target = yield* serveTarget(input.serverRuntimeStatePath);
+    return yield* holdsTailscaleServeRoot(input.servePort, target).pipe(
       Effect.orElseSucceed(() => false),
     );
   },
@@ -145,8 +154,17 @@ const TAILSCALE_NOT_CONNECTED =
 const tailscaleRefused = (userMessage: string) =>
   new CliError.UserError({ cause: "tailscale", userMessage });
 
-/** What Tailscale Serve needs before anything changes. */
-const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* () {
+const servePortTaken = (servePort: number, serviceEnvPath: string) =>
+  tailscaleRefused(
+    `HTTPS port ${String(servePort)} on the tailnet already serves something else. Set YUNOO_TAILSCALE_SERVE_PORT in ${serviceEnvPath} to publish yunoo on another port, then run yunoo up again.`,
+  );
+
+/** What Tailscale Serve needs, checked before anything changes or restarts. */
+const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* (input: {
+  readonly serverRuntimeStatePath: string;
+  readonly servePort: number;
+  readonly serviceEnvPath: string;
+}) {
   const status = yield* readTailscaleStatus.pipe(
     Effect.mapError((error) =>
       tailscaleRefused(
@@ -163,6 +181,20 @@ const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* () {
   if (status.httpsServeEnabled === false) {
     return yield* tailscaleRefused(new TailscaleServeNotEnabledError().message);
   }
+  // Only Linux tailscaled has an operator, and root needs none.
+  if ((yield* HostProcess.Platform) === "linux" && (yield* HostProcess.UserId) !== 0) {
+    const operator = yield* readTailscaleOperatorUser.pipe(Effect.option);
+    if (Option.isSome(operator) && operator.value !== (yield* HostProcess.Username)) {
+      return yield* tailscaleRefused(
+        new TailscaleOperatorRequiredError({ cause: "no operator" }).message,
+      );
+    }
+  }
+  const holder = yield* readTailscaleServeRootHolder(
+    input.servePort,
+    yield* serveTarget(input.serverRuntimeStatePath),
+  ).pipe(Effect.orElseSucceed(() => "none" as const));
+  if (holder === "other") return yield* servePortTaken(input.servePort, input.serviceEnvPath);
 });
 
 const ACCESS_CHOICES: ReadonlyArray<{ readonly title: string; readonly value: Access }> = [
@@ -246,10 +278,14 @@ const formatSetup = (setup: Setup, hints: Hints) => {
 const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
   setup: Setup,
   hints: Hints,
+  printedServeCommand: boolean,
 ) {
   if (setup.access === "lan") return `Run \`${hints.pair}\`. Use the code on your other device.`;
   if (setup.access === "tailscale") {
-    return setup.tailscaleUrl === null ? "" : `Tailscale: ${setup.tailscaleUrl}`;
+    if (setup.tailscaleUrl === null) return "";
+    return printedServeCommand
+      ? `Tailscale: ${setup.tailscaleUrl} once the serve command above runs.`
+      : `Tailscale: ${setup.tailscaleUrl}`;
   }
   const user = (yield* HostProcess.Username) ?? "<user>";
   return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
@@ -409,7 +445,14 @@ ${formatSetup(before, hints)}
       );
     }
   }
-  if (access === "tailscale") yield* checkTailscale();
+  const serviceEnvPath = (yield* CliService.readServiceEnv(baseDir)).path;
+  if (access === "tailscale") {
+    yield* checkTailscale({
+      serverRuntimeStatePath,
+      servePort: before.tailscaleServePort,
+      serviceEnvPath,
+    });
+  }
   const { installedVersion } = before.service;
   const newer =
     installedVersion !== undefined &&
@@ -454,13 +497,23 @@ ${formatSetup(before, hints)}
   const rollBack = before.service.installed
     ? restoreServiceEnv.pipe(Effect.andThen(service.restart.pipe(Effect.ignore)))
     : Effect.void;
+  // Publishing comes after the service runs on the new settings, so a refusal takes back a
+  // service this run installed as well.
+  const undoPublish = before.service.installed
+    ? rollBack
+    : CliService.writeServiceEnv(baseDir, {
+        YUNOO_LAN: previous.YUNOO_LAN,
+        YUNOO_TAILSCALE_SERVE: previous.YUNOO_TAILSCALE_SERVE,
+      }).pipe(Effect.andThen(service.uninstall.pipe(Effect.ignore)));
   if (before.host !== undefined) {
     yield* Console.warn(
       `YUNOO_HOST=${before.host} in service.env overrides the network choice. Remove it to apply it.`,
     );
   }
 
+  let printedServeCommand = false;
   const printServeCommand = Effect.fn(function* (reason: string) {
+    printedServeCommand = true;
     const { command } = yield* resolveHostCliCommand("serve", [
       ...baseDirArgs,
       // Explicit either way, so the shell's YUNOO_LAN or YUNOO_TAILSCALE_SERVE cannot override the choice.
@@ -528,12 +581,16 @@ ${formatSetup(before, hints)}
     // A restarted or new service needs a moment before it answers.
     const target = yield* discoverPairTarget(baseDir).pipe(
       Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
-      Effect.tapError(() => rollBack),
+      Effect.tapError(() => undoPublish),
       Effect.mapError((error) => tailscaleRefused(error.message)),
     );
     yield* resolveTailscalePairingBase({ target, servePort: before.tailscaleServePort }).pipe(
-      Effect.tapError(() => rollBack),
-      Effect.mapError((error) => tailscaleRefused(error.message)),
+      Effect.tapError(() => undoPublish),
+      Effect.mapError((error) =>
+        error._tag === "ServePortOccupiedError" || error._tag === "ServesOtherEnvironmentError"
+          ? servePortTaken(before.tailscaleServePort, serviceEnvPath)
+          : tailscaleRefused(error.message),
+      ),
     );
   }
   if (serviceRuns && before.tailscaleServe && access !== "tailscale") {
@@ -551,7 +608,7 @@ ${formatSetup(before, hints)}
   yield* Console.log(`\n${yield* formatAgents()}`);
   yield* Console.log(
     // From what took effect: a failed service step can undo a choice.
-    `\nThis machine\n${formatSetup(after, hints)}\n\n${yield* formatNextSteps(after, hints)}`,
+    `\nThis machine\n${formatSetup(after, hints)}\n\n${yield* formatNextSteps(after, hints, printedServeCommand)}`,
   );
 });
 

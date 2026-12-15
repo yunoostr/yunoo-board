@@ -18,6 +18,10 @@ export const serveStatus = (proxy: string) => ({
 export interface FakeTailscale {
   readonly status: object;
   readonly serve: object | null;
+  /** `tailscale debug prefs`. */
+  readonly prefs: object;
+  /** Every command that changes Serve exits 1. */
+  readonly serveFails?: boolean;
   /** The arguments of each command that changes Serve. */
   readonly changes: Array<ReadonlyArray<string>>;
 }
@@ -56,18 +60,20 @@ export const loginShell = (found: ReadonlyArray<string> | "hangs", tailscale?: F
     );
     if (program === "tailscale") {
       if (tailscale === undefined) return notFound;
-      const reads = args[0] === "status" || (args[0] === "serve" && args[1] === "status");
-      if (!reads) tailscale.changes.push(args);
+      const read =
+        args[0] === "status"
+          ? tailscale.status
+          : args[0] === "debug"
+            ? tailscale.prefs
+            : args[0] === "serve" && args[1] === "status"
+              ? tailscale.serve
+              : undefined;
+      if (read === undefined) tailscale.changes.push(args);
+      const fails = read === undefined && tailscale.serveFails === true;
       return Effect.succeed(
         exited(
-          Effect.succeed(ChildProcessSpawner.ExitCode(0)),
-          Stream.make(
-            new TextEncoder().encode(
-              !reads
-                ? ""
-                : JSON.stringify(args[0] === "status" ? tailscale.status : tailscale.serve),
-            ),
-          ),
+          Effect.succeed(ChildProcessSpawner.ExitCode(fails ? 1 : 0)),
+          Stream.make(new TextEncoder().encode(read === undefined ? "" : JSON.stringify(read))),
         ),
       );
     }

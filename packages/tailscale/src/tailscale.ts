@@ -313,6 +313,7 @@ export const readTailscaleStatus = readTailscaleOutput("status", ["status", "--j
 const TailscalePrefsJson = Schema.Struct({
   RunSSH: Schema.optional(Schema.Unknown),
   WantRunning: Schema.optional(Schema.Unknown),
+  OperatorUser: Schema.optional(Schema.Unknown),
 });
 
 const decodeTailscalePrefsJson = Schema.decodeEffect(Schema.fromJsonString(TailscalePrefsJson));
@@ -331,6 +332,18 @@ const parseTailscaleSshEnabled = (
 
 export const readTailscaleSshEnabled = readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
   Effect.flatMap(parseTailscaleSshEnabled),
+);
+
+/** The Linux user `tailscale set --operator` named, who may change Serve without root; null for none. */
+export const readTailscaleOperatorUser = readTailscaleOutput("debug", ["debug", "prefs"]).pipe(
+  Effect.flatMap((raw) =>
+    decodeTailscalePrefsJson(raw).pipe(
+      Effect.mapError((cause) => new TailscaleStatusParseError({ cause })),
+    ),
+  ),
+  Effect.map((prefs) =>
+    typeof prefs.OperatorUser === "string" && prefs.OperatorUser !== "" ? prefs.OperatorUser : null,
+  ),
 );
 
 export function buildTailscaleHttpsBaseUrl(input: {

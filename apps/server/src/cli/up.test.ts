@@ -15,6 +15,7 @@ import * as Terminal from "effect/Terminal";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
+import { FetchHttpClient } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 import { afterEach, vi } from "vite-plus/test";
 
@@ -22,7 +23,19 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { upsertServiceEnv } from "./service.ts";
 import { statusCommand, upCommand } from "./up.ts";
+import {
+  makePersistedServerRuntimeState,
+  persistServerRuntimeState,
+} from "../serverRuntimeState.ts";
 import { loginShell, serveStatus, TAILSCALE_STATUS } from "../testUtils/fakeSpawner.ts";
+
+const DESCRIPTOR = {
+  environmentId: "up-test-environment",
+  label: "up-test",
+  platform: { os: "linux", arch: "x64" },
+  serverVersion: "0.0.1",
+  capabilities: { repositoryIdentity: true },
+};
 
 const SERVICE = {
   supported: true,
@@ -94,7 +107,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       readonly onPath?: ReadonlyArray<string> | "hangs";
       readonly json?: object;
       /** Tailscale's status and Serve status, or not installed when absent. */
-      readonly tailscale?: { readonly status?: object; readonly serve?: object | null };
+      readonly tailscale?: {
+        readonly status?: object;
+        readonly serve?: object | null;
+        readonly prefs?: object;
+        readonly serveFails?: boolean;
+      };
+      /** A yunoo server answers on 127.0.0.1:3773, and on the tailnet once Serve publishes it. */
+      readonly serverRuns?: boolean;
+      readonly platform?: NodeJS.Platform;
+      readonly uninstalls?: number;
       /** The Serve commands that ran, each as its arguments. */
       readonly serveChanges?: ReadonlyArray<ReadonlyArray<string>>;
       /** Text in the failure. */
@@ -238,6 +260,91 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         installs: 0,
         restarts: 1,
         envAfter: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
+        label: "Tailscale publishes the route and prints its URL",
+        tailscale: {},
+        serverRuns: true,
+        serveChanges: [["serve", "--bg", "--https=443", "http://127.0.0.1:3773"]],
+        prints: [
+          "Access         Tailscale · https://box.tail1234.ts.net",
+          "Tailscale: https://box.tail1234.ts.net",
+        ],
+        installed: true,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      },
+      {
+        label: "a refused publish puts service.env back and restarts on it",
+        fails: true,
+        error: "tailscale serve failed for HTTPS port 443",
+        tailscale: { serveFails: true },
+        serverRuns: true,
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 2,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "a refused publish takes back a service this run installed",
+        fails: true,
+        error: "tailscale serve failed for HTTPS port 443",
+        tailscale: { serveFails: true },
+        serverRuns: true,
+        installed: false,
+        env: "",
+        args: ["--tailscale", "--yes"],
+        installs: 1,
+        uninstalls: 1,
+        restarts: 0,
+        envAfter: "",
+      },
+      {
+        label: "not Tailscale's operator: nothing changes or restarts",
+        fails: true,
+        error: "this user is not its operator",
+        platform: "linux",
+        tailscale: { prefs: { OperatorUser: "" } },
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "port 443 taken by another program: nothing changes or restarts",
+        fails: true,
+        error: "Set YUNOO_TAILSCALE_SERVE_PORT in <baseDir>/service.env",
+        tailscale: { serve: serveStatus("http://192.0.2.1:8080") },
+        serveChanges: [],
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "without a service manager the URL waits for the serve command",
+        tailscale: {},
+        prints: [
+          "--no-lan --tailscale-serve",
+          "Tailscale: https://box.tail1234.ts.net once the serve command above runs.",
+        ],
+        serveChanges: [],
+        installed: false,
+        status: { supported: false },
+        env: "",
+        args: ["--tailscale"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
       },
       {
         label: "status shows Tailscale and its URL",
@@ -384,6 +491,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         yield* fs.writeFileString(`${baseDir}/service.env`, input.env);
         let installs = 0;
         let restarts = 0;
+        let uninstalls = 0;
         const status = {
           ...SERVICE,
           installed: input.installed,
@@ -426,7 +534,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
                           logPath: status.logPath,
                         };
                       }),
-              uninstall: Effect.succeed(false),
+              uninstall: Effect.sync(() => {
+                uninstalls++;
+                return true;
+              }),
             }),
           ),
         );
@@ -437,14 +548,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
             : {
                 status: input.tailscale.status ?? TAILSCALE_STATUS,
                 serve: input.tailscale.serve ?? null,
-                changes: [],
+                prefs: input.tailscale.prefs ?? { OperatorUser: "me" },
+                ...(input.tailscale.serveFails === true ? { serveFails: true } : {}),
+                changes: [] as Array<ReadonlyArray<string>>,
               };
+        if (input.serverRuns === true) {
+          yield* persistServerRuntimeState({
+            path: `${baseDir}/userdata/server-runtime.json`,
+            state: yield* makePersistedServerRuntimeState({
+              config: { host: undefined, devUrl: undefined },
+              port: 3773,
+            }),
+          });
+        }
+        const published = () =>
+          tailscale?.serveFails !== true &&
+          (tailscale?.changes.some((args) => args.includes("--bg")) ?? false);
         if (input.answer !== undefined) yield* asTerminal;
         const run = input.reportStatus
           ? Command.runWith(statusCommand, { version: packageJson.version })
           : Command.runWith(upCommand, { version: packageJson.version });
         const program = run(["--base-dir", baseDir, ...input.args]).pipe(
           Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(HostProcess.Username, "me"),
+          Effect.provideService(HostProcess.UserId, 1000),
+          Effect.provideService(FetchHttpClient.Fetch, async (url) =>
+            String(url).startsWith("http://127.0.0.1:3773/") || published()
+              ? Response.json(DESCRIPTOR)
+              : new Response(null, { status: 503 }),
+          ),
+          input.platform === undefined
+            ? (effect) => effect
+            : Effect.provideService(HostProcess.Platform, input.platform),
           Effect.provideService(
             ChildProcessSpawner.ChildProcessSpawner,
             loginShell(input.onPath ?? [], tailscale),
@@ -482,7 +617,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           input.restartFails === true || input.fails === true ? "Failure" : "Success",
         );
         if (input.error !== undefined) {
-          expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(input.error);
+          expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
+            input.error.replace("<baseDir>", baseDir),
+          );
         }
         if (input.serveChanges !== undefined) {
           expect(tailscale?.changes).toEqual(input.serveChanges);
@@ -491,6 +628,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           installs: input.installs,
           restarts: input.restarts,
         });
+        expect(uninstalls).toBe(input.uninstalls ?? 0);
         expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.envAfter);
       }),
     );
