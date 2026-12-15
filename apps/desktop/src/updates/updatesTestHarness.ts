@@ -21,6 +21,7 @@ import * as IpcChannels from "../ipc/channels.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
 import * as DesktopUpdates from "./DesktopUpdates.ts";
+import { LocalUpdateFeedBuild } from "./LocalUpdateFeedBuild.ts";
 
 const decodeState = Schema.decodeUnknownSync(DesktopUpdateStateSchema);
 
@@ -237,9 +238,7 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
   });
 
   const layer = DesktopUpdates.layer.pipe(
-    Layer.provide(
-      Layer.succeed(DesktopUpdates.LocalUpdateFeedBuild, options.localFeedBuild ?? false),
-    ),
+    Layer.provide(Layer.succeed(LocalUpdateFeedBuild, options.localFeedBuild ?? false)),
     Layer.provide(layerFileSystem),
     Layer.provideMerge(layerUpdater),
     Layer.provideMerge(layerElectron),

@@ -86,7 +86,9 @@ jobs:
           rust-target: aarch64-apple-darwin
 
       # As release.yml's desktop job, without notarization: Squirrel.Mac checks the signature only.
-      - name: Configure macOS signing
+      # The files stay in RUNNER_TEMP and the signing variables go to the two build steps only, so
+      # the app under test, its server and the feed never see them.
+      - name: Write macOS signing files
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
@@ -102,26 +104,28 @@ jobs:
             echo "::error::macOS signing is incomplete: ${missing[*]}"
             exit 1
           fi
-          cert="$RUNNER_TEMP/yunoo-signing.p12"
-          (umask 077 && printf '%s' "$CSC_LINK" | base64 -D > "$cert")
+          (umask 077 && printf '%s' "$CSC_LINK" | base64 -D > "$RUNNER_TEMP/yunoo-signing.p12")
           profile="$RUNNER_TEMP/yunoo.provisionprofile"
           printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile"
           security cms -D -i "$profile" >/dev/null
-          {
-            echo "YUNOO_DESKTOP_SIGNED=true"
-            echo "YUNOO_APPLE_TEAM_ID=$APPLE_TEAM_ID"
-            echo "YUNOO_MACOS_PROVISIONING_PROFILE=$profile"
-            echo "CSC_LINK=$cert"
-            echo "CSC_KEY_PASSWORD=$CSC_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-          echo "macOS signing enabled."
 
       - name: Build N
+        env:
+          YUNOO_DESKTOP_SIGNED: "true"
+          YUNOO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          YUNOO_MACOS_PROVISIONING_PROFILE: ${{ runner.temp }}/yunoo.provisionprofile
+          CSC_LINK: ${{ runner.temp }}/yunoo-signing.p12
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: vp run dist:desktop:artifact --platform mac --target zip --arch arm64 --build-version "$REHEARSAL_FROM" --output-dir "$RUNNER_TEMP/release-n" --verbose
 
       - name: Build N+1
         env:
           NEXT_BUILD: ${{ inputs.next-build }}
+          YUNOO_DESKTOP_SIGNED: "true"
+          YUNOO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          YUNOO_MACOS_PROVISIONING_PROFILE: ${{ runner.temp }}/yunoo.provisionprofile
+          CSC_LINK: ${{ runner.temp }}/yunoo-signing.p12
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           if [[ "$NEXT_BUILD" == unsigned ]]; then
@@ -131,6 +135,10 @@ jobs:
           vp run dist:desktop:artifact --platform mac --target zip --arch arm64 --build-version "$REHEARSAL_TO" --output-dir "$RUNNER_TEMP/feed" --verbose
           ls -l "$RUNNER_TEMP/feed"
           grep -q "^version: $REHEARSAL_TO\$" "$RUNNER_TEMP/feed/latest-mac.yml"
+
+      - name: Remove macOS signing files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP/yunoo.provisionprofile"
 
       - name: Install N in /Applications
         run: |
@@ -151,6 +159,10 @@ jobs:
       - name: Start the update feed
         run: |
           set -euo pipefail
+          if env | grep -qE '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)'; then
+            echo "::error::Signing variables leaked past the build steps."
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/update-rehearsal"
           YUNOO_DESKTOP_MOCK_UPDATE_SERVER_ROOT="$RUNNER_TEMP/feed" \
             nohup node scripts/mock-update-server.ts > "$RUNNER_TEMP/update-rehearsal/feed.log" 2>&1 &

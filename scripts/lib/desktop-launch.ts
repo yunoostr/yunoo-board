@@ -32,3 +32,12 @@ export async function openSeededThread(
   await thread.click();
   await page.getByText(THREAD_MESSAGE).waitFor({ timeout });
 }
+
+// Signing and CI credentials: the app under test must not inherit them, so they never reach the
+// app's logs, which the rehearsal uploads as an artifact.
+const CREDENTIAL_ENV =
+  /^(?:CSC_|APPLE_|AZURE_|ACTIONS_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING|GITHUB_TOKEN$|GH_TOKEN$)/;
+
+export function appEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !CREDENTIAL_ENV.test(name)));
+}

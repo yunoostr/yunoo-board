@@ -11,7 +11,7 @@ import * as NodeUtil from "node:util";
 import * as Schema from "effect/Schema";
 import { chromium, type Browser, type Page } from "playwright-core";
 
-import { openSeededThread, seedYunooHome } from "./lib/desktop-launch.ts";
+import { appEnvironment, openSeededThread, seedYunooHome } from "./lib/desktop-launch.ts";
 
 const STEP_TIMEOUT_MS = 60_000;
 // The app checks 30 seconds after launch, then downloads the whole update from the mock feed.
@@ -96,7 +96,7 @@ try {
   const appLog = NodeFS.openSync(appLogPath, "a");
   child = NodeChildProcess.spawn(executable, [], {
     stdio: ["ignore", appLog, appLog],
-    env: { ...process.env, YUNOO_TELEMETRY_ENABLED: "false" },
+    env: { ...appEnvironment(process.env), YUNOO_TELEMETRY_ENABLED: "false" },
   });
   NodeFS.closeSync(appLog);
   const exited = new Promise<void>((resolve) => child?.once("exit", () => resolve()));

@@ -20,7 +20,7 @@ import {
   renderUrlHandlerDesktopEntry,
 } from "./DesktopLinuxUrlHandler.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
-import { LocalUpdateFeedBuild } from "../updates/DesktopUpdates.ts";
+import { LocalUpdateFeedBuild } from "../updates/LocalUpdateFeedBuild.ts";
 
 export interface DesktopPreReadyCommandLineReader {
   readonly hasSwitch: (switchName: string) => boolean;

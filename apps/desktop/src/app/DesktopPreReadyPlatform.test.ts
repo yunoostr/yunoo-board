@@ -60,7 +60,7 @@ vi.mock("node:child_process", () => ({
   execFileSync: execFileSyncMock,
 }));
 
-import { LocalUpdateFeedBuild } from "../updates/DesktopUpdates.ts";
+import { LocalUpdateFeedBuild } from "../updates/LocalUpdateFeedBuild.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 
