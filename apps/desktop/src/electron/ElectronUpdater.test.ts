@@ -10,25 +10,36 @@ import { vi } from "vite-plus/test";
 vi.mock("electron", () => ({ autoUpdater: undefined }));
 
 // The feed always offers `version`. Like Squirrel.Mac when it already holds that zip, the
-// download that autoDownload starts never settles.
-const feed = vi.hoisted(() => ({ version: "0.3.1", checksWithAutoDownload: [] as boolean[] }));
-const fakeUpdater = vi.hoisted(() => ({
-  autoDownload: true,
-  autoInstallOnAppQuit: true,
-  downloads: [] as string[],
-  checkForUpdates: async () => {
-    feed.checksWithAutoDownload.push(fakeUpdater.autoDownload);
-    return {
-      isUpdateAvailable: true,
-      updateInfo: { version: feed.version, releaseNotes: null },
-      downloadPromise: fakeUpdater.autoDownload ? new Promise<never>(() => undefined) : null,
-    };
-  },
-  downloadUpdate: async () => {
-    fakeUpdater.downloads.push(feed.version);
-    return [];
-  },
+// download that autoDownload starts never settles. With `squirrelFetches` off, Squirrel.Mac never
+// fetches a downloaded zip either.
+const feed = vi.hoisted(() => ({
+  version: "0.3.1",
+  squirrelFetches: true,
+  checksWithAutoDownload: [] as boolean[],
 }));
+const fakeUpdater = await vi.hoisted(async () => {
+  const { EventEmitter } = await import("node:events");
+  const updater = Object.assign(new EventEmitter(), {
+    autoDownload: true,
+    autoInstallOnAppQuit: true,
+    downloads: [] as string[],
+    checkForUpdates: async () => {
+      feed.checksWithAutoDownload.push(updater.autoDownload);
+      return {
+        isUpdateAvailable: true,
+        updateInfo: { version: feed.version, releaseNotes: null },
+        downloadPromise: updater.autoDownload ? new Promise<never>(() => undefined) : null,
+      };
+    },
+    downloadUpdate: async () => {
+      updater.downloads.push(feed.version);
+      updater.emit("update-downloaded", { version: feed.version });
+      if (!feed.squirrelFetches) await new Promise<never>(() => undefined);
+      return [];
+    },
+  });
+  return updater;
+});
 vi.mock("electron-updater", async (importOriginal) => {
   const actual = await importOriginal<typeof import("electron-updater")>();
   return { MacUpdater: actual.MacUpdater, autoUpdater: fakeUpdater };
@@ -112,6 +123,23 @@ describe("checkForUpdates with an update staged", () => {
       assert.deepEqual(feed.checksWithAutoDownload, [false, false]);
       assert.deepEqual(fakeUpdater.downloads, ["0.3.2"]);
       assert.isTrue(fakeUpdater.autoDownload);
+    }),
+  );
+
+  it.effect("gives up on a newer version Squirrel.Mac never fetches, keeping the staged one", () =>
+    Effect.gen(function* () {
+      feed.version = "0.3.3";
+      feed.squirrelFetches = false;
+      const handedOff = NodeEvents.EventEmitter.once(fakeUpdater, "update-downloaded");
+      const checking = yield* Effect.forkChild(
+        Effect.flip(make.checkForUpdates({ skipVersion: null, stagedVersion: "0.3.1" })),
+      );
+      yield* Effect.promise(() => handedOff);
+      yield* Effect.yieldNow.pipe(Effect.repeat({ times: 10 }));
+      yield* TestClock.adjust(SQUIRREL_ANSWER_TIMEOUT);
+      const error = yield* Fiber.join(checking);
+      assert.equal(error._tag, "ElectronUpdaterCheckError");
+      assert.equal(fakeUpdater.listenerCount("update-downloaded"), 0);
     }),
   );
 });
