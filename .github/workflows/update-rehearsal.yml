@@ -187,9 +187,9 @@ jobs:
           NEXT_BUILD: ${{ inputs.next-build }}
         run: |
           set -euo pipefail
-          refusal=()
-          if [[ "$NEXT_BUILD" == unsigned ]]; then refusal=(--expect-refusal); fi
-          node scripts/rehearse-desktop-update.ts --executable "$REHEARSAL_EXECUTABLE" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal" "${refusal[@]}"
+          args=(--executable "$REHEARSAL_EXECUTABLE" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal")
+          if [[ "$NEXT_BUILD" == unsigned ]]; then args+=(--expect-refusal); fi
+          node scripts/rehearse-desktop-update.ts "${args[@]}"
 
       - name: Check the updated app
         if: inputs.next-build != 'unsigned'
