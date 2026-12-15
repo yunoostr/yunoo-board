@@ -11,7 +11,8 @@ vi.mock("electron", () => ({ autoUpdater: undefined }));
 
 // The feed always offers `version`. Like Squirrel.Mac when it already holds that zip, the
 // download that autoDownload starts never settles. With `squirrelFetches` off, Squirrel.Mac never
-// fetches a downloaded zip either.
+// fetches a downloaded zip either, and like AppUpdater.downloadUpdate, a later call gets the same
+// pending download back without a new update-downloaded.
 const feed = vi.hoisted(() => ({
   version: "0.3.1",
   squirrelFetches: true,
@@ -23,6 +24,7 @@ const fakeUpdater = await vi.hoisted(async () => {
     autoDownload: true,
     autoInstallOnAppQuit: true,
     downloads: [] as string[],
+    inFlight: null as Promise<string[]> | null,
     checkForUpdates: async () => {
       feed.checksWithAutoDownload.push(updater.autoDownload);
       return {
@@ -31,11 +33,17 @@ const fakeUpdater = await vi.hoisted(async () => {
         downloadPromise: updater.autoDownload ? new Promise<never>(() => undefined) : null,
       };
     },
-    downloadUpdate: async () => {
+    downloadUpdate: () => {
       updater.downloads.push(feed.version);
+      if (updater.inFlight !== null) return updater.inFlight;
       updater.emit("update-downloaded", { version: feed.version });
-      if (!feed.squirrelFetches) await new Promise<never>(() => undefined);
-      return [];
+      const fetched = feed.squirrelFetches
+        ? Promise.resolve([])
+        : new Promise<string[]>(() => undefined);
+      updater.inFlight = fetched.finally(() => {
+        updater.inFlight = null;
+      });
+      return updater.inFlight;
     },
   });
   return updater;
@@ -126,7 +134,7 @@ describe("checkForUpdates with an update staged", () => {
     }),
   );
 
-  it.effect("gives up on a newer version Squirrel.Mac never fetches, keeping the staged one", () =>
+  it.effect("gives up on a newer version Squirrel.Mac never fetches, then fails later checks", () =>
     Effect.gen(function* () {
       feed.version = "0.3.3";
       feed.squirrelFetches = false;
@@ -140,6 +148,11 @@ describe("checkForUpdates with an update staged", () => {
       const error = yield* Fiber.join(checking);
       assert.equal(error._tag, "ElectronUpdaterCheckError");
       assert.equal(fakeUpdater.listenerCount("update-downloaded"), 0);
+      const next = yield* Effect.flip(
+        make.checkForUpdates({ skipVersion: null, stagedVersion: "0.3.1" }),
+      );
+      assert.equal(next._tag, "ElectronUpdaterCheckError");
+      assert.deepEqual(fakeUpdater.downloads, ["0.3.2", "0.3.3"]);
     }),
   );
 });
