@@ -20,7 +20,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { requestDesktopShutdownAndWait } from "../app/DesktopLifecycle.ts";
+import { relaunchStoppedApp, requestDesktopShutdownAndWait } from "../app/DesktopLifecycle.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopShutdown from "../app/DesktopShutdown.ts";
 import * as DesktopState from "../app/DesktopState.ts";
@@ -102,13 +102,17 @@ export const make = Effect.gen(function* () {
   const electronWindow = yield* ElectronWindow.ElectronWindow;
   const powerMonitor = yield* ElectronPowerMonitor.ElectronPowerMonitor;
   const shutdownContext = yield* Effect.context<
-    DesktopShutdown.DesktopShutdown | DesktopWindow.DesktopWindow
+    | DesktopShutdown.DesktopShutdown
+    | DesktopWindow.DesktopWindow
+    | ElectronApp.ElectronApp
+    | DesktopEnvironment.DesktopEnvironment
   >();
 
   const stateRef = yield* Ref.make(
     Machine.initialState(environment.appVersion, true, "not-packaged"),
   );
   const lastCheckStartRef = yield* Ref.make(Option.none<number>());
+  const refusedVersionRef = yield* Ref.make<string | null>(null);
   const checkLock = yield* Semaphore.make(1);
 
   const setState = Effect.fnUntraced(function* (
@@ -280,21 +284,35 @@ export const make = Effect.gen(function* () {
           if ((yield* Ref.get(stateRef)).status === "disabled") return;
           if (yield* Ref.get(desktopState.quitting)) return;
           yield* Ref.set(lastCheckStartRef, Option.some(yield* Clock.currentTimeMillis));
-          yield* setState(Machine.onCheckStart);
+          const staged = (yield* setState(Machine.onCheckStart)).status === "downloaded";
           yield* logInfo("checking for updates", { reason });
-          yield* electronUpdater.checkForUpdates.pipe(
-            Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: markDownloaded })),
-            Effect.catchTags({
-              ElectronUpdaterCheckError: (error) =>
-                logError(error.message, { reason, cause: String(error.cause) }).pipe(
-                  Effect.andThen(
-                    setState((state) =>
-                      state.status === "error" ? state : Machine.onError(state, error.message),
+          yield* electronUpdater
+            .checkForUpdates({
+              skipVersion: yield* Ref.get(refusedVersionRef),
+              waitForInstaller: !staged,
+            })
+            .pipe(
+              Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: markDownloaded })),
+              Effect.catchTags({
+                ElectronUpdaterCheckError: (error) =>
+                  logError(error.message, { reason, cause: String(error.cause) }).pipe(
+                    Effect.andThen(
+                      setState((state) =>
+                        state.status === "error" ? state : Machine.onError(state, error.message),
+                      ),
                     ),
                   ),
-                ),
-            }),
-          );
+                ElectronUpdaterRefusedError: (error) =>
+                  logError(error.message, {
+                    reason,
+                    version: error.version,
+                    cause: String(error.cause),
+                  }).pipe(
+                    Effect.andThen(Ref.set(refusedVersionRef, error.version)),
+                    Effect.andThen(setState((state) => Machine.onError(state, error.message))),
+                  ),
+              }),
+            );
           const checkedAt = DateTime.formatIso(yield* DateTime.now);
           yield* setState((state) => Machine.onCheckFinish(state, checkedAt));
         }),
@@ -334,6 +352,13 @@ export const make = Effect.gen(function* () {
     yield* setState((state) => Machine.onUpdateAvailable(state, version, manualInstall));
   });
 
+  const announceDownload = (version: string) =>
+    logInfo("update available", { version }).pipe(
+      Effect.andThen(setState((state) => Machine.onUpdateAvailable(state, version))),
+      // autoDownload starts the download as soon as electron-updater announces the update.
+      Effect.andThen(setState((state) => Machine.onDownloadProgress(state, 0))),
+    );
+
   const handleEvent = (
     event: ElectronUpdater.ElectronUpdaterEvent,
     manualPackage: ManualPackage | null,
@@ -341,10 +366,12 @@ export const make = Effect.gen(function* () {
     switch (event.type) {
       case "update-available":
         if (manualPackage !== null) return announceManualUpdate(event.version, manualPackage);
-        return logInfo("update available", { version: event.version }).pipe(
-          Effect.andThen(setState((state) => Machine.onUpdateAvailable(state, event.version))),
-          // autoDownload starts the download as soon as electron-updater announces the update.
-          Effect.andThen(setState((state) => Machine.onDownloadProgress(state, 0))),
+        return Ref.get(refusedVersionRef).pipe(
+          Effect.flatMap((refused) =>
+            refused === event.version
+              ? logInfo("update available, already refused by macOS", { version: event.version })
+              : announceDownload(event.version),
+          ),
         );
       case "update-not-available":
         return logInfo("no update available").pipe(
@@ -466,18 +493,21 @@ export const make = Effect.gen(function* () {
         ),
       ),
     ).pipe(
-      Effect.andThen(electronUpdater.quitAndInstall),
-      // The app has no backend or window left: if the installer never quits it, quit anyway.
-      Effect.andThen(
-        Effect.sleep(INSTALL_QUIT_TIMEOUT).pipe(
-          Effect.andThen(logError("the update installer did not quit the app", { version })),
-        ),
-      ),
+      Effect.andThen(electronUpdater.quitAndInstall.pipe(Effect.timeout(INSTALL_QUIT_TIMEOUT))),
       Effect.catchTags({
         ElectronUpdaterInstallError: (error) =>
           logError(error.message, { version, cause: String(error.cause) }),
+        TimeoutError: () => logError("the update installer did not quit the app", { version }),
       }),
-      Effect.andThen(electronApp.quit),
+      // The app has no backend or window left. On macOS nothing else will start it again; on
+      // Windows the NSIS installer may already be running and would find the relaunched app.
+      Effect.andThen(
+        environment.platform === "darwin"
+          ? logInfo("relaunching the current version", { version }).pipe(
+              Effect.andThen(relaunchStoppedApp),
+            )
+          : electronApp.quit,
+      ),
       Effect.provideContext(shutdownContext),
       Effect.forkDetach,
     );

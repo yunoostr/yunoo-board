@@ -12,7 +12,7 @@ If you installed v0.2.0, it cannot update itself: download the next version by h
 
 ### macOS
 
-The app must be signed (the release builds are) and sit in the **Applications** folder. Opened from the disk image, it says "Move Yunoo to the Applications folder to get updates." and **Settings → About → Updates** shows **Move to Applications**. Click it and the app moves itself and reopens. In another folder you cannot write to, it says "Yunoo cannot update itself here. Move it to the Applications folder." and you move it yourself.
+The app must be signed (the release builds are) and sit in the **Applications** folder. Opened from the disk image, it says "Move Yunoo to the Applications folder to get updates." and **Settings → About → Updates** shows **Move to Applications**. Click it and the app moves itself and reopens. In another folder you cannot write to, it says "Yunoo cannot update itself here. Move it to the Applications folder." and you move it yourself. If macOS refuses an update, for example because it is not signed like the installed app, the app stays on its version and **Settings → About → Updates** says "macOS refused to install the update.".
 
 ### Windows
 

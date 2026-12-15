@@ -2,7 +2,8 @@
 // Rehearses a desktop update from version N to N+1. It starts N, a build made with
 // YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1 that reads the mock update feed, opens the seeded thread,
 // waits for the update notice, clicks "Restart to update", then checks that the app comes back
-// as N+1 and still shows the thread. .github/workflows/update-rehearsal.yml runs it.
+// as N+1 and still shows the thread. With --expect-refusal, N+1 is unsigned: the app must show
+// macOS's refusal and keep running N. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -24,6 +25,7 @@ const { values } = NodeUtil.parseArgs({
     executable: { type: "string" },
     "expect-version": { type: "string" },
     "artifacts-dir": { type: "string" },
+    "expect-refusal": { type: "boolean", default: false },
     // A .deb downloads nothing: the app only announces the update and its apt command.
     "manual-update": { type: "boolean", default: false },
   },
@@ -32,7 +34,7 @@ const executable = values.executable;
 const expectedVersion = values["expect-version"];
 if (!executable || !expectedVersion) {
   throw new Error(
-    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--artifacts-dir <dir>] [--manual-update]",
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal | --manual-update] [--artifacts-dir <dir>]",
   );
 }
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
@@ -148,6 +150,27 @@ try {
       .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
     await screenshot(app.page, "update-available.png");
     console.log(`Update rehearsal passed: the app announced ${expectedVersion}.`);
+  } else if (values["expect-refusal"]) {
+    // Settings › About shows the updater's error; the desktop app routes with the location hash.
+    step = 'waiting for "macOS refused to install the update." in Settings › About';
+    await app.page.evaluate(() => {
+      window.location.hash = "#/settings/about";
+    });
+    try {
+      await app.page
+        .getByText("macOS refused to install the update.")
+        .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
+    } finally {
+      await screenshot(app.page, "update-refused.png");
+    }
+    step = `checking that the app still runs ${lastServerVersion}`;
+    const version = await readServerVersion();
+    if (child.exitCode !== null || child.signalCode !== null || version !== lastServerVersion) {
+      throw new Error(`The app should still answer as ${lastServerVersion}, got ${version}.`);
+    }
+    console.log(
+      `Update rehearsal passed: macOS refused ${expectedVersion} and ${version} stayed open.`,
+    );
   } else {
     step = `waiting for "yunoo ${expectedVersion} is ready"`;
     await app.page
