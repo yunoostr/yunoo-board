@@ -153,6 +153,7 @@ import Migration0140 from "./Migrations/140_YunooIssueViews.ts";
 import Migration0141 from "./Migrations/141_YunooIssueTasks.ts";
 import Migration0142 from "./Migrations/142_DropLegacyImports.ts";
 import Migration0143 from "./Migrations/143_DropCloudRelayLeftovers.ts";
+import Migration0144 from "./Migrations/144_ScheduledTaskBotId.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -299,6 +300,7 @@ const migrationEntries = [
   [141, "YunooIssueTasks", Migration0141],
   [142, "DropLegacyImports", Migration0142],
   [143, "DropCloudRelayLeftovers", Migration0143],
+  [144, "ScheduledTaskBotId", Migration0144],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

@@ -180,6 +180,36 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+  it.effect("adds a task's bot without losing tasks, and drops back cleanly", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 143 });
+      yield* sql`
+        INSERT INTO scheduled_tasks (
+          task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+          workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode,
+          created_by, creation_source, created_at, updated_at, next_run_at, last_run_at,
+          last_run_status, last_run_error, run_count
+        )
+        VALUES (
+          'task-1', 'Triage', 'Triage the issues', 1, '{"type":"interval","everyMs":60000}',
+          'project-1', NULL, '{"type":"root"}', '{"instanceId":"codex","model":"gpt-5"}',
+          'full-access', 'default', 'user', 'web', '2026-12-01T00:00:00.000Z',
+          '2026-12-01T00:00:00.000Z', '2026-12-01T00:01:00.000Z', NULL, 'never', NULL, 0
+        )
+      `;
+      const before = yield* sql`SELECT * FROM scheduled_tasks`;
+
+      yield* runMigrations();
+
+      const after = yield* sql`SELECT * FROM scheduled_tasks`;
+      assert.deepStrictEqual(after, [{ ...before[0], bot_id: null }]);
+      // Rolling back is one statement, and leaves the rows as they were.
+      yield* sql`ALTER TABLE scheduled_tasks DROP COLUMN bot_id`;
+      assert.deepStrictEqual(yield* sql`SELECT * FROM scheduled_tasks`, before);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect(
     "strips image bytes stored in older versions from tool rows with a viewedImagePath",
     () =>
