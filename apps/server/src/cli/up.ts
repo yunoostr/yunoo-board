@@ -486,7 +486,8 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     });
   }
   const interactive = !flags.yes && interactiveTerminal();
-  let access: Access = chosen ?? before.access;
+  // A service.env left by an uninstall must not turn Tailscale Serve back on.
+  let access: Access = chosen ?? (before.service.installed ? before.access : "ssh");
   if (chosen === undefined && interactive) {
     if (before.service.installed)
       yield* Console.log(`Current setup

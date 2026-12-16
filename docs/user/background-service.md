@@ -8,15 +8,15 @@ Run yunoo as a background user service on Linux, macOS, or Windows so your host 
 
 Install the `yunoo` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
 
-| Task                                    | Command                                                         |
-| --------------------------------------- | --------------------------------------------------------------- |
-| Set up access from other devices        | `yunoo up`                                                      |
-| Check how other devices reach it        | `yunoo status`                                                  |
-| Install and start (or repair)           | `yunoo service install`                                         |
-| Check status and log path               | `yunoo service status`                                          |
-| Restart                                 | `yunoo service restart`                                         |
-| Stop and remove from startup            | `yunoo service uninstall`                                       |
-| Remove service, launcher, and downloads | `yunoo uninstall` (keeps `~/.yunoo/userdata` and `service.env`) |
+| Task                                    | Command                                                                                   |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Set up access from other devices        | `yunoo up`                                                                                |
+| Check how other devices reach it        | `yunoo status`                                                                            |
+| Install and start (or repair)           | `yunoo service install`                                                                   |
+| Check status and log path               | `yunoo service status`                                                                    |
+| Restart                                 | `yunoo service restart`                                                                   |
+| Stop and remove from startup            | `yunoo service uninstall`                                                                 |
+| Remove service, launcher, and downloads | `yunoo uninstall` (keeps `~/.yunoo/userdata`, `worktrees` and your `service.env` entries) |
 
 - Pairing codes are never written to logs; run `yunoo pair` or `yunoo up` on the host to connect a device.
 

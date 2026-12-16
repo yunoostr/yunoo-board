@@ -22,7 +22,7 @@ See [Install yunoo](./install.md#command-line) for installation.
 | `yunoo service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
 | `yunoo install`   | Install this version as the `yunoo` command.                                                                                                        |
 | `yunoo update`    | Move to the latest release, or to `<version>`, and restart the background service. See [Updating yunoo](./updating.md).                             |
-| `yunoo uninstall` | Remove the background service, the launcher, and every downloaded version. Keeps your projects and threads (`--yes` skips the prompt).              |
+| `yunoo uninstall` | Remove the background service, the launcher, and every downloaded version. Keeps your projects, threads and worktrees (`--yes` skips the prompt).   |
 
 ## Threads, projects, and workflows
 
