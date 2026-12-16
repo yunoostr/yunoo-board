@@ -8879,6 +8879,7 @@
     ]
   ],
   "d3af76d9532aba1a": [["label"], " est déconnecté."],
+  "bd35ea6d33dc0144": ["Ajoutez d’abord un projet à ", ["name"], "."],
   "01b8bbbc2c9271d6": [
     ["name"],
     " n’a pas encore d’automatisation. Demandez à ",
@@ -8921,7 +8922,6 @@
   "6c305ab014718905": ["Dossier : ", ["folder"], " sur ", ["label"]],
   "432cf3bbd70355be": "Sections du bot",
   "f0e90fac269930df": "Fil d’Ariane du bot",
-  "d3af76d9532aba1a": [["label"], " est déconnecté."],
   "f4bf89ed2fa788be": "Bot introuvable",
   "a63e7446c4f333b2": "Ce bot n’existe plus.",
   "a87212dee280b4c9": "Aucun",
@@ -8936,6 +8936,7 @@
   "796da1566fe7622c": "Les tâches de ce bot apparaissent ici.",
   "d253c334a4c485bf": "En cours",
   "fb4516dffeebe159": "Terminé",
+  "43555442634d50a3": "Nouvelle automatisation",
   "09cc0b4b5cb9b64b": "Mémoire",
   "64f3f8e6213111b7": "Pas encore de souvenirs",
   "d8afa5f8bd8689c3": "Ce que ce bot apprend est gardé ici d’une tâche à l’autre.",

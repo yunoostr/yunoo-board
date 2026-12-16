@@ -9768,7 +9768,8 @@
       }
     ]
   ],
-  "d3af76d9532aba1a": [["label"], " jest rozłączone."],
+  "d3af76d9532aba1a": [["label"], " jest rozłączony."],
+  "bd35ea6d33dc0144": ["Najpierw dodaj projekt do ", ["name"], "."],
   "01b8bbbc2c9271d6": [
     ["name"],
     " nie ma jeszcze automatyzacji. Poproś ",
@@ -9811,7 +9812,6 @@
   "6c305ab014718905": ["Folder: ", ["folder"], " na ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], " jest rozłączony."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -9826,6 +9826,7 @@
   "796da1566fe7622c": "Tasks this bot works on appear here.",
   "d253c334a4c485bf": "In progress",
   "fb4516dffeebe159": "Gotowe",
+  "43555442634d50a3": "Nowa automatyzacja",
   "09cc0b4b5cb9b64b": "Pamięć",
   "64f3f8e6213111b7": "No memories yet",
   "d8afa5f8bd8689c3": "What this bot learns is kept here between tasks.",
