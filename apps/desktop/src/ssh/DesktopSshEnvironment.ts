@@ -83,6 +83,8 @@ export interface DesktopSshEnvironmentLayerOptions {
   readonly resolveLauncherId?: Effect.Effect<string | null>;
 }
 
+const DEV_REMOTE_YUNOO_VERSION_ENV = "YUNOO_DEV_REMOTE_YUNOO_VERSION";
+
 export const resolveDesktopSshCliRunner = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   env: NodeJS.ProcessEnv,
@@ -95,6 +97,15 @@ export const resolveDesktopSshCliRunner = (
     };
   }
   const releaseBaseUrl = env[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
+  if (!environment.isPackaged) {
+    // A dev app's version is Electron's, which names no yunoo release.
+    const devVersion = env[DEV_REMOTE_YUNOO_VERSION_ENV]?.trim() || undefined;
+    return {
+      preferInstalled: devVersion === undefined,
+      ...(devVersion === undefined ? {} : { archiveVersion: devVersion }),
+      ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
+    };
+  }
   return {
     archiveVersion: environment.appVersion,
     ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
