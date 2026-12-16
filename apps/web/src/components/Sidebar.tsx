@@ -3850,9 +3850,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/bots" });
               }}
-              onOpenBot={(bot) => {
+              onOpenBot={(environmentId, bot) => {
                 if (isMobile) setOpenMobile(false);
-                void router.navigate({ to: "/bots/$botId", params: { botId: bot.id } });
+                void router.navigate({
+                  to: "/bots/$environmentId/$botId",
+                  params: { environmentId, botId: bot.id },
+                });
               }}
               onOpenThread={(threadRef) => void navigateToThread(threadRef)}
             />

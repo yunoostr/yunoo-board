@@ -1,0 +1,64 @@
+import type { Bot, EnvironmentId } from "@yunoo/contracts";
+
+/** A bot with the environment it lives on: bot ids are only unique within one environment. */
+export interface EnvironmentBot {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+}
+
+/** The bot `botId` of `environmentId`, or undefined when that environment has no such bot. */
+export function findEnvironmentBot(
+  entries: ReadonlyArray<EnvironmentBot>,
+  environmentId: string,
+  botId: string,
+): EnvironmentBot | undefined {
+  return entries.find((entry) => entry.environmentId === environmentId && entry.bot.id === botId);
+}
+
+/**
+ * Where an address without an environment points: the bot of that id on the primary environment,
+ * else the only bot of that id. Null when there are several or none.
+ */
+export function resolveLegacyBot(
+  entries: ReadonlyArray<EnvironmentBot>,
+  primaryEnvironmentId: EnvironmentId | null,
+  botId: string,
+): EnvironmentBot | null {
+  const matches = entries.filter((entry) => entry.bot.id === botId);
+  return (
+    matches.find((entry) => entry.environmentId === primaryEnvironmentId) ??
+    (matches.length === 1 ? matches[0] : undefined) ??
+    null
+  );
+}
+
+export type LegacyBotTarget =
+  | { readonly kind: "waiting" }
+  | { readonly kind: "none" }
+  | { readonly kind: "bot"; readonly entry: EnvironmentBot };
+
+/**
+ * Where an address without an environment goes, once the bots it could mean are known. It aimed at
+ * the primary environment, so it waits for that one to answer (unless its bot is already here)
+ * before picking another's. `gaveUp` ends the wait for an environment that never answers.
+ */
+export function legacyBotTarget(input: {
+  readonly entries: ReadonlyArray<EnvironmentBot>;
+  readonly loaded: boolean;
+  readonly answered: ReadonlyArray<EnvironmentId>;
+  readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly botId: string;
+  readonly gaveUp: boolean;
+}): LegacyBotTarget {
+  const { entries, primaryEnvironmentId, botId } = input;
+  const onPrimary = entries.find(
+    (entry) => entry.environmentId === primaryEnvironmentId && entry.bot.id === botId,
+  );
+  if (onPrimary !== undefined) return { kind: "bot", entry: onPrimary };
+  const primaryPending =
+    primaryEnvironmentId !== null && !input.answered.includes(primaryEnvironmentId);
+  if (!input.gaveUp && (primaryPending || !input.loaded)) return { kind: "waiting" };
+  if (!input.loaded && entries.length === 0) return { kind: "waiting" };
+  const entry = resolveLegacyBot(entries, primaryEnvironmentId, botId);
+  return entry === null ? { kind: "none" } : { kind: "bot", entry };
+}

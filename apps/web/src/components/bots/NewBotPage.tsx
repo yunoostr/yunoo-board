@@ -110,7 +110,10 @@ export function NewBotPage(props: {
           return;
         }
       }
-      await navigate({ to: "/bots/$botId", params: { botId: result.value.id } });
+      await navigate({
+        to: "/bots/$environmentId/$botId",
+        params: { environmentId, botId: result.value.id },
+      });
       return;
     }
     running.current = false;

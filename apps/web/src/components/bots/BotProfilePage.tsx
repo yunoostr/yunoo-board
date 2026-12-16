@@ -1,18 +1,13 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
-import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, BotMemoryPath, BotMessage, EnvironmentId } from "@yunoo/contracts";
 import { ArrowLeftIcon, PencilIcon } from "lucide-react";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import {
-  usePrimaryBotDetails,
-  usePrimaryBotMail,
-  usePrimaryBotMemory,
-  usePrimaryBots,
-} from "~/state/bots";
+import { useBotDetails, useBotMemory, useEnvironmentBots, usePrimaryBotMail } from "~/state/bots";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
@@ -27,6 +22,7 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
+import { findEnvironmentBot } from "./botAddress.logic";
 import { Bouille } from "./Bouille";
 import {
   botActivityFeed,
@@ -40,6 +36,7 @@ import {
   type MemoryEntry,
 } from "./botProfile.logic";
 
+const NO_MAIL: ReadonlyArray<BotMessage> = [];
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
@@ -89,9 +86,15 @@ function BotNotFound() {
   );
 }
 
-function ProfileTab({ bot }: { readonly bot: Bot }) {
+function ProfileTab({
+  environmentId,
+  bot,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+}) {
   const resolve = useMessages();
-  const details = usePrimaryBotDetails(bot.id);
+  const details = useBotDetails(environmentId, bot.id);
   const projects = useProjects();
   const projectTitles = bot.projects.flatMap((id) => {
     const title = projects.find((project) => project.id === id)?.title;
@@ -247,8 +250,13 @@ function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
   );
 }
 
-function MemoryFile(props: { botId: BotId; path: BotMemoryPath; onBack: () => void }) {
-  const memory = usePrimaryBotMemory(props.botId, props.path);
+function MemoryFile(props: {
+  environmentId: EnvironmentId;
+  botId: BotId;
+  path: BotMemoryPath;
+  onBack: () => void;
+}) {
+  const memory = useBotMemory(props.environmentId, props.botId, props.path);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -269,12 +277,25 @@ function MemoryFile(props: { botId: BotId; path: BotMemoryPath; onBack: () => vo
   );
 }
 
-function MemoryTab({ botId }: { readonly botId: BotId }) {
+function MemoryTab({
+  environmentId,
+  botId,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+}) {
   const [openPath, setOpenPath] = useState<BotMemoryPath | null>(null);
   const shortDate = useShortDate();
-  const index = usePrimaryBotMemory(botId, "MEMORY.md" as BotMemoryPath);
+  const index = useBotMemory(environmentId, botId, "MEMORY.md" as BotMemoryPath);
   if (openPath !== null) {
-    return <MemoryFile botId={botId} path={openPath} onBack={() => setOpenPath(null)} />;
+    return (
+      <MemoryFile
+        environmentId={environmentId}
+        botId={botId}
+        path={openPath}
+        onBack={() => setOpenPath(null)}
+      />
+    );
   }
   if (index.data === null) {
     return <Muted>{index.error ?? <T>Loading…</T>}</Muted>;
@@ -413,13 +434,18 @@ function ActivityFilter<Value extends string>(props: {
 
 function ActivityTab(props: {
   readonly bot: Bot;
-  readonly environmentId: EnvironmentId | null;
+  readonly environmentId: EnvironmentId;
   readonly threads: ReadonlyArray<BotThread>;
 }) {
   const gt = useGT();
   const shortDateTime = useShortDateTime();
-  const { messages } = usePrimaryBotMail();
-  const { bots, loaded } = usePrimaryBots();
+  const mail = usePrimaryBotMail();
+  // The mail is the primary environment's for now: another environment's bot has none to show.
+  const messages = mail.environmentId === props.environmentId ? mail.messages : NO_MAIL;
+  const { entries: environmentBots, loaded } = useEnvironmentBots();
+  const bots = environmentBots.flatMap((entry) =>
+    entry.environmentId === props.environmentId ? [entry.bot] : [],
+  );
   const [direction, setDirection] = useState<ActivityDirection>("all");
   const [kind, setKind] = useState<ActivityKind>("all");
   const entries = botActivityFeed(props.threads, messages, props.bot.id);
@@ -502,7 +528,7 @@ function ActivityTab(props: {
   );
 }
 
-function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab: BotProfileTab }) {
+function BotProfile(props: { bot: Bot; environmentId: EnvironmentId; tab: BotProfileTab }) {
   const { bot, environmentId } = props;
   const gt = useGT();
   const navigate = useNavigate();
@@ -539,7 +565,12 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab:
         </div>
         <Button
           variant="outline"
-          onClick={() => void navigate({ href: `/settings/bots/${bot.id}` })}
+          onClick={() =>
+            void navigate({
+              to: "/settings/bots/$environmentId/$botId",
+              params: { environmentId, botId: bot.id },
+            })
+          }
         >
           <PencilIcon />
           <T>Edit</T>
@@ -561,13 +592,13 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab:
           </Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="profile" className="outline-none">
-          <ProfileTab bot={bot} />
+          <ProfileTab environmentId={environmentId} bot={bot} />
         </Tabs.Panel>
         <Tabs.Panel value="tasks" className="outline-none">
           <TasksTab threads={threads} />
         </Tabs.Panel>
         <Tabs.Panel value="memory" className="outline-none">
-          <MemoryTab botId={bot.id} />
+          <MemoryTab environmentId={environmentId} botId={bot.id} />
         </Tabs.Panel>
         <Tabs.Panel value="activity" className="outline-none">
           <ActivityTab bot={bot} environmentId={environmentId} threads={threads} />
@@ -578,15 +609,18 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId | null; tab:
 }
 
 export function BotProfilePage({
+  environmentId,
   botId,
   tab = "profile",
 }: {
+  readonly environmentId: string;
   readonly botId: string;
   readonly tab?: BotProfileTab | undefined;
 }) {
   const gt = useGT();
-  const { environmentId, bots, loaded } = usePrimaryBots();
-  const bot = bots.find((candidate) => candidate.id === botId);
+  const { entries, loaded } = useEnvironmentBots();
+  const found = findEnvironmentBot(entries, environmentId, botId);
+  const bot = found?.bot;
   return (
     <SidebarInset
       {...workspaceAreaProps("bot-profile", 1)}
@@ -609,11 +643,11 @@ export function BotProfilePage({
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-          {bot !== undefined ? (
+          {found !== undefined ? (
             <BotProfile
-              key={`${bot.id}:${tab}`}
-              bot={bot}
-              environmentId={environmentId}
+              key={`${found.environmentId}:${found.bot.id}:${tab}`}
+              bot={found.bot}
+              environmentId={found.environmentId}
               tab={tab}
             />
           ) : loaded ? (

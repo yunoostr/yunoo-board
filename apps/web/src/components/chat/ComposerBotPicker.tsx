@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { usePrimaryBots, usePrimaryBotSkills } from "~/state/bots";
+import { useBotSkills, usePrimaryBots } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
 import { BotFace } from "../bots/BotFace";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -33,7 +33,9 @@ export function useComposerBotSkills(bot: Bot | null): {
   skills: ReadonlyArray<ServerProviderSkill> | null;
   loaded: boolean;
 } {
-  const loadedSkills = usePrimaryBotSkills(bot?.id ?? null).data;
+  // Bots here are the primary environment's own until the composer reads each thread's environment.
+  const { environmentId } = usePrimaryBots();
+  const loadedSkills = useBotSkills(environmentId, bot?.id ?? null).data;
   if (bot === null) return { skills: null, loaded: true };
   return { skills: botComposerSkills(loadedSkills ?? [], bot), loaded: loadedSkills !== null };
 }

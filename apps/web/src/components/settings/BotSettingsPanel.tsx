@@ -27,7 +27,8 @@ import {
   providerInstanceEntriesFor,
   resolveSelectableProviderInstanceEntry,
 } from "~/providerInstances";
-import { botEnvironment, usePrimaryBotDetails, usePrimaryBots } from "~/state/bots";
+import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots";
+import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { shellEnvironment } from "~/state/shell";
@@ -482,7 +483,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
   const { environmentId, bot } = props;
   const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
   const setPicture = useAtomCommand(botEnvironment.setPicture, { reportFailure: false });
-  const details = usePrimaryBotDetails(bot.id);
+  const details = useBotDetails(environmentId, bot.id);
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`;
@@ -618,14 +619,19 @@ function Message({ children }: { children: ReactNode }) {
   );
 }
 
-/** `botId` comes from the address bar, so it may name no bot at all. */
-export function BotSettingsPanel({ botId }: { botId: string }) {
+/** `environmentId` and `botId` come from the address bar, so they may name no bot at all. */
+export function BotSettingsPanel({
+  environmentId,
+  botId,
+}: {
+  environmentId: string;
+  botId: string;
+}) {
   const gt = useGT();
-  const { environmentId, bots, loaded } = usePrimaryBots();
-  const bot = bots.find((candidate) => candidate.id === botId);
-  if (environmentId === null || (!loaded && bot === undefined))
-    return <Message>{gt`Loading…`}</Message>;
-  if (bot === undefined) {
+  const { entries, loaded } = useEnvironmentBots();
+  const found = findEnvironmentBot(entries, environmentId, botId);
+  if (!loaded && found === undefined) return <Message>{gt`Loading…`}</Message>;
+  if (found === undefined) {
     return (
       <Message>
         {gt`This bot does not exist.`}{" "}
@@ -635,5 +641,11 @@ export function BotSettingsPanel({ botId }: { botId: string }) {
       </Message>
     );
   }
-  return <BotPanelBody key={bot.id} environmentId={environmentId} bot={bot} />;
+  return (
+    <BotPanelBody
+      key={`${found.environmentId}:${found.bot.id}`}
+      environmentId={found.environmentId}
+      bot={found.bot}
+    />
+  );
 }
