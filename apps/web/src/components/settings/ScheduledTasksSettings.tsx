@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import type {
+  Bot,
   EnvironmentId,
   OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
@@ -80,7 +81,9 @@ import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
+import { useEnvironmentBots } from "../../state/bots";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { ConnectionStatusDot, connectionPhaseDotClassName } from "../ConnectionStatusDot";
@@ -107,6 +110,8 @@ import {
   scheduleLabel,
   scheduledTaskDefaultModel,
   weekdayShortLabel,
+  botIdChange,
+  firstBotProjectId,
   taskToDraft,
   unbindDraftFromThread,
   type DraftState,
@@ -203,6 +208,8 @@ const EMPTY_DRAFT: DraftState = {
   threadId: "",
   savedThreadId: "",
   threadMode: "new_thread",
+  botId: "",
+  savedBotId: "",
   workspaceMode: "worktree",
   baseRef: "",
   startFromOrigin: true,
@@ -780,14 +787,20 @@ export function ScheduledTaskRow({
   environmentId,
   task,
   timeZone,
+  showBot = true,
   onEdit,
 }: {
   readonly environmentId: EnvironmentId;
   readonly task: ScheduledTask;
   readonly timeZone: string | undefined;
+  /** False on the bot's own page, where its name would repeat the page. */
+  readonly showBot?: boolean;
   readonly onEdit: () => void;
 }) {
   const messages = useMessages();
+  const bot = useEnvironmentBots().entries.find(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === task.botId,
+  )?.bot;
   const locale = useLocale();
   const gt = useGT();
   const canOperate = useAtomValue(
@@ -835,7 +848,24 @@ export function ScheduledTaskRow({
   };
   return (
     <SettingsRow
-      title={task.title}
+      title={
+        showBot && bot ? (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{task.title}</span>
+            <Link
+              to="/bots/$environmentId/$botId"
+              params={{ environmentId, botId: bot.id }}
+              search={{ tab: "automations" }}
+              className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground hover:text-foreground"
+            >
+              <StillBotAvatar environmentId={environmentId} bot={bot} size={14} />
+              {bot.name}
+            </Link>
+          </span>
+        ) : (
+          task.title
+        )
+      }
       description={<span className="line-clamp-2">{task.prompt}</span>}
       status={
         <div className="flex flex-wrap items-center gap-2">
@@ -1240,10 +1270,13 @@ function WebhookEndpointField({
 export function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
+  initialBot,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  /** A new task starts as this bot's, in its first project. */
+  readonly initialBot?: Bot | undefined;
   readonly onClose: () => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -1261,6 +1294,7 @@ export function ScheduledTaskEditorDialog({
         <ScheduledTaskEditorForm
           initialEnvironmentId={initialEnvironmentId}
           task={task}
+          initialBot={initialBot}
           saving={saving}
           onSavingChange={setSaving}
           onClose={onClose}
@@ -1444,12 +1478,14 @@ function ScheduledTaskDestination({
 function ScheduledTaskEditorForm({
   initialEnvironmentId,
   task,
+  initialBot,
   saving,
   onSavingChange: setSaving,
   onClose,
 }: {
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
+  readonly initialBot: Bot | undefined;
   readonly saving: boolean;
   readonly onSavingChange: (saving: boolean) => void;
   readonly onClose: () => void;
@@ -1492,12 +1528,18 @@ function ScheduledTaskEditorForm({
     "webhookTasks",
     messages,
   );
+  const environmentBots = useEnvironmentBots().entries.filter(
+    (entry) => entry.environmentId === environmentId,
+  );
   const [draft, setDraft] = useState<DraftState>(() =>
     task
       ? taskToDraft(task)
       : {
           ...EMPTY_DRAFT,
-          projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
+          projectId:
+            (initialBot && firstBotProjectId(initialBot, scopedProjects)) ||
+            defaultScheduledTaskProjectId(scopedProjects, scope),
+          botId: initialBot?.id ?? "",
         },
   );
   // Pinned first. The chosen project stays listed after it is archived.
@@ -1658,6 +1700,7 @@ function ScheduledTaskEditorForm({
       threadId: draft.threadId ? (draft.threadId as ThreadId) : null,
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
+      ...botIdChange(draft),
       workspaceStrategy,
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
@@ -1713,6 +1756,7 @@ function ScheduledTaskEditorForm({
                 setDraft((current) => ({
                   ...unbindDraftFromThread(current),
                   projectId: defaultScheduledTaskProjectId(projectsOn(next.environmentId), scope),
+                  botId: "",
                   modelSelection: null,
                   baseRef: "",
                   startFromOrigin: true,
@@ -1865,6 +1909,33 @@ function ScheduledTaskEditorForm({
               </Select>
             </Field>
           </div>
+
+          <Field label={gt`Bot`} htmlFor="scheduled-task-bot">
+            <Select
+              value={draft.botId}
+              onValueChange={(botId) => setDraft((current) => ({ ...current, botId: botId ?? "" }))}
+            >
+              <SelectTrigger size="sm" id="scheduled-task-bot">
+                <SelectValue>
+                  {environmentBots.find((entry) => entry.bot.id === draft.botId)?.bot.name ??
+                    (draft.botId === "" ? gt`None` : draft.botId)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectPopup>
+                <SelectItem value="" label={gt`None`}>
+                  <T>None</T>
+                </SelectItem>
+                {environmentBots.map(({ bot }) => (
+                  <SelectItem key={bot.id} value={bot.id} label={bot.name}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <StillBotAvatar environmentId={environmentId} bot={bot} size={16} />
+                      <span className="truncate">{bot.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </Field>
 
           {draft.workspaceMode === "worktree" ? (
             <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">

@@ -8370,6 +8370,7 @@
     ]
   ],
   "d3af76d9532aba1a": [["label"], " は切断されています。"],
+  "bd35ea6d33dc0144": [["name"], " にまずプロジェクトを追加してください。"],
   "01b8bbbc2c9271d6": [
     ["name"],
     "にはまだオートメーションがありません。",
@@ -8426,6 +8427,7 @@
   "796da1566fe7622c": "Tasks this bot works on appear here.",
   "d253c334a4c485bf": "In progress",
   "fb4516dffeebe159": "完了",
+  "43555442634d50a3": "新しい自動化",
   "09cc0b4b5cb9b64b": "メモリ",
   "64f3f8e6213111b7": "No memories yet",
   "d8afa5f8bd8689c3": "What this bot learns is kept here between tasks.",
