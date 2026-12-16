@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
@@ -11,17 +10,19 @@ import { useEffect, useRef, useState } from "react";
 import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { botEnvironment, usePrimaryBots } from "~/state/bots";
+import { botEnvironment, useBotCreation, useEnvironmentBots } from "~/state/bots";
 import { type BotDraft, useBotDraftStore } from "~/state/botDraft";
-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { useEnvironmentProviders } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SidebarInset } from "../ui/sidebar";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
+import { hasBotProviderReady } from "./botAddress.logic";
 import { Bouille } from "./Bouille";
 import { TEAM_LEAD_TEMPLATE } from "./teamLeadTemplate";
 
@@ -37,12 +38,10 @@ export function NewBotPage(props: {
   const m = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  const { bots, loaded } = usePrimaryBots();
+  const { entries, loaded } = useEnvironmentBots();
   const create = useAtomCommand(botEnvironment.create, { reportFailure: false });
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
   const template = props.template === undefined ? null : TEAM_LEAD_TEMPLATE;
-  const canCreate = useAtomValue(botEnvironment.create.permissionAtom(environmentId));
   const stored = useBotDraftStore((state) => state.draft);
   const setDraft = useBotDraftStore((state) => state.set);
   const draft: BotDraft = stored ?? {
@@ -50,7 +49,13 @@ export function NewBotPage(props: {
     role: props.role,
     color: props.color,
     accessory: template?.accessory ?? null,
+    environmentId: null,
   };
+  const { options, environmentId, environmentLabel, showChoice } = useBotCreation(
+    draft.environmentId,
+  );
+  const providers = useEnvironmentProviders();
+  const environmentProviders = environmentId === null ? undefined : providers.get(environmentId);
   const [error, setError] = useState<string | null>(null);
   // Two clicks can arrive before the render that disables the button.
   const running = useRef(false);
@@ -62,6 +67,7 @@ export function NewBotPage(props: {
       role: props.role,
       color: props.color,
       accessory: props.template === undefined ? null : TEAM_LEAD_TEMPLATE.accessory,
+      environmentId: null,
     });
     return () => setDraft(null);
   }, [props.role, props.color, props.template, setDraft]);
@@ -69,7 +75,7 @@ export function NewBotPage(props: {
   const suggested = matchAccessory(draft.role);
   const accessory: YunooAccessory = draft.accessory ?? suggested ?? "glasses";
   const name = draft.name.trim();
-  const disabled = environmentId === null || !canCreate;
+  const disabled = environmentId === null;
   const names = {
     headphones: gt`Headphones`,
     glasses: gt`Glasses`,
@@ -156,7 +162,7 @@ export function NewBotPage(props: {
               >
                 <div className="flex flex-col gap-1">
                   <h1 className="text-2xl font-semibold">
-                    {bots.length === 0 ? gt`Your first bot` : gt`New bot`}
+                    {entries.length === 0 ? gt`Your first bot` : gt`New bot`}
                   </h1>
                   <p className="text-sm text-muted-foreground">
                     <T>A name and a role. yunoo suggests the character, you can change it.</T>
@@ -194,6 +200,51 @@ export function NewBotPage(props: {
                         : gt`${{ accessory: names[suggested] }} suggested from the role.`}
                   </p>
                 </div>
+                {showChoice ? (
+                  <div className="flex flex-col gap-1.5">
+                    <Label htmlFor="new-bot-environment">
+                      <T>Environment</T>
+                    </Label>
+                    <Select
+                      value={environmentId}
+                      onValueChange={(id) => {
+                        const next = options.find((option) => option.environmentId === id);
+                        if (next !== undefined)
+                          setDraft({ ...draft, environmentId: next.environmentId });
+                      }}
+                    >
+                      <SelectTrigger id="new-bot-environment" size="sm">
+                        <SelectValue>{environmentLabel}</SelectValue>
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {options.map((option) => (
+                          <SelectItem
+                            key={option.environmentId}
+                            value={option.environmentId}
+                            label={option.label}
+                            disabled={!option.canCreate}
+                          >
+                            <span className="block truncate">{option.label}</span>
+                            {option.canCreate ? null : (
+                              <span className="block text-xs text-muted-foreground">
+                                {gt`You can't create bots on ${{ environment: option.label }}.`}
+                              </span>
+                            )}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      {gt`Its folder, tasks and mail live on ${{ environment: environmentLabel ?? "" }}.`}
+                    </p>
+                    {environmentProviders !== undefined &&
+                    !hasBotProviderReady(environmentProviders) ? (
+                      <p role="status" className="text-xs text-warning-foreground">
+                        {gt`Claude and Codex aren't set up on ${{ environment: environmentLabel ?? "" }}. ${{ bot: name === "" ? gt`This bot` : name }} won't be able to take tasks until one is.`}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="flex flex-col gap-1.5">
                   <span id="new-bot-color" className="text-sm font-medium">
                     <T>Color</T>

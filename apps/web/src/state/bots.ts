@@ -4,8 +4,14 @@ import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMa
 import type { Bot, BotId, BotMemoryPath, BotMessage, EnvironmentId } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
-import type { EnvironmentBot } from "../components/bots/botAddress.logic";
+import {
+  resolveCreationEnvironmentId,
+  type BotCreationOption,
+  type EnvironmentBot,
+} from "../components/bots/botAddress.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
+import { useConnectedEnvironmentIds, useEnvironments } from "./environments";
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentQueryDataAtom, useEnvironmentQuery, useEnvironmentQueryData } from "./query";
@@ -95,15 +101,49 @@ export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
 }
 
-/**
- * True when this computer's own server lets the user create a bot. New bot only creates there
- * until it can choose an environment, so a button for any other environment would lead nowhere.
- */
+const botCreatePermissionsAtom = environmentAtomList(
+  "web-bot-create-permissions",
+  botEnvironment.create.permissionAtom,
+);
+
+/** The connected environments New bot can offer, each with whether this session may create there. */
+function useBotCreationOptions(): ReadonlyArray<BotCreationOption> {
+  const connected = useConnectedEnvironmentIds();
+  const { environments } = useEnvironments();
+  const permissions = useAtomValue(botCreatePermissionsAtom(environmentIdsKey(connected)));
+  return connected.map((environmentId, index) => ({
+    environmentId,
+    label: environments.find((entry) => entry.environmentId === environmentId)?.label ?? "",
+    canCreate: permissions[index] === true,
+  }));
+}
+
+/** True when some connected environment lets the user create a bot. */
 export function useCanCreateBot(): boolean {
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  return (
-    useAtomValue(botEnvironment.create.permissionAtom(environmentId)) && environmentId !== null
-  );
+  return useBotCreationOptions().some((option) => option.canCreate);
+}
+
+/**
+ * Where New bot creates, given the environment the user picked (null: none yet). The choice only
+ * shows when more than one environment allows creating a bot.
+ */
+export function useBotCreation(chosen: EnvironmentId | null): {
+  readonly options: ReadonlyArray<BotCreationOption>;
+  readonly environmentId: EnvironmentId | null;
+  readonly environmentLabel: string | null;
+  readonly showChoice: boolean;
+} {
+  const options = useBotCreationOptions();
+  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const environmentId = resolveCreationEnvironmentId(options, primaryEnvironmentId, chosen);
+  const showChoice = options.filter((option) => option.canCreate).length > 1;
+  return {
+    options,
+    environmentId,
+    environmentLabel:
+      options.find((option) => option.environmentId === environmentId)?.label ?? null,
+    showChoice,
+  };
 }
 
 /** The bot with its `SOUL.md` instructions. */

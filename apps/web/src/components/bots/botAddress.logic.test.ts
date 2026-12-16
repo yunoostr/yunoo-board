@@ -1,10 +1,13 @@
-import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, EnvironmentId, ServerProvider } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   findEnvironmentBot,
+  hasBotProviderReady,
   legacyBotTarget,
+  resolveCreationEnvironmentId,
   resolveLegacyBot,
+  type BotCreationOption,
   type EnvironmentBot,
 } from "./botAddress.logic";
 
@@ -14,6 +17,8 @@ const entry = (environmentId: string, id: string): EnvironmentBot => ({
   bot: bot(id),
 });
 const mac = "mac" as EnvironmentId;
+const vps = "vps" as EnvironmentId;
+const lab = "lab" as EnvironmentId;
 
 describe("findEnvironmentBot", () => {
   it("tells two bots of the same id apart by environment", () => {
@@ -87,5 +92,60 @@ describe("legacyBotTarget", () => {
       entry: base.entries[0],
     });
     expect(legacyBotTarget({ ...base, entries: [], gaveUp: true })).toEqual({ kind: "waiting" });
+  });
+});
+
+const option = (id: string, canCreate = true): BotCreationOption => ({
+  environmentId: id as EnvironmentId,
+  label: id,
+  canCreate,
+});
+
+describe("resolveCreationEnvironmentId", () => {
+  const options = [option("vps"), option("mac"), option("lab", false)];
+
+  it("keeps the chosen environment while it allows creation", () => {
+    expect(resolveCreationEnvironmentId(options, mac, vps)).toBe("vps");
+  });
+
+  it("defaults to the primary environment", () => {
+    expect(resolveCreationEnvironmentId(options, mac, null)).toBe("mac");
+  });
+
+  it("falls back to the first environment that allows creation", () => {
+    expect(resolveCreationEnvironmentId([option("lab", false), ...options], null, null)).toBe(
+      "vps",
+    );
+    expect(resolveCreationEnvironmentId([option("mac", false), option("vps")], mac, null)).toBe(
+      "vps",
+    );
+  });
+
+  it("drops a choice that is gone or refused", () => {
+    expect(resolveCreationEnvironmentId(options, mac, lab)).toBe("mac");
+    expect(resolveCreationEnvironmentId(options, mac, "gone" as EnvironmentId)).toBe("mac");
+  });
+
+  it("is null when no environment allows it", () => {
+    expect(resolveCreationEnvironmentId([option("mac", false)], mac, null)).toBeNull();
+    expect(resolveCreationEnvironmentId([], null, null)).toBeNull();
+  });
+});
+
+describe("hasBotProviderReady", () => {
+  const provider = (driver: string, status: string, enabled = true) =>
+    ({ driver, status, enabled }) as Pick<ServerProvider, "driver" | "enabled" | "status">;
+
+  it("needs a ready Claude or Codex", () => {
+    expect(hasBotProviderReady([provider("claudeAgent", "ready")])).toBe(true);
+    expect(hasBotProviderReady([provider("codex", "ready")])).toBe(true);
+  });
+
+  it("ignores other drivers, unready and disabled providers", () => {
+    expect(hasBotProviderReady([provider("omp", "ready")])).toBe(false);
+    expect(
+      hasBotProviderReady([provider("codex", "error"), provider("claudeAgent", "ready", false)]),
+    ).toBe(false);
+    expect(hasBotProviderReady([])).toBe(false);
   });
 });
