@@ -105,6 +105,7 @@ Install and sign in to the agent on the machine that runs yunoo, then enable it 
 - [Google Antigravity](./docs/user/providers-antigravity.md)
 - [OpenCode](./docs/user/providers-opencode.md)
 - [Kiro](./docs/user/providers-kiro.md)
+- [OhMyPi](./docs/user/providers-omp.md)
 - [Pi](./docs/user/providers-pi.md)
 - [Muse Code](./docs/user/providers-muse.md)
 - [fx](./docs/user/providers-fx.md)
