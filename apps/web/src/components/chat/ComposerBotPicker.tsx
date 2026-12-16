@@ -3,7 +3,7 @@ import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { useBotSkills, usePrimaryBots } from "~/state/bots";
+import { useBotsOf, useBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
 import { BotFace } from "../bots/BotFace";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -14,27 +14,24 @@ import { useComposerMenuState } from "./useComposerMenuState";
 
 const NO_BOT = "";
 
-/**
- * The bot a composer sends to. A new thread picks one; a bot's thread keeps its own. Bots live on
- * this computer's server, so other environments have none.
- */
 /** The bot a new thread's draft goes to; null once that bot is deleted. */
 export function useDraftBot(environmentId: EnvironmentId, draftId: DraftId | null): Bot | null {
-  const primary = usePrimaryBots();
+  const { bots } = useBotsOf(environmentId);
   const botId = useComposerDraftStore((store) =>
     draftId === null ? undefined : store.getDraftThread(draftId)?.botId,
   );
-  if (botId === undefined || primary.environmentId !== environmentId) return null;
-  return primary.bots.find((bot) => bot.id === botId) ?? null;
+  if (botId === undefined) return null;
+  return bots.find((bot) => bot.id === botId) ?? null;
 }
 
 /** The skills `/` offers in a bot's thread: its own folder plus those enabled in `bot.json`. Null without a bot. */
-export function useComposerBotSkills(bot: Bot | null): {
+export function useComposerBotSkills(
+  environmentId: EnvironmentId,
+  bot: Bot | null,
+): {
   skills: ReadonlyArray<ServerProviderSkill> | null;
   loaded: boolean;
 } {
-  // Bots here are the primary environment's own until the composer reads each thread's environment.
-  const { environmentId } = usePrimaryBots();
   const loadedSkills = useBotSkills(environmentId, bot?.id ?? null).data;
   if (bot === null) return { skills: null, loaded: true };
   return { skills: botComposerSkills(loadedSkills ?? [], bot), loaded: loadedSkills !== null };
@@ -46,8 +43,7 @@ export function useComposerBot(input: {
   routeThreadRef: ScopedThreadRef;
   draftId: DraftId | null;
 }) {
-  const primary = usePrimaryBots();
-  const bots = primary.environmentId === input.environmentId ? primary.bots : [];
+  const { bots } = useBotsOf(input.environmentId);
   const draftBot = useDraftBot(input.environmentId, input.draftId);
   const shell = useThreadShell(input.routeKind === "server" ? input.routeThreadRef : null);
   const shellBotId = shell?.source.botId;
@@ -63,7 +59,7 @@ export function useComposerBot(input: {
       .getState()
       .setDraftThreadContext(input.draftId, { botId: next === null ? null : next.id });
   };
-  return { environmentId: primary.environmentId, bots, bot, editable, select };
+  return { environmentId: input.environmentId, bots, bot, editable, select };
 }
 
 export function ComposerBotPicker(props: {

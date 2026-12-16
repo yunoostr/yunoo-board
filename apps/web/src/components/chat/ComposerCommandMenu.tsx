@@ -36,7 +36,6 @@ import { Command, CommandGroup, CommandGroupLabel, CommandItem, CommandList } fr
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { BotFace } from "../bots/BotFace";
-import { usePrimaryBots } from "~/state/bots";
 import { PierreEntryIcon } from "./PierreEntryIcon";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ComposerBanner } from "./ComposerBanner";
@@ -47,6 +46,7 @@ export type ComposerCommandItem =
   | {
       id: string;
       type: "bot";
+      environmentId: EnvironmentId;
       bot: Bot;
       /** Set on the first bot of a group. */
       heading?: { title: string; note?: string };
@@ -141,6 +141,7 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
   triggerKind: ComposerTriggerKind | null;
   emptyStateText?: string;
   bot?: Bot | null;
+  botEnvironmentId?: EnvironmentId | null;
   /** Null while a bot's skills load. */
   botSkillCount?: number | null;
   activeItemId: string | null;
@@ -286,10 +287,10 @@ export const ComposerCommandMenu = memo(function ComposerCommandMenu(props: {
                 {group.empty ? (
                   <p className="px-3 py-1.5 text-secondary-label text-xs">
                     {gt`${{ name: props.bot?.name ?? "" }} has no skills yet`}{" "}
-                    {props.bot ? (
+                    {props.bot && props.botEnvironmentId ? (
                       <Link
-                        to="/settings/bots/$botId"
-                        params={{ botId: props.bot.id }}
+                        to="/settings/bots/$environmentId/$botId"
+                        params={{ environmentId: props.botEnvironmentId, botId: props.bot.id }}
                         className="text-foreground underline underline-offset-2"
                       >
                         {gt`Add skill`}
@@ -404,7 +405,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           theme={props.resolvedTheme}
         />
       ) : null}
-      {props.item.type === "bot" ? <ComposerBotItemIcon bot={props.item.bot} /> : null}
+      {props.item.type === "bot" ? (
+        <BotFace environmentId={props.item.environmentId} bot={props.item.bot} size={20} />
+      ) : null}
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
@@ -467,11 +470,6 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
     </CommandItem>
   );
 });
-
-function ComposerBotItemIcon(props: { bot: Bot }) {
-  const { environmentId } = usePrimaryBots();
-  return <BotFace environmentId={environmentId} bot={props.bot} size={20} />;
-}
 
 export function composerSuggestionOptionId(listId: string, itemId: string): string {
   // JSON escapes lone UTF-16 surrogates before URI encoding without losing identity.

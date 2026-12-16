@@ -1346,7 +1346,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerEnvironmentContexts.length,
   });
   const composerTriggerKind = composerTrigger?.kind ?? null;
-  const composerBotSkills = useComposerBotSkills(composerBot);
+  const composerBotSkills = useComposerBotSkills(environmentId, composerBot);
   const composerInlineSkills = composerBotSkills.skills ?? selectedProviderSkills;
   const compactSlashCommandAvailable =
     composerTrigger?.kind === "slash-command" &&
@@ -4489,6 +4489,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   isLoading={isComposerMenuLoading}
                   triggerKind={composerTriggerKind}
                   bot={composerBot}
+                  botEnvironmentId={environmentId}
                   botSkillCount={
                     composerBotSkills.loaded ? (composerBotSkills.skills?.length ?? 0) : null
                   }

@@ -31,18 +31,22 @@ export function useBotMail(environmentId: EnvironmentId | null): ReadonlyArray<B
   return messages ?? NO_MAIL;
 }
 
-/** The bots of this computer's own server, oldest first. */
-export function usePrimaryBots(): {
+/** The bots of one environment, oldest first; none for a null environment. */
+export function useBotsOf(environmentId: EnvironmentId | null): {
   readonly environmentId: EnvironmentId | null;
   readonly bots: ReadonlyArray<Bot>;
   /** False until the server has sent its first list. */
   readonly loaded: boolean;
 } {
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
   const bots = useEnvironmentQueryData(
     environmentId === null ? null : botEnvironment.list({ environmentId, input: {} }),
   );
   return { environmentId, bots: bots ?? NO_BOTS, loaded: bots !== null };
+}
+
+/** The bots of this computer's own server, oldest first. */
+export function usePrimaryBots() {
+  return useBotsOf(useAtomValue(primaryEnvironmentIdAtom));
 }
 
 interface EnvironmentBots {
