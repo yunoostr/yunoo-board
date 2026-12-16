@@ -2,7 +2,7 @@
 
 A bot is a named teammate you give work to. It has a role, a face (its bouille), a model, instructions, skills and a memory that lasts from one task to the next. You start a task with a bot the way you start a thread, and the bot answers in the same chat, from the same server, with the same approvals.
 
-Bots run on Claude or Codex for now. A task that would run on a model from another provider is refused.
+Bots run on Claude, Codex or OhMyPi for now. A task that would run on a model from another provider is refused.
 
 ![A bot named Arthur, a blue bouille with the role Web developer, and the seven things you set on it: name and role, model and effort, permissions, instructions, skills, memory and projects](./images/bot-anatomy.svg)
 
@@ -40,7 +40,7 @@ Open **Settings → Bots** and pick the bot. The page saves as you go.
 | Setting          | What it does                                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | **Instructions** | Who the bot is and how it works. Saved to `SOUL.md` and given to the bot at the start of every task.                                |
-| **Model**        | A Claude or Codex model and an effort level for the bot's new tasks. Left empty, a task uses the model it was started with.         |
+| **Model**        | A Claude, Codex or OhMyPi model and an effort level for the bot's new tasks. Left empty, a task uses the model it was started with. |
 | **Permissions**  | How much the bot may do without asking. This is a regular [permission mode](./permission-modes.md); new bots get **Full access**.   |
 | **Projects**     | The projects the bot works on. A bot only sees the issues of its own projects, and a project is added when the bot gets work in it. |
 | **Skills**       | What the bot knows how to do.                                                                                                       |
@@ -79,8 +79,8 @@ An automation wakes a bot up without you. It is a [scheduled task](./project-set
 
 A bot can wake up:
 
-- **Once**, at a date and time ("check CI in 2 hours").
-- **At a fixed time**, at a time of day, on the weekdays you pick.
+- **Once**, at a date and time ("check CI in 2 hours": `{ "type": "once", "runAt": "2026-12-16T16:30:00Z" }`, an ISO time in the future).
+- **At a fixed time**, at a time of day, on the weekdays you pick. A run missed by more than 10 minutes because the server was off is skipped and marked failed; only **once** automations are caught up.
 - **At an interval**, every so many minutes or hours.
 - **On a webhook**, when an outside service calls the automation's URL (see [Webhook automations](./project-settings.md#webhook-automations)). A bot has no other event trigger.
 
@@ -114,8 +114,7 @@ The bot's page has an **Automations** tab with all of the bot's automations. Fro
 - **It runs on the bot's environment**, the machine its folder is on. The environment has to be running, but the yunoo app doesn't: a server kept alive as a [background service](./background-service.md) runs automations with the app closed. A **once** automation that came due while the environment was off runs when it reconnects.
 - **Each run starts like a task of the bot.** The bot's current model, effort and permissions are read again at every run, in a worktree. The permission is capped by the one the automation was saved with, so a bot can't schedule itself into more access than it has.
 - **A bound thread keeps its own mode.** An automation bound to a thread continues that thread in the mode the thread already has. The bot's permission applies only when the thread is created, so a bot switched from Full access to Supervised later still runs a bound automation in the thread's mode. Unbind it, or recreate the thread, to pick up the change.
-- **A bot that is gone fails the run and pauses the automation.** The run is recorded as failed and the automation is paused instead of failing again and again.
-- **A bot on a model from a provider yunoo doesn't support for bots** (anything but Claude or Codex) fails every run. The automation is not paused automatically, so fix the bot's model or pause it yourself.
+- **A run that starts a new thread needs a usable bot.** A model from a provider bots don't run on (anything but Claude, Codex or OhMyPi), or from a provider that isn't configured on the server, fails each run that starts a new thread. So does a bot that is gone, and that one also pauses the automation. The unsupported-provider failure doesn't pause it, so fix the bot's model or pause it yourself. A run bound to an existing thread continues that thread as it is and skips these checks.
 - **Deleting a bot deletes its automations**, and the delete dialog says how many.
 
 ## Templates
