@@ -6,7 +6,7 @@ import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
 import { cn } from "~/lib/utils";
-import { useCanCreateBot, useBotMail, useEnvironmentBots } from "~/state/bots";
+import { useBotCreation, useBotMail, useCanCreateBot, useEnvironmentBots } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
@@ -197,6 +197,7 @@ export function SidebarBotsSection(props: {
   const gt = useGT();
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
+  const creation = useBotCreation(draft?.environmentId ?? null);
   const { entries, loaded } = useEnvironmentBots();
   const threads = useVisibleThreadShells();
   const showEnvironment = hasSeveralEnvironments(entries);
@@ -249,6 +250,11 @@ export function SidebarBotsSection(props: {
                 {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
               </span>
               <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
+              {creation.showEnvironment && creation.environmentLabel !== null ? (
+                <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
+                  {creation.environmentLabel}
+                </span>
+              ) : null}
             </li>
           )}
           {entries.map(({ environmentId, bot }) => (
