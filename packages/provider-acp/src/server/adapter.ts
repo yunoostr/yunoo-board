@@ -567,6 +567,11 @@ export interface AcpAdapterV2Flavor {
   readonly modelOptionArrivesLate?: boolean;
   /** Reopen a session with `session/resume` when the agent offers both it and `session/load`. */
   readonly preferResumeSession?: boolean;
+  /**
+   * Shown at the start of the next turn when the agent could not reopen the thread's session and
+   * the thread moved to a new one, which receives the thread history.
+   */
+  readonly resumeFailureNotice?: string;
   readonly getModelContextWindow?: (
     selection: ModelSelection,
     session: AcpSessionRuntime.AcpSessionRuntimeStartResult,
@@ -3016,6 +3021,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         );
         const nativeBuildConfigurationBySessionId = new Map<string, AcpNativeBuildConfiguration>();
         const plansBySessionId = new Map<string, ActiveAcpTurn["plans"]>();
+        const resumeFailureNoticePending = yield* Ref.make(false);
         const initialSessionActivationFailure = yield* Ref.make<{
           readonly sessionId: string;
           readonly error: EffectAcpErrors.AcpError;
@@ -11935,6 +11941,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               updatedAt: startedAt,
             });
             yield* emitSkippedMcpServersNotice(context);
+            if (
+              flavor.resumeFailureNotice !== undefined &&
+              (yield* Ref.getAndSet(resumeFailureNoticePending, false))
+            ) {
+              yield* emitNotice(context, {
+                severity: "warning",
+                title: flavor.resumeFailureNotice,
+              });
+            }
             if (followsAgentWorkState)
               yield* runtimeCallbackPermit.withPermit(syncNativeChildren(context));
             if (
@@ -12638,10 +12653,16 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   const restorePreviousItemIdentity = Effect.sync(() => {
                     itemIdentityVersion = previousItemIdentityVersion;
                   });
+                  // The thread moves to a new session, so the next turn says so when the flavor asks to.
+                  const failedResume = restorePreviousItemIdentity.pipe(
+                    Effect.andThen(
+                      Ref.set(resumeFailureNoticePending, flavor.resumeFailureNotice !== undefined),
+                    ),
+                  );
                   const restarted = yield* restartRuntimeAfterTeardownIfRequired(
                     threadInput.providerThread.appThreadId,
                     sessionId,
-                  ).pipe(Effect.tapError(() => restorePreviousItemIdentity));
+                  ).pipe(Effect.tapError(() => failedResume));
                   if ((yield* Ref.get(activeSessionId)) !== sessionId || restarted !== undefined) {
                     if (restarted === undefined) yield* Ref.set(snapshot, emptySnapshotState());
                     const activated =
@@ -12649,7 +12670,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                       (yield* activateSession(
                         sessionId,
                         threadInput.providerThread.appThreadId,
-                      ).pipe(Effect.tapError(() => restorePreviousItemIdentity)));
+                      ).pipe(Effect.tapError(() => failedResume)));
                     yield* Ref.set(activeSessionId, activated.sessionId);
                     yield* Ref.set(loadingSessionId, null);
                     yield* setActiveSessionSetup(activated);

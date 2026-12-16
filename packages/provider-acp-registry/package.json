@@ -31,6 +31,14 @@
       "types": "./src/server/textGeneration.ts",
       "import": "./src/server/textGeneration.ts"
     },
+    "./server/probe": {
+      "types": "./src/server/probe.ts",
+      "import": "./src/server/probe.ts"
+    },
+    "./server/sessionPages": {
+      "types": "./src/server/sessionPages.ts",
+      "import": "./src/server/sessionPages.ts"
+    },
     "./server/ompAcp": {
       "types": "./src/server/ompAcp.ts",
       "import": "./src/server/ompAcp.ts"

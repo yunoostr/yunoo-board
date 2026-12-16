@@ -1,6 +1,6 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
-import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
 import { ArrowLeftIcon, PencilIcon } from "lucide-react";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -15,6 +15,8 @@ import {
   useBotMail,
 } from "~/state/bots";
 import { useEnvironment } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
@@ -28,6 +30,13 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { useBotMood } from "../sidebar/useBotMood";
+import {
+  ScheduledTaskEditorDialog,
+  ScheduledTaskRow,
+  ScheduledTaskRowsSkeleton,
+} from "../settings/ScheduledTasksSettings";
+import { SettingsGroup } from "../settings/SettingsGroup";
+import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
@@ -44,6 +53,7 @@ import {
   type MemoryEntry,
 } from "./botProfile.logic";
 
+const noop = () => {};
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
@@ -254,6 +264,71 @@ function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
       <TaskGroup title={<T>In progress</T>} threads={inProgress} />
       <TaskGroup title={<T>Done</T>} threads={done} />
     </div>
+  );
+}
+
+function AutomationsTab({
+  environmentId,
+  bot,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly bot: Bot;
+}) {
+  const gt = useGT();
+  const environment = useEnvironment(environmentId);
+  const connected =
+    environment?.connection.phase === "connected" && environment.serverConfig !== null;
+  const query = useEnvironmentQuery(
+    connected ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
+    useMessages(),
+  );
+  const [editing, setEditing] = useState<ScheduledTask | null>(null);
+  if (!connected) {
+    return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
+  }
+  if (query.error) return <Muted>{query.error}</Muted>;
+  if (!query.data) return <ScheduledTaskRowsSkeleton />;
+  const tasks = query.data.tasks.filter((task) => task.botId === bot.id);
+  if (tasks.length === 0) {
+    return (
+      <Empty size="compact">
+        <EmptyHeader>
+          <EmptyDescription>
+            {gt`${{ name: bot.name }} has no automations yet. Ask ${{ name: bot.name }} to schedule something.`}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+  return (
+    <>
+      <SettingsGroup>
+        {tasks.map((task) => (
+          <ScheduledTaskRow
+            key={task.id}
+            environmentId={environmentId}
+            task={task}
+            timeZone={query.data?.timeZone}
+            onEdit={() => setEditing(task)}
+          />
+        ))}
+      </SettingsGroup>
+      {editing === null ? null : (
+        // The editor reads the settings scope: pin it to the bot's environment.
+        <SettingsScopeProvider
+          search={{ machine: environmentId }}
+          onChange={noop}
+          singleEnvironment
+        >
+          <ScheduledTaskEditorDialog
+            key={editing.id}
+            initialEnvironmentId={environmentId}
+            task={editing}
+            onClose={() => setEditing(null)}
+          />
+        </SettingsScopeProvider>
+      )}
+    </>
   );
 }
 
@@ -605,6 +680,9 @@ function BotProfile(props: {
           <Tabs.Tab value="tasks" className={TAB_CLASS}>
             <T>Tasks</T>
           </Tabs.Tab>
+          <Tabs.Tab value="automations" className={TAB_CLASS}>
+            <T>Automations</T>
+          </Tabs.Tab>
           <Tabs.Tab value="memory" className={TAB_CLASS}>
             <T>Memory</T>
           </Tabs.Tab>
@@ -617,6 +695,9 @@ function BotProfile(props: {
         </Tabs.Panel>
         <Tabs.Panel value="tasks" className="outline-none">
           <TasksTab threads={threads} />
+        </Tabs.Panel>
+        <Tabs.Panel value="automations" className="outline-none">
+          <AutomationsTab environmentId={environmentId} bot={bot} />
         </Tabs.Panel>
         <Tabs.Panel value="memory" className="outline-none">
           <MemoryTab environmentId={environmentId} botId={bot.id} />

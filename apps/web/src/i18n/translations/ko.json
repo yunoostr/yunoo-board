@@ -8295,6 +8295,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " 연결이 끊어졌습니다."],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    "에 아직 자동화가 없습니다. ",
+    ["name"],
+    "에게 무언가를 예약해 달라고 요청하세요."
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8357,6 +8364,7 @@
   "f5b66c481aa3e4df": "편집",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "자동화",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "웹 개발",
@@ -11390,6 +11398,7 @@
   "999e98070ce01f91": "계획 승인",
   "438183bd7a40220c": "변경 요청",
   "2a86172ee9fe399f": "승인하면 봇의 작업이 다시 시작됩니다. 봇은 이슈를 In Progress로, 풀 리퀘스트를 연 뒤에는 In Review로 옮깁니다. 변경 요청은 이슈 댓글로 봇에게 전달되고, 봇은 새 계획을 올립니다.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "받은편지함 탐색 경로",
   "8373cd2c1243842a": "받은 편지함 탭",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -14463,6 +14472,16 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "이 봇의 자동화도 삭제됩니다.",
+        "other": ["이 봇의 자동화 ", ["count"], "개도 삭제됩니다."]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

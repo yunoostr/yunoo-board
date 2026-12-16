@@ -9702,6 +9702,14 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " отключено."],
+  "01b8bbbc2c9271d6": [
+    "У ",
+    ["name"],
+    " пока нет автоматизаций. Попросите ",
+    ["name"],
+    " что-нибудь запланировать."
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -9764,6 +9772,7 @@
   "f5b66c481aa3e4df": "Изменить",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "Автоматизации",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Веб-разработчик",
@@ -13002,6 +13011,7 @@
   "999e98070ce01f91": "Одобрить план",
   "438183bd7a40220c": "Запросить изменения",
   "2a86172ee9fe399f": "Одобрение возобновляет задачу бота: он переводит задачу в In Progress, а затем в In Review со своим pull request. Ваши правки уходят боту комментарием к задаче, и он публикует новый план.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Навигационная цепочка входящих",
   "8373cd2c1243842a": "Вкладки входящих",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -16411,6 +16421,19 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Его автоматизация тоже будет удалена.",
+        "one": ["Его ", ["count"], " автоматизация тоже будет удалена."],
+        "few": ["Его ", ["count"], " автоматизации тоже будут удалены."],
+        "many": ["Его ", ["count"], " автоматизаций тоже будут удалены."],
+        "other": ["Его ", ["count"], " автоматизации тоже будут удалены."]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

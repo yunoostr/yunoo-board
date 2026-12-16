@@ -1,6 +1,7 @@
 import {
   BotId,
   BotMessageId,
+  EnvironmentId,
   type InboxItem,
   InboxItemId,
   IsoDateTime,
@@ -12,10 +13,14 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  type EnvironmentInboxItem,
+  type InboxItemRef,
   adjacentInboxItem,
+  environmentKey,
   filterInboxItems,
   groupInboxItems,
   isRecommendedOption,
+  mergeEnvironmentInbox,
   optionTitle,
   selectedInboxItem,
 } from "./inbox.logic";
@@ -52,13 +57,25 @@ const betweenBots = (id: string): InboxItem => ({
   messages: [],
 });
 
-const labelOf = (item: InboxItem) => item.kind;
-const ids = (items: ReadonlyArray<InboxItem>) => items.map((item) => item.id);
+const mac = EnvironmentId.make("mac");
+const vps = EnvironmentId.make("vps");
+const on = (environmentId: EnvironmentId, item: InboxItem): EnvironmentInboxItem => ({
+  environmentId,
+  item,
+});
+const onMac = (item: InboxItem) => on(mac, item);
+const ref = (environmentId: EnvironmentId, id: string): InboxItemRef => ({
+  environmentId,
+  id: itemId(id),
+});
+
+const labelOf = (entry: EnvironmentInboxItem) => entry.item.kind;
+const ids = (entries: ReadonlyArray<EnvironmentInboxItem>) => entries.map((entry) => entry.item.id);
 
 describe("groupInboxItems", () => {
   it("orders the groups by kind, keeps each group's order and drops empty ones", () => {
     const groups = groupInboxItems(
-      [question("q1"), betweenBots("b1"), question("q2")],
+      [onMac(question("q1")), onMac(betweenBots("b1")), onMac(question("q2"))],
       "type",
       labelOf,
     );
@@ -68,9 +85,9 @@ describe("groupInboxItems", () => {
 
   it("groups by bot or project in order of first appearance, with the unassigned apart", () => {
     const items = [
-      { ...question("q1"), botId: botId("bot-a"), projectId: projectId("project:two") },
-      question("q2"),
-      { ...question("q3"), botId: botId("bot-a") },
+      onMac({ ...question("q1"), botId: botId("bot-a"), projectId: projectId("project:two") }),
+      onMac(question("q2")),
+      onMac({ ...question("q3"), botId: botId("bot-a") }),
     ];
     expect(groupInboxItems(items, "bot", labelOf).map((group) => ids(group.items))).toEqual([
       ["q1", "q3"],
@@ -81,18 +98,43 @@ describe("groupInboxItems", () => {
       ["q2", "q3"],
     ]);
   });
+
+  it("keeps the bots of two environments apart even when their ids match", () => {
+    const items = [
+      on(mac, { ...question("q1"), botId: botId("arthur") }),
+      on(vps, { ...question("q2"), botId: botId("arthur") }),
+    ];
+    expect(groupInboxItems(items, "bot", labelOf).map((group) => ids(group.items))).toEqual([
+      ["q1"],
+      ["q2"],
+    ]);
+  });
 });
 
 describe("selectedInboxItem", () => {
-  const groups = groupInboxItems([question("q1"), betweenBots("b1")], "type", labelOf);
+  const groups = groupInboxItems(
+    [onMac(question("q1")), onMac(betweenBots("b1"))],
+    "type",
+    labelOf,
+  );
 
   it("shows the first item of the page when nothing is picked or the pick is gone", () => {
-    expect(selectedInboxItem(groups, null)?.id).toBe("b1");
-    expect(selectedInboxItem(groups, itemId("gone"))?.id).toBe("b1");
+    expect(selectedInboxItem(groups, null)?.item.id).toBe("b1");
+    expect(selectedInboxItem(groups, ref(mac, "gone"))?.item.id).toBe("b1");
   });
 
   it("shows the picked item", () => {
-    expect(selectedInboxItem(groups, itemId("q1"))?.id).toBe("q1");
+    expect(selectedInboxItem(groups, ref(mac, "q1"))?.item.id).toBe("q1");
+  });
+
+  it("tells two items of the same id apart by their environment", () => {
+    const twins = groupInboxItems(
+      [on(mac, question("same")), on(vps, question("same"))],
+      "type",
+      labelOf,
+    );
+    expect(selectedInboxItem(twins, ref(vps, "same"))?.environmentId).toBe(vps);
+    expect(selectedInboxItem(twins, ref(mac, "same"))?.environmentId).toBe(mac);
   });
 
   it("shows nothing for an empty page", () => {
@@ -102,49 +144,129 @@ describe("selectedInboxItem", () => {
 
 describe("adjacentInboxItem", () => {
   const groups = groupInboxItems(
-    [question("q1"), betweenBots("b1"), question("q2")],
+    [onMac(question("q1")), on(vps, betweenBots("b1")), on(vps, question("q2"))],
     "type",
     labelOf,
   );
 
-  it("walks the page in order and stops at both ends", () => {
-    expect(adjacentInboxItem(groups, itemId("b1"), 1)?.id).toBe("q1");
-    expect(adjacentInboxItem(groups, itemId("q1"), -1)?.id).toBe("b1");
-    expect(adjacentInboxItem(groups, itemId("q2"), 1)?.id).toBe("q2");
-    expect(adjacentInboxItem(groups, itemId("b1"), -1)?.id).toBe("b1");
+  it("walks the page in order, across environments, and stops at both ends", () => {
+    expect(adjacentInboxItem(groups, ref(vps, "b1"), 1)?.item.id).toBe("q1");
+    expect(adjacentInboxItem(groups, ref(mac, "q1"), 1)?.environmentId).toBe(vps);
+    expect(adjacentInboxItem(groups, ref(mac, "q1"), -1)?.item.id).toBe("b1");
+    expect(adjacentInboxItem(groups, ref(vps, "q2"), 1)?.item.id).toBe("q2");
+    expect(adjacentInboxItem(groups, ref(vps, "b1"), -1)?.item.id).toBe("b1");
   });
 
   it("starts from the first item when nothing is picked", () => {
-    expect(adjacentInboxItem(groups, null, 1)?.id).toBe("b1");
+    expect(adjacentInboxItem(groups, null, 1)?.item.id).toBe("b1");
   });
 });
 
 describe("filterInboxItems", () => {
   const items = [
-    { ...question("q1"), botId: botId("bot-a"), title: "Refactor auth" },
-    { ...question("q2"), botId: botId("bot-b"), projectId: projectId("project:two") },
-    { ...betweenBots("b1"), botId: botId("bot-a"), summary: "Disagree on schema" },
+    onMac({ ...question("q1"), botId: botId("bot-a"), title: "Refactor auth" }),
+    onMac({ ...question("q2"), botId: botId("bot-b"), projectId: projectId("project:two") }),
+    onMac({ ...betweenBots("b1"), botId: botId("bot-a"), summary: "Disagree on schema" }),
   ];
   const none = { bots: [], projects: [], types: [], search: "" } as const;
-  const searchText = (item: InboxItem) => `${item.title} ${item.summary}`;
+  const searchText = ({ item }: EnvironmentInboxItem) => `${item.title} ${item.summary}`;
+  const key = environmentKey;
 
   it("keeps everything without a filter", () => {
     expect(filterInboxItems(items, none, searchText)).toHaveLength(3);
   });
 
   it("matches any choice of a filter, and every filter together with the search", () => {
-    expect(ids(filterInboxItems(items, { ...none, bots: ["bot-a", "bot-b"] }, searchText))).toEqual(
-      ["q1", "q2", "b1"],
-    );
     expect(
-      ids(filterInboxItems(items, { ...none, bots: ["bot-a"], types: ["question"] }, searchText)),
+      ids(
+        filterInboxItems(
+          items,
+          { ...none, bots: [key(mac, "bot-a"), key(mac, "bot-b")] },
+          searchText,
+        ),
+      ),
+    ).toEqual(["q1", "q2", "b1"]);
+    expect(
+      ids(
+        filterInboxItems(
+          items,
+          { ...none, bots: [key(mac, "bot-a")], types: ["question"] },
+          searchText,
+        ),
+      ),
     ).toEqual(["q1"]);
     expect(
-      ids(filterInboxItems(items, { ...none, projects: ["project:two"] }, searchText)),
+      ids(filterInboxItems(items, { ...none, projects: [key(mac, "project:two")] }, searchText)),
     ).toEqual(["q2"]);
     expect(
-      ids(filterInboxItems(items, { ...none, bots: ["bot-a"], search: " SCHEMA " }, searchText)),
+      ids(
+        filterInboxItems(
+          items,
+          { ...none, bots: [key(mac, "bot-a")], search: " SCHEMA " },
+          searchText,
+        ),
+      ),
     ).toEqual(["b1"]);
+  });
+
+  it("filters the bot of one environment, not the bot of that id elsewhere", () => {
+    const both = [
+      on(mac, { ...question("q1"), botId: botId("arthur") }),
+      on(vps, { ...question("q2"), botId: botId("arthur") }),
+    ];
+    expect(
+      ids(filterInboxItems(both, { ...none, bots: [key(vps, "arthur")] }, searchText)),
+    ).toEqual(["q2"]);
+  });
+});
+
+describe("mergeEnvironmentInbox", () => {
+  const at = (item: InboxItem, createdAt: string, doneAt: string | null = null): InboxItem => ({
+    ...item,
+    createdAt: isoDate(createdAt),
+    doneAt: doneAt === null ? null : isoDate(doneAt),
+  });
+
+  it("mixes the environments newest first and keeps two items of the same id apart", () => {
+    const merged = mergeEnvironmentInbox([
+      { environmentId: mac, items: [at(question("same"), "2026-12-10T09:00:00.000Z")] },
+      {
+        environmentId: vps,
+        items: [
+          at(question("same"), "2026-12-10T10:00:00.000Z"),
+          at(betweenBots("old"), "2026-12-10T08:00:00.000Z"),
+        ],
+      },
+    ]);
+    expect(merged.items.map((entry) => [entry.environmentId, entry.item.id])).toEqual([
+      [vps, "same"],
+      [mac, "same"],
+      [vps, "old"],
+    ]);
+    expect(merged.multipleEnvironments).toBe(true);
+  });
+
+  it("puts the decisions taken apart, the latest first", () => {
+    const merged = mergeEnvironmentInbox([
+      {
+        environmentId: mac,
+        items: [at(question("a"), "2026-12-10T09:00:00.000Z", "2026-12-11T09:00:00.000Z")],
+      },
+      {
+        environmentId: vps,
+        items: [at(question("b"), "2026-12-09T09:00:00.000Z", "2026-12-12T09:00:00.000Z")],
+      },
+    ]);
+    expect(merged.items).toEqual([]);
+    expect(ids(merged.done)).toEqual(["b", "a"]);
+  });
+
+  it("names no environment while the items come from one", () => {
+    const merged = mergeEnvironmentInbox([
+      { environmentId: mac, items: [question("q1")] },
+      { environmentId: vps, items: [] },
+    ]);
+    expect(merged.multipleEnvironments).toBe(false);
   });
 });
 

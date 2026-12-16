@@ -8878,6 +8878,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " est déconnecté."],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    " n’a pas encore d’automatisation. Demandez à ",
+    ["name"],
+    " de programmer quelque chose."
+  ],
   "9feefb6b8830dab3": ["Question envoyée à ", ["name"]],
   "f43cecc1d862ef41": ["Passation envoyée à ", ["name"]],
   "150a72a3e7acf8f7": ["Réponse envoyée à ", ["name"]],
@@ -8940,6 +8947,7 @@
   "f5b66c481aa3e4df": "Modifier",
   "52d0aad8b2121b6d": "Profil",
   "fb976abe5b22bbe6": "Tâches",
+  "a3bf9c945c7318bb": "Automatisations",
   "051acc34eaf9d1df": "Activité",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Dev web",
@@ -12094,6 +12102,7 @@
   "999e98070ce01f91": "Approuver le plan",
   "438183bd7a40220c": "Demander des modifications",
   "2a86172ee9fe399f": "Approuver relance la tâche du bot : il passe l’issue en In Progress, puis en In Review avec sa pull request. Vos modifications sont envoyées au bot en commentaire sur l’issue, et il publie un nouveau plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Fil d’Ariane de la boîte de réception",
   "8373cd2c1243842a": "Onglets de la boîte de réception",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -15350,6 +15359,16 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Son automatisation sera aussi supprimée.",
+        "other": ["Ses ", ["count"], " automatisations seront aussi supprimées."]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

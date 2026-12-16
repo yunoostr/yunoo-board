@@ -29,7 +29,7 @@ export function InboxIssuePlan(props: { item: InboxIssuePlanItem }) {
 
 export function InboxIssuePlanDetail(props: {
   item: InboxIssuePlanItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   onSent: () => void;
 }) {
   const { item, environmentId } = props;
@@ -41,7 +41,7 @@ export function InboxIssuePlanDetail(props: {
   const [error, setError] = useState<string | null>(null);
 
   const send = async (input: YunooIssuePlanDecisionInput) => {
-    if (environmentId === null || !canDecide || deciding) return;
+    if (!canDecide || deciding) return;
     setDeciding(true);
     setError(null);
     const result = await decide({ environmentId, input });
@@ -52,7 +52,7 @@ export function InboxIssuePlanDetail(props: {
     setError(failure instanceof Error ? failure.message : gt`The plan couldn't be answered.`);
   };
 
-  const disabled = environmentId === null || !canDecide || deciding;
+  const disabled = !canDecide || deciding;
   const failed = item.failed === true;
   const changes = text.trim();
   return (

@@ -26,8 +26,11 @@ import { AcpRegistrySettings } from "@yunoo/provider-acp-registry/settings";
 import type * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegistrySupport";
 import { makeAcpRegistryTextGeneration } from "@yunoo/provider-acp-registry/server/textGeneration";
 
+import { makeAcpRegistrySessionPages } from "@yunoo/provider-acp-registry/server/sessionPages";
+
 import { OmpSettings } from "../settings.ts";
 import { OmpAdapterV2Driver, type OmpAdapterV2DriverEnv, ompAcpArgs } from "./adapter.ts";
+import { listOmpSessions, OMP_SESSION_MANAGEMENT_UNSUPPORTED } from "./sessions.ts";
 import { buildInitialOmpProviderSnapshot, checkOmpProviderStatus } from "./status.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("omp");
@@ -63,6 +66,7 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
     config,
   }) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const random = yield* SecureRandom.SecureRandom;
     const host = yield* ProviderHost.ProviderHost;
     const processEnv = yield* mergeProviderInstanceEnvironment(
       environment,
@@ -114,6 +118,9 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       ),
     );
 
+    const sessionPages = yield* makeAcpRegistrySessionPages.pipe(
+      Effect.provideService(SecureRandom.SecureRandom, random),
+    );
     const orchestrationAdapter = yield* OmpAdapterV2Driver.create({
       instanceId,
       displayName,
@@ -157,6 +164,23 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
         // generation deletes, and keep reasoning low: a title or a commit message needs none.
         extraCommandArgs: (directory) => ["--session-dir", directory, "--thinking", "low"],
       }),
+      acpSessionManagement: {
+        ...OMP_SESSION_MANAGEMENT_UNSUPPORTED,
+        listSessions: ({ cwd, cursor }) =>
+          sessionPages
+            .list({ cwd, ...(cursor === undefined ? {} : { cursor }) }, (agentCursor) =>
+              listOmpSessions({
+                settings: effectiveConfig,
+                environment: processEnv,
+                cwd,
+                ...(agentCursor === undefined ? {} : { cursor: agentCursor }),
+              }),
+            )
+            .pipe(
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+              Effect.provideService(SecureRandom.SecureRandom, random),
+            ),
+      },
     } satisfies ProviderInstance;
   }),
 };

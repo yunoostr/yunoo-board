@@ -1,42 +1,70 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  createInboxEnvironmentAtoms,
-  doneInboxItems,
-  inboxUpdates,
-  pendingInboxItems,
-} from "@yunoo/client-runtime/state/inbox";
+import { createInboxEnvironmentAtoms } from "@yunoo/client-runtime/state/inbox";
 import { type EnvironmentId, type InboxItem, inboxBadgeCount } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
 
+import { type EnvironmentInboxItem, mergeEnvironmentInbox } from "../components/inbox/inbox.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
-import { useEnvironmentQueryData } from "./query";
+import { environmentSummaries } from "./presentation";
+import { environmentQueryDataAtom } from "./query";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
 
-const NO_ITEMS: ReadonlyArray<InboxItem> = [];
-
-/** What this computer's own server holds: decisions waiting (`items`), updates, and decisions taken. */
-export function usePrimaryInbox(): {
-  readonly environmentId: EnvironmentId | null;
-  readonly items: ReadonlyArray<InboxItem>;
-  readonly updates: ReadonlyArray<InboxItem>;
-  readonly done: ReadonlyArray<InboxItem>;
-  /** False until the server has sent its first list. */
+interface EnvironmentInbox extends ReturnType<typeof mergeEnvironmentInbox> {
+  /** False until each connected environment has answered, with its list or an error. */
   readonly loaded: boolean;
-} {
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  const items = useEnvironmentQueryData(
-    environmentId === null ? null : inboxEnvironment.list({ environmentId, input: {} }),
-  );
-  return {
-    environmentId,
-    items: items === null ? NO_ITEMS : pendingInboxItems(items),
-    updates: items === null ? NO_ITEMS : inboxUpdates(items),
-    done: items === null ? NO_ITEMS : doneInboxItems(items),
-    loaded: items !== null,
-  };
 }
 
-export function usePrimaryInboxBadgeCount(): number {
-  return inboxBadgeCount(usePrimaryInbox().items);
+const sameEntries = (
+  a: ReadonlyArray<EnvironmentInboxItem>,
+  b: ReadonlyArray<EnvironmentInboxItem>,
+) =>
+  a.length === b.length &&
+  a.every((entry, index) => {
+    const other = b[index];
+    return entry.environmentId === other?.environmentId && entry.item === other.item;
+  });
+
+const sameEnvironmentInbox = (a: EnvironmentInbox, b: EnvironmentInbox) =>
+  a.loaded === b.loaded &&
+  a.multipleEnvironments === b.multipleEnvironments &&
+  sameEntries(a.items, b.items) &&
+  sameEntries(a.updates, b.updates) &&
+  sameEntries(a.done, b.done);
+
+const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
+  const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
+  const lists: Array<{
+    readonly environmentId: EnvironmentId;
+    readonly items: ReadonlyArray<InboxItem>;
+  }> = [];
+  let answered = 0;
+  for (const environmentId of connected) {
+    const list = inboxEnvironment.list({ environmentId, input: {} });
+    const items = get(environmentQueryDataAtom(list));
+    if (items !== null || get(list)._tag !== "Initial") answered += 1;
+    if (items !== null) lists.push({ environmentId, items });
+  }
+  return {
+    ...mergeEnvironmentInbox(lists),
+    loaded: connected.length > 0 && answered === connected.length,
+  };
+}).pipe(
+  // The lists keep their identity until an item changes, so a refetch brings no new render.
+  Atom.withEquality<EnvironmentInbox>(sameEnvironmentInbox),
+  Atom.withLabel("web-environment-inbox"),
+);
+
+const inboxBadgeCountAtom = Atom.map(environmentInboxAtom, ({ items }) =>
+  inboxBadgeCount(items.map((entry) => entry.item)),
+);
+
+/** The inbox of every connected environment: decisions waiting, updates, and decisions taken. */
+export function useEnvironmentInbox(): EnvironmentInbox {
+  return useAtomValue(environmentInboxAtom);
+}
+
+/** The decisions waiting on every connected environment. */
+export function useInboxBadgeCount(): number {
+  return useAtomValue(inboxBadgeCountAtom);
 }

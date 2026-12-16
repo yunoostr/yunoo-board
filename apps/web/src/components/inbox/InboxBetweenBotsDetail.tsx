@@ -14,11 +14,12 @@ import {
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-import { usePrimaryBots } from "~/state/bots";
+import { useEnvironmentBots } from "~/state/bots";
 import { inboxEnvironment } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
+import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
@@ -41,12 +42,13 @@ function useMessageTypeLabel() {
 /** The whole exchange, oldest first; a held message shows it was not delivered. */
 export function InboxBetweenBotsMessages(props: {
   item: InboxBetweenBotsItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
 }) {
   const { item, environmentId } = props;
   const typeLabel = useMessageTypeLabel();
-  const { bots } = usePrimaryBots();
-  const botFor = (id: BotMessage["fromBotId"]) => bots.find((bot) => bot.id === id);
+  const { entries } = useEnvironmentBots();
+  const botFor = (id: BotMessage["fromBotId"]) =>
+    findEnvironmentBot(entries, environmentId, id)?.bot;
   const nameOf = (id: BotMessage["fromBotId"]) => botFor(id)?.name ?? id;
   return (
     <ol className="flex flex-col gap-3">
@@ -93,24 +95,25 @@ export function InboxBetweenBotsMessages(props: {
 
 export function InboxBetweenBotsDetail(props: {
   item: InboxBetweenBotsItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   onSent: () => void;
 }) {
   const { item, environmentId } = props;
   const gt = useGT();
-  const { bots } = usePrimaryBots();
+  const { entries } = useEnvironmentBots();
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideBetweenBots, { reportFailure: false });
   const [text, setText] = useState("");
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const nameOf = (id: BotMessage["fromBotId"]) => bots.find((bot) => bot.id === id)?.name ?? id;
+  const nameOf = (id: BotMessage["fromBotId"]) =>
+    findEnvironmentBot(entries, environmentId, id)?.bot.name ?? id;
   const first = item.messages[0];
   const sent = item.messages.filter((message) => message.status !== "held").length;
 
   const send = async (input: BotExchangeDecisionInput) => {
-    if (environmentId === null || !canDecide || deciding) return;
+    if (!canDecide || deciding) return;
     setDeciding(true);
     setError(null);
     const result = await decide({ environmentId, input });
@@ -121,7 +124,7 @@ export function InboxBetweenBotsDetail(props: {
     setError(failure instanceof Error ? failure.message : gt`The exchange couldn't be updated.`);
   };
 
-  const disabled = environmentId === null || !canDecide || deciding;
+  const disabled = !canDecide || deciding;
   const answer = text.trim();
   return (
     <div className="flex flex-col gap-5">
