@@ -904,7 +904,7 @@ export const OrchestratorMcpListScheduledTasksInput = Schema.Struct({
   environmentId: OrchestratorMcpEnvironmentTarget,
   projectId: Schema.optional(
     ProjectId.annotate({
-      description: "Default: your thread's project, or all outside a thread.",
+      description: "Default: your thread's project; all outside a thread or in a bot's thread.",
     }),
   ),
   scheduledTaskId: Schema.optional(ScheduledTaskId),

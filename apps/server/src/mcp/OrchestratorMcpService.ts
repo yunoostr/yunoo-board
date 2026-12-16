@@ -1,4 +1,5 @@
 import {
+  type BotId,
   CommandId,
   ProviderDriverKind,
   type RunId,
@@ -93,6 +94,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -318,6 +320,12 @@ function agentStopReason(reason: string | undefined): string {
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
+
+// A bot's own automations; its owner sets any interval and count from the UI.
+const BOT_ACTIVE_AUTOMATIONS_MAX = 20;
+const BOT_MIN_INTERVAL_MS = 15 * 60_000;
+// Delegation chains are a few threads deep; a longer walk is a cycle.
+const BOT_LINEAGE_MAX_DEPTH = 32;
 
 function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask {
   return {
@@ -1475,6 +1483,8 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Optional like in ScheduledTaskService: without bots on this server, a bot is named by its id.
+  const bots = yield* Effect.serviceOption(Bots.Bots);
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -2528,10 +2538,110 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const allScheduledTasks = scheduledTasks.list().pipe(
+    Effect.map(({ tasks }) => tasks),
+    Effect.mapError((error) =>
+      failure("orchestration_error", `Could not load scheduled task: ${error.message}`),
+    ),
+  );
+
+  const botName = (botId: BotId) =>
+    Option.isNone(bots)
+      ? Effect.succeed<string>(botId)
+      : bots.value.get(botId).pipe(
+          Effect.map((bot): string => bot.name),
+          Effect.orElseSucceed((): string => botId),
+        );
+
+  /**
+   * The bot the calling thread works for: its own, or else that of the thread it was delegated
+   * or forked from, up the chain. A task delegated from another environment names a thread there,
+   * which is not followed. A guard for a bot that errs, not a boundary: a thread a bot's thread
+   * opens with create_threads has no lineage to follow.
+   */
+  const callerBotId = Effect.fn("OrchestratorMcpService.callerBotId")(function* (
+    scope: McpInvocationScope,
+    thread: Pick<OrchestrationV2ThreadShell, "botId" | "lineage" | "delegatedFrom"> | undefined,
+  ): Effect.fn.Return<BotId | undefined, OrchestratorMcpFailure> {
+    let current = thread;
+    for (let depth = 0; depth < BOT_LINEAGE_MAX_DEPTH; depth++) {
+      if (current === undefined) return undefined;
+      if (current.botId !== undefined) return current.botId;
+      const parentThreadId =
+        current.delegatedFrom != null && current.delegatedFrom.environmentId === scope.environmentId
+          ? current.delegatedFrom.threadId
+          : current.lineage.relationshipToParent === null
+            ? null
+            : current.lineage.parentThreadId;
+      if (parentThreadId === null) return undefined;
+      const parent = yield* threadManagement
+        .getThreadShell(parentThreadId)
+        .pipe(Effect.mapError(threadManagementFailure));
+      // Refused rather than read as no bot, like a cycle below.
+      if (parent === null) {
+        return yield* failure(
+          "orchestration_error",
+          `Thread ${parentThreadId}, which this thread comes from, was not found, so its bot is unknown.`,
+        );
+      }
+      current = parent;
+    }
+    // Refused rather than read as no bot, so a cycle cannot lift a bot's limits.
+    return yield* failure(
+      "orchestration_error",
+      "This thread's delegation chain is too long to find its bot.",
+    );
+  });
+
+  /** In a bot's thread, a task that is not this bot's cannot be changed. */
+  const requireOwnAutomation = Effect.fn("OrchestratorMcpService.requireOwnAutomation")(function* (
+    task: ScheduledTask,
+    callerBotId: BotId | undefined,
+  ) {
+    if (callerBotId === undefined || task.botId === callerBotId) return;
+    return yield* failure(
+      "invalid_request",
+      task.botId === undefined
+        ? "This scheduled task has no bot. You can only change your own automations."
+        : `This automation belongs to ${yield* botName(task.botId)}. You can only change your own.`,
+    );
+  });
+
+  /**
+   * What a bot may save itself: no interval under 15 minutes, and no more than 20 active
+   * automations. `activates` is a save that turns a task on; `taskId` is the task it saves.
+   */
+  const requireBotAutomationLimits = Effect.fn("OrchestratorMcpService.requireBotAutomationLimits")(
+    function* (
+      botId: BotId,
+      schedule: OrchestratorMcpScheduleTaskInput["schedule"] | undefined,
+      activates: boolean,
+      taskId: ScheduledTask["id"] | undefined,
+    ) {
+      if (schedule?.type === "interval" && schedule.everyMs < BOT_MIN_INTERVAL_MS) {
+        return yield* failure(
+          "invalid_request",
+          "Bots can't run more often than every 15 minutes.",
+        );
+      }
+      if (!activates) return;
+      // ponytail: count then save is not atomic, so two concurrent saves can pass 20 by one.
+      const active = (yield* allScheduledTasks).filter(
+        (task) => task.botId === botId && task.enabled && task.id !== taskId,
+      ).length;
+      if (active >= BOT_ACTIVE_AUTOMATIONS_MAX) {
+        return yield* failure(
+          "invalid_request",
+          `${yield* botName(botId)} already has ${BOT_ACTIVE_AUTOMATIONS_MAX} active automations. Delete or pause one first.`,
+        );
+      }
+    },
+  );
+
   /**
    * A scheduled task the caller may change: one whose runs execute at modes no
    * broader than the caller's own, so editing its prompt cannot run work above
-   * the caller's limits.
+   * the caller's limits. In a bot's thread, only that bot's own.
    */
   const loadScheduledTask = Effect.fn("OrchestratorMcpService.loadScheduledTask")(function* (
     scheduledTaskId: ScheduledTask["id"],
@@ -2539,18 +2649,13 @@ const make = Effect.gen(function* () {
       readonly runtimeMode: RuntimeMode;
       readonly interactionMode: ProviderInteractionMode;
     },
+    callerBotId: BotId | undefined,
   ): Effect.fn.Return<ScheduledTask, OrchestratorMcpFailure> {
-    const { tasks } = yield* scheduledTasks
-      .list()
-      .pipe(
-        Effect.mapError((error) =>
-          failure("orchestration_error", `Could not load scheduled task: ${error.message}`),
-        ),
-      );
-    const task = tasks.find((candidate) => candidate.id === scheduledTaskId);
+    const task = (yield* allScheduledTasks).find((candidate) => candidate.id === scheduledTaskId);
     if (task === undefined) {
       return yield* failure("task_not_found", `Scheduled task ${scheduledTaskId} was not found.`);
     }
+    yield* requireOwnAutomation(task, callerBotId);
     yield* requireScheduledTaskWithinLimits(task, limits);
     return task;
   });
@@ -2572,6 +2677,7 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
+      const botId = yield* callerBotId(scope, parent?.thread);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -2587,12 +2693,35 @@ const make = Effect.gen(function* () {
               requestKey: input.clientRequestId,
               operation: "schedule-task",
             });
+      // A replayed key rewrites the task it created, which its user may since have raised or
+      // rebound: that is an edit of the task as it now stands.
+      const replayed =
+        commandId === undefined
+          ? undefined
+          : (yield* allScheduledTasks).find(
+              (candidate) =>
+                candidate.id === ScheduledTaskService.scheduledTaskIdForCommand(commandId),
+            );
+      if (replayed !== undefined) {
+        yield* requireOwnAutomation(replayed, botId);
+        yield* requireScheduledTaskWithinLimits(replayed, limits);
+      }
+      if (botId !== undefined) {
+        yield* requireBotAutomationLimits(
+          botId,
+          input.schedule,
+          input.enabled ?? true,
+          replayed?.id,
+        );
+      }
       const upsertInput: ScheduledTaskUpsertInput = {
         title,
         prompt: input.prompt,
         enabled: input.enabled ?? true,
         schedule: input.schedule,
         projectId,
+        // A bot's thread schedules for that bot; the bot cannot name another.
+        ...(botId === undefined ? {} : { botId }),
         threadId: bindToCurrentThread && parent !== undefined ? parent.thread.id : null,
         threadMode: input.freshSession
           ? "fresh_session"
@@ -2607,20 +2736,6 @@ const make = Effect.gen(function* () {
         creationSource: "mcp",
         ...(commandId === undefined ? {} : { commandId }),
       };
-      // A replayed key rewrites the task it created, which its user may since have raised or
-      // rebound: that is an edit of the task as it now stands.
-      if (commandId !== undefined) {
-        const replayedId = ScheduledTaskService.scheduledTaskIdForCommand(commandId);
-        const { tasks } = yield* scheduledTasks
-          .list()
-          .pipe(
-            Effect.mapError((error) =>
-              failure("orchestration_error", `Could not load scheduled task: ${error.message}`),
-            ),
-          );
-        const replayed = tasks.find((candidate) => candidate.id === replayedId);
-        if (replayed !== undefined) yield* requireScheduledTaskWithinLimits(replayed, limits);
-      }
       const { task } = yield* scheduledTasks
         .upsert(upsertInput)
         .pipe(
@@ -2633,7 +2748,10 @@ const make = Effect.gen(function* () {
     listScheduledTasks: Effect.fn("OrchestratorMcpService.listScheduledTasks")(
       function* (scope, input) {
         const { parent } = yield* loadCaller(scope, []);
-        const projectId = input.projectId ?? parent?.thread.projectId;
+        // A bot sees only its own automations, from every project unless one is named.
+        const botId = yield* callerBotId(scope, parent?.thread);
+        const projectId =
+          input.projectId ?? (botId === undefined ? parent?.thread.projectId : undefined);
         const { tasks } = yield* scheduledTasks
           .list()
           .pipe(
@@ -2645,6 +2763,7 @@ const make = Effect.gen(function* () {
           tasks: tasks
             .filter(
               (task) =>
+                (botId === undefined || task.botId === botId) &&
                 (projectId === undefined || task.projectId === projectId) &&
                 (input.scheduledTaskId === undefined || task.id === input.scheduledTaskId),
             )
@@ -2655,7 +2774,16 @@ const make = Effect.gen(function* () {
     updateScheduledTask: Effect.fn("OrchestratorMcpService.updateScheduledTask")(
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
+        const botId = yield* callerBotId(scope, parent?.thread);
+        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, botId);
+        if (botId !== undefined) {
+          yield* requireBotAutomationLimits(
+            botId,
+            input.schedule,
+            input.enabled === true && !existing.enabled,
+            existing.id,
+          );
+        }
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         if (
           input.bindToCurrentThread === true &&
@@ -2732,7 +2860,11 @@ const make = Effect.gen(function* () {
     deleteScheduledTask: Effect.fn("OrchestratorMcpService.deleteScheduledTask")(
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits);
+        const existing = yield* loadScheduledTask(
+          input.scheduledTaskId,
+          limits,
+          yield* callerBotId(scope, parent?.thread),
+        );
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         yield* scheduledTasks
           .delete({ id: existing.id })

@@ -1,10 +1,21 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
+import { describe, expect, it } from "@effect/vitest";
+import {
+  BotId,
+  type BotDetails,
+  BotNotFoundError,
+  EnvironmentId,
+  type OrchestrationV2ThreadShell,
+  type OrchestratorMcpFailure,
+  ProjectId,
+  ProviderInstanceId,
+  ThreadId,
+} from "@yunoo/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapters from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
@@ -20,7 +31,77 @@ import * as Secrets from "../secrets/SecretRequests.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Git from "../vcs/GitVcsDriver.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
+import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";
+
+const bot = (id: string, name: string): BotDetails => ({
+  id: BotId.make(id),
+  name,
+  role: "",
+  picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+  projects: [],
+  model: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+  effort: "high",
+  permissions: "full-access",
+  skills: [],
+  createdAt: "2026-12-16T09:00:00.000Z",
+  updatedAt: "2026-12-16T09:00:00.000Z",
+  instructions: "",
+  folder: `/bots/${id}`,
+});
+const knownBots = new Map([
+  ["arthur", bot("arthur", "Arthur")],
+  ["camille", bot("camille", "Camille")],
+]);
+
+const environmentId = EnvironmentId.make("schedule-test");
+
+/**
+ * The thread an agent runs in: Arthur's, Camille's, or one without a bot. `thread:<parent>/<task>`
+ * is a task its parent delegated, `thread:from-arthur` one Arthur's thread delegated through
+ * `delegatedFrom`, `thread:<parent>~<fork>` a fork of its parent, `thread:loop` a chain that comes
+ * back to itself, and `thread:orphan` a task whose parent thread is gone.
+ */
+const threadShell = (threadId: ThreadId): OrchestrationV2ThreadShell => {
+  const name = threadId.replace(/^thread:/, "");
+  const shell = { ...liveThreadShell(threadId), activeRunId: null };
+  const tilde = threadId.lastIndexOf("~");
+  if (tilde !== -1) {
+    return {
+      ...shell,
+      lineage: {
+        ...shell.lineage,
+        parentThreadId: ThreadId.make(threadId.slice(0, tilde)),
+        relationshipToParent: "fork",
+      },
+    };
+  }
+  if (name === "orphan") {
+    return {
+      ...shell,
+      lineage: {
+        ...shell.lineage,
+        parentThreadId: ThreadId.make("thread:gone"),
+        relationshipToParent: "subagent",
+      },
+    };
+  }
+  const slash = threadId.lastIndexOf("/");
+  if (slash !== -1 || name === "loop") {
+    const parentThreadId = slash === -1 ? threadId : ThreadId.make(threadId.slice(0, slash));
+    return {
+      ...shell,
+      lineage: { ...shell.lineage, parentThreadId, relationshipToParent: "subagent" },
+    };
+  }
+  if (name === "from-arthur") {
+    return {
+      ...shell,
+      delegatedFrom: { environmentId, threadId: ThreadId.make("thread:arthur"), title: "Arthur" },
+    };
+  }
+  return knownBots.has(name) ? { ...shell, botId: BotId.make(name) } : shell;
+};
 
 const dependencies = Layer.mergeAll(
   NodeCrypto.layer,
@@ -32,10 +113,34 @@ const dependencies = Layer.mergeAll(
     namedProjectsRoot: "/projects",
     isScratchProject: () => Effect.succeed(false),
   }),
-  Layer.mock(Projects.ProjectService)({}),
+  Layer.mock(Projects.ProjectService)({
+    getById: (id) =>
+      Effect.succeedSome({
+        id,
+        title: id,
+        workspaceRoot: `/projects/${id}`,
+        defaultModelSelection: null,
+        scripts: [],
+        createdAt: "2026-12-16T09:00:00.000Z",
+        updatedAt: "2026-12-16T09:00:00.000Z",
+        deletedAt: null,
+      }),
+  }),
   Layer.mock(Providers.ProviderRegistry)({}),
   Layer.mock(ProviderAdapters.ProviderAdapterRegistryV2)({}),
-  Layer.mock(Threads.ThreadManagementService)({}),
+  Layer.mock(Threads.ThreadManagementService)({
+    getThreadRecords: (threadId) => Effect.succeed(idleThreadProjection(threadShell(threadId))),
+    getThreadShell: (threadId) =>
+      Effect.succeed(threadId === "thread:gone" ? null : threadShell(threadId)),
+  }),
+  Layer.mock(Bots.Bots)({
+    get: (id) => {
+      const found = knownBots.get(id);
+      return found === undefined
+        ? Effect.fail(new BotNotFoundError({ id }))
+        : Effect.succeed(found);
+    },
+  }),
   Layer.mock(Launch.ThreadLaunchService)({}),
   Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),
@@ -89,3 +194,264 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
     expect(result._tag).toBe("Failure");
   }).pipe(Effect.provide(layer)),
 );
+
+const threadProject = ProjectId.make("project:mcp-test");
+const otherProject = ProjectId.make("project:other");
+
+/** An agent running in `thread:<name>`: Arthur's or Camille's thread, or a thread without a bot. */
+const inThread = (name: string): McpInvocationScope => ({
+  environmentId,
+  requestNamespace: name,
+  thread: {
+    threadId: ThreadId.make(`thread:${name}`),
+    providerSessionId: name,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+  },
+  client: undefined,
+  capabilities: new Set(["orchestration"]),
+  issuedAt: 1,
+});
+const arthur = inThread("arthur");
+
+const seed = (input: {
+  readonly title: string;
+  readonly botId?: string;
+  readonly projectId?: ProjectId;
+  readonly enabled?: boolean;
+}) =>
+  Schedules.ScheduledTaskService.pipe(
+    Effect.flatMap((schedules) =>
+      schedules.upsert({
+        title: input.title,
+        prompt: input.title,
+        projectId: input.projectId ?? threadProject,
+        schedule: { type: "interval", everyMs: 3_600_000 },
+        enabled: input.enabled ?? true,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        ...(input.botId === undefined ? {} : { botId: BotId.make(input.botId) }),
+      }),
+    ),
+    Effect.map(({ task }) => task.id),
+  );
+
+const withMcp = <A, E>(use: (mcp: Mcp.OrchestratorMcpService["Service"]) => Effect.Effect<A, E>) =>
+  Mcp.OrchestratorMcpService.pipe(Effect.flatMap(use), Effect.provide(Mcp.layer));
+
+const storedBot = (id: string) =>
+  Schedules.ScheduledTaskService.pipe(
+    Effect.flatMap((schedules) => schedules.list()),
+    Effect.map(({ tasks }) => tasks.find((task) => task.id === id)?.botId),
+  );
+
+describe("scheduled task tools in a bot's thread", () => {
+  it.effect("schedule_task creates an automation of the calling bot", () =>
+    Effect.gen(function* () {
+      const task = yield* withMcp((mcp) =>
+        mcp.scheduleTask(arthur, {
+          prompt: "Triage the issues",
+          schedule: { type: "interval", everyMs: 15 * 60_000 },
+        }),
+      );
+      expect(yield* storedBot(task.scheduledTaskId)).toBe("arthur");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "list_scheduled_tasks returns the bot's own, from every project unless one is named",
+    () =>
+      Effect.gen(function* () {
+        yield* seed({ title: "Arthur here", botId: "arthur" });
+        yield* seed({ title: "Arthur elsewhere", botId: "arthur", projectId: otherProject });
+        yield* seed({ title: "Camille here", botId: "camille" });
+        yield* seed({ title: "No bot here" });
+        const titles = (projectId?: ProjectId) =>
+          withMcp((mcp) =>
+            mcp.listScheduledTasks(arthur, projectId === undefined ? {} : { projectId }),
+          ).pipe(Effect.map(({ tasks }) => tasks.map((task) => task.title).toSorted()));
+        expect(yield* titles()).toEqual(["Arthur elsewhere", "Arthur here"]);
+        expect(yield* titles(otherProject)).toEqual(["Arthur elsewhere"]);
+      }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect(
+    "a bot neither changes nor deletes another bot's automation or a task without a bot",
+    () =>
+      Effect.gen(function* () {
+        const camilles = yield* seed({ title: "Camille's", botId: "camille" });
+        const unowned = yield* seed({ title: "No bot" });
+        const refusal = <A, R>(effect: Effect.Effect<A, OrchestratorMcpFailure, R>) =>
+          effect.pipe(
+            Effect.flip,
+            Effect.map(({ code, message }) => ({ code, message })),
+          );
+        const belongsToCamille = {
+          code: "invalid_request",
+          message: "This automation belongs to Camille. You can only change your own.",
+        };
+        const noBot = {
+          code: "invalid_request",
+          message: "This scheduled task has no bot. You can only change your own automations.",
+        };
+        for (const [id, expected] of [
+          [camilles, belongsToCamille],
+          [unowned, noBot],
+        ] as const) {
+          expect(
+            yield* refusal(
+              withMcp((mcp) =>
+                mcp.updateScheduledTask(arthur, { scheduledTaskId: id, enabled: false }),
+              ),
+            ),
+          ).toEqual(expected);
+          expect(
+            yield* refusal(
+              withMcp((mcp) => mcp.deleteScheduledTask(arthur, { scheduledTaskId: id })),
+            ),
+          ).toEqual(expected);
+        }
+        const { tasks } = yield* Schedules.ScheduledTaskService.pipe(
+          Effect.flatMap((schedules) => schedules.list()),
+        );
+        expect(tasks.map((task) => task.enabled)).toEqual([true, true]);
+      }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a bot changes and deletes its own automation", () =>
+    Effect.gen(function* () {
+      const own = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const paused = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: own, enabled: false }),
+      );
+      expect(paused.enabled).toBe(false);
+      expect(yield* storedBot(own)).toBe("arthur");
+      yield* withMcp((mcp) => mcp.deleteScheduledTask(arthur, { scheduledTaskId: own }));
+      expect(yield* storedBot(own)).toBeUndefined();
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a bot schedules no interval under 15 minutes", () =>
+    Effect.gen(function* () {
+      const own = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const fiveMinutes = { type: "interval", everyMs: 5 * 60_000 } as const;
+      const message = "Bots can't run more often than every 15 minutes.";
+      const created = yield* withMcp((mcp) =>
+        mcp.scheduleTask(arthur, { prompt: "Check CI", schedule: fiveMinutes }),
+      ).pipe(Effect.flip);
+      expect(created.message).toBe(message);
+      const edited = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: own, schedule: fiveMinutes }),
+      ).pipe(Effect.flip);
+      expect(edited.message).toBe(message);
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a bot keeps at most 20 active automations", () =>
+    Effect.gen(function* () {
+      for (let index = 0; index < 20; index++) {
+        yield* seed({ title: `Arthur ${index}`, botId: "arthur" });
+      }
+      const pausedOwn = yield* seed({ title: "Arthur paused", botId: "arthur", enabled: false });
+      // Camille's and unowned tasks do not count toward Arthur's.
+      yield* seed({ title: "Camille's", botId: "camille" });
+      const message = "Arthur already has 20 active automations. Delete or pause one first.";
+      const hourly = { type: "interval", everyMs: 3_600_000 } as const;
+      const created = yield* withMcp((mcp) =>
+        mcp.scheduleTask(arthur, { prompt: "One more", schedule: hourly }),
+      ).pipe(Effect.flip);
+      expect(created.message).toBe(message);
+      const resumed = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: pausedOwn, enabled: true }),
+      ).pipe(Effect.flip);
+      expect(resumed.message).toBe(message);
+      // A paused one can still be edited, and a new one can be saved paused.
+      yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(arthur, { scheduledTaskId: pausedOwn, prompt: "Edited" }),
+      );
+      yield* withMcp((mcp) =>
+        mcp.scheduleTask(arthur, { prompt: "Later", schedule: hourly, enabled: false }),
+      );
+      const camille = yield* withMcp((mcp) =>
+        mcp.scheduleTask(inThread("camille"), { prompt: "Camille's next", schedule: hourly }),
+      );
+      expect(yield* storedBot(camille.scheduledTaskId)).toBe("camille");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("an agent outside a bot's thread schedules, lists and deletes as before", () =>
+    Effect.gen(function* () {
+      const agent = inThread("plain");
+      yield* seed({ title: "Arthur's", botId: "arthur" });
+      yield* seed({ title: "Elsewhere", projectId: otherProject });
+      const task = yield* withMcp((mcp) =>
+        mcp.scheduleTask(agent, {
+          prompt: "Every minute",
+          schedule: { type: "interval", everyMs: 60_000 },
+        }),
+      );
+      expect(yield* storedBot(task.scheduledTaskId)).toBeUndefined();
+      const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(agent, {}));
+      expect(tasks.map((listed) => listed.title).toSorted()).toEqual(["Arthur's", "Every minute"]);
+      const arthurs = tasks.find((listed) => listed.title === "Arthur's");
+      if (arthurs === undefined) return expect.unreachable();
+      yield* withMcp((mcp) =>
+        mcp.deleteScheduledTask(agent, { scheduledTaskId: arthurs.scheduledTaskId }),
+      );
+      expect(yield* storedBot(arthurs.scheduledTaskId)).toBeUndefined();
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("scheduled task tools in a task a bot's thread delegated", () => {
+  it.effect("act as that bot", () =>
+    Effect.gen(function* () {
+      yield* seed({ title: "Arthur's", botId: "arthur" });
+      const camilles = yield* seed({ title: "Camille's", botId: "camille" });
+      const belongsToCamille = "This automation belongs to Camille. You can only change your own.";
+      for (const name of ["arthur/task", "arthur/task/task", "from-arthur", "arthur/task~fork"]) {
+        const child = inThread(name);
+        const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(child, {}));
+        expect(tasks.map((task) => task.title)).toEqual(["Arthur's"]);
+        const edited = yield* withMcp((mcp) =>
+          mcp.updateScheduledTask(child, { scheduledTaskId: camilles, enabled: false }),
+        ).pipe(Effect.flip);
+        expect(edited.message).toBe(belongsToCamille);
+        const deleted = yield* withMcp((mcp) =>
+          mcp.deleteScheduledTask(child, { scheduledTaskId: camilles }),
+        ).pipe(Effect.flip);
+        expect(deleted.message).toBe(belongsToCamille);
+        const tooOften = yield* withMcp((mcp) =>
+          mcp.scheduleTask(child, {
+            prompt: "Check CI",
+            schedule: { type: "interval", everyMs: 5 * 60_000 },
+          }),
+        ).pipe(Effect.flip);
+        expect(tooOften.message).toBe("Bots can't run more often than every 15 minutes.");
+        const created = yield* withMcp((mcp) =>
+          mcp.scheduleTask(child, {
+            prompt: "Check CI",
+            schedule: { type: "interval", everyMs: 15 * 60_000 },
+          }),
+        );
+        expect(yield* storedBot(created.scheduledTaskId)).toBe("arthur");
+        yield* withMcp((mcp) =>
+          mcp.deleteScheduledTask(child, { scheduledTaskId: created.scheduledTaskId }),
+        );
+      }
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a chain that loops or loses its parent is refused rather than read as no bot", () =>
+    Effect.gen(function* () {
+      yield* seed({ title: "Camille's", botId: "camille" });
+      for (const name of ["loop", "orphan"]) {
+        const refused = yield* withMcp((mcp) => mcp.listScheduledTasks(inThread(name), {})).pipe(
+          Effect.flip,
+        );
+        expect(refused.code).toBe("orchestration_error");
+      }
+    }).pipe(Effect.provide(layer)),
+  );
+});
