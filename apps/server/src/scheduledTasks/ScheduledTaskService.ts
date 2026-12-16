@@ -1,4 +1,5 @@
 import {
+  type BotId,
   CommandId,
   MessageId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
@@ -48,6 +49,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as Bots from "../bots/Bots.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -216,6 +218,7 @@ interface ScheduledTaskRow {
   readonly project_id: string;
   readonly thread_id: string | null;
   readonly thread_mode: string;
+  readonly bot_id: string | null;
   readonly workspace_strategy_json: string;
   readonly model_selection_json: string;
   readonly runtime_mode: string;
@@ -419,6 +422,7 @@ const decodeRow = Effect.fnUntraced(
       projectId: row.project_id,
       threadId: row.thread_id,
       threadMode: row.thread_mode,
+      ...(row.bot_id === null ? {} : { botId: row.bot_id }),
       workspaceStrategy,
       modelSelection,
       runtimeMode: row.runtime_mode,
@@ -494,6 +498,8 @@ export const layer = Layer.effect(
     const secretRequests = yield* SecretRequests.SecretRequests;
     const scheduler = yield* Scheduler.Scheduler;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    // Optional like in RuntimePolicy: without bots on this server, no bot can be named.
+    const bots = yield* Effect.serviceOption(Bots.Bots);
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
     // since stopped being a repository, still carry a worktree strategy. Selected tracked
@@ -556,6 +562,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         thread_mode,
+        bot_id,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -595,6 +602,7 @@ export const layer = Layer.effect(
         project_id,
         thread_id,
         thread_mode,
+        bot_id,
         workspace_strategy_json,
         model_selection_json,
         runtime_mode,
@@ -675,6 +683,7 @@ export const layer = Layer.effect(
           project_id,
           thread_id,
           thread_mode,
+          bot_id,
           workspace_strategy_json,
           model_selection_json,
           runtime_mode,
@@ -700,6 +709,7 @@ export const layer = Layer.effect(
           ${task.projectId},
           ${task.threadId},
           ${scheduledTaskThreadMode(task)},
+          ${task.botId ?? null},
           ${JSON.stringify(task.workspaceStrategy)},
           ${JSON.stringify(task.modelSelection)},
           ${task.runtimeMode},
@@ -732,6 +742,7 @@ export const layer = Layer.effect(
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
           thread_mode = excluded.thread_mode,
+          bot_id = excluded.bot_id,
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
@@ -1624,6 +1635,23 @@ export const layer = Layer.effect(
       },
     );
 
+    const requireBot = Effect.fn("ScheduledTaskService.requireBot")(function* (
+      botId: BotId,
+      taskId: ScheduledTaskId,
+    ) {
+      const noBot = taskError(`No bot ${botId} on this environment.`, { taskId });
+      if (Option.isNone(bots)) return yield* noBot;
+      yield* bots.value
+        .get(botId)
+        .pipe(
+          Effect.mapError((error) =>
+            error._tag === "BotNotFoundError"
+              ? noBot
+              : taskError(error.message, { taskId, cause: error }),
+          ),
+        );
+    });
+
     const upsert: ScheduledTaskService["Service"]["upsert"] = Effect.fn(
       "ScheduledTaskService.upsert",
     )(function* (input) {
@@ -1666,6 +1694,12 @@ export const layer = Layer.effect(
       // An unchanged destination is not rechecked, so a task on an archived thread stays editable.
       if (threadId !== null && threadId !== existingTask?.threadId) {
         yield* requireDestinationThread(threadId, input.projectId, id);
+      }
+      // Omitted keeps the stored bot, so a client that predates bots cannot clear it.
+      const botId = input.botId === undefined ? (existingTask?.botId ?? null) : input.botId;
+      // Like the thread, an unchanged bot is not rechecked.
+      if (botId !== null && botId !== existingTask?.botId) {
+        yield* requireBot(botId, id);
       }
       // Refused on save rather than at run time; a disabled task can still be saved, so one
       // stored above the ceiling can be turned off before its mode is lowered. A task bound to a
@@ -1765,6 +1799,7 @@ export const layer = Layer.effect(
         projectId: input.projectId,
         threadId,
         threadMode,
+        ...(botId === null ? {} : { botId }),
         workspaceStrategy,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,

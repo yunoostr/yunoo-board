@@ -4,6 +4,8 @@ import * as NodeUtil from "node:util";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  BotId,
+  BotNotFoundError,
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskError,
@@ -26,6 +28,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as Bots from "../bots/Bots.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -1103,4 +1106,76 @@ it.effect("checks a task's destination thread only when the destination changes"
       assert.equal((yield* save(destination)).task.threadId, destination);
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect(
+  "keeps a task's bot when an edit omits it, clears it on null and refuses an unknown one",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* insertRow(
+        sql,
+        { id: "task:before-bots", next: null, enabled: 0, status: "never" },
+        "2026-12-16T09:00:00.000Z",
+      );
+      const layer = ScheduledTaskService.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ManagedPolicy.layerTest(),
+            Layer.mock(Bots.Bots)({
+              get: (id) =>
+                id === "arthur"
+                  ? Effect.succeed({} as never)
+                  : Effect.fail(new BotNotFoundError({ id })),
+            }),
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+              namedProjectsRoot: "/projects",
+              isScratchProject: () => Effect.succeed(false),
+            }),
+            NodeCrypto.layer,
+            Layer.succeed(Scheduler.Scheduler, { register: () => Effect.void }),
+          ),
+        ),
+      );
+      const id = ScheduledTaskId.make("task:bot");
+      const input: ScheduledTaskUpsertInput = {
+        id,
+        title: "Triage",
+        prompt: "Triage the issues",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId: ProjectId.make("project:test"),
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      };
+      const arthur = BotId.make("arthur");
+      const botOf = (taskId: ScheduledTaskId) =>
+        ScheduledTaskService.ScheduledTaskService.pipe(
+          Effect.flatMap((service) => service.list()),
+          Effect.map(({ tasks }) => tasks.find((task) => task.id === taskId)?.botId),
+        );
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        assert.isUndefined(yield* botOf(ScheduledTaskId.make("task:before-bots")));
+        assert.equal((yield* service.upsert({ ...input, botId: arthur })).task.botId, arthur);
+      }).pipe(Effect.provide(layer));
+      // A restarted server reads the bot back, and an edit that omits it keeps it.
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        assert.equal(yield* botOf(id), arthur);
+        assert.equal((yield* service.upsert({ ...input, title: "Renamed" })).task.botId, arthur);
+        assert.isUndefined((yield* service.upsert({ ...input, botId: null })).task.botId);
+        assert.isUndefined(yield* botOf(id));
+        const refused = yield* service
+          .upsert({ ...input, botId: BotId.make("camille") })
+          .pipe(Effect.flip);
+        assert.equal(refused.message, "No bot camille on this environment.");
+        assert.isUndefined(yield* botOf(id));
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );

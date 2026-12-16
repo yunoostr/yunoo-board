@@ -1,8 +1,37 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { ScheduledTaskUpsertSchedule } from "./scheduledTask.ts";
+import {
+  ScheduledTask,
+  ScheduledTaskUpsertInput,
+  ScheduledTaskUpsertSchedule,
+} from "./scheduledTask.ts";
 const decodeUpsertSchedule = Schema.decodeUnknownSync(ScheduledTaskUpsertSchedule);
+const decodeTask = Schema.decodeUnknownSync(ScheduledTask);
+const decodeUpsertInput = Schema.decodeUnknownSync(ScheduledTaskUpsertInput);
+
+const storedTask = {
+  id: "scheduled-task:1",
+  title: "Triage",
+  prompt: "Triage the issues",
+  enabled: true,
+  schedule: { type: "interval", everyMs: 60_000 },
+  projectId: "project:1",
+  threadId: null,
+  workspaceStrategy: { type: "root" },
+  modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
+  runtimeMode: "full-access",
+  interactionMode: "default",
+  createdBy: "user",
+  creationSource: "web",
+  createdAt: "2026-12-16T09:00:00.000Z",
+  updatedAt: "2026-12-16T09:00:00.000Z",
+  nextRunAt: null,
+  lastRunAt: null,
+  lastRunStatus: "never",
+  lastRunError: null,
+  runCount: 0,
+};
 
 describe("ScheduledTaskSchedule", () => {
   it("accepts a one-time run only with an offset", () => {
@@ -31,3 +60,18 @@ it.each(["literal", "{{body.bad", "{{unknown.field}}"])(
     ).toThrow();
   },
 );
+
+describe("ScheduledTask botId", () => {
+  it("decodes a task with or without a bot", () => {
+    expect(decodeTask({ ...storedTask, botId: "arthur" }).botId).toBe("arthur");
+    expect("botId" in decodeTask(storedTask)).toBe(false);
+  });
+
+  it("tells an omitted bot, which keeps the stored one, from a cleared one", () => {
+    const { id: _id, createdBy: _by, createdAt: _at, ...input } = storedTask;
+    expect("botId" in decodeUpsertInput(input)).toBe(false);
+    expect(decodeUpsertInput({ ...input, botId: null }).botId).toBeNull();
+    expect(decodeUpsertInput({ ...input, botId: "arthur" }).botId).toBe("arthur");
+    expect(() => decodeUpsertInput({ ...input, botId: "../arthur" })).toThrow();
+  });
+});
