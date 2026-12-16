@@ -126,8 +126,8 @@ jobs:
         run: |
           vps yunoo '~/.local/bin/yunoo uninstall --yes' < /dev/null
           vps root 'test ! -e /home/yunoo/.local/bin/yunoo &&
-            units=$(systemctl --user -M yunoo@ list-unit-files yunoo.service --no-legend) &&
-            [ -z "$units" ]' < /dev/null
+            state=$(systemctl --user -M yunoo@ show -p LoadState --value yunoo.service) &&
+            [ "$state" = not-found ]' < /dev/null
 
       # The unit appends its output to boot-service.log, and systemd in the container
       # writes nothing to docker logs.
