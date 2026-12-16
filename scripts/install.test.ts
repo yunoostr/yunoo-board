@@ -309,6 +309,31 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
       expect(result.code).toBe(0);
     });
 
+    it("says only to connect again when ~/.profile adds ~/.local/bin at login", async () => {
+      const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "yunoo-install-profile-"));
+      try {
+        await NodeFSP.writeFile(
+          NodePath.join(home, ".profile"),
+          'if [ -d "$HOME/.local/bin" ] ; then\n    PATH="$HOME/.local/bin:$PATH"\nfi\n',
+        );
+        const env = {
+          HOME: home,
+          SHELL: "/bin/bash",
+          YUNOO_INSTALL_BIN_DIR: NodePath.join(home, ".local/bin"),
+          PATH: "/usr/bin:/bin",
+        };
+        const profile = await installThenAsk({ terminal: true, typed: "n\n", env });
+        expect(profile.output).toContain("Connect as ");
+        expect(profile.output).not.toContain("~/.bashrc");
+        await NodeFSP.rm(NodePath.join(home, ".local"), { recursive: true });
+        await NodeFSP.writeFile(NodePath.join(home, ".bash_profile"), "");
+        const bashProfile = await installThenAsk({ terminal: true, typed: "n\n", env });
+        expect(bashProfile.output).toContain("~/.bashrc");
+      } finally {
+        await NodeFSP.rm(home, { recursive: true, force: true });
+      }
+    });
+
     it("does not ask without a terminal", async () => {
       const result = await installThenAsk({ terminal: false });
       expect(result.output).not.toContain(SETUP_QUESTION);

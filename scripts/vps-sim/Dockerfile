@@ -8,7 +8,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     systemd systemd-sysv dbus dbus-user-session libpam-systemd \
     openssh-server curl ca-certificates sudo tar gzip iproute2 \
-  && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* \
+  && rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* /usr/sbin/policy-rc.d \
   && if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
   && echo yunoo-vps > /etc/hostname \
   && printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
