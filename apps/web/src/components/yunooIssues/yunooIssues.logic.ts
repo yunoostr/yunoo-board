@@ -1,5 +1,6 @@
 import type {
   Bot,
+  EnvironmentId,
   ProjectId,
   YunooIssue,
   YunooIssueActor,
@@ -9,7 +10,81 @@ import type {
   YunooIssueComment,
   YunooIssuePriority,
   YunooIssueStatus,
+  YunooIssueView,
 } from "@yunoo/contracts";
+
+/** An issue with the environment that keeps it: issue ids are only unique within one environment. */
+export type EnvironmentYunooIssue = YunooIssue & { readonly environmentId: EnvironmentId };
+
+/** A saved view with its environment: it applies to the issues of that environment only. */
+export interface EnvironmentYunooIssueView {
+  readonly environmentId: EnvironmentId;
+  readonly view: YunooIssueView;
+}
+
+/** The key of an issue (or view) across environments, for React keys and drag ids. */
+export const environmentKey = (environmentId: EnvironmentId, id: string): string =>
+  `${environmentId}:${id}`;
+
+/** True when the issues come from more than one environment: only then do they name theirs. */
+export function hasSeveralIssueEnvironments(
+  issues: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
+): boolean {
+  return issues.some((issue) => issue.environmentId !== issues[0]?.environmentId);
+}
+
+/** The issue of `environmentId` that `issueId` names, by id or by identifier such as `YUN-3`. */
+export function findEnvironmentIssue(
+  issues: ReadonlyArray<EnvironmentYunooIssue>,
+  environmentId: string,
+  issueId: string,
+): EnvironmentYunooIssue | undefined {
+  return issues.find(
+    (issue) =>
+      issue.environmentId === environmentId &&
+      (issue.id === issueId || issue.identifier === issueId),
+  );
+}
+
+export type LegacyYunooIssueTarget =
+  | { readonly kind: "waiting" }
+  | { readonly kind: "none" }
+  | { readonly kind: "issue"; readonly issue: EnvironmentYunooIssue };
+
+/**
+ * Where `/yunoo-issues/<issueId>`, the address from before environments, goes: the issue of that
+ * id on the primary environment, else the only issue of that id. It aimed at the primary
+ * environment, so it waits for that one to answer before picking another's; `gaveUp` ends the
+ * wait for an environment that never answers.
+ */
+export function legacyYunooIssueTarget(input: {
+  readonly issues: ReadonlyArray<EnvironmentYunooIssue>;
+  readonly loaded: boolean;
+  readonly answered: ReadonlyArray<EnvironmentId>;
+  readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly issueId: string;
+  readonly gaveUp: boolean;
+}): LegacyYunooIssueTarget {
+  const { primaryEnvironmentId, issueId } = input;
+  const matches = input.issues.filter(
+    (issue) => issue.id === issueId || issue.identifier === issueId,
+  );
+  const onPrimary = matches.find((issue) => issue.environmentId === primaryEnvironmentId);
+  if (onPrimary !== undefined) return { kind: "issue", issue: onPrimary };
+  const primaryPending =
+    primaryEnvironmentId !== null && !input.answered.includes(primaryEnvironmentId);
+  if (!input.gaveUp && (primaryPending || !input.loaded)) return { kind: "waiting" };
+  const only = matches.length === 1 ? matches[0] : undefined;
+  return only === undefined ? { kind: "none" } : { kind: "issue", issue: only };
+}
+
+/** The bots of one environment out of the bots of all of them. */
+export function botsOfEnvironment(
+  entries: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly bot: Bot }>,
+  environmentId: EnvironmentId,
+): ReadonlyArray<Bot> {
+  return entries.filter((entry) => entry.environmentId === environmentId).map((entry) => entry.bot);
+}
 
 /** The Assignee choices: the project's bots first, then the others, which join it when picked. */
 export function assigneeBots(bots: ReadonlyArray<Bot>, projectId: ProjectId | null) {
@@ -133,15 +208,15 @@ const PRIORITY_RANK: Record<YunooIssuePriority, number> = {
   none: 4,
 };
 
-export interface YunooIssueGroup {
+export interface YunooIssueGroup<Issue extends YunooIssue = YunooIssue> {
   readonly status: YunooIssueStatus;
-  readonly issues: ReadonlyArray<YunooIssue>;
+  readonly issues: ReadonlyArray<Issue>;
 }
 
 /** Groups in status order, empty ones left out; urgent issues first, then the latest touched. */
-export function groupIssuesByStatus(
-  issues: ReadonlyArray<YunooIssue>,
-): ReadonlyArray<YunooIssueGroup> {
+export function groupIssuesByStatus<Issue extends YunooIssue>(
+  issues: ReadonlyArray<Issue>,
+): ReadonlyArray<YunooIssueGroup<Issue>> {
   return YUNOO_ISSUE_STATUS_ORDER.flatMap((status) => {
     const inStatus = issues
       .filter((issue) => issue.status === status)
