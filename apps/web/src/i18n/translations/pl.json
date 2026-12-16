@@ -13083,6 +13083,7 @@
   "999e98070ce01f91": "Zatwierdź plan",
   "438183bd7a40220c": "Poproś o zmiany",
   "2a86172ee9fe399f": "Zatwierdzenie wznawia zadanie bota: przenosi on zgłoszenie do In Progress, a potem do In Review ze swoim pull requestem. Twoje zmiany trafiają do bota jako komentarz w zgłoszeniu, a on publikuje nowy plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Ścieżka nawigacji skrzynki odbiorczej",
   "8373cd2c1243842a": "Karty skrzynki odbiorczej",
   "d27babe12645fc24": [["count"], " hidden by filters"],

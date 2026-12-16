@@ -11511,6 +11511,7 @@
   "999e98070ce01f91": "プランを承認",
   "438183bd7a40220c": "変更を依頼",
   "2a86172ee9fe399f": "承認するとボットのタスクが再開します。ボットは issue を In Progress にし、プルリクエストを出したら In Review にします。変更依頼は issue へのコメントとしてボットに届き、ボットは新しいプランを投稿します。",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "受信トレイのパンくずリスト",
   "8373cd2c1243842a": "受信トレイのタブ",
   "d27babe12645fc24": [["count"], " hidden by filters"],

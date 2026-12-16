@@ -1,8 +1,15 @@
-import type { Bot, EnvironmentId, InboxItem } from "@yunoo/contracts";
+import type { Bot } from "@yunoo/contracts";
 
 import { cn } from "~/lib/utils";
+import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
-import type { InboxGroup } from "./inbox.logic";
+import {
+  type EnvironmentInboxItem,
+  type InboxGroup,
+  type InboxItemRef,
+  environmentKey,
+  isInboxItemRef,
+} from "./inbox.logic";
 import {
   INBOX_KIND_CLASS,
   inboxBouilleState,
@@ -11,14 +18,14 @@ import {
 } from "./inboxKind";
 
 function InboxRow(props: {
-  item: InboxItem;
-  environmentId: EnvironmentId | null;
+  entry: EnvironmentInboxItem;
   bot: Bot | undefined;
   projectTitle: string | null;
+  showEnvironment: boolean;
   selected: boolean;
   onOpen: () => void;
 }) {
-  const { item } = props;
+  const { environmentId, item } = props.entry;
   const kindLabel = useInboxKindLabel();
   const outcomeLabel = useInboxOutcomeLabel();
   return (
@@ -34,7 +41,7 @@ function InboxRow(props: {
         )}
       >
         <InboxItemAvatar
-          environmentId={props.environmentId}
+          environmentId={environmentId}
           bot={props.bot}
           state={inboxBouilleState(item)}
           size={24}
@@ -66,6 +73,9 @@ function InboxRow(props: {
             {props.projectTitle === null ? null : (
               <span className="min-w-0 truncate text-muted-foreground">{props.projectTitle}</span>
             )}
+            {props.showEnvironment ? (
+              <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
+            ) : null}
           </span>
         </span>
       </button>
@@ -75,11 +85,12 @@ function InboxRow(props: {
 
 export function InboxList(props: {
   groups: ReadonlyArray<InboxGroup>;
-  environmentId: EnvironmentId | null;
-  selectedId: InboxItem["id"] | null;
-  botFor: (item: InboxItem) => Bot | undefined;
-  projectTitleFor: (item: InboxItem) => string | null;
-  onOpen: (item: InboxItem) => void;
+  selected: InboxItemRef | null;
+  /** True when the items come from more than one environment, so each says where it lives. */
+  showEnvironment: boolean;
+  botFor: (entry: EnvironmentInboxItem) => Bot | undefined;
+  projectTitleFor: (entry: EnvironmentInboxItem) => string | null;
+  onOpen: (entry: EnvironmentInboxItem) => void;
   /** False for a single group listed as it comes, like Updates and Done. */
   headings?: boolean;
 }) {
@@ -92,15 +103,15 @@ export function InboxList(props: {
             <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h2>
           ) : null}
           <ul className="flex flex-col gap-px">
-            {group.items.map((item) => (
+            {group.items.map((entry) => (
               <InboxRow
-                key={item.id}
-                item={item}
-                environmentId={props.environmentId}
-                bot={props.botFor(item)}
-                projectTitle={props.projectTitleFor(item)}
-                selected={item.id === props.selectedId}
-                onOpen={() => props.onOpen(item)}
+                key={environmentKey(entry.environmentId, entry.item.id)}
+                entry={entry}
+                bot={props.botFor(entry)}
+                projectTitle={props.projectTitleFor(entry)}
+                showEnvironment={props.showEnvironment}
+                selected={isInboxItemRef(entry, props.selected)}
+                onOpen={() => props.onOpen(entry)}
               />
             ))}
           </ul>

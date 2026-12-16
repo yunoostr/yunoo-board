@@ -12033,6 +12033,7 @@
   "999e98070ce01f91": "Aprobar plan",
   "438183bd7a40220c": "Pedir cambios",
   "2a86172ee9fe399f": "Aprobar reanuda la tarea del bot: pasa la issue a In Progress y luego a In Review con su pull request. Tus cambios llegan al bot como comentario en la issue, y publica un plan nuevo.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Ruta de navegación de la bandeja de entrada",
   "8373cd2c1243842a": "Pestañas de la bandeja de entrada",
   "d27babe12645fc24": [["count"], " hidden by filters"],
