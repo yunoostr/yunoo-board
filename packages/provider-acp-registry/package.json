@@ -27,6 +27,10 @@
       "types": "./src/server/AcpRegistryRuntimeCoordinator.ts",
       "import": "./src/server/AcpRegistryRuntimeCoordinator.ts"
     },
+    "./server/textGeneration": {
+      "types": "./src/server/textGeneration.ts",
+      "import": "./src/server/textGeneration.ts"
+    },
     "./server/ompAcp": {
       "types": "./src/server/ompAcp.ts",
       "import": "./src/server/ompAcp.ts"
