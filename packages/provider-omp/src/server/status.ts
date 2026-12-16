@@ -150,6 +150,11 @@ const snapshot = (
       probe,
     }),
     ...(subProviders.length > 0 ? { subProviders } : {}),
+    // `omp acp` announces `session/list`, `session/load` and `session/resume`, and the probes never
+    // start it, so an omp that runs has them. One that does not fails the call with its own error.
+    ...(settings.enabled && probe.version !== null && probe.status !== "error"
+      ? { nativeSessions: { canList: true, canLoad: true, canResume: true } }
+      : {}),
   };
 };
 

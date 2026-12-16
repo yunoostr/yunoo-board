@@ -106,6 +106,12 @@ describe("checkOmpProviderStatus", () => {
         assert.isUndefined(snapshot.message);
         assert.equal(snapshot.displayName, "OhMyPi");
         assert.deepEqual(snapshot.supportedRuntimeModes, ["approval-required", "full-access"]);
+        // "List sessions" and import work on an omp that runs, connected to a provider or not.
+        assert.deepEqual(snapshot.nativeSessions, {
+          canList: true,
+          canLoad: true,
+          canResume: true,
+        });
       }),
     );
 
@@ -137,6 +143,7 @@ describe("checkOmpProviderStatus", () => {
         assert.equal(snapshot.installed, true);
         assert.equal(snapshot.version, "19.6.2");
         assert.equal(snapshot.message, "OhMyPi 19.6.2 is too old. Update it with `omp update`.");
+        assert.isUndefined(snapshot.nativeSessions);
       }),
     );
 

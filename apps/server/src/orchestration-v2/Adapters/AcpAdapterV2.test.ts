@@ -5311,6 +5311,81 @@ describe("AcpAdapterV2", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.live("tells the thread its session was replaced when the flavor names a notice", () =>
+    Effect.gen(function* () {
+      const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const selfInvocation = yield* resolveSelfInvocation();
+      const mockAgentPath = yield* bundledMockAgentPath;
+      const instanceId = ProviderInstanceId.make("acp-test-resume-failure-notice");
+      const adapter = yield* makeAcpAdapterV2({
+        instanceId,
+        flavor: {
+          driver: ACP_TEST_DRIVER,
+          capabilities: AcpProviderCapabilitiesV2,
+          resumeFailureNotice: "The agent couldn't resume its session.",
+          makeRuntime: makeMockRuntime({
+            childProcessSpawner,
+            mockAgentPath,
+            environment: (runtimeOrdinal) =>
+              runtimeOrdinal === 1 ? { YUNOO_ACP_FAIL_LOAD_SESSION: "1" } : {},
+          }),
+        },
+        selfInvocation,
+      });
+      const threadId = ThreadId.make("thread-acp-resume-failure-notice");
+      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        cwd: process.cwd(),
+      });
+      const modelSelection = { instanceId, model: "default" } as const;
+      const runtime = yield* adapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("provider-session-acp-resume-failure-notice"),
+        modelSelection,
+        runtimePolicy,
+        initialNativeThreadId: "stale-session",
+      });
+      const replacement = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
+      const staleThread: OrchestrationV2ProviderThread = {
+        ...replacement,
+        nativeMetadata: null,
+        nativeThreadRef: { driver: ACP_TEST_DRIVER, nativeId: "stale-session", strength: "strong" },
+      };
+      const resumeError = yield* runtime
+        .resumeThread({ providerThread: staleThread, modelSelection, runtimePolicy })
+        .pipe(Effect.flip);
+      assert.equal(resumeError._tag, "ProviderAdapterResumeThreadError");
+      const noticesOf = (turnEvents: ReadonlyArray<ProviderAdapter.ProviderAdapterV2Event>) =>
+        turnEvents.flatMap((event) =>
+          event.type === "turn_item.updated" && event.turnItem.type === "system_notice"
+            ? [event.turnItem.message]
+            : [],
+        );
+      const runTurn = Effect.fn("runTurn")(function* (ordinal: number) {
+        yield* runtime.startTurn(
+          makeTurnInput({
+            threadId,
+            providerThread: replacement,
+            instanceId,
+            runtimePolicy,
+            now: yield* DateTime.now,
+            ordinal,
+          }),
+        );
+        return Array.from(
+          yield* runtime.events.pipe(
+            Stream.takeUntil((event) => event.type === "turn.terminal"),
+            Stream.runCollect,
+          ),
+        );
+      });
+      assert.deepEqual(noticesOf(yield* runTurn(1)), ["The agent couldn't resume its session."]);
+      // Said once: the thread's next turn is an ordinary one in the new session.
+      assert.deepEqual(noticesOf(yield* runTurn(2)), []);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.live("replaces an unexpectedly terminated ACP runtime before the next turn", () =>
     Effect.gen(function* () {
       const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;

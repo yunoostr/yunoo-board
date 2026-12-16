@@ -377,6 +377,7 @@ export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
       customModels: readCustomModelEntries(options.settings.customModels).map(
         (entry) => entry.slug,
       ),
+      resumeFailureNotice: `OhMyPi couldn't resume its session; this turn starts a new one with the thread history.`,
       promptFailure: ompPromptFailure,
       extractElicitationForm: extractOmpElicitationForm,
       // omp asks only what its approval mode leaves to the user, so every request reaches the chat.

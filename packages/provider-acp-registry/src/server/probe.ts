@@ -870,74 +870,86 @@ function managementFailure(
     : new AcpRegistryOperationError({ ...failure, cause: error });
 }
 
+/** One page of `session/list` from an ACP runtime that has not been initialized yet. */
+export const listAcpSessionPage = Effect.fn("AcpRegistryProbe.listSessionPage")(function* (
+  runtime: AcpSessionRuntime.AcpSessionRuntime["Service"],
+  cursor: string | undefined,
+) {
+  const initialized = yield* runtime.initialize();
+  const listed = yield* runtime.listSessions(cursor);
+  // Cursors are opaque, so one that does not fit is rejected rather than altered or dropped.
+  if ((listed.nextCursor?.length ?? 0) > ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH) {
+    return yield* new AcpRegistryOperationError({
+      reason: "probe_failed",
+      message: "The ACP agent returned a session page cursor that is too long.",
+    });
+  }
+  const sessions = listed.sessions.flatMap((session) => {
+    const sessionId = boundedOpaqueValue(session.sessionId, 1_024);
+    const cwd = boundedNonBlankPath(session.cwd, 4_096);
+    if (sessionId === undefined || cwd === undefined) return [];
+    return [
+      {
+        sessionId,
+        cwd,
+        additionalDirectories: (session.additionalDirectories ?? [])
+          .flatMap((directory) => {
+            const path = boundedNonBlankPath(directory, 4_096);
+            return path === undefined ? [] : [path];
+          })
+          .slice(0, 32),
+        title:
+          session.title === undefined || session.title === null
+            ? null
+            : boundedText(session.title, 1_024) || null,
+        updatedAt:
+          session.updatedAt === undefined || session.updatedAt === null
+            ? null
+            : boundedText(session.updatedAt, 128) || null,
+        importedThreadId: null,
+      },
+    ];
+  });
+  // ACP marks a later page by the presence of `nextCursor`, so an empty one still continues.
+  const nextCursor = listed.nextCursor ?? null;
+  const isLong =
+    nextCursor !== null && nextCursor.length > ACP_REGISTRY_LEGACY_SESSION_CURSOR_MAX_LENGTH;
+  // Uncapped: the driver's session pages split a large agent page into list results.
+  const result: AcpRegistryListSessionsResult = {
+    sessions,
+    nextCursor: isLong ? null : nextCursor,
+    ...(isLong ? { longNextCursor: nextCursor } : {}),
+    canLoad: initialized.agentCapabilities?.loadSession === true,
+    canResume: initialized.agentCapabilities?.sessionCapabilities?.resume != null,
+    canDelete: initialized.agentCapabilities?.sessionCapabilities?.delete != null,
+  };
+  return result;
+});
+
+/** Runs a management request under the shared deadline and failure mapping. */
+export const withAcpListTimeout = <A, R>(
+  effect: Effect.Effect<A, EffectAcpErrors.AcpError | AcpRegistryOperationError, R>,
+) =>
+  effect.pipe(
+    Effect.timeoutOrElse({
+      duration: MANAGEMENT_TIMEOUT,
+      orElse: () =>
+        Effect.fail(
+          new AcpRegistryOperationError({
+            reason: "probe_failed",
+            message: "The ACP session list request timed out.",
+          }),
+        ),
+    }),
+    Effect.mapError((error) => managementFailure("list", error)),
+  );
+
 export const listAcpRegistrySessions = Effect.fn("AcpRegistryProbe.listSessions")(
   function* (input: AcpRegistryManagementInput & { readonly cursor?: string }) {
     const runtime = yield* makeAcpRegistryManagementRuntime(input);
-    const initialized = yield* runtime.initialize();
-    const listed = yield* runtime.listSessions(input.cursor);
-    // Cursors are opaque, so one that does not fit is rejected rather than altered or dropped.
-    if ((listed.nextCursor?.length ?? 0) > ACP_REGISTRY_SESSION_CURSOR_MAX_LENGTH) {
-      return yield* new AcpRegistryOperationError({
-        reason: "probe_failed",
-        message: "The ACP agent returned a session page cursor that is too long.",
-      });
-    }
-    const sessions = listed.sessions.flatMap((session) => {
-      const sessionId = boundedOpaqueValue(session.sessionId, 1_024);
-      const cwd = boundedNonBlankPath(session.cwd, 4_096);
-      if (sessionId === undefined || cwd === undefined) return [];
-      return [
-        {
-          sessionId,
-          cwd,
-          additionalDirectories: (session.additionalDirectories ?? [])
-            .flatMap((directory) => {
-              const path = boundedNonBlankPath(directory, 4_096);
-              return path === undefined ? [] : [path];
-            })
-            .slice(0, 32),
-          title:
-            session.title === undefined || session.title === null
-              ? null
-              : boundedText(session.title, 1_024) || null,
-          updatedAt:
-            session.updatedAt === undefined || session.updatedAt === null
-              ? null
-              : boundedText(session.updatedAt, 128) || null,
-          importedThreadId: null,
-        },
-      ];
-    });
-    // ACP marks a later page by the presence of `nextCursor`, so an empty one still continues.
-    const nextCursor = listed.nextCursor ?? null;
-    const isLong =
-      nextCursor !== null && nextCursor.length > ACP_REGISTRY_LEGACY_SESSION_CURSOR_MAX_LENGTH;
-    // Uncapped: the driver's session pages split a large agent page into list results.
-    const result: AcpRegistryListSessionsResult = {
-      sessions,
-      nextCursor: isLong ? null : nextCursor,
-      ...(isLong ? { longNextCursor: nextCursor } : {}),
-      canLoad: initialized.agentCapabilities?.loadSession === true,
-      canResume: initialized.agentCapabilities?.sessionCapabilities?.resume != null,
-      canDelete: initialized.agentCapabilities?.sessionCapabilities?.delete != null,
-    };
-    return result;
+    return yield* listAcpSessionPage(runtime, input.cursor);
   },
-  (effect) =>
-    effect.pipe(
-      Effect.scoped,
-      Effect.timeoutOrElse({
-        duration: MANAGEMENT_TIMEOUT,
-        orElse: () =>
-          Effect.fail(
-            new AcpRegistryOperationError({
-              reason: "probe_failed",
-              message: "The ACP session list request timed out.",
-            }),
-          ),
-      }),
-      Effect.mapError((error) => managementFailure("list", error)),
-    ),
+  (effect) => effect.pipe(Effect.scoped, withAcpListTimeout),
 );
 
 export const deleteAcpRegistrySession = Effect.fn("AcpRegistryProbe.deleteSession")(
