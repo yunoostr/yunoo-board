@@ -17429,6 +17429,7 @@
   "03061f8b23d9e122": "Google account",
   "acb057fb20f6832a": "Gemini API key",
   "100e50358fc96dc1": "Local command",
+  "7ef9824dd0dd6c7a": ["yunoo manages ", ["flag"], " for ", ["provider"], "."],
   "f22bc7b2110bce2c": "Executable",
   "b3cc9547be2143e3": "Executable name or path on this environment.",
   "179f379d4573d10f": "e.g. dsh",

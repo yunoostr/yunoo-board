@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type * as SchemaIssue from "effect/SchemaIssue";
 import {
   acceptsSecretReference,
   isSecretReference,
@@ -46,6 +47,8 @@ export interface ProviderSettingsFieldModel {
   readonly defaultBooleanValue?: boolean | undefined;
   /** Whether the field's schema decodes a typed string; one it rejects is never stored. */
   readonly accepts?: ((value: string) => boolean) | undefined;
+  /** The message of the schema filter that refused `value`, when it has one. */
+  readonly rejection?: ((value: string) => string | undefined) | undefined;
 
   readonly options?: ReadonlyArray<ProviderSettingsFormOption> | undefined;
 }
@@ -98,6 +101,39 @@ function fieldAcceptsString(
 ): (value: string) => boolean {
   const decode = Schema.decodeUnknownOption(fieldSchema as Schema.Decoder<unknown>);
   return (value) => Option.isSome(decode(value));
+}
+
+/** The message a `Schema.makeFilter` returned as a string, not one the schema generated itself. */
+function filterMessage(issue: SchemaIssue.Issue): string | undefined {
+  switch (issue._tag) {
+    case "InvalidValue": {
+      const message = issue.annotations?.message;
+      return typeof message === "string" ? message : undefined;
+    }
+    case "Filter":
+    case "Encoding":
+    case "Pointer":
+      return filterMessage(issue.issue);
+    case "Composite":
+    case "AnyOf":
+      for (const child of issue.issues) {
+        const message = filterMessage(child);
+        if (message !== undefined) return message;
+      }
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
+function fieldRejection(
+  fieldSchema: ProviderClientDefinition["settingsSchema"]["fields"][string],
+): (value: string) => string | undefined {
+  const decode = Schema.decodeUnknownResult(fieldSchema as Schema.Decoder<unknown>);
+  return (value) => {
+    const result = decode(value);
+    return result._tag === "Failure" ? filterMessage(result.failure.issue) : undefined;
+  };
 }
 
 // Field text authored in contracts and the provider and source-control packages, which the server
@@ -265,6 +301,22 @@ function packageFieldText(text: string, resolve: MessageResolver): string {
   return entry === undefined ? text : resolve(entry);
 }
 
+// Only this filter message is translated. Any other message a filter returns shows as authored,
+// in English; messages the schema generates (pattern, length) never show, the generic text does.
+const MANAGED_FLAG_MESSAGE = /^yunoo manages (\S+) for (.+)\.$/;
+
+// Filter messages are authored in English in the provider packages; this one carries values.
+export function rejectionText(
+  text: string | undefined,
+  resolve: MessageResolver,
+): string | undefined {
+  const managed = text === undefined ? null : MANAGED_FLAG_MESSAGE.exec(text);
+  if (managed !== null) {
+    return resolve(msg`yunoo manages ${{ flag: managed[1] }} for ${{ provider: managed[2] }}.`);
+  }
+  return text === undefined || text.length === 0 ? undefined : text;
+}
+
 /** An unset select shows, and acts as, its first option. */
 function readSelectValue(
   config: unknown,
@@ -358,6 +410,7 @@ export function deriveProviderSettingsFields(
             ? { defaultBooleanValue: readFieldBooleanDefault(fieldSchema) }
             : {}),
           accepts: fieldAcceptsString(fieldSchema),
+          rejection: fieldRejection(fieldSchema),
           ...(formAnnotation.control === "select" && formAnnotation.options
             ? {
                 options: formAnnotation.options.map((option) => ({
@@ -671,6 +724,7 @@ function ProviderSettingsTextInput({
   readonly descriptionId: string | undefined;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
+  const resolve = useMessages();
   const persisted = readProviderConfigString(value, field.key);
   const [rejectedState, setRejectedState] = useState<{
     readonly persisted: string;
@@ -706,7 +760,9 @@ function ProviderSettingsTextInput({
       />
       {rejected !== null ? (
         <p className="text-2xs text-destructive">
-          <T>Enter a valid value. It was not saved.</T>
+          {rejectionText(field.rejection?.(rejected), resolve) ?? (
+            <T>Enter a valid value. It was not saved.</T>
+          )}
         </p>
       ) : null}
     </div>
