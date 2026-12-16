@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import type * as SchemaIssue from "effect/SchemaIssue";
 import {
   acceptsSecretReference,
   isSecretReference,
@@ -102,14 +103,36 @@ function fieldAcceptsString(
   return (value) => Option.isSome(decode(value));
 }
 
+/** The message a `Schema.makeFilter` returned as a string, not one the schema generated itself. */
+function filterMessage(issue: SchemaIssue.Issue): string | undefined {
+  switch (issue._tag) {
+    case "InvalidValue": {
+      const message = issue.annotations?.message;
+      return typeof message === "string" ? message : undefined;
+    }
+    case "Filter":
+    case "Encoding":
+    case "Pointer":
+      return filterMessage(issue.issue);
+    case "Composite":
+    case "AnyOf":
+      for (const child of issue.issues) {
+        const message = filterMessage(child);
+        if (message !== undefined) return message;
+      }
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
 function fieldRejection(
   fieldSchema: ProviderClientDefinition["settingsSchema"]["fields"][string],
 ): (value: string) => string | undefined {
   const decode = Schema.decodeUnknownResult(fieldSchema as Schema.Decoder<unknown>);
   return (value) => {
     const result = decode(value);
-    // A filter returning a string reports that string as the issue's message.
-    return result._tag === "Failure" ? result.failure.message : undefined;
+    return result._tag === "Failure" ? filterMessage(result.failure.issue) : undefined;
   };
 }
 
@@ -278,6 +301,8 @@ function packageFieldText(text: string, resolve: MessageResolver): string {
   return entry === undefined ? text : resolve(entry);
 }
 
+// Only this filter message is translated. Any other message a filter returns shows as authored,
+// in English; messages the schema generates (pattern, length) never show, the generic text does.
 const MANAGED_FLAG_MESSAGE = /^yunoo manages (\S+) for (.+)\.$/;
 
 // Filter messages are authored in English in the provider packages; this one carries values.

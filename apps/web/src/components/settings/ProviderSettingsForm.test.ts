@@ -87,6 +87,15 @@ describe("launch argument rejection", () => {
     );
   });
 
+  it("keeps the generic text when the schema, not a filter, generated the message", () => {
+    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
+    const autoCompact = deriveProviderSettingsFields(claude!).find(
+      (field) => field.key === "autoCompactWindow",
+    );
+    expect(autoCompact?.accepts?.("abc")).toBe(false);
+    expect(autoCompact?.rejection?.("abc")).toBeUndefined();
+  });
+
   it("has no message for a value the field accepts, so the generic one shows", () => {
     expect(launchArgs().rejection?.("--no-lsp")).toBeUndefined();
     expect(rejectionText(undefined, m)).toBeUndefined();
