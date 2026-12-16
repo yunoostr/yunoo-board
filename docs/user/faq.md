@@ -4,7 +4,7 @@
 
 No. A harness turns an LLM into an agent (tools, execution loop, and results), like Claude Code's Agent SDK or Codex App Server. yunoo drives those harnesses through one fast interface; it does not work without at least one installed agent.
 
-Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
+Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, OhMyPi, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
 ## Why use yunoo instead of Claude Code or the Codex app?
 

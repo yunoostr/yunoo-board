@@ -26,7 +26,7 @@ Your bots work through the coding agents already installed on your computer (or 
 ### Core concepts
 
 - **Host (Environment) vs. Clients**: A yunoo **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
-- **yunoo is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **yunoo is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, [OhMyPi](./providers-omp.md), Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Bots**: Named teammates with a role, a model, instructions and a memory. They take tasks, write to each other, and bring you the decisions that are yours ([Bots](./bots.md)).
@@ -111,6 +111,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Antigravity](./providers-antigravity.md) — Managed runtime, Google/Vertex sign-in methods, skills, and quotas.
 - [OpenCode](./providers-opencode.md) — OpenCode 1.x/2.x, local vs. external servers, compaction, and approvals.
 - [Kiro](./providers-kiro.md) — Kiro CLI V3, custom agents, and permissions.
+- [OhMyPi](./providers-omp.md) — OhMyPi (`omp`) setup, models, permissions, and sessions.
 - [Pi](./providers-pi.md) — Pi setup, extensions, thinking/speed tiers, and folder trust.
 - [Muse Code](./providers-muse.md) — Muse CLI, `META_API_KEY`, and limitations.
 - [fx](./providers-fx.md) — fx backends, effort, skills, and permissions.
