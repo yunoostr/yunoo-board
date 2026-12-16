@@ -1184,6 +1184,55 @@ it.effect(
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect("deletes a bot's tasks and leaves other bots' and unowned tasks", () =>
+  Effect.gen(function* () {
+    const layer = ScheduledTaskService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          ManagedPolicy.layerTest(),
+          Layer.mock(Bots.Bots)({ get: () => Effect.succeed({} as never) }),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+            namedProjectsRoot: "/projects",
+            isScratchProject: () => Effect.succeed(false),
+          }),
+          NodeCrypto.layer,
+          Layer.succeed(Scheduler.Scheduler, { register: () => Effect.void }),
+        ),
+      ),
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const save = (id: string, botId?: string) =>
+        service.upsert({
+          id: ScheduledTaskId.make(id),
+          title: id,
+          prompt: "Triage the issues",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId: ProjectId.make("project:test"),
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          ...(botId === undefined ? {} : { botId: BotId.make(botId) }),
+        });
+      yield* save("task:arthur-1", "arthur");
+      yield* save("task:arthur-2", "arthur");
+      yield* save("task:arthur-3", "arthur");
+      yield* save("task:camille", "camille");
+      yield* save("task:nobody");
+
+      yield* service.deleteForBot(BotId.make("arthur"));
+
+      const left = (yield* service.list()).tasks.map((task) => task.id).toSorted();
+      assert.deepEqual(left, ["task:camille", "task:nobody"]);
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect(
   "runs a bot's task as that bot, capped at the task's permissions, and pauses it once the bot is gone",
   () =>

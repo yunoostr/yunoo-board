@@ -15,7 +15,7 @@ import {
 } from "@yunoo/contracts";
 import { suggestAccessory } from "@yunoo/shared/botAccessory";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import { FolderOpenIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
@@ -31,6 +31,7 @@ import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots"
 import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
+import { useEnvironmentQueryData } from "~/state/query";
 import { shellEnvironment } from "~/state/shell";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { cn } from "~/lib/utils";
@@ -426,6 +427,10 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
   const [error, setError] = useState<string | null>(null);
   const name = props.bot.name;
   const trash = props.folder === null ? null : trashFolderOf(props.folder);
+  const tasks = useEnvironmentQueryData(
+    serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} }),
+  );
+  const count = (tasks?.tasks ?? []).filter((task) => task.botId === props.bot.id).length;
 
   const confirm = async () => {
     setPending(true);
@@ -462,6 +467,15 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
               {trash === null
                 ? gt`Their folder moves to the trash.`
                 : gt`Their folder moves to the trash in ${{ path: trash }}.`}
+              {count === 0
+                ? null
+                : ` ${gt`${plural(
+                    { count },
+                    {
+                      "=1": "Its automation will be deleted too.",
+                      other: part`Its ${{ count }} automations will be deleted too.`,
+                    },
+                  )}`}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
