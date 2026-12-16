@@ -26,7 +26,7 @@ function nitroClientMetadata(): AuthClientPresentationMetadata {
   const deviceModel = build.deviceName.trim();
   return {
     // oxlint-disable-next-line yunoo/no-untranslated-copy -- product name
-    label: "yunoo Mobile",
+    label: "Yunoo Mobile",
     deviceType: "mobile",
     ...(Platform.OS === "ios"
       ? { os: "iOS" as const }

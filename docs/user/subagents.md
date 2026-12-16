@@ -1,8 +1,8 @@
 # Subagents and delegation
 
-yunoo supports running parallel agents, either spawned natively by a provider or delegated through yunoo's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
+Yunoo supports running parallel agents, either spawned natively by a provider or delegated through Yunoo's orchestration tools, so a parent thread can split up research, implementation, or reviews across models, worktrees, or machines.
 
-![A parent thread starts a yunoo-delegated subagent that has its own composer, or a provider starts a native subagent that is read-only](./images/subagents-flow.svg)
+![A parent thread starts a Yunoo-delegated subagent that has its own composer, or a provider starts a native subagent that is read-only](./images/subagents-flow.svg)
 
 For named teammates that keep their own instructions and memory and write to each other, see [Bots](./bots.md) and [Mail between bots](./bot-mail.md).
 
@@ -10,7 +10,7 @@ For named teammates that keep their own instructions and memory and write to eac
 
 | Type                         | How it starts                                                                                                                                                        | Interactive?                                  | Where approvals go                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------- |
-| **yunoo-delegated subagent** | Agent calls `delegate_task` (supports choosing another provider/model, an isolated git worktree, or a [linked machine](./remote-access.md#link-another-environment)) | Yes - has its own composer                    | In the child thread (and surfaced via parent)            |
+| **Yunoo-delegated subagent** | Agent calls `delegate_task` (supports choosing another provider/model, an isolated git worktree, or a [linked machine](./remote-access.md#link-another-environment)) | Yes - has its own composer                    | In the child thread (and surfaced via parent)            |
 | **Provider-native subagent** | Spawned internally by Claude, Codex, Grok Build, Antigravity, fx, or Pi                                                                                              | Read-only - message the parent thread instead | Bubbles up to the parent thread with the subagent's name |
 
 > Tip: Type `@` and part of a model name (such as `@opus` or `@opus:opencode`) in your prompt to tell the agent which model to delegate to without changing the current thread's model.

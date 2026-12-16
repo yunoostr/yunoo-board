@@ -237,12 +237,12 @@ const YUNOO_MCP_TOOLS: Readonly<Record<string, YunooMcpToolDefinition>> = {
     "schedule-delete",
   ),
   request_secret: tool(["Ask for", "Asking for", "Asked for", "a secret"], "secret-request"),
-  create_threads: tool(["Create", "Creating", "Created", "yunoo threads"], "thread-create"),
-  yunoo_thread_start: tool(["Start", "Starting", "Started", "a yunoo thread"], "thread-create"),
-  yunoo_thread_list: tool(["List", "Listing", "Listed", "yunoo threads"], "thread-list"),
-  yunoo_thread_read: tool(["Read", "Reading", "Read", "a yunoo thread"], "thread-read"),
-  yunoo_thread_send: tool(["Send", "Sending", "Sent", "to a yunoo thread"], "thread-send"),
-  yunoo_thread_wait: tool(["Wait", "Waiting", "Waited", "for a yunoo thread"], "thread-wait"),
+  create_threads: tool(["Create", "Creating", "Created", "Yunoo threads"], "thread-create"),
+  yunoo_thread_start: tool(["Start", "Starting", "Started", "a Yunoo thread"], "thread-create"),
+  yunoo_thread_list: tool(["List", "Listing", "Listed", "Yunoo threads"], "thread-list"),
+  yunoo_thread_read: tool(["Read", "Reading", "Read", "a Yunoo thread"], "thread-read"),
+  yunoo_thread_send: tool(["Send", "Sending", "Sent", "to a Yunoo thread"], "thread-send"),
+  yunoo_thread_wait: tool(["Wait", "Waiting", "Waited", "for a Yunoo thread"], "thread-wait"),
   yunoo_workflow_stop: tool(
     ["Stop", "Stopping", "Requested a stop for", "a workflow"],
     "workflow-stop",
@@ -252,7 +252,7 @@ const YUNOO_MCP_TOOLS: Readonly<Record<string, YunooMcpToolDefinition>> = {
     "background-wait",
   ),
   yunoo_thread_interrupt: tool(
-    ["Interrupt", "Interrupting", "Requested an interrupt of", "a yunoo thread"],
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a Yunoo thread"],
     "thread-interrupt",
   ),
   yunoo_worktree_handoff: tool(
@@ -423,7 +423,7 @@ const YUNOO_MCP_TOOLS: Readonly<Record<string, YunooMcpToolDefinition>> = {
     "thread-organize",
   ),
   yunoo_thread_update: tool(
-    ["Update", "Updating", "Updated", "yunoo thread metadata"],
+    ["Update", "Updating", "Updated", "Yunoo thread metadata"],
     "thread-update",
   ),
   yunoo_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),

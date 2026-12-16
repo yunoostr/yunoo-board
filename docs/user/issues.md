@@ -1,8 +1,8 @@
 # Issues
 
-yunoo keeps its own issues, next to your projects, for the work you want to hand to a bot. An issue has a title, a description, a status, a priority, labels and an assignee, and it's numbered per project (`YUN-12`). Assign it to a bot and the bot reads it, writes a plan and waits for your go before it touches anything.
+Yunoo keeps its own issues, next to your projects, for the work you want to hand to a bot. An issue has a title, a description, a status, a priority, labels and an assignee, and it's numbered per project (`YUN-12`). Assign it to a bot and the bot reads it, writes a plan and waits for your go before it touches anything.
 
-These are not the issues of your repository host. GitHub, GitLab, Linear and Jira issues stay where they are and open from the command palette's **Open tracker issues** ([Source control](./source-control.md)). yunoo issues live on your server and open from **Issues** in the sidebar, or **Open issues** in the command palette.
+These are not the issues of your repository host. GitHub, GitLab, Linear and Jira issues stay where they are and open from the command palette's **Open tracker issues** ([Source control](./source-control.md)). Yunoo issues live on your server and open from **Issues** in the sidebar, or **Open issues** in the command palette.
 
 ![You assign an issue to a bot. The bot plans without changing anything and posts its plan, which lands in your Inbox. If you approve, the bot works and opens a pull request and the issue moves to In Review. If you request changes, the bot plans again](./images/issue-plan-flow.svg)
 
@@ -27,13 +27,13 @@ Pick a bot in the **Assignee** menu. The menu lists the bots that already work o
 
 Assigning starts a task for the bot, with the issue as its first message. The task runs in a worktree of its own and in **Supervised** mode whatever the bot's usual permissions are: the bot may read the issue, its comments and the code, and post comments, but an edit or a command waits for your approval.
 
-The bot is asked to do one thing: plan. It reads the issue with the `yunoo_issues` tool, looks at the code the issue touches, and posts a comment on the issue saying what it will change, where, and how it will check the result. Then it stops. If it ends its turn without commenting, yunoo posts its last message as the comment. When the task can't start at all, for example because the bot has no model and the project has no default, the bot comments the reason on the issue.
+The bot is asked to do one thing: plan. It reads the issue with the `yunoo_issues` tool, looks at the code the issue touches, and posts a comment on the issue saying what it will change, where, and how it will check the result. Then it stops. If it ends its turn without commenting, Yunoo posts its last message as the comment. When the task can't start at all, for example because the bot has no model and the project has no default, the bot comments the reason on the issue.
 
 ## The plan reaches your Inbox
 
 The plan shows up in the [Inbox](./inbox.md) under **Plans to approve**, and the issue's page shows the bot's task and its pull request once there is one. The bot's task is waiting, not working, and the issue stays where it was.
 
-- **Approve plan** resumes the same task. The bot gets back the permissions you gave it (an administrator's [managed policy](./managed-policy.md) still applies), the issue moves to **In Progress**, and the bot does the work. When it is done it commits, pushes the branch and opens a pull request. yunoo links the pull request to the issue and moves the issue to **In Review**. If the bot can't open a pull request it says why in a comment.
+- **Approve plan** resumes the same task. The bot gets back the permissions you gave it (an administrator's [managed policy](./managed-policy.md) still applies), the issue moves to **In Progress**, and the bot does the work. When it is done it commits, pushes the branch and opens a pull request. Yunoo links the pull request to the issue and moves the issue to **In Review**. If the bot can't open a pull request it says why in a comment.
 - **Request changes** needs a note. The note is posted on the issue as your comment and sent to the bot, which plans again. The new plan arrives as a new item.
 
 If the planning run failed or was stopped before a plan was posted, the bot comments on the issue to say so, and the item in the Inbox only offers **Request changes**: answering it makes the bot plan again.
@@ -52,7 +52,7 @@ Each [environment](./remote-access.md) keeps its own issues, next to its own pro
 
 ## Taking a bot off an issue
 
-Unassigning the bot, or moving the issue to Done or Canceled, stops its task. yunoo asks you to confirm a status change that would stop one. A plan still waiting in the Inbox is closed as Stopped.
+Unassigning the bot, or moving the issue to Done or Canceled, stops its task. Yunoo asks you to confirm a status change that would stop one. A plan still waiting in the Inbox is closed as Stopped.
 
 ## Bots and issues
 

@@ -1,6 +1,6 @@
 # Mobile navigation
 
-> The mobile apps are not available in yunoo. This page documents the code inherited from yunoo.
+> The mobile apps are not available in Yunoo. This page documents the code inherited from Yunoo.
 
 Home and thread routes share the [root native stack](../../apps/mobile/src/Stack.tsx) so UIKit
 animates headers within one navigation controller; the iPad sidebar has its own stack. See

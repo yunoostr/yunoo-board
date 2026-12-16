@@ -1,19 +1,19 @@
 # MCP servers and skills
 
-yunoo can add MCP servers to the agent sessions on an environment and hide skills from its
+Yunoo can add MCP servers to the agent sessions on an environment and hide skills from its
 agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
-for any key in a private card. Either way, a value marked **Secret** goes to yunoo's secret store,
+for any key in a private card. Either way, a value marked **Secret** goes to Yunoo's secret store,
 never into settings.json. You can also edit the environment's `<yunoo-home>/userdata/settings.json`
-(`~/.yunoo/userdata/settings.json` by default) yourself. yunoo reads the file as soon as it's saved.
+(`~/.yunoo/userdata/settings.json` by default) yourself. Yunoo reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
 **Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
 Antigravity and fx load from their own config files on that environment. **Add** copies one
-into yunoo's list, so every agent gets it. `${NAME}` references come along; keys and other values
-written into the agent's config don't, so the form asks for them again. yunoo never changes those
-files. A server that signs in with OAuth needs signing in again in yunoo.
+into Yunoo's list, so every agent gets it. `${NAME}` references come along; keys and other values
+written into the agent's config don't, so the form asks for them again. Yunoo never changes those
+files. A server that signs in with OAuth needs signing in again in Yunoo.
 
-If the file isn't valid JSON or holds a value yunoo can't read, yunoo runs on default settings
+If the file isn't valid JSON or holds a value Yunoo can't read, Yunoo runs on default settings
 until the file is fixed. The server log says what it couldn't read.
 
 ## MCP servers
@@ -35,14 +35,14 @@ works as written. Never put a key or token in this file. Name an environment var
 }
 ```
 
-yunoo fills in variables when an agent session starts, from the environment yunoo runs in. On
+Yunoo fills in variables when an agent session starts, from the environment Yunoo runs in. On
 macOS and Linux it also reads them from your login shell, so an `export` in your shell profile works
 for the desktop app too. A server that names a variable that isn't set is left out of the session,
 and the server log says which variable.
 
 A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
 line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
-ask an agent to set its keys again. yunoo reads a value you write as written: a key typed into the
+ask an agent to set its keys again. Yunoo reads a value you write as written: a key typed into the
 file reaches the server as written. Header values and OAuth client secrets show hidden in the app,
 and the next settings save moves them to the secret store.
 
@@ -66,18 +66,18 @@ agent like any other key:
 }
 ```
 
-With **Settings → Labs → MCP gateway** on, yunoo signs in to such servers itself, and every agent
-that gets your servers reaches them through yunoo, which keeps the sign-in out of the agent's
+With **Settings → Labs → MCP gateway** on, Yunoo signs in to such servers itself, and every agent
+that gets your servers reaches them through Yunoo, which keeps the sign-in out of the agent's
 config. With it off, only Claude and Codex use `oauth`; other agents connect without it.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `yunoo` and
-`yunoo-direct` are taken by yunoo's own servers.
+`yunoo-direct` are taken by Yunoo's own servers.
 
-These servers come on top of the ones each agent loads from its own config, which yunoo never
+These servers come on top of the ones each agent loads from its own config, which Yunoo never
 edits. Claude, Codex, Grok Build, OpenCode and the ACP agents (such as Kiro and Antigravity) get
 them. An ACP agent that doesn't support URL servers gets only the command ones, plus the servers
-yunoo signed in to through the MCP gateway. OpenCode 1.x gets
-them only when yunoo starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
+Yunoo signed in to through the MCP gateway. OpenCode 1.x gets
+them only when Yunoo starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
 supported yet.
 
 ## Skills

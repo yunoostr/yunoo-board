@@ -13,7 +13,7 @@ const repoRoot = NodePath.resolve(desktopDir, "..", "..");
 const devBundleIdSuffix = NodePath.basename(repoRoot)
   .toLowerCase()
   .replaceAll(/[^a-z0-9]+/g, "");
-const APP_DISPLAY_NAME = isDevelopment ? "yunoo (Dev)" : "yunoo";
+const APP_DISPLAY_NAME = isDevelopment ? "Yunoo (Dev)" : "Yunoo";
 const APP_BUNDLE_ID = isDevelopment
   ? `dev.yunoo.app.dev.${devBundleIdSuffix || "local"}`
   : "dev.yunoo.app";
@@ -268,8 +268,8 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
-      "yunoo captures the active window when you use the snapshot shortcut.",
-    NSDocumentsFolderUsageDescription: "yunoo reads project files you open in the desktop app.",
+      "Yunoo captures the active window when you use the snapshot shortcut.",
+    NSDocumentsFolderUsageDescription: "Yunoo reads project files you open in the desktop app.",
   };
 }
 

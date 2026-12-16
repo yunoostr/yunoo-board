@@ -81,9 +81,9 @@ describe("launch argument rejection", () => {
   };
 
   it("carries the message of the filter that refused the value", () => {
-    expect(launchArgs().rejection?.("--yolo")).toContain("yunoo manages --yolo for OhMyPi.");
+    expect(launchArgs().rejection?.("--yolo")).toContain("Yunoo manages --yolo for OhMyPi.");
     expect(rejectionText(launchArgs().rejection?.("--yolo"), m)).toBe(
-      "yunoo manages --yolo for OhMyPi.",
+      "Yunoo manages --yolo for OhMyPi.",
     );
   });
 

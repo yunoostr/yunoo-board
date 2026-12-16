@@ -162,7 +162,7 @@ export async function startDesktopAppControlServer(input: {
       activeRequestId = parsed.requestId;
       void input.handle(parsed).then(finish, () => {
         finish(
-          invalidResponse(parsed.requestId, "yunoo could not process the desktop app request."),
+          invalidResponse(parsed.requestId, "Yunoo could not process the desktop app request."),
         );
       });
     });

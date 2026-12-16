@@ -78,7 +78,7 @@ export function formatStartupCrashReport(
   records: ReadonlyArray<StartupCrashRecord>,
   app: { readonly version: string; readonly build?: string },
 ): string {
-  const header = app.build ? `yunoo ${app.version} (${app.build})` : `yunoo ${app.version}`;
+  const header = app.build ? `Yunoo ${app.version} (${app.build})` : `Yunoo ${app.version}`;
   // oxlint-disable-next-line yunoo/no-untranslated-copy -- crash report text shared with maintainers
   if (records.length === 0) return `${header}\nNo startup crashes recorded.`;
   return [

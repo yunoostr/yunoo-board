@@ -8,7 +8,7 @@ export function authClientMetadata(appVersion?: string): AuthClientPresentationM
 
   return {
     // oxlint-disable-next-line yunoo/no-untranslated-copy -- product name
-    label: "yunoo Mobile",
+    label: "Yunoo Mobile",
     deviceType:
       Device.deviceType === Device.DeviceType.TABLET
         ? "tablet"

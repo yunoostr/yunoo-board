@@ -1,6 +1,6 @@
-# Install yunoo on a VPS
+# Install Yunoo on a VPS
 
-Run yunoo on a rented server so your bots keep working while your computer is off. This page goes from a fresh server to your first thread.
+Run Yunoo on a rented server so your bots keep working while your computer is off. This page goes from a fresh server to your first thread.
 
 ## Before you start
 
@@ -24,18 +24,18 @@ Then connect to the server as `root` and run:
 curl -fsSL https://code.yunoo.dev/install.sh | sh
 ```
 
-yunoo does not run as `root`, so the script asks:
+Yunoo does not run as `root`, so the script asks:
 
 ```
-Create a user named yunoo and install yunoo there? [Y/n]
+Create a user named yunoo and install Yunoo there? [Y/n]
 ```
 
-Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, turns on lingering so yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
+Answer `Y`. It creates the user `yunoo`, copies the SSH keys of `root` to it, turns on lingering so Yunoo keeps running after you log out, makes `yunoo` the operator of Tailscale when Tailscale is installed, and installs Yunoo as that user. Without a terminal, set `YUNOO_CREATE_USER=1` to skip the question.
 
 The rest happens in the `yunoo` session. It asks:
 
 ```
-Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n]
+Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n]
 ```
 
 Answer `Y` to go straight to step 2. If you answer `n`, connect as `yunoo` and run `yunoo up` when you are ready.
@@ -53,9 +53,9 @@ yunoo has no SSH key, because root has none in /root/.ssh/authorized_keys.
 Add a public key to /home/yunoo/.ssh/authorized_keys, or run passwd yunoo, to connect as yunoo.
 ```
 
-If you install Tailscale after yunoo, run `tailscale set --operator=yunoo` as `root`.
+If you install Tailscale after Yunoo, run `tailscale set --operator=yunoo` as `root`.
 
-If you connect as a regular user with `sudo` instead, run the install command as that user, without `sudo`. yunoo installs for that user, so the later `yunoo` commands run as you. Run `sudo loginctl enable-linger $USER` once so the service survives logout, and `sudo tailscale set --operator=$USER` for Tailscale.
+If you connect as a regular user with `sudo` instead, run the install command as that user, without `sudo`. Yunoo installs for that user, so the later `yunoo` commands run as you. Run `sudo loginctl enable-linger $USER` once so the service survives logout, and `sudo tailscale set --operator=$USER` for Tailscale.
 
 ## 2. Choose how your apps connect
 
@@ -72,14 +72,14 @@ If you connect as a regular user with `sudo` instead, run the install command as
 - **SSH** opens nothing. The desktop app connects to the server over SSH, the same way your terminal does.
 - **Local network** serves plain HTTP on the server's network addresses. Anyone who can reach the port is only stopped by a pairing code. It listens on every address of the server, so do not pick it on a VPS with a public address.
 
-With Tailscale or SSH, yunoo opens no port. Skip the question with `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan`, and change your mind later by running `yunoo up` again. `yunoo status` shows the current choice.
+With Tailscale or SSH, Yunoo opens no port. Skip the question with `yunoo up --tailscale`, `yunoo up --ssh` or `yunoo up --lan`, and change your mind later by running `yunoo up` again. `yunoo status` shows the current choice.
 
 ## 3. Pair the desktop app
 
-With **Tailscale** or **Local network**, `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL. On a new app with no bot, the welcome screen hides Settings: choose **Connect to a yunoo server** instead.
+With **Tailscale** or **Local network**, `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL. On a new app with no bot, the welcome screen hides Settings: choose **Connect to a Yunoo server** instead.
 
 ```
-In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair` for a new one.
+In the desktop app, open Settings → Environments → Add environment, or choose Connect to a Yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair` for a new one.
 ```
 
 The QR code and link only show in a terminal, and not with `--yes`. Otherwise `yunoo up` prints:
@@ -90,11 +90,11 @@ Run `yunoo pair` on this server to pair a device.
 
 In the very first session, right after the install, the command in that message is shown with its full path (`/home/yunoo/.yunoo/runtime/versions/<version>/yunoo pair`). Once you connect as `yunoo` again, plain `yunoo pair` works. Run it whenever you need a new link. With Tailscale, it gives the same `https://` link as `yunoo up`; with Local network, a link on your server's address.
 
-With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH**, or choose **Connect to a yunoo server** on the welcome screen of a new app, and enter `yunoo@<this server>`.
+With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH**, or choose **Connect to a Yunoo server** on the welcome screen of a new app, and enter `yunoo@<this server>`.
 
 ## 4. Set up your agents
 
-yunoo drives the coding agents installed on the server, so install and sign in to at least one there. `yunoo up` lists which ones it found:
+Yunoo drives the coding agents installed on the server, so install and sign in to at least one there. `yunoo up` lists which ones it found:
 
 ```
 Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login.
@@ -106,7 +106,7 @@ The `Or here` line only names agents that are installed. A new server has none, 
 Sign in after pairing, from the app: Settings → Providers. To sign in here, install an agent first.
 ```
 
-Open **Settings → Providers** in the app, or connect as `yunoo` and run `claude auth login`. [Install yunoo](./install.md#providers) has the steps for each agent. Then add a project and start your first thread ([Working with threads](./thread-sidebar.md)).
+Open **Settings → Providers** in the app, or connect as `yunoo` and run `claude auth login`. [Install Yunoo](./install.md#providers) has the steps for each agent. Then add a project and start your first thread ([Working with threads](./thread-sidebar.md)).
 
 ## 5. Update
 
@@ -116,7 +116,7 @@ Connect as `yunoo` and run:
 yunoo update
 ```
 
-It asks before it restarts the service, because running agent turns stop. Your threads and settings stay. See [Updating yunoo](./updating.md#update-the-yunoo-command).
+It asks before it restarts the service, because running agent turns stop. Your threads and settings stay. See [Updating Yunoo](./updating.md#update-the-yunoo-command).
 
 ## 6. Uninstall
 
@@ -124,20 +124,20 @@ It asks before it restarts the service, because running agent turns stop. Your t
 yunoo uninstall
 ```
 
-It removes the background service, the Tailscale route yunoo made, the `yunoo` command and every downloaded version. It also clears the access choice and the caches in `~/.yunoo`. It keeps your projects, threads and settings in `~/.yunoo/userdata`, and the agent worktrees in `~/.yunoo/worktrees`, which can hold work not yet committed. Delete `~/.yunoo` yourself to remove them too. The `yunoo` user stays on the server.
+It removes the background service, the Tailscale route Yunoo made, the `yunoo` command and every downloaded version. It also clears the access choice and the caches in `~/.yunoo`. It keeps your projects, threads and settings in `~/.yunoo/userdata`, and the agent worktrees in `~/.yunoo/worktrees`, which can hold work not yet committed. Delete `~/.yunoo` yourself to remove them too. The `yunoo` user stays on the server.
 
 ## Troubleshooting
 
 - **The server does not answer.** Run `yunoo service status` as `yunoo`. It shows whether the service is installed and where its log is.
-- **yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`. As a regular user with `sudo`, run `sudo loginctl enable-linger $USER`.
+- **Yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`. As a regular user with `sudo`, run `sudo loginctl enable-linger $USER`.
 - **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale, run `tailscale up` and `tailscale set --operator=yunoo`, then run `yunoo up` again as `yunoo`.
 - **Tailscale refuses to publish the server.** On Linux, the `yunoo` user must be Tailscale's operator. As `root`, run `tailscale set --operator=yunoo` (the install script does this when Tailscale is already installed).
 - **No HTTPS address.** Turn on MagicDNS and HTTPS certificates for your tailnet in the [Tailscale admin console](https://login.tailscale.com/admin/dns), then run `yunoo up` again. See [Remote access](./remote-access.md#tailscale-https).
-- **A version has no archive.** `yunoo <version> has no release archive for linux-arm64` (from the install script) and `There is no yunoo <version> for linux-arm64` (from `yunoo update`) mean that version has no archive for this server (`linux-x64` on x64). Install or update to the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
+- **A version has no archive.** `Yunoo <version> has no release archive for linux-arm64` (from the install script) and `There is no Yunoo <version> for linux-arm64` (from `yunoo update`) mean that version has no archive for this server (`linux-x64` on x64). Install or update to the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
 
 ## Next steps
 
 - [Bots](./bots.md#which-environment-a-bot-lives-on): create a bot on this server, so it keeps working while your computer is off.
 - [Remote access](./remote-access.md): every way to reach a server.
 - [Background service](./background-service.md): the service, its settings and its logs.
-- [Updating yunoo](./updating.md): keep the server and the apps up to date.
+- [Updating Yunoo](./updating.md): keep the server and the apps up to date.

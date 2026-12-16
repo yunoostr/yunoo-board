@@ -153,7 +153,7 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
             <T>New issue</T>
           </DialogTitle>
           <DialogDescription>
-            <T>The issue is kept by yunoo, and a bot can pick it up.</T>
+            <T>The issue is kept by Yunoo, and a bot can pick it up.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>

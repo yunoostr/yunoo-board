@@ -478,7 +478,7 @@ const UserMessage = memo(function UserMessage(props: {
             color={theme.muted}
             layout={USER_ATTRIBUTION_LAYOUT}
           >
-            {m(msg("Sent by yunoo"))}
+            {m(msg("Sent by Yunoo"))}
           </Text>
         ) : null}
         {media.length > 0 ? (

@@ -1,12 +1,12 @@
 # Terminal
 
-yunoo includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
+Yunoo includes integrated terminals running on the environment's host machine, with persistent scrollback across reconnects.
 
 ## Choose a shell
 
-Set `YUNOO_TERMINAL_SHELL` in the yunoo server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
+Set `YUNOO_TERMINAL_SHELL` in the Yunoo server's environment to an executable name or full path (no quotes or arguments) to override the platform default shell for new terminals. This does not affect agent commands or project setup/settle scripts.
 
-Example for Git Bash on Windows (PowerShell, then fully quit and reopen yunoo):
+Example for Git Bash on Windows (PowerShell, then fully quit and reopen Yunoo):
 
 ```powershell
 [Environment]::SetEnvironmentVariable('YUNOO_TERMINAL_SHELL', 'C:\Program Files\Git\bin\bash.exe', 'User')
@@ -27,4 +27,4 @@ Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the s
 
 ## fish shell
 
-yunoo launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches yunoo.
+Yunoo launches `fish` with `no-query-term` to avoid startup delays, which overrides universal `fish_features`. To keep custom flags or re-enable `query-term`, export `fish_features` in the environment that launches Yunoo.

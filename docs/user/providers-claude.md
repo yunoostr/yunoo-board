@@ -1,13 +1,13 @@
 # Claude
 
-yunoo drives your Claude Code installation, login, skills, and plugins.
+Yunoo drives your Claude Code installation, login, skills, and plugins.
 
 ## Set up Claude Code
 
-Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in **Settings → Providers**. yunoo installs Claude Code with Anthropic's installer if it is missing, then starts Claude Code's own sign-in.
+Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in **Settings → Providers**. Yunoo installs Claude Code with Anthropic's installer if it is missing, then starts Claude Code's own sign-in.
 
-- Sign-in happens at claude.ai in your browser. yunoo never asks for your Claude password.
-- **Another device**: claude.ai shows a code after you sign in. Paste it into yunoo.
+- Sign-in happens at claude.ai in your browser. Yunoo never asks for your Claude password.
+- **Another device**: claude.ai shows a code after you sign in. Paste it into Yunoo.
 - **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
 - You can still run `claude auth login` yourself, or choose **Do it in a terminal instead**. See [provider setup](./install.md#providers).
 
@@ -45,11 +45,11 @@ Add a second Claude instance in **Settings → Providers** pointing **CLAUDE_CON
 ## Skills and MCP sign-in
 
 - **Skills**: Loaded from `<CLAUDE_CONFIG_DIR>/skills`, the project's `.claude/skills` (config dir wins on name collisions), and enabled Claude plugins (e.g. `plugin:review`). Invoke via `$`. Send `disable-model-invocation` skills one per message.
-- **MCP OAuth**: When a Claude MCP server needs sign-in, click **Sign in** on the thread notice, approve in your browser, and paste the final redirect URL into yunoo (**Finish sign-in**). Connectors added on `claude.ai` authenticate there instead.
+- **MCP OAuth**: When a Claude MCP server needs sign-in, click **Sign in** on the thread notice, approve in your browser, and paste the final redirect URL into Yunoo (**Finish sign-in**). Connectors added on `claude.ai` authenticate there instead.
 
 ## Claude in Chrome
 
-To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) in yunoo threads, add `--chrome` to **Launch arguments** in the Claude instance settings (applies to new sessions). Requires a direct Anthropic `/login` plan - not supported with API keys, `setup-token`, Bedrock/Vertex, or WSL.
+To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) in Yunoo threads, add `--chrome` to **Launch arguments** in the Claude instance settings (applies to new sessions). Requires a direct Anthropic `/login` plan - not supported with API keys, `setup-token`, Bedrock/Vertex, or WSL.
 
 ## OpenRouter and local routers
 

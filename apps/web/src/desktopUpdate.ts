@@ -119,7 +119,7 @@ function showNotice(update: DownloadedDesktopUpdate): void {
   const target = toWhatsNewTarget(update);
   const close = () => toastManager.close(id);
   const id = toastManager.add({
-    title: m(msg`yunoo ${{ version: update.version }} is ready`),
+    title: m(msg`Yunoo ${{ version: update.version }} is ready`),
     description: m(msg("Restart to finish updating. Your threads stay where they are.")),
     timeout: 0,
     onClose: () => publish({ noticeOpen: false }),
@@ -144,7 +144,7 @@ function showNotice(update: DownloadedDesktopUpdate): void {
           close();
           toastManager.add({
             type: "info",
-            title: m(msg("The update installs the next time you quit yunoo.")),
+            title: m(msg("The update installs the next time you quit Yunoo.")),
           });
         },
       },
@@ -157,7 +157,7 @@ function showNotice(update: DownloadedDesktopUpdate): void {
 export function manualUpdateText(update: ManualDesktopUpdate, resolve: M) {
   const { manualInstall, version } = update;
   return {
-    title: resolve(msg`yunoo ${{ version }} is available`),
+    title: resolve(msg`Yunoo ${{ version }} is available`),
     description:
       manualInstall.kind === "deb"
         ? resolve(
@@ -165,7 +165,7 @@ export function manualUpdateText(update: ManualDesktopUpdate, resolve: M) {
           )
         : resolve(
             msg(
-              "yunoo cannot replace this AppImage where it is. Download the new AppImage and replace this one with it.",
+              "Yunoo cannot replace this AppImage where it is. Download the new AppImage and replace this one with it.",
             ),
           ),
     download:
@@ -229,7 +229,7 @@ function announceInstalledUpdate(state: DesktopUpdateState): void {
   } catch {}
   toastManager.add({
     type: "success",
-    title: m(msg`Updated to yunoo ${{ version: record.version }}`),
+    title: m(msg`Updated to Yunoo ${{ version: record.version }}`),
     actionProps: {
       children: m(msg("What's new")),
       onClick: () => openWhatsNew(record),

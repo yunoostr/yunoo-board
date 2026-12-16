@@ -2,31 +2,31 @@
 slug: index
 ---
 
-# yunoo
+# Yunoo
 
-yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
+Yunoo is a team of coding bots, each with a name, a job and its own skills. They plan, write, review and test on your computer, pass the work along by mail, and put only the decisions in your inbox.
 
 ![Six bots, Hugo, Arthur, Camille, Thomas, Etienne and Léa, send their decisions to one inbox, and you answer from it](./images/team.svg)
 
 ## Start here
 
-- [Install yunoo](./install.md): the desktop app, or the `yunoo` command.
+- [Install Yunoo](./install.md): the desktop app, or the `yunoo` command.
 - [Your first bot](./bots.md): create a bot and hand it an issue.
-- [Install yunoo on a VPS](./vps.md): one command from a fresh server to your first thread.
-- [Run yunoo on a server](./background-service.md): keep the team working on an always-on machine.
+- [Install Yunoo on a VPS](./vps.md): one command from a fresh server to your first thread.
+- [Run Yunoo on a server](./background-service.md): keep the team working on an always-on machine.
 
-## How yunoo works
+## How Yunoo works
 
-Your bots work through the coding agents already installed on your computer (or server). yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
+Your bots work through the coding agents already installed on your computer (or server). Yunoo gives you one fast, unified interface to the team across **desktop** and **web**.
 
-> The mobile apps, the cloud relay and automatic updates are not available in yunoo. Pages that describe them are kept for reference.
+> The mobile apps, the cloud relay and automatic updates are not available in Yunoo. Pages that describe them are kept for reference.
 
-![Desktop and web clients connect to the yunoo server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+![Desktop and web clients connect to the Yunoo server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
 
 ### Core concepts
 
-- **Host (Environment) vs. Clients**: A yunoo **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
-- **yunoo is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, [OhMyPi](./providers-omp.md), Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
+- **Host (Environment) vs. Clients**: A Yunoo **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
+- **Yunoo is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Grok Build, Google Antigravity, OpenCode, Kiro, [OhMyPi](./providers-omp.md), Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
 - **Bots**: Named teammates with a role, a model, instructions and a memory. They take tasks, write to each other, and bring you the decisions that are yours ([Bots](./bots.md)).
@@ -34,16 +34,16 @@ Your bots work through the coding agents already installed on your computer (or 
 
 ## Prerequisites and expectations
 
-- **Bring your own subscription or API keys**: yunoo does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from yunoo).
-- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through yunoo servers.
+- **Bring your own subscription or API keys**: Yunoo does not resell tokens. You need at least **one installed, authenticated provider** on the host machine before starting a thread (Codex via ChatGPT and Google Antigravity can install and sign in directly from Yunoo).
+- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through Yunoo servers.
 - **Your host must stay awake**: Remote clients are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
-- **No local-model focus**: yunoo is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
+- **No local-model focus**: Yunoo is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
 - **Device vs. server settings**: Appearance, keybinding preferences, and saved PR views live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
 
 ## Quickstart
 
-1. **Install yunoo** on the machine where your agents will run ([Install yunoo](./install.md), or [on a VPS](./vps.md)).
+1. **Install Yunoo** on the machine where your agents will run ([Install Yunoo](./install.md), or [on a VPS](./vps.md)).
 2. **Set up at least one agent** via the [Welcome page](./welcome-page.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
 4. **Optional — connect another computer**: Run `yunoo up` on the host ([Remote access](./remote-access.md)).
@@ -54,8 +54,8 @@ Your bots work through the coding agents already installed on your computer (or 
 
 ### Getting started
 
-- [Install yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
-- [Install yunoo on a VPS](./vps.md): From a fresh server to your first thread, with Tailscale or SSH.
+- [Install Yunoo](./install.md): Desktop app, `yunoo` CLI, WSL, and provider setup.
+- [Install Yunoo on a VPS](./vps.md): From a fresh server to your first thread, with Tailscale or SSH.
 - [Welcome page](./welcome-page.md) — First-run setup and importing existing Claude, Codex, and Pi sessions.
 - [FAQ](./faq.md): Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
 
@@ -64,7 +64,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Bots](./bots.md) - Create a bot, pick its model and skills, the templates, and the Team lead.
 - [Inbox](./inbox.md) - Questions, approvals, plans and pull requests that wait for you, and the sidebar badge.
 - [Mail between bots](./bot-mail.md) - Handoffs, questions and replies, the exchange and chain limits, and what comes to you.
-- [Issues](./issues.md) - Issues kept by yunoo, and assigning one to a bot that posts a plan and waits for your go.
+- [Issues](./issues.md) - Issues kept by Yunoo, and assigning one to a bot that posts a plan and waits for your go.
 
 ### Everyday workflow
 
@@ -74,7 +74,7 @@ Your bots work through the coding agents already installed on your computer (or 
 - [Diffs and workspace files](./diffs.md): Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
 - [Activity log](./activity-log.md): Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
-- [Subagents and delegation](./subagents.md) — Parallel yunoo-delegated and provider-native subagents.
+- [Subagents and delegation](./subagents.md) — Parallel Yunoo-delegated and provider-native subagents.
 - [Context in portable handoffs](./portable-handoffs.md): How conversation context transfers across provider switches and forks.
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
 - [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
@@ -83,7 +83,7 @@ Your bots work through the coding agents already installed on your computer (or 
 
 - [Built-in browser](./browser.md): Preview tabs, profiles, viewports, element picker, annotations, recordings, and agent browser access.
 - [Import browser sessions](./browser-import.md): Copying cookies from another browser into the desktop preview browser.
-- [Use yunoo as your default browser](./default-browser.md): Opening links and HTML files in yunoo on macOS.
+- [Use Yunoo as your default browser](./default-browser.md): Opening links and HTML files in Yunoo on macOS.
 - [Devices](./devices.md): Live iOS Simulators, Android Emulators, physical Android devices, SSH device hosts, and Simlock pools.
 - [Visual replies and MCP apps](./html-renders.md): Inline HTML charts/diagrams/mockups and interactive MCP Apps.
 - [SnapShots](./snap-shot.md) — Desktop window capture with accessibility text attached to drafts.
@@ -120,19 +120,19 @@ Your bots work through the coding agents already installed on your computer (or 
 ### Remote, mobile & integrations
 
 - [Remote access](./remote-access.md) — LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
-- [Outside agents](./outside-agents.md): Connecting Claude Code, Codex, ChatGPT, or bots to yunoo over MCP, plus `yunoo thread` host scripting.
+- [Outside agents](./outside-agents.md): Connecting Claude Code, Codex, ChatGPT, or bots to Yunoo over MCP, plus `yunoo thread` host scripting.
 - [Secrets](./secrets.md) — 1Password CLI references and private in-thread agent secret cards.
 - [1Password service account](./secrets-1password-service-account.md) — Headless 1Password setup with a service account token.
 - [1Password Connect](./secrets-1password-connect.md) — Headless 1Password setup with a Connect server.
 
 ### Operations, monitoring & admin
 
-- [Running yunoo in the background](./background-service.md): Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
-- [Updating yunoo](./updating.md) - Updating from a release or source, providers, and restart continuation.
+- [Running Yunoo in the background](./background-service.md): Background user service, `service.env`, Linux OOM protection, and `yunoo doctor`.
+- [Updating Yunoo](./updating.md) - Updating from a release or source, providers, and restart continuation.
 - [Usage and limits](./usage.md) — Token/cost tracking, custom model pricing, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
 - [Maintenance, power, and diagnostics](./diagnostics.md): Background activity profiles, keep awake, Diagnostics UI, and `yunoo trace`.
 - [CLI reference (`yunoo`)](./cli.md): Complete overview of `yunoo` subcommands.
-- [Data yunoo sends and diagnostics](./telemetry.md) - What leaves your machine and OTLP export.
-- [Triage an issue](./triage.md) - Letting an agent investigate a yunoo bug and draft an issue, in the app or with `yunoo triage`.
+- [Data Yunoo sends and diagnostics](./telemetry.md) - What leaves your machine and OTLP export.
+- [Triage an issue](./triage.md) - Letting an agent investigate a Yunoo bug and draft an issue, in the app or with `yunoo triage`.
 - [Managed policy](./managed-policy.md): Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
 - [Open source licenses](./open-source-licenses.md): Viewing third-party license notices in the app.

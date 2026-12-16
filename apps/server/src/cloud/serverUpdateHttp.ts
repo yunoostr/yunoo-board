@@ -210,7 +210,7 @@ export const layer = HttpApiBuilder.group(
             if (compareExactServiceVersions(target, from) <= 0) {
               return yield* Effect.fail({ error: "up-to-date" as const });
             }
-            yield* Effect.logInfo("Updating yunoo at a client's request.", { from, to: target });
+            yield* Effect.logInfo("Updating Yunoo at a client's request.", { from, to: target });
             yield* provide(
               startDetachedUpdate({ version: target, baseDir: config.baseDir, logPath }),
             ).pipe(

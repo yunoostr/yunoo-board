@@ -1,6 +1,6 @@
 # Project configuration (`yunoo.json`) and actions
 
-Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in yunoo.
+Check a `yunoo.json` file into your repository root to share project actions (setup, dev, test, and cleanup scripts), worktree defaults, icons, and multi-repo settings with everyone opening the repo in Yunoo.
 
 ## Inheritance order
 
@@ -13,7 +13,7 @@ Settings that `yunoo.json` can declare resolve in this order (first non-inherite
 
 ## Schema reference
 
-There is no hosted JSON schema in yunoo. Example:
+There is no hosted JSON schema in Yunoo. Example:
 
 ```json
 {
@@ -67,7 +67,7 @@ Import `yunoo.json` scripts or define local actions in **Settings â†’ Projects â
 | Field                 | Description                                                                                                                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                | Display name in the actions menu.                                                                                                                                                             |
-| `command`             | Shell command run in a yunoo terminal at the project root.                                                                                                                                    |
+| `command`             | Shell command run in a Yunoo terminal at the project root.                                                                                                                                    |
 | `icon`                | `"play"` (default), `"test"`, `"lint"`, `"configure"`, `"build"`, or `"debug"`.                                                                                                               |
 | `runOnWorktreeCreate` | Runs automatically when a new worktree is created. Skipped for agent-initiated worktrees below **Full access**.                                                                               |
 | `async`               | For `runOnWorktreeCreate` only: `true` (default) starts the agent immediately; `false` waits for the script to finish first.                                                                  |

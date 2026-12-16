@@ -1,4 +1,4 @@
-# yunoo Mobile Terminal Native Module
+# Yunoo Mobile Terminal Native Module
 
 This local Expo module owns the native terminal surface for the mobile app.
 

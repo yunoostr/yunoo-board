@@ -52,7 +52,7 @@ describe("orchestration protocol compatibility", () => {
       "0.3.1",
     );
     expect(error).toMatchObject({ serverUpdateRequired: true });
-    expect(error?.message).toBe("Server on yunoo 0.3.0, this app is 0.3.1.");
+    expect(error?.message).toBe("Server on Yunoo 0.3.0, this app is 0.3.1.");
   });
 
   it("keeps the generic text when the app version is unknown", () => {

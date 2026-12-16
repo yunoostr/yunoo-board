@@ -35,7 +35,7 @@ export function MultipleAccountsNote({
       <AlertDescription>
         <p>
           <T>
-            We do not recommend managing multiple <Var>{providerName}</Var> accounts in yunoo.{" "}
+            We do not recommend managing multiple <Var>{providerName}</Var> accounts in Yunoo.{" "}
             <a
               href={MULTIPLE_ACCOUNTS_FAQ_URL}
               target="_blank"

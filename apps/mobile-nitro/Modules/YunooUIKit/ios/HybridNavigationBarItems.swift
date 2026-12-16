@@ -1039,22 +1039,13 @@ private final class BrandTitleView: UIView {
 
     let mark = UIImageView(image: UIImage(named: "YunooWordmark"))
     mark.contentMode = .scaleAspectFit
+    mark.isAccessibilityElement = true
+    mark.accessibilityLabel = "Yunoo"
     mark.translatesAutoresizingMaskIntoConstraints = false
     NSLayoutConstraint.activate([
-      mark.heightAnchor.constraint(equalToConstant: 15),
-      mark.widthAnchor.constraint(equalToConstant: 15),
+      mark.heightAnchor.constraint(equalToConstant: 22),
+      mark.widthAnchor.constraint(equalToConstant: 22),
     ])
-
-    let suffix = UILabel()
-    suffix.attributedText = NSAttributedString(
-      string: "yunoo",
-      attributes: [
-        .font: UIFont.systemFont(ofSize: 21, weight: .medium),
-        .foregroundColor: UIColor.label,
-        .kern: -0.5,
-      ])
-    suffix.setContentHuggingPriority(.required, for: .horizontal)
-    suffix.setContentCompressionResistancePriority(.required, for: .horizontal)
 
     let badge = UILabel()
     badge.attributedText = NSAttributedString(
@@ -1081,7 +1072,6 @@ private final class BrandTitleView: UIView {
     ])
 
     stack.addArrangedSubview(mark)
-    stack.addArrangedSubview(suffix)
     stack.addArrangedSubview(pill)
 
     NSLayoutConstraint.activate([

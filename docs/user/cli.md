@@ -1,8 +1,8 @@
 # CLI reference (`yunoo`)
 
-The `yunoo` command runs and manages yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `yunoo --help` or `yunoo <command> --help` for full flags.
+The `yunoo` command runs and manages Yunoo servers, background services, remote access, threads, workflows, and diagnostics. Run `yunoo --help` or `yunoo <command> --help` for full flags.
 
-See [Install yunoo](./install.md#command-line) for installation.
+See [Install Yunoo](./install.md#command-line) for installation.
 
 ## Running and connecting
 
@@ -21,7 +21,7 @@ See [Install yunoo](./install.md#command-line) for installation.
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `yunoo service`   | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
 | `yunoo install`   | Install this version as the `yunoo` command.                                                                                                        |
-| `yunoo update`    | Move to the latest release, or to `<version>`, and restart the background service. See [Updating yunoo](./updating.md).                             |
+| `yunoo update`    | Move to the latest release, or to `<version>`, and restart the background service. See [Updating Yunoo](./updating.md).                             |
 | `yunoo uninstall` | Remove the background service, the launcher, and every downloaded version. Keeps your projects, threads and worktrees (`--yes` skips the prompt).   |
 
 ## Threads, projects, and workflows
@@ -48,4 +48,4 @@ See [Install yunoo](./install.md#command-line) for installation.
 | `yunoo doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
 | `yunoo browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
 | `yunoo trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
-| `yunoo triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the yunoo triage playbook.                 |
+| `yunoo triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the Yunoo triage playbook.                 |

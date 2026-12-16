@@ -485,7 +485,7 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
     helperExecutable.includes("%s")
   ) {
     return yield* authSupportError(
-      "The yunoo runtime path cannot be used to suppress Antigravity browser launches.",
+      "The Yunoo runtime path cannot be used to suppress Antigravity browser launches.",
     );
   }
 

@@ -570,7 +570,7 @@ function QueuedMessage(props: {
     <>
       {attribution === "yunoo" ? (
         <p className="me-1 text-2xs text-muted-foreground/70">
-          <T>Sent by yunoo</T>
+          <T>Sent by Yunoo</T>
         </p>
       ) : null}
       {/* Dashed and unfilled: a turn that has not been sent yet. */}

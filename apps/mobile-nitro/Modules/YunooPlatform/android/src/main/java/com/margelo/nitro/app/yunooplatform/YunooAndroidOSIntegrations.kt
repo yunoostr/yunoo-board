@@ -382,8 +382,8 @@ internal object YunooAndroidAppShortcutsStore {
         }
         val iconResId = appContext.resources.getIdentifier(iconResName, "drawable", appContext.packageName)
         val builder = ShortcutInfoCompat.Builder(appContext, item.id)
-          .setShortLabel(item.title.take(25).ifBlank { "yunoo" })
-          .setLongLabel(item.title.take(60).ifBlank { "yunoo" })
+          .setShortLabel(item.title.take(25).ifBlank { "Yunoo" })
+          .setLongLabel(item.title.take(60).ifBlank { "Yunoo" })
           .setIntent(launchIntent)
         if (iconResId != 0) {
           builder.setIcon(IconCompat.createWithResource(appContext, iconResId))

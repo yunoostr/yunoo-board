@@ -487,11 +487,11 @@ function ManagedCodexSetup({
             ? installation?.installedVersion
               ? installation?.source === "local"
                 ? gt`Using your installed Codex · v${{ version: installation.installedVersion }}.`
-                : gt`Managed by yunoo · v${{ version: installation.installedVersion }}.`
+                : gt`Managed by Yunoo · v${{ version: installation.installedVersion }}.`
               : installation?.source === "local"
                 ? gt`Using your installed Codex.`
-                : gt`Managed by yunoo.`
-            : (installation?.message ?? gt`yunoo downloads and manages Codex for you.`);
+                : gt`Managed by Yunoo.`
+            : (installation?.message ?? gt`Yunoo downloads and manages Codex for you.`);
   const accountDescription = finishingSignIn ? (
     gt`Finishing sign-in...`
   ) : installActive ? (
@@ -568,7 +568,7 @@ function ManagedCodexSetup({
     !handoff && auth?.phase === "waiting" && url ? (
       <div className="flex w-full flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
         <p>
-          <T>If sign-in doesn't return to yunoo, paste the URL from the final localhost page.</T>
+          <T>If sign-in doesn't return to Yunoo, paste the URL from the final localhost page.</T>
         </p>
         <form
           className="flex flex-col gap-2 sm:flex-row sm:items-center"
@@ -627,7 +627,7 @@ function ManagedCodexSetup({
               <T>Other ways to connect</T>
             </summary>
             <Button className="mt-2" size="sm" variant="outline" render={<a href={handoffUrl} />}>
-              <T>Use yunoo desktop for automatic return</T>
+              <T>Use Yunoo desktop for automatic return</T>
             </Button>
           </details>
         ) : null}
@@ -844,7 +844,7 @@ export function CodexManagedRuntimeFields({
     <>
       <SettingsRow
         title={gt`Binary path`}
-        description={gt`Selected by yunoo.`}
+        description={gt`Selected by Yunoo.`}
         control={
           <div className="w-full sm:w-80">
             <Input

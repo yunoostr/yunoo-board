@@ -27,11 +27,11 @@ Projects open once one agent is ready. Click **Start** then, or **Start without 
 
 ## Projects and conversation import
 
-Once Claude Code, Codex, or Pi is on, the page offers **Find my projects**. Nothing is read before you click it. yunoo then scans those agents' session history for the folders you worked in (turn on Pi under **Add more agents** to include its sessions).
+Once Claude Code, Codex, or Pi is on, the page offers **Find my projects**. Nothing is read before you click it. Yunoo then scans those agents' session history for the folders you worked in (turn on Pi under **Add more agents** to include its sessions).
 
 - **Usage stats**: A checkbox under the button, on by default, also allows [Usage](./usage.md) to read those agents' history and sign-in. Clear it to leave usage access off.
 - **Pre-selected**: Git repositories active in the last 30 days with at least three conversations, excluding projects you already added, Codex scratch directories, and `Downloads`. Use **Review all** to change the selection.
-- **Imported**: Conversations active in the last 30 days, so you can continue them in yunoo.
+- **Imported**: Conversations active in the last 30 days, so you can continue them in Yunoo.
 
 ### Import limits
 

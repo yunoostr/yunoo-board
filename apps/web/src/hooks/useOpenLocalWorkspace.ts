@@ -71,7 +71,7 @@ export function useOpenLocalWorkspace() {
           const error = squashAtomCommandFailure(result);
           throw error instanceof Error
             ? error
-            : new Error(m(msg("yunoo could not add the project.")));
+            : new Error(m(msg("Yunoo could not add the project.")));
         }
         return projectId;
       },

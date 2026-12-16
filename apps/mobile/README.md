@@ -1,4 +1,4 @@
-# yunoo Mobile
+# Yunoo Mobile
 
 > [!NOTE]
 > To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
@@ -143,7 +143,7 @@ Three more places hold ids that only you can fill in:
 
 ## EAS Builds
 
-yunoo mobile builds ship no over-the-air updates. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
+Yunoo mobile builds ship no over-the-air updates. CI uses the `preview:dev` profile to reuse a compatible native build when possible.
 
 Create a PR preview dev-client build manually:
 

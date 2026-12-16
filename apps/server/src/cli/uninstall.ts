@@ -278,7 +278,7 @@ export const uninstallCommand = Command.make("uninstall", {
   ),
 }).pipe(
   Command.withDescription(
-    "Remove yunoo from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+    "Remove Yunoo from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -296,12 +296,12 @@ export const uninstallCommand = Command.make("uninstall", {
 const logLeftService = (plan: UninstallPlan) =>
   plan.unknownHomeService !== undefined
     ? Console.log(
-        `A yunoo service definition was found, but its yunoo home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
+        `A Yunoo service definition was found, but its Yunoo home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
       )
     : plan.otherHomeService === undefined
       ? Effect.void
       : Console.log(
-          `The yunoo service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
+          `The Yunoo service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
         );
 
 const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
@@ -323,10 +323,10 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     plan.accessKeysPath === undefined &&
     plan.tailscaleServePort === undefined
   ) {
-    yield* Console.log(`Nothing to remove: yunoo is not installed for ${input.baseDir}.`);
+    yield* Console.log(`Nothing to remove: Yunoo is not installed for ${input.baseDir}.`);
     if (!(yield* HostProcess.IsExecutable)) {
       yield* Console.log(
-        "  This yunoo runs from a Node script, so it is not a standalone install. Remove it the way you installed it, for example by deleting the checkout.",
+        "  This Yunoo runs from a Node script, so it is not a standalone install. Remove it the way you installed it, for example by deleting the checkout.",
       );
     }
     yield* logLeftService(plan);
@@ -358,7 +358,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
       });
     }
     const confirmed = yield* Prompt.run(
-      Prompt.Confirm({ message: "Remove yunoo from this machine?", initial: false }),
+      Prompt.Confirm({ message: "Remove Yunoo from this machine?", initial: false }),
     ).pipe(Effect.catchTags({ QuitError: () => Effect.succeed(false) }));
     if (!confirmed) {
       yield* Console.log("Left as is.");
@@ -368,7 +368,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
 
   // The prompt can wait a long time; keep a service or launcher that changed hands meanwhile.
   if (plan.service && (yield* service.status).otherBaseDir !== undefined) {
-    yield* Console.log("Left the background service: it now serves another yunoo home.");
+    yield* Console.log("Left the background service: it now serves another Yunoo home.");
   } else if (plan.service) {
     yield* service.uninstall;
     yield* Console.log("Removed the background service.");
@@ -388,7 +388,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   }
   for (const launcher of plan.launchers) {
     if (!(yield* ownsLauncher(launcher, plan.versionsDir))) {
-      yield* Console.log(`Left ${launcher}: it no longer runs this yunoo.`);
+      yield* Console.log(`Left ${launcher}: it no longer runs this Yunoo.`);
       continue;
     }
     yield* fs
@@ -411,7 +411,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
       yield* awaitDetachedSpawn(() => spawnWindowsRemoval(environment, runtimeDir)).pipe(
         Effect.mapError(notScheduled),
       );
-      yield* Console.log(`${runtimeDir} will be removed once yunoo exits.`);
+      yield* Console.log(`${runtimeDir} will be removed once Yunoo exits.`);
     } else {
       yield* fs
         .remove(plan.runtimeDir, { recursive: true, force: true })
@@ -443,6 +443,6 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     yield* Console.log(`Removed the access choice from ${plan.accessKeysPath}.`);
   }
   yield* Console.log("");
-  yield* Console.log("yunoo is uninstalled. Thanks for trying yunoo.");
+  yield* Console.log("Yunoo is uninstalled. Thanks for trying Yunoo.");
   yield* logLeftService(plan);
 });

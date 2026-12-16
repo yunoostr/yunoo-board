@@ -182,7 +182,7 @@ export const reclaimHomeFromSshServer = Effect.fn("DesktopHomeOwner.reclaimHomeF
     }
 
     yield* Effect.logInfo(
-      "stopping a server launched over SSH to use this yunoo home",
+      "stopping a server launched over SSH to use this Yunoo home",
       owner.value,
     );
     yield* Effect.try({
@@ -211,7 +211,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
     onNone: () =>
       m(
         msg(
-          "Another yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's yunoo home to each command. Then reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+          "Another Yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's Yunoo home to each command. Then reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
         ),
       ),
     onSome: (owner) => {
@@ -223,18 +223,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The yunoo background service is using this yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`yunoo service uninstall\`, passing \`--base-dir\` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
+              msg`The Yunoo background service is using this Yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`yunoo service uninstall\`, passing \`--base-dir\` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
             )
           : m(
-              msg`The yunoo background service is using this yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`yunoo service uninstall\`, passing \`--base-dir\` with this yunoo home, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
+              msg`The Yunoo background service is using this Yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`yunoo service uninstall\`, passing \`--base-dir\` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another yunoo server (for example \`yunoo serve\`, or one started over SSH) is using this yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
+            msg`Another Yunoo server (for example \`yunoo serve\`, or one started over SSH) is using this Yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another yunoo server (for example \`yunoo serve\`, or one started over SSH) is using this yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
+            msg`Another Yunoo server (for example \`yunoo serve\`, or one started over SSH) is using this Yunoo home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.`,
           );
     },
   });

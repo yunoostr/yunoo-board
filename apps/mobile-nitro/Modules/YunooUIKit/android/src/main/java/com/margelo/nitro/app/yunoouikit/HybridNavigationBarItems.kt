@@ -347,7 +347,7 @@ private constructor(
       tag = CUSTOM_TITLE_TAG
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
-      contentDescription = "yunoo"
+      contentDescription = "Yunoo"
     }
     val wordmarkId = context.resources.getIdentifier("ic_yunoo_wordmark", "drawable", context.packageName)
     if (wordmarkId != 0) {
@@ -355,23 +355,8 @@ private constructor(
         setImageResource(wordmarkId)
         scaleType = ImageView.ScaleType.FIT_CENTER
       }
-      row.addView(mark, LinearLayout.LayoutParams(dp(context, 15f), dp(context, 15f)))
+      row.addView(mark, LinearLayout.LayoutParams(dp(context, 22f), dp(context, 22f)))
     }
-    val codeLabel = TextView(context).apply {
-      text = "yunoo"
-      setTextColor(palette.headerFg)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 21f)
-      typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-      letterSpacing = -0.024f
-      maxLines = 1
-    }
-    row.addView(
-      codeLabel,
-      LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-        ViewGroup.LayoutParams.WRAP_CONTENT,
-      ).apply { marginStart = dp(context, 5.25f) },
-    )
     val badge = TextView(context).apply {
       text = "BETA"
       setTextColor(palette.headerMuted)

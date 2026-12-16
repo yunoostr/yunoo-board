@@ -1,6 +1,6 @@
 # OhMyPi
 
-Run [OhMyPi](https://github.com/can1357/oh-my-pi) (`omp`, **19.7.0+**) in yunoo with your own models, logins, extensions, skills, and session history. yunoo talks to it over [ACP](./providers-acp.md) (`omp acp`). OhMyPi is open source under the MIT license.
+Run [OhMyPi](https://github.com/can1357/oh-my-pi) (`omp`, **19.7.0+**) in Yunoo with your own models, logins, extensions, skills, and session history. Yunoo talks to it over [ACP](./providers-acp.md) (`omp acp`). OhMyPi is open source under the MIT license.
 
 ## Set up OhMyPi
 
@@ -13,8 +13,8 @@ Run [OhMyPi](https://github.com/can1357/oh-my-pi) (`omp`, **19.7.0+**) in yunoo 
 
 If OhMyPi is installed but has no usable model, the card says no model is ready until you log in or add a key. A version below 19.7.0 is reported as too old.
 
-- **Launch arguments**: Extra flags passed after `omp acp`. Flags yunoo sets itself (`--mode`, `--approval-mode`, `--yolo`, `--cwd`, `--continue`, `--resume`, `--no-session`, and similar) are rejected.
-- **Updates**: Update OhMyPi yourself with `omp update` or your package manager. yunoo has no one-click update for it.
+- **Launch arguments**: Extra flags passed after `omp acp`. Flags Yunoo sets itself (`--mode`, `--approval-mode`, `--yolo`, `--cwd`, `--continue`, `--resume`, `--no-session`, and similar) are rejected.
+- **Updates**: Update OhMyPi yourself with `omp update` or your package manager. Yunoo has no one-click update for it.
 - **Slow check**: If a working `omp` times out during the readiness check, raise `YUNOO_OMP_PROBE_TIMEOUT_MS` ([provider check timeouts](./install.md#provider-check-timeouts)).
 
 ## Models and effort
@@ -32,13 +32,13 @@ The model list is read without loading extensions, so a model that only an exten
 
 **Auto** and **Auto-accept edits** aren't offered, and a thread that asks for them runs as Supervised. OhMyPi's own "write" mode also approves writes outside the thread's folders, so it can't stand in for **Auto-accept edits**. See [permission modes](./permission-modes.md#provider-differences).
 
-- **Switching mode**: ACP has no per-session approval setting, so yunoo relaunches `omp acp` with the new mode and reopens the same OhMyPi session. The conversation and thread stay. A change during a turn applies from the next message; the running turn keeps its mode, and **Stop** is the only immediate stop.
+- **Switching mode**: ACP has no per-session approval setting, so Yunoo relaunches `omp acp` with the new mode and reopens the same OhMyPi session. The conversation and thread stay. A change during a turn applies from the next message; the running turn keeps its mode, and **Stop** is the only immediate stop.
 - **Extensions run at start**: OhMyPi loads your extensions when it starts, as it does in your terminal. A freshly cloned repository can therefore run its `.omp/extensions/*.ts` before any approval, even in **Supervised**. Only open projects you trust, or add `--no-extensions` to **Launch arguments**.
 
 ## Sessions
 
 - **Resume**: A thread reopens OhMyPi's saved session after a restart, without replaying it. If OhMyPi can't resume it, the turn starts a new session with the thread history and says so.
-- **Import**: Expand the OhMyPi card in **Settings → Providers**, choose a project, and select **List sessions** to turn sessions started in a terminal into yunoo threads.
+- **Import**: Expand the OhMyPi card in **Settings → Providers**, choose a project, and select **List sessions** to turn sessions started in a terminal into Yunoo threads.
 - **Fork**: Forking a thread copies OhMyPi's session as it stands now (`session/fork`). OhMyPi can't fork from an earlier turn natively.
 - **Rollback**: Reverting to an earlier message with **Revert files too** ([composer](./composer.md)) puts the files back. OhMyPi can't rewind its own conversation, so the next turn starts a fresh session with the kept history.
 - **Steering**: A message sent during a turn is queued and read at OhMyPi's next tool batch or model call. If the turn ended meanwhile, it is sent as a normal message.
@@ -53,6 +53,6 @@ The model list is read without loading extensions, so a model that only an exten
 ## Not supported
 
 - **Plan mode**: No plan toggle for OhMyPi threads.
-- **Subagents as child threads**: yunoo's own `delegate_task` works, but OhMyPi's built-in subagents don't open child threads.
+- **Subagents as child threads**: Yunoo's own `delegate_task` works, but OhMyPi's built-in subagents don't open child threads.
 - **Sign in button**: Log in with `omp login` or an API key (above).
 - **One-click update**: Use `omp update`.

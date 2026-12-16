@@ -37,7 +37,7 @@ const LaunchArgs = CliArgsString.check(
     const managed = MANAGED_FLAGS.find((flag) =>
       tokenizeCliArgs(value).some((token) => token === flag || token.startsWith(`${flag}=`)),
     );
-    return managed === undefined || `yunoo manages ${managed} for OhMyPi.`;
+    return managed === undefined || `Yunoo manages ${managed} for OhMyPi.`;
   }),
 );
 

@@ -1,6 +1,6 @@
-# Contributing to yunoo
+# Contributing to Yunoo
 
-yunoo is a team of coding bots on your machine: each bot has a role, they pass work to each other, and you make the calls. It is built by a small team. It started from [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with it.
+Yunoo is a team of coding bots on your machine: each bot has a role, they pass work to each other, and you make the calls. It is built by a small team. It started from [T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with it.
 
 This page covers how to set up the repository, what to run before you open a pull request, how a change gets from your branch to a release, and where the docs live.
 
@@ -23,7 +23,7 @@ Report security problems through [private vulnerability reporting](SECURITY.md),
 
 ## Architecture at a glance
 
-![Desktop, web and mobile clients connect to the yunoo server over WebSocket. The server holds the bots, the orchestration and the state, and drives the provider CLIs installed on your machine.](docs/images/contributing-architecture.svg)
+![Desktop, web and mobile clients connect to the Yunoo server over WebSocket. The server holds the bots, the orchestration and the state, and drives the provider CLIs installed on your machine.](docs/images/contributing-architecture.svg)
 
 The server owns everything that touches the machine: provider processes, terminals, Git, checkpoints and the database. Clients only send commands and render state, so a remote client never uses its own filesystem or credentials in place of the server's. The desktop app bundles a server and follows the same rule.
 
@@ -157,4 +157,4 @@ curl -fsSL https://code.yunoo.dev/install.sh | sh
 
 ## Forks and branding
 
-The source code is MIT licensed, so you are welcome to fork it. The license covers source code only, not yunoo's name or branding: see [TRADEMARK.md](TRADEMARK.md).
+The source code is MIT licensed, so you are welcome to fork it. The license covers source code only, not Yunoo's name or branding: see [TRADEMARK.md](TRADEMARK.md).

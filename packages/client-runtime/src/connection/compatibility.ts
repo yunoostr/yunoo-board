@@ -33,8 +33,8 @@ export function orchestrationProtocolCompatibilityError(
         reason: "unsupported",
         ...translatableDetail(
           serverVersion !== undefined && appVersion !== undefined
-            ? msg`Server on yunoo ${{ serverVersion }}, this app is ${{ appVersion }}.`
-            : msg`This client requires a newer server. Update yunoo on ${{ host: descriptor.label }} to connect.`,
+            ? msg`Server on Yunoo ${{ serverVersion }}, this app is ${{ appVersion }}.`
+            : msg`This client requires a newer server. Update Yunoo on ${{ host: descriptor.label }} to connect.`,
         ),
         serverUpdateRequired: true,
       });

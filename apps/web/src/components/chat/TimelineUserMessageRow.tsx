@@ -973,7 +973,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     >
       {userMessage.attribution === "yunoo" ? (
         <p className="me-1 text-2xs text-muted-foreground/70" data-user-message-attribution="yunoo">
-          <T>Sent by yunoo</T>
+          <T>Sent by Yunoo</T>
         </p>
       ) : null}
       {(row.message.inputIntent === "steer" ||

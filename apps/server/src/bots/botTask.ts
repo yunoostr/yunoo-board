@@ -122,7 +122,7 @@ export function botInstructions(
   const soul = bot.instructions.trim();
   const memoryIndex = task.memoryIndex.trim();
   const sections = [
-    `You are ${bot.name}${bot.role === "" ? "" : `, ${bot.role}`}, a bot on the user's team in yunoo. The user gave you this task.`,
+    `You are ${bot.name}${bot.role === "" ? "" : `, ${bot.role}`}, a bot on the user's team in Yunoo. The user gave you this task.`,
     ...(soul === ""
       ? []
       : [`<soul>\n${capText(soul, SOUL_MAX_BYTES, `read ${task.soulPath}`)}\n</soul>`]),

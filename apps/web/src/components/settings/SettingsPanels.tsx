@@ -2216,7 +2216,7 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by yunoo.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by Yunoo.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}

@@ -8,7 +8,7 @@ Nothing is recorded or sent until you choose a destination in **Settings → Voi
 
 - **On this Mac (Apple Speech)** (macOS 26+ desktop): Transcribes locally on your Mac (silence filtering and filler removal unavailable; dictionary applies only with cleanup enabled).
 - **A connected environment**: Sends audio over your authenticated connection to transcribe locally on that host and discards the audio. Never silently fails over to another host.
-- **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in **Settings → Voice**, and yunoo requests zero data retention.
+- **Cloud providers (OpenAI, Grok Voice Transcribe, OpenRouter, ElevenLabs)**: Configure an API key (or [secret reference](./secrets.md)) on an environment to forward recordings to that provider. For OpenRouter you can choose **Sign in with OpenRouter** instead of pasting a key. Dictation starts on a default OpenRouter model; each user can pick another from its live STT catalog in **Settings → Voice**, and Yunoo requests zero data retention.
 
 ## Set up a local transcription model
 
@@ -32,6 +32,6 @@ In **Settings → Voice → Transcription**, filter by language, download a mode
 
 ## Microphones and testing
 
-- **Microphone priority**: Rank your microphones in **Settings → Voice** - yunoo uses the first connected device in the list.
+- **Microphone priority**: Rank your microphones in **Settings → Voice** - Yunoo uses the first connected device in the list.
 - **Test**: Use **Test microphone** (local 10-second loopback, no transcription) to verify input, and **Test model** to preview raw transcription without cleanup.
 - Browser recording requires **HTTPS** or `localhost` - for plain-HTTP remote servers, use the desktop app.

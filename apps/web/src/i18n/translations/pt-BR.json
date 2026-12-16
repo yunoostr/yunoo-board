@@ -52,7 +52,7 @@
   "173fdc5b4643db9d": "Não instalado nesta máquina.",
   "844111bf06abda7b": "Precisa de acesso ao Keychain para ler os cookies.",
   "5200d1e06ba2b6af": "Não há chave de criptografia no seu Keychain. Entre nesse navegador uma vez e tente novamente.",
-  "e665afd19b515de3": "Dê ao yunoo Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
+  "a0d00cf091d6decf": "Dê ao Yunoo Acesso Total ao Disco em Ajustes do Sistema → Privacidade e Segurança e tente novamente.",
   "0014fd338f658c7e": "Feche o navegador primeiro para que o banco de dados de cookies possa ser lido.",
   "a9c9b92f663fa340": "Não é possível importar deste navegador nesta plataforma.",
   "d8429a8868b599d8": "Não foi possível acessar o keyring do sistema. Verifique se o keyring da área de trabalho está em execução e desbloqueado e tente novamente.",
@@ -2639,26 +2639,26 @@
     ["host"],
     "."
   ],
-  "e2f6e41621acbb5a": [
-    "Server on yunoo ",
+  "be80e259a741e52c": [
+    "Server on Yunoo ",
     ["serverVersion"],
     ", this app is ",
     ["appVersion"],
     "."
   ],
-  "34f4cb6cfb393dcf": "Este cliente exige um servidor mais recente. Atualize o yunoo em host para se conectar.",
+  "b3ac135e9054ab6b": "Este cliente exige um servidor mais recente. Atualize o Yunoo em host para se conectar.",
   "061db4286660c980": "Este dispositivo está offline",
-  "9139e8a5850e9039": "host usa uma versão antiga do yunoo",
+  "74d8573a8543fd2f": "host usa uma versão antiga do Yunoo",
   "1264a8595d7f54c0": "O relógio deste dispositivo está errado",
   "4b3c32488aeb6888": ["A sessão deste dispositivo em ", ["host"], " expirou"],
   "4f999b756625e3c9": ["O acesso deste dispositivo a ", ["host"], " foi revogado"],
-  "384a1eccb980bc85": "O yunoo em host não recebeu o login deste dispositivo",
+  "4247e56bdaf0d7ae": "O Yunoo em host não recebeu o login deste dispositivo",
   "0e7c41f9168ff3d4": "Este dispositivo não conseguiu preparar a conexão",
   "99764ff16fb386f2": ["Este dispositivo não tem permissão para acessar ", ["host"]],
-  "2750ec7289fd0ef3": "O yunoo em host não aceitou este dispositivo",
-  "594baa0c895dc9cf": "O yunoo em host não respondeu",
-  "fed92eab02ca713c": "Conecte este dispositivo à internet. O yunoo se reconecta sozinho.",
-  "0e15eda1634bd3cc": "Atualize o yunoo em host.",
+  "c9c7f30739784086": "O Yunoo em host não aceitou este dispositivo",
+  "63d4e2375b0b38d2": "O Yunoo em host não respondeu",
+  "6520b87d8bea2840": "Conecte este dispositivo à internet. O Yunoo se reconecta sozinho.",
+  "71da5e81c24307d8": "Atualize o Yunoo em host.",
   "1bac9f2b328d0f1a": [
     "Ative data e hora automáticas neste dispositivo e em ",
     ["host"],
@@ -2685,7 +2685,7 @@
     ["host"],
     "."
   ],
-  "85d2e02b9189fdbf": "Reinicie o yunoo neste dispositivo.",
+  "ab42e47e21f63179": "Reinicie o Yunoo neste dispositivo.",
   "a06bdd94d9a766d7": [
     "Se continuar falhando, remova ",
     ["host"],
@@ -2705,10 +2705,10 @@
     ["host"],
     "."
   ],
-  "59ec7f67a123cd69": "Verifique se o yunoo está em execução em host.",
+  "71ac62b3ca816eb4": "Verifique se o Yunoo está em execução em host.",
   "908211dc25baaa25": "Tente novamente. Se continuar falhando, copie o diagnóstico.",
   "d794ec1b0592d85a": "Este dispositivo",
-  "727d21fbd3a465ae": "yunoo em host",
+  "b035806eb682b7bf": "Yunoo em host",
   "19525502f7f9d83d": "Causa",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Tentativas",
@@ -2720,7 +2720,7 @@
   "1a0b465bc6ae14a6": [["host"], " não respondeu em nenhuma rota salva."],
   "f5ab5f07f6647836": ["O perfil de conexão ", ["connectionId"], " não está disponível."],
   "1b71a62f4551088c": ["A credencial de conexão ", ["connectionId"], " não está disponível."],
-  "44b39c0723ee4e6c": "Este endereço agora executa outra instalação do yunoo (actual, não expected). Remova esta conexão e adicione-a novamente.",
+  "543230cd5c955ce8": "Este endereço agora executa outra instalação do Yunoo (actual, não expected). Remova esta conexão e adicione-a novamente.",
   "57b997ea239b01eb": "O ambiente não recebeu credenciais para esta solicitação.",
   "4e35f20768655e8d": "A sessão do ambiente expirou.",
   "3db2fe8775c0c11c": "A sessão do ambiente foi revogada.",
@@ -2744,7 +2744,7 @@
     ],
     ")."
   ],
-  "d76c8398a9714e8a": "O yunoo em host estava ocupado demais para responder.",
+  "790d9be983ec4f71": "O Yunoo em host estava ocupado demais para responder.",
   "8abbb805af80b2a5": "Os detalhes de pareamento são inválidos.",
   "f0d1a3ad1f6a872f": [
     "Esse endereço leva a ",
@@ -2914,7 +2914,7 @@
   "805d4132c9755233": "As versões não foram verificadas. Reconecte o host e verifique as versões.",
   "ee8f10f9673d9aa2": "Atualização pendente. As ferramentas necessárias serão instaladas automaticamente no próximo uso. O host precisa de acesso à rede; uma instalação antiga não é usada como alternativa.",
   "97ecf466ac79272d": "As ferramentas necessárias são instaladas automaticamente quando preciso. Verificar as versões não instala nem inicia nada.",
-  "819d0e7a9c45393d": "O servidor yunoo deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
+  "54d02be571f6c6e0": "O servidor Yunoo deste ambiente escolhe as versões das ferramentas de dispositivo para si e para seus hosts SSH. Atualize esse servidor para receber versões mais novas; atualizar só o navegador ou o app móvel não atualiza um servidor remoto.",
   "80f2e896f90df81a": "O ambiente não está conectado.",
   "83297c79d5753217": "Este ambiente não está conectado.",
   "e97081b544864b59": "Fazer commit",
@@ -3177,14 +3177,14 @@
   "94e485621988ab44": ["Caminho: ", ["path"]],
   "ff56417bdb195448": ["Ambiente: ", ["environment"]],
   "d4c2ae84e841347e": ["Isto remove ", ["count"], " entradas de projeto agrupadas."],
-  "5e067789e05c96b1": "Essas threads e as threads arquivadas são excluídas do yunoo. As sessões do provedor são mantidas.",
-  "c4a7bb0b4a9d0f50": "As threads arquivadas são excluídas do yunoo. As sessões do provedor são mantidas.",
+  "5af2ae1a74e248e3": "Essas threads e as threads arquivadas são excluídas do Yunoo. As sessões do provedor são mantidas.",
+  "d063966919c84845": "As threads arquivadas são excluídas do Yunoo. As sessões do provedor são mantidas.",
   "bebcd316dae945d9": "Isto remove apenas as entradas do projeto, não os arquivos no disco.",
   "35dbd4fa0d95b57e": "As outras entradas deste projeto agrupado não são afetadas.",
   "0e54bead1984a4c7": "Esta ação não pode ser desfeita.",
   "dfed99393c514126": "Esta sessão do ambiente expirou. Atualize a página ou pareie este dispositivo novamente.",
   "e86e515f1ecc08b7": "Esta sessão do ambiente foi revogada. Pareie este dispositivo novamente para restaurar o acesso.",
-  "c0e5623f4a225bb1": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o yunoo.",
+  "bf99b492b3022c84": "Esta sessão do ambiente não é mais válida (invalid_credential). Atualize a página ou feche e reabra o Yunoo.",
   "f35ed412353e4761": "O ambiente não respondeu à solicitação do PR.",
   "fbd8f6c6e68baa18": "O ambiente foi removido.",
   "d08ccb18ce9f350f": "A conexão HTTP do ambiente não está pronta.",
@@ -3382,7 +3382,7 @@
   "86fd5e56fce46f08": "Hook configurado",
   "983f531acc51c3c2": "Por que estou recebendo esta pergunta?",
   "2f74dfe54d8347e3": "O acesso total ignora as aprovações, mas uma regra de pergunta nas configurações do próprio agente corresponde a esta ação, então ele ainda pergunta. Remova ou restrinja essa regra para parar esses pedidos.",
-  "a1a3aa6f1b499d54": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O yunoo não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
+  "236d0e31211d6ec0": "O acesso total ignora as aprovações, mas o agente ainda para em algumas verificações de segurança próprias que nenhuma configuração ignora, como uma exclusão cujo caminho ele não consegue verificar. O Yunoo não consegue desativá-las, então confira a solicitação e aprove se for o que você espera.",
   "1c7d050a23500052": [
     [
       "count",
@@ -4225,81 +4225,81 @@
       }
     ]
   ],
-  "46c57cfd8a2aaa14": [
+  "5d7b625b7475ff49": [
     [
       "statusselect",
       {
-        "completed": "Criou threads do yunoo",
-        "declined": "Recusou-se a criar threads do yunoo",
-        "failed": "Falha ao criar threads do yunoo",
-        "inProgress": "Criando threads do yunoo",
-        "other": "Criando threads do yunoo",
-        "stopped": "Parou de criar threads do yunoo"
+        "completed": "Criou threads do Yunoo",
+        "declined": "Recusou-se a criar threads do Yunoo",
+        "failed": "Falha ao criar threads do Yunoo",
+        "inProgress": "Criando threads do Yunoo",
+        "other": "Criando threads do Yunoo",
+        "stopped": "Parou de criar threads do Yunoo"
       }
     ]
   ],
-  "daf339e4dc6d27bb": [
+  "7949409d41cf7d47": [
     [
       "statusselect",
       {
-        "completed": "Iniciou uma thread do yunoo",
-        "declined": "Recusou-se a iniciar uma thread do yunoo",
-        "failed": "Falha ao iniciar uma thread do yunoo",
-        "inProgress": "Iniciando uma thread do yunoo",
-        "other": "Iniciando uma thread do yunoo",
-        "stopped": "Parou de iniciar uma thread do yunoo"
+        "completed": "Iniciou uma thread do Yunoo",
+        "declined": "Recusou-se a iniciar uma thread do Yunoo",
+        "failed": "Falha ao iniciar uma thread do Yunoo",
+        "inProgress": "Iniciando uma thread do Yunoo",
+        "other": "Iniciando uma thread do Yunoo",
+        "stopped": "Parou de iniciar uma thread do Yunoo"
       }
     ]
   ],
-  "026cef8cde4352b6": [
+  "ab9db860439d5e25": [
     [
       "statusselect",
       {
-        "completed": "Listou threads do yunoo",
-        "declined": "Recusou-se a listar threads do yunoo",
-        "failed": "Falha ao listar threads do yunoo",
-        "inProgress": "Listando threads do yunoo",
-        "other": "Listando threads do yunoo",
-        "stopped": "Parou de listar threads do yunoo"
+        "completed": "Listou threads do Yunoo",
+        "declined": "Recusou-se a listar threads do Yunoo",
+        "failed": "Falha ao listar threads do Yunoo",
+        "inProgress": "Listando threads do Yunoo",
+        "other": "Listando threads do Yunoo",
+        "stopped": "Parou de listar threads do Yunoo"
       }
     ]
   ],
-  "79360bac21d2c7da": [
+  "c4dcbdbf48b7c4de": [
     [
       "statusselect",
       {
-        "completed": "Leu uma thread do yunoo",
-        "declined": "Recusou-se a ler uma thread do yunoo",
-        "failed": "Falha ao ler uma thread do yunoo",
-        "inProgress": "Lendo uma thread do yunoo",
-        "other": "Lendo uma thread do yunoo",
-        "stopped": "Parou de ler uma thread do yunoo"
+        "completed": "Leu uma thread do Yunoo",
+        "declined": "Recusou-se a ler uma thread do Yunoo",
+        "failed": "Falha ao ler uma thread do Yunoo",
+        "inProgress": "Lendo uma thread do Yunoo",
+        "other": "Lendo uma thread do Yunoo",
+        "stopped": "Parou de ler uma thread do Yunoo"
       }
     ]
   ],
-  "d2811c3ff0c06fd2": [
+  "43507ccd783adacc": [
     [
       "statusselect",
       {
-        "completed": "Enviou para uma thread do yunoo",
-        "declined": "Recusou-se a enviar para uma thread do yunoo",
-        "failed": "Falha ao enviar para uma thread do yunoo",
-        "inProgress": "Enviando para uma thread do yunoo",
-        "other": "Enviando para uma thread do yunoo",
-        "stopped": "Parou de enviar para uma thread do yunoo"
+        "completed": "Enviou para uma thread do Yunoo",
+        "declined": "Recusou-se a enviar para uma thread do Yunoo",
+        "failed": "Falha ao enviar para uma thread do Yunoo",
+        "inProgress": "Enviando para uma thread do Yunoo",
+        "other": "Enviando para uma thread do Yunoo",
+        "stopped": "Parou de enviar para uma thread do Yunoo"
       }
     ]
   ],
-  "4a90268f5d5adc0b": [
+  "e6395bf82fdb5e5b": [
     [
       "statusselect",
       {
-        "completed": "Aguardou uma thread do yunoo",
-        "declined": "Recusou-se a aguardar uma thread do yunoo",
-        "failed": "Falha ao aguardar uma thread do yunoo",
-        "inProgress": "Aguardando uma thread do yunoo",
-        "other": "Aguardando uma thread do yunoo",
-        "stopped": "Parou de aguardar uma thread do yunoo"
+        "completed": "Aguardou uma thread do Yunoo",
+        "declined": "Recusou-se a aguardar uma thread do Yunoo",
+        "failed": "Falha ao aguardar uma thread do Yunoo",
+        "inProgress": "Aguardando uma thread do Yunoo",
+        "other": "Aguardando uma thread do Yunoo",
+        "stopped": "Parou de aguardar uma thread do Yunoo"
       }
     ]
   ],
@@ -4331,16 +4331,16 @@
       }
     ]
   ],
-  "8e7d6bca1c67835b": [
+  "e8e25ae31404fdaf": [
     [
       "statusselect",
       {
-        "completed": "Pediu a interrupção de uma thread do yunoo",
-        "declined": "Recusou-se a interromper uma thread do yunoo",
-        "failed": "Falha ao interromper uma thread do yunoo",
-        "inProgress": "Interrompendo uma thread do yunoo",
-        "other": "Interrompendo uma thread do yunoo",
-        "stopped": "Parou de interromper uma thread do yunoo"
+        "completed": "Pediu a interrupção de uma thread do Yunoo",
+        "declined": "Recusou-se a interromper uma thread do Yunoo",
+        "failed": "Falha ao interromper uma thread do Yunoo",
+        "inProgress": "Interrompendo uma thread do Yunoo",
+        "other": "Interrompendo uma thread do Yunoo",
+        "stopped": "Parou de interromper uma thread do Yunoo"
       }
     ]
   ],
@@ -4988,16 +4988,16 @@
       }
     ]
   ],
-  "a1ac1bb16a1c8bc3": [
+  "395ec1d8781cabb6": [
     [
       "statusselect",
       {
-        "completed": "Atualizou os metadados da thread do yunoo",
-        "declined": "Recusou-se a atualizar os metadados da thread do yunoo",
-        "failed": "Falha ao atualizar os metadados da thread do yunoo",
-        "inProgress": "Atualizando os metadados da thread do yunoo",
-        "other": "Atualizando os metadados da thread do yunoo",
-        "stopped": "Parou de atualizar os metadados da thread do yunoo"
+        "completed": "Atualizou os metadados da thread do Yunoo",
+        "declined": "Recusou-se a atualizar os metadados da thread do Yunoo",
+        "failed": "Falha ao atualizar os metadados da thread do Yunoo",
+        "inProgress": "Atualizando os metadados da thread do Yunoo",
+        "other": "Atualizando os metadados da thread do Yunoo",
+        "stopped": "Parou de atualizar os metadados da thread do Yunoo"
       }
     ]
   ],
@@ -5429,12 +5429,12 @@
   "b6696b946a92478c": [["name"], " (setup, ao concluir)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (ao concluir)"],
-  "3ed17d12166c07da": "Este prompt tem mais de maxLength caracteres, então o yunoo não o abriu.",
-  "6c6b97958e8353bc": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O yunoo não o abriu.",
-  "c63efdab68746afa": "Este link aponta para um pull request que o yunoo não consegue ler.",
+  "2a3a75c337486aca": "Este prompt tem mais de maxLength caracteres, então o Yunoo não o abriu.",
+  "02e2fab795b560d0": "Este prompt tinha apenas caracteres ocultos e pode ser malicioso. O Yunoo não o abriu.",
+  "0d2b7323eeecfbc1": "Este link aponta para um pull request que o Yunoo não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
-  "7869938df74a6a5c": "Este link aponta para um repositório que o yunoo não consegue ler.",
-  "2cc6cdddbed12242": "Depois que você parar, environment envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O yunoo solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança.",
+  "7413a8d591456ba0": "Este link aponta para um repositório que o Yunoo não consegue ler.",
+  "8c935875d6263834": "Depois que você parar, environment envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O Yunoo solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança.",
   "3dddfb8a85fbfab9": [
     "Depois que você parar, ",
     ["environment"],
@@ -5589,15 +5589,15 @@
   "40c8e225eed10ca7": "Atualizar uma tarefa agendada",
   "0e50139ae52e8574": "Excluir uma tarefa agendada",
   "426e688beafeafb5": "Pedir um segredo",
-  "6bac9af215209583": "Criar threads do yunoo",
-  "321a71a0492245f7": "Iniciar uma thread do yunoo",
-  "ab00fc399c4ed0af": "Listar threads do yunoo",
-  "62ac6caf19a4b397": "Ler uma thread do yunoo",
-  "9319f17a23ef6cdb": "Enviar para uma thread do yunoo",
-  "2d9c65f0e83c97dc": "Aguardar uma thread do yunoo",
+  "7eabcf1eccd4fade": "Criar threads do Yunoo",
+  "920aa5205611405d": "Iniciar uma thread do Yunoo",
+  "802cc54cd5efd77b": "Listar threads do Yunoo",
+  "16c945d4f9a2c687": "Ler uma thread do Yunoo",
+  "0497b0d45a592ae9": "Enviar para uma thread do Yunoo",
+  "c980875d7fbcb24d": "Aguardar uma thread do Yunoo",
   "6c0f36e93d8e8707": "Parar um workflow",
   "ad9eee7524568002": "Atualizar esperas em segundo plano",
-  "814e623054643203": "Interromper uma thread do yunoo",
+  "086291095c6775ef": "Interromper uma thread do Yunoo",
   "c2df5bdda884d8bc": "Transferir a thread para um worktree do git",
   "d27ed5407327d529": "Obter o status do worktree da thread",
   "fc504215ae399b8d": "Obter o status do navegador de pré-visualização",
@@ -5644,7 +5644,7 @@
   "b8f026420851a65e": "Pesquisar o conteúdo das threads",
   "5f92fd5ae0997594": "Ler transferências de threads",
   "51dba0dc3fafe4af": "Organizar uma thread",
-  "26dc6a9ca2d2f687": "Atualizar os metadados da thread do yunoo",
+  "223c0eb03c107afb": "Atualizar os metadados da thread do Yunoo",
   "bfe15d7f26aa7012": "Listar os branches do workspace",
   "509b376752a0aaac": "Listar as abas de pré-visualização",
   "289a225a6b746ff3": "Fechar uma aba de pré-visualização",
@@ -5676,22 +5676,22 @@
   "2e90146a23faa738": "Pergunte qualquer coisa. @ arquivos, $ skills, / comandos",
   "33d049d4935616a6": "Menu de contexto",
   "4e2dae5c8bcc5804": "Unable to restart to update",
-  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " is ready"],
+  "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
   "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
   "4abee348e58b2712": "Restart to update",
   "3921cceee05d5540": "What's new",
   "e821adbeb7085e2f": "Later",
-  "428693c339324ea7": "The update installs the next time you quit yunoo.",
-  "86bca81811473275": ["yunoo ", ["version"], " está disponível"],
+  "121c6c7a8b51d3e3": "The update installs the next time you quit Yunoo.",
+  "2c5371138f59c535": ["Yunoo ", ["version"], " está disponível"],
   "c9f5b725c3df1a41": ["Baixe o novo pacote e instale-o com: ", ["command"]],
-  "521cf32325b5cd4e": "O yunoo não consegue substituir este AppImage onde ele está. Baixe o novo AppImage e substitua este por ele.",
+  "a59352f982566bf6": "O Yunoo não consegue substituir este AppImage onde ele está. Baixe o novo AppImage e substitua este por ele.",
   "c297318a4dc9bd54": "Baixar .deb",
   "0a7265dce60a44ef": "Baixar AppImage",
   "1526b2291263031f": "Não foi possível abrir o link.",
   "e49886f521295c3e": "Comando copiado",
   "a854b1ea0d27aa51": "Could not copy the command",
   "53aa3165c34a2082": "Copiar comando",
-  "8c190c6dd5cd42cb": ["Updated to yunoo ", ["version"]],
+  "6a03e1e5c8e50d1b": ["Updated to Yunoo ", ["version"]],
   "e692e031f82cd6d3": "Editor",
   "9cabf6351248fa9d": "Abrir no editor",
   "e24e37b097fc521a": ["Abrir no ", ["editor"]],
@@ -6248,7 +6248,7 @@
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
-  "16853ff3ab1d152f": "Atualize o servidor do yunoo deste ambiente para usar chats paralelos.",
+  "aceb27cbceeb97ab": "Atualize o servidor do Yunoo deste ambiente para usar chats paralelos.",
   "04c97ae61f290b83": "Os chats paralelos começam após a primeira mensagem.",
   "48b6684ebd5e0190": "Disponível quando o worktree da thread estiver configurado.",
   "f8abce94738017ae": "Falha ao compactar o contexto.",
@@ -6313,7 +6313,7 @@
   "7ad1ff3a368cfe88": "Nova thread em...",
   "571ffaa4bc0b1432": "Nova thread sem projeto",
   "9a9813c9ac981d18": "Fazer a triagem de um problema",
-  "ccbe55b258aa1cda": "Um agente investiga um problema do yunoo e ajuda a abrir uma issue",
+  "a83f2808acd85d02": "Um agente investiga um problema do Yunoo e ajuda a abrir uma issue",
   "f6386ab1adfc0f0a": "Localizar na thread atual",
   "0a11016604287688": "Localizar na página do navegador",
   "1e4799a24780496c": "Copiar link do prompt",
@@ -6475,7 +6475,7 @@
   "909d75a87db4ea85": "Dias",
   "a91dd8bf0432d8e7": "Editar opções de adiamento",
   "8637f52504a3e1d3": "Adiar",
-  "4b28c0c50af58655": ["What's new in yunoo ", ["version"]],
+  "433e85b3100ffb2f": ["What's new in Yunoo ", ["version"]],
   "e52a8b8c6ce33c89": [
     [
       "count",
@@ -6622,7 +6622,7 @@
   "2c7dd1701c1e4878": "O provedor gravou o conteúdo do arquivo sem um diff.",
   "7af7238975f15a8f": "Carregando código...",
   "0b9f7b7a24d4faf3": ["Máquina, ", ["label"]],
-  "0f92df4ef38e406c": "Ambiente do yunoo",
+  "d69fb46d3f00611b": "Ambiente do Yunoo",
   "6f06b922ea9c03e7": "Máquina fora deste app",
   "ad68fc61081a248e": "VM na nuvem",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -6956,16 +6956,16 @@
   "809d74fd98dd8b0f": "Fazer checkout do branch de feature e continuar",
   "cfb1a85746fe42a4": "Dando estrela…",
   "567b7f461cf778d0": "Obrigado pela estrela!",
-  "227d509816558df1": "Isso ajuda muito o yunoo a crescer.",
+  "9d81746f4891748c": "Isso ajuda muito o Yunoo a crescer.",
   "3c5be802ccc64b05": "Abrir o GitHub",
-  "f574bfb291a69b20": "Está gostando do yunoo?",
+  "e9a147943bf0b45d": "Está gostando do Yunoo?",
   "99020a2649fd8ba8": "Dê uma estrela no GitHub para nos contar!",
   "0bd1b8f50cb4b363": "Dar estrela no GitHub",
   "a9c009ddc444e832": "Dispensar",
   "6df5a5badc04a75a": "Este computador está desligado",
   "ae659281075cedc6": "Nenhum computador conectado",
   "3ad17519c118edf8": "Ligue-o novamente ou conecte outro computador.",
-  "161deb4e8925c281": "Seus agentes rodam no seu computador. Inicie o yunoo nele primeiro.",
+  "24942cdda6dcb895": "Seus agentes rodam no seu computador. Inicie o Yunoo nele primeiro.",
   "0e2f68b7c6915c72": "Abrir Ambientes",
   "c65de112b48a66ed": "Adicionar link de pareamento",
   "bc8ab792af1d656f": "Execute no seu computador:",
@@ -7275,7 +7275,7 @@
   "d71dae2d1974f886": ["Pressione ", ["shortcut"], " de novo para sair"],
   "95edd468c7119d8f": "Não foi possível reabrir a visualização",
   "158a785cabe10dda": "Painel do workspace",
-  "4b1d68faff588451": "As pré-visualizações no navegador só estão disponíveis no app para desktop do yunoo.",
+  "0c6bfcfcecfa8813": "As pré-visualizações no navegador só estão disponíveis no app para desktop do Yunoo.",
   "0391227db64b87f9": "Os terminais só estão disponíveis a partir de uma thread de projeto.",
   "102c7f0fb471514a": "Os arquivos só estão disponíveis com um projeto aberto.",
   "f50dec606ae09c8d": "O diff só está disponível para threads do servidor em repositórios Git.",
@@ -7995,11 +7995,11 @@
   "cbbd08753f9cc234": ["Fechar terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Fechar terminal",
   "9b1326a11cfe3308": "Ainda não há sessões de terminal nesta thread.",
-  "6c1669f432233933": "Boas-vindas ao yunoo",
+  "f73f75ba14631a2b": "Boas-vindas ao Yunoo",
   "5413f25ee25f4634": "Boas-vindas ao",
   "a6253b7d50105825": "Seus bots programam. Você decide. Crie um primeiro bot, dê um ofício a ele e confie uma tarefa.",
   "001f536877bb2052": "Criar meu primeiro bot",
-  "2de491909616b090": "Conectar a um servidor yunoo",
+  "00826fda613f543b": "Conectar a um servidor Yunoo",
   "afe27a6f6f6d3a2e": "Quatro modelos prontos: dev web, revisor, backend, líder de equipe",
   "f49a87f1d9610d58": "Executado quando uma thread em worktree começa e quando a pasta dela é restaurada",
   "98afc858aabb8604": "Executado quando o worktree de uma thread é removido",
@@ -8212,7 +8212,7 @@
     ["label"],
     ", outra máquina. Adicione-a como um ambiente próprio."
   ],
-  "6e8595ecfdfc4a93": "label roda o yunoo serverVersion, mas este desktop está na versão appVersion, e aquele servidor não conseguiu aceitar o pareamento. Reinicie o servidor yunoo em label para que ele rode a appVersion e tente novamente.",
+  "610935ca1ed1fe87": "label roda o Yunoo serverVersion, mas este desktop está na versão appVersion, e aquele servidor não conseguiu aceitar o pareamento. Reinicie o servidor Yunoo em label para que ele rode a appVersion e tente novamente.",
   "584160a2f4e6cbc8": ["Não foi possível carregar a credencial principal do desktop: ", ["cause"]],
   "a35015b99f6767d7": "Ambientes SSH só estão disponíveis no app para desktop.",
   "56bf3393b6277ba5": ["Não foi possível desconectar o ambiente SSH: ", ["cause"]],
@@ -8392,7 +8392,7 @@
     ["error"],
     " Ele vai aparecer na barra lateral quando este cliente se atualizar."
   ],
-  "ea184c5299d35165": "O yunoo não conseguiu adicionar o projeto.",
+  "17ebd49703046a28": "O Yunoo não conseguiu adicionar o projeto.",
   "fb68ae7ea4686b5e": "Conecte o ambiente selecionado e tente novamente.",
   "12c17fc60b42a941": ["Conecte ", ["environment"], " e tente novamente."],
   "03a98c96b3759e56": [["title"], " no ambiente atual"],
@@ -8431,7 +8431,7 @@
     ["command"],
     " em um terminal naquela máquina."
   ],
-  "71c191f7003d8a23": "O yunoo não conseguiu abrir uma nova thread.",
+  "f04afa192d250fa8": "O Yunoo não conseguiu abrir uma nova thread.",
   "6e01e12de3f3f856": "Esta máquina não pode iniciar threads sem projeto.",
   "2154e532c4f5d9e7": "Iniciando a triagem…",
   "73a5d7d37a9886ae": "Ações de thread indisponíveis",
@@ -8659,7 +8659,7 @@
     " para alterar as configurações."
   ],
   "886648d451e3a22e": "A pré-visualização é exclusiva do desktop",
-  "1f5ac5461b2c3f43": "Abra o yunoo no app para desktop para usar a pré-visualização no app.",
+  "54e8ea261c0e83ab": "Abra o Yunoo no app para desktop para usar a pré-visualização no app.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -8809,8 +8809,8 @@
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
   "e9f4b93c4ec30453": "Código de login",
-  "da10fab136af2198": [
-    "Get one from Use yunoo in another app (MCP), Settings → Sharing & access, or",
+  "1b0a68b6335b243f": [
+    "Get one from Use Yunoo in another app (MCP), Settings → Sharing & access, or",
     " ",
     {
       "t": "code",
@@ -9004,7 +9004,7 @@
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "15803be23a4fc975": "New bot",
-  "9cff7139c08f20a0": "A name and a role. yunoo suggests the character, you can change it.",
+  "714ce74e38454800": "A name and a role. Yunoo suggests the character, you can change it.",
   "882899ce03a4baa3": "Role",
   "cc5d2f5ce8ee576e": "Ambiente",
   "b0cbc9acb4698e63": "Cor",
@@ -9698,7 +9698,7 @@
   "ec21b232e0eacd4a": "Entrar",
   "7833bb766b06f6d4": "Não perguntar novamente",
   "03266c0790a8be16": ["Você entrou em ", ["server"]],
-  "cae2daa1d71dc632": "server precisa de login no yunoo",
+  "de91920782c806f0": "server precisa de login no Yunoo",
   "40444c5493b45927": "O agente precisa deste login para usar o servidor. Você vai concluí-lo no seu navegador.",
   "8aecbd38f1facf71": "Aprove o acesso no navegador. Depois ele abre uma página que pode não carregar: copie o endereço dessa página e cole aqui.",
   "2281dc87b05d4a4c": "Iniciando o login…",
@@ -9991,7 +9991,7 @@
   "0a390286be34ef82": "Salvando",
   "aa48b4d278b7fae5": "Editando no editor de mensagens",
   "49414ffb9aed57ab": "Remover da fila",
-  "e177dcc48eb2ef4f": "Enviado pelo yunoo",
+  "aceb78595febfcf9": "Enviado pelo Yunoo",
   "ded43a280aed9f20": "Abrir thread",
   "7635dd64bbbe10ec": "Abrir automação",
   "a5f0bcfda41e0b8c": "Retomar leitura",
@@ -10005,9 +10005,9 @@
   "88e63f144acff25e": "Parar leitura",
   "912fdb97fe4427d7": "Cancelar geração de voz",
   "6f0e108a57a89d78": "Pull requests indisponíveis",
-  "09c420da66f54b10": "Atualize o servidor do yunoo deste ambiente para navegar pelos pull requests.",
+  "3f647270f681ba63": "Atualize o servidor do Yunoo deste ambiente para navegar pelos pull requests.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
-  "d77a170fb36c657d": "Atualize o servidor do yunoo deste ambiente para navegar pelas issues.",
+  "0245737d5625a9e1": "Atualize o servidor do Yunoo deste ambiente para navegar pelas issues.",
   "d11234c744676a1e": ["Mostrar ", ["label"]],
   "993dcd04611f9571": "Salvar com segurança",
   "37369a29116b293b": "Voltar para subagentes",
@@ -10752,7 +10752,7 @@
   "75cdbffdefbbae3a": "Modo Ultrafast ativado",
   "79c3a186139f8c86": "Modo Fast ativado",
   "a772b49a38a3db40": "O que deu errado?",
-  "15abf06475511981": "O agente lê os logs e o código-fonte do yunoo aqui e pergunta antes de aplicar uma correção ou publicar qualquer coisa.",
+  "392df2630de58f82": "O agente lê os logs e o código-fonte do Yunoo aqui e pergunta antes de aplicar uma correção ou publicar qualquer coisa.",
   "b29e1856c4aab31f": "Esta máquina",
   "275a97b4af3c6482": "Copiar comando para um terminal",
   "e7588632064e0364": "Copiado",
@@ -11295,7 +11295,7 @@
   "be40f211fbbc30c2": "Falha no pedido de verificação SSH.",
   "525b4957642458df": "Este pedido de verificação SSH expirou. Tente conectar novamente.",
   "f76ea65218a25f9f": "Verificação SSH necessária",
-  "fdf75a23b6455477": [
+  "d828022603fcba88": [
     "Informe a senha ou o código de verificação exigido por ",
     {
       "t": "code",
@@ -11305,7 +11305,7 @@
         "v": "v"
       }
     },
-    ". O yunoo repassa sua resposta ao processo SSH local e a mantém na memória para reutilizar com este host. O yunoo não a grava no disco."
+    ". O Yunoo repassa sua resposta ao processo SSH local e a mantém na memória para reutilizar com este host. O Yunoo não a grava no disco."
   ],
   "1c26f62937f27d39": "Chaves SSH podem substituir uma senha, mas seu servidor ainda pode exigir um código de verificação.",
   "542ef10ed251b050": "O comando de dobrar atingiu o tempo limite.",
@@ -12412,7 +12412,7 @@
   "4c55f95d7bf70897": "Não foi possível ler as configurações",
   "a88b5d1676f9a308": "Ainda conectando",
   "a57764994115b134": "Não foi possível carregar suas configurações salvas.",
-  "135052e76fa45f16": "O yunoo não conseguiu confirmar este workspace.",
+  "e2575c50849c28c2": "O Yunoo não conseguiu confirmar este workspace.",
   "cc423ba542c74378": "Recarregar",
   "148cf2b3cf1dc68a": "A API da área de transferência não está disponível ao copiar o código de login.",
   "462408c0af7ee994": "Não foi possível copiar o código de login para a área de transferência.",
@@ -12624,8 +12624,8 @@
   "41c978af6006ea19": "Mais agentes no ACP Registry",
   "2e2db5059c528f47": "Navegar",
   "53d6f3510e1d2505": "Traga seus projetos",
-  "694e7366b6fc5702": [
-    "O yunoo pode ler seu histórico de sessões do ",
+  "9ce3c66076c706a5": [
+    "O Yunoo pode ler seu histórico de sessões do ",
     {
       "i": 1,
       "v": "v"
@@ -12747,7 +12747,7 @@
   ],
   "ea8745cfdf25286d": "Limpar cookies",
   "2f7b5572591cd41e": "Limpar cache",
-  "952a7ff29ddb7527": "A pré-visualização só está disponível no app para desktop do yunoo.",
+  "834a260f4434488e": "A pré-visualização só está disponível no app para desktop do Yunoo.",
   "4c3c081c81a78125": "Pareie este cliente novamente com acesso à pré-visualização para controlar as pré-visualizações no navegador.",
   "62b5ae473fdf126c": ["Remover ", ["url"], " do histórico"],
   "88520f583bd9918c": "Ocultar detalhes",
@@ -12816,7 +12816,7 @@
   "b0a1af4e89b4e8f3": "Não foi possível capturar o elemento escolhido",
   "41ac21fdaa637d6d": "A anotação foi mantida sem a captura de tela.",
   "9549a160004549ab": "A página não carregou. Escolher elementos fica indisponível até a página renderizar",
-  "3389f9db79b195fb": "Esta aba está aberta no app para desktop do yunoo.",
+  "f7b22ca3aea919d8": "Esta aba está aberta no app para desktop do Yunoo.",
   "f106196e1bc1a00a": "Não foi possível destacar a pré-visualização",
   "0e3e43dd1a4b9723": "Pré-visualização flutuante do navegador",
   "8e68e7854bab1b9f": "Fechar a pré-visualização destacada",
@@ -12847,22 +12847,22 @@
   "38227f5b6b4c543f": "Abrir este prompt",
   "167cf684e9d85641": "Ele abre como rascunho. Nada roda até você pressionar Enviar.",
   "7c0f0bd5e505a698": "Abrir esta thread",
-  "ea58bad7376dd73e": "Ela abre no yunoo se você estiver conectado à máquina em que ela roda.",
+  "f3caac4ba1e21b0b": "Ela abre no Yunoo se você estiver conectado à máquina em que ela roda.",
   "cbc73ea0c2e9b6cb": "Abre uma das suas threads.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repositório ", ["repository"]],
   "cd186c9e57ca07aa": ["Modelo ", ["model"]],
-  "207f9965a116846a": [
+  "2fcaa7785c791fe8": [
     [
       "countplural",
       {
         "one": [
-          "O yunoo removeu ",
+          "O Yunoo removeu ",
           ["count"],
           " caractere oculto. Leia o prompt antes de enviá-lo."
         ],
         "other": [
-          "O yunoo removeu ",
+          "O Yunoo removeu ",
           ["count"],
           " caracteres ocultos. Leia o prompt antes de enviá-lo."
         ]
@@ -12873,7 +12873,7 @@
   "60abb7032bfcfda5": "Abrir no app para desktop",
   "74da45ffb53c3ab1": "Este prompt tinha caracteres ocultos e pode ser malicioso",
   "2053d7c11214c657": "Continuar aqui",
-  "a8b1a5837e332c59": "Obter o yunoo",
+  "fb5460a980b9328d": "Obter o Yunoo",
   "d2e48075c05360e5": "Lembrar minha escolha",
   "f3498c9e655a4498": [
     "O link pediu ",
@@ -12888,7 +12888,7 @@
     " não oferece aqui, então o modelo padrão dele será usado."
   ],
   "4b20f4873b1cf837": "Nenhuma das suas máquinas pode iniciar uma thread sem projeto agora.",
-  "b171d2684998a8c8": "Esta máquina não pode clonar a partir de um link. Atualize o yunoo nela ou clone o repositório pela paleta de comandos.",
+  "5c04e7838dd71590": "Esta máquina não pode clonar a partir de um link. Atualize o Yunoo nela ou clone o repositório pela paleta de comandos.",
   "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
   "59be9c259fa76f57": ["Clonando ", ["repository"]],
   "1fe57bd1a1dcff23": "Abra este link de novo quando o clone terminar.",
@@ -14581,7 +14581,7 @@
   "a29603c0eaad2794": "Pesquise pull requests ou label:bug",
   "15ee8bc75c1646fe": "Selecione um pull request primeiro",
   "73b5306b70c02abc": "Carregando os pull requests…",
-  "2c1ff1ffc59ccbd2": "Atualize seus servidores do yunoo para navegar pelos pull requests.",
+  "58c8780ebdc13bb5": "Atualize seus servidores do Yunoo para navegar pelos pull requests.",
   "afacf4f25b6a2a2a": [["error"], " Mostrando os últimos pull requests carregados."],
   "0dbb6316a2cd3f42": "Atualizando os pull requests",
   "46980a32845968e2": "Carregando mais",
@@ -14989,7 +14989,7 @@
   "20f3cb39c1f669d7": "Não foi possível desativar o provedor ACP",
   "47d6ece51d3ebbb2": "Não foi possível sair do agente ACP",
   "d625821545e3ae43": "Sessões nativas",
-  "b0d5fa76ad35c5a7": "Retome conversas do próprio agente como threads do yunoo.",
+  "86de57bd876e365f": "Retome conversas do próprio agente como threads do Yunoo.",
   "e516960215bf709e": "Adicione um projeto antes de importar sessões.",
   "8b3cdd5bc557db66": "Saindo",
   "5271f62a8c9e39ef": "Sair",
@@ -15322,7 +15322,7 @@
   "cc310b2ec0179edf": "Configurar a atividade em segundo plano",
   "2e08295b16da372c": "Could not add the folder.",
   "8b5bbdb65a618ede": "Add folder",
-  "cb7499309ce9ebb0": ["The folder becomes a project in yunoo, and ", ["name"], " works on it."],
+  "24f4eb8b09762fb7": ["The folder becomes a project in Yunoo, and ", ["name"], " works on it."],
   "98b28d934fd1a647": "Folder",
   "d3f38576c64b6fb8": "Absolute path of the folder",
   "6430ada9174619bf": "Browse",
@@ -15441,8 +15441,8 @@
   "cd5e05a529847cb4": "Não foi possível abrir as Configurações do Sistema. Tente Permitir novamente.",
   "47fc369e9a4a7dd4": "Acesso Total ao Disco",
   "a7d90441942c4c42": ["Ler os cookies do ", ["browser"], " para esta importação."],
-  "a10cc471f9b7afe6": "O acesso ainda é necessário. Se você acabou de permitir, feche e reabra o yunoo e tente importar novamente.",
-  "71da0d52ab7deea1": "Se o acesso não for atualizado depois que você permitir, feche e reabra o yunoo e tente importar novamente.",
+  "6cc3b1031e85a51d": "O acesso ainda é necessário. Se você acabou de permitir, feche e reabra o Yunoo e tente importar novamente.",
+  "8418f354853e9b57": "Se o acesso não for atualizado depois que você permitir, feche e reabra o Yunoo e tente importar novamente.",
   "e4955b221bd7c8ed": "Você atingiu o limite de perfis. Escolha um perfil existente para importar.",
   "85ad4f28189b521f": "De",
   "d61bde17529b8cf1": "Para",
@@ -15519,20 +15519,20 @@
     " está aberto, então os cookies dele ainda não podem ser lidos. Feche-o e continue."
   ],
   "33e46d95a6e43975": "Já fechei",
-  "2274c1b63dadcc88": [
-    "Permita que o yunoo leia os cookies do ",
+  "e525cea96044c4d5": [
+    "Permita que o Yunoo leia os cookies do ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "b45b53528fb75e9c": [
+  "3b28e75b46796d64": [
     "Para importar cookies do ",
     {
       "i": 1,
       "v": "v"
     },
-    ", o yunoo precisa de Acesso Total ao Disco. Ative-o nas Configurações do Sistema e volte para concluir a importação. Você pode revogá-lo depois que a importação terminar."
+    ", o Yunoo precisa de Acesso Total ao Disco. Ative-o nas Configurações do Sistema e volte para concluir a importação. Você pode revogá-lo depois que a importação terminar."
   ],
   "defcbc970d66a405": [
     "Importar do ",
@@ -15583,7 +15583,7 @@
   "23c1cb8450787fa4": "Preparando as alterações…",
   "e5303c69b96c06dc": "Revisar alterações",
   "c2ab637b0bf64772": "Conectando ao seu desktop…",
-  "736b5808964a4283": "Reinicie o yunoo para concluir a conexão do seu atalho.",
+  "2708a16d130bd58d": "Reinicie o Yunoo para concluir a conexão do seu atalho.",
   "85474a0da7454f91": "Use o arquivo de configuração de atalhos do seu desktop. Um --config personalizado ou NIRI_CONFIG pode mudar o local dele.",
   "b62fb1454a000d47": "Use o arquivo de configuração de atalhos do seu desktop. No Omarchy, use seu próprio arquivo de bindings, não os padrões dele.",
   "1fea9b88e86bfcea": ["Backup: ", ["path"]],
@@ -15597,10 +15597,10 @@
   "256a718904049152": "Atalho",
   "8e69f303e7e62311": "Pressione seu atalho. Esc cancela.",
   "8ab8ef3dc5c9ccbe": "Só estas alterações serão salvas. Vamos manter um backup.",
-  "78171802a188b127": "Permita que o yunoo leia as configurações do seu desktop. Você revisa qualquer alteração aqui antes de salvar.",
+  "742e725e7cfd3293": "Permita que o Yunoo leia as configurações do seu desktop. Você revisa qualquer alteração aqui antes de salvar.",
   "0f3ce8b38a3b806f": "Solução de problemas",
   "b472a7b2482b54bf": "Arquivo de configuração",
-  "08686c66218c9faf": "O yunoo também lê os arquivos incluídos por este arquivo.",
+  "b7e541667c77717a": "O Yunoo também lê os arquivos incluídos por este arquivo.",
   "527020f2ae8b43af": [
     "Vinculado a ",
     {
@@ -15613,8 +15613,8 @@
   "e1fcc4b74faaae02": "Remover atalho…",
   "efa55bbb1d3aa45e": "Revisar alterações",
   "3e02b74615e20d82": "Configuração manual",
-  "b64415aea6c13444": [
-    "Desative a captura no yunoo para pará-la. Remova o atalho de ",
+  "d0a84deaf4adb273": [
+    "Desative a captura no Yunoo para pará-la. Remova o atalho de ",
     {
       "i": 1,
       "v": "v"
@@ -15629,7 +15629,7 @@
   "647aa17e2ff223b1": "Remover conexão",
   "182883a609f139c2": "Continuar com o ChatGPT",
   "6b9b6ebc5d641bc1": "Seu plano do ChatGPT está conectado",
-  "49111ba414fbd5c1": "O uso elegível no yunoo usa seu plano do ChatGPT. Gerencie o uso compartilhado e as configurações de créditos no ChatGPT.",
+  "213c03884b7ea559": "O uso elegível no Yunoo usa seu plano do ChatGPT. Gerencie o uso compartilhado e as configurações de créditos no ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -15757,10 +15757,10 @@
   "73e395d4cb08ad28": "Instalando o Codex.",
   "2d911c334e9f2a0d": "Verificando o Codex.",
   "cbbe7293960a5d6f": ["Usando o Codex instalado · v", ["version"], "."],
-  "16ffe38cca7230ef": "Gerenciado pelo yunoo · vversion.",
+  "b9bc51bc859a2538": "Gerenciado pelo Yunoo · vversion.",
   "ce84e0c74d921247": "Usando o Codex instalado.",
-  "f923c453b3724c4b": "Gerenciado pelo yunoo.",
-  "3fecbfe24acd00bb": "O yunoo baixa e gerencia o Codex para você.",
+  "c49ebd5138bae7a1": "Gerenciado pelo Yunoo.",
+  "20798b570d7b0b00": "O Yunoo baixa e gerencia o Codex para você.",
   "66f98835467ce801": "Concluindo o login...",
   "222f13f4adfb81ed": ["Continue como ", ["email"], " na OpenAI."],
   "ba40572040ee5f0f": "Conclua o login no seu navegador.",
@@ -15781,7 +15781,7 @@
   "06356117a40f80ea": "Reconectar conta",
   "564d9e9e3de4ea8d": "Não foi possível ler o status da configuração do Codex. Reconecte e tente novamente.",
   "9a12ec418f919ea5": "Caminho do binário",
-  "dedd9f8985224720": "Selecionado pelo yunoo.",
+  "e621b99809f94786": "Selecionado pelo Yunoo.",
   "5154ad8f04662671": "Caminho do binário do Codex",
   "3dade534f028d632": "Não foi possível ler o caminho do runtime",
   "9fe8ab688d5a67b8": "Caminho do CODEX_HOME",
@@ -15803,11 +15803,11 @@
     },
     "."
   ],
-  "e280c87079e3ee23": "Se o login não voltar ao yunoo, cole a URL da página final do localhost.",
+  "2bd94842454d75a0": "Se o login não voltar ao Yunoo, cole a URL da página final do localhost.",
   "90f46dbf8782cfde": "Conectar",
   "2c2103f711ffceb5": "Tente entrar pelo navegador",
   "f2400365e53495c3": "Outras formas de conectar",
-  "6a218a9a1d5d6289": "Use o yunoo para desktop para voltar automaticamente",
+  "e29516e0de316fab": "Use o Yunoo para desktop para voltar automaticamente",
   "ee07cdc25d1562d0": "Atualizar o Codex",
   "c4e68ca143d1cb28": "Trocar de conta",
   "d356add77d113720": "Desconectar",
@@ -15907,7 +15907,7 @@
   "4b3ae2362abf9fda": "Backend do WSL",
   "40054beb65cb31c5": "(padrão)",
   "d239ed7c6e542da6": "Só WSL",
-  "d9d34d0dd85f0171": "Executa só o backend do WSL. O yunoo reinicia quando isto muda.",
+  "735a481d1e49b3ed": "Executa só o backend do WSL. O Yunoo reinicia quando isto muda.",
   "ba3bf51fa2a6ae22": "Executar só o WSL",
   "6a8d63ab52d247dd": "Usa o Tailscale Serve para expor este backend por uma URL HTTPS do MagicDNS.",
   "98d6a6eacdf5ff2b": "Ativar o Tailscale HTTPS",
@@ -15933,8 +15933,8 @@
   "a353886ba6693ab7": "Clientes autorizados",
   "320abbac2c297ca3": "Ativar o acesso à rede?",
   "e3f8e8aa11137a18": "Desativar o acesso à rede?",
-  "fe0d53c59ef09bb2": "Permita que seus outros dispositivos se conectem ao yunoo pela rede. Pareie os dispositivos para dar acesso a eles. O yunoo será reiniciado.",
-  "3e59026d541aeea6": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis existentes, como Tailscale HTTPS, continuam funcionando. O yunoo será reiniciado.",
+  "311ef148749d1dfe": "Permita que seus outros dispositivos se conectem ao Yunoo pela rede. Pareie os dispositivos para dar acesso a eles. O Yunoo será reiniciado.",
+  "3a3be069c9f1309d": "Os dispositivos conectados pela sua rede local serão desconectados. Os túneis existentes, como Tailscale HTTPS, continuam funcionando. O Yunoo será reiniciado.",
   "cbe80eca0e698d0a": "Reiniciar e ativar",
   "2628614d596fcd69": "Reiniciar e desativar",
   "a2d5eb6f5a1d67ea": "Desativar o WSL e voltar para o Windows?",
@@ -15943,12 +15943,12 @@
   "25514bc3306419ab": "Iniciar o backend do WSL",
   "05274816cd0b8669": "Executar só o backend do WSL?",
   "c3e67c8230a47a12": "Reativar o backend do Windows?",
-  "208e113bb13539c4": "O yunoo será reiniciado no backend do Windows. As threads e os projetos abertos no WSL ficam seguros dentro da distro e voltam a ficar disponíveis quando você reativar o WSL.",
-  "cbc5cb0e43a733fa": "O backend do WSL vai parar. As threads e os projetos abertos no WSL ficam seguros dentro da distro, mas ficam indisponíveis no yunoo até você reativar o WSL.",
-  "f77912709395e062": "O yunoo vai reiniciar o backend do WSL na nova distro. As sessões ainda em execução na distro atual serão interrompidas.",
+  "24b55a5e322d17b4": "O Yunoo será reiniciado no backend do Windows. As threads e os projetos abertos no WSL ficam seguros dentro da distro e voltam a ficar disponíveis quando você reativar o WSL.",
+  "2d54ffbd07cabb45": "O backend do WSL vai parar. As threads e os projetos abertos no WSL ficam seguros dentro da distro, mas ficam indisponíveis no Yunoo até você reativar o WSL.",
+  "81bdcfbc71297bee": "O Yunoo vai reiniciar o backend do WSL na nova distro. As sessões ainda em execução na distro atual serão interrompidas.",
   "bf5ef5a44a36a059": "Executar o backend do WSL junto com o do Windows ou parar o backend do Windows e usar só o WSL? Você pode mudar isso depois nas Configurações.",
-  "64b227b0d6741be1": "O yunoo será reiniciado e vai iniciar só o backend do WSL. Seus projetos do lado do Windows ficarão inacessíveis até você desativar isso.",
-  "dffb2ff741d84370": "O yunoo será reiniciado e vai reativar o backend do Windows junto com o WSL.",
+  "3f3bed5fdeaf0eb0": "O Yunoo será reiniciado e vai iniciar só o backend do WSL. Seus projetos do lado do Windows ficarão inacessíveis até você desativar isso.",
+  "84d6665394f31053": "O Yunoo será reiniciado e vai reativar o backend do Windows junto com o WSL.",
   "033c5775e5fb5b00": "Usar só o WSL",
   "c920939b5c6dd8af": "Executar os dois backends",
   "81c78109f4ae0e38": "Mudar para o Windows",
@@ -15978,10 +15978,10 @@
   "5efa21c55ba2ac54": "Esta conexão pode criar links de acesso, mas não pode ver os clientes autorizados.",
   "40335d08877bc746": "Aplicando…",
   "84fc63fcbcce915e": "Desativar o Tailscale HTTPS?",
-  "579c561eed1966a5": "O yunoo vai reiniciar o backend local sem o Tailscale Serve.",
+  "2d47728cb9dc2d13": "O Yunoo vai reiniciar o backend local sem o Tailscale Serve.",
   "336b538d6e55ed78": "Reiniciando…",
   "cd7ad8d91a063d09": "Configurar o Tailscale HTTPS?",
-  "3b0701c0ca144066": "O yunoo vai reiniciar o backend local com o Tailscale Serve ativado e pedir ao Tailscale para encaminhar o tráfego HTTPS para este backend.",
+  "da2bf3370782523b": "O Yunoo vai reiniciar o backend local com o Tailscale Serve ativado e pedir ao Tailscale para encaminhar o tráfego HTTPS para este backend.",
   "2a0148ea9068a814": "Porta HTTPS",
   "7f4f2ba57d3d1c76": "Informe uma porta de 1 a 65535.",
   "82af9c66caf2f40c": "Endpoint HTTPS",
@@ -16015,9 +16015,9 @@
   "60edca873aeab5aa": "Estes bancos de dados ainda retêm o espaço liberado pela limpeza do histórico. Execute o comando em cada máquina para recuperá-lo. Isso reinicia o serviço em segundo plano. Feche o app desktop antes se ele hospedar o ambiente.",
   "63e94f9165c2d8be": [["amount"], " em ", ["environment"]],
   "5e566004b35a229c": ["Recuperando ", ["amount"], " em ", ["environment"]],
-  "a10829aae4a49ec7": "O yunoo nessa máquina reinicia e volta em cerca de minutes min.",
+  "d6585091c8c82ce5": "O Yunoo nessa máquina reinicia e volta em cerca de minutes min.",
   "891e6a0042a5823d": ["Não foi possível recuperar espaço em ", ["environment"]],
-  "f3f7e8a64829fbee": "Reinicia o yunoo nessa máquina. Ele ficará offline por cerca de minutes min.",
+  "75bce3502b8770d8": "Reinicia o Yunoo nessa máquina. Ele ficará offline por cerca de minutes min.",
   "127d03b4d22e1c7e": ["A última tentativa falhou: ", ["reason"]],
   "2b083cdcf213ce2f": "Recuperar",
   "32441d85d8403ba4": "Copiar comando",
@@ -16034,8 +16034,8 @@
     },
     "?"
   ],
-  "b261195d7cdf55e0": [
-    "O yunoo em ",
+  "c44eddc5907d6022": [
+    "O Yunoo em ",
     {
       "i": 1,
       "v": "v"
@@ -16152,7 +16152,7 @@
   "e2ac02a6e1c73828": ["Falha ao enviar ", ["signal"], "."],
   "ce6972cd8f367f64": ["Não foi possível enviar ", ["signal"]],
   "ffdd21efa04271ce": "O processo já foi encerrado",
-  "ecf180ebf455da7a": "O processo não é filho do yunoo Server. Ele pode já ter sido encerrado.",
+  "fd92e40437d474c2": "O processo não é filho do Yunoo Server. Ele pode já ter sido encerrado.",
   "ed33043f6024489c": "Conecte um ambiente para ver o diagnóstico.",
   "09dcfad3da6317c4": "Verificando acesso ao diagnóstico…",
   "3eb589386105b027": "Processos ativos",
@@ -16166,7 +16166,7 @@
   "d489f6ab9a0ef0cd": "Histórico de recursos",
   "2f19f17367b3ab23": "Atualizar histórico de recursos",
   "cb4cf9fd738f6d4d": "Tempo de CPU",
-  "f9d47e9312f9447e": "Tempo aproximado de CPU ativa do processo raiz do servidor yunoo e seus descendentes na janela selecionada. Ele só cresce enquanto os processos amostrados usam CPU, e amostras antigas saem conforme a janela avança.",
+  "44d5133f4325178a": "Tempo aproximado de CPU ativa do processo raiz do servidor Yunoo e seus descendentes na janela selecionada. Ele só cresce enquanto os processos amostrados usam CPU, e amostras antigas saem conforme a janela avança.",
   "683c45c1912cd9de": "Amostras",
   "c3b9d0afcb711282": "Amostras de processos mantidas em memória pelo servidor. O servidor só coleta amostras enquanto o diagnóstico está aberto, e isso é zerado quando o servidor reinicia.",
   "6fc1033f8bf7f4ed": "Intervalo",
@@ -16628,9 +16628,9 @@
   "82af8a0e0d14fc69": "URL de pesquisa personalizada",
   "31d7676b713825e4": "Use %s onde entram os termos de pesquisa.",
   "a34a786b38317a5a": "Informe uma URL http ou https que contenha %s. Até lá, as pesquisas usam o DuckDuckGo.",
-  "743db1bafa6979b7": "Clicar em um link de pull request o abre no yunoo. Desative para abrir links de pull request como qualquer outro link, no seu host git.",
-  "1d612cbd0038403b": "Redefinir \"Abrir pull requests no yunoo\" para o padrão",
-  "7201dc00cb0564bc": "Abrir pull requests no yunoo",
+  "13b0b39ccd19b0ea": "Clicar em um link de pull request o abre no Yunoo. Desative para abrir links de pull request como qualquer outro link, no seu host git.",
+  "e2b4c9aeb7138f89": "Redefinir \"Abrir pull requests no Yunoo\" para o padrão",
+  "347c7c61e4eccaa7": "Abrir pull requests no Yunoo",
   "62017ef7b25bf4cd": "Configurações de dispositivo não salvas em todos os ambientes",
   "1fa14cc049b3d8bc": ["Não foi possível atualizar ", ["environments"], "."],
   "b54d5742ca89d371": "Atualizar",
@@ -16852,7 +16852,7 @@
   "0d1271defa812dae": "Abrir keybindings.json",
   "ba861fd9cbf4595e": "Conecte um ambiente para alterar os atalhos de teclado.",
   "d2579ef5c9a5da83": "Esta conexão pode ver os atalhos de teclado, mas não alterá-los.",
-  "1f2844e3cba87ea0": "O yunoo ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
+  "ef58f247f308270b": "O Yunoo ainda não reconhece esta condição. Ela pode ser salva, mas talvez não corresponda a menos que o runtime a forneça.",
   "be1f3ea0fa490562": "O atalho correspondente mais recente vence quando as duas condições se aplicam.",
   "bc73d7a0c9ccc021": "Corrija a expressão acima para continuar editando visualmente.",
   "7189314b73d9fe61": "Não atribuído",
@@ -16870,7 +16870,7 @@
   "3c308ae0ad70a2b1": "Clique com o botão direito em uma thread para abri-la em sua própria janela.",
   "d5955ff43dc976f4": "Janelas destacadas de thread",
   "1c1929d5704758d3": "Ambientes vinculados",
-  "2e3b7b45c92eaf02": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta yunoo deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
+  "aed000dcd004e06f": "Execute workflows de várias etapas a partir de arquivos na pasta workflows da pasta Yunoo deste servidor. Abra-os pela paleta de comandos. Enquanto estiver desativado, nada dessa pasta é executado; as execuções aguardam até que seja ativado novamente.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Quantas execuções ignoradas cada workflow mantém no histórico. Execuções ignoradas mais antigas são excluídas; execuções que fizeram algo são sempre mantidas.",
   "a8db80235fa5f820": "Redefinir execuções ignoradas mantidas para o padrão",
@@ -16878,10 +16878,10 @@
   "bb45f1f3e73b1a88": "Misto",
   "1fdf38562bbcf86e": "Mostra uma próxima mensagem prevista no editor vazio após um turno do Claude ou do Codex. Tab a usa. Cada uma é uma requisição extra em cache no seu plano. Requer Codex 0.165+. As threads do Claude são atualizadas ao reiniciar.",
   "ab8c13ed56c1c28b": "Sugerir próximo prompt",
-  "4da1abfe4c538b14": "Os agentes acessam servidores MCP HTTP pelo yunoo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
+  "95afbf76479b6ceb": "Os agentes acessam servidores MCP HTTP pelo Yunoo, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
   "889c35cc22f62748": "Gateway MCP",
   "a9a30551ce8c448f": "Hosts de dispositivos Simlock",
-  "3cabff743f6b081d": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta yunoo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
+  "812caeae93029258": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta Yunoo home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "eaa192350a5a77de": "Checkout rápido de worktree",
   "bff0033ea41eb38e": [
     "Permite que os agentes daqui trabalhem nas suas outras máquinas, e os delas aqui. Ative em cada máquina e depois vincule-as em",
@@ -16893,7 +16893,7 @@
     },
     ". Enquanto desativado, nada novo começa por um vínculo; as tarefas em execução terminam."
   ],
-  "b0412aee39250b16": [
+  "c41f8258215828ba": [
     "Permite que o painel Dispositivo reserve simuladores e emuladores do seu próprio pool ",
     {
       "t": "a",
@@ -16906,7 +16906,7 @@
       "i": 2,
       "c": "Dispositivos"
     },
-    ". Recurso alfa que pode mudar ou quebrar. O yunoo nunca instala o Simlock."
+    ". Recurso alfa que pode mudar ou quebrar. O Yunoo nunca instala o Simlock."
   ],
   "3836976622328d61": "O que os agentes daqui podem fazer lá",
   "b20c269e7ad96f42": "Um agente nunca recebe lá mais acesso do que o próprio modo dele aqui. Abaixo do acesso total, ele só pode alterar threads iniciadas por este vínculo, não as threads, projetos ou configurações daquela máquina.",
@@ -16993,7 +16993,7 @@
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
   "0b6c86f601844b68": "Nenhum ambiente vinculado",
-  "d464ed38b9f91366": "Vincule outra máquina que rode o yunoo, como uma VPS, para que os agentes daqui possam iniciar e conduzir threads lá.",
+  "9dfcf79a63cb27bb": "Vincule outra máquina que rode o Yunoo, como uma VPS, para que os agentes daqui possam iniciar e conduzir threads lá.",
   "193ef0f7d070bed2": [["via"], " não conseguiu obter um código de pareamento de ", ["target"]],
   "bd3cdefd7c725f7f": "Informe o endereço e um código de pareamento dessa máquina.",
   "0e731b3862330fb5": "Não foi possível vincular o ambiente",
@@ -17041,25 +17041,25 @@
   "0437f14dc850d81d": ["Preferência de carga de ", ["environment"]],
   "a49a651079f9664d": "Novas threads em projetos compartilhados começam na máquina com mais CPU e memória livres, ponderado pela preferência de cada máquina.",
   "eee9cceb562f819c": "Não foi possível alterar esta configuração.",
-  "6093ba5e7e4bcbbb": "Executa agentes neste computador. Desative para usar o yunoo só com ambientes remotos.",
+  "220279d2668b33fb": "Executa agentes neste computador. Desative para usar o Yunoo só com ambientes remotos.",
   "6dae9abc78e31699": "Desativado. Os agentes só rodam em ambientes remotos.",
   "c876a52d35e9bda6": "Ambiente local",
   "98f22d2462790e6b": "Desativar o ambiente local?",
   "b0923967c1b81c03": "Ativar o ambiente local?",
-  "1401c240d7caf157": "O yunoo vai reiniciar sem executar um servidor neste computador. Agentes e terminais em execução aqui vão parar, e outros dispositivos não poderão mais se conectar a este computador. Seus projetos, histórico e ambientes remotos não são afetados.",
-  "f35442dbdd0c1b74": "O yunoo vai reiniciar e voltar a executar um servidor neste computador.",
+  "56ff7271f9f3dcb0": "O Yunoo vai reiniciar sem executar um servidor neste computador. Agentes e terminais em execução aqui vão parar, e outros dispositivos não poderão mais se conectar a este computador. Seus projetos, histórico e ambientes remotos não são afetados.",
+  "12ff5637400e62a5": "O Yunoo vai reiniciar e voltar a executar um servidor neste computador.",
   "ad4c0dc7cb149010": "Reiniciar e desativar",
   "6cf55bab5d92fa90": "Reiniciar e ativar",
   "46d479d1b152442f": [["server"], " salvo"],
   "d4a54e392cc7b9aa": [["server"], " adicionado"],
   "f59c4eab59b5c8dd": "Adicionar um servidor MCP",
   "d3262164682ff1f5": ["Editar ", ["server"]],
-  "f9e68908bbd1a67c": "Adicionar server ao yunoo",
-  "9371b10c8fbb1b73": "Como o yunoo o acessa",
+  "c345db6c722a6da6": "Adicionar server ao Yunoo",
+  "dbb90b89a7c202b2": "Como o Yunoo o acessa",
   "b9c4c7d3dfe7987e": "Registro do cliente",
   "e97d4e7821636f8b": "Salvo. Digite para substituir.",
   "29dd981bf838aad1": "Só se o cliente tiver um",
-  "d0dd4ddc53e9c6ef": "O yunoo não mantém estas configurações: settings.",
+  "7d030822cb5c903d": "O Yunoo não mantém estas configurações: settings.",
   "be21b2f58d2e4c60": "Nome do cabeçalho",
   "1894118c5ac15892": "Nome da variável",
   "3bcdb4aa83c99ebf": "Valor",
@@ -17067,7 +17067,7 @@
   "9d81377ebcc1ad8c": ["Valor de ", ["name"]],
   "305dbd9eab931373": "Remover cabeçalho",
   "a8f1086a51ee475d": "Remover variável",
-  "3f7e5766e97375f3": "Todo agente o recebe do yunoo. A configuração do próprio agente continua como está.",
+  "4a679846e2fac305": "Todo agente o recebe do Yunoo. A configuração do próprio agente continua como está.",
   "c6441dec648218e1": "Todo agente deste ambiente o recebe.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argumentos, um por linha",
@@ -17087,14 +17087,14 @@
   "8bc4b2121710b2ea": "Registro do cliente",
   "5f35cdb6701a255d": "Automático",
   "503855211a14e0ae": "Manual",
-  "32d2389d9807a894": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o yunoo registrar um.",
-  "11f88e9f31aed695": "O yunoo registra um cliente sozinho quando o servidor faz login com OAuth e permite isso.",
+  "ab8714ee606ef6ac": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o Yunoo registrar um.",
+  "55fbd45982055922": "O Yunoo registra um cliente sozinho quando o servidor faz login com OAuth e permite isso.",
   "43c1f0f9ff920a00": "ID do cliente",
   "c684ff9c409fc8c0": "Segredo do cliente",
   "2645be659a9140fb": "Emissor, se não for o do servidor",
   "7cdd2d273988c65d": "Endpoint de token, se não estiver no endereço do emissor",
   "27b44316eab62b46": "Adicionar servidor",
-  "40e155901334520f": "O yunoo já tem um servidor com este nome.",
+  "7e7e4063aac9b4f7": "O Yunoo já tem um servidor com este nome.",
   "d5ae1220fef464ca": "Use letras minúsculas, dígitos, - e _, começando com uma letra.",
   "b8f689eb90bde889": "Digite o comando que inicia o servidor.",
   "5997d8db800cf069": "Digite a URL do servidor.",
@@ -17142,20 +17142,20 @@
   "111dbc8f88feacff": "Nenhum idioma corresponde.",
   "003aa9115365f752": "Ordenar por",
   "736406a96ddadcd8": "Só baixados",
-  "b9b746612eff1d43": [
+  "be29cf003776e6af": [
     "Não recomendamos gerenciar várias contas ",
     {
       "i": 1,
       "v": "v"
     },
-    " no yunoo. ",
+    " no Yunoo. ",
     {
       "t": "a",
       "i": 2,
       "c": "Mais informações"
     }
   ],
-  "d35064fc6aa94f02": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o yunoo está aberto.",
+  "6de4a258acc08eba": "Alertas do sistema quando uma thread termina, falha ou precisa de uma resposta ou aprovação. Vale para este dispositivo enquanto o Yunoo está aberto.",
   "8f3543ce0f2efc8f": "As notificações exigem um navegador compatível via HTTPS ou o app desktop. A opção só som continua disponível.",
   "ef17f1556922239b": "As notificações não estão disponíveis neste navegador. A opção só som continua disponível.",
   "9ee6f063bf6f5ed6": "Permita notificações nas configurações do navegador ou do sistema e escolha esta opção novamente. A opção só som continua disponível.",
@@ -17619,7 +17619,7 @@
   "e81236ae11c24762": "Argumentos de CLI adicionais passados depois de omp acp no início da sessão.",
   "8c50f508a32ef536": "Caminho do binário do Muse Code neste ambiente. Entre com muse login nesse host.",
   "55c5e772a15a272b": "Caminho do binário do OpenCode.",
-  "585b6ccadd826f1c": "Deixe em branco para o yunoo iniciar o servidor quando necessário.",
+  "0fb9a6179231b2bd": "Deixe em branco para o Yunoo iniciar o servidor quando necessário.",
   "85ed7d87f9d82e97": "Armazenado separadamente no host.",
   "05100e67460b0231": "Caminho do binário do agente de código Pi.",
   "0cd1d572e8d4d0de": "Argumentos de CLI adicionais passados ao pi --mode rpc no início da sessão.",
@@ -17636,7 +17636,7 @@
   "03061f8b23d9e122": "Conta Google",
   "acb057fb20f6832a": "Chave de API do Gemini",
   "100e50358fc96dc1": "Comando local",
-  "7ef9824dd0dd6c7a": ["yunoo manages ", ["flag"], " for ", ["provider"], "."],
+  "9f73f553b90a138a": ["Yunoo manages ", ["flag"], " for ", ["provider"], "."],
   "f22bc7b2110bce2c": "Executável",
   "b3cc9547be2143e3": "Nome ou caminho do executável neste ambiente.",
   "179f379d4573d10f": "ex.: dsh",
@@ -17668,7 +17668,7 @@
   "e466d65f3252de93": ["Não foi possível atualizar o ", ["provider"]],
   "f3d22b20bb1626fd": "Não foi possível iniciar o comando de atualização do provedor.",
   "bf8dc75bfb03ff52": "Não foi possível atualizar a instância do provedor",
-  "3b2a50afff438a8f": "Este ambiente não suporta esta configuração. Atualize o yunoo nele.",
+  "1f1d03703a359d04": "Este ambiente não suporta esta configuração. Atualize o Yunoo nele.",
   "169deb753849aaea": ["Remover a instância do provedor ", ["provider"], "?"],
   "c7cbf68c5346e288": "Não foi possível excluir a instância do provedor",
   "e2b388715f77b641": "Provedor excluído, mas os arquivos gerenciados permanecem",
@@ -17855,7 +17855,7 @@
   "a7ed9f047a895afc": "Pular blocos de código ao ler",
   "c4bc14284dfb850e": "Prévia",
   "327315889483ee44": "Reproduz uma amostra curta com o provedor de voz selecionado.",
-  "5e4ed66222f2043b": "Este é o yunoo. A resposta do seu agente está pronta para ser lida em voz alta.",
+  "9a8abd5e3e83d9c8": "Este é o Yunoo. A resposta do seu agente está pronta para ser lida em voz alta.",
   "95be9183d2878d55": "Parar prévia",
   "92d17671e6a4dff8": "Reproduzir prévia",
   "41713934f94f2521": [
@@ -17901,7 +17901,7 @@
   "172bd168010e1783": "Nenhum modelo de voz corresponde.",
   "15cf1e5f6faf65ee": "Nenhuma voz corresponde.",
   "add9fe899cdbb545": "Conecte-se a este ambiente para renomeá-lo.",
-  "c36a86cf553d56df": "Atualize o yunoo neste ambiente para renomeá-lo.",
+  "aee9a7a8055dd265": "Atualize o Yunoo neste ambiente para renomeá-lo.",
   "d9b307729a2ddeaf": "Nome da máquina",
   "7a5b4572ef7aeae7": "Renomear ambiente",
   "5316e9d9a5da0eb9": [["value"], "s"],
@@ -17926,7 +17926,7 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Utilitário do Electron",
   "3cbac41eddac50a5": "Monitor",
-  "035035c0eeeb061e": "Processo do yunoo",
+  "d4e9c38c58346df9": "Processo do Yunoo",
   "addc78bb457301d6": "Bytes de armazenamento",
   "dbcb24b060cb8669": "Bytes lógicos",
   "002cdca641ce0cb6": "Todos os bytes de E/S",
@@ -18060,7 +18060,7 @@
   "cd6fd6913adfa373": "Contagem",
   "4d05417a58dd4fc2": "Nenhuma E/S instrumentada do aplicativo foi registrada ainda.",
   "ca04162de1fbce83": "Atualizar snapshot de telemetria",
-  "2acd2f615b917503": "Consumo do sistema yunoo",
+  "a5991ebf1004de00": "Consumo do sistema Yunoo",
   "68adbf70a881158a": "Contadores nativos ao vivo do servidor, provedores, terminais, processos do desktop e do próprio monitor.",
   "d8aa38c63052c605": "Tentar o monitor novamente",
   "1486685f8451aff4": "Estado do host",
@@ -18077,7 +18077,7 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Bytes lógicos por operação",
-  "f133c67358cacac3": "Os contadores nativos identificam qual processo está lendo ou gravando. Estes contadores no nível do aplicativo identificam operações conhecidas do yunoo para que picos de processos possam ser correlacionados com caminhos específicos de persistência e log.",
+  "5480d1da193d4f85": "Os contadores nativos identificam qual processo está lendo ou gravando. Estes contadores no nível do aplicativo identificam operações conhecidas do Yunoo para que picos de processos possam ser correlacionados com caminhos específicos de persistência e log.",
   "7df42b68a7c35187": ["Reconectando: ", ["error"]],
   "03c0131f9b8891fe": ["Falha na conexão: ", ["error"]],
   "217b8df0fc8e3f8c": "A API da área de transferência não está disponível ao copiar a URL do MCP.",
@@ -18202,7 +18202,7 @@
   "4f24fa4f183c947d": "Intervalo inválido",
   "20ff7cde5d7004c3": "Informe um intervalo de pelo menos um minuto.",
   "5e234c337a1af33b": "\"Uma vez\" não está disponível aqui",
-  "4968db9cc5e2ee7b": "Este ambiente roda uma versão antiga do yunoo. Atualize-o para agendar uma tarefa única ou escolha outro agendamento.",
+  "6e6233b42c10bd09": "Este ambiente roda uma versão antiga do Yunoo. Atualize-o para agendar uma tarefa única ou escolha outro agendamento.",
   "99799e968e7056d2": "O caminho do checkout é obrigatório",
   "cab08d42617e77cc": "Informe o caminho do checkout em que executar.",
   "e9cb2528597b7ea5": "Não foi possível salvar a tarefa agendada",
@@ -18345,8 +18345,8 @@
   "64f4418aeb64d5dc": "Adicione uma conta do 1Password e escolha-a como origem de uma variável de provedor.",
   "89f807b5e63060fe": "Alternar visibilidade da conta",
   "c65abbd37077ac5b": ["Provedor sem suporte (", ["kind"], ")"],
-  "b61bff4771bd36ed": [
-    "Atualize o yunoo em ",
+  "64ecd9d55aa1cc86": [
+    "Atualize o Yunoo em ",
     {
       "i": 1,
       "v": "v"
@@ -18385,15 +18385,15 @@
     ["host"],
     ": este dispositivo não pode atualizá-lo."
   ],
-  "20832d9ecd7ad5a8": [
+  "14c39ba82030a176": [
     "Não foi possível atualizar ",
     ["host"],
-    ": o yunoo não roda como serviço lá. Execute yunoo update nessa máquina."
+    ": o Yunoo não roda como serviço lá. Execute yunoo update nessa máquina."
   ],
-  "69b9d6cacaefed53": [
+  "ac7b572efb57b87e": [
     "Não foi possível atualizar ",
     ["host"],
-    ": o yunoo roda dentro do app de desktop lá. Atualize esse app."
+    ": o Yunoo roda dentro do app de desktop lá. Atualize esse app."
   ],
   "75a1fd562d3104cd": [
     "Não foi possível atualizar ",
@@ -18418,10 +18418,10 @@
   "f86876440f0e435f": ["Não foi possível atualizar ", ["host"], ": ele não voltou em 10 minutos."],
   "43f019329c652bc0": ["Não foi possível atualizar ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Atualizando ", ["host"], "…"],
-  "8b023643ab8c64ef": [["host"], " está no yunoo ", ["version"]],
+  "7ac088902cbb314e": [["host"], " está no Yunoo ", ["version"]],
   "f1d42b26fae9d703": ["Atualizar ", ["host"], "?"],
-  "928e07362f10bff3": [
-    "O yunoo em ",
+  "bb0df26cdab81cf0": [
+    "O Yunoo em ",
     ["host"],
     " passa de ",
     ["fromVersion"],
@@ -18703,7 +18703,7 @@
   ],
   "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Jurídico",
-  "2265ff84e6c88e77": "Avisos de dependências, recursos e ferramentas opcionais usados pelo yunoo.",
+  "3b803462548eb0f3": "Avisos de dependências, recursos e ferramentas opcionais usados pelo Yunoo.",
   "cbf6a6bbc17e75e1": "Mostra um aviso quando outra thread termina, falha ou precisa de uma resposta ou aprovação enquanto o app está em foco.",
   "83ca942c7163904f": "Combina repositórios correspondentes entre ambientes.",
   "609da998ca13521e": "Ordem dos projetos no seletor da barra lateral e na paleta de comandos.",
@@ -19060,7 +19060,7 @@
   "7c4ba57761477cff": "Não foi possível permitir a captura de texto do app",
   "f39eb68f8fe1edc6": "Não foi possível verificar este atalho.",
   "33de3826e1268c6a": "Pressione seu atalho. Esc cancela.",
-  "5446636844cb9e48": "O yunoo já usa este atalho para \"command\".",
+  "7e7469b3dee2bf78": "O Yunoo já usa este atalho para \"command\".",
   "eb34ce091b425e55": "Verificando atalho…",
   "8babdbdd84de9c84": "Pronto para salvar.",
   "3f6cbae9912730a2": "Tente um atalho como Ctrl+Shift+2.",
@@ -19099,7 +19099,7 @@
   "2d192f49e02b8859": "Acesso",
   "17c269657b2c23a1": "Atalho",
   "1815b62081d354ef": "Instalar a extensão",
-  "4e236c3ec7aa5e47": "A extensão yunoo para GNOME permite capturar outras janelas e trazê-las para o seu rascunho. Saia da sessão uma vez após instalar.",
+  "13307af689d9efaf": "A extensão Yunoo para GNOME permite capturar outras janelas e trazê-las para o seu rascunho. Saia da sessão uma vez após instalar.",
   "08a52827eb121ee5": "Extensão instalada",
   "82803d4b15897dd5": "Salve seu trabalho e depois saia e entre novamente na sessão. Sua configuração estará esperando aqui.",
   "7fa9827113b721e0": "Atualizar a extensão",
@@ -19107,13 +19107,13 @@
   "c0b46f14d6e28750": "Permitir extensões do GNOME",
   "18d968335ebca0e2": "Abra o GNOME Extensions, ative as extensões e verifique novamente.",
   "9f3f07294dea7d56": "Ativar a extensão",
-  "21ab703b723dbcc7": "Ative o yunoo SnapShots para começar a capturar janelas.",
+  "d8308bedbb1c218a": "Ative o Yunoo SnapShots para começar a capturar janelas.",
   "a89203266254bb69": "A captura está pronta",
   "f9e09253d998c3a3": "Agora, escolha seu atalho.",
   "76a265aaea458a65": "A captura automática não está disponível",
   "a34017c7bb90d72b": "Use Tirar snapshot na paleta de comandos para escolher uma janela.",
   "9368ba432b822921": "Não foi possível configurar a extensão",
-  "7ad2be02c68d5c85": "Verifique o yunoo SnapShots no GNOME Extensions e tente novamente.",
+  "0b65f6ecf4c654ea": "Verifique o Yunoo SnapShots no GNOME Extensions e tente novamente.",
   "b330a212b79494e3": "Vamos tentar de novo",
   "b2ade4e31e35e148": "Não foi possível verificar os snapshots. Tente novamente para continuar.",
   "40ad1b4baf743921": "Verificar acesso à captura",
@@ -19122,7 +19122,7 @@
   "0cc7fef8947a1735": "Tente reinstalar o assistente de captura e verifique novamente.",
   "09b4a36d585552d2": "Atualizar o assistente de captura",
   "b360e6afc4560223": "Permitir snapshots",
-  "17b7eaf35a5a96db": "O assistente de captura do yunoo permite capturar outros apps e voltar ao seu rascunho. Ele vem incluído no yunoo.",
+  "f6e255e8b8645ce6": "O assistente de captura do Yunoo permite capturar outros apps e voltar ao seu rascunho. Ele vem incluído no Yunoo.",
   "1c17416799e52ded": "Escolher uma janela a cada vez",
   "83c414f0c86928ae": "Seu desktop não suporta captura automática. Em vez disso, você escolherá a janela a capturar.",
   "f23678ed61f02362": "Seu desktop pode pedir permissão na primeira captura.",
@@ -19154,7 +19154,7 @@
   "065d4e8c98bf7fd1": "Reinstalar assistente",
   "96f626130ea0ccc5": "A captura precisa de atenção. Volte para verificar o acesso.",
   "435b1ca4e061c17d": "Não foi possível concluir esta etapa. Tente novamente ou veja Avançado para obter ajuda.",
-  "3ce0b90c73476bb0": "Incluído no yunoo. Não é preciso baixar nada.",
+  "d6b92fd09e49b8c9": "Incluído no Yunoo. Não é preciso baixar nada.",
   "e67452f247cc5272": "Desativar extensão",
   "199401965e68b97b": "Remover assistente de captura",
   "1da20f6040c60f86": [
@@ -19571,7 +19571,7 @@
   "4d6851557ad60082": "Alterações sem commit",
   "768b9a26068535b1": "Arquivos rastreados editados",
   "80efb3b748eec039": [["counts"], " em todas as máquinas"],
-  "6d451763c4aadfb9": "Pasta onde os novos worktrees são criados, em qualquer unidade, como D:\\worktrees ou ~/worktrees. Os worktrees existentes ficam onde estão. Deixe vazio para usar a pasta yunoo home.",
+  "fed85e846468f532": "Pasta onde os novos worktrees são criados, em qualquer unidade, como D:\\worktrees ou ~/worktrees. Os worktrees existentes ficam onde estão. Deixe vazio para usar a pasta Yunoo home.",
   "d8db23c37e3b4683": "Redefinir o local dos worktrees para o padrão",
   "06488e13efb35ebc": "Local dos worktrees",
   "95e2dbc011342486": ["Diminuir ", ["label"]],
@@ -19958,7 +19958,7 @@
   "2d5c2ae988aab0e2": "Esse arquivo de tema é inválido.",
   "e0dba26c06830eb7": "Escolher arquivos",
   "7a0519cb192a9918": "Lendo…",
-  "303716d76c40da50": "Solte arquivos .json do yunoo ou do VS Code",
+  "984959a9be77fdd4": "Solte arquivos .json do Yunoo ou do VS Code",
   "d9b33fc9ec6e71e5": "Adicionar um tema",
   "bd980445dcea2bc1": "ou importe um arquivo",
   "00980f2deaad3a4c": "JSON do tema",
@@ -20104,14 +20104,14 @@
   "68175de4e6df4d1d": ["Remover ", ["server"], "?"],
   "ed16b7112186fcee": "Encontrados nos seus agentes",
   "ac0e43322ffe0fa7": "Mostrar servidores de",
-  "8525dd276bcd1ea0": "Já está no yunoo.",
-  "5507df318d9e0f09": "Usa SSE, que o yunoo não suporta.",
+  "efa6e1d765d0aa79": "Já está no Yunoo.",
+  "6d9032684f260ba9": "Usa SSE, que o Yunoo não suporta.",
   "62f675cebd956a18": "Desativado",
-  "592022279ed83bc2": "Desativado nas configurações. O yunoo ainda mantém o login.",
+  "aa3e422ccdb6f78e": "Desativado nas configurações. O Yunoo ainda mantém o login.",
   "0462bb0803bc46c8": "Local",
-  "6d97a4cec20477c1": "Roda nesta máquina. O yunoo ainda mantém o login.",
+  "45515f85a1071342": "Roda nesta máquina. O Yunoo ainda mantém o login.",
   "4fb23f60717d69d3": "HTTP simples",
-  "e82d30cf1061b5bf": "HTTP sem criptografia para outra máquina; o yunoo não envia login para ele. O yunoo ainda mantém o login.",
+  "410602c6005f67f8": "HTTP sem criptografia para outra máquina; o Yunoo não envia login para ele. O Yunoo ainda mantém o login.",
   "eb18941d08cbd941": "Inacessível",
   "56f2dbd498ad43c7": "Não foi possível acessá-lo para verificar se pede login.",
   "6e26e63dc5feafca": "Usa cabeçalhos",
@@ -20119,7 +20119,7 @@
   "599789f783e8fee1": "Sem login",
   "9eac33b5dfe37339": "Não precisa de login. Todo agente o recebe.",
   "df44fd2648fe2216": "Roda nesta máquina; os agentes o iniciam por conta própria.",
-  "690dc1dc498c47ed": "HTTP sem criptografia para outra máquina; o yunoo não envia login para ele.",
+  "f906c637d8f1da9d": "HTTP sem criptografia para outra máquina; o Yunoo não envia login para ele.",
   "87f474254f5564fe": "Desativado nas configurações.",
   "d7bf7c4fdd617190": "Verificando seus servidores MCP…",
   "0b5843cf39b250c2": "Não foi possível verificar seus servidores MCP",
@@ -20137,9 +20137,9 @@
   "4cfc9c05b5b568d7": "Outros servidores",
   "ce3e67b64d87bb9c": "Saindo…",
   "9ec433045537acfc": "Verificar novamente",
-  "445cd7a56901be0f": "Os agentes deixam de recebê-lo do yunoo, e o yunoo sai da conta nele.",
-  "1afeaedc441376d9": "Os agentes deixam de recebê-lo do yunoo.",
-  "ec23e1b1b577a3bf": "Servidores das configurações dos seus agentes. Adicionar um copia para o yunoo sem alterar os arquivos deles.",
+  "2470bd6cdc30f2ef": "Os agentes deixam de recebê-lo do Yunoo, e o Yunoo sai da conta nele.",
+  "4ddf68e05c665221": "Os agentes deixam de recebê-lo do Yunoo.",
+  "b708402d5e13b0d1": "Servidores das configurações dos seus agentes. Adicionar um copia para o Yunoo sem alterar os arquivos deles.",
   "7d15dc75ec276b91": "Lendo as configurações dos seus agentes…",
   "14f96c8b70800339": "Não foi possível ler as configurações dos seus agentes",
   "afa0931235ed3081": "Nenhum servidor MCP encontrado",
@@ -20147,9 +20147,9 @@
   "3a47c1420ef44a91": "Todos os agentes",
   "e9f4c03a60bb16e0": "Origem",
   "1c5d25b5c3efcf91": "Transporte SSE",
-  "520dd3fe0a110697": "Adicionado",
+  "15f57eb55788672b": "Adicionado",
   "3b7f35692d960ae2": "Não suportado",
-  "f5349f2636cc78f8": "Adicionar",
+  "3247a9d98557ffd4": "Adicionar",
   "885c3f0f158e54e3": "Monoespaçada do sistema",
   "fcb3d30a4941a9ff": "Redefinir a fonte da interface para o padrão",
   "cd06083d34011f56": "Tudo fora dos blocos de código e do terminal.",
@@ -20210,7 +20210,7 @@
   "dc165cf0bb3e4f03": "Mover para Aplicativos",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
-  "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
+  "399f5c53409e704c": "Yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
   "89a9567bc63aab0f": "Could not change the setting",
   "7675af089a1ff471": "Check for updates automatically",
   "72c93eccca3a0af2": "Nenhuma fonte de uso configurada.",
@@ -20418,7 +20418,7 @@
   "d0e96f3fe761fab8": "Endpoint de API personalizado",
   "8666717172688da8": "Verificando o status do provedor",
   "e855a298a345f695": "Aguardando o servidor informar os detalhes de instalação e autenticação.",
-  "f6ef9a1bdb447126": "Este provedor está instalado, mas desativado para novas sessões no yunoo.",
+  "2203f5e20674fc81": "Este provedor está instalado, mas desativado para novas sessões no Yunoo.",
   "0e32cc7d63961210": "Não encontrado",
   "f07b905ec4f8c3cb": "CLI não detectado no PATH.",
   "08edaeb8f59af541": ["Não autenticado · ", ["method"]],
@@ -20763,7 +20763,7 @@
   "ee108aaf16281eef": "draft",
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
-  "f66c0f73dc103e0b": "Início do yunoo",
+  "2c2c225af0044a1e": "Início do Yunoo",
   "21143a7105afc4b5": "Tracker issues",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -20783,7 +20783,7 @@
   "559c03ba240f117f": "O servidor deste computador ainda não está conectado",
   "4f9941ad8ed5c541": "Tente novamente quando ele se conectar.",
   "9a31dcf7a4717ebd": ["Não foi possível adicionar \"", ["name"], "\""],
-  "1fcc8b159754a949": "O yunoo não conseguiu ler o caminho da pasta.",
+  "240f4fad4c769903": "O Yunoo não conseguiu ler o caminho da pasta.",
   "975137f883225ea8": "Só pastas podem ser adicionadas como projetos",
   "b1334089f58d4000": "Solte arquivos em uma thread para anexá-los.",
   "ba96aa0a018ba351": "Solte pastas para adicionar projetos",
@@ -20800,7 +20800,7 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-  "f1ab12d12fa1d728": "Restam free onde o yunoo guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais.",
+  "1cdb3a7992e017f5": "Restam free onde o Yunoo guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais.",
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
   "3bcac46e6636e88c": [
@@ -20996,13 +20996,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", etapa ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", etapa ", ["number"]],
   "8d802467f2a7f93b": "Mostrar o uso dos agentes?",
-  "7f9d2276aa16e70b": "O yunoo lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
+  "2ee2d52b723f465a": "O Yunoo lê isso de cada agente em todo o sistema. Escolha quais agentes permitir.",
   "d0eb90f0a42166b7": "Não permitir",
   "c23c1f8ee3808edb": "Permitir",
   "bdce0ad68690fdc1": "Lê o histórico de sessões e o login para associar os limites à sua conta e consultar na Anthropic seus créditos de redefinição.",
   "693a46777fff9c2c": "Lê o banco de dados de uso e a chave do Go para consultar na OpenCode seus limites do Go.",
   "642b2fc0473884a4": "Lê o histórico de conversas e o login para consultar no Google seus limites.",
-  "3f4a34034985f32d": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao yunoo.",
+  "a4800ad7ee244f14": "Consulta no Grok Build o uso da sua conta com a chave de API que você deu ao Yunoo.",
   "dd05e52097323d6a": "Lê o histórico de sessões.",
   "7c9ec5cf59c9dbda": "Acima do ritmo: consumindo mais rápido do que a janela passa",
   "5c8b7faca2aff2b3": "No ritmo da janela",
@@ -21721,7 +21721,7 @@
   "16f1a3f1b6ae2035": "Esta thread não existe mais.",
   "4963c6955bddfb92": "Carregando a thread…",
   "11dd359b78813cb2": "Trilha de navegação de workflows",
-  "60feb1ca03785a7a": "Ambiente",
+  "6980ce6236974927": "Ambiente",
   "1cc2901cea59419c": "Como mostrar workflows",
   "5a91caa9e89d9378": "Definições",
   "97c2f81dfd3f97c7": "Os workflows estão desativados",
@@ -21749,7 +21749,7 @@
   "d0745bde808667b0": "Outros bots, adicionados ao projeto",
   "71d374e384c306e2": "bug, ui",
   "75ff4f50ae6b9bf4": "New issue",
-  "f273cdeb48da9a51": "The issue is kept by yunoo, and a bot can pick it up.",
+  "c1a614c35e7622d4": "The issue is kept by Yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
   "41d99dd500d1d611": "Create issue",

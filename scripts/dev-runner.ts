@@ -1011,7 +1011,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   yunooHome: Flag.String("home-dir").pipe(
     Flag.withDescription(
-      "Explicit yunoo data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .yunoo so dev state stays off the shared home.",
+      "Explicit Yunoo data directory; runtime state is stored under userdata (equivalent to YUNOO_HOME). Inside a git worktree this defaults to that worktree's own .yunoo so dev state stays off the shared home.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1033,7 +1033,7 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   host: Flag.String("host").pipe(
     Flag.withDescription(
-      "Server host/interface override (forwards to YUNOO_HOST). Ambient YUNOO_HOST is ignored: agent shells inherit it from the yunoo server that spawned them.",
+      "Server host/interface override (forwards to YUNOO_HOST). Ambient YUNOO_HOST is ignored: agent shells inherit it from the Yunoo server that spawned them.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),
@@ -1041,7 +1041,7 @@ const devRunnerCli = Command.make("dev-runner", {
   port: Flag.Int("port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
     Flag.withDescription(
-      "Server port override (forwards to YUNOO_PORT). Ambient YUNOO_PORT is ignored: agent shells inherit it from the yunoo server that spawned them.",
+      "Server port override (forwards to YUNOO_PORT). Ambient YUNOO_PORT is ignored: agent shells inherit it from the Yunoo server that spawned them.",
     ),
     Flag.optional,
     Flag.map(Option.getOrUndefined),

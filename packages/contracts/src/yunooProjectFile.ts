@@ -26,10 +26,10 @@ const trimmedNonEmpty = (annotations: { readonly description: string }, maxLengt
 
 export const YunooProjectFileScript = Schema.Struct({
   name: trimmedNonEmpty({
-    description: "Display name for the script, shown in the yunoo scripts menu.",
+    description: "Display name for the script, shown in the Yunoo scripts menu.",
   }),
   command: trimmedNonEmpty({
-    description: "Shell command executed in a yunoo terminal at the project root.",
+    description: "Shell command executed in a Yunoo terminal at the project root.",
   }),
   icon: Schema.optionalKey(
     ProjectScriptIcon.annotate({
@@ -51,7 +51,7 @@ export const YunooProjectFileScript = Schema.Struct({
   stopOnSettle: Schema.optionalKey(
     Schema.Boolean.annotate({
       description:
-        "When true, yunoo stops this action's terminal and child processes when its thread settles.",
+        "When true, Yunoo stops this action's terminal and child processes when its thread settles.",
     }),
   ),
   async: Schema.optionalKey(
@@ -73,7 +73,7 @@ export const YunooProjectFileScript = Schema.Struct({
     }),
   ),
 }).annotate({
-  description: "A project script that team members can import into yunoo.",
+  description: "A project script that team members can import into Yunoo.",
 });
 export type YunooProjectFileScript = typeof YunooProjectFileScript.Type;
 
@@ -87,7 +87,7 @@ export const YunooProjectFile = Schema.Struct({
     trimmedNonEmpty(
       {
         description:
-          'Workspace-relative path to the project icon (e.g. "assets/logo.svg"). Checked before yunoo\'s built-in icon locations.',
+          'Workspace-relative path to the project icon (e.g. "assets/logo.svg"). Checked before Yunoo\'s built-in icon locations.',
       },
       YUNOO_PROJECT_FILE_PATH_MAX_LENGTH,
     ),
@@ -95,19 +95,19 @@ export const YunooProjectFile = Schema.Struct({
   defaultThreadEnvMode: Schema.optionalKey(
     ThreadEnvMode.annotate({
       description:
-        'Where new threads start for this repository: "worktree" for a fresh git worktree, "local" for the current checkout. A per-project setting in yunoo overrides this; when neither is set, the global default applies.',
+        'Where new threads start for this repository: "worktree" for a fresh git worktree, "local" for the current checkout. A per-project setting in Yunoo overrides this; when neither is set, the global default applies.',
     }),
   ),
   worktreeSubmodules: Schema.optionalKey(
     WorktreeSubmodules.annotate({
       description:
-        'How new worktrees populate git submodules: "recursive" (the default) initializes nested submodules too, "top-level" initializes only those declared by this repository, and "none" leaves every submodule empty for a setup script to handle. A project or environment setting in yunoo overrides this.',
+        'How new worktrees populate git submodules: "recursive" (the default) initializes nested submodules too, "top-level" initializes only those declared by this repository, and "none" leaves every submodule empty for a setup script to handle. A project or environment setting in Yunoo overrides this.',
     }),
   ),
   ignoreRepositories: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description:
-        "Repositories inside the project folder that yunoo should leave out of the project, as paths relative to it, such as vendor/big. They are then neither reviewed on their own nor given worktrees.",
+        "Repositories inside the project folder that Yunoo should leave out of the project, as paths relative to it, such as vendor/big. They are then neither reviewed on their own nor given worktrees.",
     }),
   ),
   worktreeLayout: Schema.optionalKey(
@@ -115,7 +115,7 @@ export const YunooProjectFile = Schema.Struct({
       create: trimmedNonEmpty(
         {
           description:
-            "Shell command that lays out a thread's folder for a project tracking several repositories, in place of yunoo's own worktrees and links. It runs in the project folder with YUNOO_WORKTREE_ROOT (the folder to fill), YUNOO_WORKTREE_PROJECT_PATH (where the project folder goes inside it), YUNOO_WORKTREE_BRANCH, YUNOO_WORKTREE_BASE, YUNOO_WORKTREE_REPOSITORIES (the chosen repositories, one path per line) and YUNOO_PROJECT_ROOT set. Each of the project's repositories it checks out at the same relative place is adopted as the thread's checkout of it, and must be a git worktree of that repository on YUNOO_WORKTREE_BRANCH. It runs again when the folder goes missing, so it must cope with the branch already existing. It has ten minutes.",
+            "Shell command that lays out a thread's folder for a project tracking several repositories, in place of Yunoo's own worktrees and links. It runs in the project folder with YUNOO_WORKTREE_ROOT (the folder to fill), YUNOO_WORKTREE_PROJECT_PATH (where the project folder goes inside it), YUNOO_WORKTREE_BRANCH, YUNOO_WORKTREE_BASE, YUNOO_WORKTREE_REPOSITORIES (the chosen repositories, one path per line) and YUNOO_PROJECT_ROOT set. Each of the project's repositories it checks out at the same relative place is adopted as the thread's checkout of it, and must be a git worktree of that repository on YUNOO_WORKTREE_BRANCH. It runs again when the folder goes missing, so it must cope with the branch already existing. It has ten minutes.",
         },
         YUNOO_PROJECT_FILE_COMMAND_MAX_LENGTH,
       ),
@@ -123,7 +123,7 @@ export const YunooProjectFile = Schema.Struct({
         trimmedNonEmpty(
           {
             description:
-              "Shell command that takes the thread's folder down again, with the same variables. It can run on a folder that is partly gone, and should delete what create generated. yunoo removes the checkouts it leaves behind.",
+              "Shell command that takes the thread's folder down again, with the same variables. It can run on a folder that is partly gone, and should delete what create generated. Yunoo removes the checkouts it leaves behind.",
           },
           YUNOO_PROJECT_FILE_COMMAND_MAX_LENGTH,
         ),
@@ -145,13 +145,13 @@ export const YunooProjectFile = Schema.Struct({
   scripts: Schema.optionalKey(
     Schema.Array(YunooProjectFileScript)
       .annotate({
-        description: "Project scripts shared with everyone who opens this repository in yunoo.",
+        description: "Project scripts shared with everyone who opens this repository in Yunoo.",
       })
       .check(Schema.isMaxLength(YUNOO_PROJECT_FILE_MAX_SCRIPTS)),
   ),
 }).annotate({
-  title: "yunoo project file",
-  description: `Checked-in project configuration for yunoo (yunoo.json at the repository root). See ${REPOSITORY_URL} for documentation.`,
+  title: "Yunoo project file",
+  description: `Checked-in project configuration for Yunoo (yunoo.json at the repository root). See ${REPOSITORY_URL} for documentation.`,
 });
 export type YunooProjectFile = typeof YunooProjectFile.Type;
 

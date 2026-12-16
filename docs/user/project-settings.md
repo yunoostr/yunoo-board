@@ -1,6 +1,6 @@
 # Settings and project overrides
 
-yunoo separates **device preferences** (saved locally per browser/device, like Appearance and Confirmations) from **server settings** (stored on each environment, like Threads, Worktrees, and Source control).
+Yunoo separates **device preferences** (saved locally per browser/device, like Appearance and Confirmations) from **server settings** (stored on each environment, like Threads, Worktrees, and Source control).
 
 ## Scope and inheritance
 
@@ -20,14 +20,14 @@ Use the **"Applying settings for …"** selector at the top of Settings to choos
 
 ## Project icons and multi-repo projects
 
-- **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, yunoo generates a two-character monogram (or single CJK character) from the project name.
+- **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, Yunoo generates a two-character monogram (or single CJK character) from the project name.
 - **Multiple repositories**: See [Projects with several repositories](./multi-repo-projects.md).
 
 ## Worktree settings
 
 Configure worktrees in **Settings → Worktrees** (environment default or project override):
 
-- **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; yunoo names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
+- **Projects inside another repository**: A project folder that sits inside a repository without being committed to it can't start a worktree; Yunoo names that repository's root instead of checking out the whole parent tree. Add the repository root as the project, or run `git init` in the folder and create an initial commit.
 
 - **Branch naming**: Choose a static prefix (default `yunoo/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. Falls back to the temporary branch name if generation fails or collides.
 - **Submodules** (under Advanced): Defaults to recursive checkout; set to **Top level only** or **Skip** (or `"worktreeSubmodules"` in `yunoo.json`) for repos with heavy nested submodules.

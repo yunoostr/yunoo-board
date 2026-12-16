@@ -251,8 +251,8 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ],
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
   [
-    "Leave blank to let yunoo spawn the server when needed.",
-    msg("Leave blank to let yunoo spawn the server when needed."),
+    "Leave blank to let Yunoo spawn the server when needed.",
+    msg("Leave blank to let Yunoo spawn the server when needed."),
   ],
   ["Stored separately on the host.", msg("Stored separately on the host.")],
   ["Path to the Pi coding agent binary.", msg("Path to the Pi coding agent binary.")],
@@ -312,7 +312,7 @@ export function rejectionText(
 ): string | undefined {
   const managed = text === undefined ? null : MANAGED_FLAG_MESSAGE.exec(text);
   if (managed !== null) {
-    return resolve(msg`yunoo manages ${{ flag: managed[1] }} for ${{ provider: managed[2] }}.`);
+    return resolve(msg`Yunoo manages ${{ flag: managed[1] }} for ${{ provider: managed[2] }}.`);
   }
   return text === undefined || text.length === 0 ? undefined : text;
 }

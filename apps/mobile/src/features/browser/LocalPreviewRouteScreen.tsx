@@ -166,14 +166,14 @@ export function LocalPreviewScreen(props: {
                     variant="plain"
                     title={
                       outdated
-                        ? gt`Update yunoo on ${{ environment: environmentLabel }}`
+                        ? gt`Update Yunoo on ${{ environment: environmentLabel }}`
                         : disconnected
                           ? gt`Not connected to ${{ environment: environmentLabel }}`
                           : gt`Can't reach ${{ host: hostOf(current) }}`
                     }
                     detail={
                       outdated
-                        ? gt`${{ environment: environmentLabel }} runs a version of yunoo that can't open its localhost pages on this device. Update it there, then try again.`
+                        ? gt`${{ environment: environmentLabel }} runs a version of Yunoo that can't open its localhost pages on this device. Update it there, then try again.`
                         : disconnected
                           ? gt`Pages on ${{ environment: environmentLabel }}’s localhost load through its connection. Try again once it reconnects.`
                           : gt`Nothing is listening on port ${{ port: portOf(current) }} on ${{ environment: environmentLabel }}. Start the server there, then try again.`

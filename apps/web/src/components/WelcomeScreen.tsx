@@ -57,7 +57,7 @@ export function WelcomeScreen() {
         <DialogPrimitive.Backdrop className="fixed inset-0 z-[100] bg-background" />
         <DialogPrimitive.Viewport className="fixed inset-0 z-[101] [-webkit-app-region:no-drag]">
           <DialogPrimitive.Popup
-            aria-label={gt`Welcome to yunoo`}
+            aria-label={gt`Welcome to Yunoo`}
             initialFocus={primaryRef}
             // Base UI's guards let focus leave after the last button: wrap by hand at the ends.
             onKeyDown={(event) => {
@@ -77,8 +77,9 @@ export function WelcomeScreen() {
             ) : null}
             <h1 className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-5xl font-bold tracking-tighter text-foreground sm:text-6xl">
               <T>Welcome to</T>
-              <BrandMark size={64} />
-              yunoo
+              <span role="img" aria-label="Yunoo" className="inline-flex">
+                <BrandMark size={64} />
+              </span>
             </h1>
             <p className="mt-5 max-w-sm text-base text-muted-foreground">
               <T>
@@ -100,7 +101,7 @@ export function WelcomeScreen() {
                 className={`${PILL} border border-border text-foreground hover:bg-accent`}
                 onClick={() => leave("/settings/connections")}
               >
-                <T>Connect to a yunoo server</T>
+                <T>Connect to a Yunoo server</T>
               </button>
             </div>
             <div className="mt-14 flex items-center gap-3 text-sm text-muted-foreground">

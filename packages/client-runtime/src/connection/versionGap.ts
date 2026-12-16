@@ -37,7 +37,7 @@ export function versionGapText(
   resolve: M = mFallback,
 ): string {
   const { serverVersion, appVersion } = gap;
-  return resolve(msg`Server on yunoo ${{ serverVersion }}, this app is ${{ appVersion }}.`);
+  return resolve(msg`Server on Yunoo ${{ serverVersion }}, this app is ${{ appVersion }}.`);
 }
 
 export const serverUpdateInstruction = (resolve: M = mFallback): string =>

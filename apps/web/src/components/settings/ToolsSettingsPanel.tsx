@@ -615,9 +615,9 @@ function McpGatewayServerRow({
             <AlertDialogTitle>{gt`Remove ${{ server: server.name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {server.signIn === "signed-in" ? (
-                <T>Agents stop getting it from yunoo, and yunoo signs out of it.</T>
+                <T>Agents stop getting it from Yunoo, and Yunoo signs out of it.</T>
               ) : (
-                <T>Agents stop getting it from yunoo.</T>
+                <T>Agents stop getting it from Yunoo.</T>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -683,17 +683,17 @@ function mcpServerNoteCopy(
     case "signed-in-turned-off":
       return {
         label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings. yunoo still holds its sign-in.`,
+        detail: gt`Turned off in settings. Yunoo still holds its sign-in.`,
       };
     case "signed-in-local":
       return {
         label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine. yunoo still holds its sign-in.`,
+        detail: gt`Runs on this machine. Yunoo still holds its sign-in.`,
       };
     case "signed-in-insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; yunoo won't send it a sign-in. yunoo still holds its sign-in.`,
+        detail: gt`Plain HTTP to another machine; Yunoo won't send it a sign-in. Yunoo still holds its sign-in.`,
       };
     case "unreachable":
       return {
@@ -718,7 +718,7 @@ function mcpServerNoteCopy(
     case "insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; yunoo won't send it a sign-in.`,
+        detail: gt`Plain HTTP to another machine; Yunoo won't send it a sign-in.`,
       };
     case "turned-off":
       return {
@@ -802,7 +802,7 @@ function AgentMcpServerRows({
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers from your agents' own configs. Adding one copies it to yunoo without changing
+          Servers from your agents' own configs. Adding one copies it to Yunoo without changing
           their files.
         </T>
       }
@@ -975,10 +975,10 @@ function AgentMcpServerRows({
                     render={
                       <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
                     }
-                    label={gt`Already in yunoo.`}
+                    label={gt`Already in Yunoo.`}
                   >
                     <CheckIcon aria-hidden className="size-3.5 shrink-0" />
-                    <T context="agent MCP server already added to yunoo">Added</T>
+                    <T context="agent MCP server already added to Yunoo">Added</T>
                   </SharedTooltipTrigger>
                 ) : unsupported ? (
                   <SharedTooltipTrigger
@@ -988,7 +988,7 @@ function AgentMcpServerRows({
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       />
                     }
-                    label={gt`Uses SSE, which yunoo doesn't support.`}
+                    label={gt`Uses SSE, which Yunoo doesn't support.`}
                   >
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
                     <T context="agent MCP server uses unsupported transport">Unsupported</T>
@@ -998,11 +998,11 @@ function AgentMcpServerRows({
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={gt`Add ${{ server: server.name }} to yunoo`}
+                      aria-label={gt`Add ${{ server: server.name }} to Yunoo`}
                       disabled={!canAdd}
                       onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
                     >
-                      <T context="verb, adds an agent's MCP server to yunoo">Add</T>
+                      <T context="verb, adds an agent's MCP server to Yunoo">Add</T>
                     </Button>
                   </EditControl>
                 )}

@@ -2,7 +2,7 @@
 
 Stream and interact with live iOS Simulators, Android Emulators, and physical Android devices right beside a thread, and let agents inspect and drive them via `device_*` tools and the `agent-device` CLI.
 
-![The Device panel and the agents' device tools talk to the device hub on the yunoo server, which starts devices from this machine, an SSH host, a Simlock pool or Expo Simulators](./images/devices.svg)
+![The Device panel and the agents' device tools talk to the device hub on the Yunoo server, which starts devices from this machine, an SSH host, a Simlock pool or Expo Simulators](./images/devices.svg)
 
 ## Open a device
 
@@ -48,7 +48,7 @@ Use simulators/emulators on another macOS or Linux machine (e.g., a Mac build ho
 Connect to a [Simlock](https://incubator.callstack.com/simlock/) device pool (requires Simlock 0.9.0 or later with `capabilities.stream.enabled` and `capabilities.input.enabled`):
 
 1. Enable **Settings → Labs → Simlock device hosts (alpha)** and **Settings → Devices → Use devices**.
-2. Choose **Add source → Simlock pool (alpha)** with an agent token (`simlock --gateway token create --role agent`) over HTTPS or Tailscale (give each yunoo server its own token; treat it like worker shell access).
+2. Choose **Add source → Simlock pool (alpha)** with an agent token (`simlock --gateway token create --role agent`) over HTTPS or Tailscale (give each Yunoo server its own token; treat it like worker shell access).
 3. Closing a device with **Return device to the pool** releases the lease; simulators and emulators are wiped. Toolbar tools/rotation/screenshots are unavailable in the UI (agents can still invoke them via `device_open`).
 
 ### Enrolled phones and tablets
@@ -65,4 +65,4 @@ Choose **Add source → Expo Simulators** and enter an Expo access token to star
 
 ## Device tool updates
 
-The yunoo server manages device hub and `agent-device` versions automatically on itself and SSH hosts. Check versions in **Settings → Devices → Check versions**; update the remote yunoo server to receive newer device tools.
+The Yunoo server manages device hub and `agent-device` versions automatically on itself and SSH hosts. Check versions in **Settings → Devices → Check versions**; update the remote Yunoo server to receive newer device tools.

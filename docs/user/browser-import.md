@@ -12,6 +12,6 @@ This is a one-time copy: later login changes stay separate, and some sites may s
 
 ## Platform notes
 
-- **macOS (Safari)**: Requires temporary **Full Disk Access** (grant in System Settings, quit/reopen yunoo if macOS requires it, then reopen the import wizard). You can revoke Full Disk Access afterward.
+- **macOS (Safari)**: Requires temporary **Full Disk Access** (grant in System Settings, quit/reopen Yunoo if macOS requires it, then reopen the import wizard). You can revoke Full Disk Access afterward.
 - **Windows**: Firefox, Zen, and Helium profiles import. Chrome and the other Chromium browsers use app-bound encryption, which other programs can't read.
 - Partitioned cookies are skipped on all platforms. Administrators can disable cookie import via [managed policy](./managed-policy.md#other-capabilities).

@@ -61,7 +61,7 @@ step() {
 if "$interactive"; then
   printf '\n%s' "$bold" >&2
   printf '  %s\n' '██████████ ████████ ' >&2
-  printf '  %s\n' '    ███       ▄██▀       yunoo' >&2
+  printf '  %s\n' '    ███       ▄██▀       Yunoo' >&2
   printf '  %s%s     %sCLI installer%s\n' '    ███       ████▄ ' "$reset" "$muted" "$reset$bold" >&2
   printf '  %s\n' '    ███    ▄     ███' >&2
   printf '  %s\n' '    ███    ███████▀ ' >&2
@@ -177,12 +177,12 @@ case "$(uname -m)" in
   *) fail "unsupported architecture $(uname -m)" ;;
 esac
 if [ "${platform}-${arch}" = darwin-x64 ]; then
-  fail "there is no yunoo CLI for Intel Macs. Install the desktop app from https://github.com/yunoostr/yunoo-board#install, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
+  fail "there is no Yunoo CLI for Intel Macs. Install the desktop app from https://github.com/yunoostr/yunoo-board#install, or run a server from source: https://github.com/${repo}/blob/main/docs/user/install.md#intel-macs"
 fi
 # Chrome's sandbox refuses root, and agents would get the whole machine.
 if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  yunoo does not run as root.\n' >&2
+  printf '  Yunoo does not run as root.\n' >&2
   if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
     printf '  Run this command without sudo, as %s.\n' "$SUDO_USER" >&2
     exit 1
@@ -192,7 +192,7 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   if [ "${YUNOO_CREATE_USER:-}" = 1 ]; then
     create_user=true
   elif (: </dev/tty) 2>/dev/null; then
-    printf '  Create a user named yunoo and install yunoo there? [Y/n] ' >&2
+    printf '  Create a user named yunoo and install Yunoo there? [Y/n] ' >&2
     answer=n
     read -r answer </dev/tty || answer=n
     printf '\n' >&2
@@ -243,7 +243,7 @@ if [ "$platform" = linux ] && [ "$(id -u)" -eq 0 ]; then
   # su(1)/runuser(1): a -c command has no controlling terminal; --pty gives it one.
   if (: </dev/tty) 2>/dev/null; then relaunch --pty </dev/tty || status=$?; else relaunch || status=$?; fi
   if ! "$yunoo_has_key"; then
-    printf '  yunoo has no SSH key, because root has none in /root/.ssh/authorized_keys.\n' >&2
+    printf '  The yunoo user has no SSH key, because root has none in /root/.ssh/authorized_keys.\n' >&2
     printf '  Add a public key to %s/.ssh/authorized_keys, or run passwd yunoo, to connect as yunoo.\n\n' "$yunoo_dir" >&2
   elif [ "$status" -eq 0 ]; then
     printf '  Next time, connect as yunoo: ssh yunoo@<this server>\n\n' >&2
@@ -288,7 +288,7 @@ fi
 case "$version" in
   *-preview.*)
     printf '%s\n' \
-      "yunoo ${version} is a preview build." \
+      "Yunoo ${version} is a preview build." \
       "  Preview builds are cut by maintainers from unreleased branches to exercise the release" \
       "  pipeline. They can be broken, receive no fixes, and are never offered as updates." \
       "  Set YUNOO_CHANNEL=stable (the default) for a supported build." >&2
@@ -314,24 +314,24 @@ else
   trap 'printf "\n" >&2; exit 143' TERM
 
   if "$interactive"; then printf '\r\033[2K' >&2; fi
-  printf '  %sInstalling%s yunoo %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
+  printf '  %sInstalling%s Yunoo %s%s%s\n\n' "$muted" "$reset" "$bold" "$version" "$reset" >&2
   step "Downloading..."
   fetch_status=0
   fetch "${base_url}/v${version}/SHA256SUMS" "${staging}/SHA256SUMS" || fetch_status=$?
   if [ "$fetch_status" -eq 44 ]; then
-    fail "yunoo ${version} has no release archive for ${platform}-${arch}"
+    fail "Yunoo ${version} has no release archive for ${platform}-${arch}"
   elif [ "$fetch_status" -ne 0 ]; then
     fail "could not download the release checksums"
   fi
   expected="$(grep " \*\{0,1\}${archive}\$" "${staging}/SHA256SUMS" | cut -d' ' -f1)"
-  [ -n "$expected" ] || fail "yunoo ${version} has no release archive for ${platform}-${arch}"
+  [ -n "$expected" ] || fail "Yunoo ${version} has no release archive for ${platform}-${arch}"
   download "${base_url}/v${version}/${archive}" "${staging}/${archive}" || fail "could not download ${archive}"
 
   step "Verifying the download..."
   actual="$(checksum "${staging}/${archive}")"
   [ "$actual" = "$expected" ] || fail "checksum mismatch for ${archive}"
 
-  step "Extracting yunoo..."
+  step "Extracting Yunoo..."
   tar -xzf "${staging}/${archive}" -C "$staging" --strip-components=1
   rm -f "${staging}/${archive}" "${staging}/SHA256SUMS"
   "${staging}/yunoo" --version >/dev/null || fail "the downloaded executable does not run"
@@ -425,11 +425,11 @@ launcher="$(CDPATH='' cd -P -- "$bin_dir" && pwd)/yunoo"
 launchers="${yunoo_home}/runtime/launchers"
 grep -qxF "$launcher" "$launchers" 2>/dev/null || printf '%s\n' "$launcher" >> "$launchers"
 if "$interactive"; then printf '\r\033[2K' >&2; fi
-printf '  %sInstalled yunoo %s%s\n\n' "$green" "$version" "$reset" >&2
+printf '  %sInstalled Yunoo %s%s\n\n' "$green" "$version" "$reset" >&2
 # The script's stdin is the curl pipe, so the answer and `yunoo up` read /dev/tty. Opening it
 # fails without a controlling terminal (ssh without -t, CI), where [ -r ] would still say yes.
 if [ "$platform" = linux ] && [ -z "${YUNOO_NO_SETUP:-}" ] && (: </dev/tty) 2>/dev/null; then
-  printf '  Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n] ' >&2
+  printf '  Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n] ' >&2
   answer=n
   read -r answer </dev/tty || answer=n
   printf '\n' >&2
@@ -478,7 +478,7 @@ if [ -n "$first_yunoo" ]; then
   printf "  Another yunoo at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_yunoo" "$bold" "${shown%x}" "$reset"
 else
   case ":${PATH}:" in
-    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %syunoo%s to use yunoo here, or %syunoo up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
+    *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %syunoo%s to use Yunoo here, or %syunoo up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
     *)
       # Debian's and Ubuntu's ~/.profile adds ~/.local/bin once it exists, and a bash login reads
       # ~/.profile only when neither ~/.bash_profile nor ~/.bash_login does.

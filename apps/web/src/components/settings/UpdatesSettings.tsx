@@ -143,7 +143,7 @@ export function UpdatesSettings() {
       />
       <SettingsRow
         {...setting("update-auto-check")}
-        description={gt`yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.`}
+        description={gt`Yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.`}
         control={
           <Switch
             checked={state.autoCheck}

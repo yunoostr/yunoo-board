@@ -19,7 +19,7 @@ export class ServerOwnsDatabaseError extends Schema.TaggedError<ServerOwnsDataba
   { stateDir: Schema.String },
 ) {
   override get message(): string {
-    return `Another yunoo process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`yunoo\` that matches the running server, or stop that server, then retry. The database was not changed.`;
+    return `Another Yunoo process, usually a running server, owns ${this.stateDir}, and this CLI would change its database schema. Use the \`yunoo\` that matches the running server, or stop that server, then retry. The database was not changed.`;
   }
 }
 
@@ -45,7 +45,7 @@ const damagedDatabaseError = (dbPath: string, cause: SqlError.SqlError) =>
     reason: new SqlError.UnknownError({
       cause,
       operation: "open",
-      message: `The yunoo database at ${dbPath} is damaged or is not a SQLite database, so yunoo cannot start. To recover, quit yunoo, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. yunoo creates a new database on the next start.`,
+      message: `The Yunoo database at ${dbPath} is damaged or is not a SQLite database, so Yunoo cannot start. To recover, quit Yunoo, then move that file and any -wal and -shm files next to it out of the folder, or replace them with a backup. Yunoo creates a new database on the next start.`,
     }),
   });
 

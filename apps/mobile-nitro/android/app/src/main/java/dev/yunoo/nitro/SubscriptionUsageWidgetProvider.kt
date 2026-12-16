@@ -62,9 +62,9 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
     }
 
     val textObj = snapshot?.optJSONObject("text")
-    val refreshLabel = textObj?.optString("refresh")?.takeIf { it.isNotBlank() } ?: "Open yunoo to refresh"
+    val refreshLabel = textObj?.optString("refresh")?.takeIf { it.isNotBlank() } ?: "Open Yunoo to refresh"
     val asOfTemplate = textObj?.optString("asOf")?.takeIf { it.isNotBlank() } ?: "As of {time}"
-    val tapToConnect = textObj?.optString("tapToConnect")?.takeIf { it.isNotBlank() } ?: "Tap to connect in yunoo"
+    val tapToConnect = textObj?.optString("tapToConnect")?.takeIf { it.isNotBlank() } ?: "Tap to connect in Yunoo"
     val moreInApp = textObj?.optJSONObject("moreInApp")
 
     val providers = snapshot?.optJSONArray("providers") ?: defaultProviders()
@@ -146,7 +146,7 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
 
     if (hidden > 0) {
       val overflowText = moreInApp?.optString(hidden.toString())?.takeIf { it.isNotBlank() }
-        ?: "$hidden more in yunoo"
+        ?: "$hidden more in Yunoo"
       views.setTextViewText(R.id.widget_overflow, overflowText)
       views.setTextColor(R.id.widget_overflow, secondaryColor)
       views.setViewVisibility(R.id.widget_overflow, View.VISIBLE)
@@ -189,8 +189,8 @@ class SubscriptionUsageWidgetProvider : AppWidgetProvider() {
   }
 
   private fun defaultProviders(): JSONArray = JSONArray().apply {
-    put(JSONObject().put("name", "Codex").put("detail", "Open yunoo to connect"))
-    put(JSONObject().put("name", "Claude").put("detail", "Open yunoo to connect"))
+    put(JSONObject().put("name", "Codex").put("detail", "Open Yunoo to connect"))
+    put(JSONObject().put("name", "Claude").put("detail", "Open Yunoo to connect"))
   }
 
   private fun parseColorOr(hex: String?, fallback: String): Int {

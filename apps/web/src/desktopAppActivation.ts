@@ -85,7 +85,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "project-create-failed",
-        errorMessage(error, "yunoo could not add the project."),
+        errorMessage(error, "Yunoo could not add the project."),
       );
     }
   }
@@ -99,7 +99,7 @@ export async function handleDesktopAppActivationRequest(
       return failure(
         request.requestId,
         "thread-open-failed",
-        "yunoo could not open a new thread for the project.",
+        "Yunoo could not open a new thread for the project.",
       );
     }
     return {
@@ -113,7 +113,7 @@ export async function handleDesktopAppActivationRequest(
     return failure(
       request.requestId,
       "thread-open-failed",
-      errorMessage(error, "yunoo could not open a new thread for the project."),
+      errorMessage(error, "Yunoo could not open a new thread for the project."),
     );
   }
 }

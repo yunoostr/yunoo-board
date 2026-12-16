@@ -168,7 +168,7 @@ export const buildInitialOmpProviderSnapshot = Effect.fn(
     auth: { status: "unknown" },
     message: settings.enabled
       ? "Checking OhMyPi availability..."
-      : "OhMyPi is disabled in yunoo settings.",
+      : "OhMyPi is disabled in Yunoo settings.",
   });
 });
 
@@ -221,7 +221,7 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "OhMyPi is disabled in yunoo settings.",
+      message: "OhMyPi is disabled in Yunoo settings.",
     });
   }
 
@@ -297,7 +297,7 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
   }
   const list = decodeOmpModelList(modelsOutput.stdout.trim());
   if (Option.isNone(list)) {
-    return listFailed("`omp models --json` printed output yunoo can't read");
+    return listFailed("`omp models --json` printed output Yunoo can't read");
   }
   if (list.value.models.length === 0) {
     return snapshot(settings, checkedAt, {

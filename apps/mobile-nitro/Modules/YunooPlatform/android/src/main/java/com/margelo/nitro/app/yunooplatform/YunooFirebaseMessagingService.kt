@@ -33,7 +33,7 @@ class YunooFirebaseMessagingService : FirebaseMessagingService() {
 
     val title = message.notification?.title
       ?: message.data["title"]
-      ?: "yunoo"
+      ?: "Yunoo"
     val text = message.notification?.body
       ?: message.data["message"]
       ?: message.data["subtitle"]

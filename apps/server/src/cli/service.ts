@@ -196,15 +196,15 @@ function formatServiceStatus(
   protection?: ServiceProtection.ServiceProtectionState,
 ): string {
   if (!status.supported) {
-    return "yunoo service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
+    return "Yunoo service\n  Status: unavailable on this machine\n  Supported on: Linux with systemd, macOS with launchd, Windows with Task Scheduler";
   }
   if (!status.installed) {
-    return `yunoo service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
+    return `Yunoo service\n  Status: not installed\n  Next: Run \`${commands.install}\`.`;
   }
   if (status.otherBaseDir !== undefined) {
     return [
-      "yunoo service",
-      "  Status: installed for another yunoo home",
+      "Yunoo service",
+      "  Status: installed for another Yunoo home",
       `  Base dir: ${status.otherBaseDir}`,
       `  Next: Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -219,7 +219,7 @@ function formatServiceStatus(
     compareExactServiceVersions(status.installedVersion, cliVersion) > 0
   ) {
     return [
-      "yunoo service",
+      "Yunoo service",
       `  Status: installed · yunoo@${installedVersion} (newer than this yunoo@${cliVersion} CLI)`,
       `  Unit: ${status.unitPath}`,
       `  Logs: ${status.logPath}`,
@@ -229,7 +229,7 @@ function formatServiceStatus(
     ].join("\n");
   }
   return [
-    "yunoo service",
+    "Yunoo service",
     `  Status: ${status.current ? `installed · yunoo@${installedVersion}` : "needs an update or repair"}`,
     `  Unit: ${status.unitPath}`,
     `  Logs: ${status.logPath}`,
@@ -258,7 +258,7 @@ const serviceReconcileFlags = {
 
 const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pipe(
   Command.withDescription(
-    "Install yunoo as a background service for this user. `yunoo up` also chooses how your other devices reach it.",
+    "Install Yunoo as a background service for this user. `yunoo up` also chooses how your other devices reach it.",
   ),
   Command.withHandler((flags) =>
     runServiceCommand(
@@ -267,7 +267,7 @@ const serviceInstallCommand = Command.make("install", serviceReconcileFlags).pip
         const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
         if (!result.changed) {
           yield* Console.log(
-            `yunoo service is already installed with yunoo@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `Yunoo service is already installed with yunoo@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -294,7 +294,7 @@ const serviceUpdateCommand = Command.make("update", serviceReconcileFlags).pipe(
         const result = yield* reconcileService({ allowDowngrade: flags.allowDowngrade });
         if (!result.changed) {
           yield* Console.log(
-            `yunoo service is already using yunoo@${packageJson.version} (${yield* resolveEntryPath}).`,
+            `Yunoo service is already using yunoo@${packageJson.version} (${yield* resolveEntryPath}).`,
           );
           return;
         }
@@ -319,14 +319,14 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
           status.installedVersion === undefined ? "" : ` on yunoo@${status.installedVersion}`;
         yield* Console.log(
           outcome === "restarted"
-            ? `Restarted the yunoo service${onVersion}.`
+            ? `Restarted the Yunoo service${onVersion}.`
             : outcome === "queued"
-              ? `Queued a restart of the yunoo service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
+              ? `Queued a restart of the Yunoo service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
-                ? `The yunoo service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
+                ? `The Yunoo service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
                 : status.installed
-                  ? `A yunoo service definition was found, but its yunoo home could not be determined, so it was not restarted. Check ${status.unitPath}.`
-                  : "yunoo service is not installed.",
+                  ? `A Yunoo service definition was found, but its Yunoo home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "Yunoo service is not installed.",
         );
       }),
     ),
@@ -334,7 +334,7 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
 );
 
 const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).pipe(
-  Command.withDescription("Stop and remove the yunoo background service."),
+  Command.withDescription("Stop and remove the Yunoo background service."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -347,13 +347,13 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
         );
         if (otherBaseDir !== undefined) {
           yield* Console.log(
-            `The yunoo service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
+            `The Yunoo service serves ${otherBaseDir}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(otherBaseDir)}\` to remove it.`,
           );
           return;
         }
         const removed = yield* service.uninstall;
         yield* Console.log(
-          removed ? "Removed the yunoo service." : "yunoo service is not installed.",
+          removed ? "Removed the Yunoo service." : "Yunoo service is not installed.",
         );
       }),
     ),
@@ -361,7 +361,7 @@ const serviceUninstallCommand = Command.make("uninstall", projectLocationFlags).
 );
 
 const serviceStatusCommand = Command.make("status", projectLocationFlags).pipe(
-  Command.withDescription("Show whether the yunoo background service is installed."),
+  Command.withDescription("Show whether the Yunoo background service is installed."),
   Command.withHandler((flags) =>
     runServiceCommand(
       flags,
@@ -408,7 +408,7 @@ const serviceProtectCommand = Command.make("protect", {
   ),
 }).pipe(
   Command.withDescription(
-    "Protect the yunoo server from agents under memory pressure (Linux with systemd). Asks for sudo.",
+    "Protect the Yunoo server from agents under memory pressure (Linux with systemd). Asks for sudo.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -417,7 +417,7 @@ const serviceProtectCommand = Command.make("protect", {
       // Before resolving config, which creates yunoo directories that root would then own.
       if ((yield* HostProcess.UserId) === 0) {
         return yield* Console.log(
-          "Run `yunoo service protect` as the user that runs yunoo, without sudo. It asks for sudo when it needs root.",
+          "Run `yunoo service protect` as the user that runs Yunoo, without sudo. It asks for sudo when it needs root.",
         );
       }
       return yield* runServiceCommand(
@@ -440,7 +440,7 @@ const serviceProtectCommand = Command.make("protect", {
               }),
             );
             if (installed === undefined) {
-              return yield* Console.log("yunoo service protection is not set up.");
+              return yield* Console.log("Yunoo service protection is not set up.");
             }
             yield* Console.log(
               [
@@ -451,17 +451,17 @@ const serviceProtectCommand = Command.make("protect", {
                 ),
               ].join("\n"),
             );
-            if (!(yield* confirm(flags.yes, "Remove yunoo service protection?"))) return;
+            if (!(yield* confirm(flags.yes, "Remove Yunoo service protection?"))) return;
             yield* ServiceProtection.removeProtection(installed);
             return yield* Console.log(
-              "Removed yunoo service protection. The server's OOM score returns to normal after `yunoo service restart`.",
+              "Removed Yunoo service protection. The server's OOM score returns to normal after `yunoo service restart`.",
             );
           }
 
           yield* Console.log(
             [
-              "Keeps yunoo running when agents fill this machine's memory:",
-              "  - reserves memory for the yunoo server, so the kernel takes memory from agents first",
+              "Keeps Yunoo running when agents fill this machine's memory:",
+              "  - reserves memory for the Yunoo server, so the kernel takes memory from agents first",
               "  - makes the out-of-memory killer pick agents before the server",
               "It adds systemd drop-in files and changes nothing else. Undo with `yunoo service protect --undo`.",
             ].join("\n"),
@@ -494,8 +494,8 @@ const serviceProtectCommand = Command.make("protect", {
           yield* ServiceProtection.applyProtection(plan);
           yield* Console.log(
             memoryController
-              ? "Protected yunoo. Memory protection applies now; the server takes its OOM score after `yunoo service restart`. Undo with `yunoo service protect --undo`."
-              : "Protected yunoo's OOM score; the server takes it after `yunoo service restart`. Memory protection applies once the kernel's memory controller is enabled. Undo with `yunoo service protect --undo`.",
+              ? "Protected Yunoo. Memory protection applies now; the server takes its OOM score after `yunoo service restart`. Undo with `yunoo service protect --undo`."
+              : "Protected Yunoo's OOM score; the server takes it after `yunoo service restart`. Memory protection applies once the kernel's memory controller is enabled. Undo with `yunoo service protect --undo`.",
           );
         }).pipe(Effect.provide(ProcessRunner.layer)),
       );
@@ -504,7 +504,7 @@ const serviceProtectCommand = Command.make("protect", {
 );
 
 export const serviceCommand = Command.make("service").pipe(
-  Command.withDescription("Manage the yunoo background service."),
+  Command.withDescription("Manage the Yunoo background service."),
   Command.withSubcommands([
     serviceInstallCommand,
     serviceRestartCommand,

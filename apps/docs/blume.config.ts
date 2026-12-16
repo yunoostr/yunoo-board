@@ -32,9 +32,14 @@ function sidebarFromReadme() {
 }
 
 export default defineConfig({
-  title: "yunoo Docs",
-  description: "How to install and run yunoo, a team of coding bots with names, jobs and skills.",
-  logo: { image: "/logo.svg", text: "yunoo", href: SITE_ORIGIN },
+  title: "Yunoo Docs",
+  description: "How to install and run Yunoo, a team of coding bots with names, jobs and skills.",
+  // The Pastille alone, with "Yunoo" as its alt text: no wordmark.
+  logo: {
+    image: { light: "/logo.svg", dark: "/logo.svg", alt: "Yunoo" },
+    text: "",
+    href: SITE_ORIGIN,
+  },
   github: { owner: "yunoostr", repo: "yunoo-board", dir: "apps/docs" },
   theme: { mode: "dark", toggle: false },
   content: { root: DOCS_ROOT },

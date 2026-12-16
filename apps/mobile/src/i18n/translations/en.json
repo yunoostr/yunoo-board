@@ -131,7 +131,7 @@
   "e5d6452f7cc33d19": "Save image",
   "206e7ded56e57bd0": "Saved to Photos",
   "5d9ec13a4496fad2": "Could not save image",
-  "d43e9eff16472a38": "Allow yunoo to add photos in Settings.",
+  "2a40c09a6da0a29f": "Allow Yunoo to add photos in Settings.",
   "2d73953823ca7484": [["position"], " of ", ["total"]],
   "715f10c75e69c6df": "Account",
   "018f9e5edf0f7b0a": ["Open ", ["app"], " to refresh"],
@@ -218,12 +218,12 @@
   "82bcca755b3375da": "The preview tunnel is off there, so its local servers only open in the streamed browser.",
   "02149a5e94cf92b9": "This device can't open localhost pages",
   "01e9eeba94f16e47": [["reason"], " You can still use the streamed browser for this tab."],
-  "8178c65d8fc1f4c5": ["Update yunoo on ", ["environment"]],
+  "b6359402cd7b387d": ["Update Yunoo on ", ["environment"]],
   "75468727bc97f171": ["Not connected to ", ["environment"]],
   "ef0966762e0bc8a2": ["Can't reach ", ["host"]],
-  "94509f1267b2b9a6": [
+  "56b8256f3d7da648": [
     ["environment"],
-    " runs a version of yunoo that can't open its localhost pages on this device. Update it there, then try again."
+    " runs a version of Yunoo that can't open its localhost pages on this device. Update it there, then try again."
   ],
   "e0024a2eaf9b5531": [
     "Pages on ",
@@ -498,9 +498,9 @@
   "20de429f218cecde": [["name"], " is overloaded"],
   "cc68f10e6c5a1150": "Agents keep waiting while the system frees up memory, so they may stop responding. Stopping the largest agent helps the rest.",
   "86bfd4007360f1b2": "Agents fail once the disk is full. Remove worktrees you no longer need.",
-  "f1ab12d12fa1d728": [
+  "1cdb3a7992e017f5": [
     ["free"],
-    " left where yunoo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
+    " left where Yunoo keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need."
   ],
   "79c1175191d93fb9": "Work waits for a free CPU most of the time, so agents and builds run slowly.",
   "a6932d527b6e3772": "Work waits on disk reads and writes most of the time, so agents run slowly.",
@@ -943,7 +943,7 @@
   "06f372b474ad4cc7": "Environment offline",
   "d499607681259951": "Reconnect to load issues.",
   "9d4dd7d1d3c2c1bf": "Issues unavailable",
-  "10cfd91565decdd0": "Update the environment's yunoo server to browse issues.",
+  "0d517ed91b1aab81": "Update the environment's Yunoo server to browse issues.",
   "a20baba0c6f9c47f": "Connect an environment",
   "6302509a41c43566": "Add an environment in Settings to browse its issues.",
   "ee07a37a7d4fa36f": "The next page failed.",
@@ -2383,7 +2383,7 @@
   "1c1929d5704758d3": "Linked environments",
   "c7bf5f50c9f01bd4": "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
   "eaa192350a5a77de": "Fast worktree checkout",
-  "3cabff743f6b081d": "On a Mac, clone new worktrees from a checkout cached in the yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+  "812caeae93029258": "On a Mac, clone new worktrees from a checkout cached in the Yunoo home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "e16a9dad2a2b646f": "Connect an environment to try its betas.",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Tab order",
@@ -3467,7 +3467,7 @@
   "6d49600afc9dede2": "No messages waiting in this queue.",
   "509a461bc24d0107": "Attachments",
   "7ac271fd763812bc": "Queued message",
-  "909731c45c06bbd0": "Sent by yunoo",
+  "bea6a55bf59c0ca2": "Sent by Yunoo",
   "79dc8f0e03d92a29": "Editing",
   "a4a5a4c55a65e00d": ["Actions for queued message ", ["number"]],
   "30acc752519ca54c": "Send now",
@@ -4288,7 +4288,7 @@
   "173fdc5b4643db9d": "Not installed on this machine.",
   "844111bf06abda7b": "Needs Keychain access to read its cookies.",
   "5200d1e06ba2b6af": "No encryption key in your Keychain. Sign in to that browser once, then retry.",
-  "e665afd19b515de3": "Give yunoo Full Disk Access in System Settings → Privacy & Security, then retry.",
+  "a0d00cf091d6decf": "Give Yunoo Full Disk Access in System Settings → Privacy & Security, then retry.",
   "0014fd338f658c7e": "Quit the browser first so its cookie database can be read.",
   "a9c9b92f663fa340": "Importing from this browser isn't possible on this platform.",
   "d8429a8868b599d8": "The system keyring could not be accessed. Make sure your desktop keyring is running and unlocked, then retry.",
@@ -6838,30 +6838,30 @@
     ["host"],
     "."
   ],
-  "e2f6e41621acbb5a": [
-    "Server on yunoo ",
+  "be80e259a741e52c": [
+    "Server on Yunoo ",
     ["serverVersion"],
     ", this app is ",
     ["appVersion"],
     "."
   ],
-  "34f4cb6cfb393dcf": [
-    "This client requires a newer server. Update yunoo on ",
+  "b3ac135e9054ab6b": [
+    "This client requires a newer server. Update Yunoo on ",
     ["host"],
     " to connect."
   ],
   "061db4286660c980": "This device is offline",
-  "9139e8a5850e9039": [["host"], " runs an older yunoo"],
+  "74d8573a8543fd2f": [["host"], " runs an older Yunoo"],
   "1264a8595d7f54c0": "This device's clock is off",
   "4b3c32488aeb6888": ["This device's session on ", ["host"], " expired"],
   "4f999b756625e3c9": ["This device's access to ", ["host"], " was revoked"],
-  "384a1eccb980bc85": ["yunoo on ", ["host"], " did not receive this device's sign-in"],
+  "4247e56bdaf0d7ae": ["Yunoo on ", ["host"], " did not receive this device's sign-in"],
   "0e7c41f9168ff3d4": "This device could not prepare the connection",
   "99764ff16fb386f2": ["This device does not have permission to access ", ["host"]],
-  "2750ec7289fd0ef3": ["yunoo on ", ["host"], " did not accept this device"],
-  "594baa0c895dc9cf": ["yunoo on ", ["host"], " did not answer"],
-  "fed92eab02ca713c": "Connect this device to the internet. yunoo reconnects on its own.",
-  "0e15eda1634bd3cc": ["Update yunoo on ", ["host"], "."],
+  "c9c7f30739784086": ["Yunoo on ", ["host"], " did not accept this device"],
+  "63d4e2375b0b38d2": ["Yunoo on ", ["host"], " did not answer"],
+  "6520b87d8bea2840": "Connect this device to the internet. Yunoo reconnects on its own.",
+  "71da5e81c24307d8": ["Update Yunoo on ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Turn on automatic date and time on this device and on ",
     ["host"],
@@ -6888,7 +6888,7 @@
     ["host"],
     "."
   ],
-  "85d2e02b9189fdbf": "Restart yunoo on this device.",
+  "ab42e47e21f63179": "Restart Yunoo on this device.",
   "a06bdd94d9a766d7": [
     "If it keeps failing, remove ",
     ["host"],
@@ -6908,9 +6908,9 @@
     ["host"],
     "."
   ],
-  "59ec7f67a123cd69": ["Make sure yunoo is running on ", ["host"], "."],
+  "71ac62b3ca816eb4": ["Make sure Yunoo is running on ", ["host"], "."],
   "908211dc25baaa25": "Retry. If it keeps failing, copy the diagnostics.",
-  "727d21fbd3a465ae": ["yunoo on ", ["host"]],
+  "b035806eb682b7bf": ["Yunoo on ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "HTTP status",
   "5097e97ca9105f0b": "Attempts",
@@ -6922,8 +6922,8 @@
   "1a0b465bc6ae14a6": [["host"], " did not answer on any saved route."],
   "f5ab5f07f6647836": ["Connection profile ", ["connectionId"], " is unavailable."],
   "1b71a62f4551088c": ["Connection credential ", ["connectionId"], " is unavailable."],
-  "44b39c0723ee4e6c": [
-    "This address now runs a different yunoo install (",
+  "543230cd5c955ce8": [
+    "This address now runs a different Yunoo install (",
     ["actual"],
     ", not ",
     ["expected"],
@@ -6952,7 +6952,7 @@
     ],
     ")."
   ],
-  "d76c8398a9714e8a": ["yunoo on ", ["host"], " was too busy to answer."],
+  "790d9be983ec4f71": ["Yunoo on ", ["host"], " was too busy to answer."],
   "8abbb805af80b2a5": "The pairing details are invalid.",
   "f0d1a3ad1f6a872f": [
     "That address reaches ",
@@ -7103,7 +7103,7 @@
   "805d4132c9755233": "Versions have not been checked. Reconnect the host and check versions.",
   "ee8f10f9673d9aa2": "Update pending. Required tools will install automatically when next used. The host needs network access; an older install is not used as a fallback.",
   "97ecf466ac79272d": "Required tools are installed automatically when needed. Checking versions does not install or start anything.",
-  "819d0e7a9c45393d": "This environment's yunoo server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
+  "54d02be571f6c6e0": "This environment's Yunoo server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
   "80f2e896f90df81a": "The environment is not connected.",
   "83297c79d5753217": "This environment is not connected.",
   "e97081b544864b59": "Commit",
@@ -7341,14 +7341,14 @@
   "94e485621988ab44": ["Path: ", ["path"]],
   "ff56417bdb195448": ["Environment: ", ["environment"]],
   "d4c2ae84e841347e": ["This removes ", ["count"], " grouped project entries."],
-  "5e067789e05c96b1": "Those threads and any archived threads are deleted from yunoo. Provider sessions are kept.",
-  "c4a7bb0b4a9d0f50": "Any archived threads are deleted from yunoo. Provider sessions are kept.",
+  "5af2ae1a74e248e3": "Those threads and any archived threads are deleted from Yunoo. Provider sessions are kept.",
+  "d063966919c84845": "Any archived threads are deleted from Yunoo. Provider sessions are kept.",
   "bebcd316dae945d9": "This removes only the project entries, not the files on disk.",
   "35dbd4fa0d95b57e": "Other entries in this grouped project are unaffected.",
   "0e54bead1984a4c7": "This action cannot be undone.",
   "dfed99393c514126": "This environment session has expired. Refresh the page or pair this device again.",
   "e86e515f1ecc08b7": "This environment session was revoked. Pair this device again to restore access.",
-  "c0e5623f4a225bb1": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen yunoo.",
+  "bf99b492b3022c84": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Yunoo.",
   "f35ed412353e4761": "The environment did not respond to the PR request.",
   "fbd8f6c6e68baa18": "The environment was removed.",
   "d08ccb18ce9f350f": "The environment HTTP connection is not ready.",
@@ -7525,7 +7525,7 @@
   "86fd5e56fce46f08": "Configured hook",
   "983f531acc51c3c2": "Why am I being asked this?",
   "2f74dfe54d8347e3": "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
-  "a1a3aa6f1b499d54": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. yunoo can't turn these off, so check the request and approve it if it's what you expect.",
+  "236d0e31211d6ec0": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. Yunoo can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
     [
       "count",
@@ -8328,87 +8328,87 @@
       }
     ]
   ],
-  "46c57cfd8a2aaa14": [
+  "5d7b625b7475ff49": [
     [
       "status",
       "select",
       {
-        "completed": "Created yunoo threads",
-        "declined": "Declined to create yunoo threads",
-        "failed": "Failed to create yunoo threads",
-        "inProgress": "Creating yunoo threads",
-        "other": "Creating yunoo threads",
-        "stopped": "Stopped creating yunoo threads"
+        "completed": "Created Yunoo threads",
+        "declined": "Declined to create Yunoo threads",
+        "failed": "Failed to create Yunoo threads",
+        "inProgress": "Creating Yunoo threads",
+        "other": "Creating Yunoo threads",
+        "stopped": "Stopped creating Yunoo threads"
       }
     ]
   ],
-  "daf339e4dc6d27bb": [
+  "7949409d41cf7d47": [
     [
       "status",
       "select",
       {
-        "completed": "Started a yunoo thread",
-        "declined": "Declined to start a yunoo thread",
-        "failed": "Failed to start a yunoo thread",
-        "inProgress": "Starting a yunoo thread",
-        "other": "Starting a yunoo thread",
-        "stopped": "Stopped starting a yunoo thread"
+        "completed": "Started a Yunoo thread",
+        "declined": "Declined to start a Yunoo thread",
+        "failed": "Failed to start a Yunoo thread",
+        "inProgress": "Starting a Yunoo thread",
+        "other": "Starting a Yunoo thread",
+        "stopped": "Stopped starting a Yunoo thread"
       }
     ]
   ],
-  "026cef8cde4352b6": [
+  "ab9db860439d5e25": [
     [
       "status",
       "select",
       {
-        "completed": "Listed yunoo threads",
-        "declined": "Declined to list yunoo threads",
-        "failed": "Failed to list yunoo threads",
-        "inProgress": "Listing yunoo threads",
-        "other": "Listing yunoo threads",
-        "stopped": "Stopped listing yunoo threads"
+        "completed": "Listed Yunoo threads",
+        "declined": "Declined to list Yunoo threads",
+        "failed": "Failed to list Yunoo threads",
+        "inProgress": "Listing Yunoo threads",
+        "other": "Listing Yunoo threads",
+        "stopped": "Stopped listing Yunoo threads"
       }
     ]
   ],
-  "79360bac21d2c7da": [
+  "c4dcbdbf48b7c4de": [
     [
       "status",
       "select",
       {
-        "completed": "Read a yunoo thread",
-        "declined": "Declined to read a yunoo thread",
-        "failed": "Failed to read a yunoo thread",
-        "inProgress": "Reading a yunoo thread",
-        "other": "Reading a yunoo thread",
-        "stopped": "Stopped reading a yunoo thread"
+        "completed": "Read a Yunoo thread",
+        "declined": "Declined to read a Yunoo thread",
+        "failed": "Failed to read a Yunoo thread",
+        "inProgress": "Reading a Yunoo thread",
+        "other": "Reading a Yunoo thread",
+        "stopped": "Stopped reading a Yunoo thread"
       }
     ]
   ],
-  "d2811c3ff0c06fd2": [
+  "43507ccd783adacc": [
     [
       "status",
       "select",
       {
-        "completed": "Sent to a yunoo thread",
-        "declined": "Declined to send to a yunoo thread",
-        "failed": "Failed to send to a yunoo thread",
-        "inProgress": "Sending to a yunoo thread",
-        "other": "Sending to a yunoo thread",
-        "stopped": "Stopped sending to a yunoo thread"
+        "completed": "Sent to a Yunoo thread",
+        "declined": "Declined to send to a Yunoo thread",
+        "failed": "Failed to send to a Yunoo thread",
+        "inProgress": "Sending to a Yunoo thread",
+        "other": "Sending to a Yunoo thread",
+        "stopped": "Stopped sending to a Yunoo thread"
       }
     ]
   ],
-  "4a90268f5d5adc0b": [
+  "e6395bf82fdb5e5b": [
     [
       "status",
       "select",
       {
-        "completed": "Waited for a yunoo thread",
-        "declined": "Declined to wait for a yunoo thread",
-        "failed": "Failed to wait for a yunoo thread",
-        "inProgress": "Waiting for a yunoo thread",
-        "other": "Waiting for a yunoo thread",
-        "stopped": "Stopped waiting for a yunoo thread"
+        "completed": "Waited for a Yunoo thread",
+        "declined": "Declined to wait for a Yunoo thread",
+        "failed": "Failed to wait for a Yunoo thread",
+        "inProgress": "Waiting for a Yunoo thread",
+        "other": "Waiting for a Yunoo thread",
+        "stopped": "Stopped waiting for a Yunoo thread"
       }
     ]
   ],
@@ -8440,17 +8440,17 @@
       }
     ]
   ],
-  "8e7d6bca1c67835b": [
+  "e8e25ae31404fdaf": [
     [
       "status",
       "select",
       {
-        "completed": "Requested an interrupt of a yunoo thread",
-        "declined": "Declined to interrupt a yunoo thread",
-        "failed": "Failed to interrupt a yunoo thread",
-        "inProgress": "Interrupting a yunoo thread",
-        "other": "Interrupting a yunoo thread",
-        "stopped": "Stopped interrupting a yunoo thread"
+        "completed": "Requested an interrupt of a Yunoo thread",
+        "declined": "Declined to interrupt a Yunoo thread",
+        "failed": "Failed to interrupt a Yunoo thread",
+        "inProgress": "Interrupting a Yunoo thread",
+        "other": "Interrupting a Yunoo thread",
+        "stopped": "Stopped interrupting a Yunoo thread"
       }
     ]
   ],
@@ -9098,17 +9098,17 @@
       }
     ]
   ],
-  "a1ac1bb16a1c8bc3": [
+  "395ec1d8781cabb6": [
     [
       "status",
       "select",
       {
-        "completed": "Updated yunoo thread metadata",
-        "declined": "Declined to update yunoo thread metadata",
-        "failed": "Failed to update yunoo thread metadata",
-        "inProgress": "Updating yunoo thread metadata",
-        "other": "Updating yunoo thread metadata",
-        "stopped": "Stopped updating yunoo thread metadata"
+        "completed": "Updated Yunoo thread metadata",
+        "declined": "Declined to update Yunoo thread metadata",
+        "failed": "Failed to update Yunoo thread metadata",
+        "inProgress": "Updating Yunoo thread metadata",
+        "other": "Updating Yunoo thread metadata",
+        "stopped": "Stopped updating Yunoo thread metadata"
       }
     ]
   ],
@@ -9536,19 +9536,19 @@
   "b6696b946a92478c": [["name"], " (setup, on settle)"],
   "28876a1af0f91aaf": [["name"], " (setup)"],
   "88cabe9d3d76aa3c": [["name"], " (on settle)"],
-  "3ed17d12166c07da": [
+  "2a3a75c337486aca": [
     "This prompt is longer than ",
     ["maxLength"],
-    " characters, so yunoo did not open it."
+    " characters, so Yunoo did not open it."
   ],
-  "6c6b97958e8353bc": "This prompt had only hidden characters, so it may be malicious. yunoo did not open it.",
-  "c63efdab68746afa": "This link names a pull request yunoo cannot read.",
+  "02e2fab795b560d0": "This prompt had only hidden characters, so it may be malicious. Yunoo did not open it.",
+  "0d2b7323eeecfbc1": "This link names a pull request Yunoo cannot read.",
   "7e2a2a42f64ae9aa": "This link has no prompt.",
-  "7869938df74a6a5c": "This link names a repository yunoo cannot read.",
-  "2cc6cdddbed12242": [
+  "7413a8d591456ba0": "This link names a repository Yunoo cannot read.",
+  "8c935875d6263834": [
     "After you stop, ",
     ["environment"],
-    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. yunoo requests zero data retention; your OpenRouter account may allow safety retention."
+    " sends the recording to OpenRouter. OpenRouter chooses who runs your model. Yunoo requests zero data retention; your OpenRouter account may allow safety retention."
   ],
   "3dddfb8a85fbfab9": [
     "After you stop, ",
@@ -9695,15 +9695,15 @@
   "40c8e225eed10ca7": "Update a scheduled task",
   "0e50139ae52e8574": "Delete a scheduled task",
   "426e688beafeafb5": "Ask for a secret",
-  "6bac9af215209583": "Create yunoo threads",
-  "321a71a0492245f7": "Start a yunoo thread",
-  "ab00fc399c4ed0af": "List yunoo threads",
-  "62ac6caf19a4b397": "Read a yunoo thread",
-  "9319f17a23ef6cdb": "Send to a yunoo thread",
-  "2d9c65f0e83c97dc": "Wait for a yunoo thread",
+  "7eabcf1eccd4fade": "Create Yunoo threads",
+  "920aa5205611405d": "Start a Yunoo thread",
+  "802cc54cd5efd77b": "List Yunoo threads",
+  "16c945d4f9a2c687": "Read a Yunoo thread",
+  "0497b0d45a592ae9": "Send to a Yunoo thread",
+  "c980875d7fbcb24d": "Wait for a Yunoo thread",
   "6c0f36e93d8e8707": "Stop a workflow",
   "ad9eee7524568002": "Update background waits",
-  "814e623054643203": "Interrupt a yunoo thread",
+  "086291095c6775ef": "Interrupt a Yunoo thread",
   "c2df5bdda884d8bc": "Hand off thread to a git worktree",
   "d27ed5407327d529": "Get thread worktree status",
   "fc504215ae399b8d": "Get preview browser status",
@@ -9750,7 +9750,7 @@
   "b8f026420851a65e": "Search thread content",
   "5f92fd5ae0997594": "Read thread transfers",
   "51dba0dc3fafe4af": "Organize a thread",
-  "26dc6a9ca2d2f687": "Update yunoo thread metadata",
+  "223c0eb03c107afb": "Update Yunoo thread metadata",
   "bfe15d7f26aa7012": "List workspace branches",
   "509b376752a0aaac": "List preview tabs",
   "289a225a6b746ff3": "Close a preview tab",
@@ -9791,7 +9791,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Preview",
   "72204cfcf2944f48": "Mobile control surface for your live coding environments",
-  "b33486c4f59dc9c6": "yunoo, Threads",
+  "2a99115b8334e41f": "Yunoo, Threads",
   "fef8fba3d31d6e90": ["Retry uploading ", ["name"]],
   "c487d01b5d9e8bf4": ["Uploading ", ["name"], ", ", ["percent"], "%"],
   "b7fc3c8b11777d62": ["Open ", ["name"]],
@@ -11351,7 +11351,7 @@
   "06159fe223ae0433": "Skip code blocks",
   "95be9183d2878d55": "Stop preview",
   "92d17671e6a4dff8": "Play preview",
-  "5e4ed66222f2043b": "This is yunoo. Your agent’s response is ready to read aloud.",
+  "9a8abd5e3e83d9c8": "This is Yunoo. Your agent’s response is ready to read aloud.",
   "8ed56457c94b3078": "Runs on the selected environment, so replies are read without leaving it.",
   "635dac88b4f0e978": ["Cancel ", ["name"], " download"],
   "f3df412f1662e110": [["percent"], "% downloaded"],
@@ -12525,7 +12525,7 @@
   ],
   "1f8486f9b5a75976": "Could not save usage access",
   "411d9136c9e0dae3": "Show agent usage?",
-  "9b13644cf1e2c512": "yunoo reads these from each agent, system-wide. Pick which agents to allow.",
+  "900612b7f3d18690": "Yunoo reads these from each agent, system-wide. Pick which agents to allow.",
   "16d1331d666983ae": "You can change this for each agent in web or desktop Settings → Providers.",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "Allow",
@@ -12722,7 +12722,7 @@
   "c43ff42b3f7fabea": "Hides dictation controls",
   "6cd19936ba9f9f89": "Retry dictation",
   "136e886dfbe5951a": "The voice recorder isn’t ready. Try again.",
-  "a0de570963a86c27": "Update yunoo to transcribe on an environment.",
+  "91c47cda21e50508": "Update Yunoo to transcribe on an environment.",
   "60fbd9ca94b40a70": ["Reason for ", ["title"]],
   "5609160185fd6322": [
     "asked",

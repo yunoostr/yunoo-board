@@ -154,9 +154,9 @@ try {
   console.log(`The app runs ${lastServerVersion}.`);
 
   if (values["manual-update"]) {
-    step = `waiting for "yunoo ${expectedVersion} is available"`;
+    step = `waiting for "Yunoo ${expectedVersion} is available"`;
     await app.page
-      .getByText(`yunoo ${expectedVersion} is available`)
+      .getByText(`Yunoo ${expectedVersion} is available`)
       .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
     await screenshot(app.page, "update-available.png");
     console.log(`Update rehearsal passed: the app announced ${expectedVersion}.`);
@@ -182,9 +182,9 @@ try {
       `Update rehearsal passed: macOS refused ${expectedVersion} and ${version} stayed open.`,
     );
   } else {
-    step = `waiting for "yunoo ${expectedVersion} is ready"`;
+    step = `waiting for "Yunoo ${expectedVersion} is ready"`;
     await app.page
-      .getByText(`yunoo ${expectedVersion} is ready`)
+      .getByText(`Yunoo ${expectedVersion} is ready`)
       .waitFor({ timeout: UPDATE_READY_TIMEOUT_MS });
     await screenshot(app.page, "update-ready.png");
 

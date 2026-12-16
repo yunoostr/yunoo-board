@@ -84,7 +84,7 @@ const planText = (issue: YunooIssue) =>
   ].join("\n");
 
 const approvedText = (issue: YunooIssue) =>
-  `The user approved your plan for ${issue.identifier}. Do the work now, in this worktree. When it's done, commit it, push the branch and open a pull request with \`gh pr create\`: yunoo links it to the issue and moves the issue to In Review. If you can't open a pull request, say why in a comment on the issue.`;
+  `The user approved your plan for ${issue.identifier}. Do the work now, in this worktree. When it's done, commit it, push the branch and open a pull request with \`gh pr create\`: Yunoo links it to the issue and moves the issue to In Review. If you can't open a pull request, say why in a comment on the issue.`;
 
 const changesText = (issue: YunooIssue, text: string) =>
   [

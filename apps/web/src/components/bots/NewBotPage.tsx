@@ -172,7 +172,7 @@ export function NewBotPage(props: {
                     {entries.length === 0 ? gt`Your first bot` : gt`New bot`}
                   </h1>
                   <p className="text-sm text-muted-foreground">
-                    <T>A name and a role. yunoo suggests the character, you can change it.</T>
+                    <T>A name and a role. Yunoo suggests the character, you can change it.</T>
                   </p>
                 </div>
                 <div className="flex flex-col gap-1.5">
