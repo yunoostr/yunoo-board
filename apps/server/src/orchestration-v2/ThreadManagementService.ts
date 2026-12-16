@@ -102,6 +102,7 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         workflowRun: _workflowRun,
         botId: _botId,
+        originBot: _originBot,
         ...rest
       } = command;
       return { ...rest, ...provenance };

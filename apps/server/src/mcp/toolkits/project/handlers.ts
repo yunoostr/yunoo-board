@@ -6,6 +6,7 @@ import {
   type ModelSelection,
   ThreadId,
   OrchestratorMcpFailure,
+  type OrchestrationV2OriginBot,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   ProjectId,
   type TaskFolderError,
@@ -460,6 +461,16 @@ const launchesThread = McpToolAccess.startsThreads(
             message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,
           });
       }
+      // A linked environment's bot is marked by the link session it authenticated with, so it is
+      // never read as a bot here with the same id.
+      const originBot: OrchestrationV2OriginBot | undefined =
+        caller !== undefined
+          ? caller.botId === undefined
+            ? caller.originBot
+            : { botId: caller.botId }
+          : scope.client?.linked === true && scope.client.senderBotId !== undefined
+            ? { botId: scope.client.senderBotId, linkSessionId: scope.client.sessionId }
+            : undefined;
       const botNeedsWorktree =
         project !== undefined && asksForMainCheckout(callerBotId, workspaceStrategy);
       const botWorktree =
@@ -582,6 +593,8 @@ const launchesThread = McpToolAccess.startsThreads(
               },
             }),
         ...(callerBotId === undefined ? {} : { botId: callerBotId }),
+        // Any other thread opened from a bot's work keeps that bot's automation limits.
+        ...(callerBotId !== undefined || originBot === undefined ? {} : { originBot }),
         createdBy: "agent",
         creationSource: "mcp",
         ...(linkOrigin === undefined ? {} : { linkOrigin }),

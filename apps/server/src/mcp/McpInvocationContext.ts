@@ -1,5 +1,6 @@
 import {
   type AuthMcpClientAccess,
+  type BotId,
   type EnvironmentId,
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
@@ -55,6 +56,8 @@ export interface McpClientCaller {
   readonly narrowedTo?: ClientModes | undefined;
   /** A linked environment's thread this request is made for (`yunoo-sender-thread`). */
   readonly senderThread?: OrchestrationV2LinkedSender | undefined;
+  /** The bot whose work that environment's agent does (`yunoo-sender-bot`): its automation limits apply here. */
+  readonly senderBotId?: BotId | undefined;
 }
 
 /**
@@ -77,6 +80,12 @@ export const LINK_EXPIRES_AT_HEADER = "yunoo-link-expires-at";
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "yunoo-sender-thread";
+
+/**
+ * `yunoo-sender-bot: <URI-encoded bot id>`: the bot whose work another environment's calling agent
+ * does, its own or the one its thread was opened from. Read only from a linked client.
+ */
+export const SENDER_BOT_HEADER = "yunoo-sender-bot";
 
 /**
  * `yunoo-link-label: <URI-encoded name>`: a linked environment's current name. The

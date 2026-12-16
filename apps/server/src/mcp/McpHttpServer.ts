@@ -21,6 +21,7 @@ import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effec
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AuthSessionId,
+  BotId,
   DeviceToolError,
   OrchestratorMcpFailure,
   PreviewAutomationError,
@@ -286,6 +287,26 @@ const withSenderThread = (
     : { ...invocation, client: { ...invocation.client, senderThread: decoded.value } };
 };
 
+const decodeBotId = Schema.decodeUnknownOption(BotId);
+
+/** Records the bot a linked environment's agent works for; a malformed header is ignored. */
+const withSenderBot = (
+  invocation: McpInvocationContext.McpInvocationScope,
+  request: HttpServerRequest.HttpServerRequest,
+): McpInvocationContext.McpInvocationScope => {
+  const header = request.headers[McpInvocationContext.SENDER_BOT_HEADER];
+  if (header === undefined || invocation.client?.linked !== true) return invocation;
+  let decoded: Option.Option<BotId>;
+  try {
+    decoded = decodeBotId(decodeURIComponent(header.trim()));
+  } catch {
+    return invocation;
+  }
+  return Option.isNone(decoded)
+    ? invocation
+    : { ...invocation, client: { ...invocation.client, senderBotId: decoded.value } };
+};
+
 /** Same bound as a client name at registration (`McpOAuth`). */
 const LINK_LABEL_MAX_LENGTH = 100;
 
@@ -407,7 +428,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       });
     }
     const asked = withModeLimit(
-      withLinkLabel(withSenderThread(invocation, request), request),
+      withSenderBot(withLinkLabel(withSenderThread(invocation, request), request), request),
       request,
     );
     if (asked === undefined) return invalidModeLimit;
