@@ -480,7 +480,13 @@ else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %syunoo%s to use yunoo here, or %syunoo up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;
     *)
-      if [ -n "$path_command" ]; then
+      # Debian's and Ubuntu's ~/.profile adds ~/.local/bin once it exists, and a bash login reads
+      # ~/.profile only when neither ~/.bash_profile nor ~/.bash_login does.
+      if [ "$platform" = linux ] && [ "${shell_name##*/}" = bash ] && [ "$bin_dir" = "$HOME/.local/bin" ] &&
+        [ ! -e "$HOME/.bash_profile" ] && [ ! -e "$HOME/.bash_login" ] &&
+        grep -qF '$HOME/.local/bin' "$HOME/.profile" 2>/dev/null; then
+        printf '  Connect as %s and run %syunoo up%s.\n\n' "$(id -un)" "$bold" "$reset"
+      elif [ -n "$path_command" ]; then
         printf '  %s is not on your PATH yet. Add it with:\n\n    %s\n\n  Then open a new terminal and run %syunoo%s.\n\n' "$bin_dir" "$path_command" "$bold" "$reset"
       else
         printf '  Add %s to your PATH, then run %syunoo%s.\n\n' "$bin_dir" "$bold" "$reset"
