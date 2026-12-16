@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
+import { yunooIssueSearch } from "../issue/issuesSearch.logic";
 import { Assignee } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
@@ -58,8 +59,9 @@ function Card(props: {
         </span>
       </div>
       <Link
-        to="/yunoo-issues/$environmentId/$issueId"
-        params={{ environmentId: issue.environmentId, issueId: issue.id }}
+        to="/issues"
+        from="/issues"
+        search={(search) => yunooIssueSearch(search, issue)}
         className="line-clamp-2 font-medium hover:underline"
       >
         {issue.title}

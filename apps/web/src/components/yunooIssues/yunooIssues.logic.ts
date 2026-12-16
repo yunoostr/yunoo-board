@@ -266,3 +266,38 @@ export function issueTimeline(
     ...activity.map((entry) => ({ kind: "activity" as const, entry })),
   ].toSorted((left, right) => left.entry.createdAt.localeCompare(right.entry.createdAt));
 }
+
+/**
+ * The Yunoo issues the tracker list's own controls leave in: Open, Closed or All, the people
+ * filter and the search text, newest first. "Mentioning me" leaves none, as a Yunoo issue
+ * mentions nobody. The other tracker filters (labels, assignee, projects) do not apply.
+ */
+export function issuesForListFilters<Issue extends YunooIssue>(
+  issues: ReadonlyArray<Issue>,
+  filters: {
+    readonly state: "all" | "open" | "closed";
+    readonly involvement: "all" | "assigned" | "authored" | "mentioned";
+    readonly query: string;
+    readonly order: "created" | "updated";
+  },
+): ReadonlyArray<Issue> {
+  const query = filters.query.trim().toLowerCase();
+  return issues
+    .filter((issue) => {
+      const closed = issue.status === "done" || issue.status === "canceled";
+      return (
+        (filters.state === "all" || closed === (filters.state === "closed")) &&
+        (filters.involvement === "all" ||
+          (filters.involvement === "assigned" && issue.assignee?.type === "owner") ||
+          (filters.involvement === "authored" && issue.createdBy.type === "owner")) &&
+        (query === "" ||
+          issue.title.toLowerCase().includes(query) ||
+          issue.identifier.toLowerCase().includes(query))
+      );
+    })
+    .toSorted((left, right) =>
+      filters.order === "created"
+        ? right.createdAt.localeCompare(left.createdAt)
+        : right.updatedAt.localeCompare(left.updatedAt),
+    );
+}

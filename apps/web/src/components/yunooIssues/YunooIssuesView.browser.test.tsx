@@ -110,12 +110,13 @@ vi.mock(import("~/state/environments"), async (importOriginal) => ({
 }));
 
 import { SidebarProvider } from "../ui/sidebar";
-import { YunooIssuesPage } from "./YunooIssuesPage";
+import { YunooIssuesView } from "./YunooIssuesView";
+import { YunooNewIssue } from "./YunooNewIssue";
 
 const renderPage = () =>
   render(
     <SidebarProvider>
-      <YunooIssuesPage />
+      <YunooIssuesView onCreate={() => undefined} />
     </SidebarProvider>,
   );
 
@@ -135,8 +136,9 @@ it("lists the issues of every environment, each naming its own, and keeps same i
   const links = [...screen.container.querySelectorAll("a")].map((link) =>
     link.getAttribute("href"),
   );
-  expect(links).toContain("/yunoo-issues/mac/same");
-  expect(links).toContain("/yunoo-issues/vps/same");
+  // Each issue opens on the issues page, in the Yunoo source, with its own environment.
+  expect(links).toContain("/issues?host=yunoo&yunooEnvironmentId=mac&yunooIssueId=same");
+  expect(links).toContain("/issues?host=yunoo&yunooEnvironmentId=vps&yunooIssueId=same");
 });
 
 it("names no environment when the issues come from one, and says which one is disconnected", async () => {
@@ -160,8 +162,11 @@ it("creates an issue in the environment of its project, and offers that environm
     { environmentId: VPS, bot: bot("arthur", "Arthur") },
   ];
   state.issues = [];
-  await using screen = await renderPage();
-  await screen.getByRole("button", { name: "New issue" }).first().click();
+  await using _screen = await render(
+    <SidebarProvider>
+      <YunooNewIssue open onOpenChange={() => undefined} />
+    </SidebarProvider>,
+  );
   // The primary environment's project is the default one; the other is named after its environment.
   await expect
     .element(page.getByRole("combobox", { name: /Project/ }))

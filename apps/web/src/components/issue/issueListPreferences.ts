@@ -27,6 +27,13 @@ export interface IssueListPreferences {
   readonly order?: "created" | undefined;
 }
 
+/**
+ * The `host` filter that picks the issues of yunoo itself instead of a tracker's. It is a place
+ * to look, not a list preference: remembering it would send every later link to a tracker issue
+ * to the Yunoo list.
+ */
+export const YUNOO_SOURCE = "yunoo";
+
 const DEFAULT_ISSUE_LIST_PREFERENCES = {
   who: "all",
   status: "open",
@@ -82,7 +89,7 @@ export function issueListPreferences(search: {
   readonly assignee?: string | undefined;
   readonly order?: "created" | undefined;
 }): IssueListPreferences {
-  const host = search.host ? boundIssueFilterText(search.host) : "";
+  const host = search.host && search.host !== YUNOO_SOURCE ? boundIssueFilterText(search.host) : "";
   const q = search.q ? boundIssueFilterText(search.q) : "";
   const label = search.label
     ?.slice(0, LABELS_MAX)

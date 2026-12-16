@@ -5904,7 +5904,6 @@
   "a98430e73239726f": "프로젝트 추가",
   "5e80a98bcdfca4b7": "WSL 폴더 열기",
   "62b66356b58cb841": "풀 리퀘스트 열기",
-  "ae3e3e94e651ac44": "Open tracker issues",
   "6e63446be265174c": "이슈 열기",
   "b965d3764623339a": "Open bots",
   "c4a57796810f295b": "워크플로 열기",
@@ -11643,6 +11642,7 @@
   "8da8a448c6efc2b2": "나를 멘션함",
   "29d8b88c443dab1f": "최근 업데이트순",
   "b09ad1ea73a1d76c": "최신순",
+  "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "다음 페이지를 불러오지 못했습니다.",
   "2efc3a752cd1f1d3": [
     [
@@ -11654,12 +11654,12 @@
     ]
   ],
   "66f919cd9fe92841": "지금은 이 트래커를 읽을 수 없습니다.",
+  "f66fc92df602b7d6": "Filter by source",
   "487e4bdd845ad99f": "이슈 탐색 경로",
   "d1e2a4e443e39c86": "먼저 이슈를 선택하세요",
   "e680f3baa388d993": "이슈 검색",
   "259ecde6f0782070": "이슈 정렬",
   "690ededdfdb226e2": "정렬",
-  "05853523f71247da": "트래커별 필터",
   "bae60e3f04d27020": "이슈 새로 고침",
   "df23678c28c56593": "모든 프로젝트가 숨겨져 있습니다",
   "2ccf231996dc89c2": "읽을 트래커 없음",
@@ -11675,6 +11675,8 @@
   "50d0eefcbc70f840": "이 필터에 해당하는 이슈가 없습니다.",
   "c9cae7bac5f42342": "더 불러오기",
   "54f59582f641cbaf": "이슈",
+  "03a58a082dcc9b8d": "New Yunoo issue",
+  "75ff4f50ae6b9bf4": "New issue",
   "5e187b57c02408b8": "나에게 할당된 이슈",
   "78a3e2dfa09aa9e0": "이 미디어를 사용할 수 없습니다. 미리 보기를 다시 열어 보세요.",
   "8d312dd412580772": "이 환경에 다시 연결한 후 다시 시도하세요.",
@@ -19738,7 +19740,6 @@
   "2fbd421139ce3c29": "뒤로",
   "c4828c33d09ed09c": "앞으로",
   "2c2c225af0044a1e": "Yunoo 홈",
-  "21143a7105afc4b5": "Tracker issues",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -19782,7 +19783,6 @@
   "8ecce321b138f497": "1시간 동안",
   "ade891d044b9530c": "내일까지",
   "d7fd5405856262ab": "받은편지함",
-  "77c0f975e83753fb": "Issues",
   "7737f15cc36390b8": ", 응답 필요",
   "47b0ec14afc8d78e": ", 실패",
   "d65c42826207b5ea": ", 완료",
@@ -20657,7 +20657,6 @@
   "3a1ceb6d18340867": "Add a description…",
   "d0745bde808667b0": "다른 봇 (프로젝트에 추가됨)",
   "71d374e384c306e2": "bug, ui",
-  "75ff4f50ae6b9bf4": "New issue",
   "c1a614c35e7622d4": "The issue is kept by Yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
@@ -20704,14 +20703,26 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "58789f3a37fa7cf2": "All issues",
-  "0325345a208bc875": "Active",
-  "add61d1394f2447b": "Backlog",
-  "15fc2719cf5f2e72": "Assigned to bots",
+  "fa3164cb63c7b8a1": "Yunoo issues",
+  "37f1546497cfd101": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " issue"],
+        "other": [["count"], " issues"]
+      }
+    ]
+  ],
   "4d1cb75a904153f8": [
     ["label"],
     "의 연결이 끊겼습니다. 다시 연결될 때까지 해당 이슈가 숨겨집니다."
   ],
+  "e0a0a46aa7179f9b": "Yunoo",
+  "58789f3a37fa7cf2": "All issues",
+  "0325345a208bc875": "Active",
+  "add61d1394f2447b": "Backlog",
+  "15fc2719cf5f2e72": "Assigned to bots",
   "1c9f829764be759b": "Issue views",
   "8bd7c4a230951341": "Board",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],

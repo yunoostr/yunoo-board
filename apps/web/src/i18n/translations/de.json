@@ -6372,7 +6372,6 @@
   "a98430e73239726f": "Projekt hinzufügen",
   "5e80a98bcdfca4b7": "WSL-Ordner öffnen",
   "62b66356b58cb841": "Pull Requests öffnen",
-  "ae3e3e94e651ac44": "Open tracker issues",
   "6e63446be265174c": "Issues öffnen",
   "b965d3764623339a": "Open bots",
   "c4a57796810f295b": "Workflows öffnen",
@@ -12394,6 +12393,7 @@
   "8da8a448c6efc2b2": "Erwähnt mich",
   "29d8b88c443dab1f": "Kürzlich aktualisiert",
   "b09ad1ea73a1d76c": "Neueste",
+  "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
   "2efc3a752cd1f1d3": [
     [
@@ -12406,12 +12406,12 @@
     ]
   ],
   "66f919cd9fe92841": "Dieser Tracker kann gerade nicht gelesen werden.",
+  "f66fc92df602b7d6": "Filter by source",
   "487e4bdd845ad99f": "Issue-Pfad",
   "d1e2a4e443e39c86": "Wähle zuerst ein Issue aus",
   "e680f3baa388d993": "Issues durchsuchen",
   "259ecde6f0782070": "Issues sortieren",
   "690ededdfdb226e2": "Sortieren",
-  "05853523f71247da": "Nach Tracker filtern",
   "bae60e3f04d27020": "Issues aktualisieren",
   "df23678c28c56593": "Alle Projekte sind ausgeblendet",
   "2ccf231996dc89c2": "Keine Tracker zum Lesen",
@@ -12427,6 +12427,8 @@
   "50d0eefcbc70f840": "Keine Issues mit diesen Filtern.",
   "c9cae7bac5f42342": "Mehr laden",
   "54f59582f641cbaf": "Issues",
+  "03a58a082dcc9b8d": "New Yunoo issue",
+  "75ff4f50ae6b9bf4": "New issue",
   "5e187b57c02408b8": "Mir zugewiesene Issues",
   "78a3e2dfa09aa9e0": "Dieses Medium ist nicht verfügbar. Öffne die Vorschau erneut.",
   "8d312dd412580772": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
@@ -20777,7 +20779,6 @@
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
   "2c2c225af0044a1e": "yunoo-Startseite",
-  "21143a7105afc4b5": "Tracker issues",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -20831,7 +20832,6 @@
   "8ecce321b138f497": "Für 1 Stunde",
   "ade891d044b9530c": "Bis morgen",
   "d7fd5405856262ab": "Posteingang",
-  "77c0f975e83753fb": "Issues",
   "7737f15cc36390b8": ", braucht dich",
   "47b0ec14afc8d78e": ", fehlgeschlagen",
   "d65c42826207b5ea": ", fertig",
@@ -21757,7 +21757,6 @@
   "3a1ceb6d18340867": "Add a description…",
   "d0745bde808667b0": "Andere Bots, werden dem Projekt hinzugefügt",
   "71d374e384c306e2": "bug, ui",
-  "75ff4f50ae6b9bf4": "New issue",
   "c1a614c35e7622d4": "The issue is kept by Yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
@@ -21804,14 +21803,26 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "58789f3a37fa7cf2": "All issues",
-  "0325345a208bc875": "Active",
-  "add61d1394f2447b": "Backlog",
-  "15fc2719cf5f2e72": "Assigned to bots",
+  "fa3164cb63c7b8a1": "Yunoo issues",
+  "37f1546497cfd101": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " issue"],
+        "other": [["count"], " issues"]
+      }
+    ]
+  ],
   "4d1cb75a904153f8": [
     ["label"],
     " ist getrennt. Die Issues sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
   ],
+  "e0a0a46aa7179f9b": "Yunoo",
+  "58789f3a37fa7cf2": "All issues",
+  "0325345a208bc875": "Active",
+  "add61d1394f2447b": "Backlog",
+  "15fc2719cf5f2e72": "Assigned to bots",
   "1c9f829764be759b": "Issue views",
   "8bd7c4a230951341": "Board",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],
