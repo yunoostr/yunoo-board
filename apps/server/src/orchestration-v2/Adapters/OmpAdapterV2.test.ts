@@ -53,6 +53,7 @@ const testLayer = Layer.mergeAll(
 );
 
 const SESSION_ID = "01a27ed5-6f1b-763b-831c-8ce2db4dcd18";
+const FORK_SESSION_ID = "01a27f66-908e-76a5-9a89-bac0c6b68cf9";
 const ENABLED_OMP_SETTINGS = Schema.decodeSync(OmpSettings)({ enabled: true });
 
 type Frame = Record<string, unknown>;
@@ -172,6 +173,8 @@ const runOmpScript = Effect.fn("runOmpScript")(function* (input: {
   readonly runtimeMode?: RuntimeMode;
   readonly model?: string;
   readonly options?: ProviderAdapterV2TurnInput["modelSelection"]["options"];
+  /** Opens the thread on an existing omp session, as after a server restart. */
+  readonly resumeSessionId?: string;
   readonly drive: (session: OmpScriptSession) => Effect.Effect<void, ProviderAdapterV2Error>;
 }) {
   const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -225,6 +228,9 @@ const runOmpScript = Effect.fn("runOmpScript")(function* (input: {
       providerSessionId: ProviderSessionId.make(`provider-session-omp-${input.scenario}`),
       modelSelection,
       runtimePolicy,
+      ...(input.resumeSessionId === undefined
+        ? {}
+        : { initialNativeThreadId: input.resumeSessionId }),
     });
     const providerThread = yield* session.ensureThread({ threadId, modelSelection, runtimePolicy });
     const now = yield* DateTime.now;
@@ -543,6 +549,71 @@ describe("OmpAdapterV2", () => {
           assert.include(terminal.failure.message, "ChatGPT usage limit");
           // "Try again in ~30 min" becomes a reset time (ompPromptFailure's unit test checks it).
           assert.isString(terminal.failure.resetAt);
+        }),
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect("reopens a thread's omp session with session/load after a restart", () =>
+    runOmpScript({
+      scenario: "resume-after-restart",
+      resumeSessionId: SESSION_ID,
+      frames: [
+        outbound("initialize"),
+        answer("initialize", OMP_INITIALIZE),
+        outbound("session/load", {
+          sessionId: SESSION_ID,
+          cwd: "<workspace>",
+          mcpServers: "<any>",
+        }),
+        answer("session/load", { configOptions: configOptions() }),
+        turnPrompt,
+        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hi" } }),
+        answer("session/prompt", { stopReason: "end_turn" }),
+        ...closeSession,
+      ],
+      drive: ({ session, turnInput }) =>
+        Effect.gen(function* () {
+          assert.isTrue(session.canResumeAfterRestart);
+          yield* session.startTurn(turnInput(1));
+          const events = yield* collectTurn(session.events);
+          assert.equal(terminalOf(events)?.status, "completed");
+          assert.notExists(
+            events.find(
+              (event) =>
+                event.type === "turn_item.updated" && event.turnItem.type === "system_notice",
+            ),
+          );
+        }),
+    }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect("forks a thread natively with session/fork on the same omp", () =>
+    runOmpScript({
+      scenario: "native-fork",
+      frames: [
+        ...openSession,
+        outbound("session/fork", {
+          sessionId: SESSION_ID,
+          cwd: "<workspace>",
+          mcpServers: "<any>",
+        }),
+        // omp 19.7.0 answers a fork with the new session's id and options, probed live.
+        answer("session/fork", { sessionId: FORK_SESSION_ID, configOptions: configOptions() }),
+        outbound("session/close", { sessionId: FORK_SESSION_ID }),
+        answer("session/close", {}),
+      ],
+      drive: ({ session, turnInput }) =>
+        Effect.gen(function* () {
+          const source = turnInput(1).providerThread;
+          assert.isTrue(session.providerSession.capabilities.threads.canForkThread);
+          // omp forks the session as it is, with no turn to fork from.
+          assert.isFalse(session.providerSession.capabilities.threads.canForkFromTurn);
+          const forked = yield* session.forkThread({
+            sourceProviderThread: source,
+            targetThreadId: ThreadId.make("thread-omp-native-fork-target"),
+          });
+          assert.equal(forked.nativeThreadRef?.nativeId, FORK_SESSION_ID);
+          assert.equal(forked.forkedFrom?.providerThreadId, source.id);
         }),
     }).pipe(Effect.provide(testLayer)),
   );
