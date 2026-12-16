@@ -315,10 +315,12 @@ export interface OmpAdapterV2Options {
   readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
   /** Replaces the `omp acp` launch (tests). omp's session setup still applies. */
   readonly makeRuntime?: AcpAdapterV2Flavor["makeRuntime"];
+  /** Fails the session's close when a replayed transcript was not fully consumed (tests). */
+  readonly assertComplete?: AcpAdapterV2Flavor["assertComplete"];
   readonly testHooks?: Parameters<typeof makeAcpAdapterV2>[0]["testHooks"];
 }
 
-const makeOmpAcpRuntime =
+export const makeOmpAcpRuntime =
   (settings: OmpSettings, environment: NodeJS.ProcessEnv, fileSystem: FileSystem.FileSystem) =>
   (
     input: AcpAdapterV2RuntimeInput,
@@ -391,6 +393,7 @@ export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
       steering: ompSteering,
       registerExtensions: makeOmpCompactionExtensions(),
       cancelAfterPromptStarts: { isStart: isOmpPromptActivity, bound: OMP_CANCEL_HOLD_BOUND },
+      ...(options.assertComplete === undefined ? {} : { assertComplete: options.assertComplete }),
     },
     selfInvocation: options.selfInvocation,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),

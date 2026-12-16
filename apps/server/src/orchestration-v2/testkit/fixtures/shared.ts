@@ -279,6 +279,11 @@ export type OrchestratorFixtureInputStep =
       /** Picks another model of the same provider instance; later messages use it. */
       readonly type: "set_model";
       readonly model: string;
+    }
+  | {
+      /** Switches the thread's runtime mode; the next message runs under it. */
+      readonly type: "set_runtime_mode";
+      readonly runtimeMode: RuntimeMode;
     };
 
 export interface OrchestratorFixtureInput {
@@ -356,6 +361,12 @@ export const FX_MODEL_SELECTION = {
 export const KIRO_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("kiro"),
   model: "claude-haiku-4.5",
+} satisfies ModelSelection;
+
+/** The cheapest model the recording account lists, so recordings stay cheap. */
+export const OMP_MODEL_SELECTION = {
+  instanceId: ProviderInstanceId.make("omp"),
+  model: "anthropic/claude-haiku-5-5",
 } satisfies ModelSelection;
 
 export const OPENCODE_MODEL_SELECTION = {
@@ -905,6 +916,17 @@ export function materializeFixtureInput(input: {
             }),
             threadId: ids.threadId,
             modelSelection,
+          });
+          break;
+        case "set_runtime_mode":
+          pushDispatch({
+            type: "thread.runtime-mode.set",
+            commandId: yield* idAllocator.allocate.command({
+              fixtureName: input.scenario,
+              commandName: `set-runtime-mode-${step.runtimeMode}`,
+            }),
+            threadId: ids.threadId,
+            runtimeMode: step.runtimeMode,
           });
           break;
         case "fork":
