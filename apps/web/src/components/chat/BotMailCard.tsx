@@ -4,7 +4,7 @@ import { useGT } from "gt-react";
 import { use, type ReactNode } from "react";
 
 import { useProject } from "../../state/entities";
-import { usePrimaryBotMail, usePrimaryBots } from "../../state/bots";
+import { useBotMail, useEnvironmentBots } from "../../state/bots";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { m } from "../../i18n/messages";
 import { BotMoodFace } from "../bots/BotFace";
@@ -21,7 +21,7 @@ export function useBotMailOfMessage(
   row: Extract<TimelineRow, { kind: "message" }>,
 ): BotMessage | null {
   const mailId = botMailIdFromThreadMessage(row.message.id);
-  const { messages } = usePrimaryBotMail();
+  const messages = useBotMail(use(TimelineRowCtx).activeThreadEnvironmentId);
   return mailId === null ? null : (messages.find((message) => message.id === mailId) ?? null);
 }
 
@@ -42,8 +42,11 @@ function MailProjectLink({ message }: { readonly message: BotMessage }) {
 export function BotMailCard({ message }: { readonly message: BotMessage }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
-  const { environmentId, bots } = usePrimaryBots();
-  const sender = bots.find((bot) => bot.id === message.fromBotId);
+  const environmentId = ctx.activeThreadEnvironmentId;
+  const { entries } = useEnvironmentBots();
+  const sender = entries.find(
+    (entry) => entry.environmentId === environmentId && entry.bot.id === message.fromBotId,
+  )?.bot;
   const senderName = sender?.name ?? message.fromBotId;
   const typeLabel: Record<BotMessage["type"], ReactNode> = {
     question: gt({ context: "kind of a message between bots" })`Question`,

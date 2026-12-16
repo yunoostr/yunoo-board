@@ -8890,6 +8890,7 @@
     ]
   ],
   "d3af76d9532aba1a": [["label"], " ist getrennt."],
+  "bd35ea6d33dc0144": ["Zuerst ein Projekt zu ", ["name"], " hinzufügen."],
   "01b8bbbc2c9271d6": [
     ["name"],
     " hat noch keine Automatisierungen. Bitten Sie ",
@@ -8946,6 +8947,7 @@
   "796da1566fe7622c": "Tasks this bot works on appear here.",
   "d253c334a4c485bf": "In progress",
   "fb4516dffeebe159": "Fertig",
+  "43555442634d50a3": "Neue Automatisierung",
   "09cc0b4b5cb9b64b": "Arbeitsspeicher",
   "64f3f8e6213111b7": "No memories yet",
   "d8afa5f8bd8689c3": "What this bot learns is kept here between tasks.",

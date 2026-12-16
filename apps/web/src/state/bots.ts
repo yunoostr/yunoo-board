@@ -23,16 +23,12 @@ export const botMailEnvironment = createBotMailEnvironmentAtoms(connectionAtomRu
 const NO_BOTS: ReadonlyArray<Bot> = [];
 const NO_MAIL: ReadonlyArray<BotMessage> = [];
 
-/** The mail between the bots of this computer's own server, oldest first. */
-export function usePrimaryBotMail(): {
-  readonly environmentId: EnvironmentId | null;
-  readonly messages: ReadonlyArray<BotMessage>;
-} {
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+/** The mail between the bots of one environment's server, oldest first. */
+export function useBotMail(environmentId: EnvironmentId | null): ReadonlyArray<BotMessage> {
   const messages = useEnvironmentQueryData(
     environmentId === null ? null : botMailEnvironment.list({ environmentId, input: {} }),
   );
-  return { environmentId, messages: messages ?? NO_MAIL };
+  return messages ?? NO_MAIL;
 }
 
 /** The bots of this computer's own server, oldest first. */

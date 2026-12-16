@@ -8,6 +8,7 @@ import {
 import {
   EnvironmentId,
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
+  type BotId,
   type ProjectId,
   ScheduledTaskId,
   type ScheduledTask,
@@ -150,6 +151,10 @@ export interface DraftState {
   /** The thread the form opened with, so a save can tell a cleared destination from an unbound one. */
   readonly savedThreadId: string;
   readonly threadMode: ScheduledTaskThreadMode;
+  /** The bot's id, or "" for none. */
+  readonly botId: string;
+  /** The bot the form opened with: a save sends `botId` only when it changed. */
+  readonly savedBotId: string;
   readonly workspaceMode: WorkspaceMode;
   readonly baseRef: string;
   readonly startFromOrigin: boolean;
@@ -348,6 +353,8 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
+    botId: task.botId ?? "",
+    savedBotId: task.botId ?? "",
     workspaceMode: task.workspaceStrategy.type,
     baseRef: task.workspaceStrategy.type === "worktree" ? task.workspaceStrategy.baseRef : "",
     startFromOrigin:
@@ -510,4 +517,23 @@ export function scheduledRelativeLabel(
   const hours = Math.round(minutes / 60);
   if (hours < 24) return resolve(msg`in ${{ hours }}h`);
   return resolve(msg`in ${{ days: Math.round(hours / 24) }}d`);
+}
+
+/** The `botId` a save sends: omitted when untouched so an older task keeps its bot, null for none. */
+export function botIdChange(draft: Pick<DraftState, "botId" | "savedBotId">) {
+  if (draft.botId === draft.savedBotId) return {};
+  return { botId: draft.botId === "" ? null : (draft.botId as BotId) };
+}
+
+/** The first of the bot's projects that is on this environment and not archived. */
+export function firstBotProjectId(
+  bot: { readonly projects: ReadonlyArray<ProjectId> },
+  projects: ReadonlyArray<{
+    readonly id: ProjectId;
+    readonly archivedAt?: string | null | undefined;
+  }>,
+): ProjectId | undefined {
+  return bot.projects.find((id) =>
+    projects.some((project) => project.id === id && project.archivedAt == null),
+  );
 }

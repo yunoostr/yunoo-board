@@ -656,7 +656,9 @@ const make = Effect.gen(function* () {
     }
     const to = matches[0];
     if (to === undefined) {
-      return yield* refuse(`No bot is named ${input.to}. The other bots: ${known}.`);
+      return yield* refuse(
+        `No bot is named ${input.to}. The other bots: ${known}. Bots on other environments can't be reached.`,
+      );
     }
     if (to.id === from.id) return yield* refuse("A bot can't write to itself.");
 

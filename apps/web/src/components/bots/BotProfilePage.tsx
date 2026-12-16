@@ -1,14 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
-import type {
-  Bot,
-  BotId,
-  BotMemoryPath,
-  BotMessage,
-  EnvironmentId,
-  ScheduledTask,
-} from "@yunoo/contracts";
-import { ArrowLeftIcon, PencilIcon } from "lucide-react";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId, ScheduledTask } from "@yunoo/contracts";
+import { ArrowLeftIcon, PencilIcon, PlusIcon } from "lucide-react";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
 
@@ -19,7 +13,7 @@ import {
   useBotMemory,
   useDisconnectedEnvironments,
   useEnvironmentBots,
-  usePrimaryBotMail,
+  useBotMail,
 } from "~/state/bots";
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
@@ -43,6 +37,7 @@ import {
   ScheduledTaskRowsSkeleton,
 } from "../settings/ScheduledTasksSettings";
 import { SettingsGroup } from "../settings/SettingsGroup";
+import { firstBotProjectId } from "../settings/scheduledTasksSettings.logic";
 import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
@@ -61,7 +56,6 @@ import {
 } from "./botProfile.logic";
 
 const noop = () => {};
-const NO_MAIL: ReadonlyArray<BotMessage> = [];
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
@@ -290,37 +284,49 @@ function AutomationsTab({
     connected ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
     useMessages(),
   );
-  const [editing, setEditing] = useState<ScheduledTask | null>(null);
+  const [editing, setEditing] = useState<ScheduledTask | "new" | null>(null);
+  const projects = useProjects().filter((project) => project.environmentId === environmentId);
+  const canCreate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(environmentId),
+  );
+  const hasProject = firstBotProjectId(bot, projects) !== undefined;
   if (!connected) {
     return <Muted>{gt`${{ label: environment?.label ?? environmentId }} is disconnected.`}</Muted>;
   }
   if (query.error) return <Muted>{query.error}</Muted>;
   if (!query.data) return <ScheduledTaskRowsSkeleton />;
   const tasks = query.data.tasks.filter((task) => task.botId === bot.id);
-  if (tasks.length === 0) {
-    return (
-      <Empty size="compact">
-        <EmptyHeader>
-          <EmptyDescription>
-            {gt`${{ name: bot.name }} has no automations yet. Ask ${{ name: bot.name }} to schedule something.`}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
   return (
-    <>
-      <SettingsGroup>
-        {tasks.map((task) => (
-          <ScheduledTaskRow
-            key={task.id}
-            environmentId={environmentId}
-            task={task}
-            timeZone={query.data?.timeZone}
-            onEdit={() => setEditing(task)}
-          />
-        ))}
-      </SettingsGroup>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-end gap-3">
+        {hasProject ? null : <Muted>{gt`Add a project to ${{ name: bot.name }} first.`}</Muted>}
+        <Button size="sm" disabled={!hasProject || !canCreate} onClick={() => setEditing("new")}>
+          <PlusIcon />
+          <T>New automation</T>
+        </Button>
+      </div>
+      {tasks.length === 0 ? (
+        <Empty size="compact">
+          <EmptyHeader>
+            <EmptyDescription>
+              {gt`${{ name: bot.name }} has no automations yet. Ask ${{ name: bot.name }} to schedule something.`}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <SettingsGroup>
+          {tasks.map((task) => (
+            <ScheduledTaskRow
+              key={task.id}
+              environmentId={environmentId}
+              task={task}
+              timeZone={query.data?.timeZone}
+              showBot={false}
+              onEdit={() => setEditing(task)}
+            />
+          ))}
+        </SettingsGroup>
+      )}
       {editing === null ? null : (
         // The editor reads the settings scope: pin it to the bot's environment.
         <SettingsScopeProvider
@@ -329,14 +335,15 @@ function AutomationsTab({
           singleEnvironment
         >
           <ScheduledTaskEditorDialog
-            key={editing.id}
+            key={editing === "new" ? "new" : editing.id}
             initialEnvironmentId={environmentId}
-            task={editing}
+            task={editing === "new" ? null : editing}
+            initialBot={bot}
             onClose={() => setEditing(null)}
           />
         </SettingsScopeProvider>
       )}
-    </>
+    </div>
   );
 }
 
@@ -529,9 +536,7 @@ function ActivityTab(props: {
 }) {
   const gt = useGT();
   const shortDateTime = useShortDateTime();
-  const mail = usePrimaryBotMail();
-  // The mail is the primary environment's for now: another environment's bot has none to show.
-  const messages = mail.environmentId === props.environmentId ? mail.messages : NO_MAIL;
+  const messages = useBotMail(props.environmentId);
   const { entries: environmentBots, loaded } = useEnvironmentBots();
   const bots = environmentBots.flatMap((entry) =>
     entry.environmentId === props.environmentId ? [entry.bot] : [],

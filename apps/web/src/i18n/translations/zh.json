@@ -8125,6 +8125,7 @@
     ]
   ],
   "d3af76d9532aba1a": [["label"], " 已断开连接。"],
+  "bd35ea6d33dc0144": ["请先为 ", ["name"], " 添加项目。"],
   "01b8bbbc2c9271d6": [["name"], " 还没有自动化。请让 ", ["name"], " 安排一些任务。"],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
@@ -8176,6 +8177,7 @@
   "796da1566fe7622c": "Tasks this bot works on appear here.",
   "d253c334a4c485bf": "In progress",
   "fb4516dffeebe159": "完成",
+  "43555442634d50a3": "新建自动化",
   "09cc0b4b5cb9b64b": "内存",
   "64f3f8e6213111b7": "No memories yet",
   "d8afa5f8bd8689c3": "What this bot learns is kept here between tasks.",
