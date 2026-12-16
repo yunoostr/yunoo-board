@@ -28,3 +28,8 @@ export function settingsBotFromPath(
     ? { environmentId: null, botId: first }
     : { environmentId: first, botId: second };
 }
+
+/** The Bots list, whether or not the address ends with a slash. */
+export function isSettingsBotsList(pathname: string): boolean {
+  return pathname.replace(/\/+$/, "") === "/settings/bots";
+}

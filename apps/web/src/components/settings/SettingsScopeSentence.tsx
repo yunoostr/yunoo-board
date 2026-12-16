@@ -57,7 +57,7 @@ import {
   settingsScopeEnvironmentLabels,
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
-import { BOT_DETAIL_PREFIX } from "./settingsBotPaths";
+import { isSettingsBotsList, settingsBotFromPath } from "./settingsBotPaths";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
 
 const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
@@ -70,12 +70,10 @@ const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
-  // Bots live on this device's own server.
-  "/settings/bots",
 ]);
 
 export const isDeviceOnlySettingsPath = (pathname: string) =>
-  SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || pathname.startsWith(BOT_DETAIL_PREFIX);
+  SETTINGS_DEVICE_ONLY_PATHS.has(pathname) || settingsBotFromPath(pathname) !== null;
 
 interface SettingsScopeMenuProps {
   readonly value: SettingsScopeSearch;
@@ -89,7 +87,14 @@ export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
   const pathname = useRenderedSettingsPathname();
   const { environments } = useEnvironments();
-  if (scope === null || isDeviceOnlySettingsPath(pathname)) return null;
+  // With one environment, Bots has nothing to choose.
+  if (
+    scope === null ||
+    isDeviceOnlySettingsPath(pathname) ||
+    (isSettingsBotsList(pathname) && environments.length < 2)
+  ) {
+    return null;
+  }
   const props: SettingsScopeMenuProps = {
     value: scope.search,
     singleEnvironment: scope.singleEnvironment,

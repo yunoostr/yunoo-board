@@ -28,6 +28,8 @@ import {
   resolveSelectableProviderInstanceEntry,
 } from "~/providerInstances";
 import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots";
+import { useEnvironment } from "~/state/environments";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
@@ -370,15 +372,25 @@ function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
   );
 }
 
+/** The name of the machine a bot lives on, or null when that machine is this one. */
+function useRemoteEnvironmentLabel(environmentId: EnvironmentId): string | null {
+  const isLocal = useAtomValue(localEnvironmentIdAtom) === environmentId;
+  const environment = useEnvironment(environmentId);
+  return isLocal ? null : (environment?.label ?? environmentId);
+}
+
 function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | null }) {
   const gt = useGT();
   const m = useMessages();
+  const remoteLabel = useRemoteEnvironmentLabel(props.environmentId);
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor);
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const path = props.folder === null ? null : `${props.folder}/memory`;
+  // The file manager opens on the machine of this app, not on the bot's.
   const canReveal =
     isElectron &&
+    remoteLabel === null &&
     canOperate &&
     path !== null &&
     serverConfig?.availableEditors.includes("file-manager") === true;
@@ -388,7 +400,9 @@ function BotMemoryRow(props: { environmentId: EnvironmentId; folder: string | nu
       description={
         path === null
           ? gt`One file per topic and date, linked from MEMORY.md.`
-          : gt`${{ path }} holds one file per topic and date. MEMORY.md links each file.`
+          : remoteLabel === null
+            ? gt`${{ path }} holds one file per topic and date. MEMORY.md links each file.`
+            : gt`${{ path }} on ${{ environment: remoteLabel }} holds one file per topic and date. MEMORY.md links each file.`
       }
       control={
         canReveal && serverConfig && path !== null ? (
@@ -421,6 +435,7 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
   const gt = useGT();
   const m = useMessages();
   const navigate = useNavigate();
+  const remoteLabel = useRemoteEnvironmentLabel(props.environmentId);
   const remove = useAtomCommand(botEnvironment.remove, { reportFailure: false });
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -466,7 +481,9 @@ function BotDeleteRow(props: { environmentId: EnvironmentId; bot: Bot; folder: s
             <AlertDialogDescription>
               {trash === null
                 ? gt`Their folder moves to the trash.`
-                : gt`Their folder moves to the trash in ${{ path: trash }}.`}
+                : remoteLabel === null
+                  ? gt`Their folder moves to the trash in ${{ path: trash }}.`
+                  : gt`Their folder moves to the trash in ${{ path: trash }} on ${{ environment: remoteLabel }}.`}
               {count === 0
                 ? null
                 : ` ${gt`${plural(

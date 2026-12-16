@@ -1,0 +1,114 @@
+import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import { expect, it, vi } from "vite-plus/test";
+
+import { render } from "../../../test/render";
+
+const MAC = "mac" as EnvironmentId;
+const VPS = "vps" as EnvironmentId;
+const environment = (environmentId: EnvironmentId, label: string) => ({
+  environmentId,
+  label,
+  displayUrl: null,
+  serverConfig: null,
+});
+const bot = (id: string, name: string) =>
+  ({
+    id: id as BotId,
+    name,
+    role: "",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [],
+    model: null,
+    effort: null,
+    permissions: "full-access",
+    skills: [],
+    createdAt: "2026-12-10T00:00:00.000Z",
+    updatedAt: "2026-12-10T00:00:00.000Z",
+  }) satisfies Bot;
+
+const state = vi.hoisted(() => ({
+  scopeIds: [] as ReadonlyArray<string>,
+  disconnected: [] as ReadonlyArray<{ environmentId: string; label: string }>,
+}));
+
+vi.mock(import("~/state/bots"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentBots: () => ({
+    entries: [
+      { environmentId: MAC, bot: bot("arthur", "Arthur Mac") },
+      { environmentId: VPS, bot: bot("arthur", "Arthur VPS") },
+    ],
+    loaded: true,
+    answered: [MAC, VPS],
+  }),
+  useDisconnectedEnvironments: () => state.disconnected as never,
+  useCanCreateBot: () => true,
+}));
+
+vi.mock(import("./SettingsScopeContext"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useSettingsScope: () => {
+    const environments = [environment(MAC, "This Mac"), environment(VPS, "VPS")].filter((entry) =>
+      state.scopeIds.includes(entry.environmentId),
+    );
+    return {
+      scope: { kind: "all", environmentIds: state.scopeIds },
+      environments,
+      connectedEnvironments: environments.filter(
+        (entry) => !state.disconnected.some((gone) => gone.environmentId === entry.environmentId),
+      ),
+    } as never;
+  },
+}));
+
+import { BotsSettings } from "./BotsSettings";
+
+it("groups the bots by environment when the scope spans several", async () => {
+  state.scopeIds = [MAC, VPS];
+  state.disconnected = [];
+  await using screen = await render(<BotsSettings />);
+  await expect.element(screen.getByText("This Mac", { exact: true })).toBeInTheDocument();
+  await expect.element(screen.getByText("VPS", { exact: true })).toBeInTheDocument();
+  expect(
+    screen.container.querySelector(`[data-testid="settings-bots-${MAC}"]`)?.textContent,
+  ).toContain("Arthur Mac");
+  expect(
+    screen.container.querySelector(`[data-testid="settings-bots-${VPS}"]`)?.textContent,
+  ).toContain("Arthur VPS");
+});
+
+it("lists only the bots of the chosen environment, without a group", async () => {
+  state.scopeIds = [VPS];
+  state.disconnected = [];
+  await using screen = await render(<BotsSettings />);
+  await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("Arthur Mac");
+  expect(screen.container.querySelector('[data-testid^="settings-bots-"]')).toBeNull();
+});
+
+it("opens New bot on the chosen environment, and on none when the scope spans several", async () => {
+  state.disconnected = [];
+  state.scopeIds = [VPS];
+  {
+    await using screen = await render(<BotsSettings />);
+    await expect
+      .element(screen.getByRole("link", { name: "New bot" }))
+      .toHaveAttribute("href", expect.stringContaining(`environment=${VPS}`));
+  }
+  state.scopeIds = [MAC, VPS];
+  await using screen = await render(<BotsSettings />);
+  await expect
+    .element(screen.getByRole("link", { name: "New bot" }))
+    .toHaveAttribute("href", expect.not.stringContaining("environment="));
+});
+
+it("says when the chosen environment is disconnected", async () => {
+  state.scopeIds = [VPS];
+  state.disconnected = [{ environmentId: VPS, label: "VPS" }];
+  await using screen = await render(<BotsSettings />);
+  await expect
+    .element(screen.getByText("VPS is disconnected. Its bots are hidden until it reconnects."))
+    .toBeInTheDocument();
+  // No empty list under the note: it says why there is nothing.
+  expect(screen.container.textContent).not.toContain("New bot");
+});
