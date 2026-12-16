@@ -49,6 +49,7 @@ import {
 import { authScopesFlag } from "./authScopes.ts";
 import { baseDirFlag, DurationFromString } from "./config.ts";
 import { hostShellWord, resolveHostCliCommand } from "./invocation.ts";
+import { readAccessEnv, readServiceEnv } from "./service.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/yunoo/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -242,6 +243,17 @@ export const directPairingNotes = (
       ]
     : []),
 ];
+
+/** The Tailscale Serve port `yunoo up` saved, when the found server is the service that read it. */
+export const readSavedTailscalePort = Effect.fn("pair.readSavedTailscalePort")(function* (
+  target: DiscoveredPairTarget,
+) {
+  if (target.state.devUrl !== undefined || target.state.serviceManaged !== true) return undefined;
+  const { entries } = yield* readServiceEnv(target.baseDir);
+  const env = yield* readAccessEnv(entries);
+  const lan = Option.getOrElse(env.lan, () => false);
+  return env.tailscaleServe && !lan ? env.tailscaleServePort : undefined;
+});
 
 const formatPairOutput = (input: {
   readonly serverLabel: string;
@@ -620,7 +632,10 @@ export const pairCommand = Command.make("pair", {
 
       const notes: Array<string> = [];
       let pairingBaseUrl: string;
-      if (flags.tailscale) {
+      const savedTailscalePort = flags.tailscale
+        ? undefined
+        : yield* readSavedTailscalePort(target).pipe(Effect.orElseSucceed(() => undefined));
+      if (flags.tailscale || savedTailscalePort !== undefined) {
         // Serve stays on after this command exits, so refuse before turning it on.
         const policy = yield* ManagedPolicy.ManagedPolicy.pipe(Effect.provide(ManagedPolicy.layer));
         if (!ManagedLimits.allowsRemoteClients(policy)) {
@@ -631,7 +646,7 @@ export const pairCommand = Command.make("pair", {
         }
         const resolved = yield* resolveTailscalePairingBase({
           target,
-          servePort: flags.tailscaleServePort,
+          servePort: savedTailscalePort ?? flags.tailscaleServePort,
         });
         pairingBaseUrl = resolved.baseUrl;
         notes.push(...resolved.notes);

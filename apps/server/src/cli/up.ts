@@ -3,15 +3,12 @@ import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as NetService from "@yunoo/shared/Net";
 import {
   buildTailscaleHttpsBaseUrl,
-  DEFAULT_TAILSCALE_SERVE_PORT,
   disableTailscaleServe,
   holdsTailscaleServeRoot,
   readTailscaleOperatorUser,
   readTailscaleServeRootHolder,
   readTailscaleStatus,
 } from "@yunoo/tailscale";
-import * as Config from "effect/Config";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
 import * as Digest from "effect/crypto/Digest";
 import * as Mac from "effect/crypto/Mac";
@@ -75,16 +72,6 @@ interface Setup {
   readonly tailscaleUrl: string | null;
 }
 
-/** The access settings in `service.env` entries, parsed as the server parses them. */
-export const readAccessEnv = (entries: Readonly<Record<string, string>>) =>
-  Config.all({
-    lan: Config.Boolean("YUNOO_LAN").pipe(Config.option),
-    tailscaleServe: Config.Boolean("YUNOO_TAILSCALE_SERVE").pipe(Config.withDefault(false)),
-    tailscaleServePort: Config.Port("YUNOO_TAILSCALE_SERVE_PORT").pipe(
-      Config.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
-    ),
-  }).parse(ConfigProvider.fromEnv({ env: entries }));
-
 const readTailscaleUrl = (servePort: number) =>
   readTailscaleStatus.pipe(
     Effect.map((status) =>
@@ -102,7 +89,7 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* () {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* (yield* BootService.BootService).status;
   const { entries } = yield* CliService.readServiceEnv(baseDir);
-  const env = yield* readAccessEnv(entries);
+  const env = yield* CliService.readAccessEnv(entries);
   // Another home's service doesn't read this home's service.env.
   const servesThisHome = service.installed && service.otherBaseDir === undefined;
   const lan = Option.getOrElse(env.lan, () => servesThisHome);

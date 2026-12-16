@@ -88,7 +88,7 @@ The QR code and link only show in a terminal, and not with `--yes`. Otherwise `y
 Run `yunoo pair` on this server to pair a device.
 ```
 
-In the very first session, right after the install, the command in that message is shown with its full path (`/home/yunoo/.yunoo/runtime/versions/<version>/yunoo pair`). Once you connect as `yunoo` again, plain `yunoo pair` works. Run it whenever you need a new link.
+In the very first session, right after the install, the command in that message is shown with its full path (`/home/yunoo/.yunoo/runtime/versions/<version>/yunoo pair`). Once you connect as `yunoo` again, plain `yunoo pair` works. Run it whenever you need a new link. With Tailscale, it gives the same `https://` link as `yunoo up`; with Local network, a link on your server's address.
 
 With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH**, or choose **Connect to a yunoo server** on the welcome screen of a new app, and enter `yunoo@<this server>`.
 

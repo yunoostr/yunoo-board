@@ -1,6 +1,9 @@
 import * as NodeUtil from "node:util";
 
 import * as HostProcess from "@yunoo/shared/HostProcess";
+import { DEFAULT_TAILSCALE_SERVE_PORT } from "@yunoo/tailscale";
+import * as Config from "effect/Config";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -95,6 +98,16 @@ export const readServiceEnv = Effect.fn("cli.service.read_env")(function* (baseD
   );
   return { path, contents, entries: Object.fromEntries(entries) };
 });
+
+/** The access settings in `service.env` entries, parsed as the server parses them. */
+export const readAccessEnv = (entries: Readonly<Record<string, string>>) =>
+  Config.all({
+    lan: Config.Boolean("YUNOO_LAN").pipe(Config.option),
+    tailscaleServe: Config.Boolean("YUNOO_TAILSCALE_SERVE").pipe(Config.withDefault(false)),
+    tailscaleServePort: Config.Port("YUNOO_TAILSCALE_SERVE_PORT").pipe(
+      Config.withDefault(DEFAULT_TAILSCALE_SERVE_PORT),
+    ),
+  }).parse(ConfigProvider.fromEnv({ env: entries }));
 
 export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
   baseDir: string,
