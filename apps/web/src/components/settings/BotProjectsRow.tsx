@@ -7,6 +7,7 @@ import {
   type BotUpdateInput,
   type EnvironmentId,
 } from "@yunoo/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react";
 import { FolderPlusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { isElectron } from "~/env";
 import { ensureLocalApi } from "~/localApi";
 import { newProjectId } from "~/lib/utils";
 import { useProjects } from "~/state/entities";
+import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { projectEnvironment } from "~/state/projects";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -50,6 +52,7 @@ function AddFolderDialog(props: {
   const gt = useGT();
   const m = useMessages();
   const projects = useProjects();
+  const isLocal = useAtomValue(localEnvironmentIdAtom) === props.environmentId;
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
   const [folder, setFolder] = useState("");
   const [pending, setPending] = useState(false);
@@ -123,7 +126,7 @@ function AddFolderDialog(props: {
                   value={folder}
                   onChange={(event) => setFolder(event.target.value)}
                 />
-                {isElectron ? (
+                {isElectron && isLocal ? (
                   <Button type="button" variant="outline" onClick={() => void browse()}>
                     {gt`Browse`}
                   </Button>

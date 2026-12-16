@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingsBotFromPath } from "./settingsBotPaths";
+import { isSettingsBotsList, settingsBotFromPath } from "./settingsBotPaths";
 
 describe("settingsBotFromPath", () => {
   it("reads the environment and the bot", () => {
@@ -21,5 +21,14 @@ describe("settingsBotFromPath", () => {
     expect(settingsBotFromPath("/settings/bots")).toBeNull();
     expect(settingsBotFromPath("/settings/bots/")).toBeNull();
     expect(settingsBotFromPath("/settings/general")).toBeNull();
+  });
+});
+
+describe("isSettingsBotsList", () => {
+  it("is true on the list with or without a trailing slash, false on a bot", () => {
+    expect(isSettingsBotsList("/settings/bots")).toBe(true);
+    expect(isSettingsBotsList("/settings/bots/")).toBe(true);
+    expect(isSettingsBotsList("/settings/bots/vps/arthur")).toBe(false);
+    expect(isSettingsBotsList("/settings/scheduled-tasks")).toBe(false);
   });
 });

@@ -1,7 +1,12 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
-import { BotSkillName, YUNOO_COLORS, type YunooAccessory } from "@yunoo/contracts";
+import {
+  BotSkillName,
+  type EnvironmentId,
+  YUNOO_COLORS,
+  type YunooAccessory,
+} from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { T, useGT, useMessages } from "gt-react";
@@ -33,6 +38,8 @@ export function NewBotPage(props: {
   role: string;
   color: (typeof YUNOO_COLORS)[number];
   template?: "team-lead" | undefined;
+  /** The environment the page opens on, when the caller knows it. */
+  environmentId?: EnvironmentId | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -49,7 +56,7 @@ export function NewBotPage(props: {
     role: props.role,
     color: props.color,
     accessory: template?.accessory ?? null,
-    environmentId: null,
+    environmentId: props.environmentId ?? null,
   };
   const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
     draft.environmentId,
@@ -67,10 +74,10 @@ export function NewBotPage(props: {
       role: props.role,
       color: props.color,
       accessory: props.template === undefined ? null : TEAM_LEAD_TEMPLATE.accessory,
-      environmentId: null,
+      environmentId: props.environmentId ?? null,
     });
     return () => setDraft(null);
-  }, [props.role, props.color, props.template, setDraft]);
+  }, [props.role, props.color, props.template, props.environmentId, setDraft]);
 
   const suggested = matchAccessory(draft.role);
   const accessory: YunooAccessory = draft.accessory ?? suggested ?? "glasses";
