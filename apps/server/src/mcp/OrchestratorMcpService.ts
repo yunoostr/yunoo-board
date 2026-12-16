@@ -324,6 +324,8 @@ function errorMessage(error: unknown): string {
 // A bot's own automations; its owner sets any interval and count from the UI.
 const BOT_ACTIVE_AUTOMATIONS_MAX = 20;
 const BOT_MIN_INTERVAL_MS = 15 * 60_000;
+// Delegation chains are a few threads deep; a longer walk is a cycle.
+const BOT_LINEAGE_MAX_DEPTH = 32;
 
 function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask {
   return {
@@ -2551,6 +2553,38 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed((): string => botId),
         );
 
+  /**
+   * The bot the calling thread works for: its own, or else that of the thread that delegated it,
+   * up the chain. A task delegated from another environment names a thread there, which is not
+   * followed.
+   */
+  const callerBotId = Effect.fn("OrchestratorMcpService.callerBotId")(function* (
+    scope: McpInvocationScope,
+    thread: Pick<OrchestrationV2ThreadShell, "botId" | "lineage" | "delegatedFrom"> | undefined,
+  ): Effect.fn.Return<BotId | undefined, OrchestratorMcpFailure> {
+    let current = thread;
+    for (let depth = 0; depth < BOT_LINEAGE_MAX_DEPTH; depth++) {
+      if (current === undefined) return undefined;
+      if (current.botId !== undefined) return current.botId;
+      const parentThreadId =
+        current.delegatedFrom != null && current.delegatedFrom.environmentId === scope.environmentId
+          ? current.delegatedFrom.threadId
+          : current.lineage.relationshipToParent === "subagent"
+            ? current.lineage.parentThreadId
+            : null;
+      if (parentThreadId === null) return undefined;
+      current =
+        (yield* threadManagement
+          .getThreadShell(parentThreadId)
+          .pipe(Effect.mapError(threadManagementFailure))) ?? undefined;
+    }
+    // Refused rather than read as no bot, so a cycle cannot lift a bot's limits.
+    return yield* failure(
+      "orchestration_error",
+      "This thread's delegation chain is too long to find its bot.",
+    );
+  });
+
   /** In a bot's thread, a task that is not this bot's cannot be changed. */
   const requireOwnAutomation = Effect.fn("OrchestratorMcpService.requireOwnAutomation")(function* (
     task: ScheduledTask,
@@ -2635,7 +2669,7 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      const botId = parent?.thread.botId;
+      const botId = yield* callerBotId(scope, parent?.thread);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -2707,7 +2741,7 @@ const make = Effect.gen(function* () {
       function* (scope, input) {
         const { parent } = yield* loadCaller(scope, []);
         // A bot sees only its own automations, from every project unless one is named.
-        const botId = parent?.thread.botId;
+        const botId = yield* callerBotId(scope, parent?.thread);
         const projectId =
           input.projectId ?? (botId === undefined ? parent?.thread.projectId : undefined);
         const { tasks } = yield* scheduledTasks
@@ -2732,7 +2766,7 @@ const make = Effect.gen(function* () {
     updateScheduledTask: Effect.fn("OrchestratorMcpService.updateScheduledTask")(
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-        const botId = parent?.thread.botId;
+        const botId = yield* callerBotId(scope, parent?.thread);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, botId);
         if (botId !== undefined) {
           yield* requireBotAutomationLimits(
@@ -2821,7 +2855,7 @@ const make = Effect.gen(function* () {
         const existing = yield* loadScheduledTask(
           input.scheduledTaskId,
           limits,
-          parent?.thread.botId,
+          yield* callerBotId(scope, parent?.thread),
         );
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         yield* scheduledTasks

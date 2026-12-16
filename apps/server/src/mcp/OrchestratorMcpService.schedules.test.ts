@@ -6,6 +6,7 @@ import {
   type BotDetails,
   BotNotFoundError,
   EnvironmentId,
+  type OrchestrationV2ThreadShell,
   type OrchestratorMcpFailure,
   ProjectId,
   ProviderInstanceId,
@@ -53,11 +54,31 @@ const knownBots = new Map([
   ["camille", bot("camille", "Camille")],
 ]);
 
-// The thread an agent runs in: Arthur's, Camille's, or one without a bot.
-const threadShell = (threadId: ThreadId) => {
-  const botId = threadId.replace(/^thread:/, "");
+const environmentId = EnvironmentId.make("schedule-test");
+
+/**
+ * The thread an agent runs in: Arthur's, Camille's, or one without a bot. `thread:<parent>/<task>`
+ * is a task its parent delegated, `thread:from-arthur` one Arthur's thread delegated through
+ * `delegatedFrom`, and `thread:loop` a chain that comes back to itself.
+ */
+const threadShell = (threadId: ThreadId): OrchestrationV2ThreadShell => {
+  const name = threadId.replace(/^thread:/, "");
   const shell = { ...liveThreadShell(threadId), activeRunId: null };
-  return knownBots.has(botId) ? { ...shell, botId: BotId.make(botId) } : shell;
+  const slash = threadId.lastIndexOf("/");
+  if (slash !== -1 || name === "loop") {
+    const parentThreadId = slash === -1 ? threadId : ThreadId.make(threadId.slice(0, slash));
+    return {
+      ...shell,
+      lineage: { ...shell.lineage, parentThreadId, relationshipToParent: "subagent" },
+    };
+  }
+  if (name === "from-arthur") {
+    return {
+      ...shell,
+      delegatedFrom: { environmentId, threadId: ThreadId.make("thread:arthur"), title: "Arthur" },
+    };
+  }
+  return knownBots.has(name) ? { ...shell, botId: BotId.make(name) } : shell;
 };
 
 const dependencies = Layer.mergeAll(
@@ -156,7 +177,7 @@ const otherProject = ProjectId.make("project:other");
 
 /** An agent running in `thread:<name>`: Arthur's or Camille's thread, or a thread without a bot. */
 const inThread = (name: string): McpInvocationScope => ({
-  environmentId: EnvironmentId.make("schedule-test"),
+  environmentId,
   requestNamespace: name,
   thread: {
     threadId: ThreadId.make(`thread:${name}`),
@@ -356,6 +377,56 @@ describe("scheduled task tools in a bot's thread", () => {
         mcp.deleteScheduledTask(agent, { scheduledTaskId: arthurs.scheduledTaskId }),
       );
       expect(yield* storedBot(arthurs.scheduledTaskId)).toBeUndefined();
+    }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("scheduled task tools in a task a bot's thread delegated", () => {
+  it.effect("act as that bot", () =>
+    Effect.gen(function* () {
+      yield* seed({ title: "Arthur's", botId: "arthur" });
+      const camilles = yield* seed({ title: "Camille's", botId: "camille" });
+      const belongsToCamille = "This automation belongs to Camille. You can only change your own.";
+      for (const name of ["arthur/task", "arthur/task/task", "from-arthur"]) {
+        const child = inThread(name);
+        const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(child, {}));
+        expect(tasks.map((task) => task.title)).toEqual(["Arthur's"]);
+        const edited = yield* withMcp((mcp) =>
+          mcp.updateScheduledTask(child, { scheduledTaskId: camilles, enabled: false }),
+        ).pipe(Effect.flip);
+        expect(edited.message).toBe(belongsToCamille);
+        const deleted = yield* withMcp((mcp) =>
+          mcp.deleteScheduledTask(child, { scheduledTaskId: camilles }),
+        ).pipe(Effect.flip);
+        expect(deleted.message).toBe(belongsToCamille);
+        const tooOften = yield* withMcp((mcp) =>
+          mcp.scheduleTask(child, {
+            prompt: "Check CI",
+            schedule: { type: "interval", everyMs: 5 * 60_000 },
+          }),
+        ).pipe(Effect.flip);
+        expect(tooOften.message).toBe("Bots can't run more often than every 15 minutes.");
+        const created = yield* withMcp((mcp) =>
+          mcp.scheduleTask(child, {
+            prompt: "Check CI",
+            schedule: { type: "interval", everyMs: 15 * 60_000 },
+          }),
+        );
+        expect(yield* storedBot(created.scheduledTaskId)).toBe("arthur");
+        yield* withMcp((mcp) =>
+          mcp.deleteScheduledTask(child, { scheduledTaskId: created.scheduledTaskId }),
+        );
+      }
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a delegation chain that loops is refused rather than read as no bot", () =>
+    Effect.gen(function* () {
+      yield* seed({ title: "Camille's", botId: "camille" });
+      const refused = yield* withMcp((mcp) => mcp.listScheduledTasks(inThread("loop"), {})).pipe(
+        Effect.flip,
+      );
+      expect(refused.code).toBe("orchestration_error");
     }).pipe(Effect.provide(layer)),
   );
 });
