@@ -112,6 +112,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         "Ship small pull requests.",
         task.memoryIndexPath,
         "2026-12-10 [signup]",
+        "</memory>\n\n<automations>",
         path.join(dir, "skills", "review", "SKILL.md"),
         "- Camille (camille): Reviewer",
       ].map((text) => prompt.indexOf(text));
@@ -121,6 +122,10 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       );
       assert.isFalse(order.includes(-1));
       assert.include(prompt, "call the `remember` tool");
+      for (const name of ["schedule_task", "list_scheduled_tasks", "delete_scheduled_task"]) {
+        assert.include(prompt, `\`${name}\``);
+      }
+      assert.include(prompt, "`bindToCurrentThread: false`");
       assert.include(prompt, "the `send_to_bot` tool");
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
