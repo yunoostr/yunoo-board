@@ -1,4 +1,9 @@
-import { ProviderDriverKind, type ServerProviderModel } from "@yunoo/contracts";
+import {
+  ProviderDriverKind,
+  TrimmedNonEmptyString,
+  type ServerProviderModel,
+  type ServerProviderSubProvider,
+} from "@yunoo/contracts";
 import {
   noCompatibilityPolicy,
   type ProviderCompatibilityLookup,
@@ -21,6 +26,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { ChildProcess, type ChildProcessSpawner } from "effect/process";
 
 import type { OmpSettings } from "../settings.ts";
@@ -42,21 +48,76 @@ const OMP_DEFAULT_MODEL: ServerProviderModel = {
   capabilities: EMPTY_CAPABILITIES,
 };
 const MAX_OUTPUT_CHARS = 200;
+// `omp models` reads omp's cached catalog, so it needs more than the 4 s of `--version`.
+const MODELS_PROBE_TIMEOUT_MS = 10_000;
+
+// `--no-extensions`: a probe must not run code from an extension file. It can hide models that an
+// extension registers, and `omp acp` takes the same choice.
+const MODELS_ARGS = ["models", "--json", "--no-extensions"] as const;
 
 const NOT_INSTALLED_MESSAGE =
   "OhMyPi isn't installed. Install it with `curl -fsSL https://omp.sh/install | sh` or `brew install can1357/tap/omp`.";
 
-const ompModels = (settings: OmpSettings) =>
-  providerModelsFromSettings([OMP_DEFAULT_MODEL], settings.customModels, EMPTY_CAPABILITIES);
+/** The part of `omp models --json` yunoo reads: every model omp can run now, in omp's order. */
+const OmpModelList = Schema.fromJsonString(
+  Schema.Struct({
+    models: Schema.Array(
+      Schema.Struct({
+        provider: TrimmedNonEmptyString,
+        id: TrimmedNonEmptyString,
+        name: Schema.optional(Schema.String),
+      }),
+    ),
+  }),
+);
+const decodeOmpModelList = Schema.decodeUnknownOption(OmpModelList);
 
-const snapshot = (settings: OmpSettings, checkedAt: string, probe: ProviderProbeResult) =>
-  buildServerProvider({
-    presentation: OMP_PRESENTATION,
-    enabled: settings.enabled,
-    checkedAt,
-    models: ompModels(settings),
-    probe,
+type OmpModelListing = ReadonlyArray<(typeof OmpModelList.Type.models)[number]>;
+
+const ompModels = (settings: OmpSettings, listed: OmpModelListing = []) => {
+  const seen = new Set<string>();
+  const discovered = listed.flatMap((model): ReadonlyArray<ServerProviderModel> => {
+    // `<provider>/<id>` is the value `omp acp` takes in its `model` option.
+    const slug = `${model.provider}/${model.id}`;
+    if (seen.has(slug)) return [];
+    seen.add(slug);
+    return [
+      {
+        slug,
+        name: model.name?.trim() || model.id,
+        subProvider: model.provider,
+        isCustom: false,
+        capabilities: EMPTY_CAPABILITIES,
+      },
+    ];
   });
+  return providerModelsFromSettings(
+    [OMP_DEFAULT_MODEL, ...discovered],
+    settings.customModels,
+    EMPTY_CAPABILITIES,
+  );
+};
+
+const snapshot = (
+  settings: OmpSettings,
+  checkedAt: string,
+  probe: ProviderProbeResult,
+  listed: OmpModelListing = [],
+): ServerProviderDraft => {
+  const subProviders: ReadonlyArray<ServerProviderSubProvider> = [
+    ...new Set(listed.map((model) => model.provider)),
+  ].map((name) => ({ name }));
+  return {
+    ...buildServerProvider({
+      presentation: OMP_PRESENTATION,
+      enabled: settings.enabled,
+      checkedAt,
+      models: ompModels(settings, listed),
+      probe,
+    }),
+    ...(subProviders.length > 0 ? { subProviders } : {}),
+  };
+};
 
 export const buildInitialOmpProviderSnapshot = Effect.fn(
   "OmpProvider.buildInitialOmpProviderSnapshot",
@@ -77,12 +138,18 @@ const truncated = (text: string) => {
   return flat.length > MAX_OUTPUT_CHARS ? `${flat.slice(0, MAX_OUTPUT_CHARS)}…` : flat;
 };
 
-/** `omp --version` only: no session, so nothing starts and nothing is stored. */
-const runOmpVersion = Effect.fn("OmpProvider.runOmpVersion")(function* (
+/**
+ * Runs one passive omp command: `--version` or `models --json --no-extensions`. Neither starts a
+ * session or writes anything, and no probe runs `omp acp` or `omp models refresh`. It runs in
+ * `cwd`, a folder that belongs to no project, so omp finds no project-local configuration.
+ */
+const runOmp = Effect.fn("OmpProvider.runOmp")(function* (
   settings: OmpSettings,
   environment: NodeJS.ProcessEnv,
+  cwd: string,
+  args: ReadonlyArray<string>,
 ) {
-  const spawnCommand = yield* resolveSpawnCommand(settings.binaryPath, ["--version"], {
+  const spawnCommand = yield* resolveSpawnCommand(settings.binaryPath, args, {
     env: environment,
   });
   return yield* spawnAndCollect(
@@ -90,6 +157,7 @@ const runOmpVersion = Effect.fn("OmpProvider.runOmpVersion")(function* (
     ChildProcess.make(spawnCommand.command, spawnCommand.args, {
       env: environment,
       shell: spawnCommand.shell,
+      cwd,
     }),
   );
 });
@@ -97,6 +165,8 @@ const runOmpVersion = Effect.fn("OmpProvider.runOmpVersion")(function* (
 export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(function* (
   settings: OmpSettings,
   environment: NodeJS.ProcessEnv,
+  /** Where omp runs: a folder of yunoo's own, never a project folder. */
+  cwd: string,
   compatibility: ProviderCompatibilityLookup = noCompatibilityPolicy,
 ): Effect.fn.Return<ServerProviderDraft, never, ChildProcessSpawner.ChildProcessSpawner> {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
@@ -117,7 +187,7 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
   }
 
   const probeEnvironment = providerProbeEnvironment(environment);
-  const versionResult = yield* runOmpVersion(settings, probeEnvironment).pipe(
+  const versionResult = yield* runOmp(settings, probeEnvironment, cwd, ["--version"]).pipe(
     Effect.timeoutOption(resolveProviderProbeTimeoutMs("omp", DEFAULT_TIMEOUT_MS, environment)),
     Effect.result,
   );
@@ -157,10 +227,52 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
       message: `OhMyPi ${version} is too old. Update it with \`omp update\`.`,
     });
   }
-  return snapshot(settings, checkedAt, {
-    installed: true,
-    version,
-    status: "ready",
-    auth: { status: "unknown" },
-  });
+
+  const installed = { installed: true, version } as const;
+  const modelsResult = yield* runOmp(settings, probeEnvironment, cwd, MODELS_ARGS).pipe(
+    Effect.timeoutOption(
+      resolveProviderProbeTimeoutMs("omp", MODELS_PROBE_TIMEOUT_MS, environment),
+    ),
+    Effect.result,
+  );
+  // The provider stays usable without a list, so a failed probe keeps "OhMyPi default" alone.
+  const listFailed = (reason: string) =>
+    snapshot(settings, checkedAt, {
+      ...installed,
+      status: "ready",
+      auth: { status: "unknown" },
+      message: `Couldn't list OhMyPi models: ${reason}`,
+    });
+  if (Result.isFailure(modelsResult)) {
+    return listFailed("couldn't run `omp models --json`");
+  }
+  if (Option.isNone(modelsResult.success)) {
+    return listFailed("`omp models --json` timed out");
+  }
+  const modelsOutput = modelsResult.success.value;
+  if (modelsOutput.code !== 0) {
+    const printed = truncated(`${modelsOutput.stdout}\n${modelsOutput.stderr}`);
+    return listFailed(
+      `\`omp models --json\` failed with exit code ${modelsOutput.code}${printed === "" ? "" : `: ${printed}`}`,
+    );
+  }
+  const list = decodeOmpModelList(modelsOutput.stdout.trim());
+  if (Option.isNone(list)) {
+    return listFailed("`omp models --json` printed output yunoo can't read");
+  }
+  if (list.value.models.length === 0) {
+    return snapshot(settings, checkedAt, {
+      ...installed,
+      status: "warning",
+      auth: { status: "unauthenticated", type: "omp" },
+      message:
+        "No OhMyPi model is ready. Run `omp login` on the server, or add a provider API key in this instance's environment.",
+    });
+  }
+  return snapshot(
+    settings,
+    checkedAt,
+    { ...installed, status: "ready", auth: { status: "authenticated", type: "omp" } },
+    list.value.models,
+  );
 });

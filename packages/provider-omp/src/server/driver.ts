@@ -106,7 +106,12 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       haveSettingsChanged: haveProviderSnapshotSettingsChanged,
       initialSnapshot: (settings) =>
         buildInitialOmpProviderSnapshot(settings.provider).pipe(Effect.map(stampIdentity)),
-      checkProvider: checkOmpProviderStatus(effectiveConfig, processEnv, host.compatibility).pipe(
+      checkProvider: checkOmpProviderStatus(
+        effectiveConfig,
+        processEnv,
+        host.paths.baseDir,
+        host.compatibility,
+      ).pipe(
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       ),
