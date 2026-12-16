@@ -170,6 +170,7 @@ describe("yunoo pair", () => {
             state: yield* makePersistedServerRuntimeState({
               config: { host: "::1", devUrl: undefined },
               port: Number(new URL(origin).port),
+              serviceManaged: serviceEnv !== undefined,
             }),
           });
           const output = yield* captureStdout(
@@ -283,6 +284,58 @@ describe("yunoo pair", () => {
           }),
         ),
       ).pipe(Effect.provide(layerCliRuntime)),
+  );
+
+  it.effect.each([
+    {
+      title: "a server not started by the service",
+      serviceEnv: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      serviceManaged: false,
+      devUrl: undefined,
+      expected: (origin: string) => `Pairing URL: ${origin}/pair#token=`,
+    },
+    {
+      title: "a service with Local network access",
+      serviceEnv: "YUNOO_LAN=true\nYUNOO_TAILSCALE_SERVE=true\n",
+      serviceManaged: true,
+      devUrl: undefined,
+      expected: (origin: string) => `Pairing URL: ${origin}/pair#token=`,
+    },
+    {
+      title: "a dev server",
+      serviceEnv: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+      serviceManaged: true,
+      devUrl: new URL("http://127.0.0.1:5733"),
+      expected: () => "Pairing URL: http://127.0.0.1:5733/pair#token=",
+    },
+  ])(
+    "pairs directly, without Tailscale Serve, for $title",
+    ({ serviceEnv, serviceManaged, devUrl, expected }) =>
+      withDescriptorServer((origin) =>
+        Effect.gen(function* () {
+          const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-pair-test-"));
+          NodeFS.writeFileSync(NodePath.join(baseDir, "service.env"), serviceEnv);
+          yield* persistServerRuntimeState({
+            path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+            state: yield* makePersistedServerRuntimeState({
+              config: { host: "127.0.0.1", devUrl },
+              port: Number(new URL(origin).port),
+              serviceManaged,
+            }),
+          });
+
+          const output = yield* captureStdout(
+            runCli(["pair", "--base-dir", baseDir]).pipe(
+              Effect.provideService(
+                ChildProcessSpawner.ChildProcessSpawner,
+                ChildProcessSpawner.make(() => Effect.die("tailscale must not run")),
+              ),
+            ),
+          );
+
+          assert.include(output, expected(origin));
+        }),
+      ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("mints a token and prints a QR pairing URL for a live server", () =>

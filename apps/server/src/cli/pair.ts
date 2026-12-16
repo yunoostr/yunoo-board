@@ -244,11 +244,11 @@ export const directPairingNotes = (
     : []),
 ];
 
-/** The Tailscale Serve port `yunoo up` saved, when that is the access it chose for this home. */
+/** The Tailscale Serve port `yunoo up` saved, when the found server is the service that read it. */
 export const readSavedTailscalePort = Effect.fn("pair.readSavedTailscalePort")(function* (
   target: DiscoveredPairTarget,
 ) {
-  if (target.state.devUrl !== undefined) return undefined;
+  if (target.state.devUrl !== undefined || target.state.serviceManaged !== true) return undefined;
   const { entries } = yield* readServiceEnv(target.baseDir);
   const env = yield* readAccessEnv(entries);
   const lan = Option.getOrElse(env.lan, () => false);
