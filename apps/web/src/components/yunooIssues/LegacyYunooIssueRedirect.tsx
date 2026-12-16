@@ -2,8 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Navigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { readIssueListPreferences } from "../issue/issueListPreferences";
-import { YUNOO_SOURCE } from "../issue/issuesSearch.logic";
+import { YUNOO_SOURCE, readIssueListPreferences } from "../issue/issueListPreferences";
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { useEnvironmentYunooIssues } from "~/state/yunooIssues";
 import { legacyYunooIssueTarget } from "./yunooIssues.logic";

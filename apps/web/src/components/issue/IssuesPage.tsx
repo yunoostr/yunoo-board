@@ -57,6 +57,7 @@ import {
   useIssueIntentPrefetch,
 } from "~/components/issue/useIssueIntentPrefetch";
 import {
+  YUNOO_SOURCE,
   issueListPreferences,
   writeIssueListPreferences,
   type IssueListPreferences,
@@ -74,12 +75,7 @@ import {
 import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
-import {
-  YUNOO_SOURCE,
-  issueFilterProjects,
-  issueListTargets,
-  issueProjectKeys,
-} from "./issuesSearch.logic";
+import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { useInboxShortcut } from "../inbox/useInboxShortcut";
 import { YunooIssuesGroup } from "../yunooIssues/YunooIssuesGroup";
 import { YunooIssuesView } from "../yunooIssues/YunooIssuesView";
@@ -247,8 +243,14 @@ export function IssuesPage() {
   );
   const hiddenProjects = issueProjectKeys(search.hideProjects);
 
-  // The Yunoo source is read from the environments' own issue lists, not from a tracker.
-  const yunooOnly = search.host === YUNOO_SOURCE;
+  // The Yunoo source is read from the environments' own issue lists, not from a tracker. A link to
+  // a tracker issue wins over it: the page then shows the list with the issue's panel.
+  const trackerSelected = Boolean(
+    search.tracker && search.scope && search.key && search.selectedProjectId,
+  );
+  const yunooOnly = search.host === YUNOO_SOURCE && !trackerSelected;
+  // The tracker the list is narrowed to: the Yunoo source is not one.
+  const trackerHost = search.host === YUNOO_SOURCE ? undefined : search.host;
   const yunooProjects = useYunooIssueProjects();
   const { issues: yunooIssues } = useEnvironmentYunooIssues();
   const [creating, setCreating] = useState(false);
@@ -267,7 +269,7 @@ export function IssuesPage() {
     state: search.status,
     involvement: search.who,
     limit: PAGE_SIZE,
-    ...(search.host && !yunooOnly ? { host: search.host } : {}),
+    ...(trackerHost ? { host: trackerHost } : {}),
     ...(debouncedQuery ? { query: debouncedQuery } : {}),
     ...(search.label?.length ? { labels: search.label } : {}),
     ...(search.assignee ? { assignee: search.assignee } : {}),
@@ -347,7 +349,7 @@ export function IssuesPage() {
   // Rows grouped per tracker account, so a tracker that cannot be read says so where its rows
   // would be, and each tracker's rows carry on from their own cursors.
   // The server names every tracker so the menu can switch hosts, but reads only the chosen one.
-  const chosenHost = search.host?.toLowerCase();
+  const chosenHost = trackerHost?.toLowerCase();
   // A server older than `excludeProjectIds` still answers for hidden projects.
   const shown =
     chosenHost || hiddenProjects.size > 0
@@ -394,7 +396,7 @@ export function IssuesPage() {
 
   const hostOptions = hostOptionsFor(
     [...held.values()].flatMap((page) => page.answer.trackers),
-    search.host,
+    trackerHost,
     resolve,
   );
 
@@ -752,11 +754,14 @@ export function IssuesPage() {
     </div>
   );
 
+  // New issue creates a Yunoo issue: with trackers on the page, the label says which kind.
+  const severalSources = !yunooOnly && hostOptions.length > 2;
+
   // Where the issues come from: every source, Yunoo itself, or one tracker.
   const sourceMenu = (
     <FilterMenu
       label={gt`Filter by source`}
-      value={search.host ?? ""}
+      value={yunooOnly ? YUNOO_SOURCE : (trackerHost ?? "")}
       options={hostOptions}
       onChange={(host) =>
         updateSearch({
@@ -818,7 +823,7 @@ export function IssuesPage() {
             >
               <Button size="sm" disabled={!canCreate} onClick={openCreate}>
                 <PlusIcon aria-hidden />
-                <T>New issue</T>
+                {severalSources ? <T>New Yunoo issue</T> : <T>New issue</T>}
                 <Kbd>C</Kbd>
               </Button>
               <PanelLayoutControls
@@ -930,12 +935,20 @@ export function IssuesPage() {
                     <RefreshIcon size="md" refreshing={list.isPending} />
                   </Button>
                 </div>
-                {search.host ? null : (
+                {trackerHost || search.label?.length || search.assignee ? null : (
                   <YunooIssuesGroup
                     state={search.status}
                     involvement={search.who}
                     query={debouncedQuery}
                     order={search.order ?? "updated"}
+                    hidden={(issue) =>
+                      hiddenProjects.has(
+                        pullRequestProjectKey({
+                          environmentId: issue.environmentId,
+                          id: issue.projectId,
+                        }),
+                      )
+                    }
                   />
                 )}
                 {listBody}

@@ -8,11 +8,8 @@ import {
 } from "@yunoo/contracts";
 import type { IssueListTarget } from "@yunoo/client-runtime/state/issues";
 
-import { boundIssueFilterText } from "./issueListPreferences";
+import { YUNOO_SOURCE, boundIssueFilterText } from "./issueListPreferences";
 import type { IssuesSearch } from "./IssuesPage";
-
-/** The `host` filter that picks the issues of yunoo itself instead of a tracker's. */
-export const YUNOO_SOURCE = "yunoo";
 
 /** The page's search with one Yunoo issue open: the Yunoo source, and no tracker issue beside it. */
 export const yunooIssueSearch = (

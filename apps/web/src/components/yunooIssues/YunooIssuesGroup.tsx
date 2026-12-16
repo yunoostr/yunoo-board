@@ -6,6 +6,7 @@ import { useEnvironmentYunooIssues } from "~/state/yunooIssues";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { YunooIssueRow } from "./YunooIssueRow";
 import {
+  type EnvironmentYunooIssue,
   botsOfEnvironment,
   environmentKey,
   hasSeveralIssueEnvironments,
@@ -21,12 +22,14 @@ export function YunooIssuesGroup(props: {
   readonly involvement: IssueInvolvement;
   readonly query: string;
   readonly order: IssueListSort;
+  /** Left out, as the list leaves out the issues of the projects it hides. */
+  readonly hidden: (issue: EnvironmentYunooIssue) => boolean;
 }) {
   const gt = useGT();
   const { issues, loaded } = useEnvironmentYunooIssues();
   const { entries: botEntries } = useEnvironmentBots();
   const disconnected = useDisconnectedEnvironments();
-  const shown = issuesForListFilters(issues, props);
+  const shown = issuesForListFilters(issues, props).filter((issue) => !props.hidden(issue));
   const showEnvironment = hasSeveralIssueEnvironments(issues);
   return (
     <section

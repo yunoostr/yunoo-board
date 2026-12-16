@@ -260,7 +260,9 @@ describe("IssuesPage sources", () => {
     await using screen = await renderPage({ who: "all", status: "open" });
     await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: /Tracker issue/ })).toBeInTheDocument();
-    await expect.element(screen.getByRole("button", { name: /New issue/ })).toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+      .toBeInTheDocument();
     await expect
       .element(screen.getByRole("heading", { name: /Yunoo.*1 issue/ }))
       .toBeInTheDocument();
@@ -284,5 +286,63 @@ describe("IssuesPage sources", () => {
     await expect.element(screen.getByRole("button", { name: "Board" })).toBeInTheDocument();
     await expect.element(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Tracker issue").elements()).toHaveLength(0);
+  });
+
+  it("opens a tracker issue link even with the Yunoo source in the address", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ ...selectedIssue, host: "yunoo" });
+    await expect
+      .element(screen.getByRole("button", { name: /Tracker issue/ }))
+      .toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /^Board$/ }).elements()).toHaveLength(0);
+    expect(panelSurfaces()).toHaveLength(1);
+  });
+
+  it("hides the Yunoo group under a label or assignee filter, and the projects the list hides", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    const list = { who: "all", status: "open" };
+    {
+      await using screen = await renderPage({ ...list, assignee: "alice" });
+      await expect
+        .element(screen.getByRole("button", { name: /Tracker issue/ }))
+        .toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+    {
+      await using screen = await renderPage({ ...list, label: ["bug"] as never });
+      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+    {
+      await using screen = await renderPage({
+        ...list,
+        hideProjects: [[environmentId, yunooIssue.projectId]] as never,
+      });
+      await expect
+        .element(screen.getByText("No issues under these filters.").first())
+        .toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+  });
+
+  it("says New Yunoo issue when trackers share the page, New issue on the Yunoo source alone", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    {
+      await using screen = await renderPage({ who: "all", status: "open" });
+      await expect
+        .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+        .toBeInTheDocument();
+    }
+    {
+      await using screen = await renderPage({ who: "all", status: "open", host: "yunoo" });
+      await expect
+        .element(screen.getByRole("button", { name: /^New issue/ }).first())
+        .toBeInTheDocument();
+    }
   });
 });
