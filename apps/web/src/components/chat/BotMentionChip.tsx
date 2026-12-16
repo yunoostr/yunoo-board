@@ -2,22 +2,22 @@ import type { EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { FolderIcon } from "lucide-react";
 
-import { usePrimaryBots } from "~/state/bots";
+import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { BotFace } from "../bots/BotFace";
 import { ContextChipPopover } from "../contextChipParts";
 
-/** The `bot:<id>` or `project:<id>` in a prompt; text again once it is gone or the composer is on another server. */
+/** The `bot:<id>` or `project:<id>` in a prompt; text again once it is gone. */
 export function BotMentionChip(props: {
   environmentId: EnvironmentId | null;
   mentionId: string;
   source: string;
 }) {
   const gt = useGT();
-  const primary = usePrimaryBots();
+  const { bots } = useBotsOf(props.environmentId);
   const projects = useProjects();
-  const { environmentId, bots } = primary;
-  if (props.environmentId !== environmentId) return props.source;
+  const { environmentId } = props;
+  if (environmentId === null) return props.source;
   if (props.source.startsWith("project:")) {
     const project = projects.find(
       (candidate) => candidate.environmentId === environmentId && candidate.id === props.mentionId,

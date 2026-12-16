@@ -1,10 +1,16 @@
 import { T } from "gt-react";
 import { Link } from "@tanstack/react-router";
-import type { BotId, EnvironmentId } from "@yunoo/contracts";
 import { openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useEnvironmentBots } from "../state/bots";
+import { useProjects } from "../state/entities";
+import {
+  type EnvironmentBot,
+  hasSeveralEnvironments,
+  resolveBotLaunchProject,
+} from "./bots/botAddress.logic";
+import { BotEnvironmentBadge } from "./bots/BotEnvironment";
 import { BotFace } from "./bots/BotFace";
 import { BrandMark } from "./bots/BrandMark";
 import { SidebarInset } from "./ui/sidebar";
@@ -14,18 +20,27 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 export function NoActiveThreadState() {
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
   const { entries, loaded } = useEnvironmentBots();
-  // Until the composer reads the bots of the thread's environment, a thread of another one would
-  // not find the bot it was given: offer only the default project's own.
-  const offered = defaultProjectRef
-    ? entries.filter((entry) => entry.environmentId === defaultProjectRef.environmentId)
-    : entries;
-  const start = async (bot: { environmentId: EnvironmentId; id: BotId } | null) => {
-    if (!defaultProjectRef) return openCommandPalette({ open: "new-thread-in" });
-    const started = await handleNewThread(defaultProjectRef);
+  const projects = useProjects();
+  const showEnvironment = hasSeveralEnvironments(entries);
+  // A bot's task starts in a project of the bot's environment, wherever the default project is.
+  const start = async (entry: EnvironmentBot | null) => {
+    const projectRef =
+      entry === null
+        ? defaultProjectRef
+        : resolveBotLaunchProject({ entry, projects, defaultProjectRef });
+    if (!projectRef) {
+      return openCommandPalette({
+        open: "new-thread-in",
+        ...(entry
+          ? { botLaunch: { environmentId: entry.environmentId, botId: entry.bot.id } }
+          : {}),
+      });
+    }
+    const started = await handleNewThread(projectRef);
     if (started) {
       useComposerDraftStore
         .getState()
-        .setDraftThreadContext(started.draftId, { botId: bot?.id ?? null });
+        .setDraftThreadContext(started.draftId, { botId: entry?.bot.id ?? null });
     }
   };
   return (
@@ -62,15 +77,18 @@ export function NoActiveThreadState() {
               <T>Ask your team something…</T>
             </button>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {offered.map(({ environmentId, bot }) => (
+              {entries.map((entry) => (
                 <button
-                  key={`${environmentId}:${bot.id}`}
+                  key={`${entry.environmentId}:${entry.bot.id}`}
                   type="button"
                   className="flex items-center gap-1.5 rounded-full border border-border py-1 pr-3 pl-1.5 text-sm text-foreground outline-hidden ring-ring hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset"
-                  onClick={() => void start({ environmentId, id: bot.id })}
+                  onClick={() => void start(entry)}
                 >
-                  <BotFace environmentId={environmentId} bot={bot} size={20} />
-                  {bot.name}
+                  <BotFace environmentId={entry.environmentId} bot={entry.bot} size={20} />
+                  {entry.bot.name}
+                  {showEnvironment ? (
+                    <BotEnvironmentBadge environmentId={entry.environmentId} />
+                  ) : null}
                 </button>
               ))}
               {loaded && entries.length === 0 ? (

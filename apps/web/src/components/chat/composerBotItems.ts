@@ -26,12 +26,18 @@ function matchesBot(bot: Bot, query: string) {
 
 type Heading = NonNullable<BotItem["heading"]>;
 
-function toBotItems(bots: ReadonlyArray<Bot>, query: string, heading: Heading): BotItem[] {
+function toBotItems(
+  environmentId: EnvironmentId,
+  bots: ReadonlyArray<Bot>,
+  query: string,
+  heading: Heading,
+): BotItem[] {
   return bots
     .filter((bot) => matchesBot(bot, query))
     .map((bot, index) => ({
       id: `bot:${bot.id}`,
       type: "bot",
+      environmentId,
       bot,
       label: bot.name,
       description: bot.role,
@@ -45,6 +51,7 @@ function toBotItems(bots: ReadonlyArray<Bot>, query: string, heading: Heading): 
  * others says so.
  */
 export function matchComposerBotItems(input: {
+  readonly environmentId: EnvironmentId;
   readonly bots: ReadonlyArray<Bot>;
   readonly projectId: ProjectId;
   readonly query: string;
@@ -57,8 +64,9 @@ export function matchComposerBotItems(input: {
   const query = foldSearchQuery(input.query);
   const onProject = input.bots.filter((bot) => bot.projects.includes(input.projectId));
   return [
-    ...toBotItems(onProject, query, { title: input.headings.project }),
+    ...toBotItems(input.environmentId, onProject, query, { title: input.headings.project }),
     ...toBotItems(
+      input.environmentId,
       input.bots.filter((bot) => !bot.projects.includes(input.projectId)),
       query,
       {
@@ -108,6 +116,7 @@ export function matchComposerBotThreadItems(input: {
   return [
     ...projects,
     ...toBotItems(
+      input.environmentId,
       input.bots.filter((bot) => bot.id !== input.bot.id),
       query,
       { title: input.headings.bots },

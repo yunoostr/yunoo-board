@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 
-import { useBotMemory, usePrimaryBots } from "~/state/bots";
+import { useBotMemory, useBotsOf } from "~/state/bots";
 import { Badge } from "../ui/badge";
 import { BotMoodFace } from "./BotFace";
 import { parseMemoryIndex } from "./botProfile.logic";
@@ -13,9 +13,9 @@ export function BotPanelBlock(props: {
   readonly environmentId: EnvironmentId;
   readonly botId: BotId;
 }) {
-  const primary = usePrimaryBots();
-  const bot = primary.bots.find((candidate) => candidate.id === props.botId);
-  if (primary.environmentId !== props.environmentId || bot === undefined) return null;
+  const { bots } = useBotsOf(props.environmentId);
+  const bot = bots.find((candidate) => candidate.id === props.botId);
+  if (bot === undefined) return null;
   return <BotPanelContent environmentId={props.environmentId} bot={bot} />;
 }
 

@@ -1,6 +1,7 @@
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  buildEnvironmentProjectPickerEntries,
   buildSidebarProjectPickerEntries,
   buildSidebarProjectSnapshots,
 } from "./sidebarProjectGrouping";
@@ -169,5 +170,39 @@ describe("environment grouping", () => {
       environmentId: primaryEnvironmentId,
       id: fallbackPrimary.id,
     });
+  });
+
+  it("lists only the projects of one environment for a bot's task", () => {
+    const shared = {
+      title: "shared",
+      workspaceRoot: "/tmp/shared",
+      repositoryIdentity,
+    };
+    const onPrimary = makeProject({ ...shared, id: ProjectId.make("shared-primary") });
+    const onRemote = makeProject({
+      ...shared,
+      id: ProjectId.make("shared-remote"),
+      environmentId: remoteEnvironmentId,
+    });
+    const primaryOnly = makeProject({
+      id: ProjectId.make("primary-only"),
+      title: "primary-only",
+      workspaceRoot: "/tmp/primary-only",
+    });
+    const groups = buildSidebarProjectSnapshots({
+      projects: [onPrimary, onRemote, primaryOnly],
+      settings: defaultGroupingSettings,
+      primaryEnvironmentId,
+      resolveEnvironmentLabel: () => null,
+    });
+
+    const entries = buildEnvironmentProjectPickerEntries({
+      groups,
+      environmentId: remoteEnvironmentId,
+      preferredProjectRef: { environmentId: primaryEnvironmentId, projectId: onPrimary.id },
+    });
+
+    expect(entries.map((entry) => entry.targetProject.id)).toEqual([onRemote.id]);
+    expect(entries.map((entry) => entry.isPreferred)).toEqual([false]);
   });
 });

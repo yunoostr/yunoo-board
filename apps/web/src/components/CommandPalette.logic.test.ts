@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
 import type { Thread } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
@@ -14,6 +14,20 @@ import {
 } from "./CommandPalette.logic";
 
 describe("reduceCommandPaletteUiState", () => {
+  it("keeps the bot a new thread is opened for", () => {
+    const state = reduceCommandPaletteUiState(
+      { open: false, mode: "command", openIntent: null, session: 0 },
+      {
+        _tag: "OpenNewThreadIn",
+        botLaunch: { environmentId: EnvironmentId.make("vps"), botId: BotId.make("arthur") },
+      },
+    );
+    expect(state.openIntent).toEqual({
+      kind: "new-thread-in",
+      botLaunch: { environmentId: "vps", botId: "arthur" },
+    });
+  });
+
   it("starts a new session when a shortcut replaces the active mode", () => {
     let state: CommandPaletteUiState = {
       open: false,
