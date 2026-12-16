@@ -1,6 +1,6 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useNavigate } from "@tanstack/react-router";
-import type { Bot, BotId, BotMemoryPath, BotMessage, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { ArrowLeftIcon, PencilIcon } from "lucide-react";
 import { part, plural, T, useGT, useLocale, useMessages } from "gt-react";
 import { useState, type ReactNode } from "react";
@@ -12,7 +12,7 @@ import {
   useBotMemory,
   useDisconnectedEnvironments,
   useEnvironmentBots,
-  usePrimaryBotMail,
+  useBotMail,
 } from "~/state/bots";
 import { useEnvironment } from "~/state/environments";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
@@ -44,7 +44,6 @@ import {
   type MemoryEntry,
 } from "./botProfile.logic";
 
-const NO_MAIL: ReadonlyArray<BotMessage> = [];
 const TAB_CLASS =
   "-mb-px cursor-pointer border-b-2 border-transparent px-1 pb-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground data-[selected]:border-foreground data-[selected]:text-foreground";
 const CARD_CLASS = "divide-y divide-border overflow-hidden rounded-xl border bg-card";
@@ -447,9 +446,7 @@ function ActivityTab(props: {
 }) {
   const gt = useGT();
   const shortDateTime = useShortDateTime();
-  const mail = usePrimaryBotMail();
-  // The mail is the primary environment's for now: another environment's bot has none to show.
-  const messages = mail.environmentId === props.environmentId ? mail.messages : NO_MAIL;
+  const messages = useBotMail(props.environmentId);
   const { entries: environmentBots, loaded } = useEnvironmentBots();
   const bots = environmentBots.flatMap((entry) =>
     entry.environmentId === props.environmentId ? [entry.bot] : [],

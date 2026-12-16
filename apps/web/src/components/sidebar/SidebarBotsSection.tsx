@@ -6,7 +6,7 @@ import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
 import { cn } from "~/lib/utils";
-import { useCanCreateBot, useEnvironmentBots, usePrimaryBotMail } from "~/state/bots";
+import { useCanCreateBot, useBotMail, useEnvironmentBots } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
@@ -35,15 +35,17 @@ function BotRow(props: {
   threads: ReadonlyArray<BotThread>;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
-  /** The names of the bots a thread waits on. */
-  waitedOn: (thread: BotThread) => ReadonlyArray<string>;
+  /** The bots of the same environment: the only ones this bot can write to. */
+  team: ReadonlyArray<Bot>;
   onOpen: () => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const [collapsed, setCollapsed] = useState(false);
+  const mail = useBotMail(props.environmentId);
+  const waitedOn = (thread: BotThread) => botsWaitedOn(mail, props.team, thread.id);
   const { running, needsDecision } = summarizeBotThreads(props.threads);
-  const waiting = props.threads.some((thread) => isWaiting(thread, props.waitedOn(thread)));
+  const waiting = props.threads.some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
   return (
     <li className="list-none" data-mood={mood}>
@@ -144,7 +146,7 @@ function BotRow(props: {
       {collapsed || props.threads.length === 0 ? null : (
         <ul className="flex flex-col gap-px ps-5">
           {props.threads.map((thread) => {
-            const waitedOn = props.waitedOn(thread);
+            const waitedNames = waitedOn(thread);
             return (
               <li key={thread.id} className="list-none">
                 <button
@@ -166,13 +168,13 @@ function BotRow(props: {
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
                         {gt`Waiting for you`}
                       </span>
-                    ) : isWaiting(thread, waitedOn) ? (
+                    ) : isWaiting(thread, waitedNames) ? (
                       <span
                         data-testid={`sidebar-bot-thread-waiting-${thread.id}`}
                         className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
                       >
                         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" />
-                        {gt`Waiting on ${{ names: waitedOn.join(", ") }}`}
+                        {gt`Waiting on ${{ names: waitedNames.join(", ") }}`}
                       </span>
                     ) : null}
                   </span>
@@ -197,12 +199,7 @@ export function SidebarBotsSection(props: {
   const canCreate = useCanCreateBot();
   const { entries, loaded } = useEnvironmentBots();
   const threads = useVisibleThreadShells();
-  const mail = usePrimaryBotMail();
   const showEnvironment = hasSeveralEnvironments(entries);
-  // The mail is the primary environment's for now: the other environments' bots wait on nobody.
-  const mailBots = entries
-    .filter((entry) => entry.environmentId === mail.environmentId)
-    .map((entry) => entry.bot);
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
@@ -264,7 +261,9 @@ export function SidebarBotsSection(props: {
               threads={botThreads(threads, environmentId, bot.id).filter(
                 (thread) => thread.settledAt === null,
               )}
-              waitedOn={(thread) => botsWaitedOn(mail.messages, mailBots, thread.id)}
+              team={entries
+                .filter((entry) => entry.environmentId === environmentId)
+                .map((entry) => entry.bot)}
               onOpen={() => props.onOpenBot(environmentId, bot)}
               onOpenThread={props.onOpenThread}
             />
