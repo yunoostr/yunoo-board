@@ -12,6 +12,7 @@ import {
   type OrchestrationV2DelegatedFrom,
   type OrchestrationV2WorkflowOrigin,
   type OrchestrationV2LinkOrigin,
+  type OrchestrationV2OriginBot,
   type OrchestrationV2ProviderThreadNativeMetadata,
   type OrchestrationV2ThreadProjection,
   type ProviderDriverKind,
@@ -117,8 +118,8 @@ export interface ThreadLaunchInput {
   readonly interactionMode: ProviderInteractionMode;
   readonly toolOverrides?: ThreadToolOverrides;
   readonly botId?: BotId;
-  /** The bot whose work an agent opens this thread from; see the thread's `originBotId`. */
-  readonly originBotId?: BotId;
+  /** The bot whose work an agent opens this thread from; see the thread's `originBot`. */
+  readonly originBot?: OrchestrationV2OriginBot;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
@@ -1636,7 +1637,7 @@ const make = Effect.gen(function* () {
                   : { toolOverrides: input.toolOverrides }),
                 ...(input.group === undefined ? {} : { group: input.group }),
                 ...(input.botId === undefined ? {} : { botId: input.botId }),
-                ...(input.originBotId === undefined ? {} : { originBotId: input.originBotId }),
+                ...(input.originBot === undefined ? {} : { originBot: input.originBot }),
                 ...(input.importedNativeThread === undefined
                   ? {}
                   : { importedNativeThread: input.importedNativeThread }),

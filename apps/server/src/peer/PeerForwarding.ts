@@ -198,7 +198,7 @@ const make = Effect.gen(function* () {
           };
     // So the bot's automation limits hold there too. A linked caller passes on the bot it came with.
     const senderBotId =
-      caller === undefined ? scope.client?.senderBotId : (caller.botId ?? caller.originBotId);
+      caller === undefined ? scope.client?.senderBotId : (caller.botId ?? caller.originBot?.botId);
     return yield* peers.call({
       environmentId,
       tool: toolName,

@@ -2759,7 +2759,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             branch: null,
             worktreePath: cwd,
             // Opened from the bot Arthur's work, so what it creates keeps his automation limits.
-            originBotId: BotId.make("arthur"),
+            originBot: { botId: BotId.make("arthur") },
           });
           yield* orchestrator.dispatch({
             type: "message.dispatch",
@@ -2785,7 +2785,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(child.providerInstanceId, selection.instanceId);
           assert.equal(child.model, selection.model);
           const created = (yield* orchestrator.getThreadProjection(child.threadId)).thread;
-          assert.equal(created.originBotId, "arthur");
+          assert.deepEqual(created.originBot, { botId: BotId.make("arthur") });
           assert.equal(created.botId, undefined);
           assert.deepEqual(yield* service.createThreads(scope, request), first);
 

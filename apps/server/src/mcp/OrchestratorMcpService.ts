@@ -14,6 +14,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
+  type OrchestrationV2OriginBot,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type OrchestrationV2TurnItem,
@@ -2553,21 +2554,41 @@ const make = Effect.gen(function* () {
 
   /**
    * The bot whose automations the caller works under: its thread's own bot, or the one the server
-   * stamped when an agent opened the thread from a bot's work (`originBotId`). A linked
-   * environment's agent has no thread here and brings its bot in `yunoo-sender-bot`.
+   * stamped when an agent opened the thread from a bot's work (`originBot`). A linked
+   * environment's agent has no thread here: it names its bot in `yunoo-sender-bot`, and the link
+   * session it authenticated with marks that bot as one of the linked environment.
    */
-  const callerBotId = (
+  const callerBot = (
     scope: McpInvocationScope,
-    thread: Pick<OrchestrationV2ThreadShell, "botId" | "originBotId"> | undefined,
-  ): BotId | undefined =>
-    thread === undefined ? scope.client?.senderBotId : (thread.botId ?? thread.originBotId);
+    thread: Pick<OrchestrationV2ThreadShell, "botId" | "originBot"> | undefined,
+  ): OrchestrationV2OriginBot | undefined => {
+    if (thread !== undefined) {
+      return thread.botId === undefined ? thread.originBot : { botId: thread.botId };
+    }
+    const client = scope.client;
+    return client?.linked === true && client.senderBotId !== undefined
+      ? { botId: client.senderBotId, linkSessionId: client.sessionId }
+      : undefined;
+  };
+
+  /**
+   * A linked environment's bot owns no automation here, and its id can match a bot here that is
+   * not it, so it may see, change or create none.
+   */
+  const linkedBotRefusal = () =>
+    failure(
+      "invalid_request",
+      "You work for a bot of a linked environment. Its automations live on that environment, so you cannot schedule or change any here.",
+    );
 
   /** In a bot's thread, a task that is not this bot's cannot be changed. */
   const requireOwnAutomation = Effect.fn("OrchestratorMcpService.requireOwnAutomation")(function* (
     task: ScheduledTask,
-    callerBotId: BotId | undefined,
+    bot: OrchestrationV2OriginBot | undefined,
   ) {
-    if (callerBotId === undefined || task.botId === callerBotId) return;
+    if (bot === undefined) return;
+    if (bot.linkSessionId !== undefined) return yield* linkedBotRefusal();
+    if (task.botId === bot.botId) return;
     return yield* failure(
       "invalid_request",
       task.botId === undefined
@@ -2618,13 +2639,13 @@ const make = Effect.gen(function* () {
       readonly runtimeMode: RuntimeMode;
       readonly interactionMode: ProviderInteractionMode;
     },
-    callerBotId: BotId | undefined,
+    bot: OrchestrationV2OriginBot | undefined,
   ): Effect.fn.Return<ScheduledTask, OrchestratorMcpFailure> {
     const task = (yield* allScheduledTasks).find((candidate) => candidate.id === scheduledTaskId);
     if (task === undefined) {
       return yield* failure("task_not_found", `Scheduled task ${scheduledTaskId} was not found.`);
     }
-    yield* requireOwnAutomation(task, callerBotId);
+    yield* requireOwnAutomation(task, bot);
     yield* requireScheduledTaskWithinLimits(task, limits);
     return task;
   });
@@ -2646,7 +2667,9 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      const botId = callerBotId(scope, parent?.thread);
+      const bot = callerBot(scope, parent?.thread);
+      if (bot?.linkSessionId !== undefined) return yield* linkedBotRefusal();
+      const botId = bot?.botId;
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -2672,7 +2695,7 @@ const make = Effect.gen(function* () {
                 candidate.id === ScheduledTaskService.scheduledTaskIdForCommand(commandId),
             );
       if (replayed !== undefined) {
-        yield* requireOwnAutomation(replayed, botId);
+        yield* requireOwnAutomation(replayed, bot);
         yield* requireScheduledTaskWithinLimits(replayed, limits);
       }
       if (botId !== undefined) {
@@ -2718,7 +2741,10 @@ const make = Effect.gen(function* () {
       function* (scope, input) {
         const { parent } = yield* loadCaller(scope, []);
         // A bot sees only its own automations, from every project unless one is named.
-        const botId = callerBotId(scope, parent?.thread);
+        const bot = callerBot(scope, parent?.thread);
+        // A linked environment's bot has none here, whatever bot shares its id.
+        if (bot?.linkSessionId !== undefined) return { tasks: [] };
+        const botId = bot?.botId;
         const projectId =
           input.projectId ?? (botId === undefined ? parent?.thread.projectId : undefined);
         const { tasks } = yield* scheduledTasks
@@ -2743,11 +2769,11 @@ const make = Effect.gen(function* () {
     updateScheduledTask: Effect.fn("OrchestratorMcpService.updateScheduledTask")(
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-        const botId = callerBotId(scope, parent?.thread);
-        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, botId);
-        if (botId !== undefined) {
+        const bot = callerBot(scope, parent?.thread);
+        const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, bot);
+        if (bot !== undefined) {
           yield* requireBotAutomationLimits(
-            botId,
+            bot.botId,
             input.schedule,
             input.enabled === true && !existing.enabled,
             existing.id,
@@ -2832,7 +2858,7 @@ const make = Effect.gen(function* () {
         const existing = yield* loadScheduledTask(
           input.scheduledTaskId,
           limits,
-          callerBotId(scope, parent?.thread),
+          callerBot(scope, parent?.thread),
         );
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         yield* scheduledTasks
@@ -3610,7 +3636,10 @@ const make = Effect.gen(function* () {
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
         // A thread opened from a bot's work keeps that bot's automation limits, not its memory.
-        const originBotId = parent.thread.botId ?? parent.thread.originBotId;
+        const originBot =
+          parent.thread.botId === undefined
+            ? parent.thread.originBot
+            : { botId: parent.thread.botId };
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -3693,7 +3722,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
-                  ...(originBotId === undefined ? {} : { originBotId }),
+                  ...(originBot === undefined ? {} : { originBot }),
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),

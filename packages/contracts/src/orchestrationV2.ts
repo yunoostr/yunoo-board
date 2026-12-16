@@ -141,6 +141,17 @@ export const isMovedThreadId = (threadId: string) => threadId.startsWith("thread
  * The thread in a linked environment that delegated this one, when it did:
  * this thread is that parent's subagent, run here instead of there.
  */
+/**
+ * The bot whose work a thread was opened from. Without `linkSessionId`, a bot of this environment.
+ * With it, a bot of the linked environment behind that authenticated link session: its id names
+ * no bot here, even a bot here with the same id.
+ */
+export const OrchestrationV2OriginBot = Schema.Struct({
+  botId: BotId,
+  linkSessionId: Schema.optional(TrimmedNonEmptyString),
+});
+export type OrchestrationV2OriginBot = typeof OrchestrationV2OriginBot.Type;
+
 export const OrchestrationV2DelegatedFrom = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -635,11 +646,10 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
   /**
-   * Stamped by the server on a thread an agent opens from a bot's work: that bot, perhaps of
-   * another environment. Its automation limits apply here. Not this thread's bot: no memory,
-   * skills or card.
+   * Stamped by the server on a thread an agent opens from a bot's work. Its automation limits
+   * apply here. Not this thread's bot: no memory, skills or card.
    */
-  originBotId: Schema.optional(BotId),
+  originBot: Schema.optional(OrchestrationV2OriginBot),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2677,11 +2687,10 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
   /**
-   * Stamped by the server on a thread an agent opens from a bot's work: that bot, perhaps of
-   * another environment. Its automation limits apply here. Not this thread's bot: no memory,
-   * skills or card.
+   * Stamped by the server on a thread an agent opens from a bot's work. Its automation limits
+   * apply here. Not this thread's bot: no memory, skills or card.
    */
-  originBotId: Schema.optional(BotId),
+  originBot: Schema.optional(OrchestrationV2OriginBot),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2770,7 +2779,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   botId: OrchestrationV2ThreadShell.fields.botId,
-  originBotId: OrchestrationV2ThreadShell.fields.originBotId,
+  originBot: OrchestrationV2ThreadShell.fields.originBot,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3685,7 +3694,7 @@ export const OrchestrationV2Command = Schema.Union([
     toolOverrides: Schema.optional(ThreadToolOverrides),
     botId: Schema.optional(BotId),
     /** Only the server sets this, from the thread or linked bot an agent opens it from. */
-    originBotId: Schema.optional(BotId),
+    originBot: Schema.optional(OrchestrationV2OriginBot),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */

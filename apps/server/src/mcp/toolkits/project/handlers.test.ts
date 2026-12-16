@@ -489,21 +489,27 @@ it.effect("a thread launched from a bot's work keeps only that bot's automation 
         yield* toolkit
           .handle("yunoo_thread_launch", { projectId, title: "Worker", modelSelection })
           .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
-        return launched.map(({ botId, originBotId }) => ({ botId, originBotId }));
+        return launched.map(({ botId, originBot }) => ({ botId, originBot }));
       });
     const { botId: _botId, ...withoutBot } = botTaskShell();
-    // A bot's thread without its memory, a thread opened from one, a linked bot's agent.
+    const here = { botId: arthur };
+    const linked = { botId: arthur, linkSessionId: "session-1" };
+    // A bot's thread without its memory, and a thread opened from one here, give a bot here.
     expect(yield* launchFrom({ callerThread: botTaskShell() })).toEqual([
-      { botId: undefined, originBotId: arthur },
+      { botId: undefined, originBot: here },
     ]);
-    expect(yield* launchFrom({ callerThread: { ...withoutBot, originBotId: arthur } })).toEqual([
-      { botId: undefined, originBotId: arthur },
+    expect(yield* launchFrom({ callerThread: { ...withoutBot, originBot: here } })).toEqual([
+      { botId: undefined, originBot: here },
     ]);
+    // A linked environment's bot stays marked by its link session, never read as a bot here.
     expect(yield* launchFrom({ senderBotId: arthur })).toEqual([
-      { botId: undefined, originBotId: arthur },
+      { botId: undefined, originBot: linked },
+    ]);
+    expect(yield* launchFrom({ callerThread: { ...withoutBot, originBot: linked } })).toEqual([
+      { botId: undefined, originBot: linked },
     ]);
     expect(yield* launchFrom({ callerThread: withoutBot })).toEqual([
-      { botId: undefined, originBotId: undefined },
+      { botId: undefined, originBot: undefined },
     ]);
   }),
 );
@@ -555,7 +561,7 @@ it.effect(
       ]);
       expect(launched.map((launch) => launch.botId)).toEqual(["arthur", "arthur"]);
       // A bot's own task is the bot's thread, so it needs no origin.
-      expect(launched.map((launch) => launch.originBotId)).toEqual([undefined, undefined]);
+      expect(launched.map((launch) => launch.originBot)).toEqual([undefined, undefined]);
       expect(inherited).toEqual(launched.map((launch) => launch.threadId));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

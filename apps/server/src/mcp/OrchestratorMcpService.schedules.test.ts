@@ -6,7 +6,6 @@ import {
   type BotDetails,
   BotNotFoundError,
   EnvironmentId,
-  GitCommandError,
   type OrchestrationV2ThreadShell,
   type OrchestratorMcpFailure,
   ProjectId,
@@ -59,13 +58,21 @@ const environmentId = EnvironmentId.make("schedule-test");
 
 /**
  * The thread an agent runs in: Arthur's, Camille's, or one without a bot. `thread:from-<bot>` is a
- * thread an agent opened from that bot's work, and `thread:deep` one without a bot that comes from
- * itself, like the end of a long chain of forks.
+ * thread an agent opened from that bot's work here, `thread:linked-from-<bot>` one a linked
+ * environment's agent opened from the work of its own bot of that id, and `thread:deep` one without
+ * a bot that comes from itself, like the end of a long chain of forks.
  */
 const threadShell = (threadId: ThreadId): OrchestrationV2ThreadShell => {
   const name = threadId.replace(/^thread:/, "");
   const shell = { ...liveThreadShell(threadId), activeRunId: null };
-  if (name.startsWith("from-")) return { ...shell, originBotId: BotId.make(name.slice(5)) };
+  if (name.startsWith("from-"))
+    return { ...shell, originBot: { botId: BotId.make(name.slice(5)) } };
+  if (name.startsWith("linked-from-")) {
+    return {
+      ...shell,
+      originBot: { botId: BotId.make(name.slice(12)), linkSessionId: "link" },
+    };
+  }
   if (name === "deep") {
     return {
       ...shell,
@@ -91,8 +98,7 @@ const dependencies = Layer.mergeAll(
         id,
         title: id,
         workspaceRoot: `/projects/${id}`,
-        // A linked caller has no thread to take a model from.
-        defaultModelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+        defaultModelSelection: null,
         scripts: [],
         createdAt: "2026-12-16T09:00:00.000Z",
         updatedAt: "2026-12-16T09:00:00.000Z",
@@ -113,14 +119,8 @@ const dependencies = Layer.mergeAll(
         : Effect.succeed(found);
     },
   }),
-  Layer.mock(Launch.ThreadLaunchService)({ isNonGitProject: () => Effect.succeed(false) }),
-  // A repository without a remote or branches, so an unbound task starts from "main".
-  Layer.mock(Git.GitVcsDriver)({
-    resolvePrimaryRemoteName: (cwd) =>
-      Effect.fail(new GitCommandError({ operation: "test", command: "git", cwd, detail: "none" })),
-    resolveCommit: ({ cwd }) =>
-      Effect.fail(new GitCommandError({ operation: "test", command: "git", cwd, detail: "none" })),
-  }),
+  Layer.mock(Launch.ThreadLaunchService)({}),
+  Layer.mock(Git.GitVcsDriver)({}),
   Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
@@ -396,62 +396,77 @@ const linkedFrom = (bot: string): McpInvocationScope => ({
 });
 
 describe("scheduled task tools in a thread opened from a bot's work", () => {
-  it.effect("act as that bot, here or from a linked environment", () =>
+  it.effect("act as that bot", () =>
     Effect.gen(function* () {
       yield* seed({ title: "Arthur's", botId: "arthur" });
       const camilles = yield* seed({ title: "Camille's", botId: "camille" });
       const belongsToCamille = "This automation belongs to Camille. You can only change your own.";
-      for (const caller of [inThread("from-arthur"), linkedFrom("arthur")]) {
-        const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(caller, {}));
-        expect(tasks.map((task) => task.title)).toEqual(["Arthur's"]);
-        const edited = yield* withMcp((mcp) =>
-          mcp.updateScheduledTask(caller, { scheduledTaskId: camilles, enabled: false }),
-        ).pipe(Effect.flip);
-        expect(edited.message).toBe(belongsToCamille);
-        const deleted = yield* withMcp((mcp) =>
-          mcp.deleteScheduledTask(caller, { scheduledTaskId: camilles }),
-        ).pipe(Effect.flip);
-        expect(deleted.message).toBe(belongsToCamille);
-        const tooOften = yield* withMcp((mcp) =>
-          mcp.scheduleTask(caller, {
-            projectId: threadProject,
-            prompt: "Check CI",
-            schedule: { type: "interval", everyMs: 5 * 60_000 },
-          }),
-        ).pipe(Effect.flip);
-        expect(tooOften.message).toBe("Bots can't run more often than every 15 minutes.");
+      const caller = inThread("from-arthur");
+      const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(caller, {}));
+      expect(tasks.map((task) => task.title)).toEqual(["Arthur's"]);
+      const edited = yield* withMcp((mcp) =>
+        mcp.updateScheduledTask(caller, { scheduledTaskId: camilles, enabled: false }),
+      ).pipe(Effect.flip);
+      expect(edited.message).toBe(belongsToCamille);
+      const deleted = yield* withMcp((mcp) =>
+        mcp.deleteScheduledTask(caller, { scheduledTaskId: camilles }),
+      ).pipe(Effect.flip);
+      expect(deleted.message).toBe(belongsToCamille);
+      const tooOften = yield* withMcp((mcp) =>
+        mcp.scheduleTask(caller, {
+          prompt: "Check CI",
+          schedule: { type: "interval", everyMs: 5 * 60_000 },
+        }),
+      ).pipe(Effect.flip);
+      expect(tooOften.message).toBe("Bots can't run more often than every 15 minutes.");
+      const created = yield* withMcp((mcp) =>
+        mcp.scheduleTask(caller, {
+          prompt: "Check CI",
+          schedule: { type: "interval", everyMs: 15 * 60_000 },
+        }),
+      );
+      expect(yield* storedBot(created.scheduledTaskId)).toBe("arthur");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a linked environment's Arthur touches nothing of this environment's Arthur", () =>
+    Effect.gen(function* () {
+      // An "arthur" lives on both environments; the linked one is not this one.
+      const arthurs = yield* seed({ title: "Arthur's", botId: "arthur" });
+      const unowned = yield* seed({ title: "No bot" });
+      const refusal =
+        "You work for a bot of a linked environment. Its automations live on that environment, so you cannot schedule or change any here.";
+      for (const caller of [linkedFrom("arthur"), inThread("linked-from-arthur")]) {
+        expect((yield* withMcp((mcp) => mcp.listScheduledTasks(caller, {}))).tasks).toEqual([]);
+        for (const id of [arthurs, unowned]) {
+          const edited = yield* withMcp((mcp) =>
+            mcp.updateScheduledTask(caller, { scheduledTaskId: id, enabled: false }),
+          ).pipe(Effect.flip);
+          expect(edited.message).toBe(refusal);
+          const deleted = yield* withMcp((mcp) =>
+            mcp.deleteScheduledTask(caller, { scheduledTaskId: id }),
+          ).pipe(Effect.flip);
+          expect(deleted.message).toBe(refusal);
+        }
         const created = yield* withMcp((mcp) =>
           mcp.scheduleTask(caller, {
             projectId: threadProject,
             prompt: "Check CI",
             schedule: { type: "interval", everyMs: 15 * 60_000 },
           }),
-        );
-        expect(yield* storedBot(created.scheduledTaskId)).toBe("arthur");
-        yield* withMcp((mcp) =>
-          mcp.deleteScheduledTask(caller, { scheduledTaskId: created.scheduledTaskId }),
-        );
+        ).pipe(Effect.flip);
+        expect(created.message).toBe(refusal);
       }
-    }).pipe(Effect.provide(layer)),
-  );
-
-  it.effect("a bot of another environment keeps its automations there", () =>
-    Effect.gen(function* () {
-      const camilles = yield* seed({ title: "Camille's", botId: "camille" });
-      const zoe = linkedFrom("zoe");
-      expect((yield* withMcp((mcp) => mcp.listScheduledTasks(zoe, {}))).tasks).toEqual([]);
-      const created = yield* withMcp((mcp) =>
-        mcp.scheduleTask(zoe, {
-          projectId: threadProject,
-          prompt: "Check CI",
-          schedule: { type: "interval", everyMs: 15 * 60_000 },
-        }),
-      ).pipe(Effect.flip);
-      expect(created.message).toContain("No bot zoe on this environment.");
-      const deleted = yield* withMcp((mcp) =>
-        mcp.deleteScheduledTask(zoe, { scheduledTaskId: camilles }),
-      ).pipe(Effect.flip);
-      expect(deleted.code).toBe("invalid_request");
+      const { tasks } = yield* Schedules.ScheduledTaskService.pipe(
+        Effect.flatMap((schedules) => schedules.list()),
+      );
+      // Both still there and still on.
+      expect(
+        tasks
+          .filter((task) => task.enabled)
+          .map((task) => task.title)
+          .toSorted(),
+      ).toEqual(["Arthur's", "No bot"]);
     }).pipe(Effect.provide(layer)),
   );
 

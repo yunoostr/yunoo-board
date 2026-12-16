@@ -347,7 +347,7 @@ const makeLaptop = Effect.gen(function* () {
                 ? {
                     // A thread an agent opened from the bot Arthur's work.
                     ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
-                    originBotId: BotId.make("arthur"),
+                    originBot: { botId: BotId.make("arthur") },
                   }
                 : liveThreadShell(
                     threadId,
@@ -675,10 +675,14 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
       expect((yield* Ref.get(seen)).launches).toHaveLength(2);
 
       // Work for a bot here stays under that bot's automation limits there.
-      expect(launched?.originBotId).toBeUndefined();
+      expect(launched?.originBot).toBeUndefined();
       const forArthur = yield* launch("thread:laptop-for-arthur", { clientRequestId: "launch-3" });
       expect(forArthur.isError).toBe(false);
-      expect((yield* Ref.get(seen)).launches.at(-1)?.originBotId).toBe("arthur");
+      // There it is the laptop's Arthur, marked by the link's session, never a bot of the box.
+      expect((yield* Ref.get(seen)).launches.at(-1)?.originBot).toEqual({
+        botId: "arthur",
+        linkSessionId: yield* Ref.get(linkSession),
+      });
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

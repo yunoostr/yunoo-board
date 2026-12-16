@@ -119,7 +119,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   group: "keep",
   toolOverrides: "keep",
   botId: "keep",
-  originBotId: "keep",
+  originBot: "keep",
   lastVisitedAt: "null",
   opens: "null",
   titleRegeneration: "null",
