@@ -766,8 +766,10 @@ export function IssuesPage() {
       onChange={(host) =>
         updateSearch({
           host: host || undefined,
-          yunooEnvironmentId: undefined,
-          yunooIssueId: undefined,
+          // A tracker issue left open would keep the page on the full list.
+          ...(host === YUNOO_SOURCE
+            ? clearedSelection
+            : { yunooEnvironmentId: undefined, yunooIssueId: undefined }),
         })
       }
     />

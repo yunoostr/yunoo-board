@@ -9,6 +9,7 @@ import {
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@yunoo/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
@@ -344,5 +345,28 @@ describe("IssuesPage sources", () => {
         .element(screen.getByRole("button", { name: /^New issue/ }).first())
         .toBeInTheDocument();
     }
+  });
+
+  it("leaves the open tracker issue when Yunoo is picked in the source menu", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ ...selectedIssue });
+    await screen.getByRole("button", { name: /Filter by source/ }).click();
+    await page.getByRole("menuitemradio", { name: "Yunoo" }).click();
+    const search = state.navigate.mock.lastCall?.[0]?.search;
+    expect(search).toMatchObject({ host: "yunoo" });
+    expect(search).not.toHaveProperty("tracker");
+    expect(search).not.toHaveProperty("key");
+    expect(search).not.toHaveProperty("selectedProjectId");
+    // The page follows that address onto the Yunoo source.
+    state.search = { ...search };
+    await screen.rerender(
+      <RegistryContext value={state.registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: /^Board$/ })).toBeInTheDocument();
   });
 });
