@@ -51,6 +51,10 @@ const MAX_OUTPUT_CHARS = 200;
 // `omp models` reads omp's cached catalog, so it needs more than the 4 s of `--version`.
 const MODELS_PROBE_TIMEOUT_MS = 10_000;
 
+// `--no-extensions`: a probe must not run code from an extension file. It can hide models that an
+// extension registers, and `omp acp` takes the same choice.
+const MODELS_ARGS = ["models", "--json", "--no-extensions"] as const;
+
 const NOT_INSTALLED_MESSAGE =
   "OhMyPi isn't installed. Install it with `curl -fsSL https://omp.sh/install | sh` or `brew install can1357/tap/omp`.";
 
@@ -135,12 +139,14 @@ const truncated = (text: string) => {
 };
 
 /**
- * Runs one passive omp command: `--version` or `models --json`. Neither starts a session or
- * writes anything, and no probe runs `omp acp` or `omp models refresh`.
+ * Runs one passive omp command: `--version` or `models --json --no-extensions`. Neither starts a
+ * session or writes anything, and no probe runs `omp acp` or `omp models refresh`. It runs in
+ * `cwd`, a folder that belongs to no project, so omp finds no project-local configuration.
  */
 const runOmp = Effect.fn("OmpProvider.runOmp")(function* (
   settings: OmpSettings,
   environment: NodeJS.ProcessEnv,
+  cwd: string,
   args: ReadonlyArray<string>,
 ) {
   const spawnCommand = yield* resolveSpawnCommand(settings.binaryPath, args, {
@@ -151,6 +157,7 @@ const runOmp = Effect.fn("OmpProvider.runOmp")(function* (
     ChildProcess.make(spawnCommand.command, spawnCommand.args, {
       env: environment,
       shell: spawnCommand.shell,
+      cwd,
     }),
   );
 });
@@ -158,6 +165,8 @@ const runOmp = Effect.fn("OmpProvider.runOmp")(function* (
 export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(function* (
   settings: OmpSettings,
   environment: NodeJS.ProcessEnv,
+  /** Where omp runs: a folder of yunoo's own, never a project folder. */
+  cwd: string,
   compatibility: ProviderCompatibilityLookup = noCompatibilityPolicy,
 ): Effect.fn.Return<ServerProviderDraft, never, ChildProcessSpawner.ChildProcessSpawner> {
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
@@ -178,7 +187,7 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
   }
 
   const probeEnvironment = providerProbeEnvironment(environment);
-  const versionResult = yield* runOmp(settings, probeEnvironment, ["--version"]).pipe(
+  const versionResult = yield* runOmp(settings, probeEnvironment, cwd, ["--version"]).pipe(
     Effect.timeoutOption(resolveProviderProbeTimeoutMs("omp", DEFAULT_TIMEOUT_MS, environment)),
     Effect.result,
   );
@@ -220,7 +229,7 @@ export const checkOmpProviderStatus = Effect.fn("checkOmpProviderStatus")(functi
   }
 
   const installed = { installed: true, version } as const;
-  const modelsResult = yield* runOmp(settings, probeEnvironment, ["models", "--json"]).pipe(
+  const modelsResult = yield* runOmp(settings, probeEnvironment, cwd, MODELS_ARGS).pipe(
     Effect.timeoutOption(
       resolveProviderProbeTimeoutMs("omp", MODELS_PROBE_TIMEOUT_MS, environment),
     ),

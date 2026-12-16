@@ -24,6 +24,7 @@ const check = (version: string) =>
     return yield* checkOmpProviderStatus(
       decodeSettings({ enabled: true, binaryPath }),
       {},
+      directory,
       (driver, detected) =>
         Effect.succeed(
           ModelManifest.providerCompatibility(

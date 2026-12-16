@@ -1161,6 +1161,68 @@ it.layer(
       },
     );
 
+    it("keeps OhMyPi's catalog and groups through a failed listing, and empties them on sign-out", () => {
+      const model = (provider: string, id: string) => ({
+        slug: `${provider}/${id}`,
+        name: id,
+        subProvider: provider,
+        isCustom: false,
+        capabilities: null,
+      });
+      const defaultModel = {
+        slug: "default",
+        name: "OhMyPi default",
+        isCustom: false,
+        capabilities: null,
+      };
+      const custom = { slug: "my/custom", name: "my/custom", isCustom: true, capabilities: null };
+      const previousProvider = {
+        instanceId: ProviderInstanceId.make("omp"),
+        driver: ProviderDriverKind.make("omp"),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated", type: "omp" },
+        checkedAt: "2026-12-16T00:00:00.000Z",
+        version: "19.7.0",
+        models: [defaultModel, model("anthropic", "opus"), model("openai-codex", "codex")],
+        subProviders: [{ name: "anthropic" }, { name: "openai-codex" }],
+        slashCommands: [],
+        skills: [],
+      } as const satisfies ServerProvider;
+      // The status check reports no `subProviders` when it lists no model.
+      const { subProviders: _groups, ...withoutGroups } = previousProvider;
+      // What the status check reports when `omp models` fails or times out.
+      const failedListing = {
+        ...withoutGroups,
+        checkedAt: "2026-12-16T00:01:00.000Z",
+        auth: { status: "unknown" },
+        message: "Couldn't list OhMyPi models: `omp models --json` timed out",
+        models: [defaultModel, custom],
+      } satisfies ServerProvider;
+      const failed = ProviderRegistry.mergeProviderSnapshot(previousProvider, failedListing);
+      assert.deepStrictEqual(
+        failed.models.map((entry) => entry.slug),
+        ["default", "my/custom", "anthropic/opus", "openai-codex/codex"],
+      );
+      assert.deepStrictEqual(failed.subProviders, previousProvider.subProviders);
+      assert.strictEqual(failed.status, "ready");
+      assert.strictEqual(failed.message, failedListing.message);
+
+      // `omp models` listed nothing: the user signed out, so the old models must go.
+      const signedOut = ProviderRegistry.mergeProviderSnapshot(previousProvider, {
+        ...failedListing,
+        status: "warning",
+        auth: { status: "unauthenticated", type: "omp" },
+        message: "No OhMyPi model is ready.",
+      });
+      assert.deepStrictEqual(
+        signedOut.models.map((entry) => entry.slug),
+        ["default", "my/custom"],
+      );
+      assert.strictEqual(signedOut.subProviders, undefined);
+    });
+
     it("marks a ready catalog retained for one failed check", () => {
       const readyProvider = {
         instanceId: ProviderInstanceId.make("codex"),

@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off - the log is read synchronously inside `expect.poll`.
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderDriverKind } from "@yunoo/contracts";
@@ -16,6 +17,8 @@ import ompModelsFixture from "./fixtures/omp-models.json" with { type: "json" };
 import { checkOmpProviderStatus } from "./status.ts";
 
 const settings = Schema.decodeSync(OmpSettings);
+/** Stands for yunoo's home, where the driver runs omp: no project folder. */
+const neutralCwd = NodeOS.tmpdir();
 
 /** The policy in model-manifest.json: nothing older than 19.7.0, which the fixtures run on. */
 const policy = (_driver: ProviderDriverKind, version: string) => {
@@ -44,7 +47,11 @@ const TWO_PROVIDERS = JSON.stringify({
   ],
 });
 
-// Answers `--version` and `models --json`, and nothing else: a probe that started a session
+const CallLine = Schema.fromJsonString(Schema.Struct({ args: Schema.String, cwd: Schema.String }));
+
+const decodeCallLine = Schema.decodeSync(CallLine);
+
+// Answers `--version` and `models --json --no-extensions`, and nothing else: a probe that started a session
 // (`acp`) or refreshed the catalog (`models refresh`) would get exit code 3. Every call lands in
 // a log, so tests can assert which commands ran.
 const fakeOmp = (
@@ -61,19 +68,25 @@ const fakeOmp = (
       source: `import { appendFileSync } from "node:fs";
 ${options.extra ?? ""}
 const args = process.argv.slice(2).join(" ");
-appendFileSync(${JSON.stringify(logPath)}, args + "\\n");
+appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n");
 if (args === "--version") process.stdout.write(${JSON.stringify(version)});
-else if (args === "models --json") {
+else if (args === "models --json --no-extensions") {
   ${options.modelsSource ?? `process.stdout.write(${JSON.stringify(TWO_PROVIDERS)});`}
 } else process.exit(3);`,
     });
     // The log doesn't exist before omp's first call.
-    const calls = () =>
+    const runs = () =>
       fs.readFileString(logPath).pipe(
-        Effect.map((log) => log.split("\n").filter((line) => line !== "")),
-        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+        Effect.map((log) =>
+          log
+            .split("\n")
+            .filter((line) => line !== "")
+            .map((line) => decodeCallLine(line)),
+        ),
+        Effect.orElseSucceed((): ReadonlyArray<typeof CallLine.Type> => []),
       );
-    return { binaryPath, calls, logPath };
+    const calls = () => runs().pipe(Effect.map((all) => all.map((run) => run.args)));
+    return { binaryPath, calls, runs, logPath };
   });
 
 describe("checkOmpProviderStatus", () => {
@@ -84,6 +97,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "ready");
@@ -103,6 +117,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           { OPENAI_API_KEY: "sk-test" },
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "ready");
@@ -115,6 +130,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "error");
@@ -130,6 +146,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "error");
@@ -150,6 +167,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "error");
@@ -164,6 +182,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "ready");
@@ -190,6 +209,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.deepEqual(
@@ -205,11 +225,17 @@ describe("checkOmpProviderStatus", () => {
       }),
     );
 
-    it.effect("only runs --version and models --json", () =>
+    it.effect("only runs --version and models --json --no-extensions, outside any project", () =>
       Effect.gen(function* () {
-        const { binaryPath, calls } = yield* fakeOmp("omp/19.7.0\n");
-        yield* checkOmpProviderStatus(settings({ enabled: true, binaryPath }), {}, policy);
-        assert.deepEqual(yield* calls(), ["--version", "models --json"]);
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "omp-home-test-" });
+        const { binaryPath, runs } = yield* fakeOmp("omp/19.7.0\n");
+        yield* checkOmpProviderStatus(settings({ enabled: true, binaryPath }), {}, home, policy);
+        const realHome = yield* fs.realPath(home);
+        assert.deepEqual(yield* runs(), [
+          { args: "--version", cwd: realHome },
+          { args: "models --json --no-extensions", cwd: realHome },
+        ]);
       }),
     );
 
@@ -221,6 +247,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "warning");
@@ -245,6 +272,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath, customModels: ["openai/gpt-5"] }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "ready");
@@ -267,6 +295,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "ready");
@@ -289,11 +318,14 @@ describe("checkOmpProviderStatus", () => {
         const fiber = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath }),
           {},
+          neutralCwd,
           policy,
         ).pipe(Effect.forkChild);
         // The clock is the test's: wait in real time until omp has started its listing.
         yield* Effect.promise(() =>
-          expect.poll(() => NodeFS.readFileSync(logPath, "utf8")).toContain("models --json"),
+          expect
+            .poll(() => NodeFS.readFileSync(logPath, "utf8"))
+            .toContain("models --json --no-extensions"),
         );
         yield* TestClock.adjust("10 seconds");
         const snapshot = yield* Fiber.join(fiber);
@@ -311,6 +343,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath, customModels: ["openai/gpt-5"] }),
           {},
+          neutralCwd,
           policy,
         );
         assert.deepEqual(
@@ -334,6 +367,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ enabled: true, binaryPath: "/nonexistent/omp-yb247" }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "error");
@@ -350,6 +384,7 @@ describe("checkOmpProviderStatus", () => {
         const snapshot = yield* checkOmpProviderStatus(
           settings({ binaryPath: "/nonexistent/omp-yb247" }),
           {},
+          neutralCwd,
           policy,
         );
         assert.equal(snapshot.status, "disabled");

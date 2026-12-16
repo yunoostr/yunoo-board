@@ -247,8 +247,11 @@ export function upsertProviderWorkspaceSnapshot(
 }
 
 const shouldRetainMissingProviderModels = (provider: ServerProvider): boolean => {
-  if (provider.driver === ProviderDriverKind.make("pi")) {
-    // Pi auth becomes known only after inventory discovery: empty means unauthenticated; failed/interactive discovery preserves unknown auth and cached models.
+  if (
+    provider.driver === ProviderDriverKind.make("pi") ||
+    provider.driver === ProviderDriverKind.make("omp")
+  ) {
+    // Pi and OhMyPi auth becomes known only after inventory discovery: empty means unauthenticated; failed/interactive discovery preserves unknown auth and cached models.
     return !(
       provider.installed &&
       (provider.status === "ready" || provider.status === "warning") &&
@@ -451,6 +454,13 @@ export const mergeProviderSnapshot = (
       models,
     )
       ? { modelsRetained: true }
+      : {}),
+    // Retained models keep their groups: a check that lists none leaves `subProviders` out too.
+    ...(nextProvider.subProviders === undefined &&
+    previousProvider.subProviders !== undefined &&
+    nextProvider.driver === ProviderDriverKind.make("omp") &&
+    shouldRetainMissingProviderModels(nextProvider)
+      ? { subProviders: previousProvider.subProviders }
       : {}),
     ...(workspaceSnapshots === undefined ? {} : { workspaceSnapshots }),
     ...(nextProvider.workspaceRescannedAt === undefined &&
