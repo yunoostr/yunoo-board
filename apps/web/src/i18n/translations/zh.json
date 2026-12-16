@@ -8112,6 +8112,7 @@
   "984c25ffcae69300": "添加后端",
   "08570ee0982df89d": "正在配对…",
   "3bbae7c96b6cbfc3": "打开应用",
+  "2a387d9b2eb2c654": [["label"], " 已断开连接。重新连接之前,其机器人将被隐藏。"],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8156,8 +8157,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["文件夹:", ["label"], " 上的 ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
+  "d3af76d9532aba1a": [["label"], " 已断开连接。"],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",

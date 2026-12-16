@@ -62,3 +62,8 @@ export function legacyBotTarget(input: {
   const entry = resolveLegacyBot(entries, primaryEnvironmentId, botId);
   return entry === null ? { kind: "none" } : { kind: "bot", entry };
 }
+
+/** True when the bots come from more than one environment: only then do they name theirs. */
+export function hasSeveralEnvironments(entries: ReadonlyArray<EnvironmentBot>): boolean {
+  return entries.some((entry) => entry.environmentId !== entries[0]?.environmentId);
+}

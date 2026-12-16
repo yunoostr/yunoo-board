@@ -19,7 +19,8 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
-import type { EnvironmentBot } from "./botAddress.logic";
+import { BotEnvironmentBadge, DisconnectedEnvironmentLines } from "./BotEnvironment";
+import { type EnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
 import { BotsEmptyState } from "./BotsEmptyState";
 import { Bouille } from "./Bouille";
 
@@ -69,7 +70,12 @@ function BotFace(props: {
   );
 }
 
-function BotEntry(props: { environmentId: EnvironmentId; bot: Bot; view: "grid" | "list" }) {
+function BotEntry(props: {
+  environmentId: EnvironmentId;
+  bot: Bot;
+  view: "grid" | "list";
+  showEnvironment: boolean;
+}) {
   const { bot, view } = props;
   const navigate = useNavigate();
   const moodLabel = useMoodLabel();
@@ -109,6 +115,9 @@ function BotEntry(props: { environmentId: EnvironmentId; bot: Bot; view: "grid" 
         {view === "grid" ? (
           <>
             <span className="mt-2 max-w-full truncate font-semibold">{bot.name}</span>
+            {props.showEnvironment ? (
+              <BotEnvironmentBadge environmentId={props.environmentId} />
+            ) : null}
             {bot.role === "" ? null : (
               <span className="max-w-full truncate text-sm text-muted-foreground">{bot.role}</span>
             )}
@@ -117,6 +126,9 @@ function BotEntry(props: { environmentId: EnvironmentId; bot: Bot; view: "grid" 
         ) : (
           <>
             <span className="shrink-0 font-medium">{bot.name}</span>
+            {props.showEnvironment ? (
+              <BotEnvironmentBadge environmentId={props.environmentId} />
+            ) : null}
             <span className="min-w-0 shrink-[2] truncate text-sm text-muted-foreground">
               {bot.role}
             </span>
@@ -141,6 +153,7 @@ function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
   if (props.entries.length === 0) {
     return <BotsEmptyState />;
   }
+  const showEnvironment = hasSeveralEnvironments(props.entries);
   return (
     <WorkspacePageContainer>
       <div className="flex items-center justify-between gap-4">
@@ -178,6 +191,7 @@ function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
             environmentId={environmentId}
             bot={bot}
             view={view}
+            showEnvironment={showEnvironment}
           />
         ))}
       </ul>
@@ -202,6 +216,7 @@ export function BotsPage() {
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+          <DisconnectedEnvironmentLines />
           {loaded ? <BotsContent entries={entries} /> : null}
         </div>
       </div>

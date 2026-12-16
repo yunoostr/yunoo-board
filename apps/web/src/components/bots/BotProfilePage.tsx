@@ -7,7 +7,14 @@ import { useState, type ReactNode } from "react";
 
 import { isElectron } from "~/env";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { useBotDetails, useBotMemory, useEnvironmentBots, usePrimaryBotMail } from "~/state/bots";
+import {
+  useBotDetails,
+  useBotMemory,
+  useDisconnectedEnvironments,
+  useEnvironmentBots,
+  usePrimaryBotMail,
+} from "~/state/bots";
+import { useEnvironment } from "~/state/environments";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
@@ -22,7 +29,8 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
-import { findEnvironmentBot } from "./botAddress.logic";
+import { BotEnvironmentBadge } from "./BotEnvironment";
+import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
 import { Bouille } from "./Bouille";
 import {
   botActivityFeed,
@@ -528,8 +536,16 @@ function ActivityTab(props: {
   );
 }
 
-function BotProfile(props: { bot: Bot; environmentId: EnvironmentId; tab: BotProfileTab }) {
+function BotProfile(props: {
+  bot: Bot;
+  environmentId: EnvironmentId;
+  tab: BotProfileTab;
+  /** True when the bots span several environments: the header then names this one. */
+  showEnvironment: boolean;
+}) {
   const { bot, environmentId } = props;
+  const environment = useEnvironment(environmentId);
+  const folder = useBotDetails(environmentId, bot.id).data?.folder;
   const gt = useGT();
   const navigate = useNavigate();
   const threads = botThreads(useVisibleThreadShells(), environmentId, bot.id);
@@ -546,7 +562,10 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId; tab: BotPro
           <BotAvatar environmentId={environmentId} bot={bot} className="size-20 bg-muted" />
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-semibold">{bot.name}</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            <h1 className="truncate text-2xl font-semibold">{bot.name}</h1>
+            {props.showEnvironment ? <BotEnvironmentBadge environmentId={environmentId} /> : null}
+          </div>
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
             {bot.role === "" ? null : <span>{bot.role}</span>}
             {running > 0 ? <span>{gt`${{ count: running }} running`}</span> : null}
@@ -562,6 +581,11 @@ function BotProfile(props: { bot: Bot; environmentId: EnvironmentId; tab: BotPro
               </span>
             ) : null}
           </div>
+          {props.showEnvironment && folder !== undefined ? (
+            <div className="truncate text-xs text-muted-foreground">
+              {gt`Folder: ${{ folder }} on ${{ label: environment?.label ?? "" }}`}
+            </div>
+          ) : null}
         </div>
         <Button
           variant="outline"
@@ -621,6 +645,10 @@ export function BotProfilePage({
   const { entries, loaded } = useEnvironmentBots();
   const found = findEnvironmentBot(entries, environmentId, botId);
   const bot = found?.bot;
+  // Its bots leave the list with it and come back when it reconnects, so the page waits for it.
+  const disconnected = useDisconnectedEnvironments().find(
+    (candidate) => candidate.environmentId === environmentId,
+  );
   return (
     <SidebarInset
       {...workspaceAreaProps("bot-profile", 1)}
@@ -649,7 +677,12 @@ export function BotProfilePage({
               bot={found.bot}
               environmentId={found.environmentId}
               tab={tab}
+              showEnvironment={hasSeveralEnvironments(entries)}
             />
+          ) : disconnected !== undefined ? (
+            <WorkspacePageContainer>
+              <Muted>{gt`${{ label: disconnected.label }} is disconnected.`}</Muted>
+            </WorkspacePageContainer>
           ) : loaded ? (
             <BotNotFound />
           ) : null}

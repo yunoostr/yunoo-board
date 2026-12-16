@@ -8747,6 +8747,7 @@
   "984c25ffcae69300": "Add backend",
   "08570ee0982df89d": "Pairing...",
   "3bbae7c96b6cbfc3": "Open app",
+  "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8791,8 +8792,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["Folder: ", ["folder"], " on ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
+  "d3af76d9532aba1a": [["label"], " is disconnected."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",

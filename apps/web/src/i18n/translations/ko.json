@@ -8283,6 +8283,7 @@
   "984c25ffcae69300": "백엔드 추가",
   "08570ee0982df89d": "페어링하는 중...",
   "3bbae7c96b6cbfc3": "앱 열기",
+  "2a387d9b2eb2c654": [["label"], "의 연결이 끊겼습니다. 다시 연결될 때까지 해당 봇이 숨겨집니다."],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8327,8 +8328,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["폴더: ", ["label"], "의 ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
+  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
