@@ -272,6 +272,8 @@ export class ScheduledTaskService extends Context.Service<
     ) => Effect.Effect<ScheduledTaskDeleteResult, ScheduledTaskError>;
     /** Deletes only tasks that still target this thread, including their webhook deliveries. */
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
+    /** Deletes a deleted bot's tasks, including their webhook deliveries. */
+    readonly deleteForBot: (botId: BotId) => Effect.Effect<void, ScheduledTaskError>;
     /** Points tasks bound to these threads at the project the threads moved to. */
     readonly moveThreadTasks: (input: {
       readonly threadIds: ReadonlyArray<ThreadId>;
@@ -1979,33 +1981,40 @@ export const layer = Layer.effect(
         Effect.as({ id: input.id }),
       );
 
-    const deleteForThread = Effect.fn("ScheduledTaskService.deleteForThread")(function* (
-      threadId: ThreadId,
+    // Checks the current binding in the transaction: an automation may have been
+    // unbound or moved since the thread or bot deletion queued this cleanup.
+    const deleteBoundTasks = Effect.fnUntraced(function* (
+      column: "thread_id" | "bot_id",
+      value: ThreadId | BotId,
+      failure: string,
     ) {
-      // Check the current binding in the transaction: an automation may have
-      // been unbound or moved since thread deletion queued this cleanup.
       const removed = yield* sql
         .withTransaction(
           Effect.gen(function* () {
             yield* sql`
             DELETE FROM scheduled_task_webhook_deliveries
-            WHERE task_id IN (SELECT task_id FROM scheduled_tasks WHERE thread_id = ${threadId})
+            WHERE task_id IN (SELECT task_id FROM scheduled_tasks WHERE ${sql(column)} = ${value})
           `;
             return yield* sql<{ task_id: ScheduledTaskId }>`
-            DELETE FROM scheduled_tasks WHERE thread_id = ${threadId} RETURNING task_id
+            DELETE FROM scheduled_tasks WHERE ${sql(column)} = ${value} RETURNING task_id
           `;
           }),
         )
-        .pipe(
-          Effect.mapError((cause) =>
-            taskError("Could not delete thread's schedule tasks.", { cause }),
-          ),
-        );
+        .pipe(Effect.mapError((cause) => taskError(failure, { cause })));
       yield* Effect.forEach(removed, ({ task_id }) => forgetWebhookTask(task_id), {
         discard: true,
       });
       if (removed.length > 0) yield* notifyChanged;
     });
+
+    const deleteForThread = Effect.fn("ScheduledTaskService.deleteForThread")(
+      (threadId: ThreadId) =>
+        deleteBoundTasks("thread_id", threadId, "Could not delete thread's schedule tasks."),
+    );
+
+    const deleteForBot = Effect.fn("ScheduledTaskService.deleteForBot")((botId: BotId) =>
+      deleteBoundTasks("bot_id", botId, "Could not delete the bot's automations."),
+    );
 
     const moveThreadTasks: ScheduledTaskService["Service"]["moveThreadTasks"] = Effect.fn(
       "ScheduledTaskService.moveThreadTasks",
@@ -2862,6 +2871,7 @@ export const layer = Layer.effect(
       setEnabled,
       delete: deleteTask,
       deleteForThread,
+      deleteForBot,
       moveThreadTasks,
       runNow,
       rotateWebhookToken,

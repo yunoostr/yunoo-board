@@ -16412,6 +16412,19 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Его автоматизация тоже будет удалена.",
+        "one": ["Его ", ["count"], " автоматизация тоже будет удалена."],
+        "few": ["Его ", ["count"], " автоматизации тоже будут удалены."],
+        "many": ["Его ", ["count"], " автоматизаций тоже будут удалены."],
+        "other": ["Его ", ["count"], " автоматизации тоже будут удалены."]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",
