@@ -222,6 +222,20 @@ describe("checkOmpProviderStatus", () => {
           ],
         );
         assert.deepEqual(snapshot.subProviders, [{ name: "openrouter" }]);
+        // The model's `thinking` levels become its effort picker, after omp's Off and Auto.
+        assert.deepEqual(snapshot.models[1]?.capabilities?.optionDescriptors, [
+          {
+            id: "thinking",
+            label: "Thinking",
+            type: "select",
+            role: "reasoning",
+            options: ["Off", "Auto", "Low", "Medium", "High", "Xhigh", "Max"].map((label) => ({
+              id: label.toLowerCase(),
+              label,
+            })),
+          },
+        ]);
+        assert.deepEqual(snapshot.models[0]?.capabilities?.optionDescriptors, []);
       }),
     );
 

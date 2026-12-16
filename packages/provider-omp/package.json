@@ -28,6 +28,7 @@
     "@yunoo/contracts": "workspace:*",
     "@yunoo/effect-acp": "workspace:*",
     "@yunoo/provider-acp": "workspace:*",
+    "@yunoo/provider-acp-registry": "workspace:*",
     "@yunoo/provider-core": "workspace:*",
     "@yunoo/shared": "workspace:*",
     "effect": "catalog:"

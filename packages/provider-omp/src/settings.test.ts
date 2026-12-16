@@ -31,6 +31,9 @@ describe("OmpSettings", () => {
       "--continue",
       "--resume",
       "--session-id",
+      "--restore",
+      "--no-session",
+      "--cwd",
     ]) {
       assert.include(rejection(flag) ?? "", `yunoo manages ${flag} for OhMyPi.`);
       assert.include(
@@ -48,6 +51,8 @@ describe("OmpSettings", () => {
       "--no-lsp",
       "--system-prompt-template file.md",
       '--model "a b"',
+      "--session-dir ~/omp-sessions",
+      "--no-extensions",
     ]) {
       assert.isUndefined(rejection(launchArgs), launchArgs);
     }

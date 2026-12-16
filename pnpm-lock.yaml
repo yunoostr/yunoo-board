@@ -2020,6 +2020,9 @@ importers:
       '@yunoo/provider-acp':
         specifier: workspace:*
         version: link:../provider-acp
+      '@yunoo/provider-acp-registry':
+        specifier: workspace:*
+        version: link:../provider-acp-registry
       '@yunoo/provider-core':
         specifier: workspace:*
         version: link:../provider-core
