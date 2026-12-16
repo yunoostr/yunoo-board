@@ -635,6 +635,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
       },
       {
+        label: "a service.env left by an uninstall does not turn Tailscale Serve back on",
+        installed: false,
+        env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        args: ["--yes"],
+        installs: 1,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
+      },
+      {
         label: "agents are listed without a service",
         onPath: ["opencode"],
         prints: ["OpenCode       found"],

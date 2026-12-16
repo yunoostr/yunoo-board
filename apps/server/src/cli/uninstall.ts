@@ -39,6 +39,9 @@ export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
   }
 }
 
+const ACCESS_KEYS = ["YUNOO_LAN", "YUNOO_TAILSCALE_SERVE"] as const;
+const HOME_LEFTOVERS = ["ssh-launch", "caches", "usage-host-id"] as const;
+
 export interface UninstallPlan {
   readonly service: boolean;
   readonly otherHomeService: string | undefined;
@@ -48,6 +51,10 @@ export interface UninstallPlan {
   readonly launchers: ReadonlyArray<string>;
   readonly runtimeDir: string | undefined;
   readonly userdataDir: string;
+  /** What yunoo keeps in its home besides userdata and worktrees. */
+  readonly leftovers: ReadonlyArray<string>;
+  /** Whether service.env holds the access keys `yunoo up` wrote, the only ones yunoo owns. */
+  readonly accessKeysPath: string | undefined;
   /** The HTTPS port of the Tailscale Serve route `yunoo up` made for this home. */
   readonly tailscaleServePort: number | undefined;
 }
@@ -211,10 +218,13 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   const runtimeDir = path.dirname(versionsDir);
   const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
   const launchedFrom = yield* findOwnedLauncher({ launchedAs, versionsDir });
-  const access = yield* CliService.readServiceEnv(input.baseDir).pipe(
-    Effect.flatMap(({ entries }) => readAccessEnv(entries)),
+  const serviceEnv = yield* CliService.readServiceEnv(input.baseDir).pipe(
     Effect.orElseSucceed(() => undefined),
   );
+  const access =
+    serviceEnv === undefined
+      ? undefined
+      : yield* readAccessEnv(serviceEnv.entries).pipe(Effect.orElseSucceed(() => undefined));
   const tailscaleServePort =
     access?.tailscaleServe === true &&
     (yield* holdsOwnTailscaleServe({
@@ -242,6 +252,14 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
       ? runtimeDir
       : undefined,
     userdataDir: path.join(input.baseDir, "userdata"),
+    leftovers: yield* Effect.filter(
+      HOME_LEFTOVERS.map((name) => path.join(input.baseDir, name)),
+      (leftover) => fs.exists(leftover).pipe(Effect.orElseSucceed(() => false)),
+    ),
+    accessKeysPath:
+      serviceEnv !== undefined && ACCESS_KEYS.some((key) => key in serviceEnv.entries)
+        ? serviceEnv.path
+        : undefined,
     tailscaleServePort,
   };
   return plan;
@@ -299,6 +317,8 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     !plan.service &&
     plan.launchers.length === 0 &&
     plan.runtimeDir === undefined &&
+    plan.leftovers.length === 0 &&
+    plan.accessKeysPath === undefined &&
     plan.tailscaleServePort === undefined
   ) {
     yield* Console.log(`Nothing to remove: yunoo is not installed for ${input.baseDir}.`);
@@ -320,8 +340,12 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   if (plan.runtimeDir !== undefined) {
     yield* Console.log(`  every downloaded version under ${plan.runtimeDir}`);
   }
+  for (const leftover of plan.leftovers) yield* Console.log(`  ${leftover}`);
+  if (plan.accessKeysPath !== undefined) {
+    yield* Console.log(`  the access choice in ${plan.accessKeysPath} (your other entries stay)`);
+  }
   yield* Console.log(
-    `Your projects, threads, and settings under ${plan.userdataDir} are kept. Delete that directory yourself if you want them gone too.`,
+    `Your projects, threads, and settings under ${plan.userdataDir}, and the agent worktrees in ${NodePath.join(input.baseDir, "worktrees")}, are kept. Delete ${input.baseDir} yourself if you want them gone too.`,
   );
 
   if (!input.assumeYes) {
@@ -396,6 +420,25 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
         );
       yield* Console.log(`Removed ${plan.runtimeDir}.`);
     }
+  }
+  for (const leftover of plan.leftovers) {
+    yield* fs
+      .remove(leftover, { recursive: true, force: true })
+      .pipe(
+        Effect.mapError(() => new CliUninstallError({ reason: `Could not remove ${leftover}.` })),
+      );
+    yield* Console.log(`Removed ${leftover}.`);
+  }
+  if (plan.accessKeysPath !== undefined) {
+    yield* CliService.writeServiceEnv(input.baseDir, {
+      YUNOO_LAN: undefined,
+      YUNOO_TAILSCALE_SERVE: undefined,
+    }).pipe(
+      Effect.mapError(
+        () => new CliUninstallError({ reason: `Could not update ${plan.accessKeysPath}.` }),
+      ),
+    );
+    yield* Console.log(`Removed the access choice from ${plan.accessKeysPath}.`);
   }
   yield* Console.log("");
   yield* Console.log("yunoo is uninstalled. Thanks for trying yunoo.");
