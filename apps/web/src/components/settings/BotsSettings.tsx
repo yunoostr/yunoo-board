@@ -23,6 +23,9 @@ export function BotsSettings() {
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(({ environmentId }) => answered.includes(environmentId));
   const grouped = environments.length > 1;
+  // One environment chosen out of several: New bot opens on it.
+  const newBotEnvironment =
+    grouped && scope.environmentIds.length === 1 ? scope.environmentIds[0] : undefined;
 
   const botRow = ({ environmentId, bot }: (typeof shown)[number]) => (
     <SettingsRow
@@ -61,7 +64,15 @@ export function BotsSettings() {
           id="bots"
           title={gt`Bots`}
           headerAction={
-            <Button size="sm" render={<Link to="/bots/new" />}>
+            <Button
+              size="sm"
+              render={
+                <Link
+                  to="/bots/new"
+                  search={newBotEnvironment === undefined ? {} : { environment: newBotEnvironment }}
+                />
+              }
+            >
               <PlusIcon />
               {gt`New bot`}
             </Button>

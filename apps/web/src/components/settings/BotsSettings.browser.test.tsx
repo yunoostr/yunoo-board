@@ -86,6 +86,22 @@ it("lists only the bots of the chosen environment, without a group", async () =>
   expect(screen.container.querySelector('[data-testid^="settings-bots-"]')).toBeNull();
 });
 
+it("opens New bot on the chosen environment, and on none when the scope spans several", async () => {
+  state.disconnected = [];
+  state.scopeIds = [VPS];
+  {
+    await using screen = await render(<BotsSettings />);
+    await expect
+      .element(screen.getByRole("link", { name: "New bot" }))
+      .toHaveAttribute("href", expect.stringContaining(`environment=${VPS}`));
+  }
+  state.scopeIds = [MAC, VPS];
+  await using screen = await render(<BotsSettings />);
+  await expect
+    .element(screen.getByRole("link", { name: "New bot" }))
+    .toHaveAttribute("href", expect.not.stringContaining("environment="));
+});
+
 it("says when the chosen environment is disconnected", async () => {
   state.scopeIds = [VPS];
   state.disconnected = [{ environmentId: VPS, label: "VPS" }];
