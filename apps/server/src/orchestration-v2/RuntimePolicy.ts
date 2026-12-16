@@ -250,6 +250,8 @@ export const layerFromProjectStore: Layer.Layer<
                   memoryDir: task.memoryDir,
                   memoryIndexPath: task.memoryIndexPath,
                   skillsDir: task.skillsDir,
+                  skills: task.bot.skills,
+                  ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {

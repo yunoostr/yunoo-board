@@ -874,6 +874,11 @@ export interface AcpAdapterV2Flavor {
   readonly sessionCarriesPullRequestLinking?: (
     initializeResult: EffectAcpSchema.InitializeResponse,
   ) => boolean;
+  /**
+   * True when `makeRuntime` launches the agent with a bot's instructions in its system prompt, so
+   * turns do not send them again.
+   */
+  readonly launchCarriesBotInstructions?: boolean;
 }
 
 /**
@@ -11189,7 +11194,15 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const runtimeInstructions = buildRuntimeInstructions({
             harness: flavor.runtimeHarness ?? driver,
             model: turnInput.modelSelection.model,
-            runtimePolicy: turnInput.runtimePolicy,
+            runtimePolicy:
+              flavor.launchCarriesBotInstructions === true
+                ? {
+                    cwd: turnInput.runtimePolicy.cwd,
+                    ...(turnInput.runtimePolicy.workspace === undefined
+                      ? {}
+                      : { workspace: turnInput.runtimePolicy.workspace }),
+                  }
+                : turnInput.runtimePolicy,
             pullRequestLinking:
               sessionSetup === null ||
               flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,

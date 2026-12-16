@@ -65,14 +65,15 @@ import { BotProjectsRow } from "./BotProjectsRow";
 import { BotSkillsRow } from "./BotSkillsRow";
 import { useAutosave } from "./useAutosave";
 
-// Bots run on Claude or Codex for now.
+// Bots run on Claude, Codex or OhMyPi for now.
 const BOT_DRIVER_KINDS: ReadonlyArray<ProviderDriverKind> = [
   ProviderDriverKind.make("claudeAgent"),
   ProviderDriverKind.make("codex"),
+  ProviderDriverKind.make("omp"),
 ];
 
 const effortOptionId = (driverKind: ProviderDriverKind) =>
-  driverKind === "codex" ? "reasoningEffort" : "effort";
+  driverKind === "codex" ? "reasoningEffort" : driverKind === "omp" ? "thinking" : "effort";
 
 function BotPictureControl(props: {
   environmentId: EnvironmentId;
@@ -278,7 +279,7 @@ function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotS
       status={<BotFieldError message={error} />}
       control={
         entry === undefined ? (
-          <span className="text-xs text-muted-foreground">{gt`Claude and Codex are not set up.`}</span>
+          <span className="text-xs text-muted-foreground">{gt`Claude, Codex and OhMyPi are not set up.`}</span>
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             <ProviderModelPicker

@@ -1,8 +1,19 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as FileSystem from "effect/FileSystem";
+import * as Scope from "effect/Scope";
 
-import { ompAcpArgs, ompApprovalMode, ompPromptFailure } from "./adapter.ts";
+import {
+  ompAcpArgs,
+  ompApprovalMode,
+  ompBotArgs,
+  ompPromptFailure,
+  writeOmpBotInstructions,
+} from "./adapter.ts";
 
 const now = DateTime.makeUnsafe("2026-12-16T12:00:00.000Z");
 // omp 19.7.0 `#resolvePromptOutcome`: "Provider request failed: <message>", HTTP status in data.
@@ -45,6 +56,80 @@ describe("ompAcpArgs", () => {
       "--model",
       "openai/gpt-5.5",
     ]);
+  });
+});
+
+describe("ompBotArgs", () => {
+  it("appends the instructions file, keeps the skills the bot turned on and adds its own", () => {
+    assert.deepEqual(
+      ompBotArgs(
+        { skills: ["review", "tdd"], ownSkillDirs: ["/bots/arthur/skills/deploy"] },
+        "/tmp/instructions.md",
+      ),
+      [
+        "--append-system-prompt",
+        "/tmp/instructions.md",
+        "--skills",
+        "review,tdd",
+        "--skill",
+        "/bots/arthur/skills/deploy",
+      ],
+    );
+  });
+
+  it("hides every discovered skill when the bot turned none on, but loads its own", () => {
+    assert.deepEqual(
+      ompBotArgs({ skills: [], ownSkillDirs: ["/bots/arthur/skills/deploy"] }, "/tmp/i.md"),
+      [
+        "--append-system-prompt",
+        "/tmp/i.md",
+        "--no-skills",
+        "--skill",
+        "/bots/arthur/skills/deploy",
+      ],
+    );
+  });
+
+  it("leaves out a skill name that --skills would read as more than one glob", () => {
+    assert.deepEqual(ompBotArgs({ skills: ["a,b", "*", "c"], ownSkillDirs: [] }, "/tmp/i.md"), [
+      "--append-system-prompt",
+      "/tmp/i.md",
+      "--skills",
+      "c",
+    ]);
+    assert.include(
+      ompBotArgs({ skills: ["*", "!x"], ownSkillDirs: [] }, "/tmp/i.md"),
+      "--no-skills",
+    );
+  });
+
+  it("puts the bot's flags after the user's launch arguments", () => {
+    assert.deepEqual(ompAcpArgs("--no-extensions", "always-ask", ["--no-skills"]), [
+      "acp",
+      "--approval-mode",
+      "always-ask",
+      "--no-extensions",
+      "--no-skills",
+    ]);
+  });
+});
+
+describe("writeOmpBotInstructions", () => {
+  it.layer(NodeServices.layer)("with a file system", (it) => {
+    it.effect(
+      "writes the instructions outside the project and removes the file with its scope",
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const scope = yield* Scope.make();
+          const file = yield* writeOmpBotInstructions({
+            instructions: "<bot>\nYou are Arthur.\n</bot>",
+          }).pipe(Scope.provide(scope));
+          assert.equal(yield* fileSystem.readFileString(file), "<bot>\nYou are Arthur.\n</bot>");
+          yield* Scope.close(scope, Exit.void);
+          assert.isFalse(yield* fileSystem.exists(file));
+        }),
+    );
   });
 });
 
