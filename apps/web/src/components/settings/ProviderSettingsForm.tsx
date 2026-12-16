@@ -204,6 +204,11 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
     msg("Path to the fx binary. All fx instances on this machine share its fx login."),
   ],
   ["Path to the Kiro CLI binary.", msg("Path to the Kiro CLI binary.")],
+  ["Path to the OhMyPi CLI binary.", msg("Path to the OhMyPi CLI binary.")],
+  [
+    "Additional CLI arguments passed after omp acp on session start.",
+    msg("Additional CLI arguments passed after omp acp on session start."),
+  ],
   [
     "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
     msg("Path to the Muse Code binary on this environment. Sign in with muse login on that host."),

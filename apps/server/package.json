@@ -50,6 +50,7 @@
     "@yunoo/provider-fx": "workspace:*",
     "@yunoo/provider-kiro": "workspace:*",
     "@yunoo/provider-muse": "workspace:*",
+    "@yunoo/provider-omp": "workspace:*",
     "@yunoo/provider-opencode": "workspace:*",
     "@yunoo/provider-pi": "workspace:*",
     "@yunoo/source-control-azure-devops": "workspace:*",

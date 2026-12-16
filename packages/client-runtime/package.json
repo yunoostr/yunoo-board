@@ -783,6 +783,7 @@
     "@yunoo/provider-fx": "workspace:*",
     "@yunoo/provider-kiro": "workspace:*",
     "@yunoo/provider-muse": "workspace:*",
+    "@yunoo/provider-omp": "workspace:*",
     "@yunoo/provider-opencode": "workspace:*",
     "@yunoo/provider-pi": "workspace:*",
     "@yunoo/secret-provider-definitions": "workspace:*",

@@ -78,6 +78,25 @@ describe("provider compatibility", () => {
     );
   });
 
+  it("rates OhMyPi below 19.7.0 as broken, which the status probe reports as too old", () => {
+    const omp = ProviderDriverKind.make("omp");
+    for (const [version, expected] of [
+      ["19.6.9", "broken"],
+      ["19.7.0", "supported"],
+      ["20.0.0", "supported"],
+    ] as const) {
+      assert.strictEqual(
+        resolveProviderCompatibility(
+          ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
+          omp,
+          version,
+        )?.status,
+        expected,
+        `OhMyPi ${version}`,
+      );
+    }
+  });
+
   it("compares Cursor build dates without treating semver prereleases as stable", () => {
     const cursor = ProviderDriverKind.make("cursor");
     const cursorPolicy: ProviderCompatibilityPolicy = {

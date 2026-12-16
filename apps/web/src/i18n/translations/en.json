@@ -17408,6 +17408,8 @@
   "1bcc50cc8d8214f3": "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
   "cea6169a06d7fac8": "Path to the fx binary. All fx instances on this machine share its fx login.",
   "49c842ce00271970": "Path to the Kiro CLI binary.",
+  "9176674e8a94f208": "Path to the OhMyPi CLI binary.",
+  "e81236ae11c24762": "Additional CLI arguments passed after omp acp on session start.",
   "8c50f508a32ef536": "Path to the Muse Code binary on this environment. Sign in with muse login on that host.",
   "55c5e772a15a272b": "Path to the OpenCode binary.",
   "585b6ccadd826f1c": "Leave blank to let yunoo spawn the server when needed.",

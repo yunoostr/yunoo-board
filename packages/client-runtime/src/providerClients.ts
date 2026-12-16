@@ -12,6 +12,7 @@ import { cursorClient } from "@yunoo/provider-cursor/client";
 import { fxClient } from "@yunoo/provider-fx/client";
 import { kiroClient } from "@yunoo/provider-kiro/client";
 import { museClient } from "@yunoo/provider-muse/client";
+import { ompClient } from "@yunoo/provider-omp/client";
 import { openCodeClient } from "@yunoo/provider-opencode/client";
 import { piClient } from "@yunoo/provider-pi/client";
 
@@ -74,6 +75,7 @@ export const providerClients = makeProviderClientRegistry([
   },
   kiroClient,
   museClient,
+  ompClient,
   piClient,
   acpRegistryClient,
 ]);
