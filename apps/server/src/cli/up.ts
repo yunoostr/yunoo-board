@@ -158,10 +158,28 @@ export const removeOwnTailscaleServe = Effect.fn("cli.up.remove_own_tailscale_se
   },
 );
 
-const TAILSCALE_NOT_INSTALLED =
-  "Tailscale is not installed. Run these, then run yunoo up again:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    sudo tailscale up";
-const TAILSCALE_NOT_CONNECTED =
-  "Tailscale is not connected. Run sudo tailscale up, then run yunoo up again.";
+const SUDO_GROUPS = ["sudo", "wheel", "admin"];
+
+/** The `yunoo` user the install creates has no sudo; root needs none. Unknown counts as having it. */
+const tailscaleUpCommand = Effect.fn("cli.up.tailscale_up_command")(function* () {
+  if ((yield* HostProcess.UserId) === 0) return "tailscale up";
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const groups = yield* spawner
+    .string(ChildProcess.make("id", ["-nG"], { stdin: "ignore", stderr: "ignore" }))
+    .pipe(Effect.option);
+  const hasSudo =
+    Option.isNone(groups) || groups.value.split(/\s+/).some((group) => SUDO_GROUPS.includes(group));
+  return hasSudo ? "sudo tailscale up" : null;
+});
+
+const tailscaleNotInstalled = (upCommand: string | null) =>
+  upCommand === null
+    ? "Tailscale is not installed. As root, run these, then run yunoo up again as this user:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    tailscale up"
+    : `Tailscale is not installed. Run these, then run yunoo up again:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    ${upCommand}`;
+const tailscaleNotConnected = (upCommand: string | null) =>
+  upCommand === null
+    ? "Tailscale is not connected. As root, run tailscale up, then run yunoo up again as this user."
+    : `Tailscale is not connected. Run ${upCommand}, then run yunoo up again.`;
 
 const tailscaleRefused = (userMessage: string) =>
   new CliError.UserError({ cause: "tailscale", userMessage });
@@ -177,16 +195,17 @@ const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* (input: {
   readonly servePort: number;
   readonly serviceEnvPath: string;
 }) {
+  const upCommand = yield* tailscaleUpCommand();
   const status = yield* readTailscaleStatus.pipe(
     Effect.mapError((error) =>
       tailscaleRefused(
         error._tag === "TailscaleCommandSpawnError"
-          ? TAILSCALE_NOT_INSTALLED
-          : TAILSCALE_NOT_CONNECTED,
+          ? tailscaleNotInstalled(upCommand)
+          : tailscaleNotConnected(upCommand),
       ),
     ),
   );
-  if (status.running === false) return yield* tailscaleRefused(TAILSCALE_NOT_CONNECTED);
+  if (status.running === false) return yield* tailscaleRefused(tailscaleNotConnected(upCommand));
   if (status.magicDnsName === null) {
     return yield* tailscaleRefused(new MagicDnsNameMissingError().message);
   }
@@ -295,7 +314,7 @@ const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
 ) {
   if (setup.access === "ssh") {
     const user = (yield* HostProcess.Username) ?? "<user>";
-    return `In the desktop app, open Settings → Environments → Add environment → SSH and enter ${user}@<this server>.`;
+    return `In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a yunoo server on the welcome screen of a new app, and enter ${user}@<this server>.`;
   }
   const tailscale =
     setup.access === "tailscale" && setup.tailscaleUrl !== null
@@ -353,7 +372,7 @@ const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
       formatPairingLink(issued.pairingUrl),
       ...formatPairingNotes(input.tailscale?.notes ?? directPairingNotes(target, pairingBaseUrl)),
       "",
-      `In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
+      `In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
     ].join("\n");
   }).pipe(
     Effect.catchTags({
@@ -425,6 +444,22 @@ const binariesOnLoginPath = Effect.fn("cli.up.binaries_on_login_path")(function*
   return new Set(found);
 });
 
+const SIGN_IN_COMMANDS: ReadonlyArray<{ readonly binary: string; readonly command: string }> = [
+  { binary: vendorCliBinary("claudeAgent"), command: "claude auth login" },
+  { binary: vendorCliBinary("codex"), command: "codex login" },
+];
+
+const signInHere = (
+  agents: ReadonlyArray<{ readonly binary: string; readonly found: boolean }>,
+) => {
+  const commands = SIGN_IN_COMMANDS.filter(({ binary }) =>
+    agents.some((agent) => agent.binary === binary && agent.found),
+  ).map(({ command }) => command);
+  return commands.length === 0
+    ? "To sign in here, install an agent first."
+    : `Or here: ${commands.join(", ")}.`;
+};
+
 const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
   const hostPlatform = yield* HostProcess.Platform;
   const platform =
@@ -444,7 +479,7 @@ const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
         : []),
     ]),
     "",
-    "Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+    `Sign in after pairing, from the app: Settings → Providers. ${signInHere(agents)}`,
   ].join("\n");
 });
 

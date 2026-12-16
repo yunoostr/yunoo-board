@@ -127,6 +127,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
        */
       readonly serverRuns?: boolean;
       readonly platform?: NodeJS.Platform;
+      /** The current user's groups, as `id -nG` prints them; unknown when absent. */
+      readonly groups?: string;
       readonly uninstalls?: number;
       /** The Serve commands that ran, each as its arguments. */
       readonly serveChanges?: ReadonlyArray<ReadonlyArray<string>>;
@@ -171,7 +173,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         label: "SSH installs the service and names the desktop app's steps",
         prints: [
           "Access         SSH from the desktop app",
-          "In the desktop app, open Settings → Environments → Add environment → SSH and enter",
+          "In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a yunoo server on the welcome screen of a new app, and enter",
         ],
         installed: false,
         env: "",
@@ -221,6 +223,33 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         installed: true,
         env: "YUNOO_LAN=true\n",
         args: ["--tailscale", "--yes"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "Tailscale is not installed for a user without sudo",
+        fails: true,
+        groups: "yunoo",
+        error:
+          "Tailscale is not installed. As root, run these, then run yunoo up again as this user:",
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale", "--yes"],
+        installs: 0,
+        restarts: 0,
+        envAfter: "YUNOO_LAN=true\n",
+      },
+      {
+        label: "Tailscale is not connected for a user without sudo",
+        fails: true,
+        groups: "yunoo",
+        error:
+          "Tailscale is not connected. As root, run tailscale up, then run yunoo up again as this user.",
+        tailscale: { status: { ...TAILSCALE_STATUS, BackendState: "NeedsLogin" } },
+        installed: true,
+        env: "YUNOO_LAN=true\n",
+        args: ["--tailscale"],
         installs: 0,
         restarts: 0,
         envAfter: "YUNOO_LAN=true\n",
@@ -301,7 +330,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           "Pairing URL: https://box.tail1234.ts.net/pair#token=",
           "App link: yunoo://",
           "Note: Tailscale Serve now maps https://box.tail1234.ts.net/ to this server",
-          "In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair --base-dir <baseDir>` for a new one.",
+          "In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair --base-dir <baseDir>` for a new one.",
         ],
         installed: true,
         env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
@@ -357,7 +386,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         label: "SSH in a terminal prints no pairing link",
         answer: "y",
         serverRuns: true,
-        prints: ["Add environment → SSH and enter me@<this server>."],
+        prints: ["of a new app, and enter me@<this server>."],
         omits: "Pairing URL",
         installed: false,
         env: "",
@@ -556,7 +585,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           "Claude Code    not installed\n    curl -fsSL https://claude.ai/install.sh | bash",
           "Codex          not installed\n    curl -fsSL https://chatgpt.com/codex/install.sh",
           "Antigravity    not installed\n    curl -fsSL https://antigravity.google/cli/install.sh | bash",
-          "OpenCode       not installed\n\nSign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.",
+          "OpenCode       not installed\n\nSign in after pairing, from the app: Settings → Providers. To sign in here, install an agent first.",
         ],
         installed: true,
         env: "YUNOO_LAN=false\n",
@@ -579,7 +608,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       {
         label: "an agent on the login PATH",
         onPath: ["claude"],
-        prints: ["Claude Code    found\n  Codex          not installed"],
+        prints: [
+          "Claude Code    found\n  Codex          not installed",
+          "Settings → Providers. Or here: claude auth login.",
+        ],
         omits: "No coding agent found",
         installed: true,
         env: "YUNOO_LAN=false\n",
@@ -702,7 +734,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
             : Effect.provideService(HostProcess.Platform, input.platform),
           Effect.provideService(
             ChildProcessSpawner.ChildProcessSpawner,
-            loginShell(input.onPath ?? [], tailscale),
+            loginShell(input.onPath ?? [], tailscale, input.groups),
           ),
           input.answer === undefined
             ? (effect) => effect

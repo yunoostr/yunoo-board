@@ -6,6 +6,8 @@ import * as Path from "effect/Path";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { resolveCommandPath } from "@yunoo/shared/shell";
 
+import { readPosixLauncherTarget } from "../cloud/pinnedRuntime.ts";
+
 export const resolveEntryPath = Effect.gen(function* () {
   if (yield* HostProcess.IsExecutable) return yield* HostProcess.ExecutablePath;
   return (yield* HostProcess.Arguments)[1] ?? "";
@@ -65,7 +67,10 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
             ),
           )
         : null;
-    if (own === null || own === (yield* real(onPath))) {
+    // The launcher script execs the version's executable, which is the one running.
+    const scriptTarget = platform === "win32" ? undefined : yield* readPosixLauncherTarget(onPath);
+    const launched = scriptTarget === undefined ? null : yield* real(scriptTarget);
+    if (own === null || own === (yield* real(onPath)) || (launched !== null && own === launched)) {
       const path = yield* Path.Path;
       const searchPath = (yield* HostProcess.Environment).PATH ?? "";
       // With an empty or relative PATH entry, plain `yunoo` depends on the directory it runs from.
