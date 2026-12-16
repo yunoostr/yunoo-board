@@ -1,21 +1,28 @@
 import { T } from "gt-react";
 import { Link } from "@tanstack/react-router";
+import type { EnvironmentId } from "@yunoo/contracts";
 import { openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useEnvironmentBots } from "../state/bots";
 import { useProjects } from "../state/entities";
+import { useEnvironment } from "../state/environments";
 import {
   type EnvironmentBot,
   hasSeveralEnvironments,
   resolveBotLaunchProject,
 } from "./bots/botAddress.logic";
-import { BotEnvironmentBadge } from "./bots/BotEnvironment";
 import { BotFace } from "./bots/BotFace";
 import { BrandMark } from "./bots/BrandMark";
 import { SidebarInset } from "./ui/sidebar";
 import { isElectron } from "../env";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
+
+/** The environment's name as plain text: the chip takes focus, and this sits inside a button. */
+function EnvironmentName(props: { readonly environmentId: EnvironmentId }) {
+  const environment = useEnvironment(props.environmentId);
+  return <span className="text-muted-foreground">{environment?.label}</span>;
+}
 
 export function NoActiveThreadState() {
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
@@ -86,9 +93,7 @@ export function NoActiveThreadState() {
                 >
                   <BotFace environmentId={entry.environmentId} bot={entry.bot} size={20} />
                   {entry.bot.name}
-                  {showEnvironment ? (
-                    <BotEnvironmentBadge environmentId={entry.environmentId} />
-                  ) : null}
+                  {showEnvironment ? <EnvironmentName environmentId={entry.environmentId} /> : null}
                 </button>
               ))}
               {loaded && entries.length === 0 ? (
