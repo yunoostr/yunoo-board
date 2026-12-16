@@ -56,6 +56,7 @@ Create and manage scheduled tasks in **Settings → Scheduled tasks**.
 
 - **Schedules**: Recurring fixed-time schedules use the target environment's time zone. **Once** uses your local time zone (runs on reconnect if offline).
 - **Destination**: Choose **New thread each run**, **One thread, continuing the conversation**, or **One thread, fresh session each run**. Deleting a target thread deletes tasks bound to it; archiving a target thread causes runs to fail (settle it instead).
+- **Bot**: Pick a bot to make the task one of that bot's [automations](./bots.md#automations), or **None** for a regular task. Each run then starts as a task of that bot, with its instructions, memory, skills, model and effort, and the bot's permissions capped at the task's. The list shows the bots of the task's environment, and picking one in a new task also selects the bot's first project. A bot's page opens the same editor with the bot already chosen. The task is deleted with the bot, and paused if its run finds the bot gone. A task you save keeps its bot when you leave the field alone. The 15-minute minimum and the 20 active automations apply only to what a bot creates itself; here an interval can go down to 1 minute.
 - **Controls**: Edit, pause, resume, run now (except webhook tasks), or delete from the list.
 
 ### Webhook automations

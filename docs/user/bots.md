@@ -73,6 +73,51 @@ A bot is a folder on the host, in `~/.yunoo/bots/<id>/`:
 
 Deleting a bot moves its folder to `.trash/` in the same place, so nothing is erased. A folder whose `bot.json` can't be read is listed as broken and the other bots still load.
 
+## Automations
+
+An automation wakes a bot up without you. It is a [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) that belongs to a bot: when it fires, yunoo starts a task for that bot with the automation's prompt, using the bot's instructions, memory, skills, model and effort.
+
+A bot can wake up:
+
+- **Once**, at a date and time ("check CI in 2 hours").
+- **At a fixed time**, at a time of day, on the weekdays you pick.
+- **At an interval**, every so many minutes or hours.
+- **On a webhook**, when an outside service calls the automation's URL (see [Webhook automations](./project-settings.md#webhook-automations)). A bot has no other event trigger.
+
+### Let the bot schedule itself
+
+Every task a bot starts is told it can schedule itself, so you can ask in plain words: "remind yourself to check the deploy in 2 hours", "every weekday at 9, triage new issues". The bot uses three tools, available in its own threads:
+
+| Tool                    | What it does                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `schedule_task`         | Creates an automation from a `prompt` and a `schedule`, or changes one when given its `scheduledTaskId` (`enabled: false` pauses). |
+| `list_scheduled_tasks`  | Lists the bot's own automations, in every project, with their next run and last result.                                            |
+| `delete_scheduled_task` | Deletes one automation by its `scheduledTaskId`. It stops at once.                                                                 |
+
+The `schedule` is one of `{ type: "once", runAt }`, `{ type: "fixed_time", timeOfDay, weekdays? }`, `{ type: "interval", everyMs }` or `{ type: "webhook" }`. The prompt is written to the bot's future self, so it has to hold everything the run needs. By default a run comes back to the thread that scheduled it; for routine work the bot sets `bindToCurrentThread: false` and each run is a task of its own. The bot tells you what it scheduled and when it next runs, and it only schedules when your message or its instructions call for it. A webhook automation's URL is in **Settings → Scheduled tasks**; the bot doesn't see it.
+
+A bot only sees and changes its own automations. It can't create one for another bot, and it can't touch yours. This is a guardrail for a bot that errs, not a security boundary.
+
+### Limits
+
+|              | A bot's own automations                                                                               | When you create them |
+| ------------ | ----------------------------------------------------------------------------------------------------- | -------------------- |
+| **Active**   | 20 per bot. A new one is refused until the bot deletes or pauses one. Paused automations don't count. | No limit.            |
+| **Interval** | At least 15 minutes. A shorter one is refused with "Bots can't run more often than every 15 minutes." | Down to 1 minute.    |
+
+### Where you see and edit them
+
+The bot's page has an **Automations** tab with all of the bot's automations. From there you can edit, pause, resume, run now (not for webhooks), or delete each one, and **New automation** creates one for this bot, in its first project. An empty tab says the bot has no automations yet and suggests asking it to schedule something. The same automations also show in **Settings → Scheduled tasks**, with the bot's name next to the title ([the **Bot** field](./project-settings.md#scheduled-tasks-and-webhooks) there sets who an automation belongs to).
+
+### How a run goes
+
+- **It runs on the bot's environment**, the machine its folder is on. The environment has to be running, but the yunoo app doesn't: a server kept alive as a [background service](./background-service.md) runs automations with the app closed. A **once** automation that came due while the environment was off runs when it reconnects.
+- **Each run starts like a task of the bot.** The bot's current model, effort and permissions are read again at every run, in a worktree. The permission is capped by the one the automation was saved with, so a bot can't schedule itself into more access than it has.
+- **A bound thread keeps its own mode.** An automation bound to a thread continues that thread in the mode the thread already has. The bot's permission applies only when the thread is created, so a bot switched from Full access to Supervised later still runs a bound automation in the thread's mode. Unbind it, or recreate the thread, to pick up the change.
+- **A bot that is gone fails the run and pauses the automation.** The run is recorded as failed and the automation is paused instead of failing again and again.
+- **A bot on a model from a provider yunoo doesn't support for bots** (anything but Claude or Codex) fails every run. The automation is not paused automatically, so fix the bot's model or pause it yourself.
+- **Deleting a bot deletes its automations**, and the delete dialog says how many.
+
 ## Templates
 
 While you have no bot, the Bots page offers four starting points. Each one fills in the role, the color and the accessory, and you choose the name.
