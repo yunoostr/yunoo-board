@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProjectId } from "@yunoo/contracts";
 
+import { YUNOO_SOURCE, issueListPreferences } from "./issueListPreferences";
 import { issueListTargets } from "./issuesSearch.logic";
 
 describe("issueListTargets", () => {
@@ -30,5 +31,16 @@ describe("issueListTargets", () => {
       { environmentId: laptop, input },
       { environmentId: vps, input },
     ]);
+  });
+});
+
+describe("issueListPreferences", () => {
+  it("does not remember the Yunoo source, which would turn every later tracker link into the Yunoo list", () => {
+    const base = { who: "all", status: "open" } as const;
+    expect(issueListPreferences({ ...base, host: YUNOO_SOURCE })).toEqual(base);
+    expect(issueListPreferences({ ...base, host: "github.com" })).toEqual({
+      ...base,
+      host: "github.com",
+    });
   });
 });

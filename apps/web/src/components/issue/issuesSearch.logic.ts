@@ -8,8 +8,25 @@ import {
 } from "@yunoo/contracts";
 import type { IssueListTarget } from "@yunoo/client-runtime/state/issues";
 
-import { boundIssueFilterText } from "./issueListPreferences";
+import { YUNOO_SOURCE, boundIssueFilterText } from "./issueListPreferences";
 import type { IssuesSearch } from "./IssuesPage";
+
+/** The page's search with one Yunoo issue open: the Yunoo source, and no tracker issue beside it. */
+export const yunooIssueSearch = (
+  search: IssuesSearch,
+  issue: { readonly environmentId: EnvironmentId; readonly id: string },
+): IssuesSearch => ({
+  ...search,
+  host: YUNOO_SOURCE,
+  yunooEnvironmentId: issue.environmentId,
+  yunooIssueId: issue.id,
+  selectedEnvironmentId: undefined,
+  selectedProjectId: undefined,
+  selectedHost: undefined,
+  tracker: undefined,
+  scope: undefined,
+  key: undefined,
+});
 
 // The router reads a bare `key=42` as a number.
 const bounded = (value: unknown): string | undefined => {
@@ -52,6 +69,8 @@ export const issuesSearchFromUrl = (raw: Record<string, unknown>): IssuesSearch 
   tracker: bounded(raw.tracker),
   scope: bounded(raw.scope),
   key: bounded(raw.key),
+  yunooEnvironmentId: bounded(raw.yunooEnvironmentId) as EnvironmentId | undefined,
+  yunooIssueId: bounded(raw.yunooIssueId),
 });
 
 /**

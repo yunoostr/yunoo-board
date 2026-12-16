@@ -9,8 +9,10 @@ import {
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@yunoo/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
+import type { EnvironmentYunooIssue } from "../yunooIssues/yunooIssues.logic";
 
 const selectedIssue = {
   who: "all",
@@ -30,6 +32,7 @@ const state = vi.hoisted(() => ({
   registry: null as unknown as AtomRegistry.AtomRegistry,
   detailReads: [] as Array<string>,
   search: null as Record<string, string> | null,
+  yunooIssues: [] as ReadonlyArray<EnvironmentYunooIssue>,
 }));
 const environmentId = EnvironmentId.make("env-1");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -58,6 +61,20 @@ vi.mock(import("~/state/environments"), async (original) => ({
     ],
   })) as never,
   useIssuesSupported: () => true,
+}));
+vi.mock(import("~/state/yunooIssues"), async (original) => ({
+  ...(await original()),
+  useEnvironmentYunooIssues: () => ({
+    issues: state.yunooIssues,
+    views: [],
+    loaded: true,
+    answered: [environmentId],
+  }),
+}));
+vi.mock(import("~/state/bots"), async (original) => ({
+  ...(await original()),
+  useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [environmentId] }),
+  useDisconnectedEnvironments: () => [],
 }));
 vi.mock(import("~/state/entities"), async (original) => ({
   ...(await original()),
@@ -122,6 +139,7 @@ function setup() {
   state.loadPage.mockReset();
   state.detailReads = [];
   state.search = null;
+  state.yunooIssues = [];
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -206,5 +224,149 @@ describe("IssuesPage selection", () => {
     await screen.rerender(ui());
     await expect.element(row).toHaveAttribute("aria-current", "true");
     expect(panelOpen()).toBe(true);
+  });
+});
+
+describe("IssuesPage sources", () => {
+  const yunooIssue = {
+    environmentId,
+    id: "issue-1" as never,
+    projectId: ProjectId.make("project-1"),
+    number: 1,
+    identifier: "YUN-1",
+    title: "Hand this to a bot",
+    description: "",
+    status: "todo",
+    priority: "none",
+    assignee: null,
+    labels: [],
+    createdBy: { type: "owner" },
+    pullRequestUrl: null,
+    createdAt: "2026-10-01T00:00:00.000Z" as never,
+    updatedAt: "2026-10-01T00:00:00.000Z" as never,
+  } satisfies EnvironmentYunooIssue;
+  const renderPage = (search: Record<string, string>) => {
+    state.search = search;
+    return render(
+      <RegistryContext value={state.registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+  };
+
+  it("lists the Yunoo issues beside a tracker's, each source named", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ who: "all", status: "open" });
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: /Tracker issue/ })).toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+      .toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("heading", { name: /Yunoo.*1 issue/ }))
+      .toBeInTheDocument();
+  });
+
+  it("leaves the Yunoo issues out once one tracker is picked", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ who: "all", status: "open", host: "github.com" });
+    await expect.element(screen.getByRole("button", { name: /Tracker issue/ })).toBeInTheDocument();
+    expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+  });
+
+  it("shows the board and the views on the Yunoo source, and no tracker", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ who: "all", status: "open", host: "yunoo" });
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Board" })).toBeInTheDocument();
+    await expect.element(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Tracker issue").elements()).toHaveLength(0);
+  });
+
+  it("opens a tracker issue link even with the Yunoo source in the address", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ ...selectedIssue, host: "yunoo" });
+    await expect
+      .element(screen.getByRole("button", { name: /Tracker issue/ }))
+      .toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: /^Board$/ }).elements()).toHaveLength(0);
+    expect(panelSurfaces()).toHaveLength(1);
+  });
+
+  it("hides the Yunoo group under a label or assignee filter, and the projects the list hides", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    const list = { who: "all", status: "open" };
+    {
+      await using screen = await renderPage({ ...list, assignee: "alice" });
+      await expect
+        .element(screen.getByRole("button", { name: /Tracker issue/ }))
+        .toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+    {
+      await using screen = await renderPage({ ...list, label: ["bug"] as never });
+      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+    {
+      await using screen = await renderPage({
+        ...list,
+        hideProjects: [[environmentId, yunooIssue.projectId]] as never,
+      });
+      await expect
+        .element(screen.getByText("No issues under these filters.").first())
+        .toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+  });
+
+  it("says New Yunoo issue when trackers share the page, New issue on the Yunoo source alone", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    {
+      await using screen = await renderPage({ who: "all", status: "open" });
+      await expect
+        .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+        .toBeInTheDocument();
+    }
+    {
+      await using screen = await renderPage({ who: "all", status: "open", host: "yunoo" });
+      await expect
+        .element(screen.getByRole("button", { name: /^New issue/ }).first())
+        .toBeInTheDocument();
+    }
+  });
+
+  it("leaves the open tracker issue when Yunoo is picked in the source menu", async () => {
+    using setupState = setup();
+    setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ ...selectedIssue });
+    await screen.getByRole("button", { name: /Filter by source/ }).click();
+    await page.getByRole("menuitemradio", { name: "Yunoo" }).click();
+    const search = state.navigate.mock.lastCall?.[0]?.search;
+    expect(search).toMatchObject({ host: "yunoo" });
+    expect(search).not.toHaveProperty("tracker");
+    expect(search).not.toHaveProperty("key");
+    expect(search).not.toHaveProperty("selectedProjectId");
+    // The page follows that address onto the Yunoo source.
+    state.search = { ...search };
+    await screen.rerender(
+      <RegistryContext value={state.registry}>
+        <IssuesPage />
+      </RegistryContext>,
+    );
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: /^Board$/ })).toBeInTheDocument();
   });
 });

@@ -1,21 +1,10 @@
-import {
-  EnvironmentId,
-  YunooIssueDisplay,
-  YunooIssueFilters,
-  type YunooIssueStatus,
-} from "@yunoo/contracts";
-import * as Schema from "effect/Schema";
+import { EnvironmentId, YunooIssueDisplay, type YunooIssueStatus } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { LayoutGridIcon, ListIcon, PlusIcon } from "lucide-react";
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
-import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { isElectron } from "~/env";
-import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useDisconnectedEnvironments, useEnvironmentBots } from "~/state/bots";
-import { useProjects } from "~/state/entities";
 import {
   useConnectedEnvironmentIds,
   useEnvironments,
@@ -24,16 +13,10 @@ import {
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useEnvironmentYunooIssues, yunooIssueEnvironment } from "~/state/yunooIssues";
-import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadcrumb";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { useInboxShortcut } from "../inbox/useInboxShortcut";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
-import { Kbd } from "../ui/kbd";
-import { SidebarInset } from "../ui/sidebar";
 import { Spinner } from "../ui/spinner";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { NewYunooIssueDialog } from "./NewYunooIssueDialog";
 import { SaveYunooIssueViewDialog } from "./SaveYunooIssueViewDialog";
 import { YunooIssueBoard } from "./YunooIssueBoard";
 import { YunooIssueDetail } from "./YunooIssueDetail";
@@ -42,6 +25,8 @@ import { YunooIssueRow } from "./YunooIssueRow";
 import { YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useConfirmYunooIssueStatus } from "./useConfirmYunooIssueStatus";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
+import { useYunooIssueProjects } from "./YunooNewIssue";
+import { scopeOf, useYunooIssuePagePreferences } from "./yunooIssuePagePreferences";
 import {
   DEFAULT_YUNOO_ISSUE_VIEWS,
   type EnvironmentYunooIssue,
@@ -56,24 +41,14 @@ import {
   sameYunooIssueFilters,
 } from "./yunooIssues.logic";
 
-const PagePreferences = Schema.Struct({
-  filters: YunooIssueFilters,
-  display: YunooIssueDisplay,
-  /** The environment of the saved view in use: the page then shows only its issues. */
-  environmentId: Schema.optional(EnvironmentId),
-});
-const DEFAULT_PREFERENCES: typeof PagePreferences.Type = {
-  filters: NO_YUNOO_ISSUE_FILTERS,
-  display: "list",
-};
-
-/** What to keep of the view in use when the filters or the display change. */
-const scopeOf = (environmentId: EnvironmentId | null) =>
-  environmentId === null ? {} : { environmentId };
-
-export function YunooIssuesPage(props: {
+/** The Yunoo source of the issues page: its views, filters, list or board, and the open issue. */
+export function YunooIssuesView(props: {
   /** The issue open beside the list. */
   readonly selected?: { readonly environmentId: string; readonly issueId: string };
+  /** Opens New issue, owned by the page so that every source can offer it. */
+  readonly onCreate: () => void;
+  /** Sits before the views: the page's source menu. */
+  readonly leading?: ReactNode;
 }) {
   const gt = useGT();
   const statusLabels = useYunooIssueLabels().status;
@@ -85,26 +60,10 @@ export function YunooIssuesPage(props: {
   const { environments } = useEnvironments();
   const environmentLabel = (id: EnvironmentId) =>
     environments.find((entry) => entry.environmentId === id)?.label ?? "";
-  // The primary environment's projects come first: they are the ones New issue offers first.
-  const projects = useProjects()
-    .filter(
-      (project) =>
-        connected.includes(project.environmentId) &&
-        project.isScratch !== true &&
-        (project.archivedAt ?? null) === null,
-    )
-    .toSorted(
-      (a, b) =>
-        Number(b.environmentId === primaryEnvironmentId) -
-        Number(a.environmentId === primaryEnvironmentId),
-    );
+  const projects = useYunooIssueProjects();
   const showEnvironment = hasSeveralIssueEnvironments(issues);
-  const [{ filters, display, environmentId: viewEnvironmentId }, setPreferences] = useLocalStorage(
-    "yunoo.issues.page",
-    DEFAULT_PREFERENCES,
-    PagePreferences,
-  );
-  const [creating, setCreating] = useState(false);
+  const [{ filters, display, environmentId: viewEnvironmentId }, setPreferences] =
+    useYunooIssuePagePreferences();
   const [saving, setSaving] = useState(false);
   const update = useAtomCommand(yunooIssueEnvironment.update);
   const deleteView = useAtomCommand(yunooIssueEnvironment.deleteView);
@@ -155,10 +114,6 @@ export function YunooIssuesPage(props: {
   const scopedProjects =
     scope === null ? projects : projects.filter((project) => project.environmentId === scope);
   const canCreate = projects.length > 0;
-  const openCreate = () => {
-    if (canCreate) setCreating(true);
-  };
-  useInboxShortcut("c", openCreate);
   const confirmStatus = useConfirmYunooIssueStatus();
   const move = async (issue: EnvironmentYunooIssue, status: YunooIssueStatus) => {
     if (await confirmStatus(issue, status, botsOfEnvironment(botEntries, issue.environmentId))) {
@@ -183,43 +138,10 @@ export function YunooIssuesPage(props: {
   const selectedDisconnected = disconnected.find(
     (entry) => entry.environmentId === props.selected?.environmentId,
   );
-  const onlyProject = filters.projectIds.length === 1 ? (filters.projectIds[0] ?? null) : null;
-  const defaultStatus = sameYunooIssueFilters(filters, DEFAULT_YUNOO_ISSUE_VIEWS[2].filters)
-    ? "backlog"
-    : "todo";
 
   return (
-    <SidebarInset
-      {...workspaceAreaProps("yunoo-issues", 1)}
-      className="h-dvh min-h-0 overflow-hidden overscroll-y-none"
-    >
+    <>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-        <WorkspacePageHeader electron={isElectron} className="relative bg-background">
-          <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
-            <WorkspaceBreadcrumbItem current={selected === undefined}>
-              {selected === undefined ? (
-                <T>Issues</T>
-              ) : (
-                <Link to="/yunoo-issues">
-                  <T>Issues</T>
-                </Link>
-              )}
-            </WorkspaceBreadcrumbItem>
-            {selected === undefined ? null : (
-              <>
-                <li aria-hidden="true" className="text-icon-muted">
-                  /
-                </li>
-                <WorkspaceBreadcrumbItem current>{selected.identifier}</WorkspaceBreadcrumbItem>
-              </>
-            )}
-          </WorkspaceBreadcrumb>
-          <Button size="sm" className="ms-auto" disabled={!canCreate} onClick={openCreate}>
-            <PlusIcon aria-hidden />
-            <T>New issue</T>
-            <Kbd>C</Kbd>
-          </Button>
-        </WorkspacePageHeader>
         {disconnected.length === 0 ? null : (
           <div role="status" className="flex flex-col gap-1 border-b bg-muted/40 px-4 py-2 text-sm">
             {disconnected.map(({ environmentId, label }) => (
@@ -241,6 +163,7 @@ export function YunooIssuesPage(props: {
           >
             <div className="flex flex-col gap-2 border-b px-4 py-2">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {props.leading}
                 <ToggleGroup
                   aria-label={gt`Issue views`}
                   value={current === undefined ? [] : [current.id]}
@@ -358,7 +281,7 @@ The issues stay as they are.`,
                   </EmptyDescription>
                 </EmptyHeader>
                 {issues.length === 0 ? (
-                  <Button size="sm" disabled={!canCreate} onClick={openCreate}>
+                  <Button size="sm" disabled={!canCreate} onClick={props.onCreate}>
                     <PlusIcon aria-hidden />
                     <T>New issue</T>
                   </Button>
@@ -440,15 +363,6 @@ The issues stay as they are.`,
           )}
         </div>
       </div>
-      <NewYunooIssueDialog
-        open={creating}
-        onOpenChange={setCreating}
-        projects={projects}
-        bots={botEntries}
-        environmentLabel={environmentLabel}
-        projectId={onlyProject}
-        defaultStatus={defaultStatus}
-      />
       <SaveYunooIssueViewDialog
         open={saving}
         onOpenChange={setSaving}
@@ -457,6 +371,6 @@ The issues stay as they are.`,
         filters={filters}
         display={display}
       />
-    </SidebarInset>
+    </>
   );
 }
