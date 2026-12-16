@@ -1,6 +1,7 @@
 import type { Bot, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
 import { T } from "gt-react";
 
+import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { Button } from "../ui/button";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetweenBotsDetail";
@@ -49,7 +50,7 @@ function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem 
 /** What was decided, read only: the actions of a decision are gone once it is taken. */
 function InboxDecidedBody(props: {
   readonly item: InboxItem;
-  readonly environmentId: EnvironmentId | null;
+  readonly environmentId: EnvironmentId;
 }) {
   const { item } = props;
   const outcomeLabel = useInboxOutcomeLabel();
@@ -105,7 +106,7 @@ function InboxDecidedBody(props: {
 
 function InboxDetailBody(props: {
   item: InboxItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   bot: Bot | undefined;
   answered: boolean;
   onSent: () => void;
@@ -129,7 +130,7 @@ function InboxDetailBody(props: {
     case "preview-ready":
       return <InboxPreviewReadyBody item={item} />;
     case "pr-ready":
-      return props.environmentId === null ? null : (
+      return (
         <InboxPullRequestDetail item={item} environmentId={props.environmentId} bot={props.bot} />
       );
     case "approval":
@@ -162,9 +163,10 @@ function InboxDetailBody(props: {
 
 export function InboxDetail(props: {
   item: InboxItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   bot: Bot | undefined;
   projectTitle: string | null;
+  showEnvironment: boolean;
   answered: boolean;
   onSent: () => void;
   onOpenThread: () => void;
@@ -189,6 +191,11 @@ export function InboxDetail(props: {
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
             {props.bot === undefined ? null : <span>{props.bot.name}</span>}
             {props.projectTitle === null ? null : <span>{props.projectTitle}</span>}
+            {props.showEnvironment ? (
+              <EnvironmentContextChip
+                record={{ environmentId: props.environmentId, label: props.environmentId }}
+              />
+            ) : null}
             <InboxAge createdAt={item.createdAt} />
           </p>
         </div>

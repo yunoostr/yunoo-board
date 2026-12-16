@@ -12094,6 +12094,7 @@
   "999e98070ce01f91": "Approuver le plan",
   "438183bd7a40220c": "Demander des modifications",
   "2a86172ee9fe399f": "Approuver relance la tâche du bot : il passe l’issue en In Progress, puis en In Review avec sa pull request. Vos modifications sont envoyées au bot en commentaire sur l’issue, et il publie un nouveau plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Fil d’Ariane de la boîte de réception",
   "8373cd2c1243842a": "Onglets de la boîte de réception",
   "d27babe12645fc24": [["count"], " hidden by filters"],

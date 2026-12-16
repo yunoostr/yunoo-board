@@ -11390,6 +11390,7 @@
   "999e98070ce01f91": "계획 승인",
   "438183bd7a40220c": "변경 요청",
   "2a86172ee9fe399f": "승인하면 봇의 작업이 다시 시작됩니다. 봇은 이슈를 In Progress로, 풀 리퀘스트를 연 뒤에는 In Review로 옮깁니다. 변경 요청은 이슈 댓글로 봇에게 전달되고, 봇은 새 계획을 올립니다.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "받은편지함 탐색 경로",
   "8373cd2c1243842a": "받은 편지함 탭",
   "d27babe12645fc24": [["count"], " hidden by filters"],

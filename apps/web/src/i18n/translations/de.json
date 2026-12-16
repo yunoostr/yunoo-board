@@ -12133,6 +12133,7 @@
   "999e98070ce01f91": "Plan freigeben",
   "438183bd7a40220c": "Änderungen anfordern",
   "2a86172ee9fe399f": "Die Freigabe setzt die Aufgabe des Bots fort: Er setzt das Issue auf In Progress und dann mit seinem Pull Request auf In Review. Deine Änderungen gehen als Kommentar zum Issue an den Bot, und er postet einen neuen Plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Posteingang-Navigationspfad",
   "8373cd2c1243842a": "Posteingang-Tabs",
   "d27babe12645fc24": [["count"], " hidden by filters"],
