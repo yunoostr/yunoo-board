@@ -8369,6 +8369,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " は切断されています。"],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    "にはまだオートメーションがありません。",
+    ["name"],
+    "に何かをスケジュールするよう頼んでください。"
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8405,7 +8412,6 @@
   "6c305ab014718905": ["フォルダー: ", ["label"], " の ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], " は切断されています。"],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8431,6 +8437,7 @@
   "f5b66c481aa3e4df": "編集",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "オートメーション",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Web開発",
@@ -11511,6 +11518,7 @@
   "999e98070ce01f91": "プランを承認",
   "438183bd7a40220c": "変更を依頼",
   "2a86172ee9fe399f": "承認するとボットのタスクが再開します。ボットは issue を In Progress にし、プルリクエストを出したら In Review にします。変更依頼は issue へのコメントとしてボットに届き、ボットは新しいプランを投稿します。",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "受信トレイのパンくずリスト",
   "8373cd2c1243842a": "受信トレイのタブ",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -14523,6 +14531,16 @@
     " on ",
     ["environment"],
     "."
+  ],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "このボットの自動化も削除されます。",
+        "other": ["このボットの自動化 ", ["count"], " 件も削除されます。"]
+      }
+    ]
   ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",

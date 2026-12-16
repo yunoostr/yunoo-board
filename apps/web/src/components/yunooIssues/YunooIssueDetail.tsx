@@ -14,7 +14,7 @@ import { ExternalLinkIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
-import { usePrimaryInbox } from "~/state/inbox";
+import { useEnvironmentInbox } from "~/state/inbox";
 import { usePrimaryYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { useAtomCommand } from "~/state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
@@ -25,6 +25,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
+import type { EnvironmentInboxItem } from "../inbox/inbox.logic";
 import { InboxIssuePlanDetail } from "../inbox/InboxIssuePlanDetail";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssueBotWork } from "./YunooIssueBotWork";
@@ -390,9 +391,12 @@ export function YunooIssueDetail(props: DetailProps) {
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;
   const activity = usePrimaryYunooIssueDetail(issue.id).data?.activity ?? [];
   const task = activity.findLast((entry) => entry.change.field === "task")?.change;
-  const plan = usePrimaryInbox().items.find(
-    (item): item is InboxIssuePlanItem => item.kind === "issue-plan" && item.issueId === issue.id,
-  );
+  const plan = useEnvironmentInbox().items.find(
+    (entry): entry is EnvironmentInboxItem & { readonly item: InboxIssuePlanItem } =>
+      entry.environmentId === props.environmentId &&
+      entry.item.kind === "issue-plan" &&
+      entry.item.issueId === issue.id,
+  )?.item;
 
   return (
     <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">

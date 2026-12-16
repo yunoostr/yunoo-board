@@ -36,6 +36,7 @@ import {
   mcpClientScopes,
   ProjectId,
   BotId,
+  BotNotFoundError,
   type Bot,
   ThreadId,
   TurnItemId,
@@ -51,6 +52,7 @@ import {
   isListedThreadLineage,
   OrchestrationV2ThreadStreamItem,
   SERVER_SETTINGS_DEFAULTS_DIGEST,
+  ScheduledTaskError,
   ServerConfigStreamEvent,
   ServerSettingsUpdateResult,
   applyServerProviderDeltas,
@@ -5002,6 +5004,79 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+const botsDeleteTags = [WS_METHODS.botsDelete] as const;
+const botsDeleteRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      (typeof botsDeleteTags)[number]
+    > => !(botsDeleteTags as ReadonlyArray<string>).includes(tag),
+  ),
+);
+
+it.effect.each([
+  { case: "deletes the bot's automations after the bot", automationsFail: false },
+  { case: "still deletes the bot when its automations cannot be deleted", automationsFail: true },
+])("botsDelete $case", ({ automationsFail }) =>
+  Effect.gen(function* () {
+    const calls: Array<string> = [];
+    const scopes = [AuthSettingsWriteScope];
+    const services = Layer.mergeAll(
+      layerUnusedConfigRpcServices,
+      Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+      Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+      Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+      Layer.mock(Bots.Bots)({
+        remove: (id) =>
+          id === "arthur"
+            ? Effect.sync(() => void calls.push(`remove:${id}`))
+            : Effect.fail(new BotNotFoundError({ id })),
+      }),
+      Layer.mock(ScheduledTasks.ScheduledTaskService)({
+        deleteForBot: (id) =>
+          Effect.sync(() => void calls.push(`deleteForBot:${id}`)).pipe(
+            Effect.andThen(
+              automationsFail
+                ? Effect.fail(new ScheduledTaskError({ message: "disk full" }))
+                : Effect.void,
+            ),
+          ),
+      }),
+    );
+    const client = yield* RpcTest.makeClient(botsDeleteRpcs).pipe(
+      Effect.provide(
+        layerWsRpc(
+          {
+            sessionId: AuthSessionId.make("bots-delete-test"),
+            subject: "bots-delete-test",
+            method: "browser-session-cookie",
+            scopes,
+          },
+          yield* ServerBrowser.ServerBrowser,
+          () => Effect.void,
+          { secretReferences: true },
+        ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+      ),
+    );
+
+    yield* client[WS_METHODS.botsDelete]({ id: BotId.make("arthur") });
+    // A bot that cannot be removed keeps its automations.
+    const missing = yield* client[WS_METHODS.botsDelete]({ id: BotId.make("camille") }).pipe(
+      Effect.flip,
+    );
+    assert.equal(missing._tag, "BotNotFoundError");
+    assert.deepEqual(calls, ["remove:arthur", "deleteForBot:arthur"]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 

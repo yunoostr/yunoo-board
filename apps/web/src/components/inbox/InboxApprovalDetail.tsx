@@ -38,7 +38,7 @@ function Field(props: { label: string; children: React.ReactNode }) {
 
 export function InboxApprovalDetail(props: {
   item: InboxApprovalItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   answered: boolean;
   onSent: () => void;
 }) {
@@ -55,7 +55,7 @@ export function InboxApprovalDetail(props: {
   const answered = props.answered && !responding;
 
   const answer = async (decision: ProviderApprovalDecision) => {
-    if (environmentId === null || !canRespond || responding || answered) return;
+    if (!canRespond || responding || answered) return;
     setConfirming(false);
     setResponding(true);
     setError(null);
@@ -70,7 +70,7 @@ export function InboxApprovalDetail(props: {
     setError(failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`);
   };
 
-  const disabled = environmentId === null || !canRespond || responding || answered;
+  const disabled = !canRespond || responding || answered;
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">

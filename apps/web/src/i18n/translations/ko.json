@@ -8295,6 +8295,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    "에 아직 자동화가 없습니다. ",
+    ["name"],
+    "에게 무언가를 예약해 달라고 요청하세요."
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8331,7 +8338,6 @@
   "6c305ab014718905": ["폴더: ", ["label"], "의 ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8357,6 +8363,7 @@
   "f5b66c481aa3e4df": "편집",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "자동화",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "웹 개발",
@@ -11390,6 +11397,7 @@
   "999e98070ce01f91": "계획 승인",
   "438183bd7a40220c": "변경 요청",
   "2a86172ee9fe399f": "승인하면 봇의 작업이 다시 시작됩니다. 봇은 이슈를 In Progress로, 풀 리퀘스트를 연 뒤에는 In Review로 옮깁니다. 변경 요청은 이슈 댓글로 봇에게 전달되고, 봇은 새 계획을 올립니다.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "받은편지함 탐색 경로",
   "8373cd2c1243842a": "받은 편지함 탭",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -14475,6 +14483,16 @@
     " on ",
     ["environment"],
     "."
+  ],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "이 봇의 자동화도 삭제됩니다.",
+        "other": ["이 봇의 자동화 ", ["count"], "개도 삭제됩니다."]
+      }
+    ]
   ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",

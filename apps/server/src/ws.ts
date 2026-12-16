@@ -3103,7 +3103,21 @@ export const layerWsRpc = (
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
         [WS_METHODS.botsUpdate]: (input) => bots.update(input),
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),
-        [WS_METHODS.botsDelete]: (input) => bots.remove(input.id),
+        // Only an explicit delete removes a bot's automations. If this cleanup fails,
+        // their next runs find no bot and pause the task.
+        [WS_METHODS.botsDelete]: (input) =>
+          bots.remove(input.id).pipe(
+            Effect.andThen(
+              scheduledTasks.deleteForBot(input.id).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("deleting a deleted bot's automations failed", {
+                    botId: input.id,
+                    cause,
+                  }),
+                ),
+              ),
+            ),
+          ),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
         [WS_METHODS.botMailSubscribe]: (_input) =>
           botMail.events.pipe(

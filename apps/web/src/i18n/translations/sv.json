@@ -8791,6 +8791,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " är frånkopplad."],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    " har inga automatiseringar än. Be ",
+    ["name"],
+    " schemalägga något."
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8827,7 +8834,6 @@
   "6c305ab014718905": ["Mapp: ", ["folder"], " på ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], " är frånkopplad."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8853,6 +8859,7 @@
   "f5b66c481aa3e4df": "Redigera",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "Automatiseringar",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Webbutvecklare",
@@ -11987,6 +11994,7 @@
   "999e98070ce01f91": "Godkänn plan",
   "438183bd7a40220c": "Begär ändringar",
   "2a86172ee9fe399f": "Godkänn återupptar botens uppgift: den flyttar ärendet till In Progress och sedan till In Review med sin pull request. Dina ändringar går till boten som en kommentar på ärendet, och den publicerar en ny plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Sökväg för inkorgen",
   "8373cd2c1243842a": "Flikar i inkorgen",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -15229,6 +15237,16 @@
     " on ",
     ["environment"],
     "."
+  ],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Dess automatisering raderas också.",
+        "other": ["Dess ", ["count"], " automatiseringar raderas också."]
+      }
+    ]
   ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
