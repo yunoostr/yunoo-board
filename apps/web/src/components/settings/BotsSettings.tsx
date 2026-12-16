@@ -23,9 +23,9 @@ export function BotsSettings() {
     connectedEnvironments.length > 0 &&
     connectedEnvironments.every(({ environmentId }) => answered.includes(environmentId));
   const grouped = environments.length > 1;
-  // One environment chosen out of several: New bot opens on it.
-  const newBotEnvironment =
-    grouped && scope.environmentIds.length === 1 ? scope.environmentIds[0] : undefined;
+  // One environment in the scope: New bot opens on it. With a single environment overall that is
+  // also its default, so nothing changes.
+  const newBotEnvironment = scope.environmentIds.length === 1 ? scope.environmentIds[0] : undefined;
 
   const botRow = ({ environmentId, bot }: (typeof shown)[number]) => (
     <SettingsRow
