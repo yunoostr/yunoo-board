@@ -11179,6 +11179,7 @@
   "999e98070ce01f91": "批准计划",
   "438183bd7a40220c": "请求修改",
   "2a86172ee9fe399f": "批准后机器人会继续任务：它把 issue 改为 In Progress，开出 pull request 后改为 In Review。你的修改会作为 issue 评论发给机器人，它会发布新的计划。",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "收件箱面包屑导航",
   "8373cd2c1243842a": "收件箱标签页",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -14240,6 +14241,16 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "它的自动化也会被删除。",
+        "other": ["它的 ", ["count"], " 个自动化也会被删除。"]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

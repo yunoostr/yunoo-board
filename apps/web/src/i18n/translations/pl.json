@@ -13098,6 +13098,7 @@
   "999e98070ce01f91": "Zatwierdź plan",
   "438183bd7a40220c": "Poproś o zmiany",
   "2a86172ee9fe399f": "Zatwierdzenie wznawia zadanie bota: przenosi on zgłoszenie do In Progress, a potem do In Review ze swoim pull requestem. Twoje zmiany trafiają do bota jako komentarz w zgłoszeniu, a on publikuje nowy plan.",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Ścieżka nawigacji skrzynki odbiorczej",
   "8373cd2c1243842a": "Karty skrzynki odbiorczej",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -16625,6 +16626,18 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Jego automatyzacja też zostanie usunięta.",
+        "few": ["Jego ", ["count"], " automatyzacje też zostaną usunięte."],
+        "many": ["Jego ", ["count"], " automatyzacji też zostanie usuniętych."],
+        "other": ["Jego ", ["count"], " automatyzacji też zostanie usuniętych."]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

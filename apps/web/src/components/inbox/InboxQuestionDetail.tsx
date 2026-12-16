@@ -140,7 +140,7 @@ function QuestionBlock(props: {
 
 export function InboxQuestionDetail(props: {
   item: InboxQuestionItem;
-  environmentId: EnvironmentId | null;
+  environmentId: EnvironmentId;
   answered: boolean;
   onSent: () => void;
 }) {
@@ -164,7 +164,7 @@ export function InboxQuestionDetail(props: {
 
   const resumable = item.responseCapability !== "not_resumable";
   const send = async () => {
-    if (props.environmentId === null || answers === null || sending || !resumable) return;
+    if (answers === null || sending || !resumable) return;
     setSending(true);
     setError(null);
     props.onSent();
@@ -196,10 +196,7 @@ export function InboxQuestionDetail(props: {
         </p>
       )}
       <div>
-        <Button
-          disabled={answers === null || sending || props.environmentId === null || !resumable}
-          onClick={send}
-        >
+        <Button disabled={answers === null || sending || !resumable} onClick={send}>
           <T>Send answer</T>
         </Button>
       </div>

@@ -11521,6 +11521,7 @@
   "999e98070ce01f91": "プランを承認",
   "438183bd7a40220c": "変更を依頼",
   "2a86172ee9fe399f": "承認するとボットのタスクが再開します。ボットは issue を In Progress にし、プルリクエストを出したら In Review にします。変更依頼は issue へのコメントとしてボットに届き、ボットは新しいプランを投稿します。",
+  "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "受信トレイのパンくずリスト",
   "8373cd2c1243842a": "受信トレイのタブ",
   "d27babe12645fc24": [["count"], " hidden by filters"],
@@ -14521,6 +14522,16 @@
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "3a51aa50d96a2852": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "このボットの自動化も削除されます。",
+        "other": ["このボットの自動化 ", ["count"], " 件も削除されます。"]
+      }
+    ]
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

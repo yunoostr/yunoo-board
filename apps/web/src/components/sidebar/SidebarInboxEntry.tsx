@@ -1,11 +1,11 @@
 import { useGT } from "gt-react";
 import { InboxIcon } from "lucide-react";
 
-import { usePrimaryInboxBadgeCount } from "~/state/inbox";
+import { useInboxBadgeCount } from "~/state/inbox";
 
 export function SidebarInboxEntry(props: { onOpen: () => void }) {
   const gt = useGT();
-  const count = usePrimaryInboxBadgeCount();
+  const count = useInboxBadgeCount();
   return (
     <button
       type="button"
