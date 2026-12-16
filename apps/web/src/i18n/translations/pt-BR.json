@@ -8923,7 +8923,6 @@
   "6c305ab014718905": ["Pasta: ", ["folder"], " em ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], " está desconectado."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -21785,6 +21784,10 @@
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",
   "15fc2719cf5f2e72": "Assigned to bots",
+  "4d1cb75a904153f8": [
+    ["label"],
+    " está desconectado. As issues dele ficam ocultas até que ele se reconecte."
+  ],
   "1c9f829764be759b": "Issue views",
   "8bd7c4a230951341": "Board",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],
@@ -21794,6 +21797,7 @@
   "b1c2447cda6e5e06": "Create the first issue, then hand it to a bot.",
   "1c88cca6d5fb3fcb": "Add a project first: every issue belongs to one.",
   "199315caa23f85e5": "Remove a filter or pick another view to see the others.",
+  "cef931e21fc17b5d": "As issues dele voltam quando ele se reconectar.",
   "64cfe174889299a4": "Issue not found",
   "3e8d3d9546df18b4": "It may have been removed. Pick another one from the list.",
   "e0f85b47be88d646": "The bot",

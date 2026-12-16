@@ -6,10 +6,15 @@ import { useYunooIssueLabels } from "./useYunooIssueLabels";
 import { stopsBotTask } from "./yunooIssues.logic";
 
 /** Asks before a status change that ends the work of the bot assigned to the issue. */
-export function useConfirmYunooIssueStatus(bots: ReadonlyArray<Bot>) {
+export function useConfirmYunooIssueStatus() {
   const gt = useGT();
   const statuses = useYunooIssueLabels().status;
-  return async (issue: YunooIssue, status: YunooIssueStatus): Promise<boolean> => {
+  /** `bots` are those of the issue's environment: it names the one whose task stops. */
+  return async (
+    issue: YunooIssue,
+    status: YunooIssueStatus,
+    bots: ReadonlyArray<Bot>,
+  ): Promise<boolean> => {
     if (!stopsBotTask(issue, status)) return true;
     const { assignee } = issue;
     const name =

@@ -10,6 +10,7 @@ import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
 
 import { yunooIssueEnvironment } from "~/state/yunooIssues";
+import type { EnvironmentBot } from "../bots/botAddress.logic";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import {
@@ -39,6 +40,7 @@ import {
   YUNOO_ISSUE_PRIORITY_ORDER,
   YUNOO_ISSUE_STATUSES,
   assigneeBots,
+  botsOfEnvironment,
   parseLabels,
 } from "./yunooIssues.logic";
 
@@ -49,9 +51,16 @@ const botValue = (bot: Bot) => `bot:${bot.id}`;
 export function NewYunooIssueDialog(props: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-  readonly environmentId: EnvironmentId;
-  readonly projects: ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>;
-  readonly bots: ReadonlyArray<Bot>;
+  /** The projects of every connected environment: the issue is created in its project's. */
+  readonly projects: ReadonlyArray<{
+    readonly id: ProjectId;
+    readonly title: string;
+    readonly environmentId: EnvironmentId;
+  }>;
+  /** The bots of every connected environment. */
+  readonly bots: ReadonlyArray<EnvironmentBot>;
+  /** The name of an environment, shown next to its projects when there are several. */
+  readonly environmentLabel: (environmentId: EnvironmentId) => string;
   /** Preselected when the page is scoped to a project. */
   readonly projectId: ProjectId | null;
   readonly defaultStatus: YunooIssueStatus;
@@ -79,10 +88,20 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
   );
   const [pending, setPending] = useState(false);
 
-  const { inProject, others } = assigneeBots(props.bots, projectId);
+  const project = props.projects.find((candidate) => candidate.id === projectId);
+  // Only the bots of the project's environment can take the issue.
+  const bots = project === undefined ? [] : botsOfEnvironment(props.bots, project.environmentId);
+  const severalEnvironments = props.projects.some(
+    (candidate) => candidate.environmentId !== props.projects[0]?.environmentId,
+  );
+  const projectLabel = (entry: (typeof props.projects)[number]) =>
+    severalEnvironments
+      ? `${entry.title} · ${props.environmentLabel(entry.environmentId)}`
+      : entry.title;
+  const { inProject, others } = assigneeBots(bots, projectId);
   const assigneeItems: Record<string, string> = {
     [UNASSIGNED]: gt`Unassigned`,
-    ...Object.fromEntries(props.bots.map((bot) => [botValue(bot), bot.name])),
+    ...Object.fromEntries(bots.map((bot) => [botValue(bot), bot.name])),
     [OWNER]: gt`Me`,
   };
   const botGroup = (label: string, bots: ReadonlyArray<Bot>) =>
@@ -98,11 +117,11 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
     );
   const toActor = (value: string): YunooIssueActor | null => {
     if (value === OWNER) return { type: "owner" };
-    const bot = props.bots.find((candidate) => botValue(candidate) === value);
+    const bot = bots.find((candidate) => botValue(candidate) === value);
     return bot === undefined ? null : { type: "bot", botId: bot.id };
   };
   const projectItems = Object.fromEntries(
-    props.projects.map((project) => [project.id, project.title]),
+    props.projects.map((entry) => [entry.id, projectLabel(entry)]),
   );
 
   return (
@@ -111,12 +130,12 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
         className="flex min-h-0 flex-col"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (projectId === null || pending) return;
+          if (project === undefined || pending) return;
           setPending(true);
           const result = await create({
-            environmentId: props.environmentId,
+            environmentId: project.environmentId,
             input: {
-              projectId,
+              projectId: project.id,
               title: title.trim(),
               description,
               status,
@@ -232,17 +251,23 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
                   value={projectId}
                   items={projectItems}
                   onValueChange={(value) => {
-                    const next = props.projects.find((project) => project.id === value);
-                    if (next !== undefined) setProjectId(next.id);
+                    const next = props.projects.find((candidate) => candidate.id === value);
+                    if (next === undefined) return;
+                    setProjectId(next.id);
+                    // A bot that does not exist on the other environment is no longer assigned.
+                    const nextBots = botsOfEnvironment(props.bots, next.environmentId);
+                    if (!nextBots.some((bot) => botValue(bot) === assignee) && assignee !== OWNER) {
+                      setAssignee(UNASSIGNED);
+                    }
                   }}
                 >
                   <SelectTrigger id={`${id}-project`} className="min-w-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectPopup>
-                    {props.projects.map((project) => (
-                      <SelectItem key={project.id} value={project.id}>
-                        {project.title}
+                    {props.projects.map((entry) => (
+                      <SelectItem key={entry.id} value={entry.id}>
+                        {projectLabel(entry)}
                       </SelectItem>
                     ))}
                   </SelectPopup>
@@ -264,7 +289,7 @@ function NewYunooIssueForm(props: Parameters<typeof NewYunooIssueDialog>[0]) {
           <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
             <T>Cancel</T>
           </Button>
-          <Button type="submit" disabled={title.trim() === "" || projectId === null || pending}>
+          <Button type="submit" disabled={title.trim() === "" || project === undefined || pending}>
             <T>Create issue</T>
           </Button>
         </DialogFooter>
