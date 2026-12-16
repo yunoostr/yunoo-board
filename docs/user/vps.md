@@ -137,6 +137,7 @@ It removes the background service, the Tailscale route yunoo made, the `yunoo` c
 
 ## Next steps
 
+- [Bots](./bots.md#which-environment-a-bot-lives-on): create a bot on this server, so it keeps working while your computer is off.
 - [Remote access](./remote-access.md): every way to reach a server.
 - [Background service](./background-service.md): the service, its settings and its logs.
 - [Updating yunoo](./updating.md): keep the server and the apps up to date.

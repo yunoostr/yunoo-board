@@ -47,6 +47,12 @@ On **Needs you**, group the list by type (the default), by bot or by project. Th
 
 The grouping and filters are saved on the device, not on the server. Press `j` and `k` to move to the next and previous item when no text field has the focus.
 
-## Which server it reads
+## Several environments
 
-The Inbox and the Bots page both read from your primary environment. Threads on other environments you connect to don't show up in it.
+The Inbox reads every connected [environment](./remote-access.md): this computer and the servers you added, such as a [VPS](./vps.md). Questions, approvals, plans and the rest from all of them land in the same list, sorted the same way, and the badge counts all of them.
+
+- When the list holds items from more than one environment, each item shows the name of its environment. With one, nothing changes on screen.
+- What you do goes to the item's own environment: an answer, an approval, a merge or a plan decision reaches the server where the bot runs.
+- When an environment disconnects, its items leave the list and the badge, and a line at the top says "... is disconnected. Its items are hidden until it reconnects." They come back when it does.
+
+The grouping and filters apply to the whole list.

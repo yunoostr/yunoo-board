@@ -15,7 +15,25 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 - **Color**: one of eight.
 - **Accessory**: headphones, glasses, hard hat or beret.
 
-The preview on the right updates as you type. **Create** opens the bot's page. Everything else (model, permissions, skills) has a sensible default, so a bot with just a name and a role already works.
+The preview on the right updates as you type. **Create** opens the bot's page.
+
+With more than one environment connected, **New bot** also asks for an **Environment**, see [Which environment a bot lives on](#which-environment-a-bot-lives-on). Everything else (model, permissions, skills) has a sensible default, so a bot with just a name and a role already works.
+
+## Which environment a bot lives on
+
+A bot lives on one [environment](./remote-access.md): this computer, or a server you connected such as a [VPS](./vps.md). Its folder, its memory, its mail, its skills and its tasks all stay on that environment, and the bot only works on the projects of that environment. A bot made on your VPS keeps working while your computer is off.
+
+You choose the environment when you create the bot:
+
+- With one environment, there is nothing to choose and the page doesn't mention it.
+- With at least two connected environments that let you create bots, **New bot** shows an **Environment** menu. It starts on your primary environment when there is one that lets you create bots, otherwise on the first connected environment that does. In this menu, an environment that doesn't allow it is listed greyed out: "You can't create bots on ...".
+- Next to the menu, or without it when the bot would live on an environment other than your primary one, a line says that the bot's folder, tasks and mail live there. If Claude, Codex or OhMyPi isn't set up on that environment, the same place warns you that the bot can't take tasks until one is (sign in under **Settings → Providers**). With no menu and the primary environment chosen, the page says nothing about environments.
+
+Once created, the environment is fixed: a bot can't move to another environment. To have the same bot elsewhere, create a new one there. Two bots can share an id such as `arthur` when they live on different environments.
+
+The Bots page, the sidebar, the home screen and Settings → Bots (for the scope you picked) list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
+
+When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
 
 ## The bouille
 
@@ -35,7 +53,7 @@ You can swap the drawn character for your own image (PNG, JPEG or WebP, up to 2 
 
 ## Set up what it does
 
-Open **Settings → Bots** and pick the bot. The page saves as you go.
+Open **Settings → Bots** and pick the bot. With several environments, the list shows the bots of the environment scope you picked in Settings, and a new bot opens on that environment when the scope is a single one. The page saves as you go.
 
 | Setting          | What it does                                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,7 +78,7 @@ When a bot learns a preference, a decision or a lesson, it calls the `remember` 
 
 ### Where it lives
 
-A bot is a folder on the host, in `~/.yunoo/bots/<id>/`:
+A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
 ~/.yunoo/bots/arthur/
