@@ -360,6 +360,12 @@ describe("OmpDriver", () => {
           assert.deepEqual(launch.argv, ["acp", "--approval-mode", "always-ask", "--no-lsp"]);
           assert.equal(launch.cwd, NodeFS.realpathSync(workspace));
         }
+        // The relaunch after the crash resumes the thread's session; the second omp opens no empty one.
+        const secondLaunch = log.findLastIndex((entry) => entry.argv?.[0] === "acp");
+        const sessionRequests = log
+          .slice(secondLaunch)
+          .flatMap((entry) => (entry.method === undefined ? [] : [entry.method]));
+        assert.deepEqual(sessionRequests, ["session/resume"]);
         // The thread's model and effort, written to omp's own options on each launch.
         assert.deepEqual(
           log.flatMap((entry) => (entry.set === undefined ? [] : [entry.set])),
@@ -408,8 +414,7 @@ describe("OmpDriver", () => {
             ["acp", "--approval-mode", "yolo", "--no-lsp"],
           ],
         );
-        // The relaunched omp resumes the thread's session. Its runtime start also opens an empty
-        // one, as after a crash; omp leaves empty sessions out of its session lists.
+        // The relaunched omp resumes the thread's session without opening an empty one first.
         const relaunch = log.findIndex((entry) => entry.argv?.includes("yolo") === true);
         assert.deepEqual(
           log
@@ -417,10 +422,7 @@ describe("OmpDriver", () => {
             .flatMap((entry) =>
               entry.method === undefined ? [] : [[entry.method, entry.sessionId]],
             ),
-          [
-            ["session/new", "omp-session-2"],
-            ["session/resume", "omp-session-1"],
-          ],
+          [["session/resume", "omp-session-1"]],
         );
       }),
     );

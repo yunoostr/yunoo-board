@@ -3389,7 +3389,11 @@ describe("AcpRegistryAdapterV2", () => {
         ? [
             failedPrompt,
             [
-              ...start("replacement-session"),
+              // The replacement agent loads the lost session at startup, with no `session/new` first.
+              request("initialize"),
+              respond("initialize", {
+                result: { protocolVersion: 1, agentCapabilities: { loadSession: true } },
+              }),
               request("session/load", {
                 sessionId: "copilot-session",
                 cwd: "<workspace>",
