@@ -1,4 +1,5 @@
 import {
+  BotId,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
@@ -13,6 +14,8 @@ import type {
 } from "../../sidebarProjectGrouping";
 import { resolveSettingsScope, type SettingsScopeSearch } from "./settingsScope";
 import {
+  botIdChange,
+  firstBotProjectId,
   matchesScheduledTaskScope,
   scheduleFromDraft,
   taskToDraft,
@@ -116,6 +119,32 @@ const legacyTask: ScheduledTask = {
   lastRunError: null,
   runCount: 0,
 };
+
+describe("the bot of a scheduled task", () => {
+  it("is sent only when the form changed it", () => {
+    const draft = taskToDraft({ ...legacyTask, botId: BotId.make("arthur") });
+    expect(botIdChange(draft)).toEqual({});
+    expect(botIdChange({ ...draft, botId: "camille" })).toEqual({ botId: "camille" });
+    expect(botIdChange({ ...draft, botId: "" })).toEqual({ botId: null });
+    expect(botIdChange(taskToDraft(legacyTask))).toEqual({});
+    expect(botIdChange({ ...taskToDraft(legacyTask), botId: "arthur" })).toEqual({
+      botId: "arthur",
+    });
+  });
+
+  it("starts in the first project of the bot that is here and not archived", () => {
+    const [a, b, c] = ["a", "b", "c"].map((id) => ProjectId.make(id));
+    const bot = { projects: [a!, b!, c!] };
+    expect(
+      firstBotProjectId(bot, [
+        { id: c!, archivedAt: null },
+        { id: b!, archivedAt: null },
+        { id: a!, archivedAt: "2026-01-01T00:00:00.000Z" },
+      ]),
+    ).toBe(b);
+    expect(firstBotProjectId(bot, [])).toBeUndefined();
+  });
+});
 
 describe("fixed-time scheduled tasks", () => {
   it("keeps a fixed run time and rejects a cleared one", () => {
