@@ -108,7 +108,18 @@ const withDescriptorServer = <A, E, R>(
   );
 
 describe("yunoo pair", () => {
-  it.effect("publishes an IPv6-only server through Tailscale Serve when pairing", () =>
+  it.effect.each([
+    {
+      title: "publishes an IPv6-only server through Tailscale Serve when pairing",
+      extraArgs: ["--tailscale"],
+      serviceEnv: undefined,
+    },
+    {
+      title: "pairs through Tailscale without --tailscale when yunoo up saved that access",
+      extraArgs: [],
+      serviceEnv: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+    },
+  ])("$title", ({ extraArgs, serviceEnv }) =>
     withDescriptorServer(
       (origin) =>
         Effect.gen(function* () {
@@ -151,6 +162,9 @@ describe("yunoo pair", () => {
           const baseDir = NodeFS.mkdtempSync(
             NodePath.join(NodeOS.tmpdir(), "yunoo-pair-ipv6-test-"),
           );
+          if (serviceEnv !== undefined) {
+            NodeFS.writeFileSync(NodePath.join(baseDir, "service.env"), serviceEnv);
+          }
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
             state: yield* makePersistedServerRuntimeState({
@@ -159,7 +173,7 @@ describe("yunoo pair", () => {
             }),
           });
           const output = yield* captureStdout(
-            runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
+            runCli(["pair", "--base-dir", baseDir, ...extraArgs]).pipe(
               Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
               Effect.provideService(HostProcess.Platform, "linux"),
               Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {

@@ -25,7 +25,7 @@ import {
 } from "../cloud/pinnedRuntime.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import * as CliService from "./service.ts";
-import { holdsOwnTailscaleServe, readAccessEnv, removeOwnTailscaleServe } from "./up.ts";
+import { holdsOwnTailscaleServe, removeOwnTailscaleServe } from "./up.ts";
 import { awaitDetachedSpawn } from "../process/windowsVerbatimSpawn.ts";
 import { windowsSystem32Path } from "@yunoo/shared/windowsSystem";
 import { findWindowsShim } from "./update.ts";
@@ -212,7 +212,7 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
   const launchedFrom = yield* findOwnedLauncher({ launchedAs, versionsDir });
   const access = yield* CliService.readServiceEnv(input.baseDir).pipe(
-    Effect.flatMap(({ entries }) => readAccessEnv(entries)),
+    Effect.flatMap(({ entries }) => CliService.readAccessEnv(entries)),
     Effect.orElseSucceed(() => undefined),
   );
   const tailscaleServePort =
