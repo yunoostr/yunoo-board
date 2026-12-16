@@ -10,7 +10,8 @@ import { ompAcpArgs } from "./adapter.ts";
 
 /**
  * One page of the sessions `omp` keeps for `cwd`, read with a short-lived `omp acp` that opens no
- * session and runs no tool, so it asks for approval. A fresh process per call keeps the list current with what `omp` in a terminal wrote.
+ * session and runs no tool, so it asks for approval and loads no extension, like the other passive
+ * probes. A fresh process per call keeps the list current with what `omp` in a terminal wrote.
  */
 export const listOmpSessions = Effect.fn("OmpSessions.list")(
   function* (input: {
@@ -23,7 +24,7 @@ export const listOmpSessions = Effect.fn("OmpSessions.list")(
       AcpSessionRuntime.layer({
         spawn: {
           command: input.settings.binaryPath,
-          args: [...ompAcpArgs(input.settings.launchArgs, "always-ask")],
+          args: [...ompAcpArgs(input.settings.launchArgs, "always-ask"), "--no-extensions"],
           cwd: input.cwd,
           env: input.environment,
         },
