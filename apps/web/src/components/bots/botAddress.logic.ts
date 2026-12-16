@@ -1,4 +1,4 @@
-import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, EnvironmentId, ServerProvider } from "@yunoo/contracts";
 
 /** A bot with the environment it lives on: bot ids are only unique within one environment. */
 export interface EnvironmentBot {
@@ -66,4 +66,45 @@ export function legacyBotTarget(input: {
 /** True when the bots come from more than one environment: only then do they name theirs. */
 export function hasSeveralEnvironments(entries: ReadonlyArray<EnvironmentBot>): boolean {
   return entries.some((entry) => entry.environmentId !== entries[0]?.environmentId);
+}
+
+/** A connected environment as New bot offers it. */
+export interface BotCreationOption {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  /** False when the session may not create bots there: the option is listed but disabled. */
+  readonly canCreate: boolean;
+}
+
+/**
+ * Where New bot creates: the chosen environment while it still allows it, else the primary one,
+ * else the first connected environment that allows it. Null when none does.
+ */
+export function resolveCreationEnvironmentId(
+  options: ReadonlyArray<BotCreationOption>,
+  primaryEnvironmentId: EnvironmentId | null,
+  chosen: EnvironmentId | null,
+): EnvironmentId | null {
+  const allowed = options.filter((option) => option.canCreate);
+  return (
+    [chosen, primaryEnvironmentId].find((id) =>
+      allowed.some((option) => option.environmentId === id),
+    ) ??
+    allowed[0]?.environmentId ??
+    null
+  );
+}
+
+/** Bots take tasks on Claude, Codex or OhMyPi only (the server's `BOT_DRIVERS`). */
+export function hasBotProviderReady(
+  providers: ReadonlyArray<Pick<ServerProvider, "driver" | "enabled" | "status">>,
+): boolean {
+  return providers.some(
+    (provider) =>
+      (provider.driver === "claudeAgent" ||
+        provider.driver === "codex" ||
+        provider.driver === "omp") &&
+      provider.enabled &&
+      provider.status === "ready",
+  );
 }

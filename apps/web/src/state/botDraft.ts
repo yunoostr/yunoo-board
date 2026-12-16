@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { YUNOO_COLORS, YunooAccessory } from "@yunoo/contracts";
+import type { EnvironmentId, YUNOO_COLORS, YunooAccessory } from "@yunoo/contracts";
 
 export interface BotDraft {
   readonly name: string;
@@ -7,6 +7,8 @@ export interface BotDraft {
   readonly color: (typeof YUNOO_COLORS)[number];
   /** Null until the user picks one: the role's suggestion applies meanwhile. */
   readonly accessory: YunooAccessory | null;
+  /** Null until the user picks one: the default environment applies meanwhile. */
+  readonly environmentId: EnvironmentId | null;
 }
 
 /** The bot being typed on the "New bot" page, shared with the sidebar's draft row. */
