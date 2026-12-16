@@ -10,7 +10,12 @@ import * as Effect from "effect/Effect";
 
 import { botLaunch, capText } from "./botTask.ts";
 
-const provider = (instanceId: string, driver: string, effortId: string): ServerProvider => {
+const provider = (
+  instanceId: string,
+  driver: string,
+  effortId: string,
+  role?: "reasoning",
+): ServerProvider => {
   const models: ServerProvider["models"] = [
     {
       slug: "model",
@@ -22,6 +27,7 @@ const provider = (instanceId: string, driver: string, effortId: string): ServerP
             id: effortId,
             label: "Effort",
             type: "select",
+            ...(role === undefined ? {} : { role }),
             options: [
               { id: "low", label: "Low" },
               { id: "high", label: "High" },
@@ -50,6 +56,8 @@ const providers = [
   provider("claude", "claudeAgent", "effort"),
   provider("codex", "codex", "reasoningEffort"),
   provider("cursor", "cursor", "reasoning"),
+  // omp marks its own `Thinking` option, as it does for every model.
+  provider("omp", "omp", "thinking", "reasoning"),
 ];
 
 const bot = (instanceId: string, effort: string | null): Bot => ({
@@ -87,6 +95,25 @@ it.effect("runs a bot on its model, effort id, permissions and a new worktree", 
   }),
 );
 
+it.effect("runs a bot on an OhMyPi model with its Thinking level, under the task's ceiling", () =>
+  Effect.gen(function* () {
+    const launch = yield* botLaunch(
+      { ...bot("omp", "high"), permissions: "full-access" },
+      { ...input, ceiling: "approval-required" },
+      providers,
+    );
+    assert.deepStrictEqual(launch.modelSelection, {
+      instanceId: ProviderInstanceId.make("omp"),
+      model: "model",
+      options: [{ id: "thinking", value: "high" }],
+    });
+    // omp only offers Supervised and Full access: Supervised is what `--approval-mode` gets.
+    assert.equal(launch.runtimeMode, "approval-required");
+    const error = yield* botLaunch(bot("omp", "max"), input, providers).pipe(Effect.flip);
+    assert.equal(error.message, 'model has no "max" effort. Pick another effort for Arthur.');
+  }),
+);
+
 it.effect("refuses a bot on another provider, or with an effort its model lacks", () =>
   Effect.gen(function* () {
     const message = (candidate: Bot) =>
@@ -94,7 +121,10 @@ it.effect("refuses a bot on another provider, or with an effort its model lacks"
         Effect.flip,
         Effect.map((error) => error.message),
       );
-    assert.equal(yield* message(bot("cursor", null)), "Bots run on Claude or Codex for now.");
+    assert.equal(
+      yield* message(bot("cursor", null)),
+      "Bots run on Claude, Codex or OhMyPi for now.",
+    );
     assert.equal(
       yield* message(bot("claude", "max")),
       'model has no "max" effort. Pick another effort for Arthur.',

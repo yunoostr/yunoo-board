@@ -81,6 +81,10 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
       memoryDir: Schema.String,
       memoryIndexPath: Schema.String,
       skillsDir: Schema.String,
+      /** The skills the bot has turned on in `bot.json`, besides the ones of its own folder. */
+      skills: Schema.Array(Schema.String),
+      /** The folder of each skill in the bot's own `skills/` folder. */
+      ownSkillDirs: Schema.Array(Schema.String),
     }),
   ),
 });

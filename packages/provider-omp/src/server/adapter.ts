@@ -20,6 +20,7 @@ import {
   type AcpAdapterV2RuntimeInput,
 } from "@yunoo/provider-acp/server/adapter";
 import { makeAcpNativeLoggerFactory } from "@yunoo/provider-acp/server/nativeLogging";
+import type { ProviderAdapterV2RuntimePolicy } from "@yunoo/provider-core/server/ProviderAdapter";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
@@ -34,7 +35,7 @@ import type * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
@@ -65,17 +66,54 @@ export function ompApprovalMode(policy: {
 }
 
 /**
- * `omp acp` with the approval mode, then the user's launch arguments. The mode is always passed:
- * without it omp runs `yolo` yet still asks for some calls. Extensions stay on, unlike the model
- * probe's `--no-extensions`: a thread runs in the user's own project, as `omp` does in their
- * terminal, and the user turns them off with `--no-extensions` in the launch arguments.
+ * `omp acp` with the approval mode, the user's launch arguments, then a bot's arguments, last so a
+ * skill filter in the launch arguments does not widen the bot's. The mode is always passed:
+ * without it omp runs `yolo` yet still asks for some calls. Extensions stay on, as in the user's
+ * terminal; `--no-extensions` in the launch arguments turns them off.
  */
 export function ompAcpArgs(
   launchArgs: string,
   approvalMode: ReturnType<typeof ompApprovalMode>,
+  botArgs: ReadonlyArray<string> = [],
 ): ReadonlyArray<string> {
-  return ["acp", "--approval-mode", approvalMode, ...tokenizeCliArgs(launchArgs)];
+  return ["acp", "--approval-mode", approvalMode, ...tokenizeCliArgs(launchArgs), ...botArgs];
 }
+
+type OmpBot = NonNullable<ProviderAdapterV2RuntimePolicy["bot"]>;
+
+// `--skills` takes comma-separated globs: a name with another character could match more than itself.
+const OMP_SKILL_NAME = /^[\w.@:-]+$/;
+
+/**
+ * What a bot's task adds to `omp acp`: its instructions appended to the system prompt from a file,
+ * only the skills the bot turned on, and the skills of its own folder, which omp does not discover.
+ * A bot with no skill on gets `--no-skills`, which still loads the `--skill` folders.
+ */
+export function ompBotArgs(
+  bot: Pick<OmpBot, "skills" | "ownSkillDirs">,
+  instructionsFile: string,
+): ReadonlyArray<string> {
+  const skills = bot.skills.filter((name) => OMP_SKILL_NAME.test(name));
+  return [
+    "--append-system-prompt",
+    instructionsFile,
+    ...(skills.length === 0 ? ["--no-skills"] : ["--skills", skills.join(",")]),
+    ...bot.ownSkillDirs.flatMap((dir) => ["--skill", dir]),
+  ];
+}
+
+/**
+ * The bot's instructions in a file of the temp folder, out of the thread's folder, that goes when
+ * the omp process's scope closes.
+ */
+export const writeOmpBotInstructions = Effect.fn("writeOmpBotInstructions")(function* (
+  bot: Pick<OmpBot, "instructions">,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const file = yield* fileSystem.makeTempFileScoped({ prefix: "yunoo-omp-bot-", suffix: ".md" });
+  yield* fileSystem.writeFileString(file, bot.instructions);
+  return file;
+});
 
 const OmpProviderCapabilitiesV2 = {
   ...AcpProviderCapabilitiesV2,
@@ -281,7 +319,7 @@ export interface OmpAdapterV2Options {
 }
 
 const makeOmpAcpRuntime =
-  (settings: OmpSettings, environment: NodeJS.ProcessEnv) =>
+  (settings: OmpSettings, environment: NodeJS.ProcessEnv, fileSystem: FileSystem.FileSystem) =>
   (
     input: AcpAdapterV2RuntimeInput,
   ): Effect.Effect<
@@ -291,12 +329,26 @@ const makeOmpAcpRuntime =
   > =>
     Effect.gen(function* () {
       const { runtimePolicy, processEnvironment, ...runtimeOptions } = input;
+      const bot = runtimePolicy.bot;
+      const botArgs =
+        bot === undefined
+          ? []
+          : ompBotArgs(
+              bot,
+              yield* writeOmpBotInstructions(bot).pipe(
+                Effect.provideService(FileSystem.FileSystem, fileSystem),
+                Effect.mapError(
+                  (cause) =>
+                    new EffectAcpErrors.AcpSpawnError({ command: settings.binaryPath, cause }),
+                ),
+              ),
+            );
       const context = yield* Layer.build(
         AcpSessionRuntime.layer({
           ...runtimeOptions,
           spawn: {
             command: settings.binaryPath,
-            args: [...ompAcpArgs(settings.launchArgs, ompApprovalMode(runtimePolicy))],
+            args: [...ompAcpArgs(settings.launchArgs, ompApprovalMode(runtimePolicy), botArgs)],
             cwd: input.cwd,
             env: { ...environment, ...processEnvironment },
           },
@@ -310,13 +362,17 @@ const makeOmpAcpRuntime =
 export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
   options: OmpAdapterV2Options,
 ) {
+  const fileSystem = yield* FileSystem.FileSystem;
   return yield* makeAcpAdapterV2({
     instanceId: options.instanceId,
     flavor: {
       driver: OMP_PROVIDER,
       runtimeHarness: "OhMyPi",
       capabilities: OmpProviderCapabilitiesV2,
-      makeRuntime: options.makeRuntime ?? makeOmpAcpRuntime(options.settings, options.environment),
+      makeRuntime:
+        options.makeRuntime ?? makeOmpAcpRuntime(options.settings, options.environment, fileSystem),
+      // A bot's instructions go in omp's system prompt at launch (`--append-system-prompt`).
+      launchCarriesBotInstructions: true,
       // `<provider>/<id>` values omp may not list yet; omp checks them on the next prompt.
       customModels: readCustomModelEntries(options.settings.customModels).map(
         (entry) => entry.slug,

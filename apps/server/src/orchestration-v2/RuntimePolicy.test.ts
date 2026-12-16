@@ -208,7 +208,7 @@ const arthur: Bots.BotTask = {
     model: null,
     effort: null,
     permissions: "auto-accept-edits",
-    skills: [],
+    skills: ["tdd"],
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
     instructions: "Ship small pull requests.",
@@ -219,7 +219,7 @@ const arthur: Bots.BotTask = {
   memoryDir: "/bots/arthur/memory",
   memoryIndexPath: "/bots/arthur/MEMORY.md",
   memoryIndex: "",
-  skills: [],
+  skills: [{ name: "review", path: "/bots/arthur/skills/review/SKILL.md" }],
 };
 
 const layerWithBots = layerTest.pipe(
@@ -256,6 +256,8 @@ it.layer(layerWithBots)("RuntimePolicyV2 for a bot", (it) => {
       assert.equal(bot?.soulPath, "/bots/arthur/SOUL.md");
       assert.equal(bot?.memoryDir, "/bots/arthur/memory");
       assert.equal(bot?.memoryIndexPath, "/bots/arthur/MEMORY.md");
+      assert.deepEqual(bot?.skills, ["tdd"]);
+      assert.deepEqual(bot?.ownSkillDirs, ["/bots/arthur/skills/review"]);
       assert.isUndefined(yield* botFor("deleted"));
     }),
   );
