@@ -8124,6 +8124,8 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], " 已断开连接。"],
+  "01b8bbbc2c9271d6": [["name"], " 还没有自动化。请让 ", ["name"], " 安排一些任务。"],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8186,6 +8188,7 @@
   "f5b66c481aa3e4df": "编辑",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "自动化",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Web 开发",
