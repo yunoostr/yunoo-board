@@ -285,7 +285,6 @@ import {
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
-import { SidebarIssuesEntry } from "./sidebar/SidebarIssuesEntry";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -3833,12 +3832,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onOpen={() => {
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/inbox" });
-              }}
-            />
-            <SidebarIssuesEntry
-              onOpen={() => {
-                if (isMobile) setOpenMobile(false);
-                void router.navigate({ to: "/yunoo-issues" });
               }}
             />
             <SidebarBotsSection

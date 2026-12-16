@@ -1924,31 +1924,27 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (
-    environments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.issues === true,
-    )
-  ) {
-    actionItems.push({
-      kind: "action",
-      value: "action:issues",
-      searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
-      title: gt`Open tracker issues`,
-      icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/issues", search: readIssueListPreferences() });
-      },
-    });
-  }
-
+  // One page for yunoo's own issues and the trackers' (GitHub, Linear and the others).
   actionItems.push({
     kind: "action",
-    value: "action:yunoo-issues",
-    searchTerms: ["issues", "issue", "tasks", "bots", "backlog", "todo"],
+    value: "action:issues",
+    searchTerms: [
+      "issues",
+      "issue",
+      "tasks",
+      "bots",
+      "backlog",
+      "todo",
+      "bugs",
+      "tracker",
+      "github",
+      "linear",
+      "triage",
+    ],
     title: gt`Open issues`,
     icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({ to: "/yunoo-issues" });
+      await navigate({ to: "/issues", search: readIssueListPreferences() });
     },
   });
 

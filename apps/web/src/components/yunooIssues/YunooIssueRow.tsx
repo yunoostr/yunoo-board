@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { RelativeTime } from "../RelativeTime";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { yunooIssueSearch } from "../issue/issuesSearch.logic";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
@@ -42,8 +43,9 @@ export function YunooIssueRow(props: {
         <span className="sr-only">{labels.status[issue.status]}</span>
       </span>
       <Link
-        to="/yunoo-issues/$environmentId/$issueId"
-        params={{ environmentId: issue.environmentId, issueId: issue.id }}
+        to="/issues"
+        from="/issues"
+        search={(search) => yunooIssueSearch(search, issue)}
         className="min-w-0 flex-1 truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
       >
         {issue.title}

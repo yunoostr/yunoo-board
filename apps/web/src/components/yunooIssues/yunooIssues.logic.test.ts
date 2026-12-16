@@ -18,6 +18,7 @@ import {
   hasSeveralIssueEnvironments,
   issueMatchesFilters,
   issueTimeline,
+  issuesForListFilters,
   legacyYunooIssueTarget,
   parseLabels,
   safePullRequestUrl,
@@ -217,5 +218,34 @@ describe("legacyYunooIssueTarget", () => {
   it("has nowhere to go when no issue, or several, has that id", () => {
     expect(target({ issueId: "missing" })).toEqual({ kind: "none" });
     expect(target({ primaryEnvironmentId: null })).toEqual({ kind: "none" });
+  });
+});
+
+describe("issuesForListFilters", () => {
+  const open = issue("1", { updatedAt: decodeDate("2026-12-12T09:00:00.000Z") });
+  const done = issue("2", { status: "done", assignee: { type: "owner" } });
+  const bot = issue("3", {
+    title: "Fix the build",
+    assignee: { type: "bot", botId: decodeBotId("arthur") },
+    createdBy: { type: "bot", botId: decodeBotId("arthur") },
+    createdAt: decodeDate("2026-12-11T09:00:00.000Z"),
+  });
+  const base = { state: "open", involvement: "all", query: "", order: "updated" } as const;
+  const ids = (filters: Parameters<typeof issuesForListFilters>[1]) =>
+    issuesForListFilters([open, done, bot], filters).map((entry) => entry.id);
+
+  it("splits open from closed and sorts by the chosen date", () => {
+    expect(ids(base)).toEqual(["1", "3"]);
+    expect(ids({ ...base, order: "created" })).toEqual(["3", "1"]);
+    expect(ids({ ...base, state: "closed" })).toEqual(["2"]);
+    expect(ids({ ...base, state: "all" })).toHaveLength(3);
+  });
+
+  it("filters by who and by text, and finds nothing mentioning me", () => {
+    expect(ids({ ...base, state: "all", involvement: "assigned" })).toEqual(["2"]);
+    expect(ids({ ...base, state: "all", involvement: "authored" })).toEqual(["1", "2"]);
+    expect(ids({ ...base, involvement: "mentioned" })).toEqual([]);
+    expect(ids({ ...base, query: "BUILD" })).toEqual(["3"]);
+    expect(ids({ ...base, query: "yun-1" })).toEqual(["1"]);
   });
 });

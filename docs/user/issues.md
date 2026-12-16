@@ -2,7 +2,9 @@
 
 yunoo keeps its own issues, next to your projects, for the work you want to hand to a bot. An issue has a title, a description, a status, a priority, labels and an assignee, and it's numbered per project (`YUN-12`). Assign it to a bot and the bot reads it, writes a plan and waits for your go before it touches anything.
 
-These are not the issues of your repository host. GitHub, GitLab, Linear and Jira issues stay where they are and open from the command palette's **Open tracker issues** ([Source control](./source-control.md)). yunoo issues live on your server and open from **Issues** in the sidebar, or **Open issues** in the command palette.
+One page lists them all. Open **Issues** with the round button at the bottom of the sidebar, or **Open issues** in the command palette. Yunoo issues sit in their own **Yunoo** group, next to those of GitHub, GitLab, Linear and Jira, which stay where they are on their tracker ([Source control](./source-control.md)). The **Filter by source** menu narrows the page to one source.
+
+Choose **Yunoo** in that menu for the Yunoo issues alone, with the views, the filters and the board described below. In the group on the full list, the **Open** and **Closed** tabs, the people filter and the search apply to Yunoo issues as well; the other tracker filters do not. The old `/yunoo-issues` addresses open the Yunoo source of this page.
 
 ![You assign an issue to a bot. The bot plans without changing anything and posts its plan, which lands in your Inbox. If you approve, the bot works and opens a pull request and the issue moves to In Review. If you request changes, the bot plans again](./images/issue-plan-flow.svg)
 
@@ -17,7 +19,7 @@ These are not the issues of your repository host. GitHub, GitLab, Linear and Jir
 | **Assignee** | Nobody, you, or a bot.                                 |
 | **Labels**   | Free text, any number.                                 |
 
-The page lists issues or lays them out as a board, with four ready-made views: **All issues**, **Active** (Todo, In Progress and In Review), **Backlog** and **Assigned to bots**. Filter by status, priority, assignee, creator, label or project, and **Save as view** to keep a combination. Each issue keeps its comments and an activity log of every change, including when a bot's task started or stopped.
+The Yunoo source lists issues or lays them out as a board, with four ready-made views: **All issues**, **Active** (Todo, In Progress and In Review), **Backlog** and **Assigned to bots**. Filter by status, priority, assignee, creator, label or project, and **Save as view** to keep a combination. Each issue keeps its comments and an activity log of every change, including when a bot's task started or stopped.
 
 Deleting an issue cancels it: its number, comments and activity stay.
 

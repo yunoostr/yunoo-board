@@ -6244,7 +6244,6 @@
   "a98430e73239726f": "Add project",
   "5e80a98bcdfca4b7": "Open WSL folder",
   "62b66356b58cb841": "Open pull requests",
-  "ae3e3e94e651ac44": "Open tracker issues",
   "6e63446be265174c": "Open issues",
   "b965d3764623339a": "Open bots",
   "c4a57796810f295b": "Open workflows",
@@ -12165,6 +12164,7 @@
   "8da8a448c6efc2b2": "Mentioning me",
   "29d8b88c443dab1f": "Recently updated",
   "b09ad1ea73a1d76c": "Newest",
+  "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "The next page failed.",
   "2efc3a752cd1f1d3": [
     [
@@ -12177,12 +12177,12 @@
     ]
   ],
   "66f919cd9fe92841": "This tracker cannot be read right now.",
+  "f66fc92df602b7d6": "Filter by source",
   "487e4bdd845ad99f": "Issues breadcrumb",
   "d1e2a4e443e39c86": "Select an issue first",
   "e680f3baa388d993": "Search issues",
   "259ecde6f0782070": "Sort issues",
   "690ededdfdb226e2": "Sort",
-  "05853523f71247da": "Filter by tracker",
   "bae60e3f04d27020": "Refresh issues",
   "df23678c28c56593": "Every project is hidden",
   "2ccf231996dc89c2": "No trackers to read",
@@ -12198,6 +12198,7 @@
   "50d0eefcbc70f840": "No issues under these filters.",
   "c9cae7bac5f42342": "Load more",
   "54f59582f641cbaf": "Issues",
+  "75ff4f50ae6b9bf4": "New issue",
   "5e187b57c02408b8": "Issues Assigned to Me",
   "78a3e2dfa09aa9e0": "This media is unavailable. Try reopening the preview.",
   "8d312dd412580772": "Reconnect to this environment and try again.",
@@ -20611,7 +20612,6 @@
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
   "d7fd5405856262ab": "Inbox",
-  "77c0f975e83753fb": "Issues",
   "7737f15cc36390b8": ", needs you",
   "47b0ec14afc8d78e": ", failed",
   "d65c42826207b5ea": ", done",
@@ -21531,7 +21531,6 @@
   "3a1ceb6d18340867": "Add a description…",
   "d0745bde808667b0": "Other bots, added to the project",
   "71d374e384c306e2": "bug, ui",
-  "75ff4f50ae6b9bf4": "New issue",
   "f273cdeb48da9a51": "The issue is kept by yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
@@ -21578,11 +21577,23 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
+  "fa3164cb63c7b8a1": "Yunoo issues",
+  "37f1546497cfd101": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " issue"],
+        "other": [["count"], " issues"]
+      }
+    ]
+  ],
+  "4d1cb75a904153f8": [["label"], " is disconnected. Its issues are hidden until it reconnects."],
+  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",
   "15fc2719cf5f2e72": "Assigned to bots",
-  "4d1cb75a904153f8": [["label"], " is disconnected. Its issues are hidden until it reconnects."],
   "1c9f829764be759b": "Issue views",
   "8bd7c4a230951341": "Board",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],

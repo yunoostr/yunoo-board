@@ -5763,7 +5763,6 @@
   "a98430e73239726f": "添加项目",
   "5e80a98bcdfca4b7": "打开 WSL 文件夹",
   "62b66356b58cb841": "打开 PR",
-  "ae3e3e94e651ac44": "Open tracker issues",
   "6e63446be265174c": "打开 issue",
   "b965d3764623339a": "Open bots",
   "c4a57796810f295b": "打开工作流",
@@ -11417,6 +11416,7 @@
   "8da8a448c6efc2b2": "提及我",
   "29d8b88c443dab1f": "最近更新",
   "b09ad1ea73a1d76c": "最新",
+  "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "下一页加载失败。",
   "2efc3a752cd1f1d3": [
     [
@@ -11428,12 +11428,12 @@
     ]
   ],
   "66f919cd9fe92841": "暂时无法读取此跟踪器。",
+  "f66fc92df602b7d6": "Filter by source",
   "487e4bdd845ad99f": "issue 导航路径",
   "d1e2a4e443e39c86": "请先选择一个 issue",
   "e680f3baa388d993": "搜索 issue",
   "259ecde6f0782070": "排序 issue",
   "690ededdfdb226e2": "排序",
-  "05853523f71247da": "按跟踪器筛选",
   "bae60e3f04d27020": "刷新 issue",
   "df23678c28c56593": "所有项目均已隐藏",
   "2ccf231996dc89c2": "没有可读取的跟踪器",
@@ -11449,6 +11449,7 @@
   "50d0eefcbc70f840": "这些筛选条件下没有 issue。",
   "c9cae7bac5f42342": "加载更多",
   "54f59582f641cbaf": "issue",
+  "75ff4f50ae6b9bf4": "New issue",
   "5e187b57c02408b8": "分配给我的 issue",
   "78a3e2dfa09aa9e0": "此媒体不可用，请尝试重新打开预览。",
   "8d312dd412580772": "请重新连接此环境后重试。",
@@ -19468,7 +19469,6 @@
   "8ecce321b138f497": "1 小时",
   "ade891d044b9530c": "直到明天",
   "d7fd5405856262ab": "收件箱",
-  "77c0f975e83753fb": "Issues",
   "7737f15cc36390b8": "，需要你处理",
   "47b0ec14afc8d78e": "，失败",
   "d65c42826207b5ea": "，已完成",
@@ -20327,7 +20327,6 @@
   "3a1ceb6d18340867": "Add a description…",
   "d0745bde808667b0": "其他机器人（会加入项目）",
   "71d374e384c306e2": "bug, ui",
-  "75ff4f50ae6b9bf4": "New issue",
   "f273cdeb48da9a51": "The issue is kept by yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
@@ -20374,11 +20373,23 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
+  "fa3164cb63c7b8a1": "Yunoo issues",
+  "37f1546497cfd101": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " issue"],
+        "other": [["count"], " issues"]
+      }
+    ]
+  ],
+  "4d1cb75a904153f8": [["label"], " 已断开连接。重新连接之前,其议题将被隐藏。"],
+  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",
   "15fc2719cf5f2e72": "Assigned to bots",
-  "4d1cb75a904153f8": [["label"], " 已断开连接。重新连接之前,其议题将被隐藏。"],
   "1c9f829764be759b": "Issue views",
   "8bd7c4a230951341": "Board",
   "b5fe572f9b103825": ["Delete the view ", ["name"], "?\nThe issues stay as they are."],

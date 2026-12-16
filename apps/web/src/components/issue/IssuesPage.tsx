@@ -23,7 +23,7 @@ import type {
   IssueTrackerSummary,
   ProjectId,
 } from "@yunoo/contracts";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
   AtSignIcon,
@@ -33,6 +33,7 @@ import {
   LayersIcon,
   PenLineIcon,
   Plug2Icon,
+  PlusIcon,
   UserCheckIcon,
   UsersIcon,
 } from "lucide-react";
@@ -73,7 +74,17 @@ import {
 import { m, type MessageResolver, type Unresolved } from "~/i18n/messages";
 import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
-import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
+import {
+  YUNOO_SOURCE,
+  issueFilterProjects,
+  issueListTargets,
+  issueProjectKeys,
+} from "./issuesSearch.logic";
+import { useInboxShortcut } from "../inbox/useInboxShortcut";
+import { YunooIssuesGroup } from "../yunooIssues/YunooIssuesGroup";
+import { YunooIssuesView } from "../yunooIssues/YunooIssuesView";
+import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
+import { findEnvironmentIssue } from "../yunooIssues/yunooIssues.logic";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
@@ -84,6 +95,7 @@ import { WorkspacePageContainer } from "~/components/WorkspacePageContainer";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { PanelLayoutControls } from "~/components/chat/PanelLayoutControls";
 import { Button } from "~/components/ui/button";
+import { Kbd } from "~/components/ui/kbd";
 import {
   Empty,
   EmptyContent,
@@ -116,6 +128,7 @@ import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, useIssuesSupported } from "~/state/environments";
 import { issueEnvironment, useIssueList } from "~/state/issues";
+import { useEnvironmentYunooIssues } from "~/state/yunooIssues";
 import { useDebouncedValue } from "~/state/queries";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "~/components/chat/composerFocusRedirect";
@@ -128,6 +141,9 @@ export interface IssuesSearch extends IssueListPreferences {
   readonly tracker?: string | undefined;
   readonly scope?: string | undefined;
   readonly key?: string | undefined;
+  /** The yunoo issue open beside the list, on the Yunoo source. */
+  readonly yunooEnvironmentId?: EnvironmentId | undefined;
+  readonly yunooIssueId?: string | undefined;
 }
 
 const STATE_TABS = [
@@ -185,8 +201,9 @@ function hostOptionsFor(
   }
   return [
     { value: "", label: resolve(msg({ context: "issue filter" })`All`), Icon: Plug2Icon },
+    { value: YUNOO_SOURCE, label: resolve(msg("Yunoo")), Icon: IssueGlyph.issue },
     // A remembered host no project is on any more stays listed, so the filter can be taken off.
-    ...(chosen !== undefined && !hosts.has(chosen)
+    ...(chosen !== undefined && chosen !== YUNOO_SOURCE && !hosts.has(chosen)
       ? [{ value: chosen, label: chosen, Icon: Plug2Icon }]
       : []),
     ...[...hosts.values()].map((tracker) => ({
@@ -230,12 +247,27 @@ export function IssuesPage() {
   );
   const hiddenProjects = issueProjectKeys(search.hideProjects);
 
+  // The Yunoo source is read from the environments' own issue lists, not from a tracker.
+  const yunooOnly = search.host === YUNOO_SOURCE;
+  const yunooProjects = useYunooIssueProjects();
+  const { issues: yunooIssues } = useEnvironmentYunooIssues();
+  const [creating, setCreating] = useState(false);
+  const canCreate = yunooProjects.length > 0;
+  const openCreate = () => {
+    if (canCreate) setCreating(true);
+  };
+  useInboxShortcut("c", openCreate);
+  const openYunooIssue =
+    search.yunooEnvironmentId && search.yunooIssueId
+      ? findEnvironmentIssue(yunooIssues, search.yunooEnvironmentId, search.yunooIssueId)
+      : undefined;
+
   const debouncedQuery = useDebouncedValue(search.q ?? "", 300);
   const listInput: IssueListInput = {
     state: search.status,
     involvement: search.who,
     limit: PAGE_SIZE,
-    ...(search.host ? { host: search.host } : {}),
+    ...(search.host && !yunooOnly ? { host: search.host } : {}),
     ...(debouncedQuery ? { query: debouncedQuery } : {}),
     ...(search.label?.length ? { labels: search.label } : {}),
     ...(search.assignee ? { assignee: search.assignee } : {}),
@@ -244,14 +276,15 @@ export function IssuesPage() {
   const everyProjectHidden =
     filterProjects.length > 0 &&
     filterProjects.every((project) => hiddenProjects.has(pullRequestProjectKey(project)));
-  const targets = everyProjectHidden
-    ? []
-    : issueListTargets(
-        capableEnvironments.map((e) => e.environmentId),
-        filterProjects,
-        search.hideProjects,
-        listInput,
-      );
+  const targets =
+    everyProjectHidden || yunooOnly
+      ? []
+      : issueListTargets(
+          capableEnvironments.map((e) => e.environmentId),
+          filterProjects,
+          search.hideProjects,
+          listInput,
+        );
   const list = useIssueList(targets);
   // Refreshing a list still loading would cancel it and start over, losing the scopes already read.
   useLiveRefresh(
@@ -384,6 +417,8 @@ export function IssuesPage() {
       ...(merged.tracker ? { tracker: merged.tracker } : {}),
       ...(merged.scope ? { scope: merged.scope } : {}),
       ...(merged.key ? { key: merged.key } : {}),
+      ...(merged.yunooEnvironmentId ? { yunooEnvironmentId: merged.yunooEnvironmentId } : {}),
+      ...(merged.yunooIssueId ? { yunooIssueId: merged.yunooIssueId } : {}),
     };
     writeIssueListPreferences(issueListPreferences(next));
     void navigate({ search: next });
@@ -395,10 +430,12 @@ export function IssuesPage() {
     tracker: undefined,
     scope: undefined,
     key: undefined,
+    yunooEnvironmentId: undefined,
+    yunooIssueId: undefined,
   } as const;
 
   // One shared panel for the page, with a fixed sentinel ref, as the pull-request page does.
-  const rightPanelRef = capableEnvironments.length === 0 ? null : ISSUES_PANEL_REF;
+  const rightPanelRef = capableEnvironments.length === 0 || yunooOnly ? null : ISSUES_PANEL_REF;
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, rightPanelRef),
   );
@@ -473,6 +510,8 @@ export function IssuesPage() {
       tracker: entry.tracker,
       scope: entry.scope,
       key: entry.key,
+      yunooEnvironmentId: undefined,
+      yunooIssueId: undefined,
     });
   };
 
@@ -713,6 +752,22 @@ export function IssuesPage() {
     </div>
   );
 
+  // Where the issues come from: every source, Yunoo itself, or one tracker.
+  const sourceMenu = (
+    <FilterMenu
+      label={gt`Filter by source`}
+      value={search.host ?? ""}
+      options={hostOptions}
+      onChange={(host) =>
+        updateSearch({
+          host: host || undefined,
+          yunooEnvironmentId: undefined,
+          yunooIssueId: undefined,
+        })
+      }
+    />
+  );
+
   return (
     <SidebarInset
       {...workspaceAreaProps("issues", 1)}
@@ -726,17 +781,46 @@ export function IssuesPage() {
             className="relative bg-background"
           >
             <WorkspaceBreadcrumb ariaLabel={gt`Issues breadcrumb`}>
-              <WorkspaceBreadcrumbItem current>
-                <h1 className="truncate">
-                  <T context="page title, list of issues">Issues</T>
-                </h1>
+              <WorkspaceBreadcrumbItem current={openYunooIssue === undefined}>
+                {openYunooIssue === undefined ? (
+                  <h1 className="truncate">
+                    <T context="page title, list of issues">Issues</T>
+                  </h1>
+                ) : (
+                  <Link
+                    to="/issues"
+                    from="/issues"
+                    search={(prev) => ({
+                      ...prev,
+                      yunooEnvironmentId: undefined,
+                      yunooIssueId: undefined,
+                    })}
+                  >
+                    <T context="page title, list of issues">Issues</T>
+                  </Link>
+                )}
               </WorkspaceBreadcrumbItem>
+              {openYunooIssue === undefined ? null : (
+                <>
+                  <li aria-hidden="true" className="text-icon-muted">
+                    /
+                  </li>
+                  <WorkspaceBreadcrumbItem current>
+                    {openYunooIssue.identifier}
+                  </WorkspaceBreadcrumbItem>
+                </>
+              )}
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
             <div
               className="flex items-center gap-1 [-webkit-app-region:no-drag]"
               data-workspace-titlebar-controls
             >
+              <Button size="sm" disabled={!canCreate} onClick={openCreate}>
+                <PlusIcon aria-hidden />
+                <T>New issue</T>
+                <Kbd>C</Kbd>
+              </Button>
               <PanelLayoutControls
                 showTerminalControl={false}
                 showThreadPanelControl={false}
@@ -757,87 +841,107 @@ export function IssuesPage() {
             </div>
           </WorkspacePageHeader>
 
-          <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-            <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
-                  <PullRequestSearchInput
-                    value={search.q ?? ""}
-                    label={gt`Search issues`}
-                    placeholder={gt`Search issues`}
-                    busy={
-                      (search.q ?? "") !== debouncedQuery ||
-                      (debouncedQuery.length > 0 && list.isPending)
+          {yunooOnly ? (
+            <div className="flex min-h-0 flex-1">
+              <YunooIssuesView
+                {...(search.yunooEnvironmentId && search.yunooIssueId
+                  ? {
+                      selected: {
+                        environmentId: search.yunooEnvironmentId,
+                        issueId: search.yunooIssueId,
+                      },
                     }
-                    onChange={(q) => updateSearch({ q: q || undefined })}
-                    onSubmit={(q) => updateSearch({ q: q || undefined })}
+                  : {})}
+                onCreate={openCreate}
+                leading={sourceMenu}
+              />
+            </div>
+          ) : (
+            <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
+              <WorkspacePageContainer width="expanded" className="min-h-full gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0 basis-full @lg/issue-list:min-w-48 @lg/issue-list:basis-0 @lg/issue-list:flex-1">
+                    <PullRequestSearchInput
+                      value={search.q ?? ""}
+                      label={gt`Search issues`}
+                      placeholder={gt`Search issues`}
+                      busy={
+                        (search.q ?? "") !== debouncedQuery ||
+                        (debouncedQuery.length > 0 && list.isPending)
+                      }
+                      onChange={(q) => updateSearch({ q: q || undefined })}
+                      onSubmit={(q) => updateSearch({ q: q || undefined })}
+                    />
+                  </div>
+                  <PullRequestCompactFilterMenu
+                    label={gt`Sort issues`}
+                    triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
+                    triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
+                    outlined
+                    value={search.order ?? "updated"}
+                    options={resolveFilterOptions(SORT_OPTIONS, resolve)}
+                    onChange={(order) =>
+                      updateSearch({ order: order === "created" ? "created" : undefined })
+                    }
                   />
+                  <IssueFiltersMenu
+                    state={search.status}
+                    stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
+                    onState={(status) => updateSearch({ status })}
+                    involvement={search.who}
+                    involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
+                    onInvolvement={(who) => updateSearch({ who })}
+                    scopes={filterScopes}
+                    labels={search.label ?? []}
+                    onLabels={(label) => updateSearch({ label })}
+                    assignee={search.assignee}
+                    onAssignee={(assignee) => updateSearch({ assignee })}
+                    projects={filterProjects}
+                    hiddenProjects={hiddenProjects}
+                    onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
+                  />
+                  <SavedViewsMenu
+                    kind={ISSUE_SAVED_VIEWS}
+                    preferences={search}
+                    onApply={(view) =>
+                      // Explicit clears replace the old list scope; the selected issue stays open.
+                      updateSearch({
+                        who: view.who,
+                        status: view.status,
+                        hideProjects: view.hideProjects,
+                        host: view.host,
+                        q: view.q,
+                        label: view.label,
+                        assignee: view.assignee,
+                        order: view.order,
+                        yunooEnvironmentId: undefined,
+                        yunooIssueId: undefined,
+                      })
+                    }
+                  />
+                  {sourceMenu}
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    aria-label={gt`Refresh issues`}
+                    onClick={list.refresh}
+                    disabled={list.isPending}
+                  >
+                    <RefreshIcon size="md" refreshing={list.isPending} />
+                  </Button>
                 </div>
-                <PullRequestCompactFilterMenu
-                  label={gt`Sort issues`}
-                  triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
-                  triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                  outlined
-                  value={search.order ?? "updated"}
-                  options={resolveFilterOptions(SORT_OPTIONS, resolve)}
-                  onChange={(order) =>
-                    updateSearch({ order: order === "created" ? "created" : undefined })
-                  }
-                />
-                <IssueFiltersMenu
-                  state={search.status}
-                  stateOptions={resolveFilterOptions(STATE_TABS, resolve)}
-                  onState={(status) => updateSearch({ status })}
-                  involvement={search.who}
-                  involvementOptions={resolveFilterOptions(INVOLVEMENT_TABS, resolve)}
-                  onInvolvement={(who) => updateSearch({ who })}
-                  scopes={filterScopes}
-                  labels={search.label ?? []}
-                  onLabels={(label) => updateSearch({ label })}
-                  assignee={search.assignee}
-                  onAssignee={(assignee) => updateSearch({ assignee })}
-                  projects={filterProjects}
-                  hiddenProjects={hiddenProjects}
-                  onHiddenProjects={(hideProjects) => updateSearch({ hideProjects })}
-                />
-                <SavedViewsMenu
-                  kind={ISSUE_SAVED_VIEWS}
-                  preferences={search}
-                  onApply={(view) =>
-                    // Explicit clears replace the old list scope; the selected issue stays open.
-                    updateSearch({
-                      who: view.who,
-                      status: view.status,
-                      hideProjects: view.hideProjects,
-                      host: view.host,
-                      q: view.q,
-                      label: view.label,
-                      assignee: view.assignee,
-                      order: view.order,
-                    })
-                  }
-                />
-                {hostOptions.length > 1 ? (
-                  <FilterMenu
-                    label={gt`Filter by tracker`}
-                    value={search.host ?? ""}
-                    options={hostOptions}
-                    onChange={(host) => updateSearch({ host: host || undefined })}
+                {search.host ? null : (
+                  <YunooIssuesGroup
+                    state={search.status}
+                    involvement={search.who}
+                    query={debouncedQuery}
+                    order={search.order ?? "updated"}
                   />
-                ) : null}
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label={gt`Refresh issues`}
-                  onClick={list.refresh}
-                  disabled={list.isPending}
-                >
-                  <RefreshIcon size="md" refreshing={list.isPending} />
-                </Button>
-              </div>
-              {listBody}
-            </WorkspacePageContainer>
-          </div>
+                )}
+                {listBody}
+              </WorkspacePageContainer>
+            </div>
+          )}
         </div>
 
         {presence.present &&
@@ -952,6 +1056,7 @@ export function IssuesPage() {
           </RightPanelTabs>
         ) : null}
       </div>
+      <YunooNewIssue open={creating} onOpenChange={setCreating} />
     </SidebarInset>
   );
 }
