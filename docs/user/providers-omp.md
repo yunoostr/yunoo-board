@@ -6,7 +6,7 @@ Run [OhMyPi](https://github.com/can1357/oh-my-pi) (`omp`, **19.7.0+**) in yunoo 
 
 1. Install `omp` on the server machine, with one of:
    - `curl -fsSL https://omp.sh/install | sh`
-   - `brew install can1357/tap/omp`
+   - `brew install can1357/tap/omp` (Homebrew may ask you to trust the tap first: `brew trust can1357/tap`)
    - `bun install -g @oh-my-pi/pi-coding-agent`
 2. Run `omp login` in a terminal on the server (over SSH for remote hosts), or set your model provider's API key in the instance's environment variables.
 3. Open **Settings → Providers**, enable **OhMyPi**, and refresh. Set **Binary path** if `omp` isn't on `PATH`.
@@ -48,7 +48,7 @@ The model list is read without loading extensions, so a model that only an exten
 
 ## Bots
 
-[Bots](./bots.md) can run on OhMyPi models. A bot's instructions (`SOUL.md`) and enabled skills are fixed when `omp` starts, so a thread that is already open sees a change only after the process restarts (a mode change or a crash). Claude Code skills, and project skills that `omp` doesn't discover by itself, aren't available under OhMyPi unless you copy them into the bot's folder.
+[Bots](./bots.md) can run on OhMyPi models. A bot's instructions (`SOUL.md`) and enabled skills are fixed when `omp` starts, so a thread that is already open sees a change only after the process restarts (a mode change or a crash). Skills from your Claude Code setup (`~/.claude/skills`) aren't available under OhMyPi unless you copy them into the bot's folder. `omp` finds a project's `.claude/skills` and `.omp/skills`, and `~/.omp/agent/skills`, on its own.
 
 ## Not supported
 
