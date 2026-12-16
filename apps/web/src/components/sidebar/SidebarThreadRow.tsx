@@ -3,6 +3,7 @@ import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@yunoo/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
+import { SidebarThreadBotFace, SidebarThreadBotLine } from "./SidebarThreadBot";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
@@ -374,6 +375,9 @@ function SidebarThreadTooltip({
             ) : null}
             <div className="min-w-0 truncate text-foreground/75">{projectDisplayName}</div>
           </div>
+        ) : null}
+        {thread.source.botId ? (
+          <SidebarThreadBotLine environmentId={thread.environmentId} botId={thread.source.botId} />
         ) : null}
         {environmentLabel ? (
           <div className="flex min-w-0 items-center gap-2">
@@ -1242,7 +1246,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).some((line) =>
       props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
     );
-  const title = isRenaming ? (
+  const titleNode = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
       onTitleChange={onRenameTitleChange}
@@ -1287,6 +1291,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
       ) : null}
     </span>
+  );
+  const title = (
+    <>
+      {titleNode}
+      {thread.source.botId ? (
+        <SidebarThreadBotFace environmentId={thread.environmentId} botId={thread.source.botId} />
+      ) : null}
+    </>
   );
 
   const prBadgeShape = useSharedThreadPullRequestBadge(
