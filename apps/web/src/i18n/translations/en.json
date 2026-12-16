@@ -15172,12 +15172,25 @@
   "c62bdb086fa144a4": "Memory folder",
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",
   "7a239ad2f0a2f18c": [["path"], " holds one file per topic and date. MEMORY.md links each file."],
+  "6959654758c9795c": [
+    ["path"],
+    " on ",
+    ["environment"],
+    " holds one file per topic and date. MEMORY.md links each file."
+  ],
   "f81b7302493f4310": "Could not delete.",
   "7113d83818d63d48": "Delete bot",
   "3282f357bcf172d5": "Moves the bot and its folder to the trash.",
   "54cc409f4767ddae": ["Delete ", ["name"], "?"],
   "7e4363f5e04a61b6": "Their folder moves to the trash.",
   "44c29ee7efda44de": ["Their folder moves to the trash in ", ["path"], "."],
+  "058644f54de0edb1": [
+    "Their folder moves to the trash in ",
+    ["path"],
+    " on ",
+    ["environment"],
+    "."
+  ],
   "18865ce4acde83e9": "Could not save.",
   "d70b4159cda5342e": "Give the bot a name.",
   "15d0d352573f3830": "Changes save as you type.",

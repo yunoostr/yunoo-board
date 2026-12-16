@@ -15,6 +15,7 @@ import {
 } from "../components/settings/SettingsScopeContext";
 import { useEnvironments } from "../state/environments";
 import { SettingsScopeNotice } from "../components/settings/SettingsScopeNotice";
+import { isSettingsBotsList } from "../components/settings/settingsBotPaths";
 import { isDeviceOnlySettingsPath } from "../components/settings/SettingsScopeSentence";
 import { SettingsPageContainer } from "../components/settings/settingsLayout";
 import { useRenderedSettingsPathname } from "../components/settings/useRenderedSettingsPathname";
@@ -94,11 +95,13 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
       </SettingsScopeNotice>
     );
   }
-  // Scheduled tasks shows disconnected machines itself and must keep an open editor's draft.
+  // Scheduled tasks and Bots show disconnected machines themselves; Scheduled tasks must also
+  // keep an open editor's draft.
   if (
     isDeviceOnlySettingsPath(pathname) ||
     pathname === "/settings/projects" ||
-    pathname === "/settings/scheduled-tasks"
+    pathname === "/settings/scheduled-tasks" ||
+    isSettingsBotsList(pathname)
   ) {
     return children;
   }
