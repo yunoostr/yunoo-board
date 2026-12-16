@@ -46,6 +46,8 @@ export interface ProviderSettingsFieldModel {
   readonly defaultBooleanValue?: boolean | undefined;
   /** Whether the field's schema decodes a typed string; one it rejects is never stored. */
   readonly accepts?: ((value: string) => boolean) | undefined;
+  /** The message of the schema filter that refused `value`, when it has one. */
+  readonly rejection?: ((value: string) => string | undefined) | undefined;
 
   readonly options?: ReadonlyArray<ProviderSettingsFormOption> | undefined;
 }
@@ -98,6 +100,17 @@ function fieldAcceptsString(
 ): (value: string) => boolean {
   const decode = Schema.decodeUnknownOption(fieldSchema as Schema.Decoder<unknown>);
   return (value) => Option.isSome(decode(value));
+}
+
+function fieldRejection(
+  fieldSchema: ProviderClientDefinition["settingsSchema"]["fields"][string],
+): (value: string) => string | undefined {
+  const decode = Schema.decodeUnknownResult(fieldSchema as Schema.Decoder<unknown>);
+  return (value) => {
+    const result = decode(value);
+    // A filter returning a string reports that string as the issue's message.
+    return result._tag === "Failure" ? result.failure.message : undefined;
+  };
 }
 
 // Field text authored in contracts and the provider and source-control packages, which the server
@@ -265,6 +278,20 @@ function packageFieldText(text: string, resolve: MessageResolver): string {
   return entry === undefined ? text : resolve(entry);
 }
 
+const MANAGED_FLAG_MESSAGE = /^yunoo manages (\S+) for (.+)\.$/;
+
+// Filter messages are authored in English in the provider packages; this one carries values.
+export function rejectionText(
+  text: string | undefined,
+  resolve: MessageResolver,
+): string | undefined {
+  const managed = text === undefined ? null : MANAGED_FLAG_MESSAGE.exec(text);
+  if (managed !== null) {
+    return resolve(msg`yunoo manages ${{ flag: managed[1] }} for ${{ provider: managed[2] }}.`);
+  }
+  return text === undefined || text.length === 0 ? undefined : text;
+}
+
 /** An unset select shows, and acts as, its first option. */
 function readSelectValue(
   config: unknown,
@@ -358,6 +385,7 @@ export function deriveProviderSettingsFields(
             ? { defaultBooleanValue: readFieldBooleanDefault(fieldSchema) }
             : {}),
           accepts: fieldAcceptsString(fieldSchema),
+          rejection: fieldRejection(fieldSchema),
           ...(formAnnotation.control === "select" && formAnnotation.options
             ? {
                 options: formAnnotation.options.map((option) => ({
@@ -671,6 +699,7 @@ function ProviderSettingsTextInput({
   readonly descriptionId: string | undefined;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
+  const resolve = useMessages();
   const persisted = readProviderConfigString(value, field.key);
   const [rejectedState, setRejectedState] = useState<{
     readonly persisted: string;
@@ -706,7 +735,9 @@ function ProviderSettingsTextInput({
       />
       {rejected !== null ? (
         <p className="text-2xs text-destructive">
-          <T>Enter a valid value. It was not saved.</T>
+          {rejectionText(field.rejection?.(rejected), resolve) ?? (
+            <T>Enter a valid value. It was not saved.</T>
+          )}
         </p>
       ) : null}
     </div>

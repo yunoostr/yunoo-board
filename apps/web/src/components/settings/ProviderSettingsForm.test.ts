@@ -7,11 +7,13 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
+import { m } from "../../i18n/messages";
 import { providerClients } from "./providerDriverMeta";
 import {
   deriveProviderSettingsFields,
   nextProviderConfigWithFieldValue,
   reconcileRowsDraft,
+  rejectionText,
   seedRowsDraft,
 } from "./ProviderSettingsForm";
 
@@ -68,6 +70,26 @@ describe("ProviderSettingsForm helpers", () => {
     expect(
       nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, "300000"),
     ).toEqual({ launchArgs: "--x", autoCompactWindow: "300000" });
+  });
+});
+
+describe("launch argument rejection", () => {
+  const launchArgs = () => {
+    const omp = providerClients.get(ProviderDriverKind.make("omp"));
+    expect(omp).toBeDefined();
+    return deriveProviderSettingsFields(omp!).find((field) => field.key === "launchArgs")!;
+  };
+
+  it("carries the message of the filter that refused the value", () => {
+    expect(launchArgs().rejection?.("--yolo")).toContain("yunoo manages --yolo for OhMyPi.");
+    expect(rejectionText(launchArgs().rejection?.("--yolo"), m)).toBe(
+      "yunoo manages --yolo for OhMyPi.",
+    );
+  });
+
+  it("has no message for a value the field accepts, so the generic one shows", () => {
+    expect(launchArgs().rejection?.("--no-lsp")).toBeUndefined();
+    expect(rejectionText(undefined, m)).toBeUndefined();
   });
 });
 
