@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   findEnvironmentBot,
+  hasSeveralEnvironments,
   legacyBotTarget,
   resolveLegacyBot,
   type EnvironmentBot,
@@ -87,5 +88,13 @@ describe("legacyBotTarget", () => {
       entry: base.entries[0],
     });
     expect(legacyBotTarget({ ...base, entries: [], gaveUp: true })).toEqual({ kind: "waiting" });
+  });
+});
+
+describe("hasSeveralEnvironments", () => {
+  it("is true only when the bots come from more than one environment", () => {
+    expect(hasSeveralEnvironments([])).toBe(false);
+    expect(hasSeveralEnvironments([entry("mac", "a"), entry("mac", "b")])).toBe(false);
+    expect(hasSeveralEnvironments([entry("mac", "a"), entry("vps", "a")])).toBe(true);
   });
 });

@@ -95,6 +95,39 @@ export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
 }
 
+interface DisconnectedEnvironment {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+const disconnectedEnvironmentsAtom = Atom.make((get): ReadonlyArray<DisconnectedEnvironment> =>
+  get(environmentSummaries.environmentsAtom).flatMap((environment) =>
+    // "connecting" is the start-up state, and a machine that is often offline is not news.
+    environment.isEnabled &&
+    environment.isExpectedOffline !== true &&
+    (environment.connectionState === "offline" ||
+      environment.connectionState === "reconnecting" ||
+      environment.connectionState === "error")
+      ? [{ environmentId: environment.environmentId, label: environment.environmentLabel }]
+      : [],
+  ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<DisconnectedEnvironment>>(
+    (a, b) =>
+      a.length === b.length &&
+      a.every(
+        (entry, index) =>
+          entry.environmentId === b[index]?.environmentId && entry.label === b[index]?.label,
+      ),
+  ),
+  Atom.withLabel("web-disconnected-environments"),
+);
+
+/** The enabled environments that are not connected: their bots are hidden until they are back. */
+export function useDisconnectedEnvironments(): ReadonlyArray<DisconnectedEnvironment> {
+  return useAtomValue(disconnectedEnvironmentsAtom);
+}
+
 /**
  * True when this computer's own server lets the user create a bot. New bot only creates there
  * until it can choose an environment, so a button for any other environment would lead nowhere.

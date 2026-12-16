@@ -11,6 +11,8 @@ import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
+import { BotEnvironmentBadge } from "../bots/BotEnvironment";
+import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import { FreeSpot } from "../bots/BotsEmptyState";
 import { Bouille } from "../bots/Bouille";
 import {
@@ -27,6 +29,8 @@ import { useBotMood } from "./useBotMood";
 function BotRow(props: {
   environmentId: EnvironmentId | null;
   bot: Bot;
+  /** True when the bots span several environments: the row then names its own. */
+  showEnvironment: boolean;
   /** The bot's threads still in progress. */
   threads: ReadonlyArray<BotThread>;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
@@ -65,8 +69,20 @@ function BotRow(props: {
               className="size-5 bg-sidebar-muted-foreground/20"
             />
           )}
-          <span className="min-w-0 truncate font-medium">{props.bot.name}</span>
-          {props.bot.role === "" ? null : (
+          <span
+            className={cn(
+              "min-w-0 truncate font-medium",
+              props.showEnvironment && "max-w-[55%] shrink-0",
+            )}
+          >
+            {props.bot.name}
+          </span>
+          {props.showEnvironment && props.environmentId !== null ? (
+            // The environment's name stands in for the role: the row has no room for both.
+            <span className="flex min-w-0 text-xs">
+              <BotEnvironmentBadge environmentId={props.environmentId} />
+            </span>
+          ) : props.bot.role === "" ? null : (
             <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
               {props.bot.role}
             </span>
@@ -182,6 +198,7 @@ export function SidebarBotsSection(props: {
   const { entries, loaded } = useEnvironmentBots();
   const threads = useVisibleThreadShells();
   const mail = usePrimaryBotMail();
+  const showEnvironment = hasSeveralEnvironments(entries);
   // The mail is the primary environment's for now: the other environments' bots wait on nobody.
   const mailBots = entries
     .filter((entry) => entry.environmentId === mail.environmentId)
@@ -242,6 +259,7 @@ export function SidebarBotsSection(props: {
               key={`${environmentId}:${bot.id}`}
               environmentId={environmentId}
               bot={bot}
+              showEnvironment={showEnvironment}
               allThreads={botThreads(threads, environmentId, bot.id)}
               threads={botThreads(threads, environmentId, bot.id).filter(
                 (thread) => thread.settledAt === null,

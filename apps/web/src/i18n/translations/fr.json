@@ -8866,6 +8866,7 @@
   "984c25ffcae69300": "Ajouter le backend",
   "08570ee0982df89d": "Appairage...",
   "3bbae7c96b6cbfc3": "Ouvrir l’app",
+  "2a387d9b2eb2c654": [["label"], " est déconnecté. Ses bots sont masqués jusqu’à sa reconnexion."],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8910,8 +8911,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["Dossier : ", ["folder"], " sur ", ["label"]],
   "432cf3bbd70355be": "Sections du bot",
   "f0e90fac269930df": "Fil d’Ariane du bot",
+  "d3af76d9532aba1a": [["label"], " est déconnecté."],
   "f4bf89ed2fa788be": "Bot introuvable",
   "a63e7446c4f333b2": "Ce bot n’existe plus.",
   "a87212dee280b4c9": "Aucun",
