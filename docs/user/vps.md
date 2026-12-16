@@ -118,7 +118,7 @@ It asks before it restarts the service, because running agent turns stop. Your t
 yunoo uninstall
 ```
 
-It removes the background service, the Tailscale route yunoo made, the `yunoo` command and every downloaded version. It also clears the settings and caches in `~/.yunoo`. It keeps your projects, threads and settings in `~/.yunoo/userdata`, and the agent worktrees in `~/.yunoo/worktrees`, which can hold work not yet committed. Delete `~/.yunoo` yourself to remove them too. The `yunoo` user stays on the server.
+It removes the background service, the Tailscale route yunoo made, the `yunoo` command and every downloaded version. It also clears the access choice and the caches in `~/.yunoo`. It keeps your projects, threads and settings in `~/.yunoo/userdata`, and the agent worktrees in `~/.yunoo/worktrees`, which can hold work not yet committed. Delete `~/.yunoo` yourself to remove them too. The `yunoo` user stays on the server.
 
 ## Troubleshooting
 

@@ -90,50 +90,59 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("yunoo uninstall 
     }),
   );
 
-  it.effect("removes what yunoo keeps in its home except userdata and worktrees", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uninstall-cli-test-" });
-      for (const dir of ["ssh-launch/key", "caches", "userdata", "worktrees/thread"]) {
-        yield* fs.makeDirectory(`${baseDir}/${dir}`, { recursive: true });
-      }
-      for (const file of ["service.env", "usage-host-id"]) {
-        yield* fs.writeFileString(`${baseDir}/${file}`, "x\n");
-      }
-      vi.spyOn(BootService, "layer").mockReturnValue(
-        Layer.succeed(
-          BootService.BootService,
-          BootService.BootService.of({
-            status: Effect.succeed({
-              supported: true,
-              installed: false,
-              current: false,
-              unitPath: "/home/me/.config/systemd/user/yunoo.service",
-              logPath: "/home/me/.yunoo/userdata/logs/boot-service.log",
+  it.effect(
+    "clears the access choice and what yunoo keeps in its home, but not userdata, worktrees or the user's service.env entries",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-uninstall-cli-test-" });
+        for (const dir of ["ssh-launch/key", "caches", "userdata", "worktrees/thread"]) {
+          yield* fs.makeDirectory(`${baseDir}/${dir}`, { recursive: true });
+        }
+        yield* fs.writeFileString(`${baseDir}/usage-host-id`, "x\n");
+        yield* fs.writeFileString(
+          `${baseDir}/service.env`,
+          "OP_SERVICE_ACCOUNT_TOKEN=secret\nYUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=true\n",
+        );
+        vi.spyOn(BootService, "layer").mockReturnValue(
+          Layer.succeed(
+            BootService.BootService,
+            BootService.BootService.of({
+              status: Effect.succeed({
+                supported: true,
+                installed: false,
+                current: false,
+                unitPath: "/home/me/.config/systemd/user/yunoo.service",
+                logPath: "/home/me/.yunoo/userdata/logs/boot-service.log",
+              }),
+              withStopped: (operation) => operation,
+              restart: Effect.die("unexpected restart"),
+              install: () => Effect.die("unexpected install"),
+              uninstall: Effect.die("unexpected service removal"),
             }),
-            withStopped: (operation) => operation,
-            restart: Effect.die("unexpected restart"),
-            install: () => Effect.die("unexpected install"),
-            uninstall: Effect.die("unexpected service removal"),
-          }),
-        ),
-      );
+          ),
+        );
 
-      yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
-        "--base-dir",
-        baseDir,
-        "--yes",
-      ]).pipe(
-        Effect.provideService(HostProcess.Environment, {}),
-        Effect.provideService(HostProcess.IsExecutable, false),
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
-      );
+        yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+          "--base-dir",
+          baseDir,
+          "--yes",
+        ]).pipe(
+          Effect.provideService(HostProcess.Environment, {}),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        );
 
-      assert.deepStrictEqual((yield* fs.readDirectory(baseDir)).toSorted(), [
-        "userdata",
-        "worktrees",
-      ]);
-    }),
+        assert.deepStrictEqual((yield* fs.readDirectory(baseDir)).toSorted(), [
+          "service.env",
+          "userdata",
+          "worktrees",
+        ]);
+        assert.strictEqual(
+          yield* fs.readFileString(`${baseDir}/service.env`),
+          "OP_SERVICE_ACCOUNT_TOKEN=secret\n",
+        );
+      }),
   );
 
   it.effect("removes the Tailscale Serve route yunoo up made", () =>
