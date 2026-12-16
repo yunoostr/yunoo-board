@@ -1,18 +1,21 @@
-import type { Bot, EnvironmentId, YunooIssue } from "@yunoo/contracts";
+import type { Bot } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
 import { RelativeTime } from "../RelativeTime";
+import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
 import { useYunooIssueLabels } from "./useYunooIssueLabels";
-import { safePullRequestUrl } from "./yunooIssues.logic";
+import { type EnvironmentYunooIssue, safePullRequestUrl } from "./yunooIssues.logic";
 
 export function YunooIssueRow(props: {
-  readonly issue: YunooIssue;
-  readonly environmentId: EnvironmentId | null;
+  readonly issue: EnvironmentYunooIssue;
+  /** The bots of the issue's environment. */
   readonly bots: ReadonlyArray<Bot>;
+  /** Names the issue's environment: set when the issues come from several. */
+  readonly showEnvironment: boolean;
   readonly selected: boolean;
   /** Narrow list beside the detail: only what identifies the issue. */
   readonly compact: boolean;
@@ -39,12 +42,17 @@ export function YunooIssueRow(props: {
         <span className="sr-only">{labels.status[issue.status]}</span>
       </span>
       <Link
-        to="/yunoo-issues/$issueId"
-        params={{ issueId: issue.id }}
+        to="/yunoo-issues/$environmentId/$issueId"
+        params={{ environmentId: issue.environmentId, issueId: issue.id }}
         className="min-w-0 flex-1 truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
       >
         {issue.title}
       </Link>
+      {props.showEnvironment ? (
+        <span className="relative z-10 shrink-0">
+          <BotEnvironmentBadge environmentId={issue.environmentId} />
+        </span>
+      ) : null}
       {!props.compact && issue.labels.length > 0 ? (
         <span className="hidden shrink-0 items-center gap-1 sm:flex">
           {issue.labels.slice(0, 3).map((label) => (
@@ -79,7 +87,7 @@ export function YunooIssueRow(props: {
       <span className="relative z-10 flex">
         <YunooIssueAssigneeMenu
           issue={issue}
-          environmentId={props.environmentId}
+          environmentId={issue.environmentId}
           bots={props.bots}
         />
       </span>

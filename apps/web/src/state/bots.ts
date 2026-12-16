@@ -44,11 +44,6 @@ export function useBotsOf(environmentId: EnvironmentId | null): {
   return { environmentId, bots: bots ?? NO_BOTS, loaded: bots !== null };
 }
 
-/** The bots of this computer's own server, oldest first. */
-export function usePrimaryBots() {
-  return useBotsOf(useAtomValue(primaryEnvironmentIdAtom));
-}
-
 interface EnvironmentBots {
   readonly entries: ReadonlyArray<EnvironmentBot>;
   readonly loaded: boolean;

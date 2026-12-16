@@ -1,13 +1,24 @@
-import { BotId, IsoDateTime, ProjectId, type YunooIssue, YunooIssueId } from "@yunoo/contracts";
+import {
+  BotId,
+  type EnvironmentId,
+  IsoDateTime,
+  ProjectId,
+  type YunooIssue,
+  YunooIssueId,
+} from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   DEFAULT_YUNOO_ISSUE_VIEWS,
+  type EnvironmentYunooIssue,
   NO_YUNOO_ISSUE_FILTERS,
+  findEnvironmentIssue,
   groupIssuesByStatus,
+  hasSeveralIssueEnvironments,
   issueMatchesFilters,
   issueTimeline,
+  legacyYunooIssueTarget,
   parseLabels,
   safePullRequestUrl,
   sameYunooIssueFilters,
@@ -147,5 +158,64 @@ describe("stopsBotTask", () => {
     expect(stopsBotTask(worked, "in_review")).toBe(false);
     expect(stopsBotTask({ ...worked, status: "done" }, "canceled")).toBe(false);
     expect(stopsBotTask(issue("mine", { assignee: { type: "owner" } }), "done")).toBe(false);
+  });
+});
+
+const MAC = "mac" as EnvironmentId;
+const VPS = "vps" as EnvironmentId;
+const inEnvironment = (environmentId: EnvironmentId, id: string): EnvironmentYunooIssue => ({
+  ...issue(id),
+  environmentId,
+});
+
+describe("environment issues", () => {
+  const twins = [inEnvironment(MAC, "same"), inEnvironment(VPS, "same")];
+
+  it("keeps two issues of the same id apart by their environment", () => {
+    expect(findEnvironmentIssue(twins, VPS, "same")?.environmentId).toBe(VPS);
+    expect(findEnvironmentIssue(twins, MAC, "same")?.environmentId).toBe(MAC);
+    expect(findEnvironmentIssue(twins, MAC, "YUN-same")?.environmentId).toBe(MAC);
+    expect(findEnvironmentIssue(twins, "gone", "same")).toBeUndefined();
+  });
+
+  it("names the environment only when the issues come from several", () => {
+    expect(hasSeveralIssueEnvironments(twins)).toBe(true);
+    expect(hasSeveralIssueEnvironments([twins[0]!, inEnvironment(MAC, "other")])).toBe(false);
+    expect(hasSeveralIssueEnvironments([])).toBe(false);
+  });
+});
+
+describe("legacyYunooIssueTarget", () => {
+  const base = {
+    issues: [inEnvironment(VPS, "a"), inEnvironment(VPS, "same"), inEnvironment(MAC, "same")],
+    loaded: true,
+    answered: [MAC, VPS],
+    primaryEnvironmentId: MAC as EnvironmentId | null,
+    issueId: "same",
+    gaveUp: false,
+  };
+  const target = (overrides: Partial<typeof base>) =>
+    legacyYunooIssueTarget({ ...base, ...overrides });
+
+  it("goes to the issue of the primary environment", () => {
+    expect(target({})).toMatchObject({ kind: "issue", issue: { environmentId: MAC } });
+  });
+
+  it("goes to the only issue of that id when the primary has none", () => {
+    expect(target({ issueId: "a" })).toMatchObject({
+      kind: "issue",
+      issue: { environmentId: VPS },
+    });
+  });
+
+  it("waits for the primary environment, until it gives up", () => {
+    const pending = { issues: [inEnvironment(VPS, "a")], answered: [VPS], issueId: "a" };
+    expect(target(pending)).toEqual({ kind: "waiting" });
+    expect(target({ ...pending, gaveUp: true })).toMatchObject({ kind: "issue" });
+  });
+
+  it("has nowhere to go when no issue, or several, has that id", () => {
+    expect(target({ issueId: "missing" })).toEqual({ kind: "none" });
+    expect(target({ primaryEnvironmentId: null })).toEqual({ kind: "none" });
   });
 });

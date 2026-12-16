@@ -15,7 +15,7 @@ import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useEnvironmentInbox } from "~/state/inbox";
-import { usePrimaryYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
+import { useYunooIssueDetail, yunooIssueEnvironment } from "~/state/yunooIssues";
 import { useAtomCommand } from "~/state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { RelativeTime } from "../RelativeTime";
@@ -90,7 +90,7 @@ function Properties(
   const gt = useGT();
   const labels = useYunooIssueLabels();
   const { issue, bots, patch } = props;
-  const confirmStatus = useConfirmYunooIssueStatus(bots);
+  const confirmStatus = useConfirmYunooIssueStatus();
   const [labelText, setLabelText] = useState<string | null>(null);
   const [pullRequestText, setPullRequestText] = useState<string | null>(null);
 
@@ -111,7 +111,7 @@ function Properties(
           onValueChange={(value) => {
             const status = YUNOO_ISSUE_STATUSES.find((entry) => entry === value);
             if (status === undefined || status === issue.status) return;
-            void confirmStatus(issue, status).then((confirmed) => {
+            void confirmStatus(issue, status, bots).then((confirmed) => {
               if (confirmed) void patch({ status });
             });
           }}
@@ -265,7 +265,7 @@ function ActivityLine(props: {
 
 function Timeline(props: DetailProps) {
   const gt = useGT();
-  const detail = usePrimaryYunooIssueDetail(props.issue.id);
+  const detail = useYunooIssueDetail(props.environmentId, props.issue.id);
   const nameOf = useActorName(props.bots);
   const comment = useAtomCommand(yunooIssueEnvironment.comment);
   const [body, setBody] = useState("");
@@ -389,7 +389,7 @@ export function YunooIssueDetail(props: DetailProps) {
   const { assignee } = issue;
   const assignedBot =
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;
-  const activity = usePrimaryYunooIssueDetail(issue.id).data?.activity ?? [];
+  const activity = useYunooIssueDetail(props.environmentId, issue.id).data?.activity ?? [];
   const task = activity.findLast((entry) => entry.change.field === "task")?.change;
   const plan = useEnvironmentInbox().items.find(
     (entry): entry is EnvironmentInboxItem & { readonly item: InboxIssuePlanItem } =>
