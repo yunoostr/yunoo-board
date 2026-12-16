@@ -296,7 +296,10 @@ import {
   isPickableProjectMember,
   pickableProjectGroups,
 } from "@yunoo/client-runtime/state/project-grouping";
-import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+import {
+  buildEnvironmentProjectPickerEntries,
+  buildSidebarProjectPickerEntries,
+} from "../sidebarProjectGrouping";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { readPullRequestListPreferences } from "~/components/pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "~/components/issue/issueListPreferences";
@@ -464,6 +467,10 @@ function OpenCommandPaletteDialog(props: {
   const { openChildSearch, setOpen } = props;
   const { environments } = useEnvironments();
   const setEnvironmentPinned = useSetEnvironmentPinned();
+  // A task given to a bot: kept from the intent, since the closing palette must not change.
+  const [botLaunch] = useState(() =>
+    props.openIntent?.kind === "new-thread-in" ? (props.openIntent.botLaunch ?? null) : null,
+  );
   const [workspaceFolder] = useState(() =>
     props.openIntent?.kind === "change-workspace-folder" ? props.openIntent.target : null,
   );
@@ -1044,24 +1051,40 @@ function OpenCommandPaletteDialog(props: {
     true,
   );
 
+  // "New thread in" lists every project, or only those of the bot's environment for a bot's task.
+  const newThreadEntries = botLaunch
+    ? buildEnvironmentProjectPickerEntries({
+        groups: pickableProjectGroups(projectGroups),
+        environmentId: botLaunch.environmentId,
+        preferredProjectRef: contextualProjectRef,
+      })
+    : projectPickerEntries;
+  const newThreadGroupByTargetKey = botLaunch
+    ? new Map(
+        newThreadEntries.map(({ group, targetProject }) => [
+          `${targetProject.environmentId}:${targetProject.id}`,
+          group,
+        ]),
+      )
+    : projectGroupByTargetKey;
   const openingOrderThreadItems = useOrderWhileOpen(
     (() => {
       const isScratch = (project: CommandPaletteProject) =>
         isScratchProject(project, scratchWorkspaceRootFor(project.environmentId));
       const currentEntry =
-        currentProjectId === null
-          ? undefined
-          : projectPickerEntries.find((entry) => entry.isPreferred);
+        currentProjectId === null ? undefined : newThreadEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter((project) => !isScratch(project)),
+        projects: newThreadEntries
+          .map(({ group, targetProject }) => ({ ...targetProject, displayName: group.displayName }))
+          .filter((project) => !isScratch(project)),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
-        projectGroupByTargetKey,
+        projectGroupByTargetKey: newThreadGroupByTargetKey,
         locationByEnvironmentId: projectEnvironmentLocationById,
         pin: projectPin,
         runProject: async (project) => {
-          const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
+          const group = newThreadGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
           const contextualProjectIsEligible =
             contextualProjectRef !== null &&
             group?.memberProjects.some(
@@ -1070,14 +1093,20 @@ function OpenCommandPaletteDialog(props: {
                 member.id === contextualProjectRef.projectId &&
                 isPickableProjectMember(member),
             );
-          await handleNewThread(
+          const started = await handleNewThread(
             contextualProjectIsEligible
               ? contextualProjectRef
               : scopeProjectRef(project.environmentId, project.id),
           );
+          if (started && botLaunch) {
+            useComposerDraftStore
+              .getState()
+              .setDraftThreadContext(started.draftId, { botId: botLaunch.botId });
+          }
         },
       });
-      if (scratchTargetEnvironmentId === null) return projectItems;
+      // A bot works in a project: no scratch thread for its task.
+      if (scratchTargetEnvironmentId === null || botLaunch !== null) return projectItems;
 
       const noProjectIndex = newThreadNoProjectIndex(
         projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({

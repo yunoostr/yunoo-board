@@ -171,7 +171,7 @@ import type { useQueuedRunEdit } from "./useQueuedRunEdit";
 import type { useTimelineFollow } from "./useTimelineFollow";
 import type { useUsageLimitsPanel } from "./useUsageLimitsPanel";
 import type { useWorktreeSetup } from "./useWorktreeSetup";
-import { usePrimaryBots } from "~/state/bots";
+import { useBotsOf } from "~/state/bots";
 import { takeComposerBotMention } from "../../composer-bot-mentions";
 
 const ENVIRONMENT_UNAVAILABLE_SEND_TOAST_TRAIL_SIZE = 3;
@@ -399,12 +399,11 @@ export function useComposerSend(input: ComposerSendInput) {
     persistThreadSettingsForNextTurn,
     linkCheckoutPullRequest,
   } = input;
-  const primaryBots = usePrimaryBots();
+  const environmentBots = useBotsOf(environmentId);
   // A bot deleted while its draft was open is gone from the list; the task goes out as a plain one.
   const sendBotId =
     draftThread?.botId !== undefined &&
-    primaryBots.environmentId === environmentId &&
-    primaryBots.bots.some((bot) => bot.id === draftThread.botId)
+    environmentBots.bots.some((bot) => bot.id === draftThread.botId)
       ? draftThread.botId
       : undefined;
   const linkedEnvironments = useLinkedEnvironments(environmentId);
@@ -846,12 +845,14 @@ export function useComposerSend(input: ComposerSendInput) {
     // A direct "send annotation" writes the draft and sends in the same tick; the reference
     // must be in the text now, not after the next render.
     const botMention =
-      isLocalDraftThread && !activeProjectIsScratch && primaryBots.environmentId === environmentId
+      isLocalDraftThread && !activeProjectIsScratch
         ? takeComposerBotMention(promptAtSend, (id) =>
-            primaryBots.bots.some((bot) => bot.id === id),
+            environmentBots.bots.some((bot) => bot.id === id),
           )
         : { prompt: promptAtSend, botId: null };
-    const launchBot = primaryBots.bots.find((bot) => bot.id === (botMention.botId ?? sendBotId));
+    const launchBot = environmentBots.bots.find(
+      (bot) => bot.id === (botMention.botId ?? sendBotId),
+    );
     const draftPrompt = directAnnotation
       ? ensureInlineContextReferences(botMention.prompt, [
           previewAnnotationContextReference(directAnnotation.annotation),

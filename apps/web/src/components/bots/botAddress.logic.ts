@@ -1,4 +1,5 @@
-import type { Bot, EnvironmentId, ServerProvider } from "@yunoo/contracts";
+import type { Bot, EnvironmentId, ScopedProjectRef, ServerProvider } from "@yunoo/contracts";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/models";
 
 /** A bot with the environment it lives on: bot ids are only unique within one environment. */
 export interface EnvironmentBot {
@@ -107,4 +108,28 @@ export function hasBotProviderReady(
       provider.enabled &&
       provider.status === "ready",
   );
+}
+
+/**
+ * The project a task given to `entry` starts in: the first of the bot's projects that is still
+ * there, else the default project when it is on the bot's environment. Null means the user picks,
+ * among the projects of that environment only.
+ */
+export function resolveBotLaunchProject(input: {
+  readonly entry: EnvironmentBot;
+  readonly projects: ReadonlyArray<
+    Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt" | "isScratch">
+  >;
+  readonly defaultProjectRef: ScopedProjectRef | null;
+}): ScopedProjectRef | null {
+  const { entry, projects, defaultProjectRef } = input;
+  for (const projectId of entry.bot.projects) {
+    const project = projects.find(
+      (candidate) => candidate.environmentId === entry.environmentId && candidate.id === projectId,
+    );
+    if (project !== undefined && project.archivedAt == null && !project.isScratch) {
+      return { environmentId: entry.environmentId, projectId };
+    }
+  }
+  return defaultProjectRef?.environmentId === entry.environmentId ? defaultProjectRef : null;
 }

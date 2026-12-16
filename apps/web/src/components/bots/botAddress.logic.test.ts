@@ -1,4 +1,11 @@
-import type { Bot, BotId, EnvironmentId, ServerProvider } from "@yunoo/contracts";
+import type {
+  Bot,
+  BotId,
+  EnvironmentId,
+  ProjectId,
+  ScopedProjectRef,
+  ServerProvider,
+} from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -7,6 +14,7 @@ import {
   hasSeveralEnvironments,
   legacyBotTarget,
   resolveCreationEnvironmentId,
+  resolveBotLaunchProject,
   resolveLegacyBot,
   type BotCreationOption,
   type EnvironmentBot,
@@ -157,5 +165,51 @@ describe("hasBotProviderReady", () => {
       hasBotProviderReady([provider("codex", "error"), provider("claudeAgent", "ready", false)]),
     ).toBe(false);
     expect(hasBotProviderReady([])).toBe(false);
+  });
+});
+
+describe("resolveBotLaunchProject", () => {
+  const withProjects = (environmentId: string, projects: string[]): EnvironmentBot => ({
+    environmentId: environmentId as EnvironmentId,
+    bot: { ...bot("arthur"), projects: projects as ProjectId[] },
+  });
+  const project = (environmentId: string, id: string, extra: { archivedAt?: string } = {}) => ({
+    environmentId: environmentId as EnvironmentId,
+    id: id as ProjectId,
+    archivedAt: null,
+    ...extra,
+  });
+  const ref = (environmentId: string, projectId: string) =>
+    ({ environmentId, projectId }) as ScopedProjectRef;
+
+  it("starts in the first of the bot's projects that is still there", () => {
+    const projects = [project("vps", "b"), project("vps", "c", { archivedAt: "x" })];
+    expect(
+      resolveBotLaunchProject({
+        entry: withProjects("vps", ["gone", "c", "b"]),
+        projects,
+        defaultProjectRef: ref("mac", "d"),
+      }),
+    ).toEqual(ref("vps", "b"));
+  });
+
+  it("does not take a project of the same id on another environment", () => {
+    expect(
+      resolveBotLaunchProject({
+        entry: withProjects("vps", ["a"]),
+        projects: [project("mac", "a")],
+        defaultProjectRef: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("falls back to the default project only on the bot's environment", () => {
+    const entry = withProjects("vps", []);
+    expect(
+      resolveBotLaunchProject({ entry, projects: [], defaultProjectRef: ref("vps", "d") }),
+    ).toEqual(ref("vps", "d"));
+    expect(
+      resolveBotLaunchProject({ entry, projects: [], defaultProjectRef: ref("mac", "d") }),
+    ).toBeNull();
   });
 });

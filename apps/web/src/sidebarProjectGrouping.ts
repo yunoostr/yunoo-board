@@ -213,6 +213,35 @@ export function buildSidebarProjectSnapshots(
   });
 }
 
+/** The picker entries for one environment: its members of each group, and no group without one. */
+export function buildEnvironmentProjectPickerEntries(input: {
+  groups: ReadonlyArray<SidebarProjectSnapshot>;
+  environmentId: EnvironmentId;
+  preferredProjectRef: ScopedProjectRef | null;
+}) {
+  const { environmentId, preferredProjectRef } = input;
+  return buildSidebarProjectPickerEntries({
+    groups: input.groups.flatMap((group) => {
+      const memberProjects = group.memberProjects.filter(
+        (member) => member.environmentId === environmentId,
+      );
+      return memberProjects.length === 0
+        ? []
+        : [
+            {
+              ...group,
+              memberProjects,
+              memberProjectRefs: group.memberProjectRefs.filter(
+                (ref) => ref.environmentId === environmentId,
+              ),
+            },
+          ];
+    }),
+    preferredProjectRef:
+      preferredProjectRef?.environmentId === environmentId ? preferredProjectRef : null,
+  });
+}
+
 export function buildSidebarProjectPickerEntries(input: {
   groups: ReadonlyArray<SidebarProjectSnapshot>;
   preferredProjectRef: ScopedProjectRef | null;

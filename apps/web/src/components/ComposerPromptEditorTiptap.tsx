@@ -138,7 +138,7 @@ import { WorkspaceEntryTooltip } from "./chat/WorkspaceEntryIcon";
 import { FileTagChipContent } from "./chat/FileTagChip";
 import { SkillChipPopover, skillPopoverDescription } from "./chat/SkillInlineText";
 import { AssistantCitationChip } from "./chat/AssistantCitationChip";
-import { usePrimaryBots } from "~/state/bots";
+import { useBotsOf } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import { BotMentionChip } from "./chat/BotMentionChip";
 import { ModelMentionChip, modelMentionKey, modelMentionKeysAtom } from "./chat/ModelMentionChip";
@@ -1218,12 +1218,9 @@ function ComposerPromptEditorTiptapInner(
   const isKnownModel = useStableCallback((instanceId: string, model: string) =>
     modelKeys.has(modelMentionKey(instanceId, model)),
   );
-  // Only a new thread's or a bot's thread's composer mentions bots, and only those of this computer's server.
-  const primaryBots = usePrimaryBots();
-  const mentionableBotIds =
-    botMentions && primaryBots.environmentId === environmentId
-      ? primaryBots.bots.map((bot) => bot.id).join(" ")
-      : "";
+  // Only a new thread's or a bot's thread's composer mentions bots, and only those of its environment.
+  const environmentBots = useBotsOf(environmentId ?? null);
+  const mentionableBotIds = botMentions ? environmentBots.bots.map((bot) => bot.id).join(" ") : "";
   const projects = useProjects();
   const mentionableProjectIds = projectMentions
     ? projects

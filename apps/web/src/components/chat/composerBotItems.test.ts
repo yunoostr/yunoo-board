@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   botComposerSkills,
+  matchComposerBotItems,
   matchComposerBotThreadItems,
   splitBotSlashItems,
 } from "./composerBotItems";
@@ -91,5 +92,32 @@ describe("matchComposerBotThreadItems", () => {
   it("filters both groups by the query", () => {
     expect(run("cam").map((item) => item.id)).toEqual(["bot:camille"]);
     expect(run("b").map((item) => item.id)).toEqual(["project:env:b"]);
+  });
+});
+
+describe("matchComposerBotItems", () => {
+  it("tags each bot with the environment it was read from", () => {
+    const environmentId = EnvironmentId.make("vps");
+    const arthur: Bot = {
+      id: BotId.make("arthur"),
+      name: "arthur",
+      role: "",
+      picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+      projects: [],
+      model: null,
+      effort: null,
+      permissions: "approval-required",
+      skills: [],
+      createdAt: "2026-12-11T10:00:00.000Z",
+      updatedAt: "2026-12-11T10:00:00.000Z",
+    };
+    const items = matchComposerBotItems({
+      environmentId,
+      bots: [arthur],
+      projectId: ProjectId.make("p"),
+      query: "",
+      headings: { project: "Project", other: "Other", noneOnProject: "None" },
+    });
+    expect(items.map((item) => item.environmentId)).toEqual([environmentId]);
   });
 });

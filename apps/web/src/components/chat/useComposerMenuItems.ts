@@ -38,7 +38,7 @@ import {
 } from "@yunoo/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
-import { usePrimaryBots } from "~/state/bots";
+import { useBotsOf } from "~/state/bots";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -158,13 +158,12 @@ export function useComposerMenuItems({
     ...identity,
     machine: environmentMachines.get(identity.environmentId) ?? ("server" as const),
   }));
-  const primaryBots = usePrimaryBots();
-  const botsHere = primaryBots.environmentId === environmentId;
+  const environmentBots = useBotsOf(environmentId);
   const botThreadItems =
-    isPathTrigger && threadBot !== null && botsHere
+    isPathTrigger && threadBot !== null
       ? matchComposerBotThreadItems({
           bot: threadBot,
-          bots: primaryBots.bots,
+          bots: environmentBots.bots,
           projects,
           environmentId,
           query: pathTriggerQuery,
@@ -173,9 +172,10 @@ export function useComposerMenuItems({
         })
       : [];
   const botItems =
-    isPathTrigger && botMentionProjectId !== null && botsHere
+    isPathTrigger && botMentionProjectId !== null
       ? matchComposerBotItems({
-          bots: primaryBots.bots,
+          environmentId,
+          bots: environmentBots.bots,
           projectId: botMentionProjectId,
           query: pathTriggerQuery,
           headings: {
