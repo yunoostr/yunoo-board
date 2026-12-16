@@ -99,9 +99,8 @@ jobs:
           vps root "YUNOO_CREATE_USER=1 YUNOO_NO_SETUP=1 YUNOO_VERSION='$version' \
             YUNOO_INSTALL_SCRIPT_URL=file:///tmp/install.sh sh -c 'curl -fsSL file:///tmp/install.sh | sh'" < /dev/null
 
-      # 0.2.0 has no yunoo up --ssh, and its yunoo up --no-lan installs no service.
-      - name: yunoo service install as yunoo
-        run: vps yunoo '~/.local/bin/yunoo service install' < /dev/null
+      - name: yunoo up --ssh as yunoo
+        run: vps yunoo '~/.local/bin/yunoo up --ssh --yes' < /dev/null
 
       - name: Check the service
         run: vps root check-yunoo < /dev/null
@@ -127,7 +126,8 @@ jobs:
         run: |
           vps yunoo '~/.local/bin/yunoo uninstall --yes' < /dev/null
           vps root 'test ! -e /home/yunoo/.local/bin/yunoo &&
-            [ -z "$(systemctl --user -M yunoo@ list-unit-files yunoo.service --no-legend)" ]' < /dev/null
+            state=$(systemctl --user -M yunoo@ show -p LoadState --value yunoo.service) &&
+            [ "$state" = not-found ]' < /dev/null
 
       # The unit appends its output to boot-service.log, and systemd in the container
       # writes nothing to docker logs.
