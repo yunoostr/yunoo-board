@@ -9,7 +9,12 @@ import { tokenizeCliArgs } from "@yunoo/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-/** Flags yunoo sets itself on `omp acp`, so a launch argument must not repeat them. */
+/**
+ * Flags yunoo sets itself on `omp acp`, or that would undo what it sets, so a launch argument must
+ * not repeat them. yunoo runs each thread in its own folder (`--cwd`) and reopens omp's saved
+ * session after a restart, which `--no-session` would never write and `--restore` would replace.
+ * `--session-dir` stays allowed: omp saves and reopens sessions in that folder alike.
+ */
 const MANAGED_FLAGS = [
   "--mode",
   "--approval-mode",
@@ -22,6 +27,9 @@ const MANAGED_FLAGS = [
   "--resume",
   "-r",
   "--session-id",
+  "--restore",
+  "--no-session",
+  "--cwd",
 ];
 
 const LaunchArgs = CliArgsString.check(

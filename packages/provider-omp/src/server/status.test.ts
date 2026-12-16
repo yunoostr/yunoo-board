@@ -219,9 +219,26 @@ describe("checkOmpProviderStatus", () => {
             "openrouter/~anthropic/claude-fable-latest",
             "openrouter/~anthropic/claude-haiku-latest",
             "openrouter/~deepseek/deepseek-flash-latest:tee",
+            "openrouter/amazon/nova-lite-v1",
           ],
         );
         assert.deepEqual(snapshot.subProviders, [{ name: "openrouter" }]);
+        // The model's `thinking` levels become its effort picker, after omp's Off and Auto.
+        assert.deepEqual(snapshot.models[1]?.capabilities?.optionDescriptors, [
+          {
+            id: "thinking",
+            label: "Thinking",
+            type: "select",
+            role: "reasoning",
+            options: ["Off", "Auto", "Low", "Medium", "High", "Xhigh", "Max"].map((label) => ({
+              id: label.toLowerCase(),
+              label,
+            })),
+          },
+        ]);
+        // "OhMyPi default" and a model omp lists with `"thinking": null` offer no effort.
+        assert.deepEqual(snapshot.models[0]?.capabilities?.optionDescriptors, []);
+        assert.deepEqual(snapshot.models[4]?.capabilities?.optionDescriptors, []);
       }),
     );
 

@@ -329,6 +329,13 @@ export interface AcpAdapterV2ExtensionContext {
   /** For compactions reported outside ACP `compaction_update`. */
   readonly markSessionCompacted: (sessionId: string) => Effect.Effect<void>;
   /**
+   * Projects a session update the agent reported through its own extension (OhMyPi's
+   * `_omp/compaction/*`), as if it had arrived as ACP `session/update`.
+   */
+  readonly projectSessionUpdate: (
+    notification: EffectAcpSchema.SessionNotification,
+  ) => Effect.Effect<void, EffectAcpErrors.AcpError>;
+  /**
    * For agents that hold `session/prompt` past their foreground work on ACP v1. An idle settles
    * the run only after a `running` report during it, so an earlier prompt's idle cannot.
    */
@@ -9589,6 +9596,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   handlerGeneration,
                   markSessionCompacted(sessionId),
                 ).pipe(Effect.asVoid),
+              projectSessionUpdate: (notification) =>
+                projectAcpRuntimeSessionUpdate(handlerGeneration, notification),
               reportForegroundWork: (notice) =>
                 runRuntimeCallbackAtGeneration(
                   handlerGeneration,

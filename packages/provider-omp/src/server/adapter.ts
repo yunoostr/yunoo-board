@@ -1,56 +1,321 @@
-import { resolveSelfInvocation } from "@yunoo/shared/nodeRuntime";
-import { ProviderDriverKind } from "@yunoo/contracts";
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import { tokenizeCliArgs } from "@yunoo/shared/cliArgs";
+import { readCustomModelEntries } from "@yunoo/shared/model";
+import { resolveSelfInvocation, type SelfInvocation } from "@yunoo/shared/nodeRuntime";
+import {
+  type OrchestrationV2ProviderCapabilities,
+  type ProviderApprovalOption,
+  ProviderDriverKind,
+} from "@yunoo/contracts";
+import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import { extractOmpElicitationForm } from "@yunoo/provider-acp-registry/server/ompAcp";
+import * as AcpSessionRuntime from "@yunoo/provider-acp/server/AcpSessionRuntime";
+import {
+  AcpProviderCapabilitiesV2,
+  makeAcpAdapterV2,
+  type AcpAdapterV2ExtensionContext,
+  type AcpAdapterV2Flavor,
+  type AcpAdapterV2RuntimeInput,
+} from "@yunoo/provider-acp/server/adapter";
+import { makeAcpNativeLoggerFactory } from "@yunoo/provider-acp/server/nativeLogging";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
   type ProviderAdapterDriverCreateInput,
 } from "@yunoo/provider-core/server/adapterDriver";
+import { makeProviderFailure } from "@yunoo/provider-core/server/failure";
 import type * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import { mergeProviderInstanceEnvironment } from "@yunoo/provider-core/server/instanceEnvironment";
 import type * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@yunoo/provider-core/server/ProviderEventLoggers";
 import type * as ProviderHost from "@yunoo/provider-core/server/ProviderHost";
-import { makeAcpNativeLoggerFactory } from "@yunoo/provider-acp/server/nativeLogging";
-import { AcpProviderCapabilitiesV2, makeAcpAdapterV2 } from "@yunoo/provider-acp/server/adapter";
-import * as Effect from "effect/Effect";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { OmpSettings } from "../settings.ts";
 
-const OMP_PROVIDER = ProviderDriverKind.make("omp");
+export const OMP_PROVIDER = ProviderDriverKind.make("omp");
 const DEFAULT_OMP_SETTINGS = Schema.decodeSync(OmpSettings)({});
 
 /**
- * The flavor that runs `omp acp` replaces `makeRuntime` once threads land. Until then an OhMyPi
- * thread fails with this message instead of starting an agent.
+ * Every thread runs Supervised for now: omp asks before each tool it would not run on its own.
+ * ponytail: one fixed mode; YB-249 maps Full access to `yolo` and relaunches on a mode change.
  */
-const OMP_THREADS_UNAVAILABLE = "OhMyPi threads are not available yet.";
+const OMP_APPROVAL_MODE = "always-ask";
 
-const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
-  options: Pick<Parameters<typeof makeAcpAdapterV2>[0], "instanceId" | "selfInvocation"> & {
-    readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
+/**
+ * `omp acp` with the approval mode, then the user's launch arguments. Extensions stay on, unlike
+ * the model probe's `--no-extensions`: a thread runs in the user's own project, as `omp` does in
+ * their terminal, and the user turns them off with `--no-extensions` in the launch arguments.
+ */
+export function ompAcpArgs(launchArgs: string): ReadonlyArray<string> {
+  return ["acp", "--approval-mode", OMP_APPROVAL_MODE, ...tokenizeCliArgs(launchArgs)];
+}
+
+const OmpProviderCapabilitiesV2 = {
+  ...AcpProviderCapabilitiesV2,
+  // `_session/steering` queues the message; omp reads it at its next tool batch or model call.
+  turns: {
+    ...AcpProviderCapabilitiesV2.turns,
+    supportsActiveSteering: true,
+    activeSteeringInterruptsTools: false,
+    activeSteeringAcceptsAttachments: true,
   },
+  // yunoo's MCP tools reach omp through `session/new`; omp names them `xd://mcp__…`.
+  tools: { ...AcpProviderCapabilitiesV2.tools, supportsMcpTools: true },
+} satisfies OrchestrationV2ProviderCapabilities;
+
+const OMP_STEERING_METHOD = "_session/steering";
+const decodeOmpSteeringResult = Schema.decodeUnknownOption(
+  Schema.Struct({ outcome: Schema.String }),
+);
+
+/**
+ * omp answers `injected` when the running turn took the message and `promptRequired` when no
+ * prompt owns a turn (it ended meanwhile), so yunoo sends the message as a prompt of its own.
+ */
+const ompSteering: NonNullable<AcpAdapterV2Flavor["steering"]> = {
+  send: (runtime, sessionId, text, images) =>
+    runtime
+      .request(OMP_STEERING_METHOD, {
+        sessionId,
+        prompt: [...(text.length > 0 ? [{ type: "text", text }] : []), ...images],
+      })
+      .pipe(
+        Effect.flatMap((result) =>
+          Option.exists(
+            decodeOmpSteeringResult(result),
+            (decoded) => decoded.outcome === "injected",
+          )
+            ? Effect.undefined
+            : Effect.fail(
+                new EffectAcpErrors.AcpRequestError({
+                  code: -32603,
+                  errorMessage: "OhMyPi did not take the steering message.",
+                  method: OMP_STEERING_METHOD,
+                  data: result,
+                }),
+              ),
+        ),
+      ),
+};
+
+const OmpCompactionStart = Schema.Struct({ sessionId: Schema.String });
+const OmpCompactionEnd = Schema.Struct({
+  sessionId: Schema.String,
+  aborted: Schema.optional(Schema.Boolean),
+  skipped: Schema.optional(Schema.Boolean),
+  errorMessage: Schema.optional(Schema.String),
+});
+
+/**
+ * omp reports its automatic compaction as `_omp/compaction/start` and `_omp/compaction/end`
+ * notifications, not ACP `compaction_update`. They are projected as that update, numbered per
+ * session, so the thread shows them like any agent's compaction.
+ */
+function makeOmpCompactionExtensions() {
+  const started = new Map<string, number>();
+  return (context: AcpAdapterV2ExtensionContext) => {
+    const project = (
+      sessionId: string,
+      compactionId: number,
+      status: "in_progress" | "completed" | "failed" | "cancelled",
+      error?: string,
+    ) =>
+      context.projectSessionUpdate({
+        sessionId,
+        update: {
+          sessionUpdate: "compaction_update",
+          compactionId: `omp-auto-${compactionId}`,
+          status,
+          ...(error === undefined ? {} : { error }),
+        },
+      });
+    return Effect.all(
+      [
+        context.runtime.handleExtNotification(
+          "_omp/compaction/start",
+          OmpCompactionStart,
+          ({ sessionId }) => {
+            const compactionId = (started.get(sessionId) ?? 0) + 1;
+            started.set(sessionId, compactionId);
+            return project(sessionId, compactionId, "in_progress");
+          },
+        ),
+        context.runtime.handleExtNotification("_omp/compaction/end", OmpCompactionEnd, (end) => {
+          const compactionId = started.get(end.sessionId) ?? 1;
+          started.set(end.sessionId, compactionId);
+          const error = end.errorMessage?.trim();
+          return error
+            ? project(end.sessionId, compactionId, "failed", error)
+            : project(
+                end.sessionId,
+                compactionId,
+                end.aborted === true || end.skipped === true ? "cancelled" : "completed",
+              );
+        }),
+      ],
+      { discard: true },
+    );
+  };
+}
+
+const APPROVAL_DECISION_BY_KIND = {
+  allow_once: "accept",
+  // omp names it "Always allow in this session": the grant ends with the omp session.
+  allow_always: "acceptForSession",
+  reject_once: "decline",
+} as const;
+
+/** omp's own approval choices, under omp's labels, plus Cancel so a request can always be refused. */
+function ompApprovalOptions(
+  request: EffectAcpSchema.RequestPermissionRequest,
+): ReadonlyArray<ProviderApprovalOption> {
+  const offered: Array<ProviderApprovalOption> = [];
+  for (const option of request.options) {
+    if (!Object.hasOwn(APPROVAL_DECISION_BY_KIND, option.kind)) continue;
+    const decision =
+      APPROVAL_DECISION_BY_KIND[option.kind as keyof typeof APPROVAL_DECISION_BY_KIND];
+    const label = option.name.trim();
+    if (option.optionId.trim().length === 0 || offered.some((o) => o.decision === decision)) {
+      continue;
+    }
+    offered.push({ decision, label: label.length > 0 ? label : decision });
+  }
+  return [...offered, { decision: "cancel", label: "Cancel" }];
+}
+
+/** Output only a running prompt produces: omp sends no turn-start notification of its own. */
+function isOmpPromptActivity(update: EffectAcpSchema.SessionUpdate): boolean {
+  switch (update.sessionUpdate) {
+    case "agent_message_chunk":
+    case "agent_thought_chunk":
+    case "tool_call":
+    case "tool_call_update":
+    case "plan":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Covers a slow first model reply; Stop then cancels anyway, which omp also honors early. */
+const OMP_CANCEL_HOLD_BOUND = "2 seconds";
+
+const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
+const isAcpProcessExitedError = Schema.is(EffectAcpErrors.AcpProcessExitedError);
+const decodeOmpErrorData = Schema.decodeUnknownOption(
+  Schema.Struct({ httpStatus: Schema.optional(Schema.Number) }),
+);
+const USAGE_LIMIT_TEXT = /usage.?limit|rate.?limit|quota|too many requests/i;
+// omp's own wording, e.g. "You have hit your ChatGPT usage limit. Try again in ~158 min."
+const RETRY_IN_MINUTES = /try again in ~?(\d{1,5}) ?min/i;
+const STDERR_TAIL_LINES = 10;
+
+/**
+ * A prompt error from omp is "Provider request failed: <message>" with the HTTP status in its data;
+ * a 429 or a quota message is a usage limit. A dead omp shows the end of its stderr.
+ */
+export function ompPromptFailure(cause: unknown, now: DateTime.Utc = DateTime.nowUnsafe()) {
+  if (isAcpProcessExitedError(cause)) {
+    const tail = (cause.stderr ?? "").trim().split("\n").slice(-STDERR_TAIL_LINES).join("\n");
+    return makeProviderFailure({
+      cause,
+      message:
+        tail.length > 0 ? `OhMyPi stopped unexpectedly.\n${tail}` : "OhMyPi stopped unexpectedly.",
+      class: "transport_error",
+    });
+  }
+  if (!isAcpRequestError(cause)) return makeProviderFailure({ cause, class: "provider_error" });
+  const httpStatus = Option.getOrUndefined(decodeOmpErrorData(cause.data))?.httpStatus;
+  const usageLimit = httpStatus === 429 || USAGE_LIMIT_TEXT.test(cause.errorMessage);
+  const minutes = RETRY_IN_MINUTES.exec(cause.errorMessage)?.[1];
+  return makeProviderFailure({
+    cause,
+    message: cause.errorMessage,
+    code: String(cause.code),
+    class: usageLimit ? "usage_limit" : "provider_error",
+    ...(usageLimit && minutes !== undefined
+      ? { resetAt: DateTime.formatIso(DateTime.add(now, { minutes: Number(minutes) })) }
+      : {}),
+  });
+}
+
+export interface OmpAdapterV2Options {
+  readonly instanceId: Parameters<typeof makeAcpAdapterV2>[0]["instanceId"];
+  readonly settings: OmpSettings;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly selfInvocation: SelfInvocation;
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
+  /** Replaces the `omp acp` launch (tests). omp's session setup still applies. */
+  readonly makeRuntime?: AcpAdapterV2Flavor["makeRuntime"];
+  readonly testHooks?: Parameters<typeof makeAcpAdapterV2>[0]["testHooks"];
+}
+
+const makeOmpAcpRuntime =
+  (settings: OmpSettings, environment: NodeJS.ProcessEnv) =>
+  (
+    input: AcpAdapterV2RuntimeInput,
+  ): Effect.Effect<
+    AcpSessionRuntime.AcpSessionRuntime["Service"],
+    EffectAcpErrors.AcpError,
+    ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+  > =>
+    Effect.gen(function* () {
+      const { runtimePolicy: _runtimePolicy, processEnvironment, ...runtimeOptions } = input;
+      const context = yield* Layer.build(
+        AcpSessionRuntime.layer({
+          ...runtimeOptions,
+          spawn: {
+            command: settings.binaryPath,
+            args: [...ompAcpArgs(settings.launchArgs)],
+            cwd: input.cwd,
+            env: { ...environment, ...processEnvironment },
+          },
+        }),
+      );
+      return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
+        Effect.provide(context),
+      );
+    });
+
+export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
+  options: OmpAdapterV2Options,
 ) {
   return yield* makeAcpAdapterV2({
     instanceId: options.instanceId,
     flavor: {
       driver: OMP_PROVIDER,
       runtimeHarness: "OhMyPi",
-      capabilities: AcpProviderCapabilitiesV2,
-      makeRuntime: () =>
-        Effect.fail(
-          new EffectAcpErrors.AcpRequestError({
-            code: -32603,
-            errorMessage: OMP_THREADS_UNAVAILABLE,
-          }),
-        ),
+      capabilities: OmpProviderCapabilitiesV2,
+      makeRuntime: options.makeRuntime ?? makeOmpAcpRuntime(options.settings, options.environment),
+      // `<provider>/<id>` values omp may not list yet; omp checks them on the next prompt.
+      customModels: readCustomModelEntries(options.settings.customModels).map(
+        (entry) => entry.slug,
+      ),
+      promptFailure: ompPromptFailure,
+      extractElicitationForm: extractOmpElicitationForm,
+      // omp asks only what its approval mode leaves to the user, so every request reaches the chat.
+      permissionDisposition: () => "ask",
+      approvalOptions: ompApprovalOptions,
+      // omp advertises `/compact` and runs it as a command.
+      compactViaAdvertisedCommand: true,
+      steering: ompSteering,
+      registerExtensions: makeOmpCompactionExtensions(),
+      cancelAfterPromptStarts: { isStart: isOmpPromptActivity, bound: OMP_CANCEL_HOLD_BOUND },
     },
     selfInvocation: options.selfInvocation,
     ...(options.nativeLogging === undefined ? {} : { nativeLogging: options.nativeLogging }),
+    ...(options.testHooks === undefined ? {} : { testHooks: options.testHooks }),
   });
 });
 
@@ -75,6 +340,11 @@ export const OmpAdapterV2Driver: ProviderAdapterDriver<OmpSettings, OmpAdapterV2
       const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
       return yield* makeOmpAdapterV2({
         instanceId: input.instanceId,
+        settings: { ...input.config, enabled: input.enabled },
+        environment: yield* mergeProviderInstanceEnvironment(
+          input.environment,
+          yield* HostProcess.Environment,
+        ),
         selfInvocation,
         nativeLogging: (threadId) =>
           makeNativeLogger({

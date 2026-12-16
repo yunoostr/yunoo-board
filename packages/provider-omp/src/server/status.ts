@@ -51,8 +51,8 @@ const MAX_OUTPUT_CHARS = 200;
 // `omp models` reads omp's cached catalog, so it needs more than the 4 s of `--version`.
 const MODELS_PROBE_TIMEOUT_MS = 10_000;
 
-// `--no-extensions`: a probe must not run code from an extension file. It can hide models that an
-// extension registers, and `omp acp` takes the same choice.
+// `--no-extensions`: a background probe must not run code from an extension file. It can hide
+// models that an extension registers. A thread's `omp acp` loads extensions (see adapter.ts).
 const MODELS_ARGS = ["models", "--json", "--no-extensions"] as const;
 
 const NOT_INSTALLED_MESSAGE =
@@ -66,6 +66,11 @@ const OmpModelList = Schema.fromJsonString(
         provider: TrimmedNonEmptyString,
         id: TrimmedNonEmptyString,
         name: Schema.optional(Schema.String),
+        /**
+         * The model's thinking levels, without `off` and `auto`, which `omp acp` adds. `null` for a
+         * model that does not reason.
+         */
+        thinking: Schema.optional(Schema.NullOr(Schema.Array(TrimmedNonEmptyString))),
       }),
     ),
   }),
@@ -73,6 +78,35 @@ const OmpModelList = Schema.fromJsonString(
 const decodeOmpModelList = Schema.decodeUnknownOption(OmpModelList);
 
 type OmpModelListing = ReadonlyArray<(typeof OmpModelList.Type.models)[number]>;
+
+/**
+ * omp's `Thinking` session option (id `thinking`, ACP category `thought_level`), shown as the
+ * model's effort. `omp acp` offers Off and Auto on top of the model's levels. No choice is the
+ * default: until the user picks one, yunoo writes nothing and omp keeps its own level.
+ */
+const ompModelCapabilities = (levels: ReadonlyArray<string> | null | undefined) =>
+  levels == null || levels.length === 0
+    ? EMPTY_CAPABILITIES
+    : createModelCapabilities({
+        optionDescriptors: [
+          {
+            id: "thinking",
+            label: "Thinking",
+            type: "select",
+            role: "reasoning",
+            options: [
+              { id: "off", label: "Off" },
+              { id: "auto", label: "Auto" },
+              ...levels
+                .filter((level) => level !== "off" && level !== "auto")
+                .map((level) => ({
+                  id: level,
+                  label: `${level.charAt(0).toUpperCase()}${level.slice(1)}`,
+                })),
+            ],
+          },
+        ],
+      });
 
 const ompModels = (settings: OmpSettings, listed: OmpModelListing = []) => {
   const seen = new Set<string>();
@@ -87,7 +121,7 @@ const ompModels = (settings: OmpSettings, listed: OmpModelListing = []) => {
         name: model.name?.trim() || model.id,
         subProvider: model.provider,
         isCustom: false,
-        capabilities: EMPTY_CAPABILITIES,
+        capabilities: ompModelCapabilities(model.thinking),
       },
     ];
   });

@@ -66,6 +66,29 @@
       "compat": {
         "samplingParameters": []
       }
+    },
+    {
+      "provider": "openrouter",
+      "kind": "chat",
+      "id": "amazon/nova-lite-v1",
+      "selector": "openrouter/amazon/nova-lite-v1",
+      "name": "Nova Lite 1.0",
+      "contextWindow": 300000,
+      "maxTokens": 5120,
+      "reasoning": false,
+      "thinking": null,
+      "input": ["text", "image"],
+      "cost": {
+        "input": 0.06,
+        "output": 0.24,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "pricingStatus": "fixed",
+      "compat": {
+        "samplingParameters": ["temperature", "top_p", "top_k"],
+        "supportsToolChoice": false
+      }
     }
   ]
 }
