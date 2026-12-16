@@ -18,7 +18,7 @@ import { useState } from "react";
 
 import { isElectron } from "~/env";
 import { ensureLocalApi } from "~/localApi";
-import { botEnvironment, usePrimaryBotSkills } from "~/state/bots";
+import { botEnvironment, useBotSkills } from "~/state/bots";
 import { useEnvironmentScope } from "~/state/session";
 import { serverEnvironment } from "~/state/server";
 import { shellEnvironment } from "~/state/shell";
@@ -53,7 +53,7 @@ function AddSkillDialog(props: {
   const gt = useGT();
   const m = useMessages();
   const { bot } = props;
-  const skills = usePrimaryBotSkills(bot.id);
+  const skills = useBotSkills(props.environmentId, bot.id);
   const createSkill = useAtomCommand(botEnvironment.createSkill, { reportFailure: false });
   const importSkill = useAtomCommand(botEnvironment.importSkill, { reportFailure: false });
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });

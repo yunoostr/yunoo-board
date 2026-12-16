@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 
-import { usePrimaryBots } from "~/state/bots";
+import { useEnvironmentBots } from "~/state/bots";
 import { Button } from "../ui/button";
 import { BotsEmptyState } from "../bots/BotsEmptyState";
 import { StillBotAvatar } from "../bots/BotAvatar";
@@ -10,7 +10,7 @@ import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsL
 
 export function BotsSettings() {
   const gt = useGT();
-  const { environmentId, bots, loaded } = usePrimaryBots();
+  const { entries, loaded } = useEnvironmentBots();
   return (
     <SettingsPageContainer className="gap-6">
       <SettingsSection
@@ -23,12 +23,12 @@ export function BotsSettings() {
           </Button>
         }
       >
-        {loaded && bots.length === 0 ? (
+        {loaded && entries.length === 0 ? (
           <BotsEmptyState />
         ) : (
-          bots.map((bot) => (
+          entries.map(({ environmentId, bot }) => (
             <SettingsRow
-              key={bot.id}
+              key={`${environmentId}:${bot.id}`}
               data-testid={`settings-bot-${bot.id}`}
               title={
                 <span className="flex items-center gap-2">
@@ -41,7 +41,12 @@ export function BotsSettings() {
                 <Button
                   size="sm"
                   variant="outline"
-                  render={<Link to="/settings/bots/$botId" params={{ botId: bot.id }} />}
+                  render={
+                    <Link
+                      to="/settings/bots/$environmentId/$botId"
+                      params={{ environmentId, botId: bot.id }}
+                    />
+                  }
                 >
                   {gt`Edit`}
                 </Button>

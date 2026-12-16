@@ -1,23 +1,14 @@
-import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import type { ComponentProps, ReactElement } from "react";
 
 import { YUNOO_COLORS } from "@yunoo/contracts";
-import { botEnvironment } from "~/state/bots";
-import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
+import { useCanCreateBot } from "~/state/bots";
 import { Button } from "../ui/button";
 import { Bouille } from "./Bouille";
 import { TEAM_LEAD_TEMPLATE } from "./teamLeadTemplate";
 
 const BODY = "M50 16 C77 16 92 36 92 58 C92 80 74 91 50 91 C26 91 8 80 8 58 C8 36 23 16 50 16 Z";
-
-/** True when the server is reachable and the user may create bots. */
-export function useCanCreateBot() {
-  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
-  const allowed = useAtomValue(botEnvironment.create.permissionAtom(environmentId));
-  return environmentId !== null && allowed;
-}
 
 /** The empty spot where a bot will stand: a dashed bouille, eyes closed, never animated. */
 export function FreeSpot(props: { size: number; className?: string }) {

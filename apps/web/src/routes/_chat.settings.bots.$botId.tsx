@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BotSettingsPanel } from "../components/settings/BotSettingsPanel";
 
-function BotSettingsRoute() {
-  const { botId } = Route.useParams();
-  return <BotSettingsPanel botId={botId} />;
-}
+import { LegacyBotRedirect } from "../components/bots/LegacyBotRedirect";
 
+// The address from before bots had an environment: it still opens the bot it named.
 export const Route = createFileRoute("/_chat/settings/bots/$botId")({
-  component: BotSettingsRoute,
+  component: function LegacyBotSettingsRoute() {
+    return <LegacyBotRedirect botId={Route.useParams().botId} settings />;
+  },
 });

@@ -1,4 +1,3 @@
-import type { EnvironmentId } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -6,7 +5,7 @@ import { render } from "../../test/render";
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
-  usePrimaryBots: () => ({ environmentId: "primary" as EnvironmentId, bots: [], loaded: true }),
+  useEnvironmentBots: () => ({ entries: [], loaded: true }),
 }));
 
 import { WelcomeScreen } from "./WelcomeScreen";

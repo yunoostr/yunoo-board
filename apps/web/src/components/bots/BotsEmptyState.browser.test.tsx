@@ -1,28 +1,15 @@
-import type { EnvironmentId } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 
-vi.mock(import("~/state/primaryEnvironment"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    ...(await original()),
-    primaryEnvironmentIdAtom: Atom.make("primary" as EnvironmentId | null),
-  };
-});
 const bots = vi.hoisted(() => ({ loaded: false }));
 
 vi.mock(import("~/state/bots"), async (original) => {
-  const actual = await original();
-  const { Atom } = await import("effect/reactivity");
-  const allowed = Atom.make(true);
   return {
-    ...actual,
-    usePrimaryBots: () => ({ environmentId: null, bots: [], loaded: bots.loaded }),
-    botEnvironment: {
-      ...actual.botEnvironment,
-      create: { ...actual.botEnvironment.create, permissionAtom: () => allowed },
-    },
+    ...(await original()),
+    useEnvironmentBots: () => ({ entries: [], loaded: bots.loaded }),
+    usePrimaryBotMail: () => ({ environmentId: null, messages: [] }),
+    useCanCreateBot: () => true,
   };
 });
 

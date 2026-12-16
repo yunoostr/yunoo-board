@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 
 import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { usePrimaryBots } from "~/state/bots";
+import { useEnvironmentBots } from "~/state/bots";
 import { addEnvironmentRequestAtom } from "~/state/linkedThreadView";
 import { Bouille } from "./bots/Bouille";
 import { BrandMark } from "./bots/BrandMark";
@@ -32,14 +32,14 @@ const TEMPLATES: ReadonlyArray<{ color: string; accessory: YunooAccessory }> = [
 export function WelcomeScreen() {
   const gt = useGT();
   const navigate = useNavigate();
-  const { bots, loaded } = usePrimaryBots();
+  const { entries, loaded } = useEnvironmentBots();
   const [seen, setSeen] = useLocalStorage(SEEN_KEY, false, Schema.Boolean);
   // Storage can refuse the write (blocked site data, quota): the screen must still close.
   const [left, setLeft] = useState(false);
   const setAddRequested = useAtomSet(addEnvironmentRequestAtom);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const secondaryRef = useRef<HTMLButtonElement>(null);
-  if (seen || left || !loaded || bots.length > 0) return null;
+  if (seen || left || !loaded || entries.length > 0) return null;
 
   const close = () => {
     setLeft(true);

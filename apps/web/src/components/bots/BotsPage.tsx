@@ -8,7 +8,7 @@ import { isElectron } from "~/env";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { cn } from "~/lib/utils";
-import { usePrimaryBots } from "~/state/bots";
+import { useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
 import { type BotMood, botThreads } from "../sidebar/botStatus";
@@ -19,6 +19,7 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../WorkspaceBreadc
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { BotAvatar } from "./BotAvatar";
+import type { EnvironmentBot } from "./botAddress.logic";
 import { BotsEmptyState } from "./BotsEmptyState";
 import { Bouille } from "./Bouille";
 
@@ -68,7 +69,7 @@ function BotFace(props: {
   );
 }
 
-function BotEntry(props: { environmentId: EnvironmentId | null; bot: Bot; view: "grid" | "list" }) {
+function BotEntry(props: { environmentId: EnvironmentId; bot: Bot; view: "grid" | "list" }) {
   const { bot, view } = props;
   const navigate = useNavigate();
   const moodLabel = useMoodLabel();
@@ -79,7 +80,11 @@ function BotEntry(props: { environmentId: EnvironmentId | null; bot: Bot; view: 
       latest === null || thread.updatedAt.localeCompare(latest.updatedAt) > 0 ? thread : latest,
     null,
   );
-  const open = () => void navigate({ to: "/bots/$botId", params: { botId: bot.id } });
+  const open = () =>
+    void navigate({
+      to: "/bots/$environmentId/$botId",
+      params: { environmentId: props.environmentId, botId: bot.id },
+    });
   return (
     <li className="list-none">
       <button
@@ -130,10 +135,10 @@ function BotEntry(props: { environmentId: EnvironmentId | null; bot: Bot; view: 
   );
 }
 
-function BotsContent(props: { environmentId: EnvironmentId | null; bots: ReadonlyArray<Bot> }) {
+function BotsContent(props: { entries: ReadonlyArray<EnvironmentBot> }) {
   const gt = useGT();
   const [view, setView] = useLocalStorage(VIEWS_KEY, "grid", BotsView);
-  if (props.bots.length === 0) {
+  if (props.entries.length === 0) {
     return <BotsEmptyState />;
   }
   return (
@@ -167,8 +172,13 @@ function BotsContent(props: { environmentId: EnvironmentId | null; bots: Readonl
             : "flex flex-col gap-1"
         }
       >
-        {props.bots.map((bot) => (
-          <BotEntry key={bot.id} environmentId={props.environmentId} bot={bot} view={view} />
+        {props.entries.map(({ environmentId, bot }) => (
+          <BotEntry
+            key={`${environmentId}:${bot.id}`}
+            environmentId={environmentId}
+            bot={bot}
+            view={view}
+          />
         ))}
       </ul>
     </WorkspacePageContainer>
@@ -177,7 +187,7 @@ function BotsContent(props: { environmentId: EnvironmentId | null; bots: Readonl
 
 export function BotsPage() {
   const gt = useGT();
-  const { environmentId, bots, loaded } = usePrimaryBots();
+  const { entries, loaded } = useEnvironmentBots();
   return (
     <SidebarInset
       {...workspaceAreaProps("bots", 1)}
@@ -192,7 +202,7 @@ export function BotsPage() {
           </WorkspaceBreadcrumb>
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
-          {loaded ? <BotsContent environmentId={environmentId} bots={bots} /> : null}
+          {loaded ? <BotsContent entries={entries} /> : null}
         </div>
       </div>
     </SidebarInset>

@@ -1,10 +1,10 @@
 import { T } from "gt-react";
 import { Link } from "@tanstack/react-router";
-import type { BotId } from "@yunoo/contracts";
+import type { BotId, EnvironmentId } from "@yunoo/contracts";
 import { openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { usePrimaryBots } from "../state/bots";
+import { useEnvironmentBots } from "../state/bots";
 import { BotFace } from "./bots/BotFace";
 import { BrandMark } from "./bots/BrandMark";
 import { SidebarInset } from "./ui/sidebar";
@@ -13,12 +13,19 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoActiveThreadState() {
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
-  const { environmentId, bots, loaded } = usePrimaryBots();
-  const start = async (botId: BotId | null) => {
-    if (!defaultProjectRef) return openCommandPalette({ open: "new-thread-in" });
+  const { entries, loaded } = useEnvironmentBots();
+  const start = async (bot: { environmentId: EnvironmentId; id: BotId } | null) => {
+    // A bot works in the projects of its own environment: ask which one when the default is elsewhere.
+    if (
+      !defaultProjectRef ||
+      (bot !== null && bot.environmentId !== defaultProjectRef.environmentId)
+    )
+      return openCommandPalette({ open: "new-thread-in" });
     const started = await handleNewThread(defaultProjectRef);
     if (started) {
-      useComposerDraftStore.getState().setDraftThreadContext(started.draftId, { botId });
+      useComposerDraftStore
+        .getState()
+        .setDraftThreadContext(started.draftId, { botId: bot?.id ?? null });
     }
   };
   return (
@@ -55,18 +62,18 @@ export function NoActiveThreadState() {
               <T>Ask your team something…</T>
             </button>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {bots.map((bot) => (
+              {entries.map(({ environmentId, bot }) => (
                 <button
-                  key={bot.id}
+                  key={`${environmentId}:${bot.id}`}
                   type="button"
                   className="flex items-center gap-1.5 rounded-full border border-border py-1 pr-3 pl-1.5 text-sm text-foreground outline-hidden ring-ring hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset"
-                  onClick={() => void start(bot.id)}
+                  onClick={() => void start({ environmentId, id: bot.id })}
                 >
                   <BotFace environmentId={environmentId} bot={bot} size={20} />
                   {bot.name}
                 </button>
               ))}
-              {loaded && bots.length === 0 ? (
+              {loaded && entries.length === 0 ? (
                 <Link to="/bots/new" className="text-sm text-foreground underline">
                   <T>Create a bot</T>
                 </Link>

@@ -2,7 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import type { Bot, BotId, BotMemoryPath, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 
-import { usePrimaryBotMemory, usePrimaryBots } from "~/state/bots";
+import { useBotMemory, usePrimaryBots } from "~/state/bots";
 import { Badge } from "../ui/badge";
 import { BotMoodFace } from "./BotFace";
 import { parseMemoryIndex } from "./botProfile.logic";
@@ -29,7 +29,7 @@ function BotPanelContent({
   const gt = useGT();
   const navigate = useNavigate();
   const botId = bot.id;
-  const index = usePrimaryBotMemory(botId, "MEMORY.md" as BotMemoryPath);
+  const index = useBotMemory(environmentId, botId, "MEMORY.md" as BotMemoryPath);
   const count = index.data === null ? null : parseMemoryIndex(index.data).length;
   const model = [bot.model?.model, bot.effort].filter((value) => value != null).join(", ");
   return (
@@ -44,7 +44,9 @@ function BotPanelContent({
           <button
             type="button"
             className={`${LINK_CLASS} block max-w-full truncate font-medium`}
-            onClick={() => void navigate({ to: "/bots/$botId", params: { botId } })}
+            onClick={() =>
+              void navigate({ to: "/bots/$environmentId/$botId", params: { environmentId, botId } })
+            }
           >
             {bot.name}
           </button>
@@ -69,7 +71,11 @@ function BotPanelContent({
             type="button"
             className={`${LINK_CLASS} w-fit text-xs text-muted-foreground`}
             onClick={() =>
-              void navigate({ to: "/bots/$botId", params: { botId }, search: { tab: "memory" } })
+              void navigate({
+                to: "/bots/$environmentId/$botId",
+                params: { environmentId, botId },
+                search: { tab: "memory" },
+              })
             }
           >
             {gt`${plural(

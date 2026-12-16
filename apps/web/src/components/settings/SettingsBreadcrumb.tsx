@@ -6,8 +6,9 @@ import {
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
-import { usePrimaryBots } from "../../state/bots";
-import { settingsBotIdFromPath } from "./settingsBotPaths";
+import { useEnvironmentBots } from "../../state/bots";
+import { findEnvironmentBot } from "../bots/botAddress.logic";
+import { settingsBotFromPath } from "./settingsBotPaths";
 import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
 
 const SETTINGS_LABEL = msg("Settings");
@@ -27,9 +28,14 @@ export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
   const gt = useGT();
   const m = useMessages();
   const sectionLabel = settingsBreadcrumbLabel(pathname);
-  const botId = settingsBotIdFromPath(pathname);
-  const { bots } = usePrimaryBots();
-  if (botId !== null) {
+  const settingsBot = settingsBotFromPath(pathname);
+  const { entries } = useEnvironmentBots();
+  if (settingsBot !== null) {
+    const { environmentId, botId } = settingsBot;
+    const name =
+      environmentId === null
+        ? entries.find((entry) => entry.bot.id === botId)?.bot.name
+        : findEnvironmentBot(entries, environmentId, botId)?.bot.name;
     return (
       <WorkspaceBreadcrumb ariaLabel={gt`Settings breadcrumb`}>
         <WorkspaceBreadcrumbItem>{m(SETTINGS_LABEL)}</WorkspaceBreadcrumbItem>
@@ -41,7 +47,7 @@ export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
         </WorkspaceBreadcrumbItem>
         <WorkspaceBreadcrumbSeparator />
         <WorkspaceBreadcrumbItem current className="truncate">
-          {bots.find((bot) => bot.id === botId)?.name ?? botId}
+          {name ?? botId}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
     );

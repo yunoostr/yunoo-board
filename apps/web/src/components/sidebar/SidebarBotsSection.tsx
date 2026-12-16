@@ -6,12 +6,12 @@ import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
 import { cn } from "~/lib/utils";
-import { usePrimaryBotMail, usePrimaryBots } from "~/state/bots";
+import { useCanCreateBot, useEnvironmentBots, usePrimaryBotMail } from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
-import { FreeSpot, useCanCreateBot } from "../bots/BotsEmptyState";
+import { FreeSpot } from "../bots/BotsEmptyState";
 import { Bouille } from "../bots/Bouille";
 import {
   type BotThread,
@@ -172,16 +172,20 @@ function BotRow(props: {
 
 export function SidebarBotsSection(props: {
   onOpenAll: () => void;
-  onOpenBot: (bot: Bot) => void;
+  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   onCreateBot: () => void;
 }) {
   const gt = useGT();
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
-  const { environmentId, bots, loaded } = usePrimaryBots();
+  const { entries, loaded } = useEnvironmentBots();
   const threads = useVisibleThreadShells();
-  const { messages } = usePrimaryBotMail();
+  const mail = usePrimaryBotMail();
+  // The mail is the primary environment's for now: the other environments' bots wait on nobody.
+  const mailBots = entries
+    .filter((entry) => entry.environmentId === mail.environmentId)
+    .map((entry) => entry.bot);
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
@@ -199,7 +203,7 @@ export function SidebarBotsSection(props: {
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
-      {loaded && bots.length === 0 && draft === null ? (
+      {loaded && entries.length === 0 && draft === null ? (
         <div className="flex items-center gap-2 px-2 py-1.5">
           <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
           <div className="flex min-w-0 flex-col items-start">
@@ -233,17 +237,17 @@ export function SidebarBotsSection(props: {
               <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
             </li>
           )}
-          {bots.map((bot) => (
+          {entries.map(({ environmentId, bot }) => (
             <BotRow
-              key={bot.id}
+              key={`${environmentId}:${bot.id}`}
               environmentId={environmentId}
               bot={bot}
               allThreads={botThreads(threads, environmentId, bot.id)}
               threads={botThreads(threads, environmentId, bot.id).filter(
                 (thread) => thread.settledAt === null,
               )}
-              waitedOn={(thread) => botsWaitedOn(messages, bots, thread.id)}
-              onOpen={() => props.onOpenBot(bot)}
+              waitedOn={(thread) => botsWaitedOn(mail.messages, mailBots, thread.id)}
+              onOpen={() => props.onOpenBot(environmentId, bot)}
               onOpenThread={props.onOpenThread}
             />
           ))}

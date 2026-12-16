@@ -1,14 +1,30 @@
 export const BOT_DETAIL_PREFIX = "/settings/bots/";
 
-/** The bot a `/settings/bots/<id>` page edits, or null on any other page, the list included. */
-export function settingsBotIdFromPath(pathname: string): string | null {
-  const id = pathname.startsWith(BOT_DETAIL_PREFIX)
-    ? pathname.slice(BOT_DETAIL_PREFIX.length).replace(/\/+$/, "")
-    : "";
-  if (id === "") return null;
+function decode(segment: string): string {
   try {
-    return decodeURIComponent(id);
+    return decodeURIComponent(segment);
   } catch {
-    return id;
+    return segment;
   }
+}
+
+/**
+ * The bot a `/settings/bots/<environmentId>/<botId>` page edits, or null on any other page, the
+ * list included. The old `/settings/bots/<botId>` address has no environment.
+ */
+export function settingsBotFromPath(
+  pathname: string,
+): { readonly environmentId: string | null; readonly botId: string } | null {
+  if (!pathname.startsWith(BOT_DETAIL_PREFIX)) return null;
+  const segments = pathname
+    .slice(BOT_DETAIL_PREFIX.length)
+    .replace(/\/+$/, "")
+    .split("/")
+    .map(decode);
+  if (segments.some((segment) => segment === "")) return null;
+  const [first, second] = segments;
+  if (first === undefined) return null;
+  return second === undefined
+    ? { environmentId: null, botId: first }
+    : { environmentId: first, botId: second };
 }

@@ -23,7 +23,7 @@ const memory = vi.hoisted(() => vi.fn());
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   usePrimaryBots: () => ({ environmentId: PRIMARY, bots: [bot], loaded: true }),
-  usePrimaryBotMemory: memory,
+  useBotMemory: memory,
 }));
 
 import { BotPanelBlock } from "./BotPanelBlock";
