@@ -2554,9 +2554,10 @@ const make = Effect.gen(function* () {
         );
 
   /**
-   * The bot the calling thread works for: its own, or else that of the thread that delegated it,
-   * up the chain. A task delegated from another environment names a thread there, which is not
-   * followed.
+   * The bot the calling thread works for: its own, or else that of the thread it was delegated
+   * or forked from, up the chain. A task delegated from another environment names a thread there,
+   * which is not followed. A guard for a bot that errs, not a boundary: a thread a bot's thread
+   * opens with create_threads has no lineage to follow.
    */
   const callerBotId = Effect.fn("OrchestratorMcpService.callerBotId")(function* (
     scope: McpInvocationScope,
@@ -2569,14 +2570,21 @@ const make = Effect.gen(function* () {
       const parentThreadId =
         current.delegatedFrom != null && current.delegatedFrom.environmentId === scope.environmentId
           ? current.delegatedFrom.threadId
-          : current.lineage.relationshipToParent === "subagent"
-            ? current.lineage.parentThreadId
-            : null;
+          : current.lineage.relationshipToParent === null
+            ? null
+            : current.lineage.parentThreadId;
       if (parentThreadId === null) return undefined;
-      current =
-        (yield* threadManagement
-          .getThreadShell(parentThreadId)
-          .pipe(Effect.mapError(threadManagementFailure))) ?? undefined;
+      const parent = yield* threadManagement
+        .getThreadShell(parentThreadId)
+        .pipe(Effect.mapError(threadManagementFailure));
+      // Refused rather than read as no bot, like a cycle below.
+      if (parent === null) {
+        return yield* failure(
+          "orchestration_error",
+          `Thread ${parentThreadId}, which this thread comes from, was not found, so its bot is unknown.`,
+        );
+      }
+      current = parent;
     }
     // Refused rather than read as no bot, so a cycle cannot lift a bot's limits.
     return yield* failure(
