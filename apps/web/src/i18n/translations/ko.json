@@ -8295,7 +8295,8 @@
       }
     ]
   ],
-  "d3af76d9532aba1a": [["label"], " 연결이 끊어졌습니다."],
+  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
+  "bd35ea6d33dc0144": [["name"], " 에 먼저 프로젝트를 추가하세요."],
   "01b8bbbc2c9271d6": [
     ["name"],
     "에 아직 자동화가 없습니다. ",
@@ -8338,7 +8339,6 @@
   "6c305ab014718905": ["폴더: ", ["label"], "의 ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
-  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8353,6 +8353,7 @@
   "796da1566fe7622c": "Tasks this bot works on appear here.",
   "d253c334a4c485bf": "In progress",
   "fb4516dffeebe159": "완료",
+  "43555442634d50a3": "새 자동화",
   "09cc0b4b5cb9b64b": "메모리",
   "64f3f8e6213111b7": "No memories yet",
   "d8afa5f8bd8689c3": "What this bot learns is kept here between tasks.",
