@@ -16409,6 +16409,7 @@
   "03061f8b23d9e122": "Google 账户",
   "acb057fb20f6832a": "Gemini API 密钥",
   "100e50358fc96dc1": "本地命令",
+  "7ef9824dd0dd6c7a": ["yunoo manages ", ["flag"], " for ", ["provider"], "."],
   "f22bc7b2110bce2c": "可执行文件",
   "b3cc9547be2143e3": "此环境中的可执行文件名称或路径。",
   "179f379d4573d10f": "例如：dsh",
