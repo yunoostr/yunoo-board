@@ -41,6 +41,7 @@ describe("parseMemoryIndex", () => {
 describe("parseBotProfileSearch", () => {
   it("keeps a known tab and drops a missing or unknown one", () => {
     expect(parseBotProfileSearch({ tab: "memory" })).toEqual({ tab: "memory" });
+    expect(parseBotProfileSearch({ tab: "automations" })).toEqual({ tab: "automations" });
     expect(parseBotProfileSearch({})).toEqual({});
     expect(parseBotProfileSearch({ tab: "nope" })).toEqual({});
   });

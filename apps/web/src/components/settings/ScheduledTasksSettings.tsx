@@ -747,7 +747,7 @@ function ScheduledTaskEnvironmentSection({
 
 const SKELETON_ROWS = [0, 1] as const;
 
-function ScheduledTaskRowsSkeleton() {
+export function ScheduledTaskRowsSkeleton() {
   const gt = useGT();
   return (
     <div
@@ -776,7 +776,7 @@ function ScheduledTaskRowsSkeleton() {
   );
 }
 
-function ScheduledTaskRow({
+export function ScheduledTaskRow({
   environmentId,
   task,
   timeZone,
@@ -1237,7 +1237,7 @@ function WebhookEndpointField({
   );
 }
 
-function ScheduledTaskEditorDialog({
+export function ScheduledTaskEditorDialog({
   initialEnvironmentId,
   task,
   onClose,

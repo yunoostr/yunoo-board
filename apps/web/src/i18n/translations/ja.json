@@ -8369,6 +8369,13 @@
       }
     ]
   ],
+  "d3af76d9532aba1a": [["label"], "は切断されています。"],
+  "01b8bbbc2c9271d6": [
+    ["name"],
+    "にはまだオートメーションがありません。",
+    ["name"],
+    "に何かをスケジュールするよう頼んでください。"
+  ],
   "9feefb6b8830dab3": ["Sent a question to ", ["name"]],
   "f43cecc1d862ef41": ["Sent a handoff to ", ["name"]],
   "150a72a3e7acf8f7": ["Sent a reply to ", ["name"]],
@@ -8431,6 +8438,7 @@
   "f5b66c481aa3e4df": "編集",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
+  "a3bf9c945c7318bb": "オートメーション",
   "051acc34eaf9d1df": "Activity",
   "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Web開発",

@@ -9,7 +9,7 @@ import * as Schema from "effect/Schema";
 
 import { summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
 
-const BOT_PROFILE_TABS = ["profile", "tasks", "memory", "activity"] as const;
+const BOT_PROFILE_TABS = ["profile", "tasks", "automations", "memory", "activity"] as const;
 export type BotProfileTab = (typeof BOT_PROFILE_TABS)[number];
 
 export function parseBotProfileSearch(
