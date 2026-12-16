@@ -18,9 +18,12 @@ const isQuestion = Schema.is(
     oneOf: Schema.Array(choice),
   }),
 );
-const isCompanion = Schema.is(
-  Schema.Struct({ type: Schema.Literal("string"), title: Schema.Literal("Other (type your own)") }),
+const isTextField = Schema.is(
+  Schema.Struct({ type: Schema.Literal("string"), title: Schema.String }),
 );
+
+/** Older omp titles every companion alike; omp 19.7 titles it "<question> (em dash) Other". */
+const LEGACY_COMPANION_TITLE = "Other (type your own)";
 
 /** OMP askDialog pairs qN choices with qN__other and puts the question in title. */
 export const extractOmpElicitationForm: NonNullable<
@@ -31,7 +34,15 @@ export const extractOmpElicitationForm: NonNullable<
   const questions: OrchestrationV2UserInputQuestion[] = [];
   for (const [id, field] of Object.entries(properties)) {
     if (!/^q\d+$/.test(id)) continue;
-    if (!isQuestion(field) || !isCompanion(properties[`${id}__other`])) return undefined;
+    if (!isQuestion(field)) return undefined;
+    const companion = properties[`${id}__other`];
+    // oxlint-disable-next-line yunoo/no-em-dash-copy -- Matches the title omp sends.
+    const companionTitle = `${field.title} — Other`;
+    if (
+      !isTextField(companion) ||
+      (companion.title !== LEGACY_COMPANION_TITLE && companion.title !== companionTitle)
+    )
+      return undefined;
     const choices = field.oneOf;
     if (choices.length === 0) return undefined;
     questions.push({

@@ -28,6 +28,7 @@ export function assertOmpAskOutput(
 
   const question = projection.turnItems.find((item) => item.type === "user_input_request");
   assert.isDefined(question, "the ask tool must project a user_input_request item");
+  assert.equal(question.questions[0]?.question, "Which color do you prefer?");
   assert.deepEqual(
     question.questions[0]?.options?.map((option) => option.value),
     ["red", "blue"],
