@@ -204,6 +204,31 @@ describe("ssh tunnel scripts", () => {
     },
   );
 
+  it("runs the host yunoo at any version when asked to prefer the installed one", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-ssh-runner-"));
+    try {
+      const bin = NodePath.join(root, "bin");
+      NodeFS.mkdirSync(bin);
+      NodeFS.writeFileSync(
+        NodePath.join(bin, "yunoo"),
+        `#!/bin/sh\ncase "$1" in --version) echo "yunoo v9.9.9" ;; *) echo "host yunoo $*" ;; esac\n`,
+        { mode: 0o755 },
+      );
+      const runner = NodePath.join(root, "run-yunoo.sh");
+      NodeFS.writeFileSync(
+        runner,
+        SshTunnel.buildRemoteYunooRunnerScript({ preferInstalled: true }),
+      );
+      const result = NodeChildProcess.spawnSync("sh", [runner, "serve"], {
+        encoding: "utf8",
+        env: { HOME: root, PATH: `${bin}:${process.env.PATH ?? ""}` },
+      });
+      assert.equal(result.stdout, "host yunoo serve\n");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it.effect("accepts launch JSON after remote shell startup noise", () => {
     const target = {
       alias: "devbox",
