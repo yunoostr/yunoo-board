@@ -22,7 +22,10 @@ const TIMEOUT = "3 minutes";
 const isTextGenerationError = Schema.is(TextGenerationError);
 
 export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneration.make")(function* (
-  input: Omit<AcpRegistryConfigurationProbeInput, "cwd">,
+  input: Omit<AcpRegistryConfigurationProbeInput, "cwd"> & {
+    /** Arguments appended to `commandArgs`, from the temporary directory made for each generation. */
+    readonly extraCommandArgs?: (directory: string) => ReadonlyArray<string>;
+  },
 ) {
   const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -31,7 +34,15 @@ export const makeAcpRegistryTextGeneration = Effect.fn("AcpRegistryTextGeneratio
   const run: TextGenerationOperations.Runner = Effect.fn("AcpRegistryTextGeneration.run")(
     function* (request) {
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-acp-text-" });
-      const runtime = yield* makeAcpRegistryManagementRuntime({ ...input, cwd });
+      const { extraCommandArgs, ...probeInput } = input;
+      const runtime = yield* makeAcpRegistryManagementRuntime({
+        ...probeInput,
+        settings: {
+          ...input.settings,
+          commandArgs: [...input.settings.commandArgs, ...(extraCommandArgs?.(cwd) ?? [])],
+        },
+        cwd,
+      });
       // ACP replaces and clears messages by ID, so each message keeps its own text.
       const messages = yield* Ref.make(new Map<string, string>());
       const setMessage = (messageId: string, next: (text: string) => string) =>
