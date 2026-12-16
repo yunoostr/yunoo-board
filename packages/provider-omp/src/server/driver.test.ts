@@ -333,12 +333,19 @@ describe("OmpDriver", () => {
           });
           assert.equal(generated.title, "Fix the login redirect");
           const log = readLog(logPath);
-          assert.deepEqual(log.find((entry) => entry.argv?.[0] === "acp")?.argv, [
+          const argv = log.find((entry) => entry.argv?.[0] === "acp")?.argv ?? [];
+          const sessionDir = argv[argv.indexOf("--session-dir") + 1] ?? "";
+          assert.deepEqual(argv, [
             "acp",
             "--approval-mode",
             "always-ask",
             "--no-lsp",
+            "--session-dir",
+            sessionDir,
+            "--thinking",
+            "low",
           ]);
+          assert.equal(NodeFS.existsSync(sessionDir), false, "the session directory is removed");
           assert.deepEqual(log.find((entry) => entry.mcpServers !== undefined)?.mcpServers, []);
           assert.deepEqual(
             log.flatMap((entry) => (entry.set === undefined ? [] : [entry.set])),

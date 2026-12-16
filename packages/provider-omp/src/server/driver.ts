@@ -153,6 +153,9 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
           customModels: effectiveConfig.customModels,
         }),
         environment: processEnv,
+        // omp keeps a session file per run, with the whole prompt. Send it to the directory the
+        // generation deletes, and keep reasoning low: a title or a commit message needs none.
+        extraCommandArgs: (directory) => ["--session-dir", directory, "--thinking", "low"],
       }),
     } satisfies ProviderInstance;
   }),
