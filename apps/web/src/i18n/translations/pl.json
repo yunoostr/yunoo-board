@@ -9877,11 +9877,26 @@
   "712210c2da0cba5e": "Your first bot",
   "23669790293880e3": "No accessory suggested: pick one.",
   "22c9f1fb0b452ee7": [["accessory"], " suggested from the role."],
+  "a611745974723093": ["Nie możesz tworzyć botów w środowisku ", ["environment"], "."],
+  "ce46b6108c889e99": [
+    "Jego folder, zadania i poczta znajdują się w środowisku ",
+    ["environment"],
+    "."
+  ],
+  "f4f927f1aeb4097e": [
+    "Claude, Codex i OhMyPi nie są skonfigurowane w środowisku ",
+    ["environment"],
+    ". ",
+    ["bot"],
+    " nie będzie mógł przyjmować zadań, dopóki jedno z nich nie zostanie skonfigurowane."
+  ],
+  "48fc82312af79518": "Ten bot",
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "15803be23a4fc975": "New bot",
   "9cff7139c08f20a0": "A name and a role. yunoo suggests the character, you can change it.",
   "882899ce03a4baa3": "Role",
+  "cc5d2f5ce8ee576e": "Środowisko",
   "b0cbc9acb4698e63": "Kolor",
   "468771be00d576b1": "Accessory",
   "4ece402ab42212cd": [["seconds"], "s"],
