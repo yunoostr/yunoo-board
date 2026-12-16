@@ -8,7 +8,7 @@ it("tells an older server how to update and copies the command", async () => {
   const screen = await render(
     <VersionGapNotice gap={{ side: "server", serverVersion: "0.3.0", appVersion: "0.3.1" }} />,
   );
-  await expect.element(screen.getByText("Server on yunoo 0.3.0, this app is 0.3.1.")).toBeVisible();
+  await expect.element(screen.getByText("Server on Yunoo 0.3.0, this app is 0.3.1.")).toBeVisible();
   await expect.element(screen.getByText("yunoo update")).toBeVisible();
   await screen.getByRole("button", { name: "Copy command" }).click();
   expect(writeText).toHaveBeenCalledWith("yunoo update");
@@ -18,10 +18,10 @@ it("shows the blocked connection's sentence with the same command", async () => 
   const screen = await render(
     <VersionGapNotice
       gap={{ side: "server", serverVersion: "", appVersion: "0.3.1" }}
-      serverUpdateText="Server on yunoo 0.3.0, this app is 0.3.1."
+      serverUpdateText="Server on Yunoo 0.3.0, this app is 0.3.1."
     />,
   );
-  await expect.element(screen.getByText("Server on yunoo 0.3.0, this app is 0.3.1.")).toBeVisible();
+  await expect.element(screen.getByText("Server on Yunoo 0.3.0, this app is 0.3.1.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Copy command" })).toBeVisible();
 });
 
