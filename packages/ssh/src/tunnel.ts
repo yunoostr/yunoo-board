@@ -8,7 +8,7 @@ import type {
   DesktopSshEnvironmentTarget,
 } from "@yunoo/contracts";
 import { waitForHttpReady as waitForHttpReadyShared } from "@yunoo/shared/httpReadiness";
-import { cliReleaseDownloadBaseUrl } from "@yunoo/shared/cliRelease";
+import { CLI_RELEASE_LATEST_URL, cliReleaseDownloadBaseUrl } from "@yunoo/shared/cliRelease";
 import { redactConfiguredUrl } from "@yunoo/shared/httpObservability";
 import * as KeyedLock from "@yunoo/shared/KeyedLock";
 import * as NetService from "@yunoo/shared/Net";
@@ -115,6 +115,8 @@ export interface RemoteYunooRunnerOptions {
   readonly nodeEngineRange?: string | null;
   readonly archiveVersion?: string | null;
   readonly releaseBaseUrl?: string | null;
+  // Use the yunoo already on the remote PATH whatever its version; download only when there is none.
+  readonly preferInstalled?: boolean;
 }
 
 export interface SshEnvironmentManagerOptions {
@@ -491,11 +493,22 @@ if [ -n "$YUNOO_NODE_SCRIPT_PATH" ]; then
   exec node "$YUNOO_NODE_SCRIPT_PATH" "$@"
 fi
 YUNOO_ARCHIVE_VERSION=@@YUNOO_ARCHIVE_VERSION@@
+YUNOO_SYSTEM_EXECUTABLE="$(command -v yunoo 2>/dev/null || true)"
+if [ -n "@@YUNOO_PREFER_INSTALLED@@" ] && [ -n "$YUNOO_SYSTEM_EXECUTABLE" ] && "$YUNOO_SYSTEM_EXECUTABLE" --version >/dev/null 2>&1; then
+  exec "$YUNOO_SYSTEM_EXECUTABLE" "$@"
+fi
+if [ -z "$YUNOO_ARCHIVE_VERSION" ] && [ -n "@@YUNOO_PREFER_INSTALLED@@" ]; then
+  YUNOO_LATEST_JSON="$( (curl -fsSL -H 'Accept: application/json' @@YUNOO_LATEST_RELEASE_URL@@ 2>/dev/null || wget -qO- --header='Accept: application/json' @@YUNOO_LATEST_RELEASE_URL@@ 2>/dev/null) || true)"
+  YUNOO_ARCHIVE_VERSION="$(printf '%s' "$YUNOO_LATEST_JSON" | sed -n 's/.*"tag_name": *"v\\([0-9][0-9]*\\.[0-9][0-9]*\\.[0-9][0-9]*\\)".*/\\1/p' | head -n 1)"
+  if [ -z "$YUNOO_ARCHIVE_VERSION" ]; then
+    printf 'yunoo is not installed on this host and the latest release could not be found. Install it with https://code.yunoo.dev/install.sh or set YUNOO_DEV_REMOTE_YUNOO_VERSION.\\n' >&2
+    exit 1
+  fi
+fi
 if [ -z "$YUNOO_ARCHIVE_VERSION" ]; then
   printf 'No yunoo release version was provided for the remote runtime.\\n' >&2
   exit 1
 fi
-YUNOO_SYSTEM_EXECUTABLE="$(command -v yunoo 2>/dev/null || true)"
 if [ -n "$YUNOO_SYSTEM_EXECUTABLE" ] && YUNOO_SYSTEM_VERSION="$("$YUNOO_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && [ "$YUNOO_SYSTEM_VERSION" = "yunoo v$YUNOO_ARCHIVE_VERSION" ]; then
   # A matching host-provided runtime supports platforms such as musl Linux,
   # where the portable release archive cannot run.
@@ -1201,7 +1214,8 @@ export class SshMissingRunnerError extends Schema.TaggedError<SshMissingRunnerEr
 export function buildRemoteYunooRunnerScript(input?: RemoteYunooRunnerOptions): string {
   const nodeScriptPath = input?.nodeScriptPath?.trim() || "";
   const archiveVersion = input?.archiveVersion?.trim() || "";
-  if (nodeScriptPath === "" && archiveVersion === "") {
+  const preferInstalled = input?.preferInstalled === true;
+  if (nodeScriptPath === "" && archiveVersion === "" && !preferInstalled) {
     throw new SshMissingRunnerError();
   }
   if (archiveVersion !== "" && !EXACT_ARCHIVE_VERSION.test(archiveVersion)) {
@@ -1215,6 +1229,8 @@ export function buildRemoteYunooRunnerScript(input?: RemoteYunooRunnerOptions): 
     applyScriptPlaceholders(REMOTE_RUNNER_SCRIPT, {
       YUNOO_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
       YUNOO_ARCHIVE_VERSION: shellSingleQuote(archiveVersion),
+      YUNOO_PREFER_INSTALLED: preferInstalled ? "1" : "",
+      YUNOO_LATEST_RELEASE_URL: shellSingleQuote(CLI_RELEASE_LATEST_URL),
       YUNOO_RELEASE_BASE_URL: shellSingleQuote(releaseBaseUrl),
       // The download error reaches the desktop's error and trace, so it names the mirror
       // without its credentials.
