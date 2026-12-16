@@ -49,7 +49,11 @@ const exited = (
  * Answers the one login-shell lookup with the binaries of `found`, or never when it is `"hangs"`,
  * and `tailscale` from `tailscale`, which is not installed when undefined.
  */
-export const loginShell = (found: ReadonlyArray<string> | "hangs", tailscale?: FakeTailscale) =>
+export const loginShell = (
+  found: ReadonlyArray<string> | "hangs",
+  tailscale?: FakeTailscale,
+  groups?: string,
+) =>
   ChildProcessSpawner.make((command) => {
     const { command: program, args } = command as unknown as {
       readonly command: string;
@@ -76,6 +80,16 @@ export const loginShell = (found: ReadonlyArray<string> | "hangs", tailscale?: F
           Stream.make(new TextEncoder().encode(read === undefined ? "" : JSON.stringify(read))),
         ),
       );
+    }
+    if (program === "id") {
+      return groups === undefined
+        ? notFound
+        : Effect.succeed(
+            exited(
+              Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+              Stream.make(new TextEncoder().encode(groups)),
+            ),
+          );
     }
     if (program !== "sh" || args[0] !== "-lc") return notFound;
     const exitCode =

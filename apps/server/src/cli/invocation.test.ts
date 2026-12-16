@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { resolveRootCliCommand } from "./invocation.ts";
+import { resolveHostCliCommand, resolveRootCliCommand } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -98,6 +98,36 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       expect(
         yield* rootCommand({ ...desktop, env: { YUNOO_CLI_PATH: path.join(home, "gone") } }),
       ).toBe('sudo env "PATH=$PATH" yunoo browser setup');
+    }),
+  );
+
+  it.effect("names plain yunoo when the launcher script on PATH runs this version", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const version = path.join(home, "runtime", "versions", "0.3.1", "yunoo");
+      yield* fs.makeDirectory(path.dirname(version), { recursive: true });
+      yield* fs.writeFileString(version, "", { mode: 0o755 });
+      const bin = path.join(home, "bin");
+      yield* fs.makeDirectory(bin);
+      yield* fs.writeFileString(path.join(bin, "yunoo"), `#!/bin/sh\nexec '${version}' "$@"\n`, {
+        mode: 0o755,
+      });
+      const resolve = (executable: string) =>
+        resolveHostCliCommand("pair").pipe(
+          Effect.provideService(HostProcess.ExecutablePath, executable),
+          Effect.provideService(HostProcess.Arguments, [executable, ""]),
+          Effect.provideService(HostProcess.IsExecutable, true),
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(HostProcess.Environment, { PATH: bin }),
+        );
+
+      expect((yield* resolve(version)).command).toBe("yunoo pair");
+      const other = path.join(home, "runtime", "versions", "0.3.0", "yunoo");
+      yield* fs.makeDirectory(path.dirname(other), { recursive: true });
+      yield* fs.writeFileString(other, "", { mode: 0o755 });
+      expect((yield* resolve(other)).command).toBe(`${other} pair`);
     }),
   );
 });

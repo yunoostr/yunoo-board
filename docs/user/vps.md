@@ -76,10 +76,10 @@ With Tailscale or SSH, yunoo opens no port. Skip the question with `yunoo up --t
 
 ## 3. Pair the desktop app
 
-With **Tailscale** or **Local network**, `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL:
+With **Tailscale** or **Local network**, `yunoo up` ends with a QR code, a pairing URL and an app link. In the desktop app, open **Settings → Environments → Add environment** and paste the pairing URL. On a new app with no bot, the welcome screen hides Settings: choose **Connect to a yunoo server** instead.
 
 ```
-In the desktop app, open Settings → Environments → Add environment and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair` for a new one.
+In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair` for a new one.
 ```
 
 The QR code and link only show in a terminal, and not with `--yes`. Otherwise `yunoo up` prints:
@@ -90,14 +90,20 @@ Run `yunoo pair` on this server to pair a device.
 
 In the very first session, right after the install, the command in that message is shown with its full path (`/home/yunoo/.yunoo/runtime/versions/<version>/yunoo pair`). Once you connect as `yunoo` again, plain `yunoo pair` works. Run it whenever you need a new link. With Tailscale, it gives the same `https://` link as `yunoo up`; with Local network, a link on your server's address.
 
-With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH** and enter `yunoo@<this server>`.
+With **SSH**, there is no link. In the desktop app, open **Settings → Environments → Add environment → SSH**, or choose **Connect to a yunoo server** on the welcome screen of a new app, and enter `yunoo@<this server>`.
 
 ## 4. Set up your agents
 
 yunoo drives the coding agents installed on the server, so install and sign in to at least one there. `yunoo up` lists which ones it found:
 
 ```
-Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login, codex login.
+Sign in after pairing, from the app: Settings → Providers. Or here: claude auth login.
+```
+
+The `Or here` line only names agents that are installed. A new server has none, which is the usual case right after the install, so it says:
+
+```
+Sign in after pairing, from the app: Settings → Providers. To sign in here, install an agent first.
 ```
 
 Open **Settings → Providers** in the app, or connect as `yunoo` and run `claude auth login`. [Install yunoo](./install.md#providers) has the steps for each agent. Then add a project and start your first thread ([Working with threads](./thread-sidebar.md)).
@@ -124,7 +130,7 @@ It removes the background service, the Tailscale route yunoo made, the `yunoo` c
 
 - **The server does not answer.** Run `yunoo service status` as `yunoo`. It shows whether the service is installed and where its log is.
 - **yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`. As a regular user with `sudo`, run `sudo loginctl enable-linger $USER`.
-- **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale and run `tailscale up`, then run `yunoo up` again as `yunoo`.
+- **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale, run `tailscale up` and `tailscale set --operator=yunoo`, then run `yunoo up` again as `yunoo`.
 - **Tailscale refuses to publish the server.** On Linux, the `yunoo` user must be Tailscale's operator. As `root`, run `tailscale set --operator=yunoo` (the install script does this when Tailscale is already installed).
 - **No HTTPS address.** Turn on MagicDNS and HTTPS certificates for your tailnet in the [Tailscale admin console](https://login.tailscale.com/admin/dns), then run `yunoo up` again. See [Remote access](./remote-access.md#tailscale-https).
 - **A version has no archive.** `yunoo <version> has no release archive for linux-arm64` (from the install script) and `There is no yunoo <version> for linux-arm64` (from `yunoo update`) mean that version has no archive for this server (`linux-x64` on x64). Install or update to the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
