@@ -329,6 +329,8 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       memoryDir: "/bots/arthur/memory",
       memoryIndexPath: "/bots/arthur/MEMORY.md",
       skillsDir: "/bots/arthur/skills",
+      skills: [],
+      ownSkillDirs: [],
     };
     const options = ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,

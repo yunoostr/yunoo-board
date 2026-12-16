@@ -8283,6 +8283,7 @@
   "984c25ffcae69300": "백엔드 추가",
   "08570ee0982df89d": "페어링하는 중...",
   "3bbae7c96b6cbfc3": "앱 열기",
+  "2a387d9b2eb2c654": [["label"], "의 연결이 끊겼습니다. 다시 연결될 때까지 해당 봇이 숨겨집니다."],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8327,8 +8328,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["폴더: ", ["label"], "의 ", ["folder"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
+  "d3af76d9532aba1a": [["label"], "의 연결이 끊겼습니다."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8396,9 +8399,9 @@
   "22c9f1fb0b452ee7": [["accessory"], " suggested from the role."],
   "a611745974723093": [["environment"], "에서는 봇을 만들 수 없습니다."],
   "ce46b6108c889e99": ["폴더, 작업, 메일이 ", ["environment"], "에 저장됩니다."],
-  "e51fa20dcecbb51d": [
+  "f4f927f1aeb4097e": [
     ["environment"],
-    "에 Claude와 Codex가 설정되어 있지 않습니다. 둘 중 하나가 설정될 때까지 ",
+    "에 Claude, Codex, OhMyPi가 설정되어 있지 않습니다. 하나가 설정될 때까지 ",
     ["bot"],
     "은(는) 작업을 받을 수 없습니다."
   ],
@@ -14459,7 +14462,7 @@
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "모델",
   "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
-  "c8745de2ff28423d": "Claude and Codex are not set up.",
+  "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "c62bdb086fa144a4": "Memory folder",
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",

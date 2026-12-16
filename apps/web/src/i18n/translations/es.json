@@ -8820,6 +8820,10 @@
   "984c25ffcae69300": "Añadir backend",
   "08570ee0982df89d": "Emparejando...",
   "3bbae7c96b6cbfc3": "Abrir app",
+  "2a387d9b2eb2c654": [
+    ["label"],
+    " está desconectado. Sus bots se ocultan hasta que se reconecte."
+  ],
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8864,8 +8868,10 @@
       }
     ]
   ],
+  "6c305ab014718905": ["Carpeta: ", ["folder"], " en ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
   "f0e90fac269930df": "Bot breadcrumb",
+  "d3af76d9532aba1a": [["label"], " está desconectado."],
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8933,8 +8939,8 @@
   "22c9f1fb0b452ee7": [["accessory"], " suggested from the role."],
   "a611745974723093": ["No puedes crear bots en ", ["environment"], "."],
   "ce46b6108c889e99": ["Su carpeta, sus tareas y su correo viven en ", ["environment"], "."],
-  "e51fa20dcecbb51d": [
-    "Claude y Codex no están configurados en ",
+  "f4f927f1aeb4097e": [
+    "Claude, Codex y OhMyPi no están configurados en ",
     ["environment"],
     ". ",
     ["bot"],
@@ -15284,7 +15290,7 @@
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Modelo",
   "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
-  "c8745de2ff28423d": "Claude and Codex are not set up.",
+  "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "c62bdb086fa144a4": "Memory folder",
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",

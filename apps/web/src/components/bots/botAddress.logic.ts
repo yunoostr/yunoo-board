@@ -63,6 +63,11 @@ export function legacyBotTarget(input: {
   return entry === null ? { kind: "none" } : { kind: "bot", entry };
 }
 
+/** True when the bots come from more than one environment: only then do they name theirs. */
+export function hasSeveralEnvironments(entries: ReadonlyArray<EnvironmentBot>): boolean {
+  return entries.some((entry) => entry.environmentId !== entries[0]?.environmentId);
+}
+
 /** A connected environment as New bot offers it. */
 export interface BotCreationOption {
   readonly environmentId: EnvironmentId;
@@ -90,13 +95,15 @@ export function resolveCreationEnvironmentId(
   );
 }
 
-/** Bots take tasks on Claude or Codex only. */
+/** Bots take tasks on Claude, Codex or OhMyPi only (the server's `BOT_DRIVERS`). */
 export function hasBotProviderReady(
   providers: ReadonlyArray<Pick<ServerProvider, "driver" | "enabled" | "status">>,
 ): boolean {
   return providers.some(
     (provider) =>
-      (provider.driver === "claudeAgent" || provider.driver === "codex") &&
+      (provider.driver === "claudeAgent" ||
+        provider.driver === "codex" ||
+        provider.driver === "omp") &&
       provider.enabled &&
       provider.status === "ready",
   );

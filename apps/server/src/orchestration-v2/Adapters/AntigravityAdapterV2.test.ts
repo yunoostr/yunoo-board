@@ -4397,6 +4397,8 @@ describe("AntigravityAdapterV2 runtime restart", () => {
         selfInvocation: yield* resolveSelfInvocation(),
         makeRuntime: (input) => {
           terminate = input.onTermination;
+          // A replacement agent opens the thread's session at startup.
+          if (input.resumeSessionId !== undefined) activations.push("resume");
           return makeAntigravityAcpRuntime({
             ...input,
             childProcessSpawner,

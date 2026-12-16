@@ -281,6 +281,8 @@ describe("CodexAdapterV2 runtime policy", () => {
             memoryDir: "/bots/arthur/memory",
             memoryIndexPath: "/bots/arthur/MEMORY.md",
             skillsDir: "/bots/arthur/skills",
+            skills: [],
+            ownSkillDirs: [],
           },
         },
         modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },

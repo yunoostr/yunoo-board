@@ -51,7 +51,7 @@ export function NewBotPage(props: {
     accessory: template?.accessory ?? null,
     environmentId: null,
   };
-  const { options, environmentId, environmentLabel, showChoice } = useBotCreation(
+  const { options, environmentId, environmentLabel, showChoice, showEnvironment } = useBotCreation(
     draft.environmentId,
   );
   const providers = useEnvironmentProviders();
@@ -200,47 +200,51 @@ export function NewBotPage(props: {
                         : gt`${{ accessory: names[suggested] }} suggested from the role.`}
                   </p>
                 </div>
-                {showChoice ? (
+                {showEnvironment ? (
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="new-bot-environment">
-                      <T>Environment</T>
-                    </Label>
-                    <Select
-                      value={environmentId}
-                      onValueChange={(id) => {
-                        const next = options.find((option) => option.environmentId === id);
-                        if (next !== undefined)
-                          setDraft({ ...draft, environmentId: next.environmentId });
-                      }}
-                    >
-                      <SelectTrigger id="new-bot-environment" size="sm">
-                        <SelectValue>{environmentLabel}</SelectValue>
-                      </SelectTrigger>
-                      <SelectPopup>
-                        {options.map((option) => (
-                          <SelectItem
-                            key={option.environmentId}
-                            value={option.environmentId}
-                            label={option.label}
-                            disabled={!option.canCreate}
-                          >
-                            <span className="block truncate">{option.label}</span>
-                            {option.canCreate ? null : (
-                              <span className="block text-xs text-muted-foreground">
-                                {gt`You can't create bots on ${{ environment: option.label }}.`}
-                              </span>
-                            )}
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
+                    {showChoice ? (
+                      <>
+                        <Label htmlFor="new-bot-environment">
+                          <T>Environment</T>
+                        </Label>
+                        <Select
+                          value={environmentId}
+                          onValueChange={(id) => {
+                            const next = options.find((option) => option.environmentId === id);
+                            if (next !== undefined)
+                              setDraft({ ...draft, environmentId: next.environmentId });
+                          }}
+                        >
+                          <SelectTrigger id="new-bot-environment" size="sm">
+                            <SelectValue>{environmentLabel}</SelectValue>
+                          </SelectTrigger>
+                          <SelectPopup>
+                            {options.map((option) => (
+                              <SelectItem
+                                key={option.environmentId}
+                                value={option.environmentId}
+                                label={option.label}
+                                disabled={!option.canCreate}
+                              >
+                                <span className="block truncate">{option.label}</span>
+                                {option.canCreate ? null : (
+                                  <span className="block text-xs text-muted-foreground">
+                                    {gt`You can't create bots on ${{ environment: option.label }}.`}
+                                  </span>
+                                )}
+                              </SelectItem>
+                            ))}
+                          </SelectPopup>
+                        </Select>
+                      </>
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       {gt`Its folder, tasks and mail live on ${{ environment: environmentLabel ?? "" }}.`}
                     </p>
                     {environmentProviders !== undefined &&
                     !hasBotProviderReady(environmentProviders) ? (
                       <p role="status" className="text-xs text-warning-foreground">
-                        {gt`Claude and Codex aren't set up on ${{ environment: environmentLabel ?? "" }}. ${{ bot: name === "" ? gt`This bot` : name }} won't be able to take tasks until one is.`}
+                        {gt`Claude, Codex and OhMyPi aren't set up on ${{ environment: environmentLabel ?? "" }}. ${{ bot: name === "" ? gt`This bot` : name }} won't be able to take tasks until one is.`}
                       </p>
                     ) : null}
                   </div>

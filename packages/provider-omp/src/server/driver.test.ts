@@ -53,6 +53,11 @@ const sessionFile = (sessionId) => join(dirname(${JSON.stringify(logPath)}), "se
 import { createInterface } from "node:readline";
 const log = (entry) => appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(entry) + "\\n");
 log({ argv: process.argv.slice(2), cwd: process.cwd() });
+const instructionsAt = process.argv.indexOf("--append-system-prompt");
+if (instructionsAt >= 0) {
+  const instructionsPath = process.argv[instructionsAt + 1];
+  log({ instructionsPath, instructions: readFileSync(instructionsPath, "utf8") });
+}
 // Each launch names its new sessions apart, so a resumed session is told from a fresh one.
 const launch = readFileSync(${JSON.stringify(logPath)}, "utf8").split("\\n").filter((line) => line.includes('"argv":["acp"')).length;
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
@@ -94,6 +99,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     const file = sessionFile(params.sessionId);
     const previous = existsSync(file) ? readFileSync(file, "utf8") : "nothing";
     const text = params.prompt.map((part) => part.text ?? "").join("");
+    log({ prompt: text });
     writeFileSync(file, /<user_request>\\n([^<]*)\\n<\\/user_request>/.exec(text)?.[1] ?? text);
     const answer = () => {
       send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hello from omp, you said before: " + previous } } } });
@@ -116,6 +122,9 @@ const LogEntry = Schema.fromJsonString(
     set: Schema.optional(Schema.Tuple([Schema.String, Schema.String])),
     method: Schema.optional(Schema.String),
     sessionId: Schema.optional(Schema.String),
+    instructionsPath: Schema.optional(Schema.String),
+    instructions: Schema.optional(Schema.String),
+    prompt: Schema.optional(Schema.String),
     mcpServers: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
   }),
 );
@@ -190,6 +199,7 @@ const openOmpThread = Effect.fn("openOmpThread")(function* (input: {
   readonly name: string;
   readonly diesOnFirstPrompt: boolean;
   readonly runtimeMode: RuntimeMode;
+  readonly bot?: ProviderAdapterV2RuntimePolicy["bot"];
 }) {
   const fs = yield* FileSystem.FileSystem;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: `omp-${input.name}-` });
@@ -225,6 +235,7 @@ const openOmpThread = Effect.fn("openOmpThread")(function* (input: {
       runtimeMode,
       interactionMode: "default",
       cwd: workspace,
+      ...(input.bot === undefined ? {} : { bot: input.bot }),
     });
   const runtimePolicy = policy(input.runtimeMode);
   const session = yield* adapter.openSession({
@@ -349,6 +360,12 @@ describe("OmpDriver", () => {
           assert.deepEqual(launch.argv, ["acp", "--approval-mode", "always-ask", "--no-lsp"]);
           assert.equal(launch.cwd, NodeFS.realpathSync(workspace));
         }
+        // The relaunch after the crash resumes the thread's session; the second omp opens no empty one.
+        const secondLaunch = log.findLastIndex((entry) => entry.argv?.[0] === "acp");
+        const sessionRequests = log
+          .slice(secondLaunch)
+          .flatMap((entry) => (entry.method === undefined ? [] : [entry.method]));
+        assert.deepEqual(sessionRequests, ["session/resume"]);
         // The thread's model and effort, written to omp's own options on each launch.
         assert.deepEqual(
           log.flatMap((entry) => (entry.set === undefined ? [] : [entry.set])),
@@ -397,8 +414,7 @@ describe("OmpDriver", () => {
             ["acp", "--approval-mode", "yolo", "--no-lsp"],
           ],
         );
-        // The relaunched omp resumes the thread's session. Its runtime start also opens an empty
-        // one, as after a crash; omp leaves empty sessions out of its session lists.
+        // The relaunched omp resumes the thread's session without opening an empty one first.
         const relaunch = log.findIndex((entry) => entry.argv?.includes("yolo") === true);
         assert.deepEqual(
           log
@@ -406,11 +422,77 @@ describe("OmpDriver", () => {
             .flatMap((entry) =>
               entry.method === undefined ? [] : [[entry.method, entry.sessionId]],
             ),
-          [
-            ["session/new", "omp-session-2"],
-            ["session/resume", "omp-session-1"],
-          ],
+          [["session/resume", "omp-session-1"]],
         );
+      }),
+    );
+
+    it.effect("launches a bot's thread with its instructions, skills and permissions", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const bot = {
+          instructions: "<bot>\nYou are Arthur. Always start your answer with Arthur:\n</bot>",
+          soulPath: "/bots/arthur/SOUL.md",
+          memoryDir: "/bots/arthur/memory",
+          memoryIndexPath: "/bots/arthur/MEMORY.md",
+          skillsDir: "/bots/arthur/skills",
+          skills: ["tdd"],
+          ownSkillDirs: ["/bots/arthur/skills/review"],
+        };
+        const { session, turnInput, logPath, workspace } = yield* openOmpThread({
+          name: "bot",
+          diesOnFirstPrompt: false,
+          runtimeMode: "approval-required",
+          bot,
+        });
+        const botTurn = (ordinal: number, runtimeMode: RuntimeMode) => {
+          const input = turnInput(ordinal, runtimeMode, `Task ${ordinal}`);
+          return { ...input, runtimePolicy: { ...input.runtimePolicy, bot } };
+        };
+
+        yield* session.startTurn(botTurn(1, "approval-required"));
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+
+        const firstLaunch = readLog(logPath).find((entry) => entry.argv?.[0] === "acp");
+        const instructionsPath =
+          firstLaunch?.argv?.[firstLaunch.argv.indexOf("--append-system-prompt") + 1] ?? "";
+        assert.deepEqual(firstLaunch?.argv, [
+          "acp",
+          "--approval-mode",
+          "always-ask",
+          "--no-lsp",
+          "--append-system-prompt",
+          instructionsPath,
+          "--skills",
+          "tdd",
+          "--skill",
+          "/bots/arthur/skills/review",
+        ]);
+        // omp read the bot's instructions from a file outside the thread's folder.
+        assert.notEqual(instructionsPath, "");
+        assert.isFalse(instructionsPath.startsWith(NodeFS.realpathSync(workspace)));
+        assert.equal(
+          readLog(logPath).find((entry) => entry.instructionsPath === instructionsPath)
+            ?.instructions,
+          bot.instructions,
+        );
+        // Turns do not send them again.
+        const prompts = readLog(logPath).flatMap((entry) =>
+          entry.prompt === undefined ? [] : [entry.prompt],
+        );
+        assert.isFalse(prompts.some((prompt) => prompt.includes("You are Arthur")));
+
+        // A relaunch for another mode replaces the file, and the old one is gone.
+        yield* session.startTurn(botTurn(2, "full-access"));
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+        const launches = readLog(logPath).flatMap((entry) =>
+          entry.argv?.[0] === "acp" ? [entry.argv] : [],
+        );
+        assert.equal(launches[1]?.[2], "yolo");
+        const secondFile = launches[1]?.[launches[1].indexOf("--append-system-prompt") + 1] ?? "";
+        assert.notEqual(secondFile, instructionsPath);
+        assert.isFalse(yield* fs.exists(instructionsPath));
+        assert.isTrue(yield* fs.exists(secondFile));
       }),
     );
 

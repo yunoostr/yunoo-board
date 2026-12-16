@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   findEnvironmentBot,
   hasBotProviderReady,
+  hasSeveralEnvironments,
   legacyBotTarget,
   resolveCreationEnvironmentId,
   resolveLegacyBot,
@@ -95,6 +96,14 @@ describe("legacyBotTarget", () => {
   });
 });
 
+describe("hasSeveralEnvironments", () => {
+  it("is true only when the bots come from more than one environment", () => {
+    expect(hasSeveralEnvironments([])).toBe(false);
+    expect(hasSeveralEnvironments([entry("mac", "a"), entry("mac", "b")])).toBe(false);
+    expect(hasSeveralEnvironments([entry("mac", "a"), entry("vps", "a")])).toBe(true);
+  });
+});
+
 const option = (id: string, canCreate = true): BotCreationOption => ({
   environmentId: id as EnvironmentId,
   label: id,
@@ -136,13 +145,14 @@ describe("hasBotProviderReady", () => {
   const provider = (driver: string, status: string, enabled = true) =>
     ({ driver, status, enabled }) as Pick<ServerProvider, "driver" | "enabled" | "status">;
 
-  it("needs a ready Claude or Codex", () => {
+  it("needs a ready Claude, Codex or OhMyPi", () => {
     expect(hasBotProviderReady([provider("claudeAgent", "ready")])).toBe(true);
     expect(hasBotProviderReady([provider("codex", "ready")])).toBe(true);
+    expect(hasBotProviderReady([provider("omp", "ready")])).toBe(true);
   });
 
   it("ignores other drivers, unready and disabled providers", () => {
-    expect(hasBotProviderReady([provider("omp", "ready")])).toBe(false);
+    expect(hasBotProviderReady([provider("cursor", "ready")])).toBe(false);
     expect(
       hasBotProviderReady([provider("codex", "error"), provider("claudeAgent", "ready", false)]),
     ).toBe(false);

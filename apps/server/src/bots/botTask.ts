@@ -21,6 +21,7 @@ export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejected
 const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
   ProviderDriverKind.make("claudeAgent"),
   ProviderDriverKind.make("codex"),
+  ProviderDriverKind.make("omp"),
 ]);
 
 /** The ids Claude and Codex give their effort setting, for models that don't mark it. */
@@ -48,7 +49,9 @@ export const botLaunch = Effect.fn("botLaunch")(function* (
     });
   }
   if (!BOT_DRIVERS.has(provider.driver)) {
-    return yield* new BotLaunchRejectedError({ message: "Bots run on Claude or Codex for now." });
+    return yield* new BotLaunchRejectedError({
+      message: "Bots run on Claude, Codex or OhMyPi for now.",
+    });
   }
   let modelSelection = base;
   if (bot.effort !== null) {

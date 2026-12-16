@@ -101,6 +101,39 @@ export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
 }
 
+interface DisconnectedEnvironment {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}
+
+const disconnectedEnvironmentsAtom = Atom.make((get): ReadonlyArray<DisconnectedEnvironment> =>
+  get(environmentSummaries.environmentsAtom).flatMap((environment) =>
+    // "connecting" is the start-up state, and a machine that is often offline is not news.
+    environment.isEnabled &&
+    environment.isExpectedOffline !== true &&
+    (environment.connectionState === "offline" ||
+      environment.connectionState === "reconnecting" ||
+      environment.connectionState === "error")
+      ? [{ environmentId: environment.environmentId, label: environment.environmentLabel }]
+      : [],
+  ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<DisconnectedEnvironment>>(
+    (a, b) =>
+      a.length === b.length &&
+      a.every(
+        (entry, index) =>
+          entry.environmentId === b[index]?.environmentId && entry.label === b[index]?.label,
+      ),
+  ),
+  Atom.withLabel("web-disconnected-environments"),
+);
+
+/** The enabled environments that are not connected: their bots are hidden until they are back. */
+export function useDisconnectedEnvironments(): ReadonlyArray<DisconnectedEnvironment> {
+  return useAtomValue(disconnectedEnvironmentsAtom);
+}
+
 const botCreatePermissionsAtom = environmentAtomList(
   "web-bot-create-permissions",
   botEnvironment.create.permissionAtom,
@@ -132,6 +165,8 @@ export function useBotCreation(chosen: EnvironmentId | null): {
   readonly environmentId: EnvironmentId | null;
   readonly environmentLabel: string | null;
   readonly showChoice: boolean;
+  /** The choice, or the line saying where the bot will live when it is not on the primary environment. */
+  readonly showEnvironment: boolean;
 } {
   const options = useBotCreationOptions();
   const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
@@ -143,6 +178,9 @@ export function useBotCreation(chosen: EnvironmentId | null): {
     environmentLabel:
       options.find((option) => option.environmentId === environmentId)?.label ?? null,
     showChoice,
+    showEnvironment:
+      showChoice ||
+      (options.length > 1 && environmentId !== null && environmentId !== primaryEnvironmentId),
   };
 }
 
