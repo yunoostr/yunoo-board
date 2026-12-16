@@ -80,7 +80,7 @@ An automation wakes a bot up without you. It is a [scheduled task](./project-set
 A bot can wake up:
 
 - **Once**, at a date and time ("check CI in 2 hours": `{ "type": "once", "runAt": "2026-12-16T16:30:00Z" }`, an ISO time in the future).
-- **At a fixed time**, at a time of day, on the weekdays you pick. A run missed by more than 10 minutes because the server was off is skipped and marked failed; only **once** automations are caught up.
+- **At a fixed time**, at a time of day, on the weekdays you pick. A fixed-time run missed by more than 10 minutes because the server was off is skipped and marked failed; a **once** or **interval** automation that came due runs once when the server comes back.
 - **At an interval**, every so many minutes or hours.
 - **On a webhook**, when an outside service calls the automation's URL (see [Webhook automations](./project-settings.md#webhook-automations)). A bot has no other event trigger.
 
