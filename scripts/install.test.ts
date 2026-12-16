@@ -323,7 +323,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
           PATH: "/usr/bin:/bin",
         };
         const profile = await installThenAsk({ terminal: true, typed: "n\n", env });
-        expect(profile.output).toContain("run yunoo up.");
+        expect(profile.output).toContain("Connect as ");
         expect(profile.output).not.toContain("~/.bashrc");
         await NodeFSP.writeFile(NodePath.join(home, ".bash_profile"), "");
         const bashProfile = await installThenAsk({ terminal: true, typed: "n\n", env });
