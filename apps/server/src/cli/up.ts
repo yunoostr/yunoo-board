@@ -172,13 +172,13 @@ const tailscaleUpCommand = Effect.fn("cli.up.tailscale_up_command")(function* ()
   return hasSudo ? "sudo tailscale up" : null;
 });
 
-const tailscaleNotInstalled = (upCommand: string | null) =>
+const tailscaleNotInstalled = (upCommand: string | null, user: string) =>
   upCommand === null
-    ? "Tailscale is not installed. As root, run these, then run yunoo up again as this user:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    tailscale up"
+    ? `Tailscale is not installed. As root, run these, then run yunoo up again as ${user}:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    tailscale up\n    tailscale set --operator=${user}`
     : `Tailscale is not installed. Run these, then run yunoo up again:\n    curl -fsSL https://tailscale.com/install.sh | sh\n    ${upCommand}`;
-const tailscaleNotConnected = (upCommand: string | null) =>
+const tailscaleNotConnected = (upCommand: string | null, user: string) =>
   upCommand === null
-    ? "Tailscale is not connected. As root, run tailscale up, then run yunoo up again as this user."
+    ? `Tailscale is not connected. As root, run tailscale up and tailscale set --operator=${user}, then run yunoo up again as ${user}.`
     : `Tailscale is not connected. Run ${upCommand}, then run yunoo up again.`;
 
 const tailscaleRefused = (userMessage: string) =>
@@ -196,16 +196,18 @@ const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* (input: {
   readonly serviceEnvPath: string;
 }) {
   const upCommand = yield* tailscaleUpCommand();
+  const user = (yield* HostProcess.Username) ?? "yunoo";
   const status = yield* readTailscaleStatus.pipe(
     Effect.mapError((error) =>
       tailscaleRefused(
         error._tag === "TailscaleCommandSpawnError"
-          ? tailscaleNotInstalled(upCommand)
-          : tailscaleNotConnected(upCommand),
+          ? tailscaleNotInstalled(upCommand, user)
+          : tailscaleNotConnected(upCommand, user),
       ),
     ),
   );
-  if (status.running === false) return yield* tailscaleRefused(tailscaleNotConnected(upCommand));
+  if (status.running === false)
+    return yield* tailscaleRefused(tailscaleNotConnected(upCommand, user));
   if (status.magicDnsName === null) {
     return yield* tailscaleRefused(new MagicDnsNameMissingError().message);
   }
@@ -217,7 +219,9 @@ const checkTailscale = Effect.fn("cli.up.check_tailscale")(function* (input: {
     const operator = yield* readTailscaleOperatorUser.pipe(Effect.option);
     if (Option.isSome(operator) && operator.value !== (yield* HostProcess.Username)) {
       return yield* tailscaleRefused(
-        new TailscaleOperatorRequiredError({ cause: "no operator" }).message,
+        upCommand === null
+          ? `Tailscale refused the Serve config because ${user} is not its operator. As root, run tailscale set --operator=${user}, then run yunoo up again as ${user}.`
+          : new TailscaleOperatorRequiredError({ cause: "no operator" }).message,
       );
     }
   }

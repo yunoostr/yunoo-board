@@ -130,7 +130,7 @@ It removes the background service, the Tailscale route yunoo made, the `yunoo` c
 
 - **The server does not answer.** Run `yunoo service status` as `yunoo`. It shows whether the service is installed and where its log is.
 - **yunoo stops when you log out.** The service needs lingering. As `root`, run `loginctl enable-linger yunoo`. As a regular user with `sudo`, run `sudo loginctl enable-linger $USER`.
-- **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale and run `tailscale up`, then run `yunoo up` again as `yunoo`.
+- **`Tailscale is not installed`, or `Tailscale is not connected`.** As `root`, install Tailscale, run `tailscale up` and `tailscale set --operator=yunoo`, then run `yunoo up` again as `yunoo`.
 - **Tailscale refuses to publish the server.** On Linux, the `yunoo` user must be Tailscale's operator. As `root`, run `tailscale set --operator=yunoo` (the install script does this when Tailscale is already installed).
 - **No HTTPS address.** Turn on MagicDNS and HTTPS certificates for your tailnet in the [Tailscale admin console](https://login.tailscale.com/admin/dns), then run `yunoo up` again. See [Remote access](./remote-access.md#tailscale-https).
 - **A version has no archive.** `yunoo <version> has no release archive for linux-arm64` (from the install script) and `There is no yunoo <version> for linux-arm64` (from `yunoo update`) mean that version has no archive for this server (`linux-x64` on x64). Install or update to the latest version, or pass a version that exists on the [releases page](https://github.com/yunoostr/yunoo-board/releases).
