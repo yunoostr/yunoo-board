@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06T09:00:00Z",
+  "updatedAt": "2026-12-16T12:00:00Z",
   "compatibility": [
     {
       "driver": "codex",
@@ -119,6 +119,15 @@
       "ranges": [
         { "range": ">=0.0.13", "status": "supported" },
         { "range": "<0.0.13", "status": "unsupported" }
+      ]
+    },
+    {
+      "driver": "omp",
+      "yunooRange": ">=0.1.15",
+      "recommendedRange": ">=19.7.0",
+      "ranges": [
+        { "range": ">=19.7.0", "status": "supported" },
+        { "range": "<19.7.0", "status": "broken" }
       ]
     }
   ],

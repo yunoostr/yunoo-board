@@ -20,6 +20,7 @@ import { acpRegistryClient } from "@yunoo/provider-acp-registry/client";
 import { cursorClient } from "@yunoo/provider-cursor/client";
 import { kiroClient } from "@yunoo/provider-kiro/client";
 import { museClient } from "@yunoo/provider-muse/client";
+import { ompClient } from "@yunoo/provider-omp/client";
 import { openCodeClient } from "@yunoo/provider-opencode/client";
 import { piClient } from "@yunoo/provider-pi/client";
 import {
@@ -35,7 +36,15 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
+  ...[
+    cursorClient,
+    kiroClient,
+    museClient,
+    ompClient,
+    openCodeClient,
+    piClient,
+    acpRegistryClient,
+  ].map(
     (definition) =>
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),

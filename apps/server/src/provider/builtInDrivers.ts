@@ -6,6 +6,7 @@ import { CursorDriver, type CursorDriverEnv } from "@yunoo/provider-cursor/serve
 import { FxDriver, type FxDriverEnv } from "@yunoo/provider-fx/server";
 import { OpenCodeDriver, type OpenCodeDriverEnv } from "@yunoo/provider-opencode/server";
 import { MuseDriver, type MuseDriverEnv } from "@yunoo/provider-muse/server";
+import { OmpDriver, type OmpDriverEnv } from "@yunoo/provider-omp/server";
 import { PiDriver, type PiDriverEnv } from "@yunoo/provider-pi/server";
 import type { AnyProviderDriver, ProviderUsageReaderEnv } from "@yunoo/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@yunoo/provider-kiro/server";
@@ -18,6 +19,7 @@ export type BuiltInDriversEnv =
   | CursorDriverEnv
   | FxDriverEnv
   | KiroDriverEnv
+  | OmpDriverEnv
   | OpenCodeDriverEnv
   | PiDriverEnv
   | MuseDriverEnv;
@@ -30,6 +32,7 @@ export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv
   OpenCodeDriver,
   AntigravityDriver,
   KiroDriver,
+  OmpDriver,
   PiDriver,
   MuseDriver,
   AcpRegistryDriver,
