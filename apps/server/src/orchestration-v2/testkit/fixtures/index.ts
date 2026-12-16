@@ -41,6 +41,16 @@ import { assertClaudeMcpToolPresentationOutput } from "./claude_mcp_tool_present
 import { claudeResultIsErrorInput } from "./claude_result_is_error/input.ts";
 import { assertClaudeResultIsErrorOutput } from "./claude_result_is_error/output.ts";
 import { assertClaudeUsageLimitOutput } from "./usage_limit/claude_output.ts";
+import { assertOmpProviderThreadResumeOutput } from "./omp_provider_thread_resume/output.ts";
+import { assertOmpTurnInterruptMidToolOutput } from "./omp_turn_interrupt_mid_tool/output.ts";
+import { ompAskInput } from "./omp_ask/input.ts";
+import { assertOmpAskOutput } from "./omp_ask/output.ts";
+import { ompCommandApprovedInput } from "./omp_command_approved/input.ts";
+import { assertOmpCommandApprovedOutput } from "./omp_command_approved/output.ts";
+import { ompFileEditInput } from "./omp_file_edit/input.ts";
+import { assertOmpFileEditOutput } from "./omp_file_edit/output.ts";
+import { ompModeSwitchInput } from "./omp_mode_switch/input.ts";
+import { assertOmpModeSwitchOutput } from "./omp_mode_switch/output.ts";
 import { kiroCompactionInput } from "./kiro_compaction/input.ts";
 import { kiroForkFromTurnInput } from "./kiro_fork_from_turn/input.ts";
 import { assertKiroForkFromTurnOutput } from "./kiro_fork_from_turn/output.ts";
@@ -243,6 +253,7 @@ import {
   FX_MODEL_SELECTION,
   KIRO_MODEL_SELECTION,
   MUSE_MODEL_SELECTION,
+  OMP_MODEL_SELECTION,
   OPENCODE_MODEL_SELECTION,
   OPENCODE2_MODEL_SELECTION,
   PI_MODEL_SELECTION,
@@ -696,6 +707,84 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
     ],
   },
   {
+    name: "omp_command_approved",
+    buildInput: ompCommandApprovedInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL("./omp_command_approved/omp_transcript.ndjson", import.meta.url),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpCommandApprovedOutput,
+      },
+    ],
+  },
+  {
+    name: "omp_file_edit",
+    buildInput: ompFileEditInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL("./omp_file_edit/omp_transcript.ndjson", import.meta.url),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpFileEditOutput,
+      },
+    ],
+  },
+  {
+    name: "omp_ask",
+    buildInput: ompAskInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL("./omp_ask/omp_transcript.ndjson", import.meta.url),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpAskOutput,
+      },
+    ],
+  },
+  {
+    name: "omp_turn_interrupt_mid_tool",
+    buildInput: turnInterruptMidToolKiroInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL(
+          "./omp_turn_interrupt_mid_tool/omp_transcript.ndjson",
+          import.meta.url,
+        ),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpTurnInterruptMidToolOutput,
+      },
+    ],
+  },
+  {
+    name: "omp_mode_switch",
+    buildInput: ompModeSwitchInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL("./omp_mode_switch/omp_transcript.ndjson", import.meta.url),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpModeSwitchOutput,
+      },
+    ],
+  },
+  {
+    name: "omp_provider_thread_resume",
+    buildInput: providerThreadResumeInput,
+    providers: [
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL(
+          "./omp_provider_thread_resume/omp_transcript.ndjson",
+          import.meta.url,
+        ),
+        modelSelection: OMP_MODEL_SELECTION,
+        assertOutput: assertOmpProviderThreadResumeOutput,
+      },
+    ],
+  },
+  {
     name: "acp_elicitation",
     buildInput: planQuestionsInput,
     providers: [
@@ -771,6 +860,12 @@ export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixtu
         driver: ProviderDriverKind.make("kiro"),
         transcriptFile: new URL("./simple/kiro_transcript.ndjson", import.meta.url),
         modelSelection: KIRO_MODEL_SELECTION,
+        assertOutput: assertSimpleOutput,
+      },
+      {
+        driver: ProviderDriverKind.make("omp"),
+        transcriptFile: new URL("./simple/omp_transcript.ndjson", import.meta.url),
+        modelSelection: OMP_MODEL_SELECTION,
         assertOutput: assertSimpleOutput,
       },
       {

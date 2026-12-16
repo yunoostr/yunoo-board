@@ -15,6 +15,9 @@ const KEPT_ENV = new Set([
   "YUNOO_CLIENT_WIRE_BENCHMARK_RESULT_PATH",
   // Opt-in: points the HtmlRender tests at a headless browser, which they skip without.
   "YUNOO_TEST_HEADLESS_SHELL",
+  // Opt-in: runs the real `omp` in OmpLive.live.test.ts, which skips without it.
+  "YUNOO_OMP_LIVE",
+  "YUNOO_OMP_BIN",
 ]);
 
 if (process.env.YUNOO_TEST_KEEP_PROVIDER_ENV !== "1") {
