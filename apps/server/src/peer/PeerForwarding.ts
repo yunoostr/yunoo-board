@@ -196,12 +196,16 @@ const make = Effect.gen(function* () {
             threadId: caller.id,
             title: caller.title,
           };
+    // So the bot's automation limits hold there too. A linked caller passes on the bot it came with.
+    const senderBotId =
+      caller === undefined ? scope.client?.senderBotId : (caller.botId ?? caller.originBotId);
     return yield* peers.call({
       environmentId,
       tool: toolName,
       arguments: args,
       limits,
       ...(sender === undefined ? {} : { sender }),
+      ...(senderBotId === undefined ? {} : { senderBotId }),
       success: success as Schema.Decoder<A>,
     });
   });

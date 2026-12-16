@@ -1,4 +1,5 @@
 import {
+  type BotId,
   type EnvironmentId,
   OrchestratorMcpFailure,
   type PeerLinkError,
@@ -50,6 +51,8 @@ export class PeerMcpClient extends Context.Service<
       readonly limits: PeerCallLimits;
       /** The thread here the call is made for, sent as `yunoo-sender-thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
+      /** The bot whose work the calling agent does, sent as `yunoo-sender-bot`. */
+      readonly senderBotId?: BotId;
       readonly success: S;
     }) => Effect.Effect<S["Type"], OrchestratorMcpFailure>;
   }
@@ -268,6 +271,14 @@ const make = Effect.gen(function* () {
                 .map((part) => encodeURIComponent(part.toWellFormed()))
                 .join("/"),
             };
+      const senderBotHeader =
+        input.senderBotId === undefined
+          ? {}
+          : {
+              [McpInvocationContext.SENDER_BOT_HEADER]: encodeURIComponent(
+                input.senderBotId.toWellFormed(),
+              ),
+            };
       // The peer keeps the name this environment paired with; this one follows a rename.
       const labelHeader = {
         [McpInvocationContext.LINK_LABEL_HEADER]: encodeURIComponent(
@@ -288,6 +299,7 @@ const make = Effect.gen(function* () {
           {
             ...limitHeader,
             ...senderHeader,
+            ...senderBotHeader,
             ...labelHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,

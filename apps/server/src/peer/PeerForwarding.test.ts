@@ -3,6 +3,7 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  BotId,
   EnvironmentId,
   managedPolicyDeniedMessage,
   type OrchestrationV2Run,
@@ -342,12 +343,18 @@ const makeLaptop = Effect.gen(function* () {
                   // Work another environment's link started on this laptop.
                   linkOrigin: { sessionId: "session:desk", label: "yunoo · Desk" },
                 }
-              : liveThreadShell(
-                  threadId,
-                  threadId === ThreadId.make("thread:laptop-plan")
-                    ? { runtimeMode: "full-access", interactionMode: "plan" }
-                    : { runtimeMode: "full-access" },
-                ),
+              : threadId === ThreadId.make("thread:laptop-for-arthur")
+                ? {
+                    // A thread an agent opened from the bot Arthur's work.
+                    ...liveThreadShell(threadId, { runtimeMode: "full-access" }),
+                    originBotId: BotId.make("arthur"),
+                  }
+                : liveThreadShell(
+                    threadId,
+                    threadId === ThreadId.make("thread:laptop-plan")
+                      ? { runtimeMode: "full-access", interactionMode: "plan" }
+                      : { runtimeMode: "full-access" },
+                  ),
           ),
         getProjectThreadRecords: ({ threadId }) =>
           Effect.succeed({
@@ -666,6 +673,12 @@ it.effect("launches in a linked environment with the caller's modes, retry-safe"
       expect(failureOf(withUpload)).toMatchObject({ code: "invalid_request" });
       expect(yield* Ref.get(b.bearers)).toEqual([]);
       expect((yield* Ref.get(seen)).launches).toHaveLength(2);
+
+      // Work for a bot here stays under that bot's automation limits there.
+      expect(launched?.originBotId).toBeUndefined();
+      const forArthur = yield* launch("thread:laptop-for-arthur", { clientRequestId: "launch-3" });
+      expect(forArthur.isError).toBe(false);
+      expect((yield* Ref.get(seen)).launches.at(-1)?.originBotId).toBe("arthur");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

@@ -6,6 +6,7 @@ import {
   type BotDetails,
   BotNotFoundError,
   EnvironmentId,
+  GitCommandError,
   type OrchestrationV2ThreadShell,
   type OrchestratorMcpFailure,
   ProjectId,
@@ -57,47 +58,18 @@ const knownBots = new Map([
 const environmentId = EnvironmentId.make("schedule-test");
 
 /**
- * The thread an agent runs in: Arthur's, Camille's, or one without a bot. `thread:<parent>/<task>`
- * is a task its parent delegated, `thread:from-arthur` one Arthur's thread delegated through
- * `delegatedFrom`, `thread:<parent>~<fork>` a fork of its parent, `thread:loop` a chain that comes
- * back to itself, and `thread:orphan` a task whose parent thread is gone.
+ * The thread an agent runs in: Arthur's, Camille's, or one without a bot. `thread:from-<bot>` is a
+ * thread an agent opened from that bot's work, and `thread:deep` one without a bot that comes from
+ * itself, like the end of a long chain of forks.
  */
 const threadShell = (threadId: ThreadId): OrchestrationV2ThreadShell => {
   const name = threadId.replace(/^thread:/, "");
   const shell = { ...liveThreadShell(threadId), activeRunId: null };
-  const tilde = threadId.lastIndexOf("~");
-  if (tilde !== -1) {
+  if (name.startsWith("from-")) return { ...shell, originBotId: BotId.make(name.slice(5)) };
+  if (name === "deep") {
     return {
       ...shell,
-      lineage: {
-        ...shell.lineage,
-        parentThreadId: ThreadId.make(threadId.slice(0, tilde)),
-        relationshipToParent: "fork",
-      },
-    };
-  }
-  if (name === "orphan") {
-    return {
-      ...shell,
-      lineage: {
-        ...shell.lineage,
-        parentThreadId: ThreadId.make("thread:gone"),
-        relationshipToParent: "subagent",
-      },
-    };
-  }
-  const slash = threadId.lastIndexOf("/");
-  if (slash !== -1 || name === "loop") {
-    const parentThreadId = slash === -1 ? threadId : ThreadId.make(threadId.slice(0, slash));
-    return {
-      ...shell,
-      lineage: { ...shell.lineage, parentThreadId, relationshipToParent: "subagent" },
-    };
-  }
-  if (name === "from-arthur") {
-    return {
-      ...shell,
-      delegatedFrom: { environmentId, threadId: ThreadId.make("thread:arthur"), title: "Arthur" },
+      lineage: { ...shell.lineage, parentThreadId: threadId, relationshipToParent: "fork" },
     };
   }
   return knownBots.has(name) ? { ...shell, botId: BotId.make(name) } : shell;
@@ -119,7 +91,8 @@ const dependencies = Layer.mergeAll(
         id,
         title: id,
         workspaceRoot: `/projects/${id}`,
-        defaultModelSelection: null,
+        // A linked caller has no thread to take a model from.
+        defaultModelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
         scripts: [],
         createdAt: "2026-12-16T09:00:00.000Z",
         updatedAt: "2026-12-16T09:00:00.000Z",
@@ -130,8 +103,7 @@ const dependencies = Layer.mergeAll(
   Layer.mock(ProviderAdapters.ProviderAdapterRegistryV2)({}),
   Layer.mock(Threads.ThreadManagementService)({
     getThreadRecords: (threadId) => Effect.succeed(idleThreadProjection(threadShell(threadId))),
-    getThreadShell: (threadId) =>
-      Effect.succeed(threadId === "thread:gone" ? null : threadShell(threadId)),
+    getThreadShell: (threadId) => Effect.succeed(threadShell(threadId)),
   }),
   Layer.mock(Bots.Bots)({
     get: (id) => {
@@ -141,8 +113,14 @@ const dependencies = Layer.mergeAll(
         : Effect.succeed(found);
     },
   }),
-  Layer.mock(Launch.ThreadLaunchService)({}),
-  Layer.mock(Git.GitVcsDriver)({}),
+  Layer.mock(Launch.ThreadLaunchService)({ isNonGitProject: () => Effect.succeed(false) }),
+  // A repository without a remote or branches, so an unbound task starts from "main".
+  Layer.mock(Git.GitVcsDriver)({
+    resolvePrimaryRemoteName: (cwd) =>
+      Effect.fail(new GitCommandError({ operation: "test", command: "git", cwd, detail: "none" })),
+    resolveCommit: ({ cwd }) =>
+      Effect.fail(new GitCommandError({ operation: "test", command: "git", cwd, detail: "none" })),
+  }),
   Layer.mock(Secrets.SecretRequests)({}),
   Layer.mock(RemoteDelegation.RemoteDelegation)({}),
   Layer.mock(Scheduler.Scheduler)({ register: () => Effect.void }),
@@ -404,54 +382,84 @@ describe("scheduled task tools in a bot's thread", () => {
   );
 });
 
-describe("scheduled task tools in a task a bot's thread delegated", () => {
-  it.effect("act as that bot", () =>
+/** A linked environment's agent, working for `bot` there. */
+const linkedFrom = (bot: string): McpInvocationScope => ({
+  ...client,
+  requestNamespace: `linked:${bot}`,
+  client: {
+    sessionId: "link",
+    label: "Laptop",
+    access: "full-access",
+    linked: true,
+    senderBotId: BotId.make(bot),
+  },
+});
+
+describe("scheduled task tools in a thread opened from a bot's work", () => {
+  it.effect("act as that bot, here or from a linked environment", () =>
     Effect.gen(function* () {
       yield* seed({ title: "Arthur's", botId: "arthur" });
       const camilles = yield* seed({ title: "Camille's", botId: "camille" });
       const belongsToCamille = "This automation belongs to Camille. You can only change your own.";
-      for (const name of ["arthur/task", "arthur/task/task", "from-arthur", "arthur/task~fork"]) {
-        const child = inThread(name);
-        const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(child, {}));
+      for (const caller of [inThread("from-arthur"), linkedFrom("arthur")]) {
+        const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(caller, {}));
         expect(tasks.map((task) => task.title)).toEqual(["Arthur's"]);
         const edited = yield* withMcp((mcp) =>
-          mcp.updateScheduledTask(child, { scheduledTaskId: camilles, enabled: false }),
+          mcp.updateScheduledTask(caller, { scheduledTaskId: camilles, enabled: false }),
         ).pipe(Effect.flip);
         expect(edited.message).toBe(belongsToCamille);
         const deleted = yield* withMcp((mcp) =>
-          mcp.deleteScheduledTask(child, { scheduledTaskId: camilles }),
+          mcp.deleteScheduledTask(caller, { scheduledTaskId: camilles }),
         ).pipe(Effect.flip);
         expect(deleted.message).toBe(belongsToCamille);
         const tooOften = yield* withMcp((mcp) =>
-          mcp.scheduleTask(child, {
+          mcp.scheduleTask(caller, {
+            projectId: threadProject,
             prompt: "Check CI",
             schedule: { type: "interval", everyMs: 5 * 60_000 },
           }),
         ).pipe(Effect.flip);
         expect(tooOften.message).toBe("Bots can't run more often than every 15 minutes.");
         const created = yield* withMcp((mcp) =>
-          mcp.scheduleTask(child, {
+          mcp.scheduleTask(caller, {
+            projectId: threadProject,
             prompt: "Check CI",
             schedule: { type: "interval", everyMs: 15 * 60_000 },
           }),
         );
         expect(yield* storedBot(created.scheduledTaskId)).toBe("arthur");
         yield* withMcp((mcp) =>
-          mcp.deleteScheduledTask(child, { scheduledTaskId: created.scheduledTaskId }),
+          mcp.deleteScheduledTask(caller, { scheduledTaskId: created.scheduledTaskId }),
         );
       }
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("a chain that loops or loses its parent is refused rather than read as no bot", () =>
+  it.effect("a bot of another environment keeps its automations there", () =>
+    Effect.gen(function* () {
+      const camilles = yield* seed({ title: "Camille's", botId: "camille" });
+      const zoe = linkedFrom("zoe");
+      expect((yield* withMcp((mcp) => mcp.listScheduledTasks(zoe, {}))).tasks).toEqual([]);
+      const created = yield* withMcp((mcp) =>
+        mcp.scheduleTask(zoe, {
+          projectId: threadProject,
+          prompt: "Check CI",
+          schedule: { type: "interval", everyMs: 15 * 60_000 },
+        }),
+      ).pipe(Effect.flip);
+      expect(created.message).toContain("No bot zoe on this environment.");
+      const deleted = yield* withMcp((mcp) =>
+        mcp.deleteScheduledTask(zoe, { scheduledTaskId: camilles }),
+      ).pipe(Effect.flip);
+      expect(deleted.code).toBe("invalid_request");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.effect("a thread without a bot reads as none, however long its lineage", () =>
     Effect.gen(function* () {
       yield* seed({ title: "Camille's", botId: "camille" });
-      for (const name of ["loop", "orphan"]) {
-        const refused = yield* withMcp((mcp) => mcp.listScheduledTasks(inThread(name), {})).pipe(
-          Effect.flip,
-        );
-        expect(refused.code).toBe("orchestration_error");
-      }
+      const { tasks } = yield* withMcp((mcp) => mcp.listScheduledTasks(inThread("deep"), {}));
+      expect(tasks.map((task) => task.title)).toEqual(["Camille's"]);
     }).pipe(Effect.provide(layer)),
   );
 });

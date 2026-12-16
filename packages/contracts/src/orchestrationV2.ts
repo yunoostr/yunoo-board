@@ -634,6 +634,12 @@ export const OrchestrationV2AppThread = Schema.Struct({
   toolOverrides: Schema.optional(ThreadToolOverrides),
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
+  /**
+   * Stamped by the server on a thread an agent opens from a bot's work: that bot, perhaps of
+   * another environment. Its automation limits apply here. Not this thread's bot: no memory,
+   * skills or card.
+   */
+  originBotId: Schema.optional(BotId),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2670,6 +2676,12 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   toolOverrides: Schema.optional(ThreadToolOverrides),
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
+  /**
+   * Stamped by the server on a thread an agent opens from a bot's work: that bot, perhaps of
+   * another environment. Its automation limits apply here. Not this thread's bot: no memory,
+   * skills or card.
+   */
+  originBotId: Schema.optional(BotId),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2758,6 +2770,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   group: OrchestrationV2ThreadShell.fields.group,
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   botId: OrchestrationV2ThreadShell.fields.botId,
+  originBotId: OrchestrationV2ThreadShell.fields.originBotId,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3671,6 +3684,8 @@ export const OrchestrationV2Command = Schema.Union([
     worktreePath: Schema.NullOr(TrimmedNonEmptyString),
     toolOverrides: Schema.optional(ThreadToolOverrides),
     botId: Schema.optional(BotId),
+    /** Only the server sets this, from the thread or linked bot an agent opens it from. */
+    originBotId: Schema.optional(BotId),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */

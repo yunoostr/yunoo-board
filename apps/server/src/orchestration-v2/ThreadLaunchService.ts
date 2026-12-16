@@ -117,6 +117,8 @@ export interface ThreadLaunchInput {
   readonly interactionMode: ProviderInteractionMode;
   readonly toolOverrides?: ThreadToolOverrides;
   readonly botId?: BotId;
+  /** The bot whose work an agent opens this thread from; see the thread's `originBotId`. */
+  readonly originBotId?: BotId;
   /** The group a new thread starts in. */
   readonly group?: ThreadGroup;
   readonly workspaceStrategy: ThreadLaunchWorkspaceStrategy;
@@ -1634,6 +1636,7 @@ const make = Effect.gen(function* () {
                   : { toolOverrides: input.toolOverrides }),
                 ...(input.group === undefined ? {} : { group: input.group }),
                 ...(input.botId === undefined ? {} : { botId: input.botId }),
+                ...(input.originBotId === undefined ? {} : { originBotId: input.originBotId }),
                 ...(input.importedNativeThread === undefined
                   ? {}
                   : { importedNativeThread: input.importedNativeThread }),

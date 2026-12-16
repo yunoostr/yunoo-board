@@ -76,6 +76,8 @@ const clientLaunchHarness = (input: {
   readonly botTask?: true;
   /** Threads that joined their caller's chain of bot tasks. */
   readonly inherited?: Array<ThreadId>;
+  /** The bot a linked environment's agent works for. */
+  readonly senderBotId?: BotId;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -134,6 +136,7 @@ const clientLaunchHarness = (input: {
               label: "Claude Code",
               access: input.runtimeModeCeiling,
               ...(input.linked ? { linked: true } : {}),
+              ...(input.senderBotId === undefined ? {} : { senderBotId: input.senderBotId }),
             }
           : undefined,
       issuedAt: 0,
@@ -461,6 +464,50 @@ it.effect("a worker launched by a thread starts with that thread's tool override
   }),
 );
 
+it.effect("a thread launched from a bot's work keeps only that bot's automation limits", () =>
+  Effect.gen(function* () {
+    const arthur = BotId.make("arthur");
+    const launchFrom = (input: {
+      readonly callerThread?: OrchestrationV2ThreadShell;
+      readonly senderBotId?: BotId;
+    }) =>
+      Effect.gen(function* () {
+        const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+        const { projectId, modelSelection, dependencies } = clientLaunchHarness({
+          runtimeModeCeiling: "full-access",
+          launched,
+          ...(input.callerThread === undefined ? { linked: true } : {}),
+          ...input,
+        });
+        const toolkit = yield* ProjectToolkit.pipe(
+          Effect.provide(
+            McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(
+              Layer.provide(dependencies),
+            ),
+          ),
+        );
+        yield* toolkit
+          .handle("yunoo_thread_launch", { projectId, title: "Worker", modelSelection })
+          .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+        return launched.map(({ botId, originBotId }) => ({ botId, originBotId }));
+      });
+    const { botId: _botId, ...withoutBot } = botTaskShell();
+    // A bot's thread without its memory, a thread opened from one, a linked bot's agent.
+    expect(yield* launchFrom({ callerThread: botTaskShell() })).toEqual([
+      { botId: undefined, originBotId: arthur },
+    ]);
+    expect(yield* launchFrom({ callerThread: { ...withoutBot, originBotId: arthur } })).toEqual([
+      { botId: undefined, originBotId: arthur },
+    ]);
+    expect(yield* launchFrom({ senderBotId: arthur })).toEqual([
+      { botId: undefined, originBotId: arthur },
+    ]);
+    expect(yield* launchFrom({ callerThread: withoutBot })).toEqual([
+      { botId: undefined, originBotId: undefined },
+    ]);
+  }),
+);
+
 it.effect(
   "a bot's task launches in a worktree of its own, never in a project's main checkout",
   () =>
@@ -507,6 +554,8 @@ it.effect(
         "worktree",
       ]);
       expect(launched.map((launch) => launch.botId)).toEqual(["arthur", "arthur"]);
+      // A bot's own task is the bot's thread, so it needs no origin.
+      expect(launched.map((launch) => launch.originBotId)).toEqual([undefined, undefined]);
       expect(inherited).toEqual(launched.map((launch) => launch.threadId));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

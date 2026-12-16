@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  BotId,
   CommandId,
   ContextTransferId,
   EnvironmentId,
@@ -2757,6 +2758,8 @@ describe("OrchestratorMcpService provider resolution", () => {
             interactionMode: "default",
             branch: null,
             worktreePath: cwd,
+            // Opened from the bot Arthur's work, so what it creates keeps his automation limits.
+            originBotId: BotId.make("arthur"),
           });
           yield* orchestrator.dispatch({
             type: "message.dispatch",
@@ -2781,6 +2784,9 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(first.threads.length, 1);
           assert.equal(child.providerInstanceId, selection.instanceId);
           assert.equal(child.model, selection.model);
+          const created = (yield* orchestrator.getThreadProjection(child.threadId)).thread;
+          assert.equal(created.originBotId, "arthur");
+          assert.equal(created.botId, undefined);
           assert.deepEqual(yield* service.createThreads(scope, request), first);
 
           // The creation receipt exists, but this prompt has not been accepted yet.

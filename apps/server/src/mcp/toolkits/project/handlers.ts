@@ -460,6 +460,8 @@ const launchesThread = McpToolAccess.startsThreads(
             message: `A bot works in a worktree of its own, not in the main checkout of "${project.title}". No thread was created.`,
           });
       }
+      const originBotId =
+        caller === undefined ? scope.client?.senderBotId : (caller.botId ?? caller.originBotId);
       const botNeedsWorktree =
         project !== undefined && asksForMainCheckout(callerBotId, workspaceStrategy);
       const botWorktree =
@@ -582,6 +584,8 @@ const launchesThread = McpToolAccess.startsThreads(
               },
             }),
         ...(callerBotId === undefined ? {} : { botId: callerBotId }),
+        // Any other thread opened from a bot's work keeps that bot's automation limits.
+        ...(callerBotId !== undefined || originBotId === undefined ? {} : { originBotId }),
         createdBy: "agent",
         creationSource: "mcp",
         ...(linkOrigin === undefined ? {} : { linkOrigin }),

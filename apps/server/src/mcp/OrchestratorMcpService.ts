@@ -324,8 +324,6 @@ function errorMessage(error: unknown): string {
 // A bot's own automations; its owner sets any interval and count from the UI.
 const BOT_ACTIVE_AUTOMATIONS_MAX = 20;
 const BOT_MIN_INTERVAL_MS = 15 * 60_000;
-// Delegation chains are a few threads deep; a longer walk is a cycle.
-const BOT_LINEAGE_MAX_DEPTH = 32;
 
 function scheduledTaskSummary(task: ScheduledTask): OrchestratorMcpScheduledTask {
   return {
@@ -2554,44 +2552,15 @@ const make = Effect.gen(function* () {
         );
 
   /**
-   * The bot the calling thread works for: its own, or else that of the thread it was delegated
-   * or forked from, up the chain. A task delegated from another environment names a thread there,
-   * which is not followed. A guard for a bot that errs, not a boundary: a thread a bot's thread
-   * opens with create_threads has no lineage to follow.
+   * The bot whose automations the caller works under: its thread's own bot, or the one the server
+   * stamped when an agent opened the thread from a bot's work (`originBotId`). A linked
+   * environment's agent has no thread here and brings its bot in `yunoo-sender-bot`.
    */
-  const callerBotId = Effect.fn("OrchestratorMcpService.callerBotId")(function* (
+  const callerBotId = (
     scope: McpInvocationScope,
-    thread: Pick<OrchestrationV2ThreadShell, "botId" | "lineage" | "delegatedFrom"> | undefined,
-  ): Effect.fn.Return<BotId | undefined, OrchestratorMcpFailure> {
-    let current = thread;
-    for (let depth = 0; depth < BOT_LINEAGE_MAX_DEPTH; depth++) {
-      if (current === undefined) return undefined;
-      if (current.botId !== undefined) return current.botId;
-      const parentThreadId =
-        current.delegatedFrom != null && current.delegatedFrom.environmentId === scope.environmentId
-          ? current.delegatedFrom.threadId
-          : current.lineage.relationshipToParent === null
-            ? null
-            : current.lineage.parentThreadId;
-      if (parentThreadId === null) return undefined;
-      const parent = yield* threadManagement
-        .getThreadShell(parentThreadId)
-        .pipe(Effect.mapError(threadManagementFailure));
-      // Refused rather than read as no bot, like a cycle below.
-      if (parent === null) {
-        return yield* failure(
-          "orchestration_error",
-          `Thread ${parentThreadId}, which this thread comes from, was not found, so its bot is unknown.`,
-        );
-      }
-      current = parent;
-    }
-    // Refused rather than read as no bot, so a cycle cannot lift a bot's limits.
-    return yield* failure(
-      "orchestration_error",
-      "This thread's delegation chain is too long to find its bot.",
-    );
-  });
+    thread: Pick<OrchestrationV2ThreadShell, "botId" | "originBotId"> | undefined,
+  ): BotId | undefined =>
+    thread === undefined ? scope.client?.senderBotId : (thread.botId ?? thread.originBotId);
 
   /** In a bot's thread, a task that is not this bot's cannot be changed. */
   const requireOwnAutomation = Effect.fn("OrchestratorMcpService.requireOwnAutomation")(function* (
@@ -2677,7 +2646,7 @@ const make = Effect.gen(function* () {
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
-      const botId = yield* callerBotId(scope, parent?.thread);
+      const botId = callerBotId(scope, parent?.thread);
       const modelSelection =
         parent?.thread.modelSelection ?? (yield* projectDefaultModelSelection(project));
       const derivedTitle = promptTitle(input.prompt);
@@ -2749,7 +2718,7 @@ const make = Effect.gen(function* () {
       function* (scope, input) {
         const { parent } = yield* loadCaller(scope, []);
         // A bot sees only its own automations, from every project unless one is named.
-        const botId = yield* callerBotId(scope, parent?.thread);
+        const botId = callerBotId(scope, parent?.thread);
         const projectId =
           input.projectId ?? (botId === undefined ? parent?.thread.projectId : undefined);
         const { tasks } = yield* scheduledTasks
@@ -2774,7 +2743,7 @@ const make = Effect.gen(function* () {
     updateScheduledTask: Effect.fn("OrchestratorMcpService.updateScheduledTask")(
       function* (scope, input) {
         const { parent, limits } = yield* loadCaller(scope, ["runs"]);
-        const botId = yield* callerBotId(scope, parent?.thread);
+        const botId = callerBotId(scope, parent?.thread);
         const existing = yield* loadScheduledTask(input.scheduledTaskId, limits, botId);
         if (botId !== undefined) {
           yield* requireBotAutomationLimits(
@@ -2863,7 +2832,7 @@ const make = Effect.gen(function* () {
         const existing = yield* loadScheduledTask(
           input.scheduledTaskId,
           limits,
-          yield* callerBotId(scope, parent?.thread),
+          callerBotId(scope, parent?.thread),
         );
         yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
         yield* scheduledTasks
@@ -3640,6 +3609,8 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
+        // A thread opened from a bot's work keeps that bot's automation limits, not its memory.
+        const originBotId = parent.thread.botId ?? parent.thread.originBotId;
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -3722,6 +3693,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
+                  ...(originBotId === undefined ? {} : { originBotId }),
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
