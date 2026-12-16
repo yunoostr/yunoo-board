@@ -297,6 +297,10 @@ it.effect("refuses an unknown recipient, itself and a thread without a bot", () 
       );
     assert.include(yield* refused({ ...handoff, to: "Bob" }), "No bot is named Bob");
     assert.include(yield* refused({ ...handoff, to: "Bob" }), "Camille (camille)");
+    assert.include(
+      yield* refused({ ...handoff, to: "Bob" }),
+      "Bots on other environments can't be reached.",
+    );
     assert.equal(yield* refused({ ...handoff, to: "arthur" }), "A bot can't write to itself.");
     assert.equal(
       yield* refused({ ...handoff, fromThreadId: plainThread }),

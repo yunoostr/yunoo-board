@@ -4186,7 +4186,7 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
-                    <BotMailWaiting threadId={activeThreadRef?.threadId ?? null} />
+                    <BotMailWaiting threadRef={activeThreadRef ?? null} />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
