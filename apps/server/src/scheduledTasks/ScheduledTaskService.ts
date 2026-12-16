@@ -50,6 +50,8 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Bots from "../bots/Bots.ts";
+import { botLaunch } from "../bots/botTask.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Metrics from "../observability/Metrics.ts";
@@ -385,6 +387,18 @@ function dispatchErrorMessage(cause: Cause.Cause<unknown>): string {
   return errorMessage(failure);
 }
 
+/** Every later run of a task whose bot is gone fails the same way, so the task is paused. */
+class ScheduledTaskBotGoneError extends Schema.TaggedError<ScheduledTaskBotGoneError>()(
+  "ScheduledTaskBotGoneError",
+  { message: Schema.String },
+) {}
+
+const isBotGone = Schema.is(ScheduledTaskBotGoneError);
+
+function botGone(cause: Cause.Cause<unknown>): boolean {
+  return isBotGone(Cause.squash(cause));
+}
+
 /** A thread that moved to another environment refuses every later run here too. */
 function threadMovedAway(cause: Cause.Cause<unknown>): boolean {
   const failure = Cause.squash(cause);
@@ -500,6 +514,7 @@ export const layer = Layer.effect(
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
     // Optional like in RuntimePolicy: without bots on this server, no bot can be named.
     const bots = yield* Effect.serviceOption(Bots.Bots);
+    const providers = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
     // since stopped being a repository, still carry a worktree strategy. Selected tracked
@@ -667,6 +682,8 @@ export const layer = Layer.effect(
       keptSchedule: ScheduledTask["schedule"] | null,
       /** The thread this save unbinds; any other stored thread is kept. */
       unboundThreadId: ThreadId | null,
+      /** The save omitted the bot, so the stored one is kept, even one set since it was read. */
+      keepBot: boolean,
       webhook: {
         readonly token: string | null;
         readonly secret: string | null;
@@ -742,7 +759,7 @@ export const layer = Layer.effect(
             ELSE COALESCE(excluded.thread_id, NULLIF(scheduled_tasks.thread_id, ${unboundThreadId}))
           END,
           thread_mode = excluded.thread_mode,
-          bot_id = excluded.bot_id,
+          bot_id = CASE WHEN ${keepBot ? 1 : 0} = 1 THEN scheduled_tasks.bot_id ELSE excluded.bot_id END,
           workspace_strategy_json = excluded.workspace_strategy_json,
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
@@ -1067,6 +1084,51 @@ export const layer = Layer.effect(
         Effect.asVoid,
       );
 
+    /**
+     * A bot's run launches as a task of that bot, read again at each run: its model, effort and
+     * permissions, capped at the task's, in a worktree.
+     */
+    const launchSettings = Effect.fn("ScheduledTaskService.launchSettings")(function* (
+      task: ScheduledTask,
+    ) {
+      const botId = task.botId;
+      if (botId === undefined) {
+        return {
+          modelSelection: task.modelSelection,
+          runtimeMode: task.runtimeMode,
+          workspaceStrategy: yield* resolveWorkspaceStrategy(
+            task.projectId,
+            task.workspaceStrategy,
+          ),
+        };
+      }
+      const gone = new ScheduledTaskBotGoneError({
+        message: `Bot ${botId} no longer exists on this environment.`,
+      });
+      if (Option.isNone(bots)) return yield* gone;
+      const bot = yield* bots.value
+        .get(botId)
+        .pipe(Effect.catchTags({ BotNotFoundError: () => Effect.fail(gone) }));
+      const resolved = yield* botLaunch(
+        bot,
+        {
+          modelSelection: task.modelSelection,
+          runtimeMode: task.runtimeMode,
+          workspaceStrategy: task.workspaceStrategy,
+          ceiling: task.runtimeMode,
+        },
+        Option.isNone(providers) ? [] : yield* providers.value.getProviders,
+      );
+      return {
+        ...resolved,
+        workspaceStrategy: yield* resolveWorkspaceStrategy(
+          task.projectId,
+          resolved.workspaceStrategy,
+        ),
+        botId,
+      };
+    });
+
     const runTask = Effect.fn("ScheduledTaskService.runTask")(function* (
       task: ScheduledTask,
       trigger: "scheduled" | "manual" | "webhook",
@@ -1225,17 +1287,15 @@ export const layer = Layer.effect(
         const result =
           active.threadId === null
             ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
+                launchSettings(active).pipe(
+                  Effect.flatMap((settings) =>
                     threadLaunch.launch({
                       commandId,
                       projectId: active.projectId,
                       title: active.title,
                       titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
+                      ...settings,
                       interactionMode: active.interactionMode,
-                      workspaceStrategy,
                       initialMessage: {
                         messageId,
                         scheduledTaskId: active.id,
@@ -1267,20 +1327,23 @@ export const layer = Layer.effect(
         const lastRunError = runSucceeded ? null : dispatchErrorMessage(result.cause);
         const threadId = runSucceeded ? result.value : null;
         const moved = result._tag === "Failure" && threadMovedAway(result.cause);
+        const gone = result._tag === "Failure" && botGone(result.cause);
         // One transaction, so an edit cannot land between reading the schedule and
         // writing the next run computed from it.
         const record = Effect.gen(function* () {
           const [row] = yield* getRows(task.id);
           const current = row === undefined ? null : yield* decodeRow(row);
           const scheduleSource = current ?? task;
-          // A save that pointed the task at another thread mid-run is not refused by this move.
-          const movedOff = moved && scheduleSource.threadId === active.threadId;
+          // A save that pointed the task at another thread or bot mid-run is not paused by this.
+          const pause =
+            (moved && scheduleSource.threadId === active.threadId) ||
+            (gone && scheduleSource.botId === active.botId);
           const completed: ScheduledTask = {
             ...scheduleSource,
-            enabled: scheduleSource.enabled && !movedOff,
+            enabled: scheduleSource.enabled && !pause,
             updatedAt: iso(completedAt),
             lastRunAt: startedAtIso,
-            nextRunAt: movedOff
+            nextRunAt: pause
               ? null
               : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
             lastRunStatus,
@@ -1298,7 +1361,7 @@ export const layer = Layer.effect(
             status: lastRunStatus,
             error: lastRunError,
             startedAtIso,
-            disable: movedOff,
+            disable: pause,
             pendingOutcome: threadId === null ? null : { threadId, messageId },
           });
           let written = false;
@@ -1821,6 +1884,7 @@ export const layer = Layer.effect(
         input.requireExisting === true,
         scheduleUnchanged ? existingTask.schedule : null,
         threadId === null && input.unbindThread === true ? (existingTask?.threadId ?? null) : null,
+        input.botId === undefined,
         webhook,
       );
       yield* notifyChanged;
