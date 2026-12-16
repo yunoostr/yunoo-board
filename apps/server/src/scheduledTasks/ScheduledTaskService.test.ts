@@ -4,14 +4,17 @@ import * as NodeUtil from "node:util";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  type BotDetails,
   BotId,
   BotNotFoundError,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskError,
   ScheduledTaskId,
   type ScheduledTaskUpsertInput,
   SecretRef,
+  type ServerProvider,
   ThreadId,
 } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
@@ -30,6 +33,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as Bots from "../bots/Bots.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -1176,6 +1180,154 @@ it.effect(
           .pipe(Effect.flip);
         assert.equal(refused.message, "No bot camille on this environment.");
         assert.isUndefined(yield* botOf(id));
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
+it.effect(
+  "runs a bot's task as that bot, capped at the task's permissions, and pauses it once the bot is gone",
+  () =>
+    Effect.gen(function* () {
+      const bot = (id: string, instanceId: string): BotDetails => ({
+        id: BotId.make(id),
+        name: id,
+        role: "",
+        picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+        projects: [],
+        model: { instanceId: ProviderInstanceId.make(instanceId), model: "gpt-5.4" },
+        effort: "high",
+        permissions: "approval-required",
+        skills: [],
+        createdAt: "2026-12-16T09:00:00.000Z",
+        updatedAt: "2026-12-16T09:00:00.000Z",
+        instructions: "",
+        folder: `/bots/${id}`,
+      });
+      const bots = yield* Ref.make(
+        new Map([
+          ["arthur", bot("arthur", "codex")],
+          ["camille", bot("camille", "missing")],
+        ]),
+      );
+      const launches = yield* Ref.make<ReadonlyArray<ThreadLaunchService.ThreadLaunchInput>>([]);
+      const codex: ServerProvider = {
+        instanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("codex"),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-12-16T09:00:00.000Z",
+        version: "1.0.0",
+        slashCommands: [],
+        skills: [],
+        models: [
+          {
+            slug: "gpt-5.4",
+            name: "GPT-5.4",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "reasoningEffort",
+                  label: "Effort",
+                  type: "select",
+                  options: [{ id: "high", label: "High" }],
+                },
+              ],
+            },
+          },
+        ],
+      };
+      const layer = ScheduledTaskService.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ManagedPolicy.layerTest(),
+            Layer.mock(Bots.Bots)({
+              get: (id) =>
+                Ref.get(bots).pipe(
+                  Effect.flatMap((all) => {
+                    const found = all.get(id);
+                    return found === undefined
+                      ? Effect.fail(new BotNotFoundError({ id }))
+                      : Effect.succeed(found);
+                  }),
+                ),
+            }),
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              getProviders: Effect.succeed([codex]),
+            }),
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              isNonGitProject: () => Effect.succeed(false),
+              launch: (input) =>
+                Ref.update(launches, (all) => [...all, input]).pipe(
+                  Effect.as({ threadId: ThreadId.make("thread:arthur"), resumed: false } as never),
+                ),
+            }),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+              namedProjectsRoot: "/projects",
+              isScratchProject: () => Effect.succeed(false),
+            }),
+            NodeCrypto.layer,
+            Layer.succeed(Scheduler.Scheduler, { register: () => Effect.void }),
+          ),
+        ),
+      );
+      const input = (id: string, botId: string): ScheduledTaskUpsertInput => ({
+        id: ScheduledTaskId.make(id),
+        title: "Triage",
+        prompt: "Triage the issues",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId: ProjectId.make("project:test"),
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("claude"), model: "opus" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        botId: BotId.make(botId),
+      });
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const arthur = (yield* service.upsert(input("task:arthur", "arthur"))).task;
+        const run = yield* service.runNow({ id: arthur.id });
+        assert.equal(run.threadId, ThreadId.make("thread:arthur"));
+        const [launch] = yield* Ref.get(launches);
+        assert.equal(launch?.botId, BotId.make("arthur"));
+        assert.deepStrictEqual(launch?.modelSelection, {
+          instanceId: ProviderInstanceId.make("codex"),
+          model: "gpt-5.4",
+          options: [{ id: "reasoningEffort", value: "high" }],
+        });
+        // A Full access task on a Supervised bot runs Supervised.
+        assert.equal(launch?.runtimeMode, "approval-required");
+        assert.deepStrictEqual(launch?.workspaceStrategy, { type: "worktree", baseRef: "HEAD" });
+
+        // A bot whose provider is gone fails this run and tries again at the next one.
+        const camille = (yield* service.upsert(input("task:camille", "camille"))).task;
+        const refused = yield* service.runNow({ id: camille.id });
+        assert.isNull(refused.threadId);
+        assert.equal(refused.task.lastRunStatus, "failed");
+        assert.equal(
+          refused.task.lastRunError,
+          "camille's provider (missing) isn't set up on this server.",
+        );
+        assert.isTrue(refused.task.enabled);
+        assert.isNotNull(refused.task.nextRunAt);
+
+        // A bot removed from its folder pauses its tasks.
+        yield* Ref.update(bots, (all) => {
+          const next = new Map(all);
+          next.delete("arthur");
+          return next;
+        });
+        const gone = yield* service.runNow({ id: arthur.id });
+        assert.isNull(gone.threadId);
+        assert.equal(gone.task.lastRunError, "Bot arthur no longer exists on this environment.");
+        assert.isFalse(gone.task.enabled);
+        assert.isNull(gone.task.nextRunAt);
+        assert.lengthOf(yield* Ref.get(launches), 1);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
