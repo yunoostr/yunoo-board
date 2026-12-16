@@ -112,7 +112,7 @@ export function capText(text: string, maxBytes: number, rest: string): string {
   return `${kept}[truncated, ${rest}]`;
 }
 
-/** Name and role, then `SOUL.md`, `MEMORY.md` with where the notes live, and the other bots. */
+/** Name and role, `SOUL.md`, `MEMORY.md`, how to schedule itself, and the other bots. */
 export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
@@ -134,6 +134,11 @@ export function botInstructions(
         ? "The index is empty."
         : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, `read ${memoryIndexPath}`),
       "</memory>",
+    ].join("\n"),
+    [
+      "<automations>",
+      'You can wake yourself up later with `schedule_task`. Write the prompt to your future self. Use a `once` schedule for a reminder ("check CI in 2 hours"), `fixed_time` or `interval` for routine work, and `webhook` to react to an outside service. By default the run comes back to this thread; for routine work, set `bindToCurrentThread: false` so each run is a task of its own. `list_scheduled_tasks` shows your automations and `delete_scheduled_task` removes one. Schedule only when the user\'s message or your instructions call for it, and tell the user what you scheduled and when it next runs.',
+      "</automations>",
     ].join("\n"),
     ...(task.skills.length === 0
       ? []

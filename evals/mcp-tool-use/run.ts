@@ -14,6 +14,7 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  BotId,
   ComposerContextRecord,
   DeviceOperationError,
   DeviceSummary,
@@ -37,6 +38,8 @@ import { Tool } from "effect/ai";
 import * as McpSchema from "effect/ai/McpSchema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
+import type { BotTask } from "../../apps/server/src/bots/Bots.ts";
+import { botInstructions } from "../../apps/server/src/bots/botTask.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
@@ -341,6 +344,14 @@ export const McpToolUseCase = Schema.Struct({
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
     harness: Schema.optional(Schema.Literals(["claude", "codex"])),
+    /** The thread is a bot's task: yunoo adds the bot's instructions, `<automations>` included. Claude only. */
+    bot: Schema.optional(
+      Schema.Struct({
+        name: Schema.String,
+        role: Schema.optional(Schema.String),
+        soul: Schema.optional(Schema.String),
+      }),
+    ),
     /** The Linked environments beta is on, so yunoo lists its link tools. */
     linkedEnvironments: Schema.optional(Schema.Boolean),
     /** false: the project is on no forge yunoo reads, so yunoo hides its forge tools. */
@@ -590,12 +601,54 @@ const visibleYunooTools = (options: {
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
   );
 
+/** What yunoo gives a bot's thread: `botInstructions` over a bot with an empty memory and no skills. */
+const botRuntime = (setup: NonNullable<McpToolUseCase["setup"]["bot"]>) => {
+  const folder = `/home/user/.yunoo/bots/${setup.name.toLowerCase()}`;
+  const task: BotTask = {
+    bot: {
+      id: BotId.make(setup.name.toLowerCase()),
+      name: setup.name,
+      role: setup.role ?? "",
+      instructions: setup.soul ?? "",
+      folder,
+      picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+      projects: [],
+      model: null,
+      effort: null,
+      permissions: "auto-accept-edits",
+      skills: [],
+      createdAt: "2026-12-10T00:00:00.000Z",
+      updatedAt: "2026-12-10T00:00:00.000Z",
+    },
+    soulPath: `${folder}/SOUL.md`,
+    skillsDir: `${folder}/skills`,
+    memoryDir: `${folder}/memory`,
+    memoryIndexPath: `${folder}/MEMORY.md`,
+    memoryIndex: "",
+    skills: [],
+  };
+  return {
+    instructions: botInstructions(task, []),
+    soulPath: task.soulPath,
+    memoryDir: task.memoryDir,
+    memoryIndexPath: task.memoryIndexPath,
+    skillsDir: task.skillsDir,
+    skills: [],
+    ownSkillDirs: [],
+  };
+};
+
 /**
  * yunoo's Claude Code options for an eval thread: its system prompt append and its hooks. `device` and
  * `browser` say whether the thread holds the `device` and `preview` capabilities, as agent device
  * and browser access decide.
  */
-const claudeQueryOptions = (model: Model, device = true, browser = true) => {
+const claudeQueryOptions = (
+  model: Model,
+  device = true,
+  browser = true,
+  bot?: McpToolUseCase["setup"]["bot"],
+) => {
   // Refs whose text follows a capability read its flag; older ones ignore it.
   const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
     readonly deviceToolsAvailable?: boolean;
@@ -608,13 +661,19 @@ const claudeQueryOptions = (model: Model, device = true, browser = true) => {
     mcpServers: { yunoo: { type: "http", url: "http://127.0.0.1/mcp" } },
     deviceToolsAvailable: device,
     browserToolsAvailable: browser,
+    ...(bot === undefined ? {} : { bot: botRuntime(bot) }),
   };
   return makeClaudeQueryOptions(input);
 };
 
 /** Text yunoo appends to Claude Code's system prompt. Delegated children get the same text. */
-export const yunooSystemAppend = (model: Model, device = true, browser = true) => {
-  const { systemPrompt } = claudeQueryOptions(model, device, browser);
+export const yunooSystemAppend = (
+  model: Model,
+  device = true,
+  browser = true,
+  bot?: McpToolUseCase["setup"]["bot"],
+) => {
+  const { systemPrompt } = claudeQueryOptions(model, device, browser, bot);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
@@ -707,6 +766,8 @@ export const buildBase = (
     readonly deviceAccess?: boolean;
     /** false: the thread has no agent browser access, so yunoo's text leaves the browser out. */
     readonly browserAccess?: boolean;
+    /** The thread is a bot's task: its instructions follow yunoo's text. */
+    readonly bot?: McpToolUseCase["setup"]["bot"];
     readonly arm?: Arm;
   },
 ) => {
@@ -733,7 +794,10 @@ export const buildBase = (
   const { model } = options;
   const append = options.nativeSubagent
     ? ""
-    : forArm(yunooSystemAppend(model, options.deviceAccess, options.browserAccess), options.arm);
+    : forArm(
+        yunooSystemAppend(model, options.deviceAccess, options.browserAccess, options.bot),
+        options.arm,
+      );
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -2811,6 +2875,17 @@ const postModel = Effect.fn("evaluateMcpToolUse.postModel")(function* (
   const anthropicUrl = yield* Config.String("YUNOO_EVAL_ANTHROPIC_URL").pipe(
     Config.withDefault("https://api.anthropic.com/v1"),
   );
+  // OpenRouter serves the same Messages API under its own slugs: claude-sonnet-5-5 is anthropic/claude-sonnet-5.5.
+  const sent =
+    !proxy &&
+    anthropicUrl.includes("openrouter.ai") &&
+    isRecord(body) &&
+    typeof body.model === "string"
+      ? {
+          ...body,
+          model: body.model.replace(/^claude-(.+)-(\d+)-(\d+)$/, "anthropic/claude-$1-$2.$3"),
+        }
+      : body;
   const response = yield* HttpClientRequest.post(
     `${(proxy?.url ?? anthropicUrl).replace(/\/+$/, "")}/${responses ? "responses" : "messages"}`,
   ).pipe(
@@ -2821,7 +2896,7 @@ const postModel = Effect.fn("evaluateMcpToolUse.postModel")(function* (
       "anthropic-beta": "advanced-tool-use-2025-11-20",
       ...proxy?.headers,
     }),
-    HttpClientRequest.bodyJson(body),
+    HttpClientRequest.bodyJson(sent),
     Effect.flatMap(client.execute),
   );
   if (response.status !== 200) {
@@ -3283,6 +3358,7 @@ const main = Effect.gen(function* () {
     browserAccess: boolean,
     links: boolean,
     forge: boolean,
+    bot?: McpToolUseCase["setup"]["bot"],
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3311,6 +3387,7 @@ const main = Effect.gen(function* () {
               forge,
               deviceAccess,
               browserAccess,
+              bot,
               arm: flags.arm,
             });
             return role === "native-subagent"
@@ -3321,20 +3398,17 @@ const main = Effect.gen(function* () {
           }),
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
+  // A bot case has its own base. Its JSON comes last, after the first `|`.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.linkedEnvironments === true}:${setup.forge !== false}|${setup.bot === undefined ? "" : JSON.stringify(setup.bot)}`;
   const base = yield* buildFor("top", true, true, false, true);
-  const bases = new Map<string, Base>([["top:true:true:false:true", base]]);
+  const bases = new Map<string, Base>([["top:true:true:false:true|", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [role = "top", device, browser, links, forge] = key.split(":") as [
-      McpToolUseCase["setup"]["role"],
-      string,
-      string,
-      string,
-      string,
-    ];
+    const [role = "top", device, browser, links, forge] = key
+      .slice(0, key.indexOf("|"))
+      .split(":") as [McpToolUseCase["setup"]["role"], string, string, string, string];
     bases.set(
       key,
       yield* buildFor(
@@ -3343,6 +3417,7 @@ const main = Effect.gen(function* () {
         browser === "true",
         links === "true",
         forge === "true",
+        testCase.setup.bot,
       ),
     );
   }
