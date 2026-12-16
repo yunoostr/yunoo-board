@@ -2875,6 +2875,17 @@ const postModel = Effect.fn("evaluateMcpToolUse.postModel")(function* (
   const anthropicUrl = yield* Config.String("YUNOO_EVAL_ANTHROPIC_URL").pipe(
     Config.withDefault("https://api.anthropic.com/v1"),
   );
+  // OpenRouter serves the same Messages API under its own slugs: claude-sonnet-5-5 is anthropic/claude-sonnet-5.5.
+  const sent =
+    !proxy &&
+    anthropicUrl.includes("openrouter.ai") &&
+    isRecord(body) &&
+    typeof body.model === "string"
+      ? {
+          ...body,
+          model: body.model.replace(/^claude-(.+)-(\d+)-(\d+)$/, "anthropic/claude-$1-$2.$3"),
+        }
+      : body;
   const response = yield* HttpClientRequest.post(
     `${(proxy?.url ?? anthropicUrl).replace(/\/+$/, "")}/${responses ? "responses" : "messages"}`,
   ).pipe(
@@ -2885,7 +2896,7 @@ const postModel = Effect.fn("evaluateMcpToolUse.postModel")(function* (
       "anthropic-beta": "advanced-tool-use-2025-11-20",
       ...proxy?.headers,
     }),
-    HttpClientRequest.bodyJson(body),
+    HttpClientRequest.bodyJson(sent),
     Effect.flatMap(client.execute),
   );
   if (response.status !== 200) {
