@@ -219,6 +219,7 @@ describe("checkOmpProviderStatus", () => {
             "openrouter/~anthropic/claude-fable-latest",
             "openrouter/~anthropic/claude-haiku-latest",
             "openrouter/~deepseek/deepseek-flash-latest:tee",
+            "openrouter/amazon/nova-lite-v1",
           ],
         );
         assert.deepEqual(snapshot.subProviders, [{ name: "openrouter" }]);
@@ -235,7 +236,9 @@ describe("checkOmpProviderStatus", () => {
             })),
           },
         ]);
+        // "OhMyPi default" and a model omp lists with `"thinking": null` offer no effort.
         assert.deepEqual(snapshot.models[0]?.capabilities?.optionDescriptors, []);
+        assert.deepEqual(snapshot.models[4]?.capabilities?.optionDescriptors, []);
       }),
     );
 

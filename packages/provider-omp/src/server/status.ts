@@ -66,8 +66,11 @@ const OmpModelList = Schema.fromJsonString(
         provider: TrimmedNonEmptyString,
         id: TrimmedNonEmptyString,
         name: Schema.optional(Schema.String),
-        /** The model's thinking levels, without `off` and `auto`, which `omp acp` adds. */
-        thinking: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+        /**
+         * The model's thinking levels, without `off` and `auto`, which `omp acp` adds. `null` for a
+         * model that does not reason.
+         */
+        thinking: Schema.optional(Schema.NullOr(Schema.Array(TrimmedNonEmptyString))),
       }),
     ),
   }),
@@ -81,8 +84,8 @@ type OmpModelListing = ReadonlyArray<(typeof OmpModelList.Type.models)[number]>;
  * model's effort. `omp acp` offers Off and Auto on top of the model's levels. No choice is the
  * default: until the user picks one, yunoo writes nothing and omp keeps its own level.
  */
-const ompModelCapabilities = (levels: ReadonlyArray<string> | undefined) =>
-  levels === undefined || levels.length === 0
+const ompModelCapabilities = (levels: ReadonlyArray<string> | null | undefined) =>
+  levels == null || levels.length === 0
     ? EMPTY_CAPABILITIES
     : createModelCapabilities({
         optionDescriptors: [
