@@ -14,13 +14,13 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 export function NoActiveThreadState() {
   const { defaultProjectRef, handleNewThread } = useHandleNewThread();
   const { entries, loaded } = useEnvironmentBots();
+  // Until the composer reads the bots of the thread's environment, a thread of another one would
+  // not find the bot it was given: offer only the default project's own.
+  const offered = defaultProjectRef
+    ? entries.filter((entry) => entry.environmentId === defaultProjectRef.environmentId)
+    : entries;
   const start = async (bot: { environmentId: EnvironmentId; id: BotId } | null) => {
-    // A bot works in the projects of its own environment: ask which one when the default is elsewhere.
-    if (
-      !defaultProjectRef ||
-      (bot !== null && bot.environmentId !== defaultProjectRef.environmentId)
-    )
-      return openCommandPalette({ open: "new-thread-in" });
+    if (!defaultProjectRef) return openCommandPalette({ open: "new-thread-in" });
     const started = await handleNewThread(defaultProjectRef);
     if (started) {
       useComposerDraftStore
@@ -62,7 +62,7 @@ export function NoActiveThreadState() {
               <T>Ask your team something…</T>
             </button>
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {entries.map(({ environmentId, bot }) => (
+              {offered.map(({ environmentId, bot }) => (
                 <button
                   key={`${environmentId}:${bot.id}`}
                   type="button"

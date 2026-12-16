@@ -5,7 +5,7 @@ import { render } from "../../test/render";
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentBots: () => ({ entries: [], loaded: true }),
+  useEnvironmentBots: () => ({ entries: [], loaded: true, answered: [] }),
 }));
 
 import { WelcomeScreen } from "./WelcomeScreen";

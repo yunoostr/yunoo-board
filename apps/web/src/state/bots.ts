@@ -46,11 +46,15 @@ export function usePrimaryBots(): {
 interface EnvironmentBots {
   readonly entries: ReadonlyArray<EnvironmentBot>;
   readonly loaded: boolean;
+  /** The connected environments that have answered, with their list or an error. */
+  readonly answered: ReadonlyArray<EnvironmentId>;
 }
 
 function sameEnvironmentBots(a: EnvironmentBots, b: EnvironmentBots): boolean {
   return (
     a.loaded === b.loaded &&
+    a.answered.length === b.answered.length &&
+    a.answered.every((id, index) => id === b.answered[index]) &&
     a.entries.length === b.entries.length &&
     a.entries.every(
       (entry, index) =>
@@ -63,17 +67,20 @@ function sameEnvironmentBots(a: EnvironmentBots, b: EnvironmentBots): boolean {
 const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
   const entries: Array<EnvironmentBot> = [];
-  let loaded = connected.length > 0;
+  const answered: Array<EnvironmentId> = [];
   for (const environmentId of connected) {
     const list = botEnvironment.list({ environmentId, input: {} });
     const bots = get(environmentQueryDataAtom(list));
     if (bots !== null) {
       for (const bot of bots) entries.push({ environmentId, bot });
-    } else if (get(list)._tag === "Initial") {
-      loaded = false;
     }
+    if (bots !== null || get(list)._tag !== "Initial") answered.push(environmentId);
   }
-  return { entries, loaded };
+  return {
+    entries,
+    loaded: connected.length > 0 && answered.length === connected.length,
+    answered,
+  };
 }).pipe(
   // The lists keep their identity until a bot changes, so a refetch brings no new render.
   Atom.withEquality<EnvironmentBots>(sameEnvironmentBots),
@@ -88,15 +95,15 @@ export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
 }
 
-const canCreateBotAtom = Atom.make((get) =>
-  get(environmentSummaries.connectedEnvironmentIdsAtom).some((environmentId) =>
-    get(botEnvironment.create.permissionAtom(environmentId)),
-  ),
-);
-
-/** True when a connected environment lets the user create a bot. */
+/**
+ * True when this computer's own server lets the user create a bot. New bot only creates there
+ * until it can choose an environment, so a button for any other environment would lead nowhere.
+ */
 export function useCanCreateBot(): boolean {
-  return useAtomValue(canCreateBotAtom);
+  const environmentId = useAtomValue(primaryEnvironmentIdAtom);
+  return (
+    useAtomValue(botEnvironment.create.permissionAtom(environmentId)) && environmentId !== null
+  );
 }
 
 /** The bot with its `SOUL.md` instructions. */

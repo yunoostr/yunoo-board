@@ -7,7 +7,7 @@ const bots = vi.hoisted(() => ({ loaded: false }));
 vi.mock(import("~/state/bots"), async (original) => {
   return {
     ...(await original()),
-    useEnvironmentBots: () => ({ entries: [], loaded: bots.loaded }),
+    useEnvironmentBots: () => ({ entries: [], loaded: bots.loaded, answered: [] }),
     usePrimaryBotMail: () => ({ environmentId: null, messages: [] }),
     useCanCreateBot: () => true,
   };

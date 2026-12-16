@@ -31,3 +31,34 @@ export function resolveLegacyBot(
     null
   );
 }
+
+export type LegacyBotTarget =
+  | { readonly kind: "waiting" }
+  | { readonly kind: "none" }
+  | { readonly kind: "bot"; readonly entry: EnvironmentBot };
+
+/**
+ * Where an address without an environment goes, once the bots it could mean are known. It aimed at
+ * the primary environment, so it waits for that one to answer (unless its bot is already here)
+ * before picking another's. `gaveUp` ends the wait for an environment that never answers.
+ */
+export function legacyBotTarget(input: {
+  readonly entries: ReadonlyArray<EnvironmentBot>;
+  readonly loaded: boolean;
+  readonly answered: ReadonlyArray<EnvironmentId>;
+  readonly primaryEnvironmentId: EnvironmentId | null;
+  readonly botId: string;
+  readonly gaveUp: boolean;
+}): LegacyBotTarget {
+  const { entries, primaryEnvironmentId, botId } = input;
+  const onPrimary = entries.find(
+    (entry) => entry.environmentId === primaryEnvironmentId && entry.bot.id === botId,
+  );
+  if (onPrimary !== undefined) return { kind: "bot", entry: onPrimary };
+  const primaryPending =
+    primaryEnvironmentId !== null && !input.answered.includes(primaryEnvironmentId);
+  if (!input.gaveUp && (primaryPending || !input.loaded)) return { kind: "waiting" };
+  if (!input.loaded && entries.length === 0) return { kind: "waiting" };
+  const entry = resolveLegacyBot(entries, primaryEnvironmentId, botId);
+  return entry === null ? { kind: "none" } : { kind: "bot", entry };
+}
