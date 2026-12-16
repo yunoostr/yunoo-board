@@ -12,6 +12,7 @@ import {
   ProviderSessionId,
   RunAttemptId,
   RunId,
+  type RuntimeMode,
   ThreadId,
 } from "@yunoo/contracts";
 import * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegistrySupport";
@@ -41,13 +42,19 @@ const decodeSettings = Schema.decodeSync(OmpSettings);
 
 /**
  * Speaks the part of `omp acp` 19.7.0 a turn uses, with its `model` and `thinking` options. It
- * logs each launch and option write, and dies on the first prompt it ever gets.
+ * logs each launch, session open and option write, keeps each session's last prompt on disk as omp
+ * keeps its sessions, and, given `diedPath`, dies on the first prompt it ever gets. A prompt
+ * containing "[hold]" streams a thought, then answers only once a `release` file sits beside the log.
  */
-const fakeOmpAcp = (logPath: string, diedPath: string) => `
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+const fakeOmpAcp = (logPath: string, diedPath?: string) => `
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+const sessionFile = (sessionId) => join(dirname(${JSON.stringify(logPath)}), "session-" + sessionId);
 import { createInterface } from "node:readline";
 const log = (entry) => appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(entry) + "\\n");
 log({ argv: process.argv.slice(2), cwd: process.cwd() });
+// Each launch names its new sessions apart, so a resumed session is told from a fresh one.
+const launch = readFileSync(${JSON.stringify(logPath)}, "utf8").split("\\n").filter((line) => line.includes('"argv":["acp"')).length;
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
 const choices = (values) => values.map((value) => ({ value, name: value }));
 let model = "openrouter/openai/gpt-5.5";
@@ -69,20 +76,33 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       _meta: { steering: { supported: true } },
     } });
   } else if (method === "session/new" || method === "session/load" || method === "session/resume") {
-    send({ id, result: { sessionId: params.sessionId ?? "omp-session", configOptions: configOptions() } });
+    const sessionId = params.sessionId ?? "omp-session-" + launch;
+    log({ method, sessionId });
+    send({ id, result: { sessionId, configOptions: configOptions() } });
   } else if (method === "session/set_config_option") {
     log({ set: [params.configId, params.value] });
     if (params.configId === "model") model = params.value;
     if (params.configId === "thinking") thinking = params.value;
     send({ id, result: { configOptions: configOptions() } });
   } else if (method === "session/prompt") {
-    if (!existsSync(${JSON.stringify(diedPath)})) {
-      writeFileSync(${JSON.stringify(diedPath)}, "");
+    const died = ${JSON.stringify(diedPath ?? null)};
+    if (died !== null && !existsSync(died)) {
+      writeFileSync(died, "");
       process.stderr.write("loading extensions\\nomp: provider stream crashed\\n");
       process.exit(1);
     }
-    send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hello from omp" } } } });
-    send({ id, result: { stopReason: "end_turn" } });
+    const file = sessionFile(params.sessionId);
+    const previous = existsSync(file) ? readFileSync(file, "utf8") : "nothing";
+    const text = params.prompt.map((part) => part.text ?? "").join("");
+    writeFileSync(file, /<user_request>\\n([^<]*)\\n<\\/user_request>/.exec(text)?.[1] ?? text);
+    const answer = () => {
+      send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Hello from omp, you said before: " + previous } } } });
+      send({ id, result: { stopReason: "end_turn" } });
+    };
+    if (!text.includes("[hold]")) return answer();
+    send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "holding" } } } });
+    const release = join(dirname(${JSON.stringify(logPath)}), "release");
+    const wait = setInterval(() => { if (existsSync(release)) { clearInterval(wait); answer(); } }, 20);
   } else {
     send({ id, result: {} });
   }
@@ -94,6 +114,8 @@ const LogEntry = Schema.fromJsonString(
     argv: Schema.optional(Schema.Array(Schema.String)),
     cwd: Schema.optional(Schema.String),
     set: Schema.optional(Schema.Tuple([Schema.String, Schema.String])),
+    method: Schema.optional(Schema.String),
+    sessionId: Schema.optional(Schema.String),
     mcpServers: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
   }),
 );
@@ -163,100 +185,141 @@ const collectTurn = (events: Stream.Stream<ProviderAdapterV2Event, ProviderAdapt
     Effect.map((collected) => Array.from(collected)),
   );
 
+/** Opens a thread on a fake omp, with a turn builder for the given runtime mode. */
+const openOmpThread = Effect.fn("openOmpThread")(function* (input: {
+  readonly name: string;
+  readonly diesOnFirstPrompt: boolean;
+  readonly runtimeMode: RuntimeMode;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: `omp-${input.name}-` });
+  const workspace = `${directory}/project`;
+  yield* fs.makeDirectory(workspace);
+  const logPath = `${directory}/omp.log`;
+  const binaryPath = writeFakeCli({
+    directory,
+    name: "omp",
+    source: fakeOmpAcp(logPath, input.diesOnFirstPrompt ? `${directory}/died` : undefined),
+  });
+  const instanceId = ProviderInstanceId.make(`omp_${input.name}`);
+  const instance = yield* OmpDriver.create({
+    instanceId,
+    displayName: "OhMyPi",
+    accentColor: undefined,
+    enabled: true,
+    environment: [],
+    config: decodeSettings({ enabled: true, binaryPath, launchArgs: "--no-lsp" }),
+  });
+  assert.equal(instance.driverKind, "omp");
+
+  const adapter = instance.orchestrationAdapter;
+  const threadId = ThreadId.make(`thread-omp-${input.name}`);
+  const options: ModelSelection["options"] = [{ id: "thinking", value: "high" }];
+  const modelSelection = {
+    instanceId,
+    model: "openrouter/anthropic/claude-haiku-5.5",
+    options,
+  };
+  const policy = (runtimeMode: RuntimeMode) =>
+    ProviderAdapterV2RuntimePolicy.make({
+      runtimeMode,
+      interactionMode: "default",
+      cwd: workspace,
+    });
+  const runtimePolicy = policy(input.runtimeMode);
+  const session = yield* adapter.openSession({
+    threadId,
+    providerSessionId: ProviderSessionId.make(`provider-session-omp-${input.name}`),
+    modelSelection,
+    runtimePolicy,
+  });
+  const providerThread = yield* session.ensureThread({
+    threadId,
+    modelSelection,
+    runtimePolicy,
+  });
+  const now = yield* DateTime.now;
+  const turnInput = (
+    ordinal: number,
+    runtimeMode: RuntimeMode = input.runtimeMode,
+    text = "Say hello",
+  ): ProviderAdapterV2TurnInput => {
+    const suffix = `${threadId}:${ordinal}`;
+    return {
+      appThread: {
+        createdBy: "user",
+        creationSource: "web",
+        id: threadId,
+        projectId: ProjectId.make(`project:${threadId}`),
+        title: "OhMyPi driver test",
+        providerInstanceId: instanceId,
+        modelSelection,
+        runtimeMode,
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        activeProviderThreadId: providerThread.id,
+        lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        lastVisitedAt: null,
+        deletedAt: null,
+      },
+      threadId,
+      runId: RunId.make(`run:${suffix}`),
+      runOrdinal: ordinal,
+      providerTurnOrdinal: ordinal,
+      attemptId: RunAttemptId.make(`attempt:${suffix}`),
+      rootNodeId: NodeId.make(`node:${suffix}`),
+      providerThread,
+      message: {
+        createdBy: "user",
+        creationSource: "web",
+        messageId: MessageId.make(`message:${suffix}`),
+        text,
+        attachments: [],
+      },
+      modelSelection,
+      runtimePolicy: policy(runtimeMode),
+    };
+  };
+  return { session, turnInput, logPath, workspace, directory };
+});
+
+/** The `--approval-mode` of each `omp acp` launch, in order. */
+const launchedModes = (logPath: string) =>
+  readLog(logPath).flatMap((entry) =>
+    entry.argv?.[0] === "acp" ? [entry.argv[entry.argv.indexOf("--approval-mode") + 1]] : [],
+  );
+
+const turnStatus = (events: ReadonlyArray<ProviderAdapterV2Event>) => {
+  const terminal = events.find((event) => event.type === "turn.terminal");
+  return terminal?.type === "turn.terminal" ? terminal.status : undefined;
+};
+
+/** The turn's answer as its last assistant message update shows it. */
+const assistantText = (events: ReadonlyArray<ProviderAdapterV2Event>) =>
+  events
+    .flatMap((event) =>
+      event.type === "turn_item.updated" && event.turnItem.type === "assistant_message"
+        ? [event.turnItem.text]
+        : [],
+    )
+    .at(-1);
+
 describe("OmpDriver", () => {
   it.layer(driverLayer, { excludeTestServices: true })("with a fake omp", (it) => {
     it.effect("runs a thread on omp acp and relaunches it after omp dies", () =>
       Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "omp-driver-test-" });
-        const workspace = `${directory}/project`;
-        yield* fs.makeDirectory(workspace);
-        const logPath = `${directory}/omp.log`;
-        const binaryPath = writeFakeCli({
-          directory,
-          name: "omp",
-          source: fakeOmpAcp(logPath, `${directory}/died`),
-        });
-        const instanceId = ProviderInstanceId.make("omp_test");
-        const instance = yield* OmpDriver.create({
-          instanceId,
-          displayName: "OhMyPi",
-          accentColor: undefined,
-          enabled: true,
-          environment: [],
-          config: decodeSettings({ enabled: true, binaryPath, launchArgs: "--no-lsp" }),
-        });
-        assert.equal(instance.driverKind, "omp");
-
-        const adapter = instance.orchestrationAdapter;
-        const threadId = ThreadId.make("thread-omp-driver");
-        const options: ModelSelection["options"] = [{ id: "thinking", value: "high" }];
-        const modelSelection = {
-          instanceId,
-          model: "openrouter/anthropic/claude-haiku-5.5",
-          options,
-        };
-        const runtimePolicy = ProviderAdapterV2RuntimePolicy.make({
+        const { session, turnInput, logPath, workspace } = yield* openOmpThread({
+          name: "driver",
+          diesOnFirstPrompt: true,
           runtimeMode: "approval-required",
-          interactionMode: "default",
-          cwd: workspace,
         });
-        const session = yield* adapter.openSession({
-          threadId,
-          providerSessionId: ProviderSessionId.make("provider-session-omp-driver"),
-          modelSelection,
-          runtimePolicy,
-        });
-        const providerThread = yield* session.ensureThread({
-          threadId,
-          modelSelection,
-          runtimePolicy,
-        });
-        const now = yield* DateTime.now;
-        const turnInput = (ordinal: number): ProviderAdapterV2TurnInput => {
-          const suffix = `${threadId}:${ordinal}`;
-          return {
-            appThread: {
-              createdBy: "user",
-              creationSource: "web",
-              id: threadId,
-              projectId: ProjectId.make(`project:${threadId}`),
-              title: "OhMyPi driver test",
-              providerInstanceId: instanceId,
-              modelSelection,
-              runtimeMode: runtimePolicy.runtimeMode,
-              interactionMode: "default",
-              branch: null,
-              worktreePath: null,
-              activeProviderThreadId: providerThread.id,
-              lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
-              forkedFrom: null,
-              createdAt: now,
-              updatedAt: now,
-              archivedAt: null,
-              settledOverride: null,
-              settledAt: null,
-              lastVisitedAt: null,
-              deletedAt: null,
-            },
-            threadId,
-            runId: RunId.make(`run:${suffix}`),
-            runOrdinal: ordinal,
-            providerTurnOrdinal: ordinal,
-            attemptId: RunAttemptId.make(`attempt:${suffix}`),
-            rootNodeId: NodeId.make(`node:${suffix}`),
-            providerThread,
-            message: {
-              createdBy: "user",
-              creationSource: "web",
-              messageId: MessageId.make(`message:${suffix}`),
-              text: "Say hello",
-              attachments: [],
-            },
-            modelSelection,
-            runtimePolicy,
-          };
-        };
 
         yield* session.startTurn(turnInput(1));
         const died = (yield* collectTurn(session.events)).find(
@@ -296,6 +359,123 @@ describe("OmpDriver", () => {
             ["thinking", "high"],
           ],
         );
+      }),
+    );
+
+    it.effect("relaunches omp acp with the new approval mode and resumes the same session", () =>
+      Effect.gen(function* () {
+        const { session, turnInput, logPath } = yield* openOmpThread({
+          name: "mode-switch",
+          diesOnFirstPrompt: false,
+          runtimeMode: "approval-required",
+        });
+
+        yield* session.startTurn(turnInput(1, "approval-required", "My name is Ada"));
+        const first = yield* collectTurn(session.events);
+        assert.equal(assistantText(first), "Hello from omp, you said before: nothing");
+
+        // Supervised to Full access between two turns.
+        yield* session.startTurn(turnInput(2, "full-access", "What is my name?"));
+        const second = yield* collectTurn(session.events);
+        const completed = second.find((event) => event.type === "turn.terminal");
+        assert.equal(
+          completed?.type === "turn.terminal" ? completed.status : undefined,
+          "completed",
+        );
+        // The resumed omp session still has the first message.
+        assert.equal(assistantText(second), "Hello from omp, you said before: My name is Ada");
+
+        // A third turn in the same mode reuses the running omp.
+        yield* session.startTurn(turnInput(3, "full-access", "Thanks"));
+        yield* collectTurn(session.events);
+
+        const log = readLog(logPath);
+        assert.deepEqual(
+          log.flatMap((entry) => (entry.argv?.[0] === "acp" ? [entry.argv] : [])),
+          [
+            ["acp", "--approval-mode", "always-ask", "--no-lsp"],
+            ["acp", "--approval-mode", "yolo", "--no-lsp"],
+          ],
+        );
+        // The relaunched omp resumes the thread's session. Its runtime start also opens an empty
+        // one, as after a crash; omp leaves empty sessions out of its session lists.
+        const relaunch = log.findIndex((entry) => entry.argv?.includes("yolo") === true);
+        assert.deepEqual(
+          log
+            .slice(relaunch)
+            .flatMap((entry) =>
+              entry.method === undefined ? [] : [[entry.method, entry.sessionId]],
+            ),
+          [
+            ["session/new", "omp-session-2"],
+            ["session/resume", "omp-session-1"],
+          ],
+        );
+      }),
+    );
+
+    it.effect("relaunches omp acp as always-ask when Full access goes back to Supervised", () =>
+      Effect.gen(function* () {
+        const { session, turnInput, logPath } = yield* openOmpThread({
+          name: "back-to-supervised",
+          diesOnFirstPrompt: false,
+          runtimeMode: "full-access",
+        });
+        yield* session.startTurn(turnInput(1, "full-access"));
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+        yield* session.startTurn(turnInput(2, "approval-required"));
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+        assert.deepEqual(launchedModes(logPath), ["yolo", "always-ask"]);
+      }),
+    );
+
+    it.effect(
+      "relaunches an omp that died in Full access as always-ask for a Supervised turn",
+      () =>
+        Effect.gen(function* () {
+          const { session, turnInput, logPath } = yield* openOmpThread({
+            name: "died-in-full-access",
+            diesOnFirstPrompt: true,
+            runtimeMode: "full-access",
+          });
+          yield* session.startTurn(turnInput(1, "full-access"));
+          assert.equal(turnStatus(yield* collectTurn(session.events)), "failed");
+          yield* session.startTurn(turnInput(2, "approval-required"));
+          assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+          // Never back to yolo: the relaunch takes the Supervised turn's mode.
+          assert.deepEqual(launchedModes(logPath), ["yolo", "always-ask"]);
+        }),
+    );
+
+    it.effect("keeps a running turn in its mode and relaunches only after it ends", () =>
+      Effect.gen(function* () {
+        const { session, turnInput, logPath, directory } = yield* openOmpThread({
+          name: "switch-mid-turn",
+          diesOnFirstPrompt: false,
+          runtimeMode: "approval-required",
+        });
+        yield* session.startTurn(turnInput(1, "approval-required", "[hold] long task"));
+        // omp is mid-turn once its first thought arrives.
+        yield* session.events.pipe(
+          Stream.filter(
+            (event) => event.type === "turn_item.updated" && event.turnItem.type === "reasoning",
+          ),
+          Stream.runHead,
+        );
+
+        // A Full access turn sent meanwhile is refused; omp keeps running the Supervised turn.
+        const refused = yield* Effect.flip(session.startTurn(turnInput(2, "full-access")));
+        assert.equal(refused._tag, "ProviderAdapterTurnStartError");
+        assert.include(String(refused.cause), "is still active");
+        assert.deepEqual(launchedModes(logPath), ["always-ask"]);
+
+        NodeFS.writeFileSync(`${directory}/release`, "");
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+        assert.deepEqual(launchedModes(logPath), ["always-ask"]);
+
+        yield* session.startTurn(turnInput(3, "full-access"));
+        assert.equal(turnStatus(yield* collectTurn(session.events)), "completed");
+        assert.deepEqual(launchedModes(logPath), ["always-ask", "yolo"]);
       }),
     );
 

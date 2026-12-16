@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
 import * as DateTime from "effect/DateTime";
 
-import { ompAcpArgs, ompPromptFailure } from "./adapter.ts";
+import { ompAcpArgs, ompApprovalMode, ompPromptFailure } from "./adapter.ts";
 
 const now = DateTime.makeUnsafe("2026-12-16T12:00:00.000Z");
 // omp 19.7.0 `#resolvePromptOutcome`: "Provider request failed: <message>", HTTP status in data.
@@ -13,13 +13,34 @@ const providerError = (message: string, httpStatus?: number) =>
     data: { provider: "openai-codex", model: "gpt-5.5", httpStatus },
   });
 
+describe("ompApprovalMode", () => {
+  it("runs Full access as yolo and every other mode as always-ask", () => {
+    assert.equal(ompApprovalMode({ runtimeMode: "full-access" }), "yolo");
+    assert.equal(ompApprovalMode({ runtimeMode: "approval-required" }), "always-ask");
+    // Not offered for omp: a stored Auto or Auto-accept edits thread runs Supervised.
+    assert.equal(ompApprovalMode({ runtimeMode: "auto-accept-edits" }), "always-ask");
+    assert.equal(ompApprovalMode({ runtimeMode: "auto" }), "always-ask");
+  });
+
+  it("keeps omp asking when an approval or sandbox override is set", () => {
+    assert.equal(
+      ompApprovalMode({ runtimeMode: "full-access", approvalPolicy: "on-request" }),
+      "always-ask",
+    );
+    assert.equal(
+      ompApprovalMode({ runtimeMode: "full-access", sandboxPolicy: { type: "readOnly" } }),
+      "always-ask",
+    );
+  });
+});
+
 describe("ompAcpArgs", () => {
   it("passes the launch arguments after omp acp and its approval mode", () => {
-    assert.deepEqual(ompAcpArgs(""), ["acp", "--approval-mode", "always-ask"]);
-    assert.deepEqual(ompAcpArgs('--no-extensions --model "openai/gpt-5.5"'), [
+    assert.deepEqual(ompAcpArgs("", "always-ask"), ["acp", "--approval-mode", "always-ask"]);
+    assert.deepEqual(ompAcpArgs('--no-extensions --model "openai/gpt-5.5"', "yolo"), [
       "acp",
       "--approval-mode",
-      "always-ask",
+      "yolo",
       "--no-extensions",
       "--model",
       "openai/gpt-5.5",

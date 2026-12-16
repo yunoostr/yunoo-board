@@ -6,6 +6,7 @@ import {
   type OrchestrationV2ProviderCapabilities,
   type ProviderApprovalOption,
   ProviderDriverKind,
+  type RuntimeMode,
 } from "@yunoo/contracts";
 import type * as EffectAcpSchema from "@yunoo/effect-acp/compat";
 import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
@@ -47,22 +48,40 @@ export const OMP_PROVIDER = ProviderDriverKind.make("omp");
 const DEFAULT_OMP_SETTINGS = Schema.decodeSync(OmpSettings)({});
 
 /**
- * Every thread runs Supervised for now: omp asks before each tool it would not run on its own.
- * ponytail: one fixed mode; YB-249 maps Full access to `yolo` and relaunches on a mode change.
+ * omp's own approval mode: Full access is `yolo` (omp still asks what it asks in every mode),
+ * anything else `always-ask`. omp has no Auto or Auto-accept edits (`write` also approves writes
+ * outside the thread's folders). An approval or sandbox override keeps omp asking, as Kiro does.
  */
-const OMP_APPROVAL_MODE = "always-ask";
+export function ompApprovalMode(policy: {
+  readonly runtimeMode: RuntimeMode;
+  readonly approvalPolicy?: unknown;
+  readonly sandboxPolicy?: unknown;
+}): "always-ask" | "yolo" {
+  return policy.runtimeMode === "full-access" &&
+    policy.approvalPolicy === undefined &&
+    policy.sandboxPolicy === undefined
+    ? "yolo"
+    : "always-ask";
+}
 
 /**
- * `omp acp` with the approval mode, then the user's launch arguments. Extensions stay on, unlike
- * the model probe's `--no-extensions`: a thread runs in the user's own project, as `omp` does in
- * their terminal, and the user turns them off with `--no-extensions` in the launch arguments.
+ * `omp acp` with the approval mode, then the user's launch arguments. The mode is always passed:
+ * without it omp runs `yolo` yet still asks for some calls. Extensions stay on, unlike the model
+ * probe's `--no-extensions`: a thread runs in the user's own project, as `omp` does in their
+ * terminal, and the user turns them off with `--no-extensions` in the launch arguments.
  */
-export function ompAcpArgs(launchArgs: string): ReadonlyArray<string> {
-  return ["acp", "--approval-mode", OMP_APPROVAL_MODE, ...tokenizeCliArgs(launchArgs)];
+export function ompAcpArgs(
+  launchArgs: string,
+  approvalMode: ReturnType<typeof ompApprovalMode>,
+): ReadonlyArray<string> {
+  return ["acp", "--approval-mode", approvalMode, ...tokenizeCliArgs(launchArgs)];
 }
 
 const OmpProviderCapabilitiesV2 = {
   ...AcpProviderCapabilitiesV2,
+  // ACP has no per-session approval field, so a new mode relaunches `omp acp` with it between two
+  // turns and resumes the same omp session (`relaunchKeyForPolicy`); the yunoo session stays.
+  sessions: { ...AcpProviderCapabilitiesV2.sessions, supportsRuntimeModeSwitchInSession: true },
   // `_session/steering` queues the message; omp reads it at its next tool batch or model call.
   turns: {
     ...AcpProviderCapabilitiesV2.turns,
@@ -271,13 +290,13 @@ const makeOmpAcpRuntime =
     ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
   > =>
     Effect.gen(function* () {
-      const { runtimePolicy: _runtimePolicy, processEnvironment, ...runtimeOptions } = input;
+      const { runtimePolicy, processEnvironment, ...runtimeOptions } = input;
       const context = yield* Layer.build(
         AcpSessionRuntime.layer({
           ...runtimeOptions,
           spawn: {
             command: settings.binaryPath,
-            args: [...ompAcpArgs(settings.launchArgs)],
+            args: [...ompAcpArgs(settings.launchArgs, ompApprovalMode(runtimePolicy))],
             cwd: input.cwd,
             env: { ...environment, ...processEnvironment },
           },
@@ -306,6 +325,9 @@ export const makeOmpAdapterV2 = Effect.fn("makeOmpAdapterV2")(function* (
       extractElicitationForm: extractOmpElicitationForm,
       // omp asks only what its approval mode leaves to the user, so every request reaches the chat.
       permissionDisposition: () => "ask",
+      relaunchKeyForPolicy: ompApprovalMode,
+      // Reopens the session without replaying it; omp offers `session/resume` beside `session/load`.
+      preferResumeSession: true,
       approvalOptions: ompApprovalOptions,
       // omp advertises `/compact` and runs it as a command.
       compactViaAdvertisedCommand: true,

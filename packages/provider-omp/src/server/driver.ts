@@ -149,7 +149,7 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
         settings: decodeAcpRegistrySettings({
           source: "local",
           commandPath: effectiveConfig.binaryPath,
-          commandArgs: ompAcpArgs(effectiveConfig.launchArgs),
+          commandArgs: ompAcpArgs(effectiveConfig.launchArgs, "always-ask"),
           customModels: effectiveConfig.customModels,
         }),
         environment: processEnv,
