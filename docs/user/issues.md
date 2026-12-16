@@ -40,6 +40,16 @@ If the planning run failed or was stopped before a plan was posted, the bot comm
 
 The pull request then reaches you as **Ready to merge** once its checks pass. Merging is always yours.
 
+## Issues on several environments
+
+Each [environment](./remote-access.md) keeps its own issues, next to its own projects. The **Issues** page lists the issues of every connected environment together, and shows an issue's environment only when the list holds issues from more than one. With one environment, nothing changes.
+
+- **New issue** lists the projects of every environment, the primary one first, and creates the issue on the environment of the project you pick. An issue stays on that environment.
+- Only the bots of that environment can take the issue: the **Assignee** menu lists them and no others. If you change the project to one on another environment, an assigned bot that doesn't exist there is unassigned.
+- A saved view belongs to one environment and shows that environment's issues only. **Save as view** asks which one when there are several.
+- The bot's plan reaches the [Inbox](./inbox.md) and its pull request shows on the issue, all on the issue's environment.
+- When an environment disconnects, its issues leave the list and a line at the top says "... is disconnected. Its issues are hidden until it reconnects."
+
 ## Taking a bot off an issue
 
 Unassigning the bot, or moving the issue to Done or Canceled, stops its task. yunoo asks you to confirm a status change that would stop one. A plan still waiting in the Inbox is closed as Stopped.

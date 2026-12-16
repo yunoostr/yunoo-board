@@ -2,7 +2,7 @@
 
 A bot is a named teammate you give work to. It has a role, a face (its bouille), a model, instructions, skills and a memory that lasts from one task to the next. You start a task with a bot the way you start a thread, and the bot answers in the same chat, from the same server, with the same approvals.
 
-Bots run on Claude or Codex for now. A task that would run on a model from another provider is refused.
+Bots run on Claude, Codex or OhMyPi. A task that would run on a model from another provider is refused.
 
 ![A bot named Arthur, a blue bouille with the role Web developer, and the seven things you set on it: name and role, model and effort, permissions, instructions, skills, memory and projects](./images/bot-anatomy.svg)
 
@@ -15,7 +15,25 @@ Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the B
 - **Color**: one of eight.
 - **Accessory**: headphones, glasses, hard hat or beret.
 
-The preview on the right updates as you type. **Create** opens the bot's page. Everything else (model, permissions, skills) has a sensible default, so a bot with just a name and a role already works.
+The preview on the right updates as you type. **Create** opens the bot's page.
+
+With more than one environment connected, **New bot** also asks for an **Environment**, see [Which environment a bot lives on](#which-environment-a-bot-lives-on). Everything else (model, permissions, skills) has a sensible default, so a bot with just a name and a role already works.
+
+## Which environment a bot lives on
+
+A bot lives on one [environment](./remote-access.md): this computer, or a server you connected such as a [VPS](./vps.md). Its folder, its memory, its mail, its skills and its tasks all stay on that environment, and the bot only works on the projects of that environment. A bot made on your VPS keeps working while your computer is off.
+
+You choose the environment when you create the bot:
+
+- With one environment, there is nothing to choose and the page doesn't mention it.
+- With several, **New bot** shows an **Environment** menu. It starts on your primary environment when there is one, otherwise on the first connected environment that lets you create bots. An environment that doesn't allow it is listed greyed out: "You can't create bots on ...".
+- If your primary environment is the one chosen, the page says nothing more. On another one, a line reminds you that the bot's folder, tasks and mail live there. If Claude, Codex or OhMyPi isn't set up on that environment, the page warns you that the bot can't take tasks until one is (sign in under **Settings → Providers**).
+
+Once created, the environment is fixed: a bot can't move to another environment. To have the same bot elsewhere, create a new one there. Two bots can share an id such as `arthur` when they live on different environments.
+
+The Bots page, the sidebar, Settings → Bots, the home screen and the composer's bot picker list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
+
+When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
 
 ## The bouille
 
@@ -35,7 +53,7 @@ You can swap the drawn character for your own image (PNG, JPEG or WebP, up to 2 
 
 ## Set up what it does
 
-Open **Settings → Bots** and pick the bot. The page saves as you go.
+Open **Settings → Bots** and pick the bot. With several environments, the list shows the bots of the environment scope you picked in Settings, and a new bot opens on that environment when the scope is a single one. The page saves as you go.
 
 | Setting          | What it does                                                                                                                        |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,7 +78,7 @@ When a bot learns a preference, a decision or a lesson, it calls the `remember` 
 
 ### Where it lives
 
-A bot is a folder on the host, in `~/.yunoo/bots/<id>/`:
+A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
 ~/.yunoo/bots/arthur/
