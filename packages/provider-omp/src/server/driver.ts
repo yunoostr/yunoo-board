@@ -1,4 +1,4 @@
-import { ProviderDriverKind, TextGenerationError } from "@yunoo/contracts";
+import { ProviderDriverKind } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -22,40 +22,26 @@ import {
   makeProviderSnapshotSettingsSource,
   type ProviderSnapshotSettings,
 } from "@yunoo/provider-core/server/snapshotSettings";
-import type { ProviderTextGeneration } from "@yunoo/provider-core/server/textGeneration";
+import { AcpRegistrySettings } from "@yunoo/provider-acp-registry/settings";
+import type * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegistrySupport";
+import { makeAcpRegistryTextGeneration } from "@yunoo/provider-acp-registry/server/textGeneration";
 
 import { OmpSettings } from "../settings.ts";
-import { OmpAdapterV2Driver, type OmpAdapterV2DriverEnv } from "./adapter.ts";
+import { OmpAdapterV2Driver, type OmpAdapterV2DriverEnv, ompAcpArgs } from "./adapter.ts";
 import { buildInitialOmpProviderSnapshot, checkOmpProviderStatus } from "./status.ts";
 
 const DRIVER_KIND = ProviderDriverKind.make("omp");
 const decodeOmpSettings = Schema.decodeSync(OmpSettings);
+const decodeAcpRegistrySettings = Schema.decodeSync(AcpRegistrySettings);
 // `omp update` and `brew upgrade` update OhMyPi, so yunoo offers no one-click update.
 const MAINTENANCE = makeManualOnlyProviderMaintenanceCapabilities({
   provider: DRIVER_KIND,
   packageName: null,
 });
 
-const unsupportedTextGeneration: ProviderTextGeneration = (() => {
-  const unsupported = (operation: string) =>
-    Effect.fail(
-      new TextGenerationError({
-        operation,
-        detail: "OhMyPi does not provide application text generation.",
-      }),
-    );
-  return {
-    generateCommitMessage: () => unsupported("generateCommitMessage"),
-    generatePrContent: () => unsupported("generatePrContent"),
-    generateBranchName: () => unsupported("generateBranchName"),
-    generateThreadTitle: () => unsupported("generateThreadTitle"),
-    generateReviewGuide: () => unsupported("generateReviewGuide"),
-    generateTranscriptionPostProcessing: () => unsupported("generateTranscriptionPostProcessing"),
-  };
-})();
-
 export type OmpDriverEnv =
   | OmpAdapterV2DriverEnv
+  | AcpRegistrySupport.AcpRegistryCatalog
   | ChildProcessSpawner.ChildProcessSpawner
   | SecureRandom.SecureRandom
   | ProviderHost.ProviderHost;
@@ -156,7 +142,18 @@ export const OmpDriver: ProviderDriver<OmpSettings, OmpDriverEnv> = {
       enabled,
       snapshot,
       orchestrationAdapter,
-      textGeneration: unsupportedTextGeneration,
+      // The shared ACP text generation runs `omp acp` as a local command: always-ask approvals,
+      // no MCP server, and the same launch arguments as a thread.
+      textGeneration: yield* makeAcpRegistryTextGeneration({
+        instanceId,
+        settings: decodeAcpRegistrySettings({
+          source: "local",
+          commandPath: effectiveConfig.binaryPath,
+          commandArgs: ompAcpArgs(effectiveConfig.launchArgs),
+          customModels: effectiveConfig.customModels,
+        }),
+        environment: processEnv,
+      }),
     } satisfies ProviderInstance;
   }),
 };

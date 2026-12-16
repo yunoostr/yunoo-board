@@ -14,6 +14,7 @@ import {
   RunId,
   ThreadId,
 } from "@yunoo/contracts";
+import * as AcpRegistrySupport from "@yunoo/provider-acp-registry/server/AcpRegistrySupport";
 import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 import {
@@ -28,6 +29,7 @@ import * as TestProviderHost from "@yunoo/provider-testing/TestProviderHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -92,6 +94,7 @@ const LogEntry = Schema.fromJsonString(
     argv: Schema.optional(Schema.Array(Schema.String)),
     cwd: Schema.optional(Schema.String),
     set: Schema.optional(Schema.Tuple([Schema.String, Schema.String])),
+    mcpServers: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
   }),
 );
 const decodeLogEntry = Schema.decodeSync(LogEntry);
@@ -101,7 +104,47 @@ const readLog = (logPath: string) =>
     .filter((line) => line !== "")
     .map((line) => decodeLogEntry(line));
 
-const driverLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
+/** Answers any prompt with a thread title, and logs the launch and what `session/new` carries. */
+const fakeOmpTitleAcp = (logPath: string, reply: string) => `
+import { appendFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+const log = (entry) => appendFileSync(${JSON.stringify(logPath)}, JSON.stringify(entry) + "\\n");
+log({ argv: process.argv.slice(2), cwd: process.cwd() });
+const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\\n");
+const choices = (values) => values.map((value) => ({ value, name: value }));
+let model = "openrouter/openai/gpt-5.5";
+const configOptions = () => [
+  { id: "model", name: "Model", category: "model", type: "select", currentValue: model, options: choices(["openrouter/openai/gpt-5.5", "openrouter/anthropic/claude-haiku-5.5"]) },
+];
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) return;
+  if (method === "initialize") {
+    send({ id, result: { protocolVersion: 1, agentInfo: { name: "omp", title: "omp", version: "19.7.0" }, authMethods: [], agentCapabilities: { sessionCapabilities: { close: {} } } } });
+  } else if (method === "session/new") {
+    log({ mcpServers: params.mcpServers });
+    send({ id, result: { sessionId: "omp-title", configOptions: configOptions() } });
+  } else if (method === "session/set_config_option") {
+    log({ set: [params.configId, params.value] });
+    if (params.configId === "model") model = params.value;
+    send({ id, result: { configOptions: configOptions() } });
+  } else if (method === "session/prompt") {
+    ${reply}
+  } else {
+    send({ id, result: {} });
+  }
+});
+`;
+
+// A local command never reaches the registry, so the catalog gets no network.
+const noNetwork = Layer.succeed(
+  HttpClient.HttpClient,
+  HttpClient.make(() => Effect.die("no network in this test")),
+);
+
+const driverLayer = AcpRegistrySupport.layerFromHost.pipe(
+  Layer.provide(noNetwork),
+  Layer.provideMerge(TestProviderHost.layer({ runBackgroundWork: false })),
   Layer.provideMerge(IdAllocator.layer),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(
@@ -253,6 +296,83 @@ describe("OmpDriver", () => {
             ["thinking", "high"],
           ],
         );
+      }),
+    );
+
+    it.effect(
+      "generates a thread title on omp acp, with always-ask approvals and no MCP server",
+      () =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const directory = yield* fs.makeTempDirectoryScoped({ prefix: "omp-title-test-" });
+          const logPath = `${directory}/omp.log`;
+          const binaryPath = writeFakeCli({
+            directory,
+            name: "omp",
+            source: fakeOmpTitleAcp(
+              logPath,
+              `send({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: '{"title":"Fix the login redirect"}' } } } });
+    send({ id, result: { stopReason: "end_turn" } });`,
+            ),
+          });
+          const instance = yield* OmpDriver.create({
+            instanceId: ProviderInstanceId.make("omp_title"),
+            displayName: "OhMyPi",
+            accentColor: undefined,
+            enabled: true,
+            environment: [],
+            config: decodeSettings({ enabled: true, binaryPath, launchArgs: "--no-lsp" }),
+          });
+          const generated = yield* instance.textGeneration.generateThreadTitle({
+            cwd: directory,
+            message: "the login page redirects me twice",
+            modelSelection: {
+              instanceId: instance.instanceId,
+              model: "openrouter/anthropic/claude-haiku-5.5",
+            },
+          });
+          assert.equal(generated.title, "Fix the login redirect");
+          const log = readLog(logPath);
+          assert.deepEqual(log.find((entry) => entry.argv?.[0] === "acp")?.argv, [
+            "acp",
+            "--approval-mode",
+            "always-ask",
+            "--no-lsp",
+          ]);
+          assert.deepEqual(log.find((entry) => entry.mcpServers !== undefined)?.mcpServers, []);
+          assert.deepEqual(
+            log.flatMap((entry) => (entry.set === undefined ? [] : [entry.set])),
+            [["model", "openrouter/anthropic/claude-haiku-5.5"]],
+          );
+        }),
+    );
+
+    it.effect("fails with the usual error when omp stops during a generation", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "omp-title-dies-" });
+        const binaryPath = writeFakeCli({
+          directory,
+          name: "omp",
+          source: fakeOmpTitleAcp(`${directory}/omp.log`, "process.exit(1);"),
+        });
+        const instance = yield* OmpDriver.create({
+          instanceId: ProviderInstanceId.make("omp_title_dies"),
+          displayName: "OhMyPi",
+          accentColor: undefined,
+          enabled: true,
+          environment: [],
+          config: decodeSettings({ enabled: true, binaryPath }),
+        });
+        const failure = yield* Effect.flip(
+          instance.textGeneration.generateThreadTitle({
+            cwd: directory,
+            message: "the login page redirects me twice",
+            modelSelection: { instanceId: instance.instanceId, model: "default" },
+          }),
+        );
+        assert.equal(failure._tag, "TextGenerationError");
+        assert.equal(failure.operation, "generateThreadTitle");
       }),
     );
 
