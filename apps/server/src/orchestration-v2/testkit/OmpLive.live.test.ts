@@ -23,11 +23,11 @@ import { makeTurnInput } from "../Adapters/AcpAdapterV2.testkit.ts";
 import { OMP_MODEL_SELECTION } from "./fixtures/shared.ts";
 
 // The replay fixtures prove omp's wire in CI. This runs the real omp, so it needs one signed in
-// with `omp login` and is opt-in: `YUNOO_OMP_LIVE=1 vp test run apps/server/src/orchestration-v2/testkit/OmpLive.live.test.ts`.
+// with `omp login`, and it reads and writes the real ~/.omp (sessions, settings). It is opt-in: `YUNOO_OMP_LIVE=1 vp test run apps/server/src/orchestration-v2/testkit/OmpLive.live.test.ts`.
 const OMP_BIN = process.env.YUNOO_OMP_BIN ?? "omp";
-const ompOnPath =
+const live =
+  process.env.YUNOO_OMP_LIVE === "1" &&
   NodeChildProcess.spawnSync(OMP_BIN, ["--version"], { stdio: "ignore" }).status === 0;
-const live = process.env.YUNOO_OMP_LIVE === "1" && ompOnPath;
 
 // vitest sets NODE_ENV=test, TEST and VITEST, under which omp ignores its stored login; it gets
 // the environment of a terminal instead.
