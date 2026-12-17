@@ -593,6 +593,36 @@ describe("LinearWorkspaces", () => {
     );
   });
 
+  it.effect("asks Linear again for a view once the copy's issues change, within 30 seconds", () => {
+    const linear = fakeLinear(6);
+    const viewCalls = () =>
+      linear.requests.filter((request) => request.operation === "YunooWorkspaceViewIssues").length;
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const events = yield* subscribe();
+      expect((yield* Queue.take(events)).type).toBe("snapshot");
+      expect((yield* Queue.take(events)).type).toBe("status");
+      expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
+        issueIds: ["iss_1", "iss_6"],
+      });
+
+      // An issue enters the view: the copy gets it, and the client's next ask must see it too.
+      linear.issues.set("iss_2", { ...issueNode(2, 50), priority: 1 });
+      yield* workspaces.refresh(null);
+      expect((yield* Queue.take(events)).type).toBe("upserted");
+      expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
+        issueIds: ["iss_1", "iss_2", "iss_6"],
+      });
+      expect(viewCalls()).toBe(2);
+      // Nothing changed since: the answer is reused.
+      yield* workspaces.viewIssueIds(null, "view_urgent");
+      expect(viewCalls()).toBe(2);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
   it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
     const linear = fakeLinear(1);
     linear.state.online = false;
