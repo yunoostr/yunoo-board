@@ -60,6 +60,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
+import * as LinearWorkspaces from "./LinearWorkspaces.ts";
 
 const DEFAULT_LIST_LIMIT = 50;
 const SCOPE_CONCURRENCY = 4;
@@ -251,6 +252,15 @@ const make = Effect.gen(function* () {
   /** After a write, the next read must see it. */
   const invalidateDetail = (project: ProjectTrackerBinding, key: string) =>
     Cache.invalidate(details, new DetailRead(detailCacheKey(project, key), Effect.never));
+  // Optional so tests of the listing need not stand up the copies; the server provides them.
+  const linearWorkspaces = yield* Effect.serviceOption(LinearWorkspaces.LinearWorkspaces);
+  /** A write to Linear shows in the workspace copy at once, not on its next turn. */
+  const refreshCopy = (project: ProjectTrackerBinding) =>
+    Option.isSome(linearWorkspaces) && project.tracker === LinearWorkspaces.LINEAR
+      ? linearWorkspaces.value.refresh(project.accountId)
+      : Effect.void;
+  const written = (project: ProjectTrackerBinding, key: string) =>
+    Effect.andThen(invalidateDetail(project, key), refreshCopy(project));
 
   const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
     binding: IssueTrackerProjectBinding | undefined,
@@ -756,7 +766,10 @@ const make = Effect.gen(function* () {
                     ...(input.state === undefined ? {} : { state: input.state }),
                     ...(input.priority === undefined ? {} : { priority: input.priority }),
                   })
-                  .pipe(Effect.mapError(toIssueError("create"))),
+                  .pipe(
+                    Effect.mapError(toIssueError("create")),
+                    Effect.tap(() => refreshCopy(project)),
+                  ),
       ),
     );
 
@@ -784,7 +797,7 @@ const make = Effect.gen(function* () {
               })
               .pipe(
                 Effect.mapError(toIssueError("comment")),
-                Effect.ensuring(invalidateDetail(project, input.key)),
+                Effect.ensuring(written(project, input.key)),
               );
       }),
     );
@@ -819,7 +832,7 @@ const make = Effect.gen(function* () {
           })
           .pipe(
             Effect.mapError(toIssueError("update")),
-            Effect.ensuring(invalidateDetail(project, input.key)),
+            Effect.ensuring(written(project, input.key)),
           );
       }),
     );
@@ -839,7 +852,7 @@ const make = Effect.gen(function* () {
           })
           .pipe(
             Effect.mapError(toIssueError("setState")),
-            Effect.ensuring(invalidateDetail(project, input.key)),
+            Effect.ensuring(written(project, input.key)),
           );
       }),
     );
@@ -861,7 +874,7 @@ const make = Effect.gen(function* () {
               })
               .pipe(
                 Effect.mapError(toIssueError("react")),
-                Effect.ensuring(invalidateDetail(project, input.key)),
+                Effect.ensuring(written(project, input.key)),
               ),
       ),
     );

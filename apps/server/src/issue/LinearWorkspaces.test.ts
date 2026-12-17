@@ -1,0 +1,463 @@
+import { describe, expect, it } from "@effect/vitest";
+import type { LinearWorkspaceEvent } from "@yunoo/contracts";
+import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Stream from "effect/Stream";
+import { HttpClient, HttpClientResponse } from "effect/http";
+import { TestClock } from "effect/testing";
+
+import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as LinearWorkspaces from "./LinearWorkspaces.ts";
+
+/** A made-up workspace: one team, its statuses, a label, a user, a view and a favorite. */
+const ORGANIZATION = { id: "org_acme", name: "Acme", urlKey: "acme" };
+const PAGE = { hasNextPage: false, endCursor: null };
+const PREFERENCES = {
+  layout: "list",
+  issueGrouping: "workflowState",
+  issueSubGrouping: null,
+  viewOrdering: "priority",
+  viewOrderingDirection: null,
+  showCompletedIssues: "week",
+  showSubIssues: true,
+  showEmptyGroups: null,
+  showTriageIssues: null,
+};
+
+const at = (second: number) =>
+  DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(2026, 0, 1) + second * 1000));
+
+const issueNode = (number: number, updatedSecond = number) => ({
+  id: `iss_${number}`,
+  identifier: `ENG-${number}`,
+  number,
+  title: `Synthetic issue ${number}`,
+  url: `https://linear.app/acme/issue/ENG-${number}`,
+  priority: number % 5,
+  estimate: null,
+  sortOrder: number,
+  prioritySortOrder: number,
+  dueDate: null,
+  createdAt: at(number),
+  updatedAt: at(updatedSecond),
+  startedAt: null,
+  completedAt: null,
+  canceledAt: null,
+  archivedAt: null as string | null,
+  labelIds: ["lbl_bug"],
+  team: { id: "team_eng" },
+  state: { id: "st_todo" },
+  assignee: { id: "usr_ada" },
+  creator: { id: "usr_ada" },
+  project: null,
+  projectMilestone: null,
+  cycle: null,
+  parent: null,
+});
+type IssueNode = ReturnType<typeof issueNode>;
+
+interface IssuesVariables {
+  readonly first: number;
+  readonly after: string | null;
+  readonly filter: { readonly updatedAt?: { readonly gte?: string } } | null;
+  readonly includeArchived: boolean;
+}
+
+/** Answers each workspace query the way Linear would, from records a test can change. */
+function fakeLinear(count: number) {
+  const issues = new Map<string, IssueNode>();
+  for (let number = 1; number <= count; number++) issues.set(`iss_${number}`, issueNode(number));
+  const state = { online: true, connected: true };
+  const requests: Array<{ readonly operation: string; readonly variables: IssuesVariables }> = [];
+  const live = () => [...issues.values()].filter((issue) => issue.archivedAt === null);
+
+  const answer = (operation: string, variables: IssuesVariables): unknown => {
+    switch (operation) {
+      case "YunooWorkspaceOrganization":
+        return {
+          viewer: { id: "usr_ada" },
+          organization: ORGANIZATION,
+          myIssues: { preferences: PREFERENCES },
+          myIssuesCreatedByMe: null,
+          myIssuesSubscribedTo: null,
+          activeIssues: null,
+          backlog: null,
+          allIssues: null,
+          triage: null,
+        };
+      case "YunooWorkspaceTeams":
+        return {
+          teams: {
+            nodes: [
+              {
+                id: "team_eng",
+                key: "ENG",
+                name: "Engineering",
+                icon: null,
+                color: null,
+                cyclesEnabled: false,
+                triageEnabled: true,
+                issueCount: live().length,
+              },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceStates":
+        return {
+          workflowStates: {
+            nodes: [
+              { id: "st_todo", name: "Todo", type: "unstarted", color: "#999", position: 0 },
+              { id: "st_done", name: "Done", type: "completed", color: "#0a0", position: 1 },
+            ].map((node) => ({ ...node, team: { id: "team_eng" } })),
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceLabels":
+        return {
+          issueLabels: {
+            nodes: [
+              {
+                id: "lbl_bug",
+                name: "Bug",
+                color: "#f00",
+                isGroup: false,
+                team: { id: "team_eng" },
+                parent: null,
+              },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceUsers":
+        return {
+          users: {
+            nodes: [
+              { id: "usr_ada", name: "Ada", displayName: "ada", avatarUrl: null, active: true },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceProjectStatuses":
+        return {
+          projectStatuses: {
+            nodes: [
+              {
+                id: "ps_started",
+                name: "In Progress",
+                type: "started",
+                color: "#00f",
+                position: 1,
+              },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceProjects":
+        return { projects: { nodes: [], pageInfo: PAGE } };
+      case "YunooWorkspaceMilestones":
+        return { projectMilestones: { nodes: [], pageInfo: PAGE } };
+      case "YunooWorkspaceCycles":
+        return { cycles: { nodes: [], pageInfo: PAGE } };
+      case "YunooWorkspaceViews":
+        return {
+          customViews: {
+            nodes: [
+              {
+                id: "view_urgent",
+                name: "Urgent",
+                description: null,
+                icon: null,
+                color: null,
+                modelName: "Issue",
+                shared: true,
+                updatedAt: at(0),
+                filterData: { priority: { in: [1] } },
+                projectFilterData: null,
+                team: { id: "team_eng" },
+                owner: { id: "usr_ada" },
+                viewPreferencesValues: PREFERENCES,
+                userViewPreferences: null,
+                organizationViewPreferences: null,
+              },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceFavorites":
+        return {
+          favorites: {
+            nodes: [
+              {
+                id: "fav_urgent",
+                type: "customView",
+                sortOrder: 1,
+                folderName: null,
+                predefinedViewType: null,
+                parent: null,
+                customView: { id: "view_urgent" },
+                project: null,
+                cycle: null,
+                predefinedViewTeam: null,
+              },
+            ],
+            pageInfo: PAGE,
+          },
+        };
+      case "YunooWorkspaceIssues": {
+        const since = variables.filter?.updatedAt?.gte;
+        const matching = [...issues.values()]
+          .filter((issue) => variables.includeArchived || issue.archivedAt === null)
+          .filter((issue) => since === undefined || issue.updatedAt >= since)
+          .toSorted((left, right) => left.updatedAt.localeCompare(right.updatedAt));
+        const start = variables.after === null ? 0 : Number(variables.after);
+        const end = start + variables.first;
+        return {
+          issues: {
+            nodes: matching.slice(start, end),
+            pageInfo: { hasNextPage: end < matching.length, endCursor: String(end) },
+          },
+        };
+      }
+      default:
+        return undefined;
+    }
+  };
+
+  const http = Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) =>
+      Effect.sync(() => {
+        const body = request.body;
+        const text = body._tag === "Uint8Array" ? new TextDecoder().decode(body.body) : "{}";
+        const parsed = JSON.parse(text) as { query: string; variables: IssuesVariables };
+        const operation = /^query (\w+)/.exec(parsed.query)?.[1] ?? "?";
+        requests.push({ operation, variables: parsed.variables });
+        const data = state.online ? answer(operation, parsed.variables) : undefined;
+        const response =
+          data === undefined
+            ? new Response(JSON.stringify({ errors: [{ message: "Linear is unreachable." }] }), {
+                status: 503,
+                headers: { "content-type": "application/json" },
+              })
+            : new Response(JSON.stringify({ data }), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+              });
+        return HttpClientResponse.fromWeb(request, response);
+      }),
+    ),
+  );
+  const host = Layer.succeed(
+    IssueTrackerHost.IssueTrackerHost,
+    IssueTrackerHost.IssueTrackerHost.of({
+      credentials: {
+        get: () =>
+          Effect.sync(() =>
+            state.connected ? Option.some({ token: "lin_api_test", fields: {} }) : Option.none(),
+          ),
+      },
+    }),
+  );
+  const layer = Layer.mergeAll(
+    IssueTrackerBindings.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+    http,
+    host,
+  );
+  return { issues, state, requests, layer };
+}
+
+/** Collects one subscription's events; the subscription ends with the enclosing scope. */
+const subscribe = Effect.fn(function* () {
+  const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+  const events = yield* Queue.unbounded<LinearWorkspaceEvent>();
+  yield* workspaces.events(null).pipe(
+    Stream.runForEach((event) => Queue.offer(events, event)),
+    Effect.forkScoped,
+  );
+  return events;
+});
+
+const issueRequests = (requests: ReturnType<typeof fakeLinear>["requests"]) =>
+  requests.filter((request) => request.operation === "YunooWorkspaceIssues");
+
+describe("LinearWorkspaces", () => {
+  it.effect("reads the whole workspace page by page, then only what changed", () => {
+    const linear = fakeLinear(230);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const events = yield* subscribe();
+
+      const snapshot = yield* Queue.take(events);
+      if (snapshot.type !== "snapshot")
+        throw new Error(`expected a snapshot, got ${snapshot.type}`);
+      expect(snapshot.issues).toHaveLength(230);
+      expect(snapshot.workspace.organization).toEqual(ORGANIZATION);
+      expect(snapshot.workspace.states.map((state) => [state.id, state.teamId])).toEqual([
+        ["st_todo", "team_eng"],
+        ["st_done", "team_eng"],
+      ]);
+      expect(snapshot.workspace.views[0]).toMatchObject({
+        teamId: "team_eng",
+        filterData: { priority: { in: [1] } },
+        values: { layout: "list" },
+      });
+      expect(snapshot.workspace.favorites[0]?.customViewId).toBe("view_urgent");
+      expect(snapshot.workspace.viewPreferences).toEqual([
+        { viewType: "myIssues", preferences: PREFERENCES },
+      ]);
+      expect(snapshot.issues.find((issue) => issue.id === "iss_7")).toMatchObject({
+        teamId: "team_eng",
+        stateId: "st_todo",
+        assigneeId: "usr_ada",
+        labelIds: ["lbl_bug"],
+        priority: 2,
+        projectId: null,
+      });
+      expect((yield* Queue.take(events)).type).toBe("status");
+
+      // Every kind of record is its own request, and issues come 100 at a time.
+      expect(new Set(linear.requests.map((request) => request.operation)).size).toBe(12);
+      expect(issueRequests(linear.requests).map((request) => request.variables)).toEqual([
+        { first: 100, after: null, filter: null, includeArchived: false },
+        { first: 100, after: "100", filter: null, includeArchived: false },
+        { first: 100, after: "200", filter: null, includeArchived: false },
+      ]);
+
+      expect(yield* workspaces.list).toEqual({
+        workspaces: [{ organization: ORGANIZATION, syncedAt: expect.any(String) }],
+      });
+
+      // An issue is created, one is edited and one is archived; a write asks for a refresh.
+      linear.requests.length = 0;
+      linear.issues.set("iss_231", issueNode(231, 300));
+      linear.issues.set("iss_5", { ...issueNode(5, 301), title: "Renamed" });
+      linear.issues.set("iss_6", { ...issueNode(6, 302), archivedAt: at(302) });
+      yield* workspaces.refresh(null);
+
+      const upserted = yield* Queue.take(events);
+      expect(upserted.type === "upserted" && upserted.issues.map((issue) => issue.id)).toEqual([
+        "iss_231",
+        "iss_5",
+      ]);
+      expect(yield* Queue.take(events)).toEqual({ type: "removed", issueIds: ["iss_6"] });
+      expect(issueRequests(linear.requests).map((request) => request.variables)).toEqual([
+        {
+          first: 100,
+          after: null,
+          filter: { updatedAt: { gte: at(230) } },
+          includeArchived: true,
+        },
+      ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect(
+    "serves the stored copy after a restart and offline, then catches up by difference",
+    () => {
+      const linear = fakeLinear(12);
+      const firstRun = Effect.gen(function* () {
+        const events = yield* subscribe();
+        expect((yield* Queue.take(events)).type).toBe("snapshot");
+      }).pipe(Effect.scoped, Effect.provide(LinearWorkspaces.layer));
+      return Effect.gen(function* () {
+        yield* firstRun;
+        linear.state.online = false;
+        linear.requests.length = 0;
+
+        // The server restarts with Linear out of reach.
+        yield* Effect.gen(function* () {
+          const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+          const events = yield* subscribe();
+          const snapshot = yield* Queue.take(events);
+          expect(snapshot.type === "snapshot" && snapshot.issues.length).toBe(12);
+          let status = yield* Queue.take(events);
+          while (status.type === "status" && status.status.failure === null) {
+            status = yield* Queue.take(events);
+          }
+          expect(status).toMatchObject({
+            type: "status",
+            status: { syncedAt: expect.any(String), failure: { reason: "failed" } },
+          });
+
+          linear.state.online = true;
+          linear.issues.set("iss_3", { ...issueNode(3, 100), title: "Changed while away" });
+          yield* workspaces.refresh(null);
+          const changed = yield* Queue.take(events);
+          expect(changed.type === "upserted" && changed.issues.map((issue) => issue.title)).toEqual(
+            ["Changed while away"],
+          );
+          expect(yield* Queue.take(events)).toMatchObject({
+            type: "status",
+            status: { failure: null },
+          });
+          // The copy was picked up where it stopped: no full read of the issues.
+          expect(
+            issueRequests(linear.requests).every((request) => request.variables.filter !== null),
+          ).toBe(true);
+        }).pipe(Effect.scoped, Effect.provide(LinearWorkspaces.layer));
+      }).pipe(Effect.provide(linear.layer));
+    },
+  );
+
+  it.effect(
+    "refreshes every 30 seconds while watched, and rereads all when the count drifts",
+    () => {
+      const linear = fakeLinear(5);
+      return Effect.gen(function* () {
+        const events = yield* subscribe();
+        expect((yield* Queue.take(events)).type).toBe("snapshot");
+        expect((yield* Queue.take(events)).type).toBe("status");
+
+        linear.issues.set("iss_2", { ...issueNode(2, 50), title: "Edited" });
+        // Lets the refresh loop reach its wait before the clock moves.
+        for (let turn = 0; turn < 20; turn++) yield* Effect.yieldNow;
+        yield* TestClock.adjust("30 seconds");
+        const upserted = yield* Queue.take(events);
+        expect(upserted.type === "upserted" && upserted.issues.map((issue) => issue.id)).toEqual([
+          "iss_2",
+        ]);
+
+        // Deleted for good: no change list shows it, but Linear's count no longer matches.
+        linear.issues.delete("iss_4");
+        for (let turn = 0; turn < 20; turn++) yield* Effect.yieldNow;
+        yield* TestClock.adjust("5 minutes");
+        const snapshot = yield* Queue.take(events);
+        expect(snapshot.type === "snapshot" && snapshot.issues.map((issue) => issue.id)).toEqual([
+          "iss_1",
+          "iss_3",
+          "iss_5",
+          "iss_2",
+        ]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+      );
+    },
+  );
+
+  it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
+    const linear = fakeLinear(1);
+    linear.state.online = false;
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const refused = yield* workspaces.events(null).pipe(Stream.runHead, Effect.exit);
+      expect(Exit.isFailure(refused) && JSON.stringify(refused.cause)).toContain("failed");
+
+      linear.state.connected = false;
+      expect(yield* workspaces.list).toEqual({ workspaces: [] });
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+});

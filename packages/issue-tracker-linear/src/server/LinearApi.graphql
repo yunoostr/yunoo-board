@@ -312,3 +312,355 @@ query YunooCommentReactions($id: String!) {
     }
   }
 }
+
+# The workspace copy (LinearWorkspace.ts). One query per kind of record, each paged, so no single
+# request nears Linear's limit of 10,000 complexity points; nested lists stay small.
+
+fragment LinearWorkspaceIssue on Issue {
+  id
+  identifier
+  number
+  title
+  url
+  priority
+  estimate
+  sortOrder
+  prioritySortOrder
+  dueDate
+  createdAt
+  updatedAt
+  startedAt
+  completedAt
+  canceledAt
+  archivedAt
+  labelIds
+  team {
+    id
+  }
+  state {
+    id
+  }
+  assignee {
+    id
+  }
+  creator {
+    id
+  }
+  project {
+    id
+  }
+  projectMilestone {
+    id
+  }
+  cycle {
+    id
+  }
+  parent {
+    id
+  }
+}
+
+fragment LinearViewPreferenceValues on ViewPreferencesValues {
+  layout
+  issueGrouping
+  issueSubGrouping
+  viewOrdering
+  viewOrderingDirection
+  showCompletedIssues
+  showSubIssues
+  showEmptyGroups
+  showTriageIssues
+}
+
+query YunooWorkspaceIssues(
+  $first: Int!
+  $after: String
+  $filter: IssueFilter
+  $includeArchived: Boolean!
+) {
+  issues(
+    first: $first
+    after: $after
+    filter: $filter
+    includeArchived: $includeArchived
+    orderBy: updatedAt
+  ) {
+    nodes {
+      ...LinearWorkspaceIssue
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceOrganization {
+  viewer {
+    id
+  }
+  organization {
+    id
+    name
+    urlKey
+  }
+  myIssues: userViewPreferences(viewType: myIssues) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  myIssuesCreatedByMe: userViewPreferences(viewType: myIssuesCreatedByMe) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  myIssuesSubscribedTo: userViewPreferences(viewType: myIssuesSubscribedTo) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  activeIssues: userViewPreferences(viewType: activeIssues) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  backlog: userViewPreferences(viewType: backlog) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  allIssues: userViewPreferences(viewType: allIssues) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+  triage: userViewPreferences(viewType: triage) {
+    preferences {
+      ...LinearViewPreferenceValues
+    }
+  }
+}
+
+query YunooWorkspaceTeams($after: String) {
+  teams(first: 100, after: $after) {
+    nodes {
+      id
+      key
+      name
+      icon
+      color
+      cyclesEnabled
+      triageEnabled
+      issueCount
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceStates($after: String) {
+  workflowStates(first: 250, after: $after) {
+    nodes {
+      id
+      name
+      type
+      color
+      position
+      team {
+        id
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceLabels($after: String) {
+  issueLabels(first: 250, after: $after) {
+    nodes {
+      id
+      name
+      color
+      isGroup
+      team {
+        id
+      }
+      parent {
+        id
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceUsers($after: String) {
+  # Disabled users still hold issues.
+  users(first: 250, after: $after, includeDisabled: true) {
+    nodes {
+      id
+      name
+      displayName
+      avatarUrl
+      active
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceProjectStatuses($after: String) {
+  projectStatuses(first: 100, after: $after) {
+    nodes {
+      id
+      name
+      type
+      color
+      position
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceProjects($after: String) {
+  projects(first: 50, after: $after) {
+    nodes {
+      id
+      name
+      icon
+      color
+      url
+      priority
+      sortOrder
+      startDate
+      targetDate
+      progress
+      status {
+        id
+      }
+      lead {
+        id
+      }
+      # Each team multiplies the page's cost; a project rarely spans more than a few.
+      teams(first: 25) {
+        nodes {
+          id
+        }
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceMilestones($after: String) {
+  projectMilestones(first: 250, after: $after) {
+    nodes {
+      id
+      name
+      targetDate
+      progress
+      sortOrder
+      project {
+        id
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceCycles($after: String) {
+  cycles(first: 250, after: $after) {
+    nodes {
+      id
+      number
+      name
+      startsAt
+      endsAt
+      completedAt
+      team {
+        id
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceViews($after: String) {
+  customViews(first: 100, after: $after) {
+    nodes {
+      id
+      name
+      description
+      icon
+      color
+      modelName
+      shared
+      updatedAt
+      filterData
+      projectFilterData
+      team {
+        id
+      }
+      owner {
+        id
+      }
+      viewPreferencesValues {
+        ...LinearViewPreferenceValues
+      }
+      userViewPreferences {
+        preferences {
+          ...LinearViewPreferenceValues
+        }
+      }
+      organizationViewPreferences {
+        preferences {
+          ...LinearViewPreferenceValues
+        }
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
+query YunooWorkspaceFavorites($after: String) {
+  favorites(first: 100, after: $after) {
+    nodes {
+      id
+      type
+      sortOrder
+      folderName
+      predefinedViewType
+      parent {
+        id
+      }
+      customView {
+        id
+      }
+      project {
+        id
+      }
+      cycle {
+        id
+      }
+      predefinedViewTeam {
+        id
+      }
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}

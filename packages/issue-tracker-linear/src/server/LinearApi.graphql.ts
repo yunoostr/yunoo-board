@@ -182,12 +182,150 @@ export const LinearPageInfo = Schema.Struct({
 })
 export interface LinearPageInfo extends Schema.Struct.Type<typeof LinearPageInfo.fields> {}
 
+/** An issue is the core work item in Linear. Issues belong to a team, have a workflow status, can be assigned to users, carry a priority level, and can be organized into projects and cycles. Issues support sub-issues (parent-child hierarchy up to 10 levels deep), labels, due dates, estimates, and SLA tracking. They can also be linked to other issues via relations, attached to releases, and tracked through their full history of changes. */
+export const CommentIssueIssue = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface CommentIssueIssue extends Schema.Struct.Type<typeof CommentIssueIssue.fields> {}
+
+/** A team is the primary organizational unit in Linear. Issues belong to teams, and each team has its own workflow states, cycles, labels, and settings. Teams can be public (visible to all workspace members), private (visible only to team members), or restricted (visible only within an enclosing private-team boundary). Teams can also have sub-teams that inherit settings from their parent. */
+export const LinearWorkspaceIssueTeamTeam = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface LinearWorkspaceIssueTeamTeam extends Schema.Struct.Type<typeof LinearWorkspaceIssueTeamTeam.fields> {}
+
+/** A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams. */
+export const StateWorkflowState = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface StateWorkflowState extends Schema.Struct.Type<typeof StateWorkflowState.fields> {}
+
+/** A user that belongs to a workspace. Users can have different roles (admin, member, guest, or app) that determine their level of access. Users can be members of multiple teams, and can be active or deactivated. Guest users have limited access scoped to specific teams they are invited to. */
+export const AssigneeUser = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface AssigneeUser extends Schema.Struct.Type<typeof AssigneeUser.fields> {}
+
+/** A project is a collection of issues working toward a shared goal. Projects have start and target dates, milestones, status tracking, and progress metrics. They can span multiple teams and be grouped under initiatives. */
+export const ProjectProject = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface ProjectProject extends Schema.Struct.Type<typeof ProjectProject.fields> {}
+
+/** A milestone within a project. Milestones break a project into phases or target checkpoints, each with its own target date and set of issues. Issues can be assigned to a milestone to track progress toward that checkpoint. */
+export const ProjectMilestoneProjectMilestone = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface ProjectMilestoneProjectMilestone extends Schema.Struct.Type<typeof ProjectMilestoneProjectMilestone.fields> {}
+
+/** A time-boxed iteration (similar to a sprint) used for planning and tracking work. Cycles belong to a team and have defined start and end dates. Issues are assigned to cycles for time-based planning, and progress is tracked via completed, in-progress, and total scope. Cycles are automatically completed when their end date passes, and uncompleted issues can be carried over to the next cycle. */
+export const CycleCycle = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface CycleCycle extends Schema.Struct.Type<typeof CycleCycle.fields> {}
+
+/**
+ * `fragment LinearWorkspaceIssue on Issue`
+ *
+ * An issue is the core work item in Linear. Issues belong to a team, have a workflow status, can be assigned to users, carry a priority level, and can be organized into projects and cycles. Issues support sub-issues (parent-child hierarchy up to 10 levels deep), labels, due dates, estimates, and SLA tracking. They can also be linked to other issues via relations, attached to releases, and tracked through their full history of changes.
+ */
+export const LinearWorkspaceIssue = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** Issue's human readable identifier (e.g. ENG-123). */
+  identifier: Schema.String,
+  /** The issue's unique number, scoped to the issue's team. Together with the team key, this forms the issue's human-readable identifier (e.g., ENG-123). */
+  number: Shared.Float,
+  /** The issue's title. This is the primary human-readable summary of the work item. */
+  title: Schema.String,
+  /** Issue URL. */
+  url: Schema.String,
+  /** The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low. */
+  priority: Shared.Float,
+  /** The estimate of the complexity of the issue. The specific scale used depends on the team's estimation configuration (e.g., points, T-shirt sizes). Null if no estimate has been set. */
+  estimate: Schema.NullOr(Shared.Float),
+  /** The order of the item in relation to other items in the organization. Used for manual sorting in list views. */
+  sortOrder: Shared.Float,
+  /** The order of the item in relation to other items in the workspace, when ordered by priority. */
+  prioritySortOrder: Shared.Float,
+  /** The date at which the issue is due. */
+  dueDate: Schema.NullOr(Shared.TimelessDate),
+  /** The time at which the entity was created. */
+  createdAt: Shared.DateTime,
+  /**
+   * The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't
+   *     been updated after creation.
+   */
+  updatedAt: Shared.DateTime,
+  /** The time at which the issue was moved into started state. */
+  startedAt: Schema.NullOr(Shared.DateTime),
+  /** The time at which the issue was moved into completed state. */
+  completedAt: Schema.NullOr(Shared.DateTime),
+  /** The time at which the issue was moved into canceled state. */
+  canceledAt: Schema.NullOr(Shared.DateTime),
+  /** The time at which the entity was archived. Null if the entity has not been archived. */
+  archivedAt: Schema.NullOr(Shared.DateTime),
+  /** Identifiers of the labels associated with this issue. Can be used to query the labels directly. */
+  labelIds: Schema.Array(Schema.String),
+  /** The team that the issue belongs to. Every issue must belong to exactly one team, which determines the available workflow states, labels, and other team-specific configuration. */
+  team: LinearWorkspaceIssueTeamTeam,
+  /** The workflow state (issue status) that the issue is currently in. Workflow states represent the issue's progress through the team's workflow, such as Triage, Todo, In Progress, Done, or Canceled. */
+  state: StateWorkflowState,
+  /** The user to whom the issue is assigned. Null if the issue is unassigned. */
+  assignee: Schema.NullOr(AssigneeUser),
+  /** The user who created the issue. Null if the creator's account has been deleted or if the issue was created by an integration or system process. */
+  creator: Schema.NullOr(AssigneeUser),
+  /** The project that the issue is associated with. Null if the issue is not part of any project. */
+  project: Schema.NullOr(ProjectProject),
+  /** The project milestone that the issue is associated with. Null if the issue is not assigned to a specific milestone within its project. */
+  projectMilestone: Schema.NullOr(ProjectMilestoneProjectMilestone),
+  /** The cycle that the issue is associated with. Null if the issue is not part of any cycle. */
+  cycle: Schema.NullOr(CycleCycle),
+  /** The parent of the issue. */
+  parent: Schema.NullOr(CommentIssueIssue)
+})
+export interface LinearWorkspaceIssue extends Schema.Struct.Type<typeof LinearWorkspaceIssue.fields> {}
+
+/**
+ * `fragment LinearViewPreferenceValues on ViewPreferencesValues`
+ *
+ * The computed view preferences values for a view, containing all display settings such as layout mode, grouping, sorting, field visibility, and other visual configuration. These values represent the merged result of organization defaults and user overrides.
+ */
+export const LinearViewPreferenceValues = Schema.Struct({
+  /** The issue layout type. */
+  layout: Schema.NullOr(Schema.String),
+  /** The issue grouping. */
+  issueGrouping: Schema.NullOr(Schema.String),
+  /** The issue sub-grouping. */
+  issueSubGrouping: Schema.NullOr(Schema.String),
+  /** The issue ordering. */
+  viewOrdering: Schema.NullOr(Schema.String),
+  /** The direction of the issue ordering. */
+  viewOrderingDirection: Schema.NullOr(Schema.String),
+  /** Whether completed issues are shown and for how long. */
+  showCompletedIssues: Schema.NullOr(Schema.String),
+  /** Whether to show sub-issues. */
+  showSubIssues: Schema.NullOr(Schema.Boolean),
+  /** Whether to show empty groups. */
+  showEmptyGroups: Schema.NullOr(Schema.Boolean),
+  /** Whether to show triage issues. */
+  showTriageIssues: Schema.NullOr(Schema.Boolean)
+})
+export interface LinearViewPreferenceValues extends Schema.Struct.Type<typeof LinearViewPreferenceValues.fields> {}
+
 /** A workspace (referred to as Organization in the API). Workspaces are the root-level container for all teams, users, projects, issues, and settings. Every user belongs to at least one workspace, and all data is scoped within a workspace boundary. */
-export const Organization = Schema.Struct({
+export const YunooViewerOrganizationOrganization = Schema.Struct({
   /** The workspace's unique URL key, used in URLs to identify the workspace. */
   urlKey: Schema.String
 })
-export interface Organization extends Schema.Struct.Type<typeof Organization.fields> {}
+export interface YunooViewerOrganizationOrganization extends Schema.Struct.Type<typeof YunooViewerOrganizationOrganization.fields> {}
 
 /** A team is the primary organizational unit in Linear. Issues belong to teams, and each team has its own workflow states, cycles, labels, and settings. Teams can be public (visible to all workspace members), private (visible only to team members), or restricted (visible only within an enclosing private-team boundary). Teams can also have sub-teams that inherit settings from their parent. */
 export const YunooViewerTeamsNodesTeam = Schema.Struct({
@@ -222,7 +360,7 @@ export const YunooViewer = GraphQL.query("YunooViewer", {
     /** The currently authenticated user making the API request. */
     viewer: LinearUser,
     /** The authenticated user's workspace. */
-    organization: Organization,
+    organization: YunooViewerOrganizationOrganization,
     /** All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to. */
     teams: YunooViewerTeamsTeamConnection
   })
@@ -232,11 +370,11 @@ export declare namespace YunooViewer {
   export type Result = typeof YunooViewer.result.Type
 }
 
-export const IssueConnection = Schema.Struct({
+export const YunooIssuesIssuesIssueConnection = Schema.Struct({
   nodes: Schema.Array(LinearIssue),
   pageInfo: LinearPageInfo
 })
-export interface IssueConnection extends Schema.Struct.Type<typeof IssueConnection.fields> {}
+export interface YunooIssuesIssuesIssueConnection extends Schema.Struct.Type<typeof YunooIssuesIssuesIssueConnection.fields> {}
 
 /** `query YunooIssues` */
 export const YunooIssues = GraphQL.query("YunooIssues", {
@@ -267,7 +405,7 @@ export const YunooIssues = GraphQL.query("YunooIssues", {
   },
   result: Schema.Struct({
     /** All issues. Returns a paginated list of issues visible to the authenticated user. Can be filtered by various criteria including team, assignee, state, labels, project, and cycle. */
-    issues: IssueConnection
+    issues: YunooIssuesIssuesIssueConnection
   })
 })
 export declare namespace YunooIssues {
@@ -485,11 +623,11 @@ export const NodesLabelsIssueLabelConnection = Schema.Struct({
 })
 export interface NodesLabelsIssueLabelConnection extends Schema.Struct.Type<typeof NodesLabelsIssueLabelConnection.fields> {}
 
-export const UserConnection = Schema.Struct({
+export const MembersUserConnection = Schema.Struct({
   nodes: Schema.Array(LinearUser),
   pageInfo: LinearPageInfo
 })
-export interface UserConnection extends Schema.Struct.Type<typeof UserConnection.fields> {}
+export interface MembersUserConnection extends Schema.Struct.Type<typeof MembersUserConnection.fields> {}
 
 /** A reusable template for creating issues, projects, or documents. Templates store pre-filled field values and content as JSON data. They can be scoped to a specific team or shared across the entire workspace. Team-scoped templates may be inherited from parent teams. */
 export const Template = Schema.Struct({
@@ -528,7 +666,7 @@ export const YunooTeamTeamsNodesTeam = Schema.Struct({
   /** Labels associated with the team. */
   labels: NodesLabelsIssueLabelConnection,
   /** Users who are members of this team. Supports filtering and pagination. */
-  members: UserConnection,
+  members: MembersUserConnection,
   /** Templates associated with the team. */
   templates: TemplateConnection
 })
@@ -774,13 +912,6 @@ export declare namespace YunooIssueReactions {
   export type Result = typeof YunooIssueReactions.result.Type
 }
 
-/** An issue is the core work item in Linear. Issues belong to a team, have a workflow status, can be assigned to users, carry a priority level, and can be organized into projects and cycles. Issues support sub-issues (parent-child hierarchy up to 10 levels deep), labels, due dates, estimates, and SLA tracking. They can also be linked to other issues via relations, attached to releases, and tracked through their full history of changes. */
-export const CommentIssueIssue = Schema.Struct({
-  /** The unique identifier of the entity. */
-  id: Shared.ID
-})
-export interface CommentIssueIssue extends Schema.Struct.Type<typeof CommentIssueIssue.fields> {}
-
 /** A comment associated with an issue, project update, initiative update, document content, post, project, or initiative. Comments support rich text (ProseMirror), emoji reactions, and threaded replies via parentId. Comments can be created by workspace users or by external users through integrations (e.g., Slack, Intercom). Each comment belongs to exactly one parent entity. */
 export const Comment = Schema.Struct({
   /** The issue that the comment is associated with. Null if the comment belongs to a different parent entity type. */
@@ -817,5 +948,676 @@ export declare namespace YunooCommentReactions {
   export type Result = typeof YunooCommentReactions.result.Type
 }
 
+export const YunooWorkspaceIssuesIssuesIssueConnection = Schema.Struct({
+  nodes: Schema.Array(LinearWorkspaceIssue),
+  pageInfo: LinearPageInfo
+})
+export interface YunooWorkspaceIssuesIssuesIssueConnection extends Schema.Struct.Type<typeof YunooWorkspaceIssuesIssuesIssueConnection.fields> {}
+
+/** `query YunooWorkspaceIssues` */
+export const YunooWorkspaceIssues = GraphQL.query("YunooWorkspaceIssues", {
+  document: {
+    variables: [
+      { name: "first", body: "Int!" },
+      { name: "after", body: "String" },
+      { name: "filter", body: "IssueFilter" },
+      { name: "includeArchived", body: "Boolean!" }
+    ],
+    selections: [
+      { name: "issues", body: ["(first:$", "first", " after:$", "after", " filter:$", "filter", " includeArchived:$", "includeArchived", " orderBy:updatedAt){nodes{...LinearWorkspaceIssue}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}}"] },
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    first: Shared.Int,
+    after: Schema.optional(Schema.NullOr(Schema.String)),
+    filter: Schema.optional(Schema.NullOr(Shared.IssueFilter)),
+    includeArchived: Schema.Boolean
+  },
+  result: Schema.Struct({
+    /** All issues. Returns a paginated list of issues visible to the authenticated user. Can be filtered by various criteria including team, assignee, state, labels, project, and cycle. */
+    issues: YunooWorkspaceIssuesIssuesIssueConnection
+  })
+})
+export declare namespace YunooWorkspaceIssues {
+  export type Variables = typeof YunooWorkspaceIssues.variables.Type
+  export type Result = typeof YunooWorkspaceIssues.result.Type
+}
+
+/** A workspace (referred to as Organization in the API). Workspaces are the root-level container for all teams, users, projects, issues, and settings. Every user belongs to at least one workspace, and all data is scoped within a workspace boundary. */
+export const YunooWorkspaceOrganizationOrganizationOrganization = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The workspace's name. */
+  name: Schema.String,
+  /** The workspace's unique URL key, used in URLs to identify the workspace. */
+  urlKey: Schema.String
+})
+export interface YunooWorkspaceOrganizationOrganizationOrganization extends Schema.Struct.Type<typeof YunooWorkspaceOrganizationOrganizationOrganization.fields> {}
+
+/** The display preferences for a view, controlling layout mode (list, board, spreadsheet), grouping, sorting, column visibility, and other visual settings. View preferences exist at two levels: organization-wide defaults and per-user overrides. The effective preferences are computed by merging both layers, with user preferences taking priority. */
+export const ViewPreferences = Schema.Struct({
+  /** The view preferences values, containing layout, grouping, sorting, and field visibility settings. */
+  preferences: LinearViewPreferenceValues
+})
+export interface ViewPreferences extends Schema.Struct.Type<typeof ViewPreferences.fields> {}
+
+/** `query YunooWorkspaceOrganization` */
+export const YunooWorkspaceOrganization = GraphQL.query("YunooWorkspaceOrganization", {
+  document: {
+    variables: [],
+    selections: [
+      { name: "viewer", body: ["{id}"] },
+      { name: "organization", body: ["{id name urlKey}"] },
+      { alias: "myIssues", name: "userViewPreferences", body: ["(viewType:myIssues){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "myIssuesCreatedByMe", name: "userViewPreferences", body: ["(viewType:myIssuesCreatedByMe){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "myIssuesSubscribedTo", name: "userViewPreferences", body: ["(viewType:myIssuesSubscribedTo){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "activeIssues", name: "userViewPreferences", body: ["(viewType:activeIssues){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "backlog", name: "userViewPreferences", body: ["(viewType:backlog){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "allIssues", name: "userViewPreferences", body: ["(viewType:allIssues){preferences{...LinearViewPreferenceValues}}"] },
+      { alias: "triage", name: "userViewPreferences", body: ["(viewType:triage){preferences{...LinearViewPreferenceValues}}"] }
+    ],
+    fragments: [
+      { name: "LinearViewPreferenceValues", body: ["on ViewPreferencesValues{layout issueGrouping issueSubGrouping viewOrdering viewOrderingDirection showCompletedIssues showSubIssues showEmptyGroups showTriageIssues}"] }
+    ]
+  },
+  result: Schema.Struct({
+    /** The currently authenticated user making the API request. */
+    viewer: AssigneeUser,
+    /** The authenticated user's workspace. */
+    organization: YunooWorkspaceOrganizationOrganizationOrganization,
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    myIssues: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    myIssuesCreatedByMe: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    myIssuesSubscribedTo: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    activeIssues: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    backlog: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    allIssues: Schema.NullOr(ViewPreferences),
+    /** The authenticated user's workspace-level view display preferences for a view type. Returns the user-type preferences that are not scoped to a team, project, or other entity. Null if the user has not customized the view. */
+    triage: Schema.NullOr(ViewPreferences)
+  })
+})
+export declare namespace YunooWorkspaceOrganization {
+  export type Variables = typeof YunooWorkspaceOrganization.variables.Type
+  export type Result = typeof YunooWorkspaceOrganization.result.Type
+}
+
+/** A team is the primary organizational unit in Linear. Issues belong to teams, and each team has its own workflow states, cycles, labels, and settings. Teams can be public (visible to all workspace members), private (visible only to team members), or restricted (visible only within an enclosing private-team boundary). Teams can also have sub-teams that inherit settings from their parent. */
+export const YunooWorkspaceTeamsTeamsNodesTeam = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The team's unique key, used as a prefix in issue identifiers (e.g., 'ENG' in 'ENG-123') and in URLs. */
+  key: Schema.String,
+  /** The team's name. */
+  name: Schema.String,
+  /** The icon of the team. */
+  icon: Schema.NullOr(Schema.String),
+  /** The team's color. */
+  color: Schema.NullOr(Schema.String),
+  /** Whether the team uses cycles for sprint-style issue management. */
+  cyclesEnabled: Schema.Boolean,
+  /** Whether triage mode is enabled for the team. When enabled, issues created by non-members or integrations are routed to a triage state for review before entering the normal workflow. */
+  triageEnabled: Schema.Boolean,
+  /** The total number of issues in the team. By default excludes archived issues; use the includeArchived argument to include them. */
+  issueCount: Shared.Int
+})
+export interface YunooWorkspaceTeamsTeamsNodesTeam extends Schema.Struct.Type<typeof YunooWorkspaceTeamsTeamsNodesTeam.fields> {}
+
+export const YunooWorkspaceTeamsTeamsTeamConnection = Schema.Struct({
+  nodes: Schema.Array(YunooWorkspaceTeamsTeamsNodesTeam),
+  pageInfo: LinearPageInfo
+})
+export interface YunooWorkspaceTeamsTeamsTeamConnection extends Schema.Struct.Type<typeof YunooWorkspaceTeamsTeamsTeamConnection.fields> {}
+
+/** `query YunooWorkspaceTeams` */
+export const YunooWorkspaceTeams = GraphQL.query("YunooWorkspaceTeams", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "teams", body: ["(first:100 after:$", "after", "){nodes{id key name icon color cyclesEnabled triageEnabled issueCount}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to. */
+    teams: YunooWorkspaceTeamsTeamsTeamConnection
+  })
+})
+export declare namespace YunooWorkspaceTeams {
+  export type Variables = typeof YunooWorkspaceTeams.variables.Type
+  export type Result = typeof YunooWorkspaceTeams.result.Type
+}
+
+/** A state in a team's workflow, representing an issue status such as Triage, Backlog, Todo, In Progress, In Review, Done, or Canceled. Each team has its own set of workflow states that define the progression of issues through the team's process. Workflow states have a type that categorizes them (triage, backlog, unstarted, started, completed, canceled), a position that determines their display order, and a color for visual identification. States can be inherited from parent teams to sub-teams. */
+export const NodesWorkflowState = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The state's human-readable name (e.g., 'In Progress', 'Done', 'Backlog'). */
+  name: Schema.String,
+  /** The type of the state. One of "triage", "backlog", "unstarted", "started", "completed", "canceled", "duplicate". */
+  type: Schema.String,
+  /** The state's UI color as a HEX string. */
+  color: Schema.String,
+  /** The position of the state in the team's workflow. States are displayed in ascending order of position within their type group. */
+  position: Shared.Float,
+  /** The team that this workflow state belongs to. Each team has its own set of workflow states. */
+  team: LinearWorkspaceIssueTeamTeam
+})
+export interface NodesWorkflowState extends Schema.Struct.Type<typeof NodesWorkflowState.fields> {}
+
+export const WorkflowStatesWorkflowStateConnection = Schema.Struct({
+  nodes: Schema.Array(NodesWorkflowState),
+  pageInfo: LinearPageInfo
+})
+export interface WorkflowStatesWorkflowStateConnection extends Schema.Struct.Type<typeof WorkflowStatesWorkflowStateConnection.fields> {}
+
+/** `query YunooWorkspaceStates` */
+export const YunooWorkspaceStates = GraphQL.query("YunooWorkspaceStates", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "workflowStates", body: ["(first:250 after:$", "after", "){nodes{id name type color position team{id}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All issue workflow states (issue statuses). Returns a paginated list of workflow states visible to the authenticated user, across all teams they have access to. */
+    workflowStates: WorkflowStatesWorkflowStateConnection
+  })
+})
+export declare namespace YunooWorkspaceStates {
+  export type Variables = typeof YunooWorkspaceStates.variables.Type
+  export type Result = typeof YunooWorkspaceStates.result.Type
+}
+
+/** Labels that can be associated with issues. Labels help categorize and filter issues across a workspace. They can be workspace-level (shared across all teams) or team-scoped. Labels have a color for visual identification and can be organized hierarchically into groups, where a parent label acts as a group containing child labels. Labels may also be inherited from parent teams to sub-teams. */
+export const ParentIssueLabel = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface ParentIssueLabel extends Schema.Struct.Type<typeof ParentIssueLabel.fields> {}
+
+/** Labels that can be associated with issues. Labels help categorize and filter issues across a workspace. They can be workspace-level (shared across all teams) or team-scoped. Labels have a color for visual identification and can be organized hierarchically into groups, where a parent label acts as a group containing child labels. Labels may also be inherited from parent teams to sub-teams. */
+export const NodesIssueLabel = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The label's name. */
+  name: Schema.String,
+  /** The label's color as a HEX string (e.g., '#EB5757'). Used for visual identification of the label in the UI. */
+  color: Schema.String,
+  /** Whether the label is a group. When true, this label acts as a container for child labels and cannot be directly applied to issues or projects. When false, the label can be directly applied. */
+  isGroup: Schema.Boolean,
+  /** The team that the label is scoped to. If null, the label is a workspace-level label available to all teams in the workspace. */
+  team: Schema.NullOr(LinearWorkspaceIssueTeamTeam),
+  /** The parent label. */
+  parent: Schema.NullOr(ParentIssueLabel)
+})
+export interface NodesIssueLabel extends Schema.Struct.Type<typeof NodesIssueLabel.fields> {}
+
+export const IssueLabelsIssueLabelConnection = Schema.Struct({
+  nodes: Schema.Array(NodesIssueLabel),
+  pageInfo: LinearPageInfo
+})
+export interface IssueLabelsIssueLabelConnection extends Schema.Struct.Type<typeof IssueLabelsIssueLabelConnection.fields> {}
+
+/** `query YunooWorkspaceLabels` */
+export const YunooWorkspaceLabels = GraphQL.query("YunooWorkspaceLabels", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "issueLabels", body: ["(first:250 after:$", "after", "){nodes{id name color isGroup team{id}parent{id}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All issue labels. Returns a paginated list of labels visible to the authenticated user, including both workspace-level and team-scoped labels. */
+    issueLabels: IssueLabelsIssueLabelConnection
+  })
+})
+export declare namespace YunooWorkspaceLabels {
+  export type Variables = typeof YunooWorkspaceLabels.variables.Type
+  export type Result = typeof YunooWorkspaceLabels.result.Type
+}
+
+/** A user that belongs to a workspace. Users can have different roles (admin, member, guest, or app) that determine their level of access. Users can be members of multiple teams, and can be active or deactivated. Guest users have limited access scoped to specific teams they are invited to. */
+export const NodesUser = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The user's full name. */
+  name: Schema.String,
+  /** The user's display (nick) name. Must be unique within the workspace. */
+  displayName: Schema.String,
+  /** An URL to the user's avatar image. */
+  avatarUrl: Schema.NullOr(Schema.String),
+  /** Whether the user account is active or disabled (suspended). */
+  active: Schema.Boolean
+})
+export interface NodesUser extends Schema.Struct.Type<typeof NodesUser.fields> {}
+
+export const UsersUserConnection = Schema.Struct({
+  nodes: Schema.Array(NodesUser),
+  pageInfo: LinearPageInfo
+})
+export interface UsersUserConnection extends Schema.Struct.Type<typeof UsersUserConnection.fields> {}
+
+/** `query YunooWorkspaceUsers` */
+export const YunooWorkspaceUsers = GraphQL.query("YunooWorkspaceUsers", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "users", body: ["(first:250 after:$", "after", " includeDisabled:true){nodes{id name displayName avatarUrl active}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All users in the workspace. Supports filtering, sorting, and pagination. */
+    users: UsersUserConnection
+  })
+})
+export declare namespace YunooWorkspaceUsers {
+  export type Variables = typeof YunooWorkspaceUsers.variables.Type
+  export type Result = typeof YunooWorkspaceUsers.result.Type
+}
+
+/** A custom project status within a workspace. Statuses are grouped by type (backlog, planned, started, paused, completed, canceled) and define the lifecycle stages a project can move through. Each workspace can customize the names and colors of its project statuses. */
+export const NodesProjectStatus = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The name of the status. */
+  name: Schema.String,
+  /** The category type of the project status (e.g., backlog, planned, started, paused, completed, canceled). Determines the status's behavior and position in the project lifecycle. */
+  type: GraphQL.enumLiterals(Shared.ProjectStatusType.literals),
+  /** The color of the status as a HEX string, used for display in the UI. */
+  color: Schema.String,
+  /** The position of the status within its type group in the workspace's project flow. Used for ordering statuses of the same type. */
+  position: Shared.Float
+})
+export interface NodesProjectStatus extends Schema.Struct.Type<typeof NodesProjectStatus.fields> {}
+
+export const ProjectStatusConnection = Schema.Struct({
+  nodes: Schema.Array(NodesProjectStatus),
+  pageInfo: LinearPageInfo
+})
+export interface ProjectStatusConnection extends Schema.Struct.Type<typeof ProjectStatusConnection.fields> {}
+
+/** `query YunooWorkspaceProjectStatuses` */
+export const YunooWorkspaceProjectStatuses = GraphQL.query("YunooWorkspaceProjectStatuses", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "projectStatuses", body: ["(first:100 after:$", "after", "){nodes{id name type color position}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** Returns all project statuses in the workspace. */
+    projectStatuses: ProjectStatusConnection
+  })
+})
+export declare namespace YunooWorkspaceProjectStatuses {
+  export type Variables = typeof YunooWorkspaceProjectStatuses.variables.Type
+  export type Result = typeof YunooWorkspaceProjectStatuses.result.Type
+}
+
+/** A custom project status within a workspace. Statuses are grouped by type (backlog, planned, started, paused, completed, canceled) and define the lifecycle stages a project can move through. Each workspace can customize the names and colors of its project statuses. */
+export const StatusProjectStatus = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface StatusProjectStatus extends Schema.Struct.Type<typeof StatusProjectStatus.fields> {}
+
+export const NodesTeamsTeamConnection = Schema.Struct({
+  nodes: Schema.Array(LinearWorkspaceIssueTeamTeam)
+})
+export interface NodesTeamsTeamConnection extends Schema.Struct.Type<typeof NodesTeamsTeamConnection.fields> {}
+
+/** A project is a collection of issues working toward a shared goal. Projects have start and target dates, milestones, status tracking, and progress metrics. They can span multiple teams and be grouped under initiatives. */
+export const NodesProject = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The name of the project. */
+  name: Schema.String,
+  /** The icon of the project. Can be an emoji or a decorative icon type. */
+  icon: Schema.NullOr(Schema.String),
+  /** The project's color as a HEX string. Used in the UI to visually identify the project. */
+  color: Schema.String,
+  /** Project URL. */
+  url: Schema.String,
+  /** The priority of the project. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low. */
+  priority: Shared.Int,
+  /** The sort order for the project within the workspace. Used for manual ordering in list views. */
+  sortOrder: Shared.Float,
+  /** The estimated start date of the project. Null if no start date is set. */
+  startDate: Schema.NullOr(Shared.TimelessDate),
+  /** The estimated completion date of the project. Null if no target date is set. */
+  targetDate: Schema.NullOr(Shared.TimelessDate),
+  /** The overall progress of the project. This is the (completed estimate points + 0.25 * in progress estimate points) / total estimate points. */
+  progress: Shared.Float,
+  /** The current project status. Defines the project's position in its lifecycle (e.g., backlog, planned, started, paused, completed, canceled). */
+  status: StatusProjectStatus,
+  /** The user who leads the project. The project lead is typically responsible for posting status updates and driving the project to completion. Null if no lead is assigned. */
+  lead: Schema.NullOr(AssigneeUser),
+  /** Teams associated with this project. */
+  teams: NodesTeamsTeamConnection
+})
+export interface NodesProject extends Schema.Struct.Type<typeof NodesProject.fields> {}
+
+export const ProjectConnection = Schema.Struct({
+  nodes: Schema.Array(NodesProject),
+  pageInfo: LinearPageInfo
+})
+export interface ProjectConnection extends Schema.Struct.Type<typeof ProjectConnection.fields> {}
+
+/** `query YunooWorkspaceProjects` */
+export const YunooWorkspaceProjects = GraphQL.query("YunooWorkspaceProjects", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "projects", body: ["(first:50 after:$", "after", "){nodes{id name icon color url priority sortOrder startDate targetDate progress status{id}lead{id}teams(first:25){nodes{id}}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** Returns all projects in the workspace, with optional filtering and sorting. */
+    projects: ProjectConnection
+  })
+})
+export declare namespace YunooWorkspaceProjects {
+  export type Variables = typeof YunooWorkspaceProjects.variables.Type
+  export type Result = typeof YunooWorkspaceProjects.result.Type
+}
+
+/** A milestone within a project. Milestones break a project into phases or target checkpoints, each with its own target date and set of issues. Issues can be assigned to a milestone to track progress toward that checkpoint. */
+export const NodesProjectMilestone = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The name of the project milestone. */
+  name: Schema.String,
+  /** The planned completion date of the milestone. Null if no target date is set. */
+  targetDate: Schema.NullOr(Shared.TimelessDate),
+  /** The progress % of the project milestone. */
+  progress: Shared.Float,
+  /** The order of the milestone in relation to other milestones within a project. */
+  sortOrder: Shared.Float,
+  /** The project that this milestone belongs to. */
+  project: ProjectProject
+})
+export interface NodesProjectMilestone extends Schema.Struct.Type<typeof NodesProjectMilestone.fields> {}
+
+export const ProjectMilestoneConnection = Schema.Struct({
+  nodes: Schema.Array(NodesProjectMilestone),
+  pageInfo: LinearPageInfo
+})
+export interface ProjectMilestoneConnection extends Schema.Struct.Type<typeof ProjectMilestoneConnection.fields> {}
+
+/** `query YunooWorkspaceMilestones` */
+export const YunooWorkspaceMilestones = GraphQL.query("YunooWorkspaceMilestones", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "projectMilestones", body: ["(first:250 after:$", "after", "){nodes{id name targetDate progress sortOrder project{id}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** Returns all project milestones in the workspace, with optional filtering. */
+    projectMilestones: ProjectMilestoneConnection
+  })
+})
+export declare namespace YunooWorkspaceMilestones {
+  export type Variables = typeof YunooWorkspaceMilestones.variables.Type
+  export type Result = typeof YunooWorkspaceMilestones.result.Type
+}
+
+/** A time-boxed iteration (similar to a sprint) used for planning and tracking work. Cycles belong to a team and have defined start and end dates. Issues are assigned to cycles for time-based planning, and progress is tracked via completed, in-progress, and total scope. Cycles are automatically completed when their end date passes, and uncompleted issues can be carried over to the next cycle. */
+export const NodesCycle = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The auto-incrementing number of the cycle, unique within its team. This value is assigned automatically by the database and cannot be set on creation. */
+  number: Shared.Float,
+  /** The custom name of the cycle. If not set, the cycle is displayed using its number (e.g., "Cycle 5"). */
+  name: Schema.NullOr(Schema.String),
+  /** The start date and time of the cycle. */
+  startsAt: Shared.DateTime,
+  /** The end date and time of the cycle. When a cycle is completed prematurely, this is updated to match the completion time. When cycles are disabled, both endsAt and completedAt are set to the current time. */
+  endsAt: Shared.DateTime,
+  /** The completion time of the cycle. If null, the cycle has not been completed yet. A cycle is completed either when its end date passes or when it is manually completed early. */
+  completedAt: Schema.NullOr(Shared.DateTime),
+  /** The team that the cycle belongs to. Each cycle is scoped to exactly one team. */
+  team: LinearWorkspaceIssueTeamTeam
+})
+export interface NodesCycle extends Schema.Struct.Type<typeof NodesCycle.fields> {}
+
+export const CycleConnection = Schema.Struct({
+  nodes: Schema.Array(NodesCycle),
+  pageInfo: LinearPageInfo
+})
+export interface CycleConnection extends Schema.Struct.Type<typeof CycleConnection.fields> {}
+
+/** `query YunooWorkspaceCycles` */
+export const YunooWorkspaceCycles = GraphQL.query("YunooWorkspaceCycles", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "cycles", body: ["(first:250 after:$", "after", "){nodes{id number name startsAt endsAt completedAt team{id}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All cycles accessible to the user. */
+    cycles: CycleConnection
+  })
+})
+export declare namespace YunooWorkspaceCycles {
+  export type Variables = typeof YunooWorkspaceCycles.variables.Type
+  export type Result = typeof YunooWorkspaceCycles.result.Type
+}
+
+/** A custom view built from a saved filter, sort, and grouping configuration. Views can be personal (visible only to the owner) or shared with the entire workspace. They define which issues, projects, initiatives, or feed items are displayed and how they are organized. Views can optionally be scoped to a team, project, or initiative. */
+export const NodesCustomView = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The name of the custom view, displayed in the sidebar and navigation. */
+  name: Schema.String,
+  /** The description of the custom view. */
+  description: Schema.NullOr(Schema.String),
+  /** The icon of the custom view. Can be an emoji or a decorative icon identifier. */
+  icon: Schema.NullOr(Schema.String),
+  /** The hex color code of the custom view icon. */
+  color: Schema.NullOr(Schema.String),
+  /** The entity type this view displays. Determined by which filter is set: "Project" if projectFilterData is set, "Initiative" if initiativeFilterData is set, "FeedItem" if feedItemFilterData is set, or "Issue" by default. */
+  modelName: Schema.String,
+  /** Whether the custom view is shared with everyone in the organization. Shared views appear in the workspace sidebar for all members. Personal (non-shared) views are only visible to their owner. */
+  shared: Schema.Boolean,
+  /**
+   * The last time at which the entity was meaningfully updated. This is the same as the creation time if the entity hasn't
+   *     been updated after creation.
+   */
+  updatedAt: Shared.DateTime,
+  /** The structured filter applied to issues in the custom view. Used when the view's modelName is "Issue". */
+  filterData: Shared.JSONObject,
+  /** The filter applied to projects in the custom view. When set, this view displays projects instead of issues. */
+  projectFilterData: Schema.NullOr(Shared.JSONObject),
+  /** The team that the custom view is scoped to. Null if the view is workspace-wide or scoped to a project/initiative instead. */
+  team: Schema.NullOr(LinearWorkspaceIssueTeamTeam),
+  /** The user who owns the custom view. For personal views, only the owner can see and edit the view. */
+  owner: AssigneeUser,
+  /** The computed view preferences values for this custom view, merging organization defaults with user overrides and system defaults. Use this for the effective display settings rather than reading raw preferences directly. */
+  viewPreferencesValues: Schema.NullOr(LinearViewPreferenceValues),
+  /** The current user's personal view preferences for this custom view, if they have set any. */
+  userViewPreferences: Schema.NullOr(ViewPreferences),
+  /** The workspace-level default view preferences for this custom view, if any have been set. */
+  organizationViewPreferences: Schema.NullOr(ViewPreferences)
+})
+export interface NodesCustomView extends Schema.Struct.Type<typeof NodesCustomView.fields> {}
+
+export const CustomViewConnection = Schema.Struct({
+  nodes: Schema.Array(NodesCustomView),
+  pageInfo: LinearPageInfo
+})
+export interface CustomViewConnection extends Schema.Struct.Type<typeof CustomViewConnection.fields> {}
+
+/** `query YunooWorkspaceViews` */
+export const YunooWorkspaceViews = GraphQL.query("YunooWorkspaceViews", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "customViews", body: ["(first:100 after:$", "after", "){nodes{id name description icon color modelName shared updatedAt filterData projectFilterData team{id}owner{id}viewPreferencesValues{...LinearViewPreferenceValues}userViewPreferences{preferences{...LinearViewPreferenceValues}}organizationViewPreferences{preferences{...LinearViewPreferenceValues}}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearViewPreferenceValues", body: ["on ViewPreferencesValues{layout issueGrouping issueSubGrouping viewOrdering viewOrderingDirection showCompletedIssues showSubIssues showEmptyGroups showTriageIssues}"] },
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All custom views accessible to the user, including personal views and shared workspace views. Excludes views scoped to a specific project or initiative. */
+    customViews: CustomViewConnection
+  })
+})
+export declare namespace YunooWorkspaceViews {
+  export type Variables = typeof YunooWorkspaceViews.variables.Type
+  export type Result = typeof YunooWorkspaceViews.result.Type
+}
+
+/** A user's bookmarked item that appears in their sidebar for quick access. Favorites can reference various entity types including issues, projects, cycles, views, documents, initiatives, labels, users, customers, dashboards, pull requests, and Agent conversations. Favorites can be organized into folders and ordered by the user. Each favorite is owned by a single user and links to exactly one target entity (or is a folder containing other favorites). */
+export const ParentFavorite = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface ParentFavorite extends Schema.Struct.Type<typeof ParentFavorite.fields> {}
+
+/** A custom view built from a saved filter, sort, and grouping configuration. Views can be personal (visible only to the owner) or shared with the entire workspace. They define which issues, projects, initiatives, or feed items are displayed and how they are organized. Views can optionally be scoped to a team, project, or initiative. */
+export const CustomViewCustomView = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID
+})
+export interface CustomViewCustomView extends Schema.Struct.Type<typeof CustomViewCustomView.fields> {}
+
+/** A user's bookmarked item that appears in their sidebar for quick access. Favorites can reference various entity types including issues, projects, cycles, views, documents, initiatives, labels, users, customers, dashboards, pull requests, and Agent conversations. Favorites can be organized into folders and ordered by the user. Each favorite is owned by a single user and links to exactly one target entity (or is a folder containing other favorites). */
+export const NodesFavorite = Schema.Struct({
+  /** The unique identifier of the entity. */
+  id: Shared.ID,
+  /** The type of entity this favorite references, such as 'issue', 'project', 'cycle', 'customView', 'document', 'folder', etc. Determines which associated entity field is populated. */
+  type: Schema.String,
+  /** The position of this item in the user's favorites list. Lower values appear first. Used to maintain user-defined ordering within the sidebar. */
+  sortOrder: Shared.Float,
+  /** The name of the folder. Only applies to favorites of type folder. */
+  folderName: Schema.NullOr(Schema.String),
+  /** The type of favorited predefined view (e.g., 'allIssues', 'activeCycle', 'backlog', 'triage'). Only populated when the favorite type is 'predefinedView'. */
+  predefinedViewType: Schema.NullOr(Schema.String),
+  /** The parent folder of the favorite. Null if the favorite is at the top level of the sidebar. Only favorites of type 'folder' can be parents. */
+  parent: Schema.NullOr(ParentFavorite),
+  /** The favorited custom view. */
+  customView: Schema.NullOr(CustomViewCustomView),
+  /** The favorited project. */
+  project: Schema.NullOr(ProjectProject),
+  /** The favorited cycle. */
+  cycle: Schema.NullOr(CycleCycle),
+  /** The team of the favorited predefined view. */
+  predefinedViewTeam: Schema.NullOr(LinearWorkspaceIssueTeamTeam)
+})
+export interface NodesFavorite extends Schema.Struct.Type<typeof NodesFavorite.fields> {}
+
+export const FavoriteConnection = Schema.Struct({
+  nodes: Schema.Array(NodesFavorite),
+  pageInfo: LinearPageInfo
+})
+export interface FavoriteConnection extends Schema.Struct.Type<typeof FavoriteConnection.fields> {}
+
+/** `query YunooWorkspaceFavorites` */
+export const YunooWorkspaceFavorites = GraphQL.query("YunooWorkspaceFavorites", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "favorites", body: ["(first:100 after:$", "after", "){nodes{id type sortOrder folderName predefinedViewType parent{id}customView{id}project{id}cycle{id}predefinedViewTeam{id}}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** The authenticated user's favorites. Returns all bookmarked items that appear in the user's sidebar. */
+    favorites: FavoriteConnection
+  })
+})
+export declare namespace YunooWorkspaceFavorites {
+  export type Variables = typeof YunooWorkspaceFavorites.variables.Type
+  export type Result = typeof YunooWorkspaceFavorites.result.Type
+}
+
 /** Every operation in LinearApi.graphql. */
-export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions)
+export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)

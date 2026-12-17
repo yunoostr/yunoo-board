@@ -515,6 +515,12 @@ import {
   YunooIssueViewSaveInput,
 } from "./issues.ts";
 import {
+  LinearWorkspaceError,
+  LinearWorkspaceEvent,
+  LinearWorkspaceList,
+  LinearWorkspaceSubscribeInput,
+} from "./linear.ts";
+import {
   ProjectCloneActionInput,
   ProjectCloneActionResult,
   ProjectCloneListEvent,
@@ -806,6 +812,8 @@ export const WS_METHODS = {
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
+  linearListWorkspaces: "linear.listWorkspaces",
+  linearSubscribeWorkspace: "linear.subscribeWorkspace",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1682,6 +1690,27 @@ const WsIssueTrackersBindProjectRpc = Rpc.make(WS_METHODS.issueTrackersBindProje
   payload: IssueTrackerBindProjectInput,
   success: Schema.Void,
   error: IssueTrackerRpcError,
+});
+
+const LinearRpcError = Schema.Union([LinearWorkspaceError, EnvironmentAuthorizationError]);
+
+/** Every connected Linear account, with the workspace it reaches when the server knows it. */
+const WsLinearListWorkspacesRpc = Rpc.make(WS_METHODS.linearListWorkspaces, {
+  payload: Schema.Struct({}),
+  success: LinearWorkspaceList,
+  error: LinearRpcError,
+});
+
+/**
+ * The server's copy of one Linear workspace, then its changes. The server refreshes the copy
+ * while someone is subscribed. A server older than this method ends the stream with an
+ * "Unknown request tag" defect.
+ */
+const WsLinearSubscribeWorkspaceRpc = Rpc.make(WS_METHODS.linearSubscribeWorkspace, {
+  payload: LinearWorkspaceSubscribeInput,
+  success: LinearWorkspaceEvent,
+  error: LinearRpcError,
+  stream: true,
 });
 
 const WsSourceControlLookupRepositoryRpc = Rpc.make(WS_METHODS.sourceControlLookupRepository, {
@@ -2895,6 +2924,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersListRpc,
   WsIssueTrackersConnectRpc,
   WsIssueTrackersBindProjectRpc,
+  WsLinearListWorkspacesRpc,
+  WsLinearSubscribeWorkspaceRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,

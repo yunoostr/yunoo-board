@@ -35,6 +35,7 @@ import {
   issueTrackerSecretName,
 } from "./IssueTrackerHostLive.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
+import * as LinearWorkspaces from "./LinearWorkspaces.ts";
 
 const decoder = new TextDecoder();
 
@@ -65,6 +66,8 @@ const make = Effect.gen(function* () {
   // between a check and the write that relied on it.
   const accountLock = yield* Semaphore.make(1);
   const random = yield* SecureRandom.SecureRandom;
+  // Optional so tests of the settings need not stand up the copies; the server provides them.
+  const linearWorkspaces = yield* Effect.serviceOption(LinearWorkspaces.LinearWorkspaces);
 
   const requireTracker = (
     tracker: IssueTrackerKind,
@@ -212,6 +215,12 @@ const make = Effect.gen(function* () {
     yield* bindings
       .removeAccount({ tracker: api.kind, accountId })
       .pipe(Effect.mapError(secretFailure(api.kind, "The project bindings could not be cleared.")));
+    // Nobody can read the workspace any more, so the server keeps no copy of it.
+    if (Option.isSome(linearWorkspaces) && api.kind === LinearWorkspaces.LINEAR) {
+      yield* linearWorkspaces.value
+        .forget(accountId)
+        .pipe(Effect.mapError(secretFailure(api.kind, "The workspace copy could not be removed.")));
+    }
     return disconnected(api, accountId);
   });
 
