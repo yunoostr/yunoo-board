@@ -2,7 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type MouseEvent as ReactMouseEvent, useState } from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
@@ -76,6 +76,7 @@ function BotRow(props: {
   const [collapsed, setCollapsed] = useState(false);
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.bot.id,
+    disabled: !props.canEdit,
   });
   const showMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
@@ -125,13 +126,21 @@ function BotRow(props: {
       className={cn("list-none", isDragging && "relative z-10 rounded-md bg-sidebar shadow-md")}
       data-mood={mood}
     >
-      <div className="relative flex items-center">
+      <div className="group/bot relative flex items-center">
+        {props.canEdit ? (
+          // The whole row drags; the grip only tells so on hover.
+          <GripVerticalIcon
+            aria-hidden
+            data-testid={`sidebar-grip-${props.bot.id}`}
+            className="pointer-events-none absolute start-0.5 size-3 text-sidebar-muted-foreground opacity-0 group-hover/bot:opacity-100"
+          />
+        ) : null}
         <button
           type="button"
           onClick={props.onOpen}
           onContextMenu={handleContextMenu}
           data-testid={`sidebar-bot-${props.bot.id}`}
-          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md ps-4 pe-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
           {props.bot.picture.kind === "yunoo" ? (
             <Bouille

@@ -1,8 +1,17 @@
 import { type Bot, BotGroupId, BotId, IsoDateTime } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyBotEvent, completeBotLayout, moveBotInLayout, removeBotGroup } from "./bots.ts";
+import {
+  applyBotEvent,
+  botLayoutStatus,
+  completeBotLayout,
+  moveBotInLayout,
+  removeBotGroup,
+} from "./bots.ts";
 
 const decodeBotId = Schema.decodeSync(BotId);
 const decodeIso = Schema.decodeSync(IsoDateTime);
@@ -79,5 +88,36 @@ describe("bot layout", () => {
       BotGroupId.make("g"),
     );
     expect(layout).toEqual({ ungrouped: [id("a"), id("b"), id("c")], groups: [] });
+  });
+});
+
+describe("botLayoutStatus", () => {
+  const layout = { ungrouped: [], groups: [] };
+  const unknownTag = Cause.die("Unknown request tag: bots.layoutSubscribe");
+
+  it("is loading before any answer", () => {
+    expect(botLayoutStatus(AsyncResult.initial())).toBe("loading");
+  });
+
+  it("is ready with a layout", () => {
+    expect(botLayoutStatus(AsyncResult.success(layout))).toBe("ready");
+  });
+
+  it("is unsupported when the first subscription dies on an unknown request tag", () => {
+    expect(botLayoutStatus(AsyncResult.failure(unknownTag))).toBe("unsupported");
+  });
+
+  it("is failed for any other first failure", () => {
+    expect(botLayoutStatus(AsyncResult.failure(Cause.fail("boom")))).toBe("failed");
+  });
+
+  it("stays ready when it fails after a layout arrived", () => {
+    expect(
+      botLayoutStatus(
+        AsyncResult.failureWithPrevious(unknownTag, {
+          previous: Option.some(AsyncResult.success(layout)),
+        }),
+      ),
+    ).toBe("ready");
   });
 });

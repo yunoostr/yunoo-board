@@ -1,5 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { completeBotLayout, createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
+import {
+  type BotLayoutStatus,
+  botLayoutStatus,
+  completeBotLayout,
+  createBotEnvironmentAtoms,
+} from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
 import type {
   Bot,
@@ -9,7 +14,7 @@ import type {
   BotMessage,
   EnvironmentId,
 } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { useContext } from "react";
 
 import {
@@ -61,6 +66,8 @@ interface EnvironmentBotLayout {
   readonly layout: BotLayout;
   /** False until the server has sent the layout: `layout` is then the default order, not the saved one. */
   readonly loaded: boolean;
+  /** `unsupported`: the server is older than 0.4.1 and cannot order or group bots; `failed`: it did not answer for another reason. */
+  readonly status: BotLayoutStatus;
 }
 
 const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotLayout> =>
@@ -68,14 +75,14 @@ const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotL
     const bots = get(environmentQueryDataAtom(botEnvironment.list({ environmentId, input: {} })));
     if (bots === null || bots.length === 0) return [];
     // Until the layout arrives, the bots keep the order they were made in.
-    const saved = get(
-      environmentQueryDataAtom(botEnvironment.layout({ environmentId, input: {} })),
-    );
+    const result = get(botEnvironment.layout({ environmentId, input: {} }));
+    const saved = AsyncResult.getOrElse(result, () => null);
     return [
       {
         environmentId,
         layout: completeBotLayout(bots, saved ?? NO_LAYOUT),
         loaded: saved !== null,
+        status: botLayoutStatus(result),
       },
     ];
   }),
