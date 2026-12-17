@@ -1,5 +1,12 @@
 import { unansweredMessagesFrom } from "@yunoo/client-runtime/state/botMail";
-import type { Bot, BotId, BotMessage, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import {
+  type Bot,
+  type BotId,
+  type BotMessage,
+  type EnvironmentId,
+  isListedThreadLineage,
+  type ThreadId,
+} from "@yunoo/contracts";
 
 import type { SidebarThreadSummary } from "../../types";
 import { resolveThreadStatusPill } from "../Sidebar.logic";
@@ -21,6 +28,105 @@ export function botThreads<
       thread.deletedAt === null,
   );
 }
+
+const MAX_PARENT_HOPS = 16;
+
+/**
+ * One task of a bot in the sidebar, with the subagents shown under it.
+ * `orphan` is set on a subagent whose parent is not shown: it stays at the root, naming the parent when known.
+ */
+export interface BotTask {
+  readonly thread: BotThread;
+  readonly children: ReadonlyArray<BotThread>;
+  /** A parent already settled but still running a subagent: shown dimmed. */
+  readonly dimmed: boolean;
+  readonly orphan: { readonly parentTitle: string | null } | null;
+}
+
+/**
+ * The bot's tasks as the sidebar shows them: subagents under the parent they belong to, two levels at most
+ * (a deeper descendant goes under its top ancestor). Side chats and workflow steps are left out.
+ * `shells` is every visible thread: a subagent follows its parent even when that one moved to another bot.
+ * ponytail: other kinds of parent link (workers) plug in `parentOf`.
+ */
+export function botTasks(
+  shells: ReadonlyArray<BotThread>,
+  environmentId: EnvironmentId | null,
+  botId: BotId,
+): ReadonlyArray<BotTask> {
+  const live = shells.filter(
+    (thread) =>
+      thread.environmentId === environmentId &&
+      thread.archivedAt === null &&
+      thread.deletedAt === null,
+  );
+  const byId = new Map(live.map((thread) => [thread.id, thread]));
+  const everyone = new Map(
+    shells.filter((thread) => thread.environmentId === environmentId).map((t) => [t.id, t]),
+  );
+  const parentOf = (thread: BotThread) =>
+    thread.lineage.relationshipToParent === "subagent" && thread.lineage.sideChat !== true
+      ? thread.lineage.parentThreadId
+      : null;
+  const isSubagent = (thread: BotThread) =>
+    thread.lineage.relationshipToParent === "subagent" && thread.lineage.sideChat !== true;
+
+  /**
+   * Where a thread goes: under `top`, the first ancestor that is a listed task or, when the chain breaks,
+   * the topmost subagent still reachable, which then stays at the root as an orphan.
+   */
+  const placeOf = (thread: BotThread): { top: BotThread; orphan: BotTask["orphan"] } => {
+    let sub = thread;
+    for (let hop = 0; hop < MAX_PARENT_HOPS; hop += 1) {
+      const parentId = parentOf(sub);
+      // A subagent with no parent link stays at the root as before.
+      if (parentId === null) return { top: sub, orphan: null };
+      const parent = byId.get(parentId);
+      if (parent !== undefined && isListedThreadLineage(parent.lineage)) {
+        return { top: parent, orphan: null };
+      }
+      if (parent === undefined || !isSubagent(parent)) {
+        return { top: sub, orphan: { parentTitle: everyone.get(parentId)?.title ?? null } };
+      }
+      sub = parent;
+    }
+    // A cycle, or a chain too long to follow.
+    return { top: thread, orphan: { parentTitle: null } };
+  };
+
+  const roots = new Map<ThreadId, { children: Array<BotThread>; orphan: BotTask["orphan"] }>();
+  for (const thread of live) {
+    if (!isListedThreadLineage(thread.lineage) && !isSubagent(thread)) continue;
+    const { top, orphan } = placeOf(thread);
+    if (top.source.botId !== botId) continue;
+    const entry = roots.get(top.id) ?? { children: [], orphan };
+    roots.set(top.id, entry);
+    if (top !== thread && thread.settledAt === null) entry.children.push(thread);
+  }
+  // In the order of the threads, so an orphan keeps its place among the roots.
+  return live.flatMap((thread) => {
+    const entry = roots.get(thread.id);
+    if (entry === undefined) return [];
+    const settled = thread.settledAt !== null;
+    if (settled && entry.children.length === 0) return [];
+    return [{ thread, children: entry.children, dimmed: settled, orphan: entry.orphan }];
+  });
+}
+
+/** What a task shows when folded: its most urgent thread, a decision before work before itself. */
+export function taskStatusThread(task: BotTask): BotThread {
+  const all = [task.thread, ...task.children];
+  return (
+    all.find(needsDecision) ??
+    all.find((thread) => resolveThreadStatusPill({ thread })?.pulse === true) ??
+    task.thread
+  );
+}
+
+/** The threads that count as the bot's tasks: subagents, side chats and workflow steps do not. */
+export const rootBotThreads = <Thread extends Pick<BotThread, "lineage">>(
+  threads: ReadonlyArray<Thread>,
+) => threads.filter((thread) => isListedThreadLineage(thread.lineage));
 
 export const needsDecision = (thread: BotThreadStatus) =>
   thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest;

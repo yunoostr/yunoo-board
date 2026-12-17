@@ -2,7 +2,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { type MouseEvent as ReactMouseEvent, useState } from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
@@ -17,7 +17,7 @@ import {
 } from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
-import { botGroupKey, useBotListStore } from "~/botListStore";
+import { botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
@@ -41,22 +41,156 @@ import { FreeSpot } from "../bots/BotsEmptyState";
 import { Bouille } from "../bots/Bouille";
 import {
   type BotThread,
+  type BotTask,
+  botTasks,
   botThreads,
   botsWaitedOn,
   isWaiting,
   needsDecision as threadNeedsDecision,
   summarizeBotThreads,
+  taskStatusThread,
 } from "./botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { useBotMood } from "./useBotMood";
+
+function BotThreadButton(props: {
+  thread: BotThread;
+  /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
+  status: BotThread;
+  waitedOn: (thread: BotThread) => ReadonlyArray<string>;
+  orphanOf?: { readonly parentTitle: string | null } | null;
+  dimmed?: boolean;
+  onOpenThread: (threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const { thread, status } = props;
+  const waitedNames = props.waitedOn(status);
+  return (
+    <button
+      type="button"
+      data-testid={`sidebar-bot-thread-${thread.id}`}
+      onClick={() => props.onOpenThread(scopeThreadRef(thread.environmentId, thread.id))}
+      className={cn(
+        "flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+        props.dimmed === true && "opacity-60",
+      )}
+    >
+      <ThreadRowLeadingStatus thread={status} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{thread.title}</span>
+        {props.orphanOf == null ? null : (
+          <span
+            data-testid={`sidebar-bot-thread-orphan-${thread.id}`}
+            className="flex items-center gap-1 truncate text-xs text-sidebar-muted-foreground"
+          >
+            <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
+            {props.orphanOf.parentTitle === null
+              ? gt`Subagent`
+              : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+          </span>
+        )}
+        {threadNeedsDecision(status) ? (
+          <span
+            data-testid={`sidebar-bot-thread-decision-${thread.id}`}
+            className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
+          >
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+            {gt`Waiting for you`}
+          </span>
+        ) : isWaiting(status, waitedNames) ? (
+          <span
+            data-testid={`sidebar-bot-thread-waiting-${thread.id}`}
+            className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
+          >
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" />
+            {gt`Waiting on ${{ names: waitedNames.join(", ") }}`}
+          </span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+/** A task and its subagents: folded unless one of them waits for you, or the user opened it. */
+function BotTaskRow(props: {
+  task: BotTask;
+  waitedOn: (thread: BotThread) => ReadonlyArray<string>;
+  onOpenThread: (threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const { thread, children, dimmed, orphan } = props.task;
+  const key = botTaskKey(thread.environmentId, thread.id);
+  const chosen = useBotListStore((state) => state.openTasks[key]);
+  const setTaskOpen = useBotListStore((state) => state.setTaskOpen);
+  const open = chosen ?? children.some(threadNeedsDecision);
+  return (
+    <li className="list-none">
+      <div className="relative flex items-center">
+        <div className="min-w-0 flex-1">
+          <BotThreadButton
+            thread={thread}
+            status={open ? thread : taskStatusThread(props.task)}
+            waitedOn={props.waitedOn}
+            orphanOf={orphan}
+            dimmed={dimmed}
+            onOpenThread={props.onOpenThread}
+          />
+        </div>
+        {children.length === 0 ? null : (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={
+              open
+                ? gt`Hide the subagents of ${{ title: thread.title }}`
+                : gt`Show the subagents of ${{ title: thread.title }}`
+            }
+            data-testid={`sidebar-bot-thread-toggle-${thread.id}`}
+            onClick={() => setTaskOpen(key, !open)}
+            className="flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-xs tabular-nums text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {children.length}
+            <ChevronDownIcon
+              aria-hidden
+              className={cn("size-3 transition-transform", !open && "-rotate-90")}
+            />
+          </button>
+        )}
+      </div>
+      {open && children.length > 0 ? (
+        <ul className="relative ms-3 flex flex-col gap-px ps-2">
+          {children.map((child, index) => (
+            <li key={child.id} className="relative list-none">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute -start-2 -top-px bottom-0 w-2 text-sidebar-foreground opacity-20"
+              >
+                {index === children.length - 1 ? null : (
+                  <span className="absolute inset-y-0 start-0 w-px bg-current" />
+                )}
+                <span className="absolute start-0 top-0 h-[calc(--spacing(3.5)+1px)] w-full rounded-es border-s border-b border-current" />
+              </span>
+              <BotThreadButton
+                thread={child}
+                status={child}
+                waitedOn={props.waitedOn}
+                onOpenThread={props.onOpenThread}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
 
 function BotRow(props: {
   environmentId: EnvironmentId | null;
   bot: Bot;
   /** True when the bots span several environments: the row then names its own. */
   showEnvironment: boolean;
-  /** The bot's threads still in progress. */
-  threads: ReadonlyArray<BotThread>;
+  /** The bot's tasks still in progress, subagents under their parent. */
+  tasks: ReadonlyArray<BotTask>;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
   /** The bots of the same environment: the only ones this bot can write to. */
@@ -115,8 +249,10 @@ function BotRow(props: {
   };
   const mail = useBotMail(props.environmentId);
   const waitedOn = (thread: BotThread) => botsWaitedOn(mail, props.team, thread.id);
-  const { running, needsDecision } = summarizeBotThreads(props.threads);
-  const waiting = props.threads.some((thread) => isWaiting(thread, waitedOn(thread)));
+  const { running, needsDecision } = summarizeBotThreads(props.tasks.map(taskStatusThread));
+  const waiting = props.tasks
+    .flatMap((task) => [...(task.dimmed ? [] : [task.thread]), ...task.children])
+    .some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
   return (
     <li
@@ -207,10 +343,10 @@ function BotRow(props: {
                       : "bg-sidebar-muted-foreground/40",
               )}
             />
-            {props.threads.length === 0 ? null : <span aria-hidden className="size-4" />}
+            {props.tasks.length === 0 ? null : <span aria-hidden className="size-4" />}
           </span>
         </button>
-        {props.threads.length === 0 ? null : (
+        {props.tasks.length === 0 ? null : (
           <button
             type="button"
             aria-expanded={!collapsed}
@@ -229,45 +365,16 @@ function BotRow(props: {
           </button>
         )}
       </div>
-      {collapsed || props.threads.length === 0 ? null : (
+      {collapsed || props.tasks.length === 0 ? null : (
         <ul className="flex flex-col gap-px ps-5">
-          {props.threads.map((thread) => {
-            const waitedNames = waitedOn(thread);
-            return (
-              <li key={thread.id} className="list-none">
-                <button
-                  type="button"
-                  data-testid={`sidebar-bot-thread-${thread.id}`}
-                  onClick={() =>
-                    props.onOpenThread(scopeThreadRef(thread.environmentId, thread.id))
-                  }
-                  className="flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-                >
-                  <ThreadRowLeadingStatus thread={thread} />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{thread.title}</span>
-                    {threadNeedsDecision(thread) ? (
-                      <span
-                        data-testid={`sidebar-bot-thread-decision-${thread.id}`}
-                        className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
-                      >
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-                        {gt`Waiting for you`}
-                      </span>
-                    ) : isWaiting(thread, waitedNames) ? (
-                      <span
-                        data-testid={`sidebar-bot-thread-waiting-${thread.id}`}
-                        className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
-                      >
-                        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" />
-                        {gt`Waiting on ${{ names: waitedNames.join(", ") }}`}
-                      </span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+          {props.tasks.map((task) => (
+            <BotTaskRow
+              key={task.thread.id}
+              task={task}
+              waitedOn={waitedOn}
+              onOpenThread={props.onOpenThread}
+            />
+          ))}
         </ul>
       )}
     </li>
@@ -299,15 +406,15 @@ function EnvironmentBotList(props: {
     ids.map((id) => {
       const bot = byId.get(id);
       if (bot === undefined) return null;
-      const botThreadsAll = botThreads(threads, environmentId, bot.id);
+      const tasks = botTasks(threads, environmentId, bot.id);
       return (
         <BotRow
           key={bot.id}
           environmentId={environmentId}
           bot={bot}
           showEnvironment={props.showEnvironment}
-          allThreads={botThreadsAll}
-          threads={botThreadsAll.filter((thread) => thread.settledAt === null)}
+          allThreads={botThreads(threads, environmentId, bot.id)}
+          tasks={tasks}
           team={props.bots}
           groups={layout.groups}
           groupId={groupId}

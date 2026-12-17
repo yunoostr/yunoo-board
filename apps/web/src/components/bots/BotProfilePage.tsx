@@ -21,7 +21,12 @@ import { serverEnvironment } from "~/state/server";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
-import { botThreads, summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
+import {
+  botThreads,
+  rootBotThreads,
+  summarizeBotThreads,
+  type BotThread,
+} from "../sidebar/botStatus";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
@@ -636,8 +641,9 @@ function BotProfile(props: {
   const gt = useGT();
   const navigate = useNavigate();
   const threads = botThreads(useVisibleThreadShells(), environmentId, bot.id);
-  const { running } = summarizeBotThreads(threads);
-  const done = splitBotTasks(threads).done.length;
+  const tasks = rootBotThreads(threads);
+  const { running } = summarizeBotThreads(tasks);
+  const done = splitBotTasks(tasks).done.length;
   const mood = useBotMood(threads);
   const { picture } = bot;
   return (
@@ -709,7 +715,7 @@ function BotProfile(props: {
           <ProfileTab environmentId={environmentId} bot={bot} />
         </Tabs.Panel>
         <Tabs.Panel value="tasks" className="outline-none">
-          <TasksTab threads={threads} />
+          <TasksTab threads={tasks} />
         </Tabs.Panel>
         <Tabs.Panel value="automations" className="outline-none">
           <AutomationsTab environmentId={environmentId} bot={bot} />
