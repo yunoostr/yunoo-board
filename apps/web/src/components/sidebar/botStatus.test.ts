@@ -57,16 +57,19 @@ describe("summarizeBotThreads", () => {
 });
 
 describe("botThreads", () => {
+  const environmentId = EnvironmentId.make("local");
+  const arthur = BotId.make("arthur");
+
   it("lists the bot's threads in this environment, settled ones included", () => {
-    const environmentId = EnvironmentId.make("local");
-    const arthur = BotId.make("arthur");
     const thread = (name: string, fields: object = {}) => ({
       name,
+      id: name,
       environmentId,
       settledAt: null,
       archivedAt: null,
       deletedAt: null,
       source: { botId: arthur },
+      lineage: {},
       ...fields,
     });
     const threads = [
@@ -78,10 +81,45 @@ describe("botThreads", () => {
       thread("no bot", { source: {} }),
       thread("elsewhere", { environmentId: EnvironmentId.make("remote") }),
     ];
-    expect(botThreads(threads, environmentId, arthur).map((entry) => entry.name)).toEqual([
-      "open",
-      "settled",
-    ]);
+    expect(
+      botThreads(threads as never, environmentId, arthur).map((entry) => entry.title ?? entry.id),
+    ).toEqual(["open", "settled"]);
+  });
+
+  it("counts the workers filed under the bot in its mood, not in its tasks", () => {
+    const thread = (id: string, fields: object = {}) =>
+      ({
+        ...idle,
+        id,
+        environmentId,
+        settledAt: null,
+        archivedAt: null,
+        deletedAt: null,
+        source: { botId: arthur },
+        lineage: {},
+        ...fields,
+      }) as never;
+    const worker = (id: string, launcher: string, fields: object = {}) =>
+      thread(id, {
+        source: { originBot: { botId: arthur }, spawnedBy: { threadId: launcher } },
+        ...fields,
+      });
+    const shells = [
+      thread("task"),
+      worker("asking", "task", { hasPendingApprovals: true }),
+      thread("sub", {
+        source: { originBot: { botId: arthur } },
+        lineage: { parentThreadId: "asking", relationshipToParent: "subagent" },
+      }),
+      worker("orphan", "gone"),
+      thread("someone", { source: {} }),
+      worker("theirs", "someone"),
+    ];
+    const mine = botThreads(shells, environmentId, arthur);
+    expect(mine.map((entry) => entry.id)).toEqual(["task", "asking", "sub", "orphan"]);
+    expect(botMood(mine)).toBe("waiting");
+    expect(rootBotThreads(mine).map((entry) => entry.id)).toEqual(["task"]);
+    expect(botThreads(shells, environmentId, BotId.make("camille"))).toEqual([]);
   });
 });
 
@@ -299,6 +337,16 @@ describe("botTasks", () => {
     expect(tasks([worker("w", "gone")], camille)).toEqual([]);
   });
 
+  it("files the orphan subagent of a thread with only an origin bot under that bot", () => {
+    // A worker's subagent: it copies the worker's origin bot, and has no bot of its own.
+    const orphan = sub("a", "w", { source: { originBot: { botId: arthur } } });
+    const archived = worker("w", "p", { archivedAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([archived, orphan])).toEqual([
+      { id: "a", children: [], dimmed: false, orphan: { parentTitle: "w" } },
+    ]);
+    expect(tasks([archived, orphan], camille)).toEqual([]);
+  });
+
   it("lists a worker handed to a bot of its own under that bot", () => {
     const handed = worker("w", "p", {
       source: { botId: camille, spawnedBy: { threadId: ThreadId.make("p") } },
@@ -330,16 +378,21 @@ describe("taskStatusThread", () => {
 });
 
 describe("rootBotThreads", () => {
-  it("leaves subagents, side chats and workflow steps out of the bot's totals", () => {
-    const thread = (lineage: object) => ({ ...working, lineage }) as never;
+  it("leaves subagents, workers, side chats and workflow steps out of the bot's totals", () => {
+    const thread = (lineage: object, source: object = {}) =>
+      ({ ...working, lineage, source }) as never;
+    const spawnedBy = { threadId: ThreadId.make("launcher") };
     const roots = rootBotThreads([
       thread({}),
       thread({ relationshipToParent: "fork" }),
       thread({ relationshipToParent: "subagent" }),
       thread({ sideChat: true }),
       thread({ workflowStep: true }),
+      thread({}, { spawnedBy }),
+      // A worker handed to a bot of its own is that bot's task.
+      thread({}, { spawnedBy, botId: BotId.make("arthur") }),
     ]);
-    expect(roots).toHaveLength(2);
-    expect(summarizeBotThreads(roots)).toEqual({ running: 2, needsDecision: 0 });
+    expect(roots).toHaveLength(3);
+    expect(summarizeBotThreads(roots)).toEqual({ running: 3, needsDecision: 0 });
   });
 });
