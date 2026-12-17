@@ -1,0 +1,299 @@
+import * as Schema from "effect/Schema";
+
+import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { IssueTrackerAccountId } from "./issue.ts";
+
+/**
+ * A connected Linear workspace as the server copies it, apart from `IssueSummary`, which every
+ * tracker shares. Records point at each other by Linear id. Linear's open-ended values (state,
+ * view and favorite types) stay strings, so one Linear adds later still decodes.
+ */
+
+const LinearId = Schema.String;
+const NullableId = Schema.NullOr(LinearId);
+const NullableString = Schema.NullOr(Schema.String);
+/** A calendar date, as `2026-12-31`. */
+const TimelessDate = Schema.NullOr(Schema.String);
+
+export const LinearOrganization = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  /** The first path segment of the workspace's links. */
+  urlKey: Schema.String,
+});
+export type LinearOrganization = typeof LinearOrganization.Type;
+
+export const LinearTeam = Schema.Struct({
+  id: LinearId,
+  key: Schema.String,
+  name: Schema.String,
+  icon: NullableString,
+  color: NullableString,
+  cyclesEnabled: Schema.Boolean,
+  triageEnabled: Schema.Boolean,
+});
+export type LinearTeam = typeof LinearTeam.Type;
+
+/** A team's own status. `type` is `triage`, `backlog`, `unstarted`, `started`, `completed`, `canceled`. */
+export const LinearWorkflowState = Schema.Struct({
+  id: LinearId,
+  teamId: LinearId,
+  name: Schema.String,
+  type: Schema.String,
+  color: Schema.String,
+  position: Schema.Number,
+});
+export type LinearWorkflowState = typeof LinearWorkflowState.Type;
+
+/** A label of one team, or of the whole workspace when `teamId` is null. */
+export const LinearLabel = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  color: Schema.String,
+  teamId: NullableId,
+  parentId: NullableId,
+  isGroup: Schema.Boolean,
+});
+export type LinearLabel = typeof LinearLabel.Type;
+
+export const LinearUser = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  displayName: Schema.String,
+  avatarUrl: NullableString,
+  active: Schema.Boolean,
+});
+export type LinearUser = typeof LinearUser.Type;
+
+/** `type` is `backlog`, `planned`, `started`, `paused`, `completed` or `canceled`. */
+export const LinearProjectStatus = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  type: Schema.String,
+  color: Schema.String,
+  position: Schema.Number,
+});
+export type LinearProjectStatus = typeof LinearProjectStatus.Type;
+
+export const LinearProject = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  icon: NullableString,
+  color: Schema.String,
+  url: Schema.String,
+  statusId: LinearId,
+  /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+  priority: Schema.Number,
+  leadId: NullableId,
+  teamIds: Schema.Array(LinearId),
+  startDate: TimelessDate,
+  targetDate: TimelessDate,
+  /** Linear's own figure, from 0 to 1. */
+  progress: Schema.Number,
+  sortOrder: Schema.Number,
+});
+export type LinearProject = typeof LinearProject.Type;
+
+export const LinearProjectMilestone = Schema.Struct({
+  id: LinearId,
+  projectId: LinearId,
+  name: Schema.String,
+  targetDate: TimelessDate,
+  progress: Schema.Number,
+  sortOrder: Schema.Number,
+});
+export type LinearProjectMilestone = typeof LinearProjectMilestone.Type;
+
+export const LinearCycle = Schema.Struct({
+  id: LinearId,
+  teamId: LinearId,
+  number: Schema.Number,
+  name: NullableString,
+  startsAt: IsoDateTime,
+  endsAt: IsoDateTime,
+  completedAt: Schema.NullOr(IsoDateTime),
+});
+export type LinearCycle = typeof LinearCycle.Type;
+
+/** How a view is shown. Every value is Linear's own; null is Linear's default. */
+export const LinearViewPreferences = Schema.Struct({
+  layout: NullableString,
+  issueGrouping: NullableString,
+  issueSubGrouping: NullableString,
+  viewOrdering: NullableString,
+  viewOrderingDirection: NullableString,
+  /** `all`, `day`, `week`, `month`, `none`…: a display rule, which no issue filter applies. */
+  showCompletedIssues: NullableString,
+  showSubIssues: Schema.NullOr(Schema.Boolean),
+  showEmptyGroups: Schema.NullOr(Schema.Boolean),
+  showTriageIssues: Schema.NullOr(Schema.Boolean),
+});
+export type LinearViewPreferences = typeof LinearViewPreferences.Type;
+
+/**
+ * A saved Linear view. `filterData` is an `IssueFilter` as JSON; a view of a team (`teamId`)
+ * also keeps only that team's issues, which `filterData` does not say. The viewer's own
+ * preferences win over the workspace's, which win over the view's values.
+ */
+export const LinearCustomView = Schema.Struct({
+  id: LinearId,
+  name: Schema.String,
+  description: NullableString,
+  icon: NullableString,
+  color: NullableString,
+  /** `Issue` or `Project`: what the view lists. */
+  modelName: Schema.String,
+  shared: Schema.Boolean,
+  teamId: NullableId,
+  ownerId: LinearId,
+  filterData: Schema.Json,
+  projectFilterData: Schema.NullOr(Schema.Json),
+  values: Schema.NullOr(LinearViewPreferences),
+  userPreferences: Schema.NullOr(LinearViewPreferences),
+  organizationPreferences: Schema.NullOr(LinearViewPreferences),
+  updatedAt: IsoDateTime,
+});
+export type LinearCustomView = typeof LinearCustomView.Type;
+
+/** One entry of the viewer's sidebar. A folder is a favorite the others name as `parentId`. */
+export const LinearFavorite = Schema.Struct({
+  id: LinearId,
+  type: Schema.String,
+  sortOrder: Schema.Number,
+  parentId: NullableId,
+  folderName: NullableString,
+  customViewId: NullableId,
+  projectId: NullableId,
+  cycleId: NullableId,
+  /** A built-in view, as `myIssues` or `triage`, with its team when it is a team's. */
+  predefinedViewType: NullableString,
+  predefinedViewTeamId: NullableId,
+});
+export type LinearFavorite = typeof LinearFavorite.Type;
+
+/** The viewer's own display of a built-in view (`myIssues`, `activeIssues`, `backlog`…). */
+export const LinearPredefinedViewPreferences = Schema.Struct({
+  viewType: Schema.String,
+  preferences: LinearViewPreferences,
+});
+export type LinearPredefinedViewPreferences = typeof LinearPredefinedViewPreferences.Type;
+
+/** Everything in a workspace but its issues. */
+export const LinearWorkspace = Schema.Struct({
+  organization: LinearOrganization,
+  viewerId: LinearId,
+  teams: Schema.Array(LinearTeam),
+  states: Schema.Array(LinearWorkflowState),
+  labels: Schema.Array(LinearLabel),
+  users: Schema.Array(LinearUser),
+  projectStatuses: Schema.Array(LinearProjectStatus),
+  projects: Schema.Array(LinearProject),
+  milestones: Schema.Array(LinearProjectMilestone),
+  cycles: Schema.Array(LinearCycle),
+  views: Schema.Array(LinearCustomView),
+  favorites: Schema.Array(LinearFavorite),
+  viewPreferences: Schema.Array(LinearPredefinedViewPreferences),
+});
+export type LinearWorkspace = typeof LinearWorkspace.Type;
+
+/** An issue that is not archived, with every field a list, a board or a view reads. */
+export const LinearIssue = Schema.Struct({
+  id: LinearId,
+  /** As `ENG-12`. */
+  identifier: Schema.String,
+  number: Schema.Number,
+  title: Schema.String,
+  url: Schema.String,
+  teamId: LinearId,
+  stateId: LinearId,
+  /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+  priority: Schema.Number,
+  assigneeId: NullableId,
+  creatorId: NullableId,
+  labelIds: Schema.Array(LinearId),
+  projectId: NullableId,
+  projectMilestoneId: NullableId,
+  cycleId: NullableId,
+  parentId: NullableId,
+  estimate: Schema.NullOr(Schema.Number),
+  dueDate: TimelessDate,
+  /** The manual order of lists and boards. */
+  sortOrder: Schema.Number,
+  /** The manual order within a priority. */
+  prioritySortOrder: Schema.Number,
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+  startedAt: Schema.NullOr(IsoDateTime),
+  completedAt: Schema.NullOr(IsoDateTime),
+  canceledAt: Schema.NullOr(IsoDateTime),
+});
+export type LinearIssue = typeof LinearIssue.Type;
+
+/** Why the copy could not be read or refreshed. `retryAt` is when Linear's quota resets. */
+const LinearSyncFailureFields = {
+  reason: Schema.Literals([
+    "not-connected",
+    "unauthenticated",
+    "rate-limited",
+    "failed",
+    "storage",
+  ]),
+  detail: TrimmedNonEmptyString,
+  retryAt: Schema.optional(Schema.Number),
+};
+
+export const LinearSyncStatus = Schema.Struct({
+  /** When the copy last matched Linear; null before the first read. */
+  syncedAt: Schema.NullOr(IsoDateTime),
+  /** Why the last refresh failed; the copy is then older than Linear. */
+  failure: Schema.NullOr(Schema.Struct(LinearSyncFailureFields)),
+});
+export type LinearSyncStatus = typeof LinearSyncStatus.Type;
+
+/**
+ * The copy first, then each change. `upserted` and `removed` apply to it in order, and applying
+ * one twice changes nothing; a later `snapshot` replaces everything. `status` follows the
+ * snapshot and every change in sync health.
+ */
+export const LinearWorkspaceEvent = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("snapshot"),
+    workspace: LinearWorkspace,
+    issues: Schema.Array(LinearIssue),
+  }),
+  /** Teams, statuses, labels, projects, views or favorites changed. */
+  Schema.Struct({ type: Schema.Literal("workspace"), workspace: LinearWorkspace }),
+  Schema.Struct({ type: Schema.Literal("upserted"), issues: Schema.Array(LinearIssue) }),
+  /** Archived, deleted, or out of the credential's reach. */
+  Schema.Struct({ type: Schema.Literal("removed"), issueIds: Schema.Array(LinearId) }),
+  Schema.Struct({ type: Schema.Literal("status"), status: LinearSyncStatus }),
+]);
+export type LinearWorkspaceEvent = typeof LinearWorkspaceEvent.Type;
+
+/** Which connected Linear account to read; absent for the first. */
+export const LinearWorkspaceSubscribeInput = Schema.Struct({
+  accountId: Schema.optional(IssueTrackerAccountId),
+});
+export type LinearWorkspaceSubscribeInput = typeof LinearWorkspaceSubscribeInput.Type;
+
+/** A connected Linear account. `organization` is null until the server first reaches it. */
+export const LinearWorkspaceAccount = Schema.Struct({
+  accountId: Schema.optional(IssueTrackerAccountId),
+  organization: Schema.NullOr(LinearOrganization),
+  syncedAt: Schema.NullOr(IsoDateTime),
+});
+export type LinearWorkspaceAccount = typeof LinearWorkspaceAccount.Type;
+
+export const LinearWorkspaceList = Schema.Struct({
+  workspaces: Schema.Array(LinearWorkspaceAccount),
+});
+export type LinearWorkspaceList = typeof LinearWorkspaceList.Type;
+
+export class LinearWorkspaceError extends Schema.TaggedError<LinearWorkspaceError>()(
+  "LinearWorkspaceError",
+  LinearSyncFailureFields,
+) {
+  override get message(): string {
+    return `The Linear workspace could not be read: ${this.detail}`;
+  }
+}

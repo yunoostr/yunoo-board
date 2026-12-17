@@ -114,6 +114,7 @@ import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as ServerHttp from "../src/http.ts";
 import * as IssueService from "../src/issue/IssueService.ts";
 import * as IssueTrackerConnections from "../src/issue/IssueTrackerConnections.ts";
+import * as LinearWorkspaces from "../src/issue/LinearWorkspaces.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as BotMail from "../src/bots/BotMail.ts";
 import * as Bots from "../src/bots/Bots.ts";
@@ -1369,6 +1370,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AgentMcpServers.AgentMcpServers)({}),
         Layer.mock(ThreadIssueService.ThreadIssueService)({}),
         Layer.mock(IssueTrackerConnections.IssueTrackerConnections)({}),
+        Layer.mock(LinearWorkspaces.LinearWorkspaces)({}),
         Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
         Layer.mock(ReviewService.ReviewService)({

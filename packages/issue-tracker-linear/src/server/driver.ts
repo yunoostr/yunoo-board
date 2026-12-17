@@ -10,3 +10,9 @@ import * as LinearIssueTracker from "./LinearIssueTracker.ts";
 export const make = LinearIssueTracker.make.pipe(
   Effect.provideServiceEffect(LinearApi.LinearApi, LinearApi.make),
 );
+
+/** What the server's copy of a workspace reads, with the key of the `IssueTrackerAccount`. */
+export const makeWorkspaceReader = Effect.map(LinearApi.make, (api) => ({
+  readWorkspace: api.readWorkspace,
+  readIssues: api.readIssues,
+}));

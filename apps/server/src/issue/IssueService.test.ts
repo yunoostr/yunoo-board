@@ -26,6 +26,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as IssueService from "./IssueService.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
+import * as LinearWorkspaces from "./LinearWorkspaces.ts";
 
 const GITHUB = IssueTrackerKind.make("github");
 const LINEAR = IssueTrackerKind.make("linear");
@@ -161,6 +162,8 @@ function makeService(input: {
   readonly readBindings?: ReturnType<
     IssueTrackerBindings.IssueTrackerBindingsRepository["Service"]["list"]
   >;
+  /** Collects the Linear accounts whose workspace copy a write refreshed. */
+  readonly refreshed?: Array<string>;
 }) {
   return IssueService.IssueService.pipe(
     Effect.provide(
@@ -193,6 +196,12 @@ function makeService(input: {
             Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
               resolve: () => Effect.succeed(null),
             }),
+            input.refreshed === undefined
+              ? Layer.empty
+              : Layer.mock(LinearWorkspaces.LinearWorkspaces)({
+                  refresh: (accountId) =>
+                    Effect.sync(() => void input.refreshed?.push(accountId ?? "first")),
+                }),
           ),
         ),
       ),
@@ -665,6 +674,39 @@ describe("IssueService with a standalone tracker", () => {
           "ops" as ProjectId,
         ),
       ).toMatchObject({ projectId: "eng", writable: true });
+    }),
+  );
+
+  it.effect("refreshes the account's Linear workspace copy after a write to Linear", () =>
+    Effect.gen(function* () {
+      const refreshed: Array<string> = [];
+      const service = yield* makeService({
+        projects: [project({ id: "home" }), project({ id: "web", repository: "acme/web" })],
+        trackers: [fakeStandaloneTracker(), fakeTracker()],
+        bindings: {
+          home: { tracker: LINEAR, accountId: IssueTrackerAccountId.make("second"), scope: "ENG" },
+        },
+        refreshed,
+      });
+      const linear = {
+        tracker: LINEAR,
+        scope: "ENG",
+        key: "ENG-1",
+        projectId: "home" as ProjectId,
+      };
+      yield* service.setState({ ...linear, state: "Done" });
+      yield* service.comment({ ...linear, body: "Shipped." });
+      expect(refreshed).toEqual(["second", "second"]);
+
+      // A git host's issues are not in any Linear copy.
+      const github = {
+        projectId: "web" as ProjectId,
+        tracker: GITHUB,
+        scope: "acme/web",
+        key: "42",
+      };
+      yield* service.setState({ ...github, state: "closed" });
+      expect(refreshed).toHaveLength(2);
     }),
   );
 

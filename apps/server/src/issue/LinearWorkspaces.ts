@@ -1,0 +1,519 @@
+/**
+ * The server's copy of each connected Linear workspace, kept in SQLite and read again by
+ * difference every 30 seconds while someone is subscribed, and at once after a write. Linear's
+ * per-team issue count catches what no change list shows (an issue deleted for good).
+ */
+import {
+  type IssueTrackerAccountId,
+  IssueTrackerKind,
+  LinearIssue,
+  LinearWorkspace,
+  LinearWorkspaceError,
+  type LinearWorkspaceEvent,
+  type LinearWorkspaceList,
+  LinearSyncStatus,
+} from "@yunoo/contracts";
+import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
+import type { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
+import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
+import * as RcMap from "effect/RcMap";
+import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
+
+export const LINEAR = IssueTrackerKind.make("linear");
+const REFRESH_EVERY = Duration.seconds(30);
+const WORKSPACE_EVERY = Duration.minutes(5);
+/** A copy nobody watches stays in memory this long, so reopening the page skips SQLite. */
+const IDLE_TTL = Duration.minutes(1);
+
+const WorkspaceJson = Schema.fromJsonString(LinearWorkspace);
+const IssueJson = Schema.fromJsonString(LinearIssue);
+const decodeWorkspace = Schema.decodeEffect(WorkspaceJson);
+const decodeIssue = Schema.decodeEffect(IssueJson);
+const encodeWorkspace = Schema.encodeEffect(WorkspaceJson);
+const encodeIssue = Schema.encodeEffect(IssueJson);
+
+export class LinearWorkspaces extends Context.Service<
+  LinearWorkspaces,
+  {
+    /** Each Linear account with a saved key. Reads no further than the server's own copy. */
+    readonly list: Effect.Effect<LinearWorkspaceList, LinearWorkspaceError>;
+    /** The account's copy, then its changes; the copy is kept fresh while this runs. */
+    readonly events: (
+      accountId: IssueTrackerAccountId | null,
+    ) => Stream.Stream<LinearWorkspaceEvent, LinearWorkspaceError>;
+    /** Reads a watched copy again now, after a write to Linear. Nobody watching, it waits. */
+    readonly refresh: (accountId: IssueTrackerAccountId | null) => Effect.Effect<void>;
+    /** Drops the copy of an account whose key was removed. */
+    readonly forget: (
+      accountId: IssueTrackerAccountId | null,
+    ) => Effect.Effect<void, LinearWorkspaceError>;
+  }
+>()("yunoo/issue/LinearWorkspaces") {}
+
+interface Copy {
+  readonly workspace: LinearWorkspace;
+  readonly issues: ReadonlyMap<string, LinearIssue>;
+  /** The newest `updatedAt` read; null while the workspace has no issue. */
+  readonly cursor: string | null;
+  readonly syncedAt: string;
+}
+
+/** One account's copy while it is in memory. Only `sync` changes it, one pass at a time. */
+interface Live {
+  readonly accountId: IssueTrackerAccountId | null;
+  readonly copy: Ref.Ref<Copy | null>;
+  readonly status: Ref.Ref<LinearSyncStatus>;
+  readonly changes: PubSub.PubSub<LinearWorkspaceEvent>;
+  readonly wake: Queue.Queue<void>;
+  /** Held for a whole pass, so passes never overlap. */
+  readonly lock: Semaphore.Semaphore;
+  /**
+   * Held while the copy changes and its events go out, and while a subscriber takes the copy
+   * and subscribes. The subscriber then gets each change once: in the copy or as an event.
+   */
+  readonly publishing: Semaphore.Semaphore;
+  /** When the workspace was last read, in epoch milliseconds; -Infinity for not yet. */
+  workspaceReadAt: number;
+  /** Linear's issue count less the copy's, after the last full read; null before one. */
+  countOffset: number | null;
+  /** Ids the issues point at that the last workspace read did not have. */
+  unresolved: ReadonlySet<string>;
+}
+
+const accountKey = (accountId: IssueTrackerAccountId | null): string => accountId ?? "";
+
+const storageError = (cause: unknown) =>
+  Effect.logWarning("the Linear workspace copy could not be stored", { cause }).pipe(
+    Effect.andThen(
+      Effect.fail(
+        new LinearWorkspaceError({
+          reason: "storage",
+          detail: "The server could not store its copy of the workspace.",
+        }),
+      ),
+    ),
+  );
+
+const fromTrackerError = (error: IssueTrackerError) =>
+  new LinearWorkspaceError({
+    reason:
+      error.reason === "unauthenticated" || error.reason === "rate-limited"
+        ? error.reason
+        : "failed",
+    detail: error.detail.trim() || "Linear could not be read.",
+    ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
+  });
+
+/** Every record an issue points at that the workspace does not hold. */
+function unresolvedIds(workspace: LinearWorkspace, issues: Iterable<LinearIssue>): Set<string> {
+  const known = new Set<string>([
+    ...workspace.teams.map((team) => team.id),
+    ...workspace.states.map((state) => state.id),
+    ...workspace.labels.map((label) => label.id),
+    ...workspace.users.map((user) => user.id),
+    ...workspace.projects.map((project) => project.id),
+    ...workspace.milestones.map((milestone) => milestone.id),
+    ...workspace.cycles.map((cycle) => cycle.id),
+  ]);
+  const missing = new Set<string>();
+  for (const issue of issues) {
+    for (const id of [
+      issue.teamId,
+      issue.stateId,
+      issue.assigneeId,
+      issue.creatorId,
+      issue.projectId,
+      issue.projectMilestoneId,
+      issue.cycleId,
+      ...issue.labelIds,
+    ]) {
+      if (id !== null && !known.has(id)) missing.add(id);
+    }
+  }
+  return missing;
+}
+
+const newest = (left: string | null, right: string | null) =>
+  left === null || (right !== null && right > left) ? right : left;
+
+const failureOf = (exit: Exit.Exit<unknown, LinearWorkspaceError>) =>
+  exit._tag === "Failure" ? Option.getOrNull(Cause.findErrorOption(exit.cause)) : null;
+
+// Field order differs between a decoded copy and a fresh read, so compare by schema.
+const sameWorkspace = Schema.toEquivalence(LinearWorkspace);
+const sameFailure = Schema.toEquivalence(LinearSyncStatus.fields.failure);
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
+  const host = yield* IssueTrackerHost.IssueTrackerHost;
+  const reader = yield* LinearDriver.makeWorkspaceReader;
+
+  const as =
+    (accountId: IssueTrackerAccountId | null) =>
+    <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      Effect.provideService(effect, IssueTrackerHost.IssueTrackerAccount, accountId);
+
+  const linear = <A>(
+    accountId: IssueTrackerAccountId | null,
+    effect: Effect.Effect<A, IssueTrackerError>,
+  ) => effect.pipe(as(accountId), Effect.mapError(fromTrackerError));
+
+  const connected = (accountId: IssueTrackerAccountId | null) =>
+    host.credentials
+      .get(LINEAR)
+      .pipe(as(accountId), Effect.map(Option.isSome), Effect.mapError(fromTrackerError));
+
+  const loadCopy = Effect.fn("LinearWorkspaces.loadCopy")(function* (key: string) {
+    const [row] = yield* sql<{
+      readonly workspaceJson: string;
+      readonly cursor: string | null;
+      readonly syncedAt: string;
+    }>`
+      SELECT workspace_json AS "workspaceJson", cursor, synced_at AS "syncedAt"
+      FROM linear_workspaces WHERE account_key = ${key}
+    `;
+    if (row === undefined) return null;
+    const rows = yield* sql<{ readonly issueJson: string }>`
+      SELECT issue_json AS "issueJson" FROM linear_workspace_issues WHERE account_key = ${key}
+    `;
+    const issues = yield* Effect.forEach(rows, (issueRow) => decodeIssue(issueRow.issueJson));
+    return {
+      workspace: yield* decodeWorkspace(row.workspaceJson),
+      issues: new Map(issues.map((issue) => [issue.id, issue])),
+      cursor: row.cursor,
+      syncedAt: row.syncedAt,
+    } satisfies Copy;
+  });
+
+  /** Writes one pass: the whole issue set after a full read, else only what changed. */
+  const storeCopy = Effect.fn("LinearWorkspaces.storeCopy")(function* (
+    key: string,
+    copy: Copy,
+    change:
+      | { readonly full: true }
+      | {
+          readonly full: false;
+          readonly workspaceChanged: boolean;
+          readonly upserted: ReadonlyArray<LinearIssue>;
+          readonly removed: ReadonlyArray<string>;
+        },
+  ) {
+    // The workspace's JSON is the bulk of the row; most passes only move the cursor.
+    const workspaceJson =
+      change.full || change.workspaceChanged ? yield* encodeWorkspace(copy.workspace) : null;
+    const written = change.full ? [...copy.issues.values()] : change.upserted;
+    const issueRows = yield* Effect.forEach(written, (issue) =>
+      Effect.map(encodeIssue(issue), (issueJson) => ({ id: issue.id, issueJson })),
+    );
+    yield* Effect.gen(function* () {
+      yield* workspaceJson === null
+        ? sql`
+            UPDATE linear_workspaces SET cursor = ${copy.cursor}, synced_at = ${copy.syncedAt}
+            WHERE account_key = ${key}
+          `
+        : sql`
+            INSERT INTO linear_workspaces (account_key, workspace_json, cursor, synced_at)
+            VALUES (${key}, ${workspaceJson}, ${copy.cursor}, ${copy.syncedAt})
+            ON CONFLICT (account_key) DO UPDATE SET
+              workspace_json = excluded.workspace_json,
+              cursor = excluded.cursor,
+              synced_at = excluded.synced_at
+          `;
+      if (change.full) {
+        yield* sql`DELETE FROM linear_workspace_issues WHERE account_key = ${key}`;
+      } else if (change.removed.length > 0) {
+        yield* sql`
+          DELETE FROM linear_workspace_issues
+          WHERE account_key = ${key} AND issue_id IN ${sql.in(change.removed)}
+        `;
+      }
+      for (const row of issueRows) {
+        yield* sql`
+          INSERT INTO linear_workspace_issues (account_key, issue_id, issue_json)
+          VALUES (${key}, ${row.id}, ${row.issueJson})
+          ON CONFLICT (account_key, issue_id) DO UPDATE SET issue_json = excluded.issue_json
+        `;
+      }
+    }).pipe(sql.withTransaction);
+  });
+
+  /** One pass against Linear. Fails without touching the copy, which stays as it was. */
+  const pass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
+    if (!(yield* connected(live.accountId))) {
+      return yield* new LinearWorkspaceError({
+        reason: "not-connected",
+        detail: "This Linear account has no key saved on the server.",
+      });
+    }
+    const now = yield* Clock.currentTimeMillis;
+    const syncedAt = DateTime.formatIso(DateTime.makeUnsafe(now));
+    const previous = yield* Ref.get(live.copy);
+    const readWorkspace = linear(live.accountId, reader.readWorkspace).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          live.workspaceReadAt = now;
+        }),
+      ),
+    );
+    const readAll = linear(live.accountId, reader.readIssues({ updatedSince: null }));
+
+    let workspace: LinearWorkspace;
+    let issues: Map<string, LinearIssue>;
+    let cursor: string | null;
+    let full: boolean;
+    let upserted: ReadonlyArray<LinearIssue> = [];
+    let removed: ReadonlyArray<string> = [];
+    let issueCount: number | null = null;
+
+    if (previous === null) {
+      const read = yield* readWorkspace;
+      const all = yield* readAll;
+      workspace = read.workspace;
+      issueCount = read.issueCount;
+      issues = new Map(all.issues.map((issue) => [issue.id, issue]));
+      cursor = all.newest;
+      full = true;
+    } else {
+      // Without a cursor the workspace had no issue, so reading them all costs next to nothing.
+      const changes = yield* linear(
+        live.accountId,
+        reader.readIssues({ updatedSince: previous.cursor }),
+      );
+      issues = new Map(previous.issues);
+      upserted = changes.issues.filter(
+        (issue) => issues.get(issue.id)?.updatedAt !== issue.updatedAt,
+      );
+      removed = changes.archivedIds.filter((id) => issues.has(id));
+      for (const issue of upserted) issues.set(issue.id, issue);
+      for (const id of removed) issues.delete(id);
+      cursor = newest(previous.cursor, changes.newest);
+      workspace = previous.workspace;
+      full = false;
+      const pointsElsewhere = [...unresolvedIds(workspace, upserted)].some(
+        (id) => !live.unresolved.has(id),
+      );
+      if (now - live.workspaceReadAt >= Duration.toMillis(WORKSPACE_EVERY) || pointsElsewhere) {
+        const read = yield* readWorkspace;
+        issueCount = read.issueCount;
+        // A new key for the same account may reach another workspace entirely.
+        const moved = read.workspace.organization.id !== previous.workspace.organization.id;
+        workspace = read.workspace;
+        if (moved || read.issueCount - issues.size !== (live.countOffset ?? 0)) {
+          const all = yield* readAll;
+          issues = new Map(all.issues.map((issue) => [issue.id, issue]));
+          cursor = all.newest;
+          full = true;
+        }
+      }
+    }
+
+    if (issueCount !== null) {
+      live.unresolved = unresolvedIds(workspace, issues.values());
+      if (full) live.countOffset = issueCount - issues.size;
+    }
+    const copy: Copy = { workspace, issues, cursor, syncedAt };
+    const workspaceChanged = previous === null || !sameWorkspace(workspace, previous.workspace);
+    yield* storeCopy(
+      accountKey(live.accountId),
+      copy,
+      full ? { full: true } : { full: false, workspaceChanged, upserted, removed },
+    ).pipe(Effect.catch(storageError));
+    const events: Array<LinearWorkspaceEvent> = full
+      ? [{ type: "snapshot", workspace, issues: [...issues.values()] }]
+      : [
+          ...(workspaceChanged ? [{ type: "workspace" as const, workspace }] : []),
+          ...(upserted.length === 0 ? [] : [{ type: "upserted" as const, issues: upserted }]),
+          ...(removed.length === 0 ? [] : [{ type: "removed" as const, issueIds: removed }]),
+        ];
+    yield* live.publishing.withPermits(1)(
+      Effect.andThen(Ref.set(live.copy, copy), PubSub.publishAll(live.changes, events)),
+    );
+    return copy;
+  });
+
+  /** A pass, with its outcome kept as the copy's status and told to subscribers on change. */
+  const passAndReport = (live: Live) =>
+    pass(live).pipe(
+      Effect.exit,
+      Effect.flatMap((exit) =>
+        Effect.gen(function* () {
+          const copy = yield* Ref.get(live.copy);
+          const error = failureOf(exit);
+          const failure =
+            error === null
+              ? null
+              : {
+                  reason: error.reason,
+                  detail: error.detail,
+                  ...(error.retryAt === undefined ? {} : { retryAt: error.retryAt }),
+                };
+          const status: LinearSyncStatus = { syncedAt: copy?.syncedAt ?? null, failure };
+          yield* live.publishing.withPermits(1)(
+            Ref.getAndSet(live.status, status).pipe(
+              Effect.flatMap((before) =>
+                sameFailure(before.failure, status.failure)
+                  ? Effect.void
+                  : PubSub.publish(live.changes, { type: "status", status }),
+              ),
+            ),
+          );
+          return yield* exit;
+        }),
+      ),
+    );
+  const sync = (live: Live) => live.lock.withPermits(1)(passAndReport(live));
+
+  const held = (copy: Copy | null): copy is Copy => copy !== null;
+  /**
+   * A stored copy at once, without waiting on Linear; else the first full read, which fails the
+   * caller when Linear refuses it. The second look under the lock spares a read already done.
+   */
+  const ensureLoaded = (live: Live) =>
+    Ref.get(live.copy).pipe(
+      Effect.filterOrElse(held, () =>
+        live.lock.withPermits(1)(
+          Ref.get(live.copy).pipe(Effect.filterOrElse(held, () => passAndReport(live))),
+        ),
+      ),
+    );
+
+  const lives = yield* RcMap.make({
+    lookup: Effect.fnUntraced(function* (accountId: IssueTrackerAccountId | null) {
+      const stored = yield* loadCopy(accountKey(accountId)).pipe(
+        // An unreadable copy is read again from Linear, and rewritten.
+        Effect.catch((cause) =>
+          Effect.as(
+            Effect.logWarning("the Linear workspace copy could not be read", { cause }),
+            null,
+          ),
+        ),
+      );
+      const live: Live = {
+        accountId,
+        copy: yield* Ref.make<Copy | null>(stored),
+        status: yield* Ref.make<LinearSyncStatus>({
+          syncedAt: stored?.syncedAt ?? null,
+          failure: null,
+        }),
+        changes: yield* PubSub.unbounded<LinearWorkspaceEvent>(),
+        wake: yield* Queue.sliding<void>(1),
+        lock: yield* Semaphore.make(1),
+        publishing: yield* Semaphore.make(1),
+        workspaceReadAt: Number.NEGATIVE_INFINITY,
+        countOffset: null,
+        unresolved: new Set(),
+      };
+      // Refreshes while the copy is held; a refusal is already in the status, so it waits
+      // for the next turn, or for Linear's quota to reset.
+      const wait = (millis: number) =>
+        Effect.raceFirst(Effect.sleep(Duration.millis(millis)), Queue.take(live.wake));
+      yield* Effect.forkScoped(
+        // Without a stored copy, the first subscriber's own full read comes first.
+        (stored === null ? wait(Duration.toMillis(REFRESH_EVERY)) : Effect.void).pipe(
+          Effect.andThen(
+            Effect.forever(
+              Effect.gen(function* () {
+                const exit = yield* Effect.exit(sync(live));
+                const now = yield* Clock.currentTimeMillis;
+                const retryAt = failureOf(exit)?.retryAt;
+                yield* wait(Math.max(Duration.toMillis(REFRESH_EVERY), (retryAt ?? 0) - now));
+              }),
+            ),
+          ),
+        ),
+      );
+      return live;
+    }),
+    idleTimeToLive: IDLE_TTL,
+  });
+
+  const list: LinearWorkspaces["Service"]["list"] = Effect.gen(function* () {
+    const added = yield* bindings.listAccounts.pipe(Effect.catch(storageError));
+    const accounts = [
+      null,
+      ...added.filter((account) => account.tracker === LINEAR).map((account) => account.accountId),
+    ];
+    const workspaces = yield* Effect.forEach(accounts, (accountId) =>
+      Effect.gen(function* () {
+        if (!(yield* connected(accountId))) return [];
+        const [row] = yield* sql<{ readonly workspaceJson: string; readonly syncedAt: string }>`
+          SELECT workspace_json AS "workspaceJson", synced_at AS "syncedAt"
+          FROM linear_workspaces WHERE account_key = ${accountKey(accountId)}
+        `.pipe(Effect.catch(storageError));
+        // A copy that no longer decodes names no workspace; the next read rewrites it.
+        const workspace =
+          row === undefined
+            ? Option.none()
+            : yield* decodeWorkspace(row.workspaceJson).pipe(Effect.option);
+        return [
+          {
+            ...(accountId === null ? {} : { accountId }),
+            organization: Option.getOrNull(Option.map(workspace, (found) => found.organization)),
+            syncedAt: row?.syncedAt ?? null,
+          },
+        ];
+      }),
+    );
+    return { workspaces: workspaces.flat() };
+  }).pipe(Effect.withSpan("LinearWorkspaces.list"));
+
+  const events: LinearWorkspaces["Service"]["events"] = (accountId) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const live = yield* RcMap.get(lives, accountId);
+        const loaded = yield* ensureLoaded(live);
+        const [subscription, current, status] = yield* live.publishing.withPermits(1)(
+          Effect.all([PubSub.subscribe(live.changes), Ref.get(live.copy), Ref.get(live.status)]),
+        );
+        const copy = current ?? loaded;
+        return Stream.fromIterable<LinearWorkspaceEvent>([
+          { type: "snapshot", workspace: copy.workspace, issues: [...copy.issues.values()] },
+          { type: "status", status },
+        ]).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+      }),
+    );
+
+  const refresh: LinearWorkspaces["Service"]["refresh"] = (accountId) =>
+    RcMap.getOption(lives, accountId).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.void,
+          onSome: (live) => Effect.asVoid(Queue.offer(live.wake, undefined)),
+        }),
+      ),
+      Effect.scoped,
+    );
+
+  const forget: LinearWorkspaces["Service"]["forget"] = Effect.fn("LinearWorkspaces.forget")(
+    function* (accountId) {
+      yield* RcMap.invalidate(lives, accountId);
+      const key = accountKey(accountId);
+      yield* Effect.gen(function* () {
+        yield* sql`DELETE FROM linear_workspace_issues WHERE account_key = ${key}`;
+        yield* sql`DELETE FROM linear_workspaces WHERE account_key = ${key}`;
+      }).pipe(sql.withTransaction, Effect.catch(storageError));
+    },
+  );
+
+  return LinearWorkspaces.of({ list, events, refresh, forget });
+});
+
+export const layer = Layer.effect(LinearWorkspaces, make);

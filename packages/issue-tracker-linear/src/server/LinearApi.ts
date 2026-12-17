@@ -18,6 +18,13 @@ import {
 } from "effect/graphql";
 import { HttpClient } from "effect/http";
 import * as Headers from "effect/http/Headers";
+import type {
+  LinearCustomView,
+  LinearIssue as LinearWorkspaceIssue,
+  LinearPredefinedViewPreferences,
+  LinearViewPreferences,
+  LinearWorkspace,
+} from "@yunoo/contracts";
 import { LINEAR_KIND } from "../shared/issueUrl.ts";
 import { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
@@ -34,7 +41,9 @@ import {
   type IssueHistory,
   type LinearComment,
   type LinearIssue,
+  type LinearPageInfo,
   type LinearReaction,
+  type LinearWorkspaceIssue as LinearWorkspaceIssueNode,
   type LinearTeamLabel,
   type LinearUser,
   type YunooIssue,
@@ -88,6 +97,18 @@ export interface LinearTeamScope {
   readonly workspaceLabels: ReadonlyArray<LinearTeamLabel>;
   /** Linear had more than one page of something; a missing label or member may still exist. */
   readonly truncated: boolean;
+}
+
+/** Issues read per request; a page of 100 with every field costs well under Linear's limit. */
+const WORKSPACE_ISSUE_PAGE = 100;
+
+/** Every issue Linear has, or the ones changed since an instant, archived ones among them. */
+interface LinearIssueChanges {
+  readonly issues: ReadonlyArray<LinearWorkspaceIssue>;
+  /** Archived or deleted since `updatedSince`; always empty for a full read. */
+  readonly archivedIds: ReadonlyArray<string>;
+  /** The newest `updatedAt` read, archived issues included; null when none came back. */
+  readonly newest: string | null;
 }
 
 export class LinearApi extends Context.Service<
@@ -144,6 +165,18 @@ export class LinearApi extends Context.Service<
       readonly emoji: string;
     }) => Effect.Effect<void, IssueTrackerError>;
     readonly deleteReaction: (id: string) => Effect.Effect<void, IssueTrackerError>;
+    /**
+     * Everything in the workspace but its issues, page by page. `issueCount` is how many issues
+     * Linear counts in its teams, archived ones aside.
+     */
+    readonly readWorkspace: Effect.Effect<
+      { readonly workspace: LinearWorkspace; readonly issueCount: number },
+      IssueTrackerError
+    >;
+    /** Every live issue when `updatedSince` is null, else the ones changed from it onward. */
+    readonly readIssues: (input: {
+      readonly updatedSince: string | null;
+    }) => Effect.Effect<LinearIssueChanges, IssueTrackerError>;
     /** Reactions on an issue (by identifier) or a comment (by id), to find the viewer's own. */
     readonly listReactions: (input: {
       readonly issueId?: string | undefined;
@@ -233,6 +266,61 @@ const nextCursor = (pageInfo: {
   readonly hasNextPage: boolean;
   readonly endCursor: string | null;
 }) => (pageInfo.hasNextPage ? pageInfo.endCursor : null);
+
+/** Reads every page of one list, one request per page. */
+const paginate = Effect.fnUntraced(function* <N>(
+  page: (
+    after: string | null,
+  ) => Effect.Effect<
+    { readonly nodes: ReadonlyArray<N>; readonly pageInfo: LinearPageInfo },
+    IssueTrackerError
+  >,
+) {
+  const all: Array<N> = [];
+  let after: string | null = null;
+  do {
+    const result = yield* page(after);
+    all.push(...result.nodes);
+    after = nextCursor(result.pageInfo);
+  } while (after !== null);
+  return all;
+});
+
+const idOf = (node: { readonly id: string } | null) => node?.id ?? null;
+
+const toWorkspaceIssue = ({
+  archivedAt: _archivedAt,
+  team,
+  state,
+  assignee,
+  creator,
+  project,
+  projectMilestone,
+  cycle,
+  parent,
+  ...issue
+}: LinearWorkspaceIssueNode): LinearWorkspaceIssue => ({
+  ...issue,
+  teamId: team.id,
+  stateId: state.id,
+  assigneeId: idOf(assignee),
+  creatorId: idOf(creator),
+  projectId: idOf(project),
+  projectMilestoneId: idOf(projectMilestone),
+  cycleId: idOf(cycle),
+  parentId: idOf(parent),
+});
+
+/** The built-in views whose display the viewer may have changed, read by alias in one request. */
+const PREDEFINED_VIEW_TYPES = [
+  "myIssues",
+  "myIssuesCreatedByMe",
+  "myIssuesSubscribedTo",
+  "activeIssues",
+  "backlog",
+  "allIssues",
+  "triage",
+] as const;
 
 export const make = Effect.gen(function* () {
   // Only a default-carrying string: nothing in the environment can make it fail.
@@ -424,6 +512,162 @@ export const make = Effect.gen(function* () {
           })),
         );
 
+  const readWorkspace: LinearApi["Service"]["readWorkspace"] = Effect.gen(function* () {
+    const read = <N>(
+      operation: string,
+      run: (
+        linear: typeof client,
+        after: string | null,
+      ) => Effect.Effect<
+        { readonly nodes: ReadonlyArray<N>; readonly pageInfo: LinearPageInfo },
+        GraphQLClientError.GraphQLClientError,
+        LinearToken
+      >,
+    ) => paginate((after) => call(operation, (linear) => run(linear, after)));
+    const [
+      organization,
+      teams,
+      states,
+      labels,
+      users,
+      statuses,
+      projects,
+      milestones,
+      cycles,
+      views,
+      favorites,
+    ] = yield* Effect.all(
+      [
+        call("readWorkspace", (linear) => linear.YunooWorkspaceOrganization()),
+        read("readTeams", (linear, after) =>
+          linear.YunooWorkspaceTeams({ after }).pipe(Effect.map((data) => data.teams)),
+        ),
+        read("readStates", (linear, after) =>
+          linear.YunooWorkspaceStates({ after }).pipe(Effect.map((data) => data.workflowStates)),
+        ),
+        read("readLabels", (linear, after) =>
+          linear.YunooWorkspaceLabels({ after }).pipe(Effect.map((data) => data.issueLabels)),
+        ),
+        read("readUsers", (linear, after) =>
+          linear.YunooWorkspaceUsers({ after }).pipe(Effect.map((data) => data.users)),
+        ),
+        read("readProjectStatuses", (linear, after) =>
+          linear
+            .YunooWorkspaceProjectStatuses({ after })
+            .pipe(Effect.map((data) => data.projectStatuses)),
+        ),
+        read("readProjects", (linear, after) =>
+          linear.YunooWorkspaceProjects({ after }).pipe(Effect.map((data) => data.projects)),
+        ),
+        read("readMilestones", (linear, after) =>
+          linear
+            .YunooWorkspaceMilestones({ after })
+            .pipe(Effect.map((data) => data.projectMilestones)),
+        ),
+        read("readCycles", (linear, after) =>
+          linear.YunooWorkspaceCycles({ after }).pipe(Effect.map((data) => data.cycles)),
+        ),
+        read("readViews", (linear, after) =>
+          linear.YunooWorkspaceViews({ after }).pipe(Effect.map((data) => data.customViews)),
+        ),
+        read("readFavorites", (linear, after) =>
+          linear.YunooWorkspaceFavorites({ after }).pipe(Effect.map((data) => data.favorites)),
+        ),
+      ],
+      // A few at a time: a first read stays quick without bursting against the hourly quota.
+      { concurrency: 4 },
+    );
+    const viewPreferences = PREDEFINED_VIEW_TYPES.flatMap(
+      (viewType): ReadonlyArray<LinearPredefinedViewPreferences> => {
+        const preferences: LinearViewPreferences | undefined = organization[viewType]?.preferences;
+        return preferences === undefined ? [] : [{ viewType, preferences }];
+      },
+    );
+    const workspace: LinearWorkspace = {
+      organization: organization.organization,
+      viewerId: organization.viewer.id,
+      teams: teams.map(({ issueCount: _issueCount, ...team }) => team),
+      states: states.map(({ team, ...state }) => ({ ...state, teamId: team.id })),
+      labels: labels.map(({ team, parent, ...label }) => ({
+        ...label,
+        teamId: idOf(team),
+        parentId: idOf(parent),
+      })),
+      users,
+      projectStatuses: statuses,
+      projects: projects.map(({ status, lead, teams: projectTeams, ...project }) => ({
+        ...project,
+        statusId: status.id,
+        leadId: idOf(lead),
+        teamIds: projectTeams.nodes.map((team) => team.id),
+      })),
+      milestones: milestones.map(({ project, ...milestone }) => ({
+        ...milestone,
+        projectId: project.id,
+      })),
+      cycles: cycles.map(({ team, ...cycle }) => ({ ...cycle, teamId: team.id })),
+      views: views.map(
+        ({
+          team,
+          owner,
+          viewPreferencesValues,
+          userViewPreferences,
+          organizationViewPreferences,
+          ...view
+        }): LinearCustomView => ({
+          ...view,
+          teamId: idOf(team),
+          ownerId: owner.id,
+          values: viewPreferencesValues,
+          userPreferences: userViewPreferences?.preferences ?? null,
+          organizationPreferences: organizationViewPreferences?.preferences ?? null,
+        }),
+      ),
+      favorites: favorites.map(
+        ({ parent, customView, project, cycle, predefinedViewTeam, ...favorite }) => ({
+          ...favorite,
+          parentId: idOf(parent),
+          customViewId: idOf(customView),
+          projectId: idOf(project),
+          cycleId: idOf(cycle),
+          predefinedViewTeamId: idOf(predefinedViewTeam),
+        }),
+      ),
+      viewPreferences,
+    };
+    return {
+      workspace,
+      issueCount: teams.reduce((sum, team) => sum + team.issueCount, 0),
+    };
+  }).pipe(Effect.withSpan("LinearApi.readWorkspace"));
+
+  const readIssues: LinearApi["Service"]["readIssues"] = Effect.fn("LinearApi.readIssues")(
+    function* (input) {
+      const since = input.updatedSince;
+      const nodes = yield* paginate((after) =>
+        call("readIssues", (linear) =>
+          linear.YunooWorkspaceIssues({
+            first: WORKSPACE_ISSUE_PAGE,
+            after,
+            // From the instant itself: an issue changed in the same millisecond is read again.
+            filter: since === null ? null : { updatedAt: { gte: since } },
+            // A change list must see what was archived or trashed since; a full read must not.
+            includeArchived: since !== null,
+          }),
+        ).pipe(Effect.map((data) => data.issues)),
+      );
+      return {
+        issues: nodes.filter((node) => node.archivedAt === null).map(toWorkspaceIssue),
+        archivedIds: nodes.filter((node) => node.archivedAt !== null).map((node) => node.id),
+        // Linear writes every instant in one ISO form, so the largest string is the newest.
+        newest: nodes.reduce<string | null>(
+          (latest, node) => (latest === null || node.updatedAt > latest ? node.updatedAt : latest),
+          null,
+        ),
+      };
+    },
+  );
+
   return LinearApi.of({
     viewer,
     listIssues,
@@ -436,6 +680,8 @@ export const make = Effect.gen(function* () {
     createReaction,
     deleteReaction,
     listReactions,
+    readWorkspace,
+    readIssues,
   });
 });
 
