@@ -76,7 +76,7 @@ export function LinearIssueRow(props: {
   const assignee = issue.assigneeId === null ? undefined : records.users.get(issue.assigneeId);
   const labels = issue.labelIds.flatMap((id) => records.labels.get(id) ?? []);
   return (
-    <li
+    <div
       data-testid="linear-issue-row"
       data-issue-id={issue.id}
       aria-current={props.selected ? "true" : undefined}
@@ -141,6 +141,6 @@ export function LinearIssueRow(props: {
         )}
         {assignee === undefined ? null : <span className="sr-only">{assignee.name}</span>}
       </span>
-    </li>
+    </div>
   );
 }

@@ -313,6 +313,16 @@ const make = Effect.gen(function* () {
       if (now - live.workspaceReadAt >= Duration.toMillis(WORKSPACE_EVERY) || pointsElsewhere) {
         const read = yield* readWorkspace;
         issueCount = read.issueCount;
+        // Following an issue leaves its updatedAt alone, so no change list carries it.
+        const followed = new Set(read.subscribedIssueIds);
+        const changed = new Map(upserted.map((issue) => [issue.id, issue]));
+        for (const issue of issues.values()) {
+          if (issue.subscribed === followed.has(issue.id)) continue;
+          const fixed = { ...issue, subscribed: !issue.subscribed };
+          issues.set(issue.id, fixed);
+          changed.set(issue.id, fixed);
+        }
+        upserted = [...changed.values()];
         // A new key for the same account may reach another workspace entirely.
         const moved = read.workspace.organization.id !== previous.workspace.organization.id;
         workspace = read.workspace;

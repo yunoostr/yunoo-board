@@ -251,7 +251,11 @@ export function groupLinearIssues(
   };
   const groups = new Map<LinearFilterValue, Array<LinearIssue>>();
   for (const issue of issues) {
-    for (const key of keysOf(issue)) groups.set(key, [...(groups.get(key) ?? []), issue]);
+    for (const key of keysOf(issue)) {
+      const members = groups.get(key);
+      if (members === undefined) groups.set(key, [issue]);
+      else members.push(issue);
+    }
   }
   const rank = groupRank(grouping, workspace);
   return [...groups]

@@ -9,6 +9,7 @@ import {
   type LinearIssueGroup,
 } from "@yunoo/client-runtime/linear-issues";
 import { IssueTrackerKind, type LinearIssue, type LinearWorkspace } from "@yunoo/contracts";
+import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
@@ -47,6 +48,10 @@ import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 
 const LINEAR_TRACKER = IssueTrackerKind.make("linear");
 
+type ListRow =
+  | { readonly kind: "heading"; readonly key: string; readonly group: LinearIssueGroup }
+  | { readonly kind: "issue"; readonly key: string; readonly issue: LinearIssue };
+
 const MY_ISSUES: ReadonlyArray<LinearDefaultViewKey> = [
   "myIssues",
   "myIssuesCreatedByMe",
@@ -70,7 +75,7 @@ export function LinearIssuesView(props: {
   readonly leading?: ReactNode;
 }) {
   const gt = useGT();
-  const { workspaces, status: listStatus } = useLinearWorkspaces();
+  const { workspaces, status: listStatus, environments } = useLinearWorkspaces();
   const [preferences, setPreferences] = useLinearIssuePagePreferences();
   const target =
     workspaces.find((entry) => workspaceKey(entry) === workspaceKey(preferences)) ??
@@ -97,6 +102,20 @@ export function LinearIssuesView(props: {
         title={gt`Linear unavailable`}
         error={gt`Update this environment's Yunoo server to browse a Linear workspace.`}
       />,
+    );
+  }
+  if (target === null && environments === 0) {
+    return message(
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No environment connected</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>Linear is read through a Yunoo server. Connect one to browse a workspace.</T>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>,
     );
   }
   if (target === null) {
@@ -182,7 +201,9 @@ function LinearWorkspaceIssues(props: {
   // "This week" is dated from when the page opened; a session spanning days keeps its window.
   const [now] = useState(() => Date.now());
   const searchRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<LegendListRef | null>(null);
+  /** The list's own box: Enter opens the focused issue only from inside it. */
+  const listBoxRef = useRef<HTMLDivElement>(null);
 
   const view = LINEAR_DEFAULT_VIEWS.find((entry) => entry.key === preferences.view);
   const issues = filterLinearIssues(
@@ -201,6 +222,17 @@ function LinearWorkspaceIssues(props: {
     workspace,
   );
   const order = groups.flatMap((group) => group.issues);
+  // One flat list for the virtualizer: each group's heading, then its issues.
+  const rows: ReadonlyArray<ListRow> = groups.flatMap((group) => [
+    ...(preferences.grouping === "none"
+      ? []
+      : [{ kind: "heading" as const, key: `heading:${group.key}`, group }]),
+    ...group.issues.map((issue) => ({
+      kind: "issue" as const,
+      key: `${group.key}:${issue.id}`,
+      issue,
+    })),
+  ]);
   const records = linearRecords(workspace);
   const selected =
     props.selectedIssueId === undefined
@@ -218,9 +250,8 @@ function LinearWorkspaceIssues(props: {
     setFocusedId(next.id);
     // With the detail open, the next issue opens in it, as in the inbox.
     if (selected !== undefined) props.onSelect(next.id);
-    listRef.current
-      ?.querySelector(`[data-issue-id="${CSS.escape(next.id)}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    const index = rows.findIndex((row) => row.kind === "issue" && row.issue.id === next.id);
+    if (index !== -1) void listRef.current?.scrollIndexIntoView({ index, animated: false });
   };
   const onKeyDown = useStableCallback((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
@@ -242,6 +273,15 @@ function LinearWorkspaceIssues(props: {
       event.preventDefault();
       step(event.key === "j" ? 1 : -1);
     } else if (event.key === "Enter") {
+      // A button outside the list (Filter, Display, a view) keeps its own Enter.
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target !== document.body &&
+        listBoxRef.current?.contains(target) !== true
+      ) {
+        return;
+      }
       const focused = order.find((issue) => issue.id === focusedId);
       if (focused === undefined) return;
       event.preventDefault();
@@ -386,38 +426,42 @@ function LinearWorkspaceIssues(props: {
               </EmptyHeader>
             </Empty>
           ) : (
-            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
-              {groups.map((group) => (
-                <section key={group.key}>
-                  {preferences.grouping === "none" ? null : (
+            <div ref={listBoxRef} className="flex min-h-0 flex-1 flex-col">
+              <LegendList<ListRow>
+                ref={listRef}
+                data={rows}
+                keyExtractor={(row) => row.key}
+                getItemType={(row) => row.kind}
+                extraData={{ focusedId, selectedId: selected?.id, records }}
+                renderItem={({ item: row }) =>
+                  row.kind === "heading" ? (
                     <h2 className="flex h-9 items-center gap-2 border-b bg-muted/40 px-4 text-sm font-medium">
                       <GroupHeading
-                        group={group}
+                        group={row.group}
                         grouping={preferences.grouping}
                         workspace={workspace}
                         records={records}
                       />
                       <span className="tabular-nums text-muted-foreground">
-                        {group.issues.length}
+                        {row.group.issues.length}
                       </span>
                     </h2>
-                  )}
-                  <ul>
-                    {group.issues.map((issue) => (
-                      <LinearIssueRow
-                        key={issue.id}
-                        issue={issue}
-                        records={records}
-                        selected={selected?.id === issue.id}
-                        focused={focusedId === issue.id}
-                        compact={selected !== undefined}
-                        onOpen={() => open(issue)}
-                        onFocus={() => setFocusedId(issue.id)}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
+                  ) : (
+                    <LinearIssueRow
+                      issue={row.issue}
+                      records={records}
+                      selected={selected?.id === row.issue.id}
+                      focused={focusedId === row.issue.id}
+                      compact={selected !== undefined}
+                      onOpen={() => open(row.issue)}
+                      onFocus={() => setFocusedId(row.issue.id)}
+                    />
+                  )
+                }
+                estimatedItemSize={40}
+                drawDistance={400}
+                className="min-h-0 flex-1 overflow-x-hidden overscroll-y-contain"
+              />
             </div>
           )}
         </div>

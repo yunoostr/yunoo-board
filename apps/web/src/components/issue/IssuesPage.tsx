@@ -215,7 +215,8 @@ function hostOptionsFor(
     { value: YUNOO_SOURCE, label: resolve(msg("Yunoo")), Icon: YunooSourceIcon },
     {
       value: LINEAR_SOURCE,
-      label: resolve(msg("Linear")),
+      // The whole workspace, apart from the trackers below that filter the projects' mixed list.
+      label: resolve(msg("Linear workspace")),
       Icon: issueTrackerPresentation("linear").Icon,
     },
     // A remembered host no project is on any more stays listed, so the filter can be taken off.

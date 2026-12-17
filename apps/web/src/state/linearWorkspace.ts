@@ -26,6 +26,8 @@ interface LinearWorkspaces {
   readonly workspaces: ReadonlyArray<LinearWorkspaceEntry>;
   /** `ready` once any environment listed its accounts; `unsupported` when every server is too old. */
   readonly status: ServerFeatureStatus;
+  /** How many environments are connected; with none, nothing will load. */
+  readonly environments: number;
 }
 
 const STATUS_RANK: ReadonlyArray<ServerFeatureStatus> = [
@@ -57,7 +59,7 @@ const linearWorkspacesAtom = Atom.make((get): LinearWorkspaces => {
       });
     }
   });
-  return { workspaces, status };
+  return { workspaces, status, environments: connected.length };
 }).pipe(
   Atom.withEquality<LinearWorkspaces>((a, b) => JSON.stringify(a) === JSON.stringify(b)),
   Atom.withLabel("web-linear-workspaces"),

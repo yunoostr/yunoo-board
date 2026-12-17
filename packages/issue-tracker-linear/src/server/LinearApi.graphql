@@ -378,6 +378,19 @@ fragment LinearViewPreferenceValues on ViewPreferencesValues {
   showTriageIssues
 }
 
+# The issues the key's own user follows: ids only, read with the workspace so following or
+# unfollowing, which leaves an issue's updatedAt alone, still reaches the copy.
+query YunooWorkspaceSubscribedIssues($after: String) {
+  issues(first: 250, after: $after, filter: { subscribers: { some: { isMe: { eq: true } } } }) {
+    nodes {
+      id
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
+}
+
 query YunooWorkspaceIssues(
   $first: Int!
   $after: String

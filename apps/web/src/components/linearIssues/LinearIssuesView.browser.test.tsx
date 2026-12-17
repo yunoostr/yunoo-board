@@ -86,6 +86,7 @@ const issues = [
 
 const fake = vi.hoisted(() => ({
   workspaces: [] as ReadonlyArray<LinearWorkspaceEntry>,
+  environments: 1,
   listStatus: "ready" as ServerFeatureStatus,
   copyStatus: "ready" as ServerFeatureStatus,
   copy: null as {
@@ -97,7 +98,11 @@ const fake = vi.hoisted(() => ({
 
 vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useLinearWorkspaces: () => ({ workspaces: fake.workspaces, status: fake.listStatus }),
+  useLinearWorkspaces: () => ({
+    workspaces: fake.workspaces,
+    status: fake.listStatus,
+    environments: fake.environments,
+  }),
   useLinearWorkspaceCopy: () => ({ copy: fake.copy, error: null, status: fake.copyStatus }),
 }));
 
@@ -112,6 +117,7 @@ const renderView = (
   localStorage.removeItem("yunoo.issues.linear");
   Object.assign(fake, {
     workspaces: [{ environmentId: MAC, organization: workspace.organization }],
+    environments: 1,
     listStatus: "ready",
     copyStatus: "ready",
     copy: { workspace, issues, status: null },
@@ -161,6 +167,19 @@ it("moves through the list with j and k, opens with Enter and searches with /", 
   expect(document.activeElement?.getAttribute("role")).toBe("searchbox");
 });
 
+it("leaves Enter to a button outside the list while an issue is focused", async () => {
+  const onSelect = vi.fn();
+  await using _screen = await renderView(onSelect);
+  await expect.element(page.getByText("Ship the login page")).toBeInTheDocument();
+  await userEvent.keyboard("j");
+  page.getByRole("button", { name: "Display", exact: true }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("menuitemradio", { name: "No grouping" }))
+    .toBeInTheDocument();
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
 it("asks to update a server that cannot read a Linear workspace", async () => {
   await using _screen = await renderView(() => undefined, {
     listStatus: "unsupported",
@@ -169,6 +188,15 @@ it("asks to update a server that cannot read a Linear workspace", async () => {
   await expect
     .element(page.getByText("Update this environment's Yunoo server to browse a Linear workspace."))
     .toBeInTheDocument();
+});
+
+it("says no environment is connected rather than loading forever", async () => {
+  await using _screen = await renderView(() => undefined, {
+    listStatus: "loading",
+    workspaces: [],
+    environments: 0,
+  });
+  await expect.element(page.getByText("No environment connected")).toBeInTheDocument();
 });
 
 it("points to Settings when no Linear workspace is connected", async () => {
