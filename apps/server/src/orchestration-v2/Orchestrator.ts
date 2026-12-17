@@ -5068,6 +5068,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const toolOverridesChanged =
       command.type === "thread.tool-overrides.set" &&
       !threadToolOverridesEqual(command.toolOverrides, thread.toolOverrides);
+    // The latest run, so the bot switch's line shows after it in the timeline.
+    let botSwitchAfterRun: OrchestrationV2Run | undefined;
     if (command.type === "thread.bot.set") {
       if ((command.botId ?? undefined) === thread.botId) return;
       if (isDelegatedAppThread(thread)) {
@@ -5078,13 +5080,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       // The bot's instructions go into a session when it opens, so the switch replaces it.
-      if (
-        threadHasUnfinishedWork(
-          yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
-            turnItemTypes: [],
-          }),
-        )
-      ) {
+      const records = yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
+        turnItemTypes: [],
+      });
+      botSwitchAfterRun = records.runs.reduce<OrchestrationV2Run | undefined>(
+        (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+        undefined,
+      );
+      if (threadHasUnfinishedWork(records)) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
@@ -6097,12 +6100,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       )({
         type: "turn-item.updated",
         threadId: command.threadId,
+        ...(botSwitchAfterRun === undefined ? {} : { runId: botSwitchAfterRun.id }),
         providerInstanceId: updatedThread.providerInstanceId,
         occurredAt: now,
         payload: {
           id: TurnItemId.make(`turn-item:bot-switch:${command.commandId}`),
           threadId: command.threadId,
-          runId: null,
+          runId: botSwitchAfterRun?.id ?? null,
           nodeId: null,
           providerThreadId: null,
           providerTurnId: null,

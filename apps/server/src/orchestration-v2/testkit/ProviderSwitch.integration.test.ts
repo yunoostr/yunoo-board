@@ -6023,6 +6023,8 @@ describe("orchestration v2 provider switching", () => {
         assert.equal(switched.thread.runtimeMode, "approval-required");
         assert.lengthOf(yield* Ref.get(closedSessions), 1);
         const notice = switched.turnItems.find((item) => item.type === "system_notice");
+        // It shows after the run it follows, not before the whole conversation.
+        assert.equal(notice?.runId, before.runs.at(-1)?.id);
         assert.deepEqual(notice?.type === "system_notice" ? notice.botSwitch : undefined, {
           from: arthur,
           to: hugo,
