@@ -33,6 +33,24 @@ const layerBots = () =>
     ),
   );
 
+const layerBotsAt = (home: string) =>
+  Bots.layer.pipe(
+    Layer.provideMerge(
+      Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-bots-test-" })),
+    ),
+    Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
+    Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+  );
+
+const writeSkill = (root: string, relative: string, name: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = path.join(root, relative, name);
+    yield* fs.makeDirectory(dir, { recursive: true });
+    yield* fs.writeFileString(path.join(dir, "SKILL.md"), `---\nname: ${name}\n---\n`);
+  });
+
 const pngDataUrl = (size: number) => {
   const bytes = new Uint8Array(size);
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -131,6 +149,17 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
       assert.notInclude(botInstructions(task, []), "<projects>");
+      assert.notInclude(prompt, "<shared_skills>");
+      // Codex and omp load those folders themselves.
+      assert.notInclude(
+        botInstructions({ ...task, sharedSkills: [{ name: "x", path: "/x/SKILL.md" }] }, []),
+        "<shared_skills>",
+      );
+      const shared = { name: "deploy", path: "/home/user/.agents/skills/deploy/SKILL.md" };
+      assert.include(
+        botInstructions({ ...task, sharedSkills: [shared] }, [], [], { sharedSkills: true }),
+        `<shared_skills>\nSkills you have switched on that live in the folders of other tools. Read a skill's file before you use it:\n- deploy: ${shared.path}`,
+      );
       const withProjects = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }]);
       assert.include(withProjects, "- yunoo-board (p-1)");
       assert.include(withProjects, "Never edit a project's main checkout");
@@ -406,7 +435,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).filter(
           (listed) => listed.source === "bot",
         ),
-        [{ ...skill, description: "Review: a pull request" }],
+        [{ ...skill, description: "Review: a pull request", origin: "bot" }],
       );
       const again = yield* bots
         .createSkill({ id: bot.id, name: BotSkillName.make("review"), description: "" })
@@ -497,6 +526,102 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         [{ name: "lint", description: "Run the linter" }],
       );
     }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("lists the skills of .agents and .omp once by name, each with its origin", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-project-" });
+      for (const [dir, name] of [
+        [".agents", "deploy"],
+        [".omp", "deploy"],
+        [".omp", "triage"],
+      ] as const) {
+        yield* fs.makeDirectory(path.join(project, dir, "skills", name), { recursive: true });
+        yield* fs.writeFileString(path.join(project, dir, "skills", name, "SKILL.md"), "# Skill");
+      }
+      const skills = yield* bots.listSkills({ id: bot.id, projectRoots: [project] });
+      assert.deepStrictEqual(
+        skills
+          .filter((skill) => skill.source === "project")
+          .map(({ name, source, origin }) => ({ name, source, origin })),
+        [
+          { name: "deploy", source: "project", origin: "project" },
+          { name: "triage", source: "project", origin: "project" },
+        ],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("lists the skills of ~/.agents, ~/.codex and ~/.omp/agent once, ~/.claude first", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      for (const [relative, name] of [
+        [".claude/skills", "review"],
+        [".agents/skills", "review"],
+        [".agents/skills", "deploy"],
+        [".codex/skills", "codexy"],
+        [".omp/agent/skills", "ompy"],
+      ] as const) {
+        yield* writeSkill(home, relative, name);
+      }
+      return yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Arthur" });
+        const skills = yield* bots.listSkills({ id: bot.id, projectRoots: [] });
+        assert.deepStrictEqual(
+          skills.map(({ name, origin }) => ({ name, origin })),
+          [
+            { name: "review", origin: "claude" },
+            { name: "deploy", origin: "agents" },
+            { name: "codexy", origin: "codex" },
+            { name: "ompy", origin: "omp" },
+          ],
+        );
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("gives a bot only its checked skills Claude cannot find by itself", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-project-" });
+      for (const [root, relative, name] of [
+        [home, ".claude/skills", "review"],
+        [home, ".agents/skills", "review"],
+        [home, ".agents/skills", "deploy"],
+        [home, ".codex/skills", "codexy"],
+        [home, ".omp/agent/skills", "unchecked"],
+        [project, ".agents/skills", "projected"],
+        [project, ".omp/skills", "deploy"],
+        [project, ".claude/skills", "native"],
+        [project, ".codex/skills", "native"],
+      ] as const) {
+        yield* writeSkill(root, relative, name);
+      }
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const none = yield* bots.create({ name: "Empty" });
+        assert.deepStrictEqual((yield* bots.task(none.id, [project])).sharedSkills, []);
+        const bot = yield* bots.create({
+          name: "Arthur",
+          skills: ["review", "deploy", "codexy", "projected", "native"],
+        });
+        const names = (yield* bots.task(bot.id, [project])).sharedSkills.map((skill) => skill.name);
+        // Not the one Claude reads, not the unchecked one, and "deploy" once.
+        assert.deepStrictEqual(names, ["deploy", "codexy", "projected"]);
+        // Without the project, its skills are out of reach.
+        assert.deepStrictEqual(
+          (yield* bots.task(bot.id)).sharedSkills.map((skill) => skill.name),
+          ["deploy", "codexy"],
+        );
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
   );
 
   it.effect("keeps every change when skills and projects are toggled at once", () =>

@@ -85,6 +85,8 @@ export const ProviderAdapterV2RuntimePolicy = Schema.Struct({
       skills: Schema.Array(Schema.String),
       /** The folder of each skill in the bot's own `skills/` folder. */
       ownSkillDirs: Schema.Array(Schema.String),
+      /** The folder of each checked skill that lives in another tool's folder; Claude Code may read them. */
+      sharedSkillDirs: Schema.optional(Schema.Array(Schema.String)),
     }),
   ),
 });

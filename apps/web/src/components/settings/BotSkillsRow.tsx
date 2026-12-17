@@ -2,11 +2,11 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { squashAtomCommandFailure } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
-  BOT_SKILL_SOURCES,
+  BOT_SKILL_ORIGINS,
   BotSkillName,
   type Bot,
   type BotSkill,
-  type BotSkillSource,
+  type BotSkillOrigin,
   type EnvironmentId,
 } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -40,6 +40,10 @@ import { SettingsRow } from "./settingsLayout";
 
 const decodeSkillName = Schema.decodeOption(BotSkillName);
 
+/** A newer server may send an origin this client does not know: the skill goes where its `source` does. */
+const originOf = (skill: BotSkill): BotSkillOrigin =>
+  BOT_SKILL_ORIGINS.find((origin) => origin === skill.origin) ?? skill.source;
+
 const skillKey = (skill: BotSkill) => `${skill.source}:${skill.name}`;
 
 type RightPane = "detail" | "new" | "import";
@@ -69,9 +73,12 @@ function AddSkillDialog(props: {
 
   const list = skills.data ?? [];
   const selected = list.find((skill) => skillKey(skill) === selectedKey) ?? list[0] ?? null;
-  const labels: Record<BotSkillSource, string> = {
+  const labels: Record<BotSkillOrigin, string> = {
     bot: gt`Bot`,
+    agents: gt`Shared agents`,
     claude: gt`Claude Code`,
+    codex: gt`Codex`,
+    omp: gt`Oh My Pi`,
     project: gt`Project`,
   };
 
@@ -151,8 +158,8 @@ function AddSkillDialog(props: {
               {skills.data === null ? (
                 <p className="text-sm text-muted-foreground">{skills.error ?? gt`Loading…`}</p>
               ) : (
-                BOT_SKILL_SOURCES.map((source) => {
-                  const inSource = list.filter((skill) => skill.source === source);
+                BOT_SKILL_ORIGINS.map((source) => {
+                  const inSource = list.filter((skill) => originOf(skill) === source);
                   return (
                     <section key={source} aria-label={labels[source]}>
                       <h3 className="px-1 pb-1 text-xs font-medium text-muted-foreground">

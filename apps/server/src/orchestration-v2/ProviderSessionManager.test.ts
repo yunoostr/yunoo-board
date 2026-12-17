@@ -2627,6 +2627,7 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                 memoryIndexPath: "/bots/arthur/MEMORY.md",
                 memoryIndex: "",
                 skills: [{ name: "review", path: "/bots/arthur/skills/review/SKILL.md" }],
+                sharedSkills: [],
               })
             : Effect.fail(new BotNotFoundError({ id })),
       }),

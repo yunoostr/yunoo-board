@@ -67,8 +67,15 @@ export const BotSkillName = TrimmedNonEmptyString.check(
 ).pipe(Schema.brand("BotSkillName"));
 export type BotSkillName = typeof BotSkillName.Type;
 
-export const BOT_SKILL_SOURCES = ["bot", "claude", "project"] as const;
+const BOT_SKILL_SOURCES = ["bot", "claude", "project"] as const;
 export type BotSkillSource = (typeof BOT_SKILL_SOURCES)[number];
+
+/**
+ * Where a skill was found, for the sections of the skill list. `BotSkill.origin` is a plain string
+ * so an older client still decodes an origin it does not know; it falls back to `source`.
+ */
+export const BOT_SKILL_ORIGINS = ["bot", "agents", "claude", "codex", "omp", "project"] as const;
+export type BotSkillOrigin = (typeof BOT_SKILL_ORIGINS)[number];
 
 /** An imported skill folder may hold at most this many bytes in at most this many files. */
 export const BOT_SKILL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
@@ -187,7 +194,9 @@ export const BotSkill = Schema.Struct({
   name: TrimmedNonEmptyString,
   description: Schema.String,
   path: Schema.String,
+  /** Never gains a value: an older client cannot decode one. The folders of other tools read as "claude" or "project". */
   source: Schema.Literals(BOT_SKILL_SOURCES),
+  origin: Schema.optional(Schema.String),
 });
 export type BotSkill = typeof BotSkill.Type;
 

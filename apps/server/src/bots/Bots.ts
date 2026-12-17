@@ -25,6 +25,7 @@ import {
   type BotPicture,
   type BotSetPictureInput,
   type BotSkill,
+  type BotSkillOrigin,
   type BotSkillSource,
   type BotUpdateInput,
   type BrokenBot,
@@ -57,6 +58,18 @@ const TRASH_DIR = ".trash";
 // A dot file, so the list of bots skips it like `.trash`.
 const LAYOUT_FILE = ".layout.json";
 const SKILLS_DIR = "skills";
+/** Other tools' skill folders under `~`, and under a project, with the section each one gets. */
+const HOME_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
+  [".agents", "agents"],
+  [".codex", "codex"],
+  [".omp/agent", "omp"],
+];
+const PROJECT_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
+  [".claude", "project"],
+  [".agents", "project"],
+  [".codex", "project"],
+  [".omp", "project"],
+];
 const SKILL_FILE = "SKILL.md";
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
@@ -170,6 +183,8 @@ export interface BotTask {
   readonly memoryIndex: string;
   /** The skills in the bot's own `skills/` folder. */
   readonly skills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  /** Checked skills from `.agents`, `.codex` or `.omp` folders, home or project, that Claude Code does not read. */
+  readonly sharedSkills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
 }
 
 export class Bots extends Context.Service<
@@ -230,8 +245,10 @@ export class Bots extends Context.Service<
       Bot,
       BotNotFoundError | BotFileInvalidError | BotPictureRejectedError | BotStorageError
     >;
+    /** `projectRoots` are the folders of the bot's projects, where checked shared skills are looked up too. */
     readonly task: (
       id: BotId,
+      projectRoots?: ReadonlyArray<string>,
     ) => Effect.Effect<BotTask, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
@@ -450,7 +467,11 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const scanSkills = Effect.fn("Bots.scanSkills")(function* (dir: string, source: BotSkillSource) {
+  const scanSkills = Effect.fn("Bots.scanSkills")(function* (
+    dir: string,
+    source: BotSkillSource,
+    origin: BotSkillOrigin,
+  ) {
     const entries = yield* fs
       .readDirectory(dir)
       .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
@@ -467,6 +488,7 @@ const make = Effect.gen(function* () {
         description: header.description?.trim() ?? "",
         path: file,
         source,
+        origin,
       });
     }
     return skills;
@@ -477,17 +499,38 @@ const make = Effect.gen(function* () {
     projectRoots,
   }) {
     yield* readBot(id);
+    const found = [
+      ...(yield* scanSkills(path.join(botDir(id), SKILLS_DIR), "bot", "bot")),
+      ...(yield* homeSkills),
+      ...(yield* projectSkills(projectRoots, PROJECT_SKILL_ROOTS)),
+    ];
+    // Skills are switched on by name, so a name listed in several folders shows once.
+    const seen = new Set<string>();
+    return found.filter((skill) => !seen.has(skill.name) && seen.add(skill.name));
+  });
+
+  const projectSkills = (
+    projectRoots: ReadonlyArray<string>,
+    roots: ReadonlyArray<readonly [string, BotSkillOrigin]>,
+  ) =>
+    Effect.forEach(projectRoots, (root) =>
+      Effect.forEach(roots, ([dir, origin]) =>
+        scanSkills(path.join(root, dir, SKILLS_DIR), "project", origin),
+      ),
+    ).pipe(Effect.map((found) => found.flat(2)));
+
+  /** `~/.claude` first, then the folders of the other tools. */
+  const homeSkills = Effect.gen(function* () {
     const claudeConfig = environment.CLAUDE_CONFIG_DIR?.trim() ?? "";
-    const fromProjects = yield* Effect.forEach(projectRoots, (root) =>
-      scanSkills(path.join(root, ".claude", SKILLS_DIR), "project"),
-    );
     return [
-      ...(yield* scanSkills(path.join(botDir(id), SKILLS_DIR), "bot")),
       ...(yield* scanSkills(
         path.join(claudeConfig === "" ? path.join(home, ".claude") : claudeConfig, SKILLS_DIR),
         "claude",
+        "claude",
       )),
-      ...fromProjects.flat(),
+      ...(yield* Effect.forEach(HOME_SKILL_ROOTS, ([dir, origin]) =>
+        scanSkills(path.join(home, dir, SKILLS_DIR), "claude", origin),
+      )).flat(),
     ];
   });
 
@@ -606,7 +649,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id) {
+  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id, projectRoots = []) {
     const bot = yield* get(id);
     const memoryIndexPath = path.join(botDir(id), MEMORY_FILE);
     // A bot's first task already has an index to read and, through `remember`, to grow.
@@ -625,6 +668,32 @@ const make = Effect.gen(function* () {
         skills.push({ name, path: skillFile });
       }
     }
+    // Claude Code reads `.claude/skills` on its own; a checked skill it cannot find by itself gets
+    // its path in the prompt. Nothing is scanned for a bot with no checked skill.
+    const sharedSkills: Array<{ name: string; path: string }> = [];
+    if (bot.skills.length > 0) {
+      const known = new Set([
+        ...skills.map((skill) => skill.name),
+        ...(yield* homeSkills)
+          .filter((skill) => skill.origin === "claude")
+          .map((skill) => skill.name),
+        ...(yield* projectSkills(projectRoots, [[".claude", "project"]])).map(
+          (skill) => skill.name,
+        ),
+      ]);
+      const others = [
+        ...(yield* homeSkills).filter((skill) => skill.origin !== "claude"),
+        ...(yield* projectSkills(
+          projectRoots,
+          PROJECT_SKILL_ROOTS.filter(([dir]) => dir !== ".claude"),
+        )),
+      ];
+      for (const skill of others) {
+        if (!bot.skills.includes(skill.name) || known.has(skill.name)) continue;
+        known.add(skill.name);
+        sharedSkills.push({ name: skill.name, path: skill.path });
+      }
+    }
     return {
       bot,
       soulPath: path.join(botDir(id), SOUL_FILE),
@@ -633,6 +702,7 @@ const make = Effect.gen(function* () {
       memoryIndexPath,
       memoryIndex,
       skills,
+      sharedSkills,
     };
   });
 

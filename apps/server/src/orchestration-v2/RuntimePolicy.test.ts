@@ -220,11 +220,16 @@ const arthur: Bots.BotTask = {
   memoryIndexPath: "/bots/arthur/MEMORY.md",
   memoryIndex: "",
   skills: [{ name: "review", path: "/bots/arthur/skills/review/SKILL.md" }],
+  sharedSkills: [],
 };
 
 const layerWithBots = layerTest.pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
+      get: (id) =>
+        id === arthur.bot.id
+          ? Effect.succeed(arthur.bot)
+          : Effect.fail(new BotNotFoundError({ id })),
       task: (id) =>
         id === arthur.bot.id ? Effect.succeed(arthur) : Effect.fail(new BotNotFoundError({ id })),
       list: Effect.succeed({
@@ -285,6 +290,7 @@ const layerBotProjects = layerWithPolicy(
 ).pipe(
   Layer.provide(
     Layer.mock(Bots.Bots)({
+      get: () => Effect.succeed({ ...arthur.bot, projects: projectsOfArthur }),
       task: () => Effect.succeed({ ...arthur, bot: { ...arthur.bot, projects: projectsOfArthur } }),
       list: Effect.succeed({ bots: [arthur.bot], broken: [] }),
     }),
