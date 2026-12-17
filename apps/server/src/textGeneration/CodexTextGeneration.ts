@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -65,6 +66,23 @@ const codexMcpServerOffFlags = (names: ReadonlyArray<string>) =>
   names
     .filter((name) => !name.includes(".") && !name.includes("="))
     .flatMap((name) => ["--config", `mcp_servers.${name}.enabled=false`]);
+// --ignore-user-config drops config.toml, so its MCP servers and profiles go with it. Covers the
+// shapes the exec launch-arg filter keeps: flag/value pairs and inline --flag= forms.
+const MCP_SERVERS_ARG = /^(?:(?:--config|-c)=)?\s*mcp_servers\b/;
+const PROFILE_FLAGS = new Set(["--profile", "-p"]);
+const withoutUserConfigArgs = (args: ReadonlyArray<string>) =>
+  args.filter((arg, index) => {
+    const previous = args[index - 1] ?? "";
+    const next = args[index + 1] ?? "";
+    return !(
+      MCP_SERVERS_ARG.test(arg) ||
+      ((arg === "--config" || arg === "-c") && MCP_SERVERS_ARG.test(next)) ||
+      PROFILE_FLAGS.has(arg) ||
+      PROFILE_FLAGS.has(previous) ||
+      arg.startsWith("--profile=") ||
+      arg.startsWith("-p=")
+    );
+  });
 const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "installedVersion">;
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
@@ -107,6 +125,8 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
   const commandSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const serverConfig = yield* Effect.service(ServerConfig.ServerConfig);
   const resolvedEnvironment = environment ?? process.env;
+  // Once per Codex text generator: a listing that fails once usually fails on every request.
+  const mcpListFailureLogged = yield* Ref.make(false);
 
   const readStreamAsString = <E>(
     operation: string,
@@ -196,26 +216,24 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     return imagePaths;
   });
 
-  // No override turns every MCP server off, so a run whose servers cannot be listed would leave
-  // them able to act on the prompt; it fails instead.
+  // Null when Codex cannot list its servers (missing binary, broken config, unexpected output).
   const listEnabledMcpServers = Effect.fn("listEnabledMcpServers")(function* (input: {
-    readonly operation: TextGenerationOperations.Operation;
     readonly binary: string;
     readonly cwd: string;
     readonly env: NodeJS.ProcessEnv;
     readonly launchArgs: ReadonlyArray<string>;
   }) {
-    const failed = (reason: string, cause?: unknown) =>
-      Effect.logWarning("codex mcp list failed; text generation stops", { reason }).pipe(
-        Effect.andThen(
-          Effect.fail(
-            new TextGenerationError({
-              operation: input.operation,
-              detail: "Codex could not list its MCP servers to turn them off for this request.",
-              ...(cause === undefined ? {} : { cause }),
-            }),
-          ),
+    const failed = (reason: string, detail?: string) =>
+      Ref.getAndSet(mcpListFailureLogged, true).pipe(
+        Effect.flatMap((logged) =>
+          logged
+            ? Effect.void
+            : Effect.logWarning("codex mcp list failed; text generation ignores the user config", {
+                reason,
+                detail,
+              }),
         ),
+        Effect.as(null),
       );
     const listed = yield* Effect.gen(function* () {
       const spawnCommand = yield* resolveSpawnCommand(
@@ -231,26 +249,27 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           forceKillAfter: "1 second",
         }),
       );
-      const [stdout, , exitCode] = yield* Effect.all(
+      const [stdout, stderr, exitCode] = yield* Effect.all(
         [
           child.stdout.pipe(Stream.decodeText(), Stream.mkString),
-          child.stderr.pipe(Stream.runDrain),
+          child.stderr.pipe(Stream.decodeText(), Stream.mkString),
           child.exitCode,
         ],
         { concurrency: "unbounded" },
       );
-      return { stdout, exitCode };
+      return { stdout, stderr, exitCode };
     }).pipe(
       Effect.scoped,
       Effect.timeoutOption(CODEX_MCP_LIST_TIMEOUT_MS),
-      Effect.catch((cause) => failed("spawn", cause)),
+      Effect.catch((cause) => failed("spawn", String(cause))),
     );
+    if (listed === null) return null;
     if (Option.isNone(listed)) return yield* failed("timeout");
-    if (listed.value.exitCode !== 0) return yield* failed("exit");
+    if (listed.value.exitCode !== 0) return yield* failed("exit", listed.value.stderr.trim());
     const servers = yield* decodeCodexMcpServers(listed.value.stdout).pipe(
-      Effect.catch((cause) => failed("decode", cause)),
+      Effect.catch((cause) => failed("decode", String(cause))),
     );
-    return servers.filter((server) => server.enabled).map((server) => server.name);
+    return servers?.filter((server) => server.enabled).map((server) => server.name) ?? null;
   });
 
   const runCodexJson = Effect.fn("runCodexJson")(function* <S extends Schema.Top>({
@@ -327,15 +346,19 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
             }
           : {}),
       };
-      const enabledMcpServers = yield* listEnabledMcpServers({
-        operation,
+      const listedMcpServers = yield* listEnabledMcpServers({
         binary,
         cwd,
         env,
         launchArgs: codexMcpListLaunchArgs(launchArgs),
       });
+      const enabledMcpServers = listedMcpServers ?? [];
       const mcpServersOff = codexMcpServersOff(enabledMcpServers);
-      const execLaunchArgs = codexExecLaunchArgs(launchArgs);
+      // Unlisted servers cannot be named off: skip the config files that define them instead.
+      const execLaunchArgs =
+        listedMcpServers === null
+          ? withoutUserConfigArgs(codexExecLaunchArgs(launchArgs))
+          : codexExecLaunchArgs(launchArgs);
       // A launch-arg mcp_servers={...} table replaces ours and can re-enable dotted names.
       const launchArgsSetMcpTable = execLaunchArgs.some((arg) => /\bmcp_servers\s*=/.test(arg));
       const spawnCommand = yield* resolveSpawnCommand(
@@ -350,6 +373,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
           // After launch args, so a launch arg's enabled=true cannot turn a server back on.
           ...codexMcpServerOffFlags(enabledMcpServers),
+          ...(listedMcpServers === null ? ["--ignore-user-config"] : []),
           "--ephemeral",
           ...codexThreadSourceArgs(snapshot, operation),
           "--skip-git-repo-check",
