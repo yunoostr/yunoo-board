@@ -730,6 +730,23 @@ it.layer(
       }),
     );
 
+    it.effect("counts a codex on PATH that is a broken symlink as not installed", () =>
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const fs = yield* FileSystem.FileSystem;
+        const binDir = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-codex-broken-link-" });
+        yield* fs.symlink(`${binDir}/gone/bin/codex`, `${binDir}/codex`);
+
+        const status = yield* checkCodexProviderStatus(defaultCodexSettings, undefined, {
+          ...process.env,
+          PATH: binDir,
+        });
+
+        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.installed, false);
+      }),
+    );
+
     it.effect("keeps Codex's built-in slash commands when the app-server probe fails", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;

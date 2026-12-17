@@ -13,6 +13,7 @@ import { fallbackTextGenerationModelSelection } from "@yunoo/shared/serverSettin
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@yunoo/provider-core/server/textGeneration";
 import { TextGenerationError } from "@yunoo/contracts";
+import { isCommandMissingCause } from "@yunoo/provider-core/server/snapshotProbe";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -115,7 +116,10 @@ export const make = Effect.gen(function* () {
             ?.supportsTextGeneration === false ||
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
-    if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+    const fallbackFrom = Effect.fn("TextGeneration.fallbackFrom")(function* (
+      rejected: ModelSelection,
+      allowSameInstance: boolean,
+    ) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
           (cause) =>
@@ -126,7 +130,6 @@ export const make = Effect.gen(function* () {
             }),
         ),
       );
-      const rejected = selection;
       const fallbackWhere = (sameInstance: boolean) =>
         fallbackTextGenerationModelSelection(
           settings.providerInstances,
@@ -150,7 +153,10 @@ export const make = Effect.gen(function* () {
           { defaultModelSelection: settings.defaultModelSelection },
         );
       // Another instance first; the rejected instance's other models only when none qualifies.
-      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
+      return fallbackWhere(false) ?? (allowSameInstance ? fallbackWhere(true) : null);
+    });
+    if (unusable || exhaustedUsageWindow(selected, now, selection.model)) {
+      selection = (yield* fallbackFrom(selection, true)) ?? selection;
     }
     if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
@@ -166,10 +172,30 @@ export const make = Effect.gen(function* () {
           "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
       });
     }
-    return yield* installationGate.execute(
-      selection.instanceId,
-      resolveInstance(registry, operation, selection.instanceId).pipe(
-        Effect.flatMap((service) => invoke(service, selection)),
+    const run = (target: ModelSelection) =>
+      installationGate.execute(
+        target.instanceId,
+        resolveInstance(registry, operation, target.instanceId).pipe(
+          Effect.flatMap((service) => invoke(service, target)),
+        ),
+      );
+    const attempted = selection;
+    // A first probe still pending, or a binary removed since the last one, only shows up here.
+    return yield* run(attempted).pipe(
+      Effect.catchIf(
+        (error) => isCommandMissingCause(error.cause),
+        (error) =>
+          fallbackFrom(attempted, false).pipe(
+            Effect.flatMap((fallback) =>
+              fallback === null
+                ? Effect.fail(error)
+                : Effect.logWarning("text generation provider binary is missing; retrying", {
+                    operation,
+                    from: attempted.instanceId,
+                    to: fallback.instanceId,
+                  }).pipe(Effect.andThen(run(fallback))),
+            ),
+          ),
       ),
     );
   });

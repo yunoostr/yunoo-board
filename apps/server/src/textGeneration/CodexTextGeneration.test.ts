@@ -4,6 +4,7 @@ import {
   ProviderDriverKind,
   type ModelSelection,
   type ServerProvider,
+  TextGenerationError,
 } from "@yunoo/contracts";
 import type { ProviderInstance } from "@yunoo/provider-core/server/driver";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
@@ -18,7 +19,9 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { createModelSelection } from "@yunoo/shared/model";
@@ -52,7 +55,7 @@ interface FakeCodexInput {
   requireServiceTier?: string;
   requireReasoningEffort?: string;
   forbidReasoningEffort?: boolean;
-  requireArg?: string;
+  requireArg?: string | ReadonlyArray<string>;
   forbidArg?: string;
   stdinMustContain?: string;
   stdinMustNotContain?: string;
@@ -70,7 +73,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireServiceTier: input.requireServiceTier ?? null,
     requireReasoningEffort: input.requireReasoningEffort ?? null,
     forbidReasoningEffort: input.forbidReasoningEffort ?? false,
-    requireArg: input.requireArg ?? null,
+    requireArgs: input.requireArg === undefined ? [] : [input.requireArg].flat(),
     forbidArg: input.forbidArg ?? null,
     stdinMustContain: input.stdinMustContain ?? null,
     stdinMustNotContain: input.stdinMustNotContain ?? null,
@@ -161,6 +164,8 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         "}",
         "// Listed servers are turned off by name, so the user config stays.",
         'if (Array.isArray(check.mcpServers) && args.includes("--ignore-user-config")) fail("user config ignored", 15);',
+        "// The profile lives in the ignored config.toml.",
+        'if (args.includes("--ignore-user-config") && args.some((arg) => arg === "-p" || arg === "--profile" || /^(--profile|-p)=/.test(arg))) fail("profile without its config", 16);',
         "for (const name of check.requireMcpServersOff) {",
         '  if (!offServers.has(name)) fail("MCP server left on: " + name, 13);',
         "}",
@@ -169,8 +174,8 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         "}",
         'if (check.requiredCwd !== null && process.cwd() !== check.requiredCwd) fail("cannot inspect checkout", 10);',
         'if (check.requireInstructions !== null && !instructions.includes(check.requireInstructions)) fail("missing writer task", 11);',
-        "if (check.requireArg !== null && !originalArgs.includes(` ${check.requireArg} `)) {",
-        '  fail("missing arg: " + check.requireArg, 8);',
+        "for (const arg of check.requireArgs) {",
+        '  if (!originalArgs.includes(` ${arg} `)) fail("missing arg: " + arg, 8);',
         "}",
         "if (check.forbidArg !== null && originalArgs.includes(` ${check.forbidArg} `)) {",
         '  fail("forbidden arg: " + check.forbidArg, 9);',
@@ -378,18 +383,36 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       {
         output: JSON.stringify({ branch: "remove-default-shapes" }),
         mcpServers,
-        launchArgs: "-c mcp_servers.docs.url=https://docs.example --config=mcp_servers={}",
-        requireArg: "--ignore-user-config",
+        launchArgs:
+          "-c mcp_servers.docs.url=https://docs.example --config=mcp_servers={} -p work --profile=other -c model_verbosity=low",
+        requireArg: ["--ignore-user-config", "-c model_verbosity=low"],
         forbidArg: "mcp_servers.docs.url=https://docs.example",
       },
       (textGeneration) =>
         Effect.gen(function* () {
-          const result = yield* textGeneration.generateBranchName({
+          const warnings: Array<string> = [];
+          const generate = textGeneration.generateBranchName({
             cwd: process.cwd(),
             message: "Remove default shapes from characters",
             modelSelection: DEFAULT_TEST_MODEL_SELECTION,
           });
-          expect(result.branch).toBe("remove-default-shapes");
+          const [first, second] = yield* Effect.all([generate, generate]).pipe(
+            Effect.provide(
+              Logger.layer(
+                [
+                  Logger.make((entry) => {
+                    if (entry.logLevel === "Warn") warnings.push(String(entry.message));
+                  }),
+                ],
+                { mergeWithExisting: false },
+              ),
+            ),
+          );
+          expect(first.branch).toBe("remove-default-shapes");
+          expect(second.branch).toBe("remove-default-shapes");
+          expect(
+            warnings.filter((message) => message.includes("codex mcp list failed")),
+          ).toHaveLength(1);
         }),
     ),
   );
@@ -482,6 +505,8 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
 const PREFLIGHT_PRIMARY_STATES = [
   "ready",
   "pending",
+  "pending, binary missing",
+  "pending, binary missing, fallback disabled for project",
   "exhausted",
   "not installed",
   "not installed, fallback disabled for project",
@@ -525,7 +550,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         models: [],
         slashCommands: [],
         skills: [],
-        ...(primaryState === "pending" && instanceId === primary
+        ...(primaryState.startsWith("pending") && instanceId === primary
           ? { installed: false, status: "warning", auth: { status: "unknown" } }
           : {}),
         ...(primaryState.startsWith("not installed") && instanceId === primary
@@ -595,10 +620,23 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
           generateReviewGuide: () => Effect.die("unused"),
           generateTranscriptionPostProcessing: () => Effect.die("unused"),
           generateThreadTitle: (input) =>
-            Effect.sync(() => {
-              calls.push(input.modelSelection);
-              return { title: "Generated title" };
-            }),
+            Effect.sync(() => calls.push(input.modelSelection)).pipe(
+              Effect.andThen(
+                primaryState.includes("binary missing") && instanceId === primary
+                  ? Effect.fail(
+                      new TextGenerationError({
+                        operation: "generateThreadTitle",
+                        detail: "Codex CLI (`codex`) is required but not available on PATH.",
+                        cause: PlatformError.systemError({
+                          _tag: "NotFound",
+                          module: "ChildProcess",
+                          method: "spawn",
+                        }),
+                      }),
+                    )
+                  : Effect.succeed({ title: "Generated title" }),
+              ),
+            ),
         }),
       };
     });
@@ -649,6 +687,16 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
     if (primaryState === "disabled, fallback disabled for project") {
       expect(Exit.isFailure(generated)).toBe(true);
       expect(calls).toEqual([]);
+      return;
+    }
+    if (primaryState === "pending, binary missing, fallback disabled for project") {
+      expect(Exit.isFailure(generated)).toBe(true);
+      expect(calls).toEqual([selection]);
+      return;
+    }
+    if (primaryState === "pending, binary missing") {
+      expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
+      expect(calls).toEqual([selection, threadDefault]);
       return;
     }
     expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
