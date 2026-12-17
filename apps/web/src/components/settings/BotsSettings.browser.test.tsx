@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
   scopeIds: [] as ReadonlyArray<string>,
   disconnected: [] as ReadonlyArray<{ environmentId: string; label: string }>,
   grouped: false,
+  unsupported: false,
 }));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
@@ -45,7 +46,8 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotLayouts: () =>
     [MAC, VPS].map((environmentId) => ({
       environmentId,
-      loaded: true,
+      loaded: !state.unsupported,
+      unsupported: state.unsupported,
       layout: state.grouped
         ? {
             ungrouped: [],
@@ -133,4 +135,18 @@ it("lists a group's bots under its name", async () => {
   state.grouped = false;
   await expect.element(screen.getByTestId("settings-bot-group-pole")).toHaveTextContent("Dev");
   await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
+});
+
+it("says an older server cannot order or group, and offers no dead control", async () => {
+  state.scopeIds = [VPS];
+  state.disconnected = [];
+  state.unsupported = true;
+  await using screen = await render(<BotsSettings />);
+  await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
+  await expect
+    .element(screen.getByText(/Update VPS to .* to order and group bots/))
+    .toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("New group");
+  expect(screen.container.querySelector('[aria-label^="Move "]')).toBeNull();
+  state.unsupported = false;
 });

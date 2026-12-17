@@ -20,7 +20,8 @@ import { T, useGT } from "gt-react";
 import { EllipsisIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { randomUUID } from "~/lib/utils";
+import { APP_VERSION } from "~/branding";
+import { cn, randomUUID } from "~/lib/utils";
 import { useBotLayouts, useEnvironmentBots, useSaveBotLayout } from "~/state/bots";
 import { Button } from "../ui/button";
 import {
@@ -38,6 +39,7 @@ import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { BotsEmptyState } from "../bots/BotsEmptyState";
 import { DisconnectedEnvironmentNotes } from "../bots/BotEnvironment";
 import { StillBotAvatar } from "../bots/BotAvatar";
+import { ServerUpdateButton } from "./ServerUpdateButton";
 import { EnvironmentRow } from "./EnvironmentRow";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
@@ -52,13 +54,15 @@ function SortableBotRow(props: {
   layout: BotLayout;
   /** False while the saved layout has not arrived: a gesture would start from the default order. */
   editable: boolean;
+  /** True on a server too old to save a layout: no handle, no menu. */
+  unsupported: boolean;
   onChange: (layout: BotLayout) => void;
   onNewGroup: () => void;
 }) {
   const gt = useGT();
   const { environmentId, bot, layout } = props;
   const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: bot.id });
+    useSortable({ id: bot.id, disabled: !props.editable });
   const move = (groupId: BotGroupId | null) =>
     props.onChange(moveBotInLayout(layout, bot.id, groupId, END));
   return (
@@ -71,14 +75,19 @@ function SortableBotRow(props: {
         data-testid={`settings-bot-${bot.id}`}
         title={
           <span className="flex items-center gap-2">
-            <span
-              ref={setActivatorNodeRef}
-              {...listeners}
-              aria-hidden
-              className="flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/70 hover:text-foreground active:cursor-grabbing"
-            >
-              <GripVerticalIcon className="size-3.5" />
-            </span>
+            {props.unsupported ? null : (
+              <span
+                ref={setActivatorNodeRef}
+                {...listeners}
+                aria-hidden
+                className={cn(
+                  "flex size-5 shrink-0 touch-none items-center justify-center rounded text-muted-foreground/70",
+                  props.editable && "cursor-grab hover:text-foreground active:cursor-grabbing",
+                )}
+              >
+                <GripVerticalIcon className="size-3.5" />
+              </span>
+            )}
             <StillBotAvatar environmentId={environmentId} bot={bot} size={24} />
             {bot.name}
           </span>
@@ -86,45 +95,47 @@ function SortableBotRow(props: {
         description={bot.role === "" ? undefined : bot.role}
         control={
           <div className="flex items-center gap-1">
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost-muted"
-                    disabled={!props.editable}
-                    aria-label={gt`Move ${{ name: bot.name }} to a group`}
-                  />
-                }
-              >
-                <EllipsisIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                <MenuSub>
-                  <MenuSubTrigger>
-                    <T>Move to group</T>
-                  </MenuSubTrigger>
-                  <MenuSubPopup>
-                    {layout.groups.map((group) => (
-                      <MenuItem
-                        key={group.id}
-                        disabled={group.id === props.groupId}
-                        onClick={() => move(group.id)}
-                      >
-                        {group.name}
+            {props.unsupported ? null : (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      size="icon-xs"
+                      variant="ghost-muted"
+                      disabled={!props.editable}
+                      aria-label={gt`Move ${{ name: bot.name }} to a group`}
+                    />
+                  }
+                >
+                  <EllipsisIcon />
+                </MenuTrigger>
+                <MenuPopup align="end">
+                  <MenuSub>
+                    <MenuSubTrigger>
+                      <T>Move to group</T>
+                    </MenuSubTrigger>
+                    <MenuSubPopup>
+                      {layout.groups.map((group) => (
+                        <MenuItem
+                          key={group.id}
+                          disabled={group.id === props.groupId}
+                          onClick={() => move(group.id)}
+                        >
+                          {group.name}
+                        </MenuItem>
+                      ))}
+                      <MenuItem disabled={props.groupId === null} onClick={() => move(null)}>
+                        <T>No group</T>
                       </MenuItem>
-                    ))}
-                    <MenuItem disabled={props.groupId === null} onClick={() => move(null)}>
-                      <T>No group</T>
-                    </MenuItem>
-                    <MenuSeparator />
-                    <MenuItem onClick={props.onNewGroup}>
-                      <T>New group…</T>
-                    </MenuItem>
-                  </MenuSubPopup>
-                </MenuSub>
-              </MenuPopup>
-            </Menu>
+                      <MenuSeparator />
+                      <MenuItem onClick={props.onNewGroup}>
+                        <T>New group…</T>
+                      </MenuItem>
+                    </MenuSubPopup>
+                  </MenuSub>
+                </MenuPopup>
+              </Menu>
+            )}
             <Button
               size="sm"
               variant="outline"
@@ -189,10 +200,14 @@ function EnvironmentBotRanking(props: {
   layout: BotLayout;
   /** False until the server has sent the saved layout: nothing can be moved before. */
   loaded: boolean;
+  /** True when the server is older than 0.4.1: it cannot order or group bots. */
+  unsupported: boolean;
+  /** The environment's name, for the update prompt. */
+  environmentLabel: string;
   bots: ReadonlyArray<Bot>;
 }) {
   const gt = useGT();
-  const { environmentId, layout, loaded } = props;
+  const { environmentId, layout, loaded, unsupported } = props;
   const save = useSaveBotLayout();
   const change = (next: BotLayout) => {
     if (loaded) void save(environmentId, next);
@@ -215,6 +230,7 @@ function EnvironmentBotRanking(props: {
           groupId={groupId}
           layout={layout}
           editable={loaded}
+          unsupported={unsupported}
           onChange={change}
           onNewGroup={() => setNaming({ kind: "new", botId: id })}
         />
@@ -239,15 +255,31 @@ function EnvironmentBotRanking(props: {
         </div>
       ))}
       <div className="px-3 py-2 sm:px-4">
-        <Button
-          size="xs"
-          variant="ghost-muted"
-          disabled={!loaded}
-          onClick={() => setNaming({ kind: "new", botId: null })}
-        >
-          <PlusIcon />
-          <T>New group</T>
-        </Button>
+        {unsupported ? (
+          <div
+            data-testid="settings-bots-layout-unsupported"
+            className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+          >
+            <span>
+              {gt`Update ${{ environment: props.environmentLabel }} to ${{ version: APP_VERSION }} to order and group bots.`}
+            </span>
+            <ServerUpdateButton
+              environmentId={environmentId}
+              host={props.environmentLabel}
+              targetVersion={APP_VERSION}
+            />
+          </div>
+        ) : (
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            disabled={!loaded}
+            onClick={() => setNaming({ kind: "new", botId: null })}
+          >
+            <PlusIcon />
+            <T>New group</T>
+          </Button>
+        )}
       </div>
       <BotGroupNameDialog
         open={
@@ -297,6 +329,8 @@ export function BotsSettings() {
         environmentId={environmentId}
         layout={entry.layout}
         loaded={entry.loaded}
+        unsupported={entry.unsupported}
+        environmentLabel={environments.find((e) => e.environmentId === environmentId)?.label ?? ""}
         bots={shown.filter((entry) => entry.environmentId === environmentId).map((e) => e.bot)}
       />
     );

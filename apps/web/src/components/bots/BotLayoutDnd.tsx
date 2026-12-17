@@ -17,7 +17,8 @@ export const UNGROUPED = "ungrouped";
 
 /**
  * Lets the owner drag bots within and between the lists of one environment. `disabled` keeps
- * them in place, while the saved layout has not arrived.
+ * them in place, while the saved layout has not arrived. The rows turn their own `useSortable`
+ * off too: the sensors stay the same, so dnd-kit's hooks keep a stable shape.
  */
 export function BotLayoutDnd(props: {
   readonly layout: BotLayout;
@@ -45,11 +46,7 @@ export function BotLayoutDnd(props: {
     );
   };
   return (
-    <DndContext
-      sensors={props.disabled ? [] : sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={handleDragEnd}
-    >
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       {props.children}
     </DndContext>
   );

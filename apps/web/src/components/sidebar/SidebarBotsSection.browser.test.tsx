@@ -39,6 +39,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     {
       environmentId: ENV,
       loaded: layoutState.loaded,
+      unsupported: false,
       layout: {
         ungrouped: [camille.id],
         groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id] }],
