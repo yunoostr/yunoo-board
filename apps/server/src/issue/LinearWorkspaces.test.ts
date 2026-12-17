@@ -59,6 +59,7 @@ const issueNode = (number: number, updatedSecond = number) => ({
   projectMilestone: null,
   cycle: null,
   parent: null,
+  subscribers: { nodes: [] as Array<{ readonly id: string }> },
 });
 type IssueNode = ReturnType<typeof issueNode>;
 
@@ -74,6 +75,8 @@ function fakeLinear(count: number) {
   const issues = new Map<string, IssueNode>();
   for (let number = 1; number <= count; number++) issues.set(`iss_${number}`, issueNode(number));
   const state = { online: true, connected: true };
+  /** The issues the key's own user follows. */
+  const followed = new Set<string>();
   const requests: Array<{ readonly operation: string; readonly variables: IssuesVariables }> = [];
   const live = () => [...issues.values()].filter((issue) => issue.archivedAt === null);
 
@@ -220,11 +223,23 @@ function fakeLinear(count: number) {
         const end = start + variables.first;
         return {
           issues: {
-            nodes: matching.slice(start, end),
+            nodes: matching.slice(start, end).map((issue) => ({
+              ...issue,
+              subscribers: { nodes: followed.has(issue.id) ? [{ id: "usr_ada" }] : [] },
+            })),
             pageInfo: { hasNextPage: end < matching.length, endCursor: String(end) },
           },
         };
       }
+      case "YunooWorkspaceSubscribedIssues":
+        return {
+          issues: {
+            nodes: live()
+              .filter((issue) => followed.has(issue.id))
+              .map((issue) => ({ id: issue.id })),
+            pageInfo: PAGE,
+          },
+        };
       default:
         return undefined;
     }
@@ -270,7 +285,7 @@ function fakeLinear(count: number) {
     http,
     host,
   );
-  return { issues, state, requests, layer };
+  return { issues, state, followed, requests, layer };
 }
 
 /** Collects one subscription's events; the subscription ends with the enclosing scope. */
@@ -323,7 +338,7 @@ describe("LinearWorkspaces", () => {
       expect((yield* Queue.take(events)).type).toBe("status");
 
       // Every kind of record is its own request, and issues come 100 at a time.
-      expect(new Set(linear.requests.map((request) => request.operation)).size).toBe(12);
+      expect(new Set(linear.requests.map((request) => request.operation)).size).toBe(13);
       expect(issueRequests(linear.requests).map((request) => request.variables)).toEqual([
         { first: 100, after: null, filter: null, includeArchived: false },
         { first: 100, after: "100", filter: null, includeArchived: false },
@@ -444,6 +459,41 @@ describe("LinearWorkspaces", () => {
       );
     },
   );
+
+  it.effect("picks up following and unfollowing on the next workspace read", () => {
+    const linear = fakeLinear(3);
+    linear.followed.add("iss_1");
+    return Effect.gen(function* () {
+      const events = yield* subscribe();
+      const snapshot = yield* Queue.take(events);
+      expect(
+        snapshot.type === "snapshot" &&
+          snapshot.issues.map((issue) => [issue.id, issue.subscribed]),
+      ).toEqual([
+        ["iss_1", true],
+        ["iss_2", false],
+        ["iss_3", false],
+      ]);
+      expect((yield* Queue.take(events)).type).toBe("status");
+
+      // Following leaves updatedAt alone: no change list carries it, the workspace read does.
+      linear.followed.delete("iss_1");
+      linear.followed.add("iss_2");
+      for (let turn = 0; turn < 20; turn++) yield* Effect.yieldNow;
+      yield* TestClock.adjust("5 minutes");
+      const upserted = yield* Queue.take(events);
+      expect(
+        upserted.type === "upserted" &&
+          upserted.issues.map((issue) => [issue.id, issue.subscribed]),
+      ).toEqual([
+        ["iss_1", false],
+        ["iss_2", true],
+      ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
 
   it.effect("fails a first read Linear refuses, and lists no account without a key", () => {
     const linear = fakeLinear(1);

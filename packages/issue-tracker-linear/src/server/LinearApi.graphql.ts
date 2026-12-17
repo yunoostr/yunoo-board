@@ -231,6 +231,11 @@ export const CycleCycle = Schema.Struct({
 })
 export interface CycleCycle extends Schema.Struct.Type<typeof CycleCycle.fields> {}
 
+export const SubscribersUserConnection = Schema.Struct({
+  nodes: Schema.Array(AssigneeUser)
+})
+export interface SubscribersUserConnection extends Schema.Struct.Type<typeof SubscribersUserConnection.fields> {}
+
 /**
  * `fragment LinearWorkspaceIssue on Issue`
  *
@@ -289,7 +294,9 @@ export const LinearWorkspaceIssue = Schema.Struct({
   /** The cycle that the issue is associated with. Null if the issue is not part of any cycle. */
   cycle: Schema.NullOr(CycleCycle),
   /** The parent of the issue. */
-  parent: Schema.NullOr(CommentIssueIssue)
+  parent: Schema.NullOr(CommentIssueIssue),
+  /** Users who are subscribed to the issue. */
+  subscribers: SubscribersUserConnection
 })
 export interface LinearWorkspaceIssue extends Schema.Struct.Type<typeof LinearWorkspaceIssue.fields> {}
 
@@ -948,6 +955,38 @@ export declare namespace YunooCommentReactions {
   export type Result = typeof YunooCommentReactions.result.Type
 }
 
+export const YunooWorkspaceSubscribedIssuesIssuesIssueConnection = Schema.Struct({
+  nodes: Schema.Array(CommentIssueIssue),
+  pageInfo: LinearPageInfo
+})
+export interface YunooWorkspaceSubscribedIssuesIssuesIssueConnection extends Schema.Struct.Type<typeof YunooWorkspaceSubscribedIssuesIssuesIssueConnection.fields> {}
+
+/** `query YunooWorkspaceSubscribedIssues` */
+export const YunooWorkspaceSubscribedIssues = GraphQL.query("YunooWorkspaceSubscribedIssues", {
+  document: {
+    variables: [
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "issues", body: ["(first:250 after:$", "after", " filter:{subscribers:{some:{isMe:{eq:true}}}}){nodes{id}pageInfo{...LinearPageInfo}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** All issues. Returns a paginated list of issues visible to the authenticated user. Can be filtered by various criteria including team, assignee, state, labels, project, and cycle. */
+    issues: YunooWorkspaceSubscribedIssuesIssuesIssueConnection
+  })
+})
+export declare namespace YunooWorkspaceSubscribedIssues {
+  export type Variables = typeof YunooWorkspaceSubscribedIssues.variables.Type
+  export type Result = typeof YunooWorkspaceSubscribedIssues.result.Type
+}
+
 export const YunooWorkspaceIssuesIssuesIssueConnection = Schema.Struct({
   nodes: Schema.Array(LinearWorkspaceIssue),
   pageInfo: LinearPageInfo
@@ -967,7 +1006,7 @@ export const YunooWorkspaceIssues = GraphQL.query("YunooWorkspaceIssues", {
       { name: "issues", body: ["(first:$", "first", " after:$", "after", " filter:$", "filter", " includeArchived:$", "includeArchived", " orderBy:updatedAt){nodes{...LinearWorkspaceIssue}pageInfo{...LinearPageInfo}}"] }
     ],
     fragments: [
-      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}}"] },
+      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}subscribers(first:1 filter:{isMe:{eq:true}}){nodes{id}}}"] },
       { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
     ]
   },
@@ -1620,4 +1659,4 @@ export declare namespace YunooWorkspaceFavorites {
 }
 
 /** Every operation in LinearApi.graphql. */
-export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)
+export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceSubscribedIssues, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)

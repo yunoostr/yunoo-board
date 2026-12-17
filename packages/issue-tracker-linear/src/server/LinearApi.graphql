@@ -358,6 +358,12 @@ fragment LinearWorkspaceIssue on Issue {
   parent {
     id
   }
+  # Only the viewer: whether the copy's own account follows the issue.
+  subscribers(first: 1, filter: { isMe: { eq: true } }) {
+    nodes {
+      id
+    }
+  }
 }
 
 fragment LinearViewPreferenceValues on ViewPreferencesValues {
@@ -370,6 +376,19 @@ fragment LinearViewPreferenceValues on ViewPreferencesValues {
   showSubIssues
   showEmptyGroups
   showTriageIssues
+}
+
+# The issues the key's own user follows: ids only, read with the workspace so following or
+# unfollowing, which leaves an issue's updatedAt alone, still reaches the copy.
+query YunooWorkspaceSubscribedIssues($after: String) {
+  issues(first: 250, after: $after, filter: { subscribers: { some: { isMe: { eq: true } } } }) {
+    nodes {
+      id
+    }
+    pageInfo {
+      ...LinearPageInfo
+    }
+  }
 }
 
 query YunooWorkspaceIssues(

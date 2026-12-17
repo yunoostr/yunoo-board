@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -226,6 +227,8 @@ export const LinearIssue = Schema.Struct({
   startedAt: Schema.NullOr(IsoDateTime),
   completedAt: Schema.NullOr(IsoDateTime),
   canceledAt: Schema.NullOr(IsoDateTime),
+  /** The copy's own account follows the issue. False in a copy saved before it was read. */
+  subscribed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 export type LinearIssue = typeof LinearIssue.Type;
 

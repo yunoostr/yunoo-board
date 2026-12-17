@@ -15,6 +15,8 @@ const STATUS_COLOR: Record<YunooIssueStatus, string> = {
 export function YunooIssueStatusIcon(props: {
   readonly status: YunooIssueStatus;
   readonly className?: string;
+  /** A tracker's own color for the status, over the default. */
+  readonly color?: string | undefined;
 }) {
   const { status } = props;
   return (
@@ -23,6 +25,7 @@ export function YunooIssueStatusIcon(props: {
       viewBox="0 0 16 16"
       fill="none"
       className={cn("size-4 shrink-0", STATUS_COLOR[status], props.className)}
+      {...(props.color === undefined ? {} : { style: { color: props.color } })}
     >
       {status === "done" ? (
         <>

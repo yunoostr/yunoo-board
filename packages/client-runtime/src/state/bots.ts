@@ -6,8 +6,6 @@ import {
   type BotLayout,
   WS_METHODS,
 } from "@yunoo/contracts";
-import * as Cause from "effect/Cause";
-import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -16,6 +14,8 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
+  serverFeatureStatus,
+  type ServerFeatureStatus,
 } from "./runtime.ts";
 
 const oldestFirst = (left: Bot, right: Bot) =>
@@ -37,17 +37,10 @@ export function applyBotEvent(bots: ReadonlyArray<Bot>, event: BotEvent): Readon
  * `ready` once a layout arrived (a later failure keeps it); `unsupported` when the first
  * subscription died on an unknown request tag (a server older than 0.4.1); `failed` otherwise.
  */
-export type BotLayoutStatus = "loading" | "ready" | "unsupported" | "failed";
-
-export function botLayoutStatus(
+export type BotLayoutStatus = ServerFeatureStatus;
+export const botLayoutStatus: (
   result: AsyncResult.AsyncResult<BotLayout, unknown>,
-): BotLayoutStatus {
-  if (AsyncResult.isSuccess(result)) return "ready";
-  if (!AsyncResult.isFailure(result)) return "loading";
-  if (Option.isSome(result.previousSuccess)) return "ready";
-  // An older server answers an unknown request with a defect carrying this text.
-  return Cause.pretty(result.cause).includes("Unknown request tag") ? "unsupported" : "failed";
-}
+) => BotLayoutStatus = serverFeatureStatus;
 
 /**
  * The layout with every bot named once: the ones it does not know come last among the ungrouped,

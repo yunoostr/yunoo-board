@@ -57,6 +57,7 @@ import {
   useIssueIntentPrefetch,
 } from "~/components/issue/useIssueIntentPrefetch";
 import {
+  LINEAR_SOURCE,
   YUNOO_SOURCE,
   issueListPreferences,
   writeIssueListPreferences,
@@ -83,6 +84,7 @@ import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issue
 import { useInboxShortcut } from "../inbox/useInboxShortcut";
 import { YunooIssueRow } from "../yunooIssues/YunooIssueRow";
 import { YunooIssuesView } from "../yunooIssues/YunooIssuesView";
+import { LinearIssuesView } from "../linearIssues/LinearIssuesView";
 import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
 import {
   botsOfEnvironment,
@@ -151,6 +153,8 @@ export interface IssuesSearch extends IssueListPreferences {
   /** The yunoo issue open beside the list, on the Yunoo source. */
   readonly yunooEnvironmentId?: EnvironmentId | undefined;
   readonly yunooIssueId?: string | undefined;
+  /** The Linear issue open beside the list, on the Linear source. */
+  readonly linearIssueId?: string | undefined;
 }
 
 const STATE_TABS = [
@@ -209,6 +213,12 @@ function hostOptionsFor(
   return [
     { value: "", label: resolve(msg({ context: "issue filter" })`All`), Icon: Plug2Icon },
     { value: YUNOO_SOURCE, label: resolve(msg("Yunoo")), Icon: YunooSourceIcon },
+    {
+      value: LINEAR_SOURCE,
+      // The whole workspace, apart from the trackers below that filter the projects' mixed list.
+      label: resolve(msg("Linear workspace")),
+      Icon: issueTrackerPresentation("linear").Icon,
+    },
     // A remembered host no project is on any more stays listed, so the filter can be taken off.
     ...(chosen !== undefined && chosen !== YUNOO_SOURCE && !hosts.has(chosen)
       ? [{ value: chosen, label: chosen, Icon: Plug2Icon }]
@@ -260,8 +270,10 @@ export function IssuesPage() {
     search.tracker && search.scope && search.key && search.selectedProjectId,
   );
   const yunooOnly = search.host === YUNOO_SOURCE && !trackerSelected;
-  // The tracker the list is narrowed to: the Yunoo source is not one.
-  const trackerHost = search.host === YUNOO_SOURCE ? undefined : search.host;
+  const linearOnly = search.host === LINEAR_SOURCE && !trackerSelected;
+  // The tracker the list is narrowed to: the Yunoo and Linear sources are not one.
+  const trackerHost =
+    search.host === YUNOO_SOURCE || search.host === LINEAR_SOURCE ? undefined : search.host;
   const yunooProjects = useYunooIssueProjects();
   const { issues: yunooIssues, loaded: yunooLoaded } = useEnvironmentYunooIssues();
   const { entries: botEntries } = useEnvironmentBots();
@@ -292,7 +304,7 @@ export function IssuesPage() {
     filterProjects.length > 0 &&
     filterProjects.every((project) => hiddenProjects.has(pullRequestProjectKey(project)));
   const targets =
-    everyProjectHidden || yunooOnly
+    everyProjectHidden || yunooOnly || linearOnly
       ? []
       : issueListTargets(
           capableEnvironments.map((e) => e.environmentId),
@@ -474,6 +486,7 @@ export function IssuesPage() {
       ...(merged.key ? { key: merged.key } : {}),
       ...(merged.yunooEnvironmentId ? { yunooEnvironmentId: merged.yunooEnvironmentId } : {}),
       ...(merged.yunooIssueId ? { yunooIssueId: merged.yunooIssueId } : {}),
+      ...(merged.linearIssueId ? { linearIssueId: merged.linearIssueId } : {}),
     };
     writeIssueListPreferences(issueListPreferences(next));
     void navigate({ search: next });
@@ -487,10 +500,12 @@ export function IssuesPage() {
     key: undefined,
     yunooEnvironmentId: undefined,
     yunooIssueId: undefined,
+    linearIssueId: undefined,
   } as const;
 
   // One shared panel for the page, with a fixed sentinel ref, as the pull-request page does.
-  const rightPanelRef = capableEnvironments.length === 0 || yunooOnly ? null : ISSUES_PANEL_REF;
+  const rightPanelRef =
+    capableEnvironments.length === 0 || yunooOnly || linearOnly ? null : ISSUES_PANEL_REF;
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, rightPanelRef),
   );
@@ -822,15 +837,15 @@ export function IssuesPage() {
   const sourceMenu = (
     <FilterMenu
       label={gt`Filter by source`}
-      value={yunooOnly ? YUNOO_SOURCE : (trackerHost ?? "")}
+      value={yunooOnly ? YUNOO_SOURCE : linearOnly ? LINEAR_SOURCE : (trackerHost ?? "")}
       options={hostOptions}
       onChange={(host) =>
         updateSearch({
           host: host || undefined,
           // A tracker issue left open would keep the page on the full list.
-          ...(host === YUNOO_SOURCE
+          ...(host === YUNOO_SOURCE || host === LINEAR_SOURCE
             ? clearedSelection
-            : { yunooEnvironmentId: undefined, yunooIssueId: undefined }),
+            : { yunooEnvironmentId: undefined, yunooIssueId: undefined, linearIssueId: undefined }),
         })
       }
     />
@@ -909,7 +924,15 @@ export function IssuesPage() {
             </div>
           </WorkspacePageHeader>
 
-          {yunooOnly ? (
+          {linearOnly ? (
+            <div className="flex min-h-0 flex-1">
+              <LinearIssuesView
+                selectedIssueId={search.linearIssueId}
+                onSelect={(linearIssueId) => updateSearch({ linearIssueId })}
+                leading={sourceMenu}
+              />
+            </div>
+          ) : yunooOnly ? (
             <div className="flex min-h-0 flex-1">
               <YunooIssuesView
                 {...(search.yunooEnvironmentId && search.yunooIssueId

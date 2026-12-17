@@ -166,11 +166,16 @@ export class LinearApi extends Context.Service<
     }) => Effect.Effect<void, IssueTrackerError>;
     readonly deleteReaction: (id: string) => Effect.Effect<void, IssueTrackerError>;
     /**
-     * Everything in the workspace but its issues, page by page. `issueCount` is how many issues
-     * Linear counts in its teams, archived ones aside.
+     * Everything in the workspace but its issues, page by page, with which issues the viewer
+     * follows. `issueCount` is how many issues Linear counts in its teams, archived ones aside.
      */
     readonly readWorkspace: Effect.Effect<
-      { readonly workspace: LinearWorkspace; readonly issueCount: number },
+      {
+        readonly workspace: LinearWorkspace;
+        readonly issueCount: number;
+        /** The live issues the key's own user follows. */
+        readonly subscribedIssueIds: ReadonlyArray<string>;
+      },
       IssueTrackerError
     >;
     /** Every live issue when `updatedSince` is null, else the ones changed from it onward. */
@@ -298,6 +303,7 @@ const toWorkspaceIssue = ({
   projectMilestone,
   cycle,
   parent,
+  subscribers,
   ...issue
 }: LinearWorkspaceIssueNode): LinearWorkspaceIssue => ({
   ...issue,
@@ -309,6 +315,7 @@ const toWorkspaceIssue = ({
   projectMilestoneId: idOf(projectMilestone),
   cycleId: idOf(cycle),
   parentId: idOf(parent),
+  subscribed: subscribers.nodes.length > 0,
 });
 
 /** The built-in views whose display the viewer may have changed, read by alias in one request. */
@@ -536,6 +543,7 @@ export const make = Effect.gen(function* () {
       cycles,
       views,
       favorites,
+      subscribed,
     ] = yield* Effect.all(
       [
         call("readWorkspace", (linear) => linear.YunooWorkspaceOrganization()),
@@ -572,6 +580,9 @@ export const make = Effect.gen(function* () {
         ),
         read("readFavorites", (linear, after) =>
           linear.YunooWorkspaceFavorites({ after }).pipe(Effect.map((data) => data.favorites)),
+        ),
+        read("readSubscribedIssues", (linear, after) =>
+          linear.YunooWorkspaceSubscribedIssues({ after }).pipe(Effect.map((data) => data.issues)),
         ),
       ],
       // A few at a time: a first read stays quick without bursting against the hourly quota.
@@ -638,6 +649,7 @@ export const make = Effect.gen(function* () {
     return {
       workspace,
       issueCount: teams.reduce((sum, team) => sum + team.issueCount, 0),
+      subscribedIssueIds: subscribed.map((issue) => issue.id),
     };
   }).pipe(Effect.withSpan("LinearApi.readWorkspace"));
 
