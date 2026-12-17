@@ -8,6 +8,7 @@ vi.mock(import("~/state/bots"), async (original) => {
   return {
     ...(await original()),
     useEnvironmentBots: () => ({ entries: [], loaded: bots.loaded, answered: [] }),
+    useBotLayouts: () => [],
     useBotMail: () => [],
     useCanCreateBot: () => true,
   };

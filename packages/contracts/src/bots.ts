@@ -222,6 +222,35 @@ export type BotMemoryPath = typeof BotMemoryPath.Type;
 export const BotReadMemoryInput = Schema.Struct({ id: BotId, path: BotMemoryPath });
 export type BotReadMemoryInput = typeof BotReadMemoryInput.Type;
 
+/** A layout names bots in lists this long at most. */
+export const BOT_LAYOUT_MAX_BOTS = 1000;
+export const BOT_LAYOUT_MAX_GROUPS = 200;
+const BotIdList = Schema.Array(BotId).check(Schema.isMaxLength(BOT_LAYOUT_MAX_BOTS));
+
+export const BotGroupId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
+  Schema.brand("BotGroupId"),
+);
+export type BotGroupId = typeof BotGroupId.Type;
+
+/** A group of bots (a "pole") in the owner's sidebar; a bot belongs to at most one. */
+export const BotGroup = Schema.Struct({
+  id: BotGroupId,
+  name: BotName,
+  botIds: BotIdList,
+});
+export type BotGroup = typeof BotGroup.Type;
+
+/**
+ * How the owner ranked the bots of one environment: the bots outside any group, then each group,
+ * every list in its own order. A bot the layout does not name is last among the ungrouped, and a
+ * name of a bot that no longer exists is ignored.
+ */
+export const BotLayout = Schema.Struct({
+  ungrouped: BotIdList,
+  groups: Schema.Array(BotGroup).check(Schema.isMaxLength(BOT_LAYOUT_MAX_GROUPS)),
+});
+export type BotLayout = typeof BotLayout.Type;
+
 /** The first event is the whole list; later ones are single changes. */
 export const BotEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: BotList }),

@@ -35,6 +35,12 @@ The Bots page, the sidebar, the home screen and Settings → Bots (for the scope
 
 When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install Yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
 
+## Order and groups
+
+Drag a bot to rank it, in the sidebar or in **Settings → Bots**: both show the same order. In **Settings → Bots**, **New group** adds a group (a "pôle"), and each group's **…** menu renames or deletes it. A bot belongs to at most one group. Move it by dragging it onto a group, from the **…** menu of its row in Settings, or with a right click on it in the sidebar, **Move to group**, where **New group…** creates one on the spot. Deleting a group keeps its bots, which go back to no group.
+
+In the sidebar the bots without a group come first, then each group under its name. Click a group's name to fold it, or the arrow next to **Bots** to fold the whole list; both stay folded after a restart. The order and the groups are saved on the environment, so a Mac and a VPS each keep their own, and every device that connects to one sees the same.
+
 ## The bouille
 
 The bouille is the bot's face, in the sidebar, on the Bots page and in the Inbox. Its eyes show what the bot is doing:

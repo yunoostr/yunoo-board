@@ -1,4 +1,11 @@
-import { type Bot, type BotEvent, WS_METHODS } from "@yunoo/contracts";
+import {
+  type Bot,
+  type BotEvent,
+  type BotGroupId,
+  type BotId,
+  type BotLayout,
+  WS_METHODS,
+} from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
@@ -22,6 +29,77 @@ export function applyBotEvent(bots: ReadonlyArray<Bot>, event: BotEvent): Readon
     case "upserted":
       return [...bots.filter((bot) => bot.id !== event.bot.id), event.bot].sort(oldestFirst);
   }
+}
+
+/**
+ * The layout with every bot named once: the ones it does not know come last among the ungrouped,
+ * in the order given, and the names of bots that are gone drop out.
+ */
+export function completeBotLayout(
+  bots: ReadonlyArray<Pick<Bot, "id">>,
+  layout: BotLayout,
+): BotLayout {
+  const known = new Set<BotId>(bots.map((bot) => bot.id));
+  const named = new Set<BotId>();
+  const kept = (ids: ReadonlyArray<BotId>) =>
+    ids.filter((id) => known.has(id) && !named.has(id) && named.add(id));
+  const groups = layout.groups.map((group) => ({ ...group, botIds: kept(group.botIds) }));
+  const ungrouped = [
+    ...kept(layout.ungrouped),
+    ...bots.map((bot) => bot.id).filter((id) => !named.has(id)),
+  ];
+  return { ungrouped, groups };
+}
+
+const withoutBot = (layout: BotLayout, botId: BotId): BotLayout => ({
+  ungrouped: layout.ungrouped.filter((id) => id !== botId),
+  groups: layout.groups.map((group) => ({
+    ...group,
+    botIds: group.botIds.filter((id) => id !== botId),
+  })),
+});
+
+/** Puts a bot at `index` of a group, or of the ungrouped for a null group; past the end is the end. */
+export function moveBotInLayout(
+  layout: BotLayout,
+  botId: BotId,
+  groupId: BotGroupId | null,
+  index: number,
+): BotLayout {
+  const rest = withoutBot(layout, botId);
+  const insert = (ids: ReadonlyArray<BotId>) => [
+    ...ids.slice(0, index),
+    botId,
+    ...ids.slice(index),
+  ];
+  return groupId === null
+    ? { ...rest, ungrouped: insert(rest.ungrouped) }
+    : {
+        ...rest,
+        groups: rest.groups.map((group) =>
+          group.id === groupId ? { ...group, botIds: insert(group.botIds) } : group,
+        ),
+      };
+}
+
+export function addBotGroup(layout: BotLayout, id: BotGroupId, name: string): BotLayout {
+  return { ...layout, groups: [...layout.groups, { id, name, botIds: [] }] };
+}
+
+export function renameBotGroup(layout: BotLayout, id: BotGroupId, name: string): BotLayout {
+  return {
+    ...layout,
+    groups: layout.groups.map((group) => (group.id === id ? { ...group, name } : group)),
+  };
+}
+
+/** The bots of the removed group stay, last among the ungrouped. */
+export function removeBotGroup(layout: BotLayout, id: BotGroupId): BotLayout {
+  const removed = layout.groups.find((group) => group.id === id);
+  return {
+    ungrouped: [...layout.ungrouped, ...(removed?.botIds ?? [])],
+    groups: layout.groups.filter((group) => group.id !== id),
+  };
 }
 
 export function createBotEnvironmentAtoms<R, E>(
@@ -75,6 +153,17 @@ export function createBotEnvironmentAtoms<R, E>(
     }),
     /** Every bot of the environment, kept current by `bots.subscribe`. */
     list,
+    /** The owner's order and groups, kept current by `bots.layoutSubscribe`. */
+    layout: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:bots:layout",
+      tag: WS_METHODS.botsLayoutSubscribe,
+    }),
+    /** Replaces the whole layout; saves go one at a time, so the last one sent stays. */
+    setLayout: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:set-layout",
+      tag: WS_METHODS.botsSetLayout,
+      concurrency,
+    }),
     /** A bot with its instructions, read again whenever the list changes. */
     details: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:bots:details",

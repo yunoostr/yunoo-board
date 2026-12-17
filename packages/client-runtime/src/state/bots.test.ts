@@ -1,8 +1,8 @@
-import { type Bot, BotId, IsoDateTime } from "@yunoo/contracts";
+import { type Bot, BotGroupId, BotId, IsoDateTime } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyBotEvent } from "./bots.ts";
+import { applyBotEvent, completeBotLayout, moveBotInLayout, removeBotGroup } from "./bots.ts";
 
 const decodeBotId = Schema.decodeSync(BotId);
 const decodeIso = Schema.decodeSync(IsoDateTime);
@@ -46,5 +46,38 @@ describe("applyBotEvent", () => {
 
     const removed = applyBotEvent(added, { type: "removed", id: arthur.id });
     expect(removed.map((entry) => entry.id)).toEqual(["camille", "thomas"]);
+  });
+});
+
+describe("bot layout", () => {
+  const id = (value: string) => decodeBotId(value);
+  const group = (value: string, botIds: string[]) => ({
+    id: BotGroupId.make(value),
+    name: value,
+    botIds: botIds.map(id),
+  });
+  const bots = ["a", "b", "c"].map((name, index) => bot(name, `2026-12-10T0${index}:00:00.000Z`));
+
+  it("names every bot once and drops the ones that are gone", () => {
+    const layout = completeBotLayout(bots, {
+      ungrouped: [id("gone"), id("c")],
+      groups: [group("g", ["a", "c"])],
+    });
+    expect(layout).toEqual({ ungrouped: [id("b")], groups: [group("g", ["a", "c"])] });
+  });
+
+  it("moves a bot between groups and back out", () => {
+    const start = completeBotLayout(bots, { ungrouped: [], groups: [group("g", [])] });
+    const into = moveBotInLayout(start, id("c"), BotGroupId.make("g"), 0);
+    expect(into).toEqual({ ungrouped: [id("a"), id("b")], groups: [group("g", ["c"])] });
+    expect(moveBotInLayout(into, id("c"), null, 1).ungrouped).toEqual([id("a"), id("c"), id("b")]);
+  });
+
+  it("keeps the bots of a removed group", () => {
+    const layout = removeBotGroup(
+      { ungrouped: [id("a")], groups: [group("g", ["b", "c"])] },
+      BotGroupId.make("g"),
+    );
+    expect(layout).toEqual({ ungrouped: [id("a"), id("b"), id("c")], groups: [] });
   });
 });

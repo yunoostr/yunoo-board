@@ -2,6 +2,11 @@ import { assert, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  BOT_LAYOUT_MAX_BOTS,
+  BOT_LAYOUT_MAX_GROUPS,
+  BotGroupId,
+  BotId,
+  BotLayout,
   botMailIdFromThreadMessage,
   botMailThreadMessageId,
   BotMessageId,
@@ -35,4 +40,21 @@ it("reads the old blue of a bot picture as sky blue and keeps the other colors",
   assert.equal(decode({ ...picture, color: "#38a8f5" }).color, "#38a8f5");
   assert.equal(decode({ ...picture, color: "#3fb8a1" }).color, "#3fb8a1");
   assert.throws(() => decode({ ...picture, color: "#000000" }));
+});
+
+it("bounds the lists of a bot layout", () => {
+  const isLayout = Schema.is(BotLayout);
+  const bots = (count: number) =>
+    Array.from({ length: count }, (_, index) => BotId.make(`bot-${index}`));
+  const group = (index: number, botIds = bots(0)) => ({
+    id: BotGroupId.make(`group-${index}`),
+    name: "Dev",
+    botIds,
+  });
+  assert.isTrue(isLayout({ ungrouped: bots(BOT_LAYOUT_MAX_BOTS), groups: [] }));
+  assert.isFalse(isLayout({ ungrouped: bots(BOT_LAYOUT_MAX_BOTS + 1), groups: [] }));
+  assert.isFalse(isLayout({ ungrouped: [], groups: [group(0, bots(BOT_LAYOUT_MAX_BOTS + 1))] }));
+  const groups = (count: number) => Array.from({ length: count }, (_, index) => group(index));
+  assert.isTrue(isLayout({ ungrouped: [], groups: groups(BOT_LAYOUT_MAX_GROUPS) }));
+  assert.isFalse(isLayout({ ungrouped: [], groups: groups(BOT_LAYOUT_MAX_GROUPS + 1) }));
 });

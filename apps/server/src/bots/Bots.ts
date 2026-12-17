@@ -19,6 +19,7 @@ import {
   type BotDetails,
   type BotEvent,
   type BotImportSkillInput,
+  BotLayout,
   type BotList,
   type BotReadMemoryInput,
   type BotPicture,
@@ -53,11 +54,33 @@ const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
 const MEMORY_FILE = "MEMORY.md";
 const TRASH_DIR = ".trash";
+// A dot file, so the list of bots skips it like `.trash`.
+const LAYOUT_FILE = ".layout.json";
 const SKILLS_DIR = "skills";
 const SKILL_FILE = "SKILL.md";
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
+const decodeLayoutJson = Schema.decodeUnknownOption(Schema.fromJsonString(BotLayout));
+
+const encodeLayout = Schema.encodeSync(BotLayout);
+const layoutJson = (layout: BotLayout) => `${JSON.stringify(encodeLayout(layout), null, 2)}\n`;
+
+const EMPTY_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
+
+/** A bot appears once and a group id once: the first place a layout names them wins. */
+const normalizeLayout = (layout: BotLayout): BotLayout => {
+  const seenBots = new Set<string>();
+  const seenGroups = new Set<string>();
+  const fresh = (ids: ReadonlyArray<BotId>) =>
+    ids.filter((id) => !seenBots.has(id) && seenBots.add(id));
+  return {
+    ungrouped: fresh(layout.ungrouped),
+    groups: layout.groups
+      .filter((group) => !seenGroups.has(group.id) && seenGroups.add(group.id))
+      .map((group) => ({ ...group, botIds: fresh(group.botIds) })),
+  };
+};
 const isBotId = Schema.is(BotId);
 const isSkillName = Schema.is(BotSkillName);
 
@@ -214,6 +237,12 @@ export class Bots extends Context.Service<
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
     readonly events: Stream.Stream<BotEvent, BotStorageError>;
+    /** The owner's order and groups; empty until they set one. */
+    readonly layout: Effect.Effect<BotLayout, BotStorageError>;
+    /** Replaces the layout. ponytail: last write wins, merge per change if two owners ever clash. */
+    readonly setLayout: (layout: BotLayout) => Effect.Effect<BotLayout, BotStorageError>;
+    /** The current layout first, then each one that replaces it. */
+    readonly layoutEvents: Stream.Stream<BotLayout, BotStorageError>;
   }
 >()("yunoo/bots/Bots") {}
 
@@ -227,6 +256,7 @@ const make = Effect.gen(function* () {
   // ponytail: one lock for every bot write; per-bot locks if writes ever contend.
   const writeLock = yield* Semaphore.make(1);
   const changes = yield* PubSub.unbounded<BotEvent>();
+  const layoutChanges = yield* PubSub.unbounded<BotLayout>();
 
   const botDir = (id: string) => path.join(botsDir, id);
   const storageError =
@@ -732,6 +762,44 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // A missing or unreadable file reads as no layout: the bots then keep the order they were made in.
+  const layout: Bots["Service"]["layout"] = fs.readFileString(path.join(botsDir, LAYOUT_FILE)).pipe(
+    Effect.map((raw) => Option.getOrElse(decodeLayoutJson(raw), () => EMPTY_LAYOUT)),
+    Effect.catchTags({
+      PlatformError: (error) =>
+        error.reason._tag === "NotFound"
+          ? Effect.succeed(EMPTY_LAYOUT)
+          : Effect.fail(storageError("read")(error)),
+    }),
+  );
+
+  const setLayout: Bots["Service"]["setLayout"] = Effect.fn("Bots.setLayout")(function* (input) {
+    return yield* locked(
+      Effect.gen(function* () {
+        const next = normalizeLayout(input);
+        yield* fs.makeDirectory(botsDir, { recursive: true });
+        yield* writeFileStringAtomically({
+          filePath: path.join(botsDir, LAYOUT_FILE),
+          contents: layoutJson(next),
+        }).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path),
+          Effect.provideService(HostProcess.Platform, platform),
+        );
+        yield* PubSub.publish(layoutChanges, next);
+        return next;
+      }).pipe(Effect.mapError(storageError("write"))),
+    );
+  });
+
+  const layoutEvents: Bots["Service"]["layoutEvents"] = Stream.unwrap(
+    Effect.gen(function* () {
+      const subscription = yield* PubSub.subscribe(layoutChanges);
+      const first = yield* layout;
+      return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+    }),
+  );
+
   const events: Bots["Service"]["events"] = Stream.unwrap(
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(changes);
@@ -755,6 +823,9 @@ const make = Effect.gen(function* () {
     task,
     remove,
     events,
+    layout,
+    setLayout,
+    layoutEvents,
   });
 });
 

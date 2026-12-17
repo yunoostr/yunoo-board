@@ -1,9 +1,10 @@
 import {
   BOT_MEMORY_MAX_CHARS,
   BOT_PICTURE_MAX_BYTES,
+  BotGroupId,
+  type BotId,
   BotMemoryPath,
   BotSkillName,
-  type BotId,
   ProjectId,
   ProviderInstanceId,
 } from "@yunoo/contracts";
@@ -156,6 +157,33 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         instructions: "Be kind.",
         folder: yield* botFolder(created.id),
       });
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps the owner's order and groups, once per bot, apart from the bots", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const arthur = yield* bots.create({ name: "Arthur" });
+      const camille = yield* bots.create({ name: "Camille" });
+      assert.deepStrictEqual(yield* bots.layout, { ungrouped: [], groups: [] });
+
+      const group = BotGroupId.make("pole");
+      const saved = yield* bots.setLayout({
+        ungrouped: [camille.id, camille.id],
+        groups: [{ id: group, name: "Dev", botIds: [arthur.id, camille.id] }],
+      });
+      assert.deepStrictEqual(saved, {
+        ungrouped: [camille.id],
+        groups: [{ id: group, name: "Dev", botIds: [arthur.id] }],
+      });
+      assert.deepStrictEqual(yield* bots.layout, saved);
+      // The layout file sits in the bots folder without being listed as a bot.
+      const list = yield* bots.list;
+      assert.deepStrictEqual(
+        list.bots.map((bot) => bot.id),
+        [arthur.id, camille.id],
+      );
+      assert.deepStrictEqual(list.broken, []);
     }).pipe(Effect.provide(layerBots())),
   );
 
