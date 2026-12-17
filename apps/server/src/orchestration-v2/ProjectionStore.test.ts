@@ -12,6 +12,7 @@ import {
   ContextHandoffId,
   MessageId,
   type ModelSelection,
+  type OrchestrationV2AppThread,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadShellSnapshot,
@@ -3104,6 +3105,35 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
       [...(yield* store.listActiveSubagentThreadIds())],
       [id("child"), id("grandchild")],
     );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("projects the thread that opened a worker into SQL and memory shells", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const launcher = ThreadId.make("thread:spawned-by:launcher");
+    const worker = ThreadId.make("thread:spawned-by:worker");
+    const created = recordsThreadCreated(worker) as {
+      readonly payload: OrchestrationV2AppThread;
+    };
+    yield* store.apply(recordsThreadCreated(launcher));
+    yield* store.apply({
+      ...created,
+      payload: { ...created.payload, spawnedBy: { threadId: launcher } },
+    } as never);
+    const shells = (yield* store.getShellSnapshot()).threads;
+    for (const [threadId, spawnedBy] of [
+      [worker, { threadId: launcher }],
+      // A thread written before the field existed has none.
+      [launcher, undefined],
+    ] as const) {
+      const memoryShell = ProjectionStore.threadShellFromProjection(
+        yield* store.getThreadProjection(threadId),
+      );
+      const sqlShell = shells.find((row) => row.id === threadId)!;
+      assert.deepEqual(memoryShell.spawnedBy, spawnedBy);
+      assert.deepEqual(sqlShell.spawnedBy, spawnedBy);
+    }
   }).pipe(Effect.provide(layerTest)),
 );
 

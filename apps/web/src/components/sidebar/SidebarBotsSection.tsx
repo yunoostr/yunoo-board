@@ -43,6 +43,7 @@ import {
   type BotThread,
   type BotTask,
   botTasks,
+  isSubagentThread,
   botThreads,
   botsWaitedOn,
   isWaiting,
@@ -81,12 +82,19 @@ function BotThreadButton(props: {
         {props.orphanOf == null ? null : (
           <span
             data-testid={`sidebar-bot-thread-orphan-${thread.id}`}
-            className="flex items-center gap-1 truncate text-xs text-sidebar-muted-foreground"
+            className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground"
           >
             <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
-            {props.orphanOf.parentTitle === null
-              ? gt`Subagent`
-              : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+            {/* A flex row ellipsizes no bare text: the label needs its own box. */}
+            <span className="truncate">
+              {!isSubagentThread(thread)
+                ? props.orphanOf.parentTitle === null
+                  ? gt`Started by another thread`
+                  : gt`Started by ${{ title: props.orphanOf.parentTitle }}`
+                : props.orphanOf.parentTitle === null
+                  ? gt`Subagent`
+                  : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+            </span>
           </span>
         )}
         {threadNeedsDecision(status) ? (
@@ -111,7 +119,7 @@ function BotThreadButton(props: {
   );
 }
 
-/** A task and its subagents: folded unless one of them waits for you, or the user opened it. */
+/** A task and its subagents and workers: folded unless one of them waits for you, or the user opened it. */
 function BotTaskRow(props: {
   task: BotTask;
   waitedOn: (thread: BotThread) => ReadonlyArray<string>;
@@ -142,8 +150,8 @@ function BotTaskRow(props: {
             aria-expanded={open}
             aria-label={
               open
-                ? gt`Hide the subagents of ${{ title: thread.title }}`
-                : gt`Show the subagents of ${{ title: thread.title }}`
+                ? gt`Hide the threads under ${{ title: thread.title }}`
+                : gt`Show the threads under ${{ title: thread.title }}`
             }
             data-testid={`sidebar-bot-thread-toggle-${thread.id}`}
             onClick={() => setTaskOpen(key, !open)}
@@ -189,7 +197,7 @@ function BotRow(props: {
   bot: Bot;
   /** True when the bots span several environments: the row then names its own. */
   showEnvironment: boolean;
-  /** The bot's tasks still in progress, subagents under their parent. */
+  /** The bot's tasks still in progress, subagents and workers under their parent. */
   tasks: ReadonlyArray<BotTask>;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;

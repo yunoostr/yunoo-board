@@ -280,6 +280,43 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
     .toHaveTextContent("Subagent of parent");
 });
 
+it("nests a worker with the subagents of its launcher", async () => {
+  reset();
+  shells.current = [
+    task("parent"),
+    task("worker", {
+      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
+    }),
+    subagent("child", "parent"),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-toggle-parent"))
+    .toHaveTextContent("2");
+});
+
+it("keeps a worker at the root, naming its launcher, when the launcher is archived", async () => {
+  reset();
+  shells.current = [
+    task("parent", { archivedAt: "2026-12-10T10:00:00.000Z" }),
+    task("worker", {
+      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
+    }),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-orphan-worker"))
+    .toHaveTextContent("Started by parent");
+});
+
 it("shows a decision of a subagent on its parent the user folded", async () => {
   reset();
   shells.current = [task("parent"), subagent("child", "parent", { hasPendingApprovals: true })];

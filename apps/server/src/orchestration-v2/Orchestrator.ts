@@ -4389,6 +4389,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(group === undefined ? {} : { group }),
       ...(command.botId === undefined ? {} : { botId: command.botId }),
       ...(command.originBot === undefined ? {} : { originBot: command.originBot }),
+      ...(command.spawnedBy === undefined ? {} : { spawnedBy: command.spawnedBy }),
       activeProviderThreadId: null,
       pullRequests: [],
       ...(command.linkOrigin === undefined ? {} : { linkOrigin: command.linkOrigin }),
