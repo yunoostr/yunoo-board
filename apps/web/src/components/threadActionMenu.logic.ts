@@ -1,4 +1,14 @@
-import type { ContextMenuItem, ThreadGroup } from "@yunoo/contracts";
+import {
+  type EnvironmentThreadShell,
+  threadRuntimeIsActive,
+} from "@yunoo/client-runtime/state/models";
+import {
+  type Bot,
+  type BotId,
+  type ContextMenuItem,
+  isDelegatedAppThread,
+  type ThreadGroup,
+} from "@yunoo/contracts";
 import type { SnoozePreset } from "@yunoo/client-runtime/state/thread-settled";
 import { msg } from "gt-react";
 
@@ -22,6 +32,7 @@ export type ThreadActionMenuId =
   | `snooze:${string}`
   | "unsnooze"
   | GroupMenuId
+  | BotMenuId
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -34,6 +45,9 @@ export type ThreadActionMenuId =
   | "copy-thread-id"
   | "archive"
   | "delete";
+
+/** `bots` is the submenu. `bot:<id>` gives the thread to that bot, `bot:` to none. */
+export type BotMenuId = "bots" | `bot:${string}`;
 
 /** `group` opens the dialog. `group:<id>` joins that group. `groups` is the submenu itself. */
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
@@ -112,6 +126,12 @@ export interface ThreadActionMenuState {
   readonly grouped?: boolean;
   /** The groups this thread can join. */
   readonly groups?: ReadonlyArray<ThreadGroup>;
+  /** The bots of the thread's environment, and the thread's own. Absent where it can't change. */
+  readonly bots?: {
+    readonly current: BotId | null;
+    readonly choices: ReadonlyArray<Pick<Bot, "id" | "name">>;
+    readonly busy: boolean;
+  };
   readonly branch: string | null;
   readonly projectFilter: {
     readonly label: string;
@@ -224,6 +244,62 @@ export function buildGroupMenuItems(
   ];
 }
 
+/**
+ * The bot menu of a thread its user drives; none for a subagent's or a delegated thread. The
+ * server refuses a switch while a run or a question is open: the new bot needs a new session.
+ */
+export function threadBotMenu(
+  thread: Pick<
+    EnvironmentThreadShell,
+    "source" | "runtime" | "hasPendingApprovals" | "hasPendingUserInput"
+  >,
+  choices: ReadonlyArray<Pick<Bot, "id" | "name">>,
+): ThreadActionMenuState["bots"] {
+  const { source } = thread;
+  if (isDelegatedAppThread(source) || (choices.length === 0 && source.botId === undefined)) {
+    return undefined;
+  }
+  return {
+    current: source.botId ?? null,
+    choices,
+    busy:
+      threadRuntimeIsActive(thread.runtime) ||
+      thread.hasPendingApprovals ||
+      thread.hasPendingUserInput,
+  };
+}
+
+/** The bot a `bot:` menu action picks: null for none, undefined for another action. */
+export function botForMenuAction(
+  action: string,
+  choices: ReadonlyArray<Pick<Bot, "id">>,
+): BotId | null | undefined {
+  if (action === "bot:") return null;
+  return choices.find((bot) => action === `bot:${bot.id}`)?.id;
+}
+
+/** The bot submenu. A bot's session takes its instructions when it opens, so not mid-run. */
+function buildBotMenuItem(
+  bots: NonNullable<ThreadActionMenuState["bots"]>,
+  resolve: MessageResolver = m,
+): ContextMenuItem<BotMenuId> {
+  return {
+    id: "bots",
+    label: resolve(msg("Switch bot")),
+    icon: "bot",
+    disabled: bots.busy,
+    ...(bots.busy ? { detail: resolve(msg("Once the work finishes")) } : {}),
+    children: [
+      { id: "bot:", label: resolve(msg("No bot")), checked: bots.current === null },
+      ...bots.choices.map((bot) => ({
+        id: `bot:${bot.id}` as const,
+        label: bot.name,
+        checked: bot.id === bots.current,
+      })),
+    ],
+  };
+}
+
 export function buildThreadActionMenuItems(
   state: ThreadActionMenuState,
   resolve: MessageResolver = m,
@@ -301,6 +377,7 @@ export function buildThreadActionMenuItems(
     ...(state.grouped !== undefined
       ? buildGroupMenuItems({ grouped: state.grouped, groups: state.groups ?? [] }, resolve)
       : []),
+    ...(state.bots === undefined ? [] : [buildBotMenuItem(state.bots, resolve)]),
     {
       id: "rename",
       label: resolve(msg("Rename thread")),

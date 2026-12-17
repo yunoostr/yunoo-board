@@ -27,21 +27,13 @@ const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
 /** The ids Claude and Codex give their effort setting, for models that don't mark it. */
 const EFFORT_OPTION_IDS: ReadonlySet<string> = new Set(["effort", "reasoningEffort"]);
 
-/**
- * A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. A
- * `ceiling` narrows the permissions, as another bot's for a task it opened.
- */
-export const botLaunch = Effect.fn("botLaunch")(function* (
+/** The bot's model and effort, or `fallback` with the bot's effort when it has no model. */
+export const botModelSelection = Effect.fn("botModelSelection")(function* (
   bot: Bot,
-  input: {
-    readonly modelSelection: ModelSelection;
-    readonly runtimeMode: RuntimeMode;
-    readonly workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy;
-    readonly ceiling?: RuntimeMode;
-  },
+  fallback: ModelSelection,
   providers: ReadonlyArray<ServerProvider>,
 ) {
-  const base: ModelSelection = bot.model ?? input.modelSelection;
+  const base: ModelSelection = bot.model ?? fallback;
   const provider = providers.find((candidate) => candidate.instanceId === base.instanceId);
   if (provider === undefined) {
     return yield* new BotLaunchRejectedError({
@@ -80,6 +72,24 @@ export const botLaunch = Effect.fn("botLaunch")(function* (
       ],
     };
   }
+  return modelSelection;
+});
+
+/**
+ * A bot's task runs with the bot's model, effort and permissions, in a worktree of its own. A
+ * `ceiling` narrows the permissions, as another bot's for a task it opened.
+ */
+export const botLaunch = Effect.fn("botLaunch")(function* (
+  bot: Bot,
+  input: {
+    readonly modelSelection: ModelSelection;
+    readonly runtimeMode: RuntimeMode;
+    readonly workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy;
+    readonly ceiling?: RuntimeMode;
+  },
+  providers: ReadonlyArray<ServerProvider>,
+) {
+  const modelSelection = yield* botModelSelection(bot, input.modelSelection, providers);
   const strategy = input.workspaceStrategy;
   const workspaceStrategy: OrchestrationV2ThreadLaunchWorkspaceStrategy =
     strategy.type === "worktree"

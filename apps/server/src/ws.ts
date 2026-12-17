@@ -158,6 +158,7 @@ import * as Inbox from "./inbox/Inbox.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
+import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -2571,16 +2572,34 @@ export const layerWsRpc = (
                 .enqueueCommand(
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
-                    : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            "creationSource" in command ? command.creationSource : "web",
-                        }),
-                        {
-                          managesProviders:
-                            currentSession.scopes.includes(AuthProvidersManageScope),
-                        },
+                    : withThreadBotSelection(command).pipe(
+                        Effect.flatMap((command) =>
+                          ThreadMessageIntake.dispatchCommand(
+                            ThreadManagementService.withCreationProvenance(command, {
+                              createdBy: "user",
+                              creationSource:
+                                "creationSource" in command ? command.creationSource : "web",
+                            }),
+                            {
+                              managesProviders:
+                                currentSession.scopes.includes(AuthProvidersManageScope),
+                            },
+                          ).pipe(
+                            // The thread's automations go on under its new bot.
+                            Effect.tap(() =>
+                              command.type === "thread.bot.set"
+                                ? scheduledTasks
+                                    .setThreadTasksBot({
+                                      threadId: command.threadId,
+                                      botId: command.botId,
+                                    })
+                                    .pipe(Effect.ignoreCause({ log: true }))
+                                : Effect.void,
+                            ),
+                          ),
+                        ),
+                        Effect.provideService(Bots.Bots, bots),
+                        Effect.provideService(ProviderRegistry.ProviderRegistry, providerRegistry),
                       )
                   ).pipe(Effect.provide(intakeContext)),
                 )

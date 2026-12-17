@@ -25,12 +25,16 @@ import { msg } from "gt-react";
 
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
+  botForMenuAction,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
+  threadBotMenu,
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
+import { useSetThreadBot } from "./useSetThreadBot";
+import { useEnvironmentBots } from "../state/bots";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
@@ -104,6 +108,8 @@ export function useThreadActionMenu(input: {
     turnThreadIntoProject,
   } = useThreadActions();
   const setThreadGroups = useSetThreadGroups();
+  const environmentBots = useEnvironmentBots().entries;
+  const setThreadBot = useSetThreadBot();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -143,12 +149,17 @@ export function useThreadActionMenu(input: {
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
     const groups = joinableGroups([thread]);
+    const botChoices = environmentBots
+      .filter((entry) => entry.environmentId === threadRef.environmentId)
+      .map((entry) => entry.bot);
+    const bots = threadBotMenu(thread, botChoices);
     const items = buildThreadActionMenuItems({
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
       ...(groups ? { grouped: !!thread.group, groups } : {}),
+      ...(bots ? { bots } : {}),
       branch: thread.branch ?? null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
@@ -205,6 +216,11 @@ export function useThreadActionMenu(input: {
         // Read again: a group can be renamed or removed while the menu is open.
         const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
         if (group) void setThreadGroups([{ thread, group }]);
+        return;
+      }
+      const pickedBot = botForMenuAction(action, botChoices);
+      if (pickedBot !== undefined) {
+        void setThreadBot(threadRef, pickedBot);
         return;
       }
       const reportFailure = async (

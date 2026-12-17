@@ -177,6 +177,10 @@ export interface SetThreadToolOverridesInput extends ThreadCommandInput {
   readonly toolOverrides: ThreadToolOverrides;
 }
 
+export interface SetThreadBotInput extends ThreadCommandInput {
+  readonly botId: BotId | null;
+}
+
 export interface SetThreadGroupInput extends ThreadCommandInput {
   readonly group: ThreadGroup | null;
   /** The group the caller saw. A thread that changed group since then rejects the edit. */
@@ -802,6 +806,17 @@ export const setThreadToolOverrides = Effect.fn("EnvironmentCommands.setThreadTo
     });
   },
 );
+
+export const setThreadBot = Effect.fn("EnvironmentCommands.setThreadBot")(function* (
+  input: SetThreadBotInput,
+) {
+  return yield* dispatch({
+    type: "thread.bot.set",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    botId: input.botId,
+  });
+});
 
 export const setThreadGroup = Effect.fn("EnvironmentCommands.setThreadGroup")(function* (
   input: SetThreadGroupInput,

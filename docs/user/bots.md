@@ -171,6 +171,7 @@ The template reads issues from the project's tracker (GitHub, Linear and the oth
 ## Working with a bot
 
 - **Start a task**: pick the bot in the composer's bot picker, or type `@` and choose a bot to put `bot:<id>` in your message.
+- **Give a thread to another bot**: pick another bot, or **No bot**, in the composer's bot picker, or use **Switch bot** in the thread's menu (header or right click in the sidebar). The thread takes the new bot's model, effort and permissions and stays in its worktree and branch. Its next turn opens a new session that starts from a summary of the conversation, with the new bot's instructions, memory and skills; the old bot's notes stay with the old bot. Automations bound to the thread go on under the new bot. A bot can't be switched while the thread works or waits on an answer, and only bots of the thread's environment are offered. An environment on an older Yunoo says it needs an update.
 - **See what it's doing**: the bot's page has **Profile**, **Tasks**, **Memory** and **Activity** tabs. Activity lists the tasks it started and finished and every message it sent or received, with filters for direction and type.
 - **Answer it**: when a bot needs a decision it lands in the [Inbox](./inbox.md).
 - **Let bots work together**: a bot can write to its teammates ([Mail between bots](./bot-mail.md)) and pick up issues you assign to it ([Issues](./issues.md)).

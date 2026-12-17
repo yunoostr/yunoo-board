@@ -5,6 +5,7 @@ import { vi } from "vite-plus/test";
 import { historyResponseItems } from "@yunoo/provider-core/server/handoffBudget";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  BotId,
   CommandId,
   type ChatAttachment,
   EventId,
@@ -69,6 +70,14 @@ import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@yunoo/provider-testing/replayWorkspace";
 import * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapter";
 import * as EffectAcpErrors from "@yunoo/effect-acp/errors";
+import type { BotTask } from "../../bots/Bots.ts";
+import * as Bots from "../../bots/Bots.ts";
+import * as ServerConfig from "../../config.ts";
+import * as ServerSettings from "../../serverSettings.ts";
+import * as ProviderInstanceRegistry from "../../provider/ProviderInstanceRegistry.ts";
+import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
+import * as ProjectStore from "../ProjectStore.ts";
+import * as RuntimePolicy from "../RuntimePolicy.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
@@ -135,6 +144,10 @@ function makeTestAdapter(input: {
   readonly holdFirstTurn?: Deferred.Deferred<void>;
   readonly releaseFirstTurn?: Deferred.Deferred<void>;
   readonly failOpenSession?: boolean;
+  /** Fails the next session open while true, then lets them through. */
+  readonly failOpenSessionOnce?: Ref.Ref<boolean>;
+  /** The bot instructions each opened session got, in order; null for none. */
+  readonly openedSessionInstructions?: Ref.Ref<ReadonlyArray<string | null>>;
   readonly holdOpenSession?: Deferred.Deferred<void>;
   /** A tool call the held turn reports running before it holds. */
   readonly heldRunningToolCall?: {
@@ -160,7 +173,11 @@ function makeTestAdapter(input: {
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (sessionInput) =>
       Effect.gen(function* () {
-        if (input.failOpenSession)
+        if (
+          input.failOpenSession ||
+          (input.failOpenSessionOnce !== undefined &&
+            (yield* Ref.getAndSet(input.failOpenSessionOnce, false)))
+        )
           return yield* new ProviderAdapter.ProviderAdapterOpenSessionError({
             driver: input.driver,
             providerSessionId: sessionInput.providerSessionId,
@@ -168,6 +185,12 @@ function makeTestAdapter(input: {
             requiresSignIn: true,
           });
         if (input.holdOpenSession !== undefined) yield* Deferred.await(input.holdOpenSession);
+        if (input.openedSessionInstructions !== undefined) {
+          yield* Ref.update(input.openedSessionInstructions, (opened) => [
+            ...opened,
+            sessionInput.runtimePolicy.bot?.instructions ?? null,
+          ]);
+        }
         const events = yield* PubSub.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
         if (input.runtimeStarts !== undefined) {
           yield* Ref.update(input.runtimeStarts, (starts) => [
@@ -5925,5 +5948,312 @@ describe("orchestration v2 provider switching", () => {
         ),
       );
     }),
+  );
+
+  it.live("gives an idle thread to another bot in a new session that starts from a summary", () =>
+    Effect.gen(function* () {
+      const name = "bot-switch";
+      const cwd = yield* checkpointWorkspace(name);
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const closedSessions = yield* Ref.make<ReadonlyArray<string>>([]);
+      const failOpen = yield* Ref.make(false);
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const registry = ProviderAdapterRegistry.layerFromAdapters([
+        makeTestAdapter({
+          instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+          driver: CLAUDE_DRIVER,
+          capabilities: ClaudeProviderCapabilitiesV2,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
+          capturedTurns,
+          closedSessions,
+          failOpenSessionOnce: failOpen,
+          holdFirstTurn: started,
+          releaseFirstTurn: release,
+        }),
+      ]);
+      const arthur = BotId.make("arthur");
+      const hugo = BotId.make("hugo");
+      const hugoSelection: ModelSelection = { ...CLAUDE_MODEL_SELECTION, model: "claude-opus-4-6" };
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const send = (text: string) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`command:${text}`),
+            threadId,
+            messageId: MessageId.make(`message:${text}`),
+            createdBy: "user",
+            creationSource: "web",
+            text,
+            attachments: [],
+            modelSelection: hugoSelection,
+            dispatchMode: { type: "start_immediately" },
+          });
+        const setBot = (commandId: string, botId = hugo) =>
+          orchestrator.dispatch({
+            type: "thread.bot.set",
+            commandId: CommandId.make(commandId),
+            threadId,
+            botId,
+            modelSelection: botId === hugo ? hugoSelection : CLAUDE_MODEL_SELECTION,
+            runtimeMode: botId === hugo ? "approval-required" : "full-access",
+          });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create"),
+          threadId,
+          projectId,
+          createdBy: "user",
+          creationSource: "web",
+          title: name,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          botId: arthur,
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:first"),
+          threadId,
+          messageId: MessageId.make("message:first"),
+          createdBy: "user",
+          creationSource: "web",
+          text: "Where did I leave the blue notebook?",
+          attachments: [],
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* worker.drain().pipe(Effect.forkScoped);
+        yield* Deferred.await(started);
+        const busy = yield* Effect.flip(setBot("switch-while-running"));
+        assert.include(userFacingDispatchErrorMessage(busy), "current work finishes");
+        yield* Deferred.succeed(release, undefined);
+        const before = yield* waitForIdle(threadId);
+        yield* worker.drain();
+        const arthurProviderThreadId = before.thread.activeProviderThreadId;
+        assert.isNotNull(arthurProviderThreadId);
+
+        // Back on Arthur before any turn: nothing to hand over.
+        yield* setBot("switch-and-back");
+        yield* setBot("back", arthur);
+        assert.isUndefined(
+          (yield* orchestrator.getThreadProjection(threadId)).thread.botSwitchFrom,
+        );
+
+        yield* setBot("switch");
+        yield* worker.drain();
+        const switched = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(switched.thread.botId, hugo);
+        assert.equal(switched.thread.botSwitchFrom, arthur);
+        assert.deepEqual(switched.thread.modelSelection, hugoSelection);
+        assert.equal(switched.thread.runtimeMode, "approval-required");
+        assert.lengthOf(yield* Ref.get(closedSessions), 1);
+        const notice = switched.turnItems.find((item) => item.type === "system_notice");
+        // It shows after the run it follows, not before the whole conversation.
+        assert.equal(notice?.runId, before.runs.at(-1)?.id);
+        assert.deepEqual(notice?.type === "system_notice" ? notice.botSwitch : undefined, {
+          from: arthur,
+          to: hugo,
+        });
+
+        // A failed open of the new session still leaves the next turn its summary.
+        yield* Ref.set(failOpen, true);
+        yield* send("Is it still there?");
+        yield* waitForIdle(threadId);
+        yield* worker.drain();
+        yield* send("And the red one?");
+        const after = yield* waitForIdle(threadId);
+        yield* worker.drain();
+        const turn = (yield* Ref.get(capturedTurns)).at(-1)!;
+        assert.notEqual(turn.providerThreadId, arthurProviderThreadId);
+        assert.equal(turn.modelSelection.model, hugoSelection.model);
+        assert.include(turn.text, "Where did I leave the blue notebook?");
+        assert.include(turn.text, "The blue notebook is on the top shelf.");
+        assert.include(turn.text, "And the red one?");
+        assert.isUndefined(after.thread.botSwitchFrom);
+        assert.deepEqual(
+          after.runs.map((run) => run.status),
+          ["completed", "failed", "completed"],
+        );
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            {
+              name,
+              runtimePolicyOverride: {
+                cwd,
+                approvalPolicy: "never",
+                sandboxPolicy: { type: "readOnly" },
+              },
+            },
+            registry,
+          ),
+        ),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.live(
+    "opens the new bot's session on its provider with its instructions and a summary, even after a failed open",
+    () =>
+      Effect.gen(function* () {
+        const name = "bot-switch-provider";
+        const cwd = yield* checkpointWorkspace(name);
+        const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const opened = yield* Ref.make<ReadonlyArray<string | null>>([]);
+        const failCodexOpen = yield* Ref.make(false);
+        const registry = ProviderAdapterRegistry.layerFromAdapters([
+          makeTestAdapter({
+            instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+            driver: CLAUDE_DRIVER,
+            capabilities: ClaudeProviderCapabilitiesV2,
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
+            capturedTurns,
+            openedSessionInstructions: opened,
+          }),
+          makeTestAdapter({
+            instanceId: CODEX_MODEL_SELECTION.instanceId,
+            driver: CODEX_DRIVER,
+            capabilities: CodexProviderCapabilitiesV2,
+            modelSelection: CODEX_MODEL_SELECTION,
+            responseByRunOrdinal: {},
+            capturedTurns,
+            openedSessionInstructions: opened,
+            failOpenSessionOnce: failCodexOpen,
+          }),
+        ]);
+        const task = (id: string, soul: string): BotTask => ({
+          bot: {
+            id: BotId.make(id),
+            name: id === "arthur" ? "Arthur" : "Hugo",
+            role: "",
+            picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+            projects: [],
+            model: null,
+            effort: null,
+            permissions: "full-access",
+            skills: [],
+            createdAt: "2026-12-10T00:00:00.000Z",
+            updatedAt: "2026-12-10T00:00:00.000Z",
+            instructions: soul,
+            folder: `/bots/${id}`,
+          },
+          soulPath: `/bots/${id}/SOUL.md`,
+          skillsDir: `/bots/${id}/skills`,
+          memoryDir: `/bots/${id}/memory`,
+          memoryIndexPath: `/bots/${id}/MEMORY.md`,
+          memoryIndex: "",
+          skills: [],
+          sharedSkills: [],
+        });
+        const tasks = [
+          task("arthur", "Answer as a reviewer."),
+          task("hugo", "Start every answer with Hugo ici."),
+        ];
+        // The server's own runtime policy, which reads each turn's bot from the thread.
+        const runtimePolicy = RuntimePolicy.layerFromProjectStore.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.mock(ProjectStore.ProjectStoreV2)({}),
+              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+                getInstance: () => Effect.undefined,
+              }),
+              Layer.mock(WorkspaceFolders.WorkspaceFolders)({
+                forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
+              }),
+              Layer.mock(Bots.Bots)({
+                task: (id) => Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!),
+                get: (id) =>
+                  Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!.bot),
+                list: Effect.succeed({ bots: tasks.map((candidate) => candidate.bot), broken: [] }),
+              }),
+              ServerSettings.layerTest({}),
+              ServerConfig.layerTest(cwd, { prefix: name }),
+            ),
+          ),
+          Layer.provide(NodeServices.layer),
+          Layer.orDie,
+        );
+        const arthur = BotId.make("arthur");
+        const hugo = BotId.make("hugo");
+        yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+          const send = Effect.fnUntraced(function* (text: string, modelSelection: ModelSelection) {
+            yield* orchestrator.dispatch({
+              type: "message.dispatch",
+              commandId: CommandId.make(`command:${text}`),
+              threadId,
+              messageId: MessageId.make(`message:${text}`),
+              createdBy: "user",
+              creationSource: "web",
+              text,
+              attachments: [],
+              modelSelection,
+              dispatchMode: { type: "start_immediately" },
+            });
+            yield* waitForIdle(threadId);
+            yield* worker.drain();
+          });
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make("create"),
+            threadId,
+            projectId,
+            createdBy: "user",
+            creationSource: "web",
+            title: name,
+            modelSelection: CLAUDE_MODEL_SELECTION,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            botId: arthur,
+          });
+          yield* send("Where did I leave the blue notebook?", CLAUDE_MODEL_SELECTION);
+          yield* orchestrator.dispatch({
+            type: "thread.bot.set",
+            commandId: CommandId.make("switch"),
+            threadId,
+            botId: hugo,
+            modelSelection: CODEX_MODEL_SELECTION,
+            runtimeMode: "full-access",
+          });
+          yield* worker.drain();
+
+          // The first open of Hugo's session fails; the next turn still starts from the summary.
+          yield* Ref.set(failCodexOpen, true);
+          yield* send("And the red one?", CODEX_MODEL_SELECTION);
+          yield* send("And the green one?", CODEX_MODEL_SELECTION);
+          const turn = (yield* Ref.get(capturedTurns)).at(-1)!;
+          assert.equal(turn.driver, CODEX_DRIVER);
+          assert.include(turn.text, "Where did I leave the blue notebook?");
+          assert.include(turn.text, "The blue notebook is on the top shelf.");
+          assert.include(turn.text, "And the green one?");
+          const instructions = yield* Ref.get(opened);
+          assert.include(instructions[0] ?? "", "You are Arthur");
+          const hugoSession = instructions.at(-1) ?? "";
+          assert.include(hugoSession, "You are Hugo");
+          assert.include(hugoSession, "Start every answer with Hugo ici.");
+          assert.notInclude(hugoSession, "Answer as a reviewer.");
+          const final = yield* orchestrator.getThreadProjection(threadId);
+          assert.isUndefined(final.thread.botSwitchFrom);
+          assert.deepEqual(
+            final.runs.map((run) => run.status),
+            ["completed", "failed", "completed"],
+          );
+          assert.isFalse(yield* Ref.get(failCodexOpen));
+        }).pipe(
+          Effect.provide(
+            ProviderReplayHarness.layerWithRegistry({ name }, registry, { runtimePolicy }),
+          ),
+        );
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

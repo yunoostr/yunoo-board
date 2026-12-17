@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import { BotId } from "@yunoo/contracts";
+
+import {
+  botForMenuAction,
+  buildThreadActionMenuItems,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
@@ -76,5 +82,29 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
+  });
+
+  it("offers the environment's bots, checks the thread's own, and waits for the work to finish", () => {
+    const arthur = BotId.make("arthur");
+    const hugo = BotId.make("hugo");
+    const choices = [
+      { id: arthur, name: "Arthur" },
+      { id: hugo, name: "Hugo" },
+    ];
+    const menu = (busy: boolean) =>
+      buildThreadActionMenuItems({ ...baseState, bots: { current: arthur, choices, busy } }).find(
+        (item) => item.id === "bots",
+      );
+    expect(menu(false)?.disabled).toBe(false);
+    expect(menu(false)?.children?.map((child) => [child.id, child.checked])).toEqual([
+      ["bot:", false],
+      ["bot:arthur", true],
+      ["bot:hugo", false],
+    ]);
+    expect(menu(true)).toMatchObject({ disabled: true, detail: "Once the work finishes" });
+    expect(botForMenuAction("bot:hugo", choices)).toBe(hugo);
+    expect(botForMenuAction("bot:", choices)).toBeNull();
+    expect(botForMenuAction("bot:gone", choices)).toBeUndefined();
+    expect(botForMenuAction("group:hugo", choices)).toBeUndefined();
   });
 });

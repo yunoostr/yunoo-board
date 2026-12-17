@@ -1,11 +1,22 @@
-import type { Bot, EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@yunoo/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  AuthOrchestrationOperateScope,
+  type Bot,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ServerProviderSkill,
+} from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useSetThreadBot } from "~/hooks/useSetThreadBot";
 import { useBotsOf, useBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
+import { useEnvironmentScope } from "~/state/session";
+import { environmentThreadDetails } from "~/state/threads";
 import { BotFace } from "../bots/BotFace";
+import { threadBotMenu } from "../threadActionMenu.logic";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { botComposerSkills } from "./composerBotItems";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
@@ -46,20 +57,35 @@ export function useComposerBot(input: {
   const { bots } = useBotsOf(input.environmentId);
   const draftBot = useDraftBot(input.environmentId, input.draftId);
   const shell = useThreadShell(input.routeKind === "server" ? input.routeThreadRef : null);
+  const setThreadBot = useSetThreadBot();
+  // As in the thread's menu: a connection that can't operate the thread can't switch its bot.
+  const canOperate = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
+  // A queued message also blocks a switch: the server refuses one until the queue is empty.
+  const queued = useAtomValue(environmentThreadDetails.queuedCountAtom(input.routeThreadRef));
   const shellBotId = shell?.source.botId;
   // A deleted bot leaves its threads as plain ones.
   const bot =
     input.routeKind === "draft"
       ? draftBot
       : (bots.find((candidate) => candidate.id === shellBotId) ?? null);
-  const editable = input.routeKind === "draft" && input.draftId !== null && bots.length > 0;
+  const menu =
+    input.routeKind === "server" && shell !== null && canOperate
+      ? threadBotMenu(shell, bots)
+      : undefined;
+  const editable =
+    input.routeKind === "draft" ? input.draftId !== null && bots.length > 0 : menu !== undefined;
+  const busy = menu?.busy === true || (input.routeKind === "server" && queued > 0);
   const select = (next: Bot | null) => {
+    if (input.routeKind === "server") {
+      void setThreadBot(input.routeThreadRef, next === null ? null : next.id);
+      return;
+    }
     if (input.draftId === null) return;
     useComposerDraftStore
       .getState()
       .setDraftThreadContext(input.draftId, { botId: next === null ? null : next.id });
   };
-  return { environmentId: input.environmentId, bots, bot, editable, select };
+  return { environmentId: input.environmentId, bots, bot, editable, busy, select };
 }
 
 export function ComposerBotPicker(props: {
@@ -71,7 +97,7 @@ export function ComposerBotPicker(props: {
   const gt = useGT();
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState();
-  const { bot, bots, editable, environmentId } = props.state;
+  const { bot, bots, busy, editable, environmentId } = props.state;
   const label = (
     <>
       {bot === null ? (
@@ -111,6 +137,16 @@ export function ComposerBotPicker(props: {
         <ChevronDownIcon aria-hidden data-composer-control-chevron className="size-3 opacity-60" />
       </MenuTrigger>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
+        {busy ? (
+          <p
+            data-testid="composer-bot-picker-busy"
+            className="max-w-64 px-2 py-1.5 text-muted-foreground text-xs"
+          >
+            {bot === null
+              ? gt`You can switch bots once the thread's work finishes.`
+              : gt`You can switch bots once ${{ name: bot.name }} finishes.`}
+          </p>
+        ) : null}
         <MenuRadioGroup
           value={bot?.id ?? NO_BOT}
           onValueChange={(value) => {
@@ -119,14 +155,14 @@ export function ComposerBotPicker(props: {
             setOpen(false);
           }}
         >
-          <MenuRadioItem value={NO_BOT}>
+          <MenuRadioItem value={NO_BOT} disabled={busy}>
             <span className="flex items-center gap-2">
               <BotIcon aria-hidden className="size-4 text-muted-foreground" />
               {gt`No bot`}
             </span>
           </MenuRadioItem>
           {bots.map((candidate) => (
-            <MenuRadioItem key={candidate.id} value={candidate.id}>
+            <MenuRadioItem key={candidate.id} value={candidate.id} disabled={busy}>
               <span className="flex min-w-0 items-center gap-2">
                 <BotFace environmentId={environmentId} bot={candidate} size={20} />
                 <span className="truncate">{candidate.name}</span>

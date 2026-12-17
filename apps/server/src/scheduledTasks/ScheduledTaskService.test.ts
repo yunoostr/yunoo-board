@@ -1233,6 +1233,82 @@ it.effect("deletes a bot's tasks and leaves other bots' and unowned tasks", () =
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect("gives a thread's automations to its new bot, or to none, and leaves the others", () =>
+  Effect.gen(function* () {
+    const layer = ScheduledTaskService.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          ManagedPolicy.layerTest(),
+          Layer.mock(Bots.Bots)({ get: () => Effect.succeed({} as never) }),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+          Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+            namedProjectsRoot: "/projects",
+            isScratchProject: () => Effect.succeed(false),
+          }),
+          NodeCrypto.layer,
+          Layer.succeed(Scheduler.Scheduler, { register: () => Effect.void }),
+        ),
+      ),
+    );
+    const sql = yield* SqlClient.SqlClient;
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const save = (id: string, threadId: string | null, botId?: string) =>
+        service
+          .upsert({
+            id: ScheduledTaskId.make(id),
+            title: id,
+            prompt: "Check the deploy",
+            enabled: true,
+            schedule: { type: "interval", everyMs: 60_000 },
+            projectId: ProjectId.make("project:test"),
+            workspaceStrategy: { type: "root" },
+            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            ...(botId === undefined ? {} : { botId: BotId.make(botId) }),
+          })
+          .pipe(
+            Effect.andThen(
+              threadId === null
+                ? Effect.void
+                : sql`UPDATE scheduled_tasks SET thread_id = ${threadId} WHERE task_id = ${id}`,
+            ),
+          );
+      yield* save("task:bound", "thread:switched", "arthur");
+      yield* save("task:bound-unowned", "thread:switched");
+      yield* save("task:other-thread", "thread:other", "arthur");
+      yield* save("task:unbound", null, "arthur");
+      const bots = () =>
+        service
+          .list()
+          .pipe(
+            Effect.map(({ tasks }): Record<string, string | null> =>
+              Object.fromEntries(tasks.map((task) => [task.id, task.botId ?? null])),
+            ),
+          );
+
+      const threadId = ThreadId.make("thread:switched");
+      yield* service.setThreadTasksBot({ threadId, botId: BotId.make("hugo") });
+      assert.deepEqual(yield* bots(), {
+        "task:bound": "hugo",
+        "task:bound-unowned": "hugo",
+        "task:other-thread": "arthur",
+        "task:unbound": "arthur",
+      });
+      yield* service.setThreadTasksBot({ threadId, botId: null });
+      assert.deepEqual(yield* bots(), {
+        "task:bound": null,
+        "task:bound-unowned": null,
+        "task:other-thread": "arthur",
+        "task:unbound": "arthur",
+      });
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect(
   "runs a bot's task as that bot, capped at the task's permissions, and pauses it once the bot is gone",
   () =>

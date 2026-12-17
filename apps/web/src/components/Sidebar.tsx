@@ -198,13 +198,17 @@ import { cn } from "~/lib/utils";
 import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
 import { ProjectRowActions } from "./ProjectComboboxRow";
 import {
+  botForMenuAction,
   buildDraftActionMenuItems,
   buildGroupMenuItems,
   buildThreadActionMenuItems,
   canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
+  threadBotMenu,
 } from "./threadActionMenu.logic";
+import { useSetThreadBot } from "../hooks/useSetThreadBot";
+import { useEnvironmentBots } from "../state/bots";
 import {
   closeThreadPopout,
   isThreadPoppedOut,
@@ -1495,6 +1499,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
+  const environmentBots = useEnvironmentBots().entries;
+  const setThreadBot = useSetThreadBot();
   const logicalProjectKeys = new Map(
     projectGroups.flatMap((project) =>
       project.memberProjectRefs.map(
@@ -3146,6 +3152,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ) ?? null;
         const groups = joinableGroups([thread]);
+        const botChoices = environmentBots
+          .filter((entry) => entry.environmentId === thread.environmentId)
+          .map((entry) => entry.bot);
+        const bots = threadBotMenu(thread, botChoices);
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
         const clicked = await settlePromise(() =>
@@ -3157,6 +3167,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ),
               canTriage: threadTriagePermitted(threadRef.environmentId),
               ...(groups ? { grouped: !!thread.group, groups } : {}),
+              ...(bots ? { bots } : {}),
               branch: thread.branch ?? null,
               // An archived project is not a filter choice.
               projectFilter:
@@ -3220,6 +3231,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const joined = joinableGroups([thread])?.find((g) => clicked.value === `group:${g.id}`);
         if (joined) {
           void setThreadGroups([{ thread, group: joined }]);
+          return;
+        }
+        const pickedBot = botForMenuAction(clicked.value, botChoices);
+        if (pickedBot !== undefined) {
+          void setThreadBot(threadRef, pickedBot);
           return;
         }
         switch (clicked.value) {

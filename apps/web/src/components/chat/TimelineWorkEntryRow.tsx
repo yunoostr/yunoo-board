@@ -69,7 +69,7 @@ import { cn } from "~/lib/utils";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
-import { SubagentNotificationLink } from "./V2LifecycleRow";
+import { BotSwitchRow, SubagentNotificationLink } from "./V2LifecycleRow";
 import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
@@ -475,6 +475,11 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         server={notice.mcpSignIn.server}
         noticeAt={DateTime.toEpochMillis(notice.updatedAt)}
       />
+    );
+  }
+  if (notice?.type === "system_notice" && notice.botSwitch !== undefined) {
+    return (
+      <BotSwitchRow environmentId={ctx.activeThreadEnvironmentId} botSwitch={notice.botSwitch} />
     );
   }
   if (item?.type === "error" && item.status === "failed") {
