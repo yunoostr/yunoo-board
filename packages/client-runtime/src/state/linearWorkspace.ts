@@ -6,7 +6,7 @@ import {
   WS_METHODS,
 } from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -49,6 +49,33 @@ export function applyLinearWorkspaceEvent(
   }
 }
 
+interface ViewIssuesSignal {
+  readonly issues: ReadonlyArray<LinearIssue> | null;
+  readonly viewUpdatedAt: string | null;
+}
+
+/**
+ * Changes with the copy's issues, whose array only a snapshot, upserted or removed issues
+ * replace, and with the view's own edits; not with sync status or other workspace records.
+ */
+export const viewIssuesSignal = (
+  copy: Atom.Atom<AsyncResult.AsyncResult<LinearWorkspaceCopy, unknown>>,
+  viewId: string,
+): Atom.Atom<ViewIssuesSignal> =>
+  Atom.make((get): ViewIssuesSignal => {
+    const result = get(copy);
+    if (result._tag !== "Success") return { issues: null, viewUpdatedAt: null };
+    return {
+      issues: result.value.issues,
+      viewUpdatedAt:
+        result.value.workspace.views.find((view) => view.id === viewId)?.updatedAt ?? null,
+    };
+  }).pipe(
+    Atom.withEquality<ViewIssuesSignal>(
+      (left, right) => left.issues === right.issues && left.viewUpdatedAt === right.viewUpdatedAt,
+    ),
+  );
+
 export function createLinearWorkspaceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
@@ -71,17 +98,21 @@ export function createLinearWorkspaceEnvironmentAtoms<R, E>(
     }),
     copy,
     /**
-     * The issues Linear lists in a view the client cannot filter itself, asked again whenever
-     * the account's copy changes, so the list follows the copy.
+     * The issues Linear lists in a view the client cannot filter itself, asked again when the
+     * copy's issues change (a snapshot, upserted or removed issues) or the view itself does; the
+     * server answers from a 30-second memo.
      */
     viewIssues: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:linear:view-issues",
       tag: WS_METHODS.linearViewIssues,
       refreshTrigger: ({ environmentId, input }) =>
-        copy({
-          environmentId,
-          input: input.accountId === undefined ? {} : { accountId: input.accountId },
-        }),
+        viewIssuesSignal(
+          copy({
+            environmentId,
+            input: input.accountId === undefined ? {} : { accountId: input.accountId },
+          }),
+          input.viewId,
+        ),
     }),
   };
 }

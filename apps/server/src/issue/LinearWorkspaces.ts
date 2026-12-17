@@ -17,9 +17,11 @@ import {
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
 import type { IssueTrackerError } from "@yunoo/source-control-core/server/IssueTracker";
 import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTrackerHost";
+import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Data from "effect/Data";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -42,6 +44,17 @@ const REFRESH_EVERY = Duration.seconds(30);
 const WORKSPACE_EVERY = Duration.minutes(5);
 /** A copy nobody watches stays in memory this long, so reopening the page skips SQLite. */
 const IDLE_TTL = Duration.minutes(1);
+/**
+ * How long Linear's answer for a view's issues is reused. Clients ask again whenever their copy
+ * changes, at most every 30 seconds each; this keeps it to one Linear call per view and window.
+ */
+const VIEW_ISSUES_TTL = Duration.seconds(30);
+
+/** A saved view of one account, the key of its issues' answer. */
+class ViewIssuesKey extends Data.Class<{
+  readonly accountId: IssueTrackerAccountId | null;
+  readonly viewId: string;
+}> {}
 
 const WorkspaceJson = Schema.fromJsonString(LinearWorkspace);
 const IssueJson = Schema.fromJsonString(LinearIssue);
@@ -516,14 +529,22 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const viewIssueIds: LinearWorkspaces["Service"]["viewIssueIds"] = Effect.fn(
-    "LinearWorkspaces.viewIssueIds",
-  )(function* (accountId, viewId) {
-    if (!(yield* connected(accountId))) {
-      return yield* notConnected();
-    }
-    return { issueIds: yield* linear(accountId, reader.readViewIssueIds(viewId)) };
+  // One call in flight per view, and its answer, or refusal, kept a while: every client and
+  // every change of the copy asks, and a burst against Linear's quota would stall the copy too.
+  const viewIssues = yield* Cache.make({
+    capacity: 256,
+    timeToLive: VIEW_ISSUES_TTL,
+    lookup: Effect.fnUntraced(function* ({ accountId, viewId }: ViewIssuesKey) {
+      if (!(yield* connected(accountId))) {
+        return yield* notConnected();
+      }
+      return { issueIds: yield* linear(accountId, reader.readViewIssueIds(viewId)) };
+    }),
   });
+  const viewIssueIds: LinearWorkspaces["Service"]["viewIssueIds"] = (accountId, viewId) =>
+    Cache.get(viewIssues, new ViewIssuesKey({ accountId, viewId })).pipe(
+      Effect.withSpan("LinearWorkspaces.viewIssueIds"),
+    );
 
   const refresh: LinearWorkspaces["Service"]["refresh"] = (accountId) =>
     RcMap.getOption(lives, accountId).pipe(

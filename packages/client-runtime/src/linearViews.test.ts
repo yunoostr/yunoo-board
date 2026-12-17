@@ -196,7 +196,13 @@ describe("translateLinearFilter", () => {
     expect(keep({ assignee: { or: [{ id: { in: ["usr_bo"] } }, { null: true }] } })).toEqual(
       idsOf(bos, nobodys, api, ops, child),
     );
-    expect(keep({ assignee: { id: { neq: "usr_me" } } })).toEqual(idsOf(bos));
+    // By id, "other than" keeps issues without an assignee, as Linear does.
+    expect(keep({ assignee: { id: { neq: "usr_me" } } })).toEqual(
+      idsOf(bos, nobodys, api, ops, child),
+    );
+    expect(keep({ assignee: { id: { nin: ["usr_me", "usr_bo"] } } })).toEqual(
+      idsOf(nobodys, api, ops, child),
+    );
     expect(keep({ assignee: { null: false } })).toEqual(idsOf(mine, bos));
     expect(keep({ creator: { id: { eq: "usr_me" } } })).toEqual(idsOf(bos));
     expect(keep({ creator: { active: { eq: false } } })).toEqual(idsOf(mine));
@@ -219,7 +225,13 @@ describe("translateLinearFilter", () => {
     expect(keep({ labels: { every: { id: { neq: "lbl_api" } } } })).toEqual(
       idsOf(mine, bos, nobodys, ops, child),
     );
-    expect(keep({ labels: { null: true } })).toEqual(idsOf(mine, bos, ops, child));
+    // "Some label other than API" keeps issues without labels too, as Linear does.
+    expect(keep({ labels: { some: { id: { neq: "lbl_api" } } } })).toEqual(
+      idsOf(mine, bos, nobodys, api, ops, child),
+    );
+    expect(keep({ labels: { some: { id: { nin: ["lbl_api", "lbl_bug"] } } } })).toEqual(
+      idsOf(mine, bos, ops, child),
+    );
     expect(
       keep({
         and: [
@@ -233,6 +245,9 @@ describe("translateLinearFilter", () => {
   it("reads project, milestone, team and cycle", () => {
     expect(keep({ project: { id: { eq: "prj_api" } } })).toEqual(idsOf(api));
     expect(keep({ project: { status: { type: { eq: "started" } } } })).toEqual(idsOf(api));
+    expect(keep({ project: { id: { neq: "prj_api" } } })).toEqual(
+      idsOf(mine, bos, nobodys, ops, child),
+    );
     expect(keep({ project: { null: true } })).toEqual(idsOf(mine, bos, nobodys, ops, child));
     expect(keep({ projectMilestone: { name: { eq: "Beta" } } })).toEqual(idsOf(api));
     expect(keep({ team: { key: { in: ["OPS"] } } })).toEqual(idsOf(ops));
@@ -245,7 +260,10 @@ describe("translateLinearFilter", () => {
     expect(keep({ parent: { null: false } })).toEqual(idsOf(child));
     expect(keep({ parent: { id: { eq: mine.id } } })).toEqual(idsOf(child));
     expect(keep({ subscribers: { some: { isMe: { eq: true } } } })).toEqual(idsOf(ops));
-    expect(keep({ title: { containsIgnoreCaseAndAccent: "rate LIMIT" } })).toEqual(idsOf(api));
+    expect(keep({ title: { containsIgnoreCaseAndAccent: "rate LÍMIT" } })).toEqual(idsOf(api));
+    // Case only: an accent still counts.
+    expect(keep({ title: { containsIgnoreCase: "rate LIMIT" } })).toEqual(idsOf(api));
+    expect(keep({ title: { containsIgnoreCase: "rate LÍMIT" } })).toEqual([]);
     expect(keep({ title: { startsWith: "Rate" } })).toEqual(idsOf(api));
     expect(keep({ title: { notContains: "Synthetic" } })).toEqual(idsOf(api));
     expect(keep({ id: { in: [mine.id, ops.id] } })).toEqual(idsOf(mine, ops));
@@ -274,6 +292,21 @@ describe("translateLinearFilter", () => {
       }),
     ).toEqual(idsOf(mine, ops));
     expect(keep({ or: [] })).toEqual([]);
+  });
+
+  it("sends to Linear what it has not seen Linear settle", () => {
+    // Issues without a value, against "other than" on their own nullable fields or by name.
+    expect(translateLinearFilter({ estimate: { neq: 3 } }, workspace)).toBeNull();
+    expect(translateLinearFilter({ completedAt: { nin: ["-P1D"] } }, workspace)).toBeNull();
+    expect(translateLinearFilter({ assignee: { name: { neq: "Bo" } } }, workspace)).toBeNull();
+    expect(
+      translateLinearFilter({ labels: { some: { name: { neq: "Bug" } } } }, workspace),
+    ).toBeNull();
+    // Finds nothing in Linear, even issues without labels.
+    expect(translateLinearFilter({ labels: { null: true } }, workspace)).toBeNull();
+    // Not nullable: translated.
+    expect(translateLinearFilter({ state: { name: { neq: "Todo" } } }, workspace)).not.toBeNull();
+    expect(translateLinearFilter({ priority: { neq: 1 } }, workspace)).not.toBeNull();
   });
 
   it("names nothing it does not know, so Linear lists those issues", () => {

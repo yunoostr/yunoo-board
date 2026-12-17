@@ -42,11 +42,22 @@ const anyOf = (
   field: LinearFilterField,
   values: ReadonlyArray<LinearFilterValue>,
 ): LinearIssueFilterNode => (values.length === 0 ? NOTHING : { field, values });
-/** As SQL compares, an issue without a value is not "other than" anything. */
+/**
+ * Linear counts an issue without a value as "other than" any value: `neq` and `nin` on a
+ * relation's id (assignee, project) and on labels keep it. Measured against Linear.
+ */
 const noneOf = (
   field: LinearFilterField,
   values: ReadonlyArray<LinearFilterValue>,
-): LinearIssueFilterNode => ({ field, operator: "nin", values: [...values, null] });
+): LinearIssueFilterNode => ({ field, operator: "nin", values });
+
+const NEGATIVE = /^(neq|nin|not[A-Z])/u;
+/** Whether a filter compares by "other than" anywhere, which Linear has not been seen to settle. */
+const hasNegative = (filter: Json): boolean =>
+  Array.isArray(filter)
+    ? filter.some(hasNegative)
+    : isObject(filter) &&
+      Object.entries(filter).some(([key, value]) => NEGATIVE.test(key) || hasNegative(value));
 
 const TEXT_OPERATORS: Readonly<Record<string, LinearFilterOperator>> = {
   contains: "contains",
@@ -63,18 +74,31 @@ const ORDER_OPERATORS: Readonly<Record<string, LinearFilterOperator>> = {
   lte: "lte",
 };
 
-/** Splits `containsIgnoreCase` into `contains` and whether case and accents count. */
-function textOperator(
-  key: string,
-): { readonly operator: LinearFilterOperator; readonly ignoreCase: boolean } | null {
+/** Splits `containsIgnoreCaseAndAccent` into `contains` and whether case and accents count. */
+function textOperator(key: string): {
+  readonly operator: LinearFilterOperator;
+  readonly ignoreCase: boolean;
+  readonly ignoreAccents: boolean;
+} | null {
   const bare = key.replace(/IgnoreCase(AndAccent)?$/u, "");
   const operator = TEXT_OPERATORS[bare];
-  return operator === undefined ? null : { operator, ignoreCase: bare !== key };
+  return operator === undefined
+    ? null
+    : { operator, ignoreCase: bare !== key, ignoreAccents: key.endsWith("AndAccent") };
 }
 
-/** A comparator (`{ eq, in, gt, contains, null… }`) on one field of the issue. */
-function comparatorNode(field: LinearFilterField, comparator: Json): LinearIssueFilterNode | null {
+/**
+ * A comparator (`{ eq, in, gt, contains, null… }`) on one field of the issue. On a `nullable`
+ * field of the issue itself (an estimate, a date), whether "other than" keeps the issues without
+ * a value is not measured, so those go to Linear.
+ */
+function comparatorNode(
+  field: LinearFilterField,
+  comparator: Json,
+  nullable = false,
+): LinearIssueFilterNode | null {
   if (!isObject(comparator)) return null;
+  if (nullable && hasNegative(comparator)) return null;
   return allOf(
     Object.entries(comparator).map(([key, value]): LinearIssueFilterNode | null => {
       const ignoreCase = key.endsWith("IgnoreCase");
@@ -99,7 +123,7 @@ function comparatorNode(field: LinearFilterField, comparator: Json): LinearIssue
         case "and":
         case "or": {
           if (!Array.isArray(value)) return null;
-          const parts = value.map((part) => comparatorNode(field, part));
+          const parts = value.map((part) => comparatorNode(field, part, nullable));
           if (parts.some((part) => part === null)) return null;
           const nodes = parts.filter((part) => part !== null);
           return key === "and" ? { and: nodes } : { or: nodes };
@@ -111,7 +135,13 @@ function comparatorNode(field: LinearFilterField, comparator: Json): LinearIssue
           }
           const text = textOperator(key);
           return text !== null && typeof value === "string"
-            ? { field, operator: text.operator, values: [value], ignoreCase: text.ignoreCase }
+            ? {
+                field,
+                operator: text.operator,
+                values: [value],
+                ignoreCase: text.ignoreCase,
+                ignoreAccents: text.ignoreAccents,
+              }
             : null;
         }
       }
@@ -119,11 +149,7 @@ function comparatorNode(field: LinearFilterField, comparator: Json): LinearIssue
   );
 }
 
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
 /** Booleans compared as numbers, so `isMe` and `active` read 1 for true. */
 const booleanComparator = (comparator: Json): Json =>
@@ -143,8 +169,12 @@ function scalarMatches(comparator: Json, held: string | number | null): boolean 
   let result = true;
   for (const [key, value] of Object.entries(numeric)) {
     const ignoreCase = key.includes("IgnoreCase");
-    const norm = (candidate: string | number | null) =>
-      ignoreCase && typeof candidate === "string" ? fold(candidate) : candidate;
+    const ignoreAccents = key.endsWith("AndAccent");
+    const norm = (candidate: string | number | null) => {
+      if (typeof candidate !== "string") return candidate;
+      const text = ignoreAccents ? withoutAccents(candidate) : candidate;
+      return ignoreCase ? text.toLowerCase() : text;
+    };
     const mine = norm(held);
     let holds: boolean;
     if (key === "null" && typeof value === "boolean") holds = (held === null) === value;
@@ -234,11 +264,16 @@ function recordIds<Item extends { readonly id: string }>(
   return new Set(kept.map((record) => record.id));
 }
 
-/** A filter on a record the issue points at, as `assignee` or `state`. */
+/**
+ * A filter on a record the issue points at, as `assignee` or `state`. On a `nullable` one, "other
+ * than" by the record's own fields (a name…) is not measured against issues without one, so it
+ * goes to Linear; by id it keeps them, as Linear does.
+ */
 function relationNode<Item extends { readonly id: string }>(
   field: LinearFilterField,
   filter: Json,
   kind: RecordKind<Item> | null,
+  nullable: boolean,
   isMe = false,
 ): LinearIssueFilterNode | null {
   if (!isObject(filter)) return null;
@@ -248,7 +283,7 @@ function relationNode<Item extends { readonly id: string }>(
       if (key === "id") return comparatorNode(field, value);
       if (key === "and" || key === "or") {
         if (!Array.isArray(value)) return null;
-        const parts = value.map((part) => relationNode(field, part, kind, isMe));
+        const parts = value.map((part) => relationNode(field, part, kind, nullable, isMe));
         if (parts.some((part) => part === null)) return null;
         const nodes = parts.filter((part) => part !== null);
         return key === "and" ? { and: nodes } : { or: nodes };
@@ -261,10 +296,11 @@ function relationNode<Item extends { readonly id: string }>(
         return me && !notMe
           ? anyOf(field, [LINEAR_ME])
           : !me && notMe
-            ? noneOf(field, [LINEAR_ME])
+            ? // "Not me" leaves out issues without anyone, as Linear does.
+              { field, operator: "nin", values: [LINEAR_ME, null] }
             : null;
       }
-      if (kind === null) return null;
+      if (kind === null || (nullable && hasNegative(value))) return null;
       const ids = recordIds(kind, { [key]: value });
       return ids === null ? null : anyOf(field, [...ids]);
     }),
@@ -359,7 +395,12 @@ export function translateLinearFilter(
         switch (key) {
           case "some": {
             const ids = recordIds(labels, value);
-            return ids === null ? null : anyOf("label", [...ids]);
+            if (ids === null) return null;
+            if (!hasNegative(value)) return anyOf("label", [...ids]);
+            // "Some label other than X" keeps issues without labels too, measured against
+            // Linear for a label's id; by its name or group, it goes to Linear.
+            const byId = isObject(value) && Object.keys(value).length === 1 && "id" in value;
+            return byId ? anyOf("label", [...ids, null]) : null;
           }
           case "every": {
             const ids = recordIds(labels, value);
@@ -370,8 +411,8 @@ export function translateLinearFilter(
               ? EVERYTHING
               : { field: "label", operator: "nin", values: others.map((label) => label.id) };
           }
-          case "null":
-            return comparatorNode("label", { null: value });
+          // `labels: { null: true }` finds no issue in Linear, even one without labels: unclear,
+          // so it goes to Linear with any other key.
           case "and":
           case "or": {
             if (!Array.isArray(value)) return null;
@@ -403,7 +444,13 @@ export function translateLinearFilter(
     return allOf(
       Object.entries(filter).map(([key, value]): LinearIssueFilterNode | null => {
         const dateField = DATE_KEYS[key];
-        if (dateField !== undefined) return comparatorNode(dateField, value);
+        if (dateField !== undefined) {
+          return comparatorNode(
+            dateField,
+            value,
+            dateField !== "createdAt" && dateField !== "updatedAt",
+          );
+        }
         switch (key) {
           case "and":
           case "or": {
@@ -416,25 +463,26 @@ export function translateLinearFilter(
           case "id":
             return comparatorNode("issue", value);
           case "number":
-          case "estimate":
           case "priority":
           case "title":
             return comparatorNode(key, value);
+          case "estimate":
+            return comparatorNode(key, value, true);
           case "state":
-            return relationNode("state", value, states);
+            return relationNode("state", value, states, false);
           case "team":
-            return relationNode("team", value, teams);
+            return relationNode("team", value, teams, false);
           case "assignee":
           case "creator":
-            return relationNode(key, value, users, true);
+            return relationNode(key, value, users, true, true);
           case "project":
-            return relationNode("project", value, projects);
+            return relationNode("project", value, projects, true);
           case "projectMilestone":
-            return relationNode("milestone", value, milestones);
+            return relationNode("milestone", value, milestones, true);
           case "cycle":
-            return relationNode("cycle", value, cycles);
+            return relationNode("cycle", value, cycles, true);
           case "parent":
-            return relationNode("parent", value, null);
+            return relationNode("parent", value, null, true);
           case "labels":
             return labelsNode(value);
           case "subscribers":

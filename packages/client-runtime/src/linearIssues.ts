@@ -84,8 +84,10 @@ export interface LinearIssueCondition {
   readonly operator?: LinearFilterOperator | undefined;
   /** For `in`, an empty list holds for every issue. */
   readonly values: ReadonlyArray<LinearFilterValue>;
-  /** Text compares whatever the case and accents. */
+  /** Text compares whatever the case. */
   readonly ignoreCase?: boolean | undefined;
+  /** Text compares whatever the accents. */
+  readonly ignoreAccents?: boolean | undefined;
 }
 
 /** A condition, or nodes that must all (`and`) or any (`or`) hold. An empty `or` holds for none. */
@@ -233,12 +235,11 @@ export function linearDateValue(value: string, now: number): number {
   );
 }
 
-const startOfDay = (millis: number) => millis - (((millis % DAY_MS) + DAY_MS) % DAY_MS);
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase();
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+/** The day an instant falls on where the viewer is, as `2026-12-31`. */
+const localDay = (millis: number) =>
+  DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(millis), DateTime.zoneMakeLocal()));
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
 type Comparable = string | number | null;
 
@@ -266,11 +267,16 @@ function compileNode(
   const normalize = (value: LinearFilterValue, wanted: boolean): Comparable => {
     if (value === null) return null;
     if (wanted && value === LINEAR_ME) return context.viewerId;
-    if (date && typeof value === "string") {
-      const millis = wanted ? linearDateValue(value, context.now) : Date.parse(value);
-      return day ? startOfDay(millis) : millis;
+    if (day && typeof value === "string") {
+      // A due date is a calendar day; an instant or a duration counts by the viewer's day.
+      return CALENDAR_DAY.test(value) ? value : localDay(linearDateValue(value, context.now));
     }
-    return node.ignoreCase === true && typeof value === "string" ? fold(value) : value;
+    if (date && typeof value === "string") {
+      return wanted ? linearDateValue(value, context.now) : Date.parse(value);
+    }
+    if (typeof value !== "string") return value;
+    const text = node.ignoreAccents === true ? withoutAccents(value) : value;
+    return node.ignoreCase === true ? text.toLowerCase() : text;
   };
   const held = (issue: LinearIssue) =>
     valuesOf(issue, field, context.stateTypes, context.viewerId).map((value) =>

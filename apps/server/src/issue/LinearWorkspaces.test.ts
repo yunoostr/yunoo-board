@@ -551,17 +551,38 @@ describe("LinearWorkspaces", () => {
     );
   });
 
-  it.effect("asks Linear for a view's issues", () => {
+  it.effect("asks Linear for a view's issues once per view and 30 seconds", () => {
     const linear = fakeLinear(6);
+    const viewCalls = () =>
+      linear.requests.filter((request) => request.operation === "YunooWorkspaceViewIssues").length;
     return Effect.gen(function* () {
       const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      // Two clients at once, then a third right after: one call to Linear.
+      const [first, second] = yield* Effect.all(
+        [
+          workspaces.viewIssueIds(null, "view_urgent"),
+          workspaces.viewIssueIds(null, "view_urgent"),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect(first).toEqual({ issueIds: ["iss_1", "iss_6"] });
+      expect(second).toEqual(first);
+      yield* workspaces.viewIssueIds(null, "view_urgent");
+      expect(viewCalls()).toBe(1);
+
+      // Thirty seconds on, Linear is asked again and the answer follows it.
+      linear.issues.set("iss_2", { ...issueNode(2), priority: 1 });
+      yield* TestClock.adjust("30 seconds");
       expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
-        issueIds: ["iss_1", "iss_6"],
+        issueIds: ["iss_1", "iss_2", "iss_6"],
       });
+      expect(viewCalls()).toBe(2);
+
       const missing = yield* workspaces.viewIssueIds(null, "view_gone").pipe(Effect.exit);
       expect(Exit.isFailure(missing) && JSON.stringify(missing.cause)).toContain("failed");
 
       linear.state.connected = false;
+      yield* TestClock.adjust("30 seconds");
       const disconnected = yield* workspaces.viewIssueIds(null, "view_urgent").pipe(Effect.exit);
       expect(Exit.isFailure(disconnected) && JSON.stringify(disconnected.cause)).toContain(
         "not-connected",

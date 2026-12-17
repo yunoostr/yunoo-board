@@ -282,7 +282,8 @@ export type LinearWorkspaceSubscribeInput = typeof LinearWorkspaceSubscribeInput
 /** A saved view of one connected Linear account. */
 export const LinearViewIssuesInput = Schema.Struct({
   accountId: Schema.optional(IssueTrackerAccountId),
-  viewId: LinearId,
+  /** Linear's ids are UUIDs; the bound keeps a stray value out of the server's cache. */
+  viewId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
 });
 export type LinearViewIssuesInput = typeof LinearViewIssuesInput.Type;
 
