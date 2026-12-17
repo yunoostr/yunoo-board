@@ -818,9 +818,6 @@ export function IssuesPage() {
       </div>
     );
 
-  // New issue creates a Yunoo issue: with trackers on the page, the label says which kind.
-  const severalSources = !yunooOnly && hostOptions.length > 2;
-
   // Where the issues come from: every source, Yunoo itself, or one tracker.
   const sourceMenu = (
     <FilterMenu
@@ -889,7 +886,7 @@ export function IssuesPage() {
             >
               <Button size="sm" disabled={!canCreate} onClick={openCreate}>
                 <PlusIcon aria-hidden />
-                {severalSources ? <T>New Yunoo issue</T> : <T>New issue</T>}
+                <T>New issue</T>
                 <Kbd>C</Kbd>
               </Button>
               <PanelLayoutControls

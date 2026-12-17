@@ -264,7 +264,7 @@ describe("IssuesPage sources", () => {
     await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: /Tracker issue/ })).toBeInTheDocument();
     await expect
-      .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+      .element(screen.getByRole("button", { name: /^New issue/ }).first())
       .toBeInTheDocument();
     const yunooRow = screen.getByTestId("yunoo-issue-row").element();
     const trackerRow = screen.getByRole("button", { name: /Tracker issue/ }).element();
@@ -361,13 +361,13 @@ describe("IssuesPage sources", () => {
     }
   });
 
-  it("says New Yunoo issue when trackers share the page, New issue on the Yunoo source alone", async () => {
+  it("says New issue whatever the sources on the page", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
     {
       await using screen = await renderPage({ who: "all", status: "open" });
       await expect
-        .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+        .element(screen.getByRole("button", { name: /^New issue/ }).first())
         .toBeInTheDocument();
     }
     {
