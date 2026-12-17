@@ -37,8 +37,8 @@ const setup = Effect.gen(function* () {
   return { root, runtimeDir, executable, link: path.join(binDir, "yunoo"), provide };
 });
 
-it.layer(NodeServices.layer)("yunoo install", (it) => {
-  it.effect("installs the running runtime, records it, and never replaces another yunoo", () =>
+it.layer(NodeServices.layer)("Yunoo install", (it) => {
+  it.effect("installs the running runtime, records it, and never replaces another Yunoo", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -103,14 +103,14 @@ it.layer(NodeServices.layer)("yunoo install", (it) => {
       yield* fs.remove(link);
       yield* fs.writeFileString(link, "#!/bin/sh\n");
       const error = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(error.message, "Another yunoo is already at");
+      assert.include(error.message, "Another Yunoo is already at");
       assert.equal(yield* fs.readFileString(link), "#!/bin/sh\n");
 
       // Only `<version>/yunoo` is ours, not another program inside a version.
       yield* fs.remove(link);
       yield* fs.symlink(path.join(runtimeDir, "versions/0.0.1/node"), link);
       const sibling = yield* provide(installCli()).pipe(Effect.flip);
-      assert.include(sibling.message, "Another yunoo is already at");
+      assert.include(sibling.message, "Another Yunoo is already at");
       // This home's desktop launcher is replaced, as install.sh does.
       yield* fs.remove(link);
       yield* fs.symlink(path.join(root, ".yunoo/bin/yunoo"), link);
@@ -152,10 +152,10 @@ it.layer(NodeServices.layer)("yunoo install", (it) => {
       const shim = path.join(root, "bin", "yunoo.cmd");
       const windows = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         provide(effect.pipe(Effect.provideService(HostProcess.Platform, "win32")));
-      const desktopShim = '@echo off\r\nrem Written by yunoo\r\n"C:\\yunoo\\yunoo.exe" "x" %*\r\n';
+      const desktopShim = '@echo off\r\nrem Written by Yunoo\r\n"C:\\yunoo\\yunoo.exe" "x" %*\r\n';
       yield* fs.writeFileString(shim, desktopShim);
       const foreignShim = yield* windows(installCli()).pipe(Effect.flip);
-      assert.include(foreignShim.message, "Another yunoo is already at");
+      assert.include(foreignShim.message, "Another Yunoo is already at");
       assert.equal(yield* fs.readFileString(shim), desktopShim);
       // A user's wrapper that also runs a managed yunoo.exe is still theirs.
       const wrapper = `@echo off\r\nset FOO=1\r\n"${path.join(runtimeDir, "versions/0.0.1/yunoo.exe")}" %*`;

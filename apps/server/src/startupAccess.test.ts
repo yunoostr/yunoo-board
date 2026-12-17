@@ -181,7 +181,7 @@ describe("headlessServeOutput", () => {
       expect(text).not.toContain("oken");
       expect(text).toBe(
         [
-          "yunoo server is ready.",
+          "Yunoo server is ready.",
           "Connection string: http://127.0.0.1:3773",
           "Run `yunoo pair` on this machine to connect a device.",
           "",

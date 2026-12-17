@@ -877,7 +877,7 @@ describe("RpcSessionFactory", () => {
       expect(error).toMatchObject({
         reason: "configuration",
         message:
-          "This address now runs a different yunoo install (environment-2, not environment-1). Remove this connection and add it again.",
+          "This address now runs a different Yunoo install (environment-2, not environment-1). Remove this connection and add it again.",
       });
       expect((yield* Fiber.join(configFiber))._tag).toBe("RpcClientError");
       expect((yield* Fiber.join(customConfigFiber))._tag).toBe("RpcClientError");

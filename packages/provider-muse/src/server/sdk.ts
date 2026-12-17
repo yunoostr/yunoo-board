@@ -160,7 +160,7 @@ export function museServeArgs(
 
 export function museInitializeParams(readOnly = false) {
   return {
-    clientInfo: { name: "yunoo", title: "Yunoo", version: "1" },
+    clientInfo: { name: "yunoo", title: "yunoo", version: "1" },
     capabilities: { requestedCapabilities: readOnly ? [] : ["sessionMcp"] },
   };
 }

@@ -2059,7 +2059,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("breaks the thread and forgets it when the session was deleted outside yunoo", () =>
+  it.effect("breaks the thread and forgets it when the session was deleted outside Yunoo", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed([
         out("session.prompt", { sessionID: SESSION, text: "<any>" }),
@@ -2117,12 +2117,12 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
       assert.equal(ended?.status, "failed");
       assert.equal(
         ended?.status === "failed" ? ended.failure.message : undefined,
-        "OpenCode is waiting on a request yunoo couldn't answer.",
+        "OpenCode is waiting on a request Yunoo couldn't answer.",
       );
     }),
   );
 
-  it.effect("declines a form yunoo cannot show with the reason, instead of leaving it open", () =>
+  it.effect("declines a form Yunoo cannot show with the reason, instead of leaving it open", () =>
     Effect.gen(function* () {
       const { runtime, thread } = yield* resumed([
         out("session.prompt", { sessionID: SESSION, text: "<any>" }),
@@ -3569,7 +3569,7 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("re-registers yunoo MCP each turn and drops its instructions when adding fails", () =>
+  it.effect("re-registers Yunoo MCP each turn and drops its instructions when adding fails", () =>
     Effect.gen(function* () {
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
       yield* mcpSessions.set({

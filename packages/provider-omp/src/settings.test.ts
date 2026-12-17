@@ -20,7 +20,7 @@ describe("OmpSettings", () => {
     });
   });
 
-  it("refuses the flags yunoo manages", () => {
+  it("refuses the flags Yunoo manages", () => {
     for (const flag of [
       "--mode",
       "--approval-mode",
@@ -35,14 +35,14 @@ describe("OmpSettings", () => {
       "--no-session",
       "--cwd",
     ]) {
-      assert.include(rejection(flag) ?? "", `yunoo manages ${flag} for OhMyPi.`);
+      assert.include(rejection(flag) ?? "", `Yunoo manages ${flag} for OhMyPi.`);
       assert.include(
         rejection(`--no-lsp ${flag}=value`) ?? "",
-        `yunoo manages ${flag} for OhMyPi.`,
+        `Yunoo manages ${flag} for OhMyPi.`,
       );
     }
-    assert.include(rejection("-c") ?? "", "yunoo manages -c for OhMyPi.");
-    assert.include(rejection("-r abc") ?? "", "yunoo manages -r for OhMyPi.");
+    assert.include(rejection("-c") ?? "", "Yunoo manages -c for OhMyPi.");
+    assert.include(rejection("-r abc") ?? "", "Yunoo manages -r for OhMyPi.");
   });
 
   it("keeps other arguments, including ones that only start like a managed flag", () => {
@@ -57,6 +57,6 @@ describe("OmpSettings", () => {
       assert.isUndefined(rejection(launchArgs), launchArgs);
     }
     // Quotes do not hide a flag: the launcher splits the string the same way.
-    assert.include(rejection('--model "--yolo"') ?? "", "yunoo manages --yolo for OhMyPi.");
+    assert.include(rejection('--model "--yolo"') ?? "", "Yunoo manages --yolo for OhMyPi.");
   });
 });

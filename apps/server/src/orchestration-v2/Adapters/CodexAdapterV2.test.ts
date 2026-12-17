@@ -188,7 +188,7 @@ describe("CodexAdapterV2 runtime policy", () => {
       }),
   );
 
-  it.effect("derives concrete Codex turn policies from every yunoo runtime mode", () =>
+  it.effect("derives concrete Codex turn policies from every Yunoo runtime mode", () =>
     Effect.gen(function* () {
       const build = (
         runtimeMode: "approval-required" | "auto-accept-edits" | "auto" | "full-access",
@@ -1293,7 +1293,7 @@ describe("CodexAdapterV2 session initialize", () => {
       assert.instanceOf(failure.cause, ProviderSetupError);
       assert.equal(
         failure.cause.message,
-        "Codex 0.144.3 does not work with this yunoo release. Update Codex to >=0.159.0, then retry.",
+        "Codex 0.144.3 does not work with this Yunoo release. Update Codex to >=0.159.0, then retry.",
       );
     }).pipe(
       Effect.scoped,
@@ -1696,7 +1696,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     { serverName: "deploys", asked: true, expected: { own: false } },
     { serverName: "yunoo", asked: false, expected: { own: false } },
   ] as const)(
-    "shows an approval from $serverName (asked by yunoo: $asked) as yunoo's own: $expected.own",
+    "shows an approval from $serverName (asked by yunoo: $asked) as Yunoo's own: $expected.own",
     ({ serverName, asked, expected }) =>
       Effect.gen(function* () {
         const nativeThreadId = "own-approval-thread";
@@ -1815,7 +1815,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   it.effect.each(["default"] as const)(
-    "shows what yunoo's own tool asks to the person in a Full access turn (%s mode)",
+    "shows what Yunoo's own tool asks to the person in a Full access turn (%s mode)",
     (interactionMode) =>
       Effect.gen(function* () {
         const nativeThreadId = "own-approval-full-access-thread";
@@ -1890,7 +1890,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const request = yield* Effect.raceFirst(
           Queue.take(pending),
           harness.firstTerminal.pipe(
-            Effect.andThen(Effect.die("yunoo's own request was answered without the person")),
+            Effect.andThen(Effect.die("Yunoo's own request was answered without the person")),
           ),
         );
         const card = harness.events.findLast(
@@ -4015,7 +4015,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
     ),
   );
 
-  it.effect("preserves yunoo context on the wire and restores it after compaction", () =>
+  it.effect("preserves Yunoo context on the wire and restores it after compaction", () =>
     Effect.gen(function* () {
       const nativeThreadId = "context-thread";
       const nativeTurnId = "context-turn";
@@ -4156,7 +4156,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       assert.deepEqual(
         wireOrder,
         ["item/completed", "turn/completed", "thread/inject_items"],
-        "restored yunoo context while the compacting native turn was still running",
+        "restored Yunoo context while the compacting native turn was still running",
       );
     }).pipe(
       Effect.provide(
@@ -4171,7 +4171,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
   );
 
   // Codex 0.171 keeps additionalContext in the compacted history, so a restore sends it twice.
-  it.effect("does not restore yunoo context that Codex kept through compaction", () =>
+  it.effect("does not restore Yunoo context that Codex kept through compaction", () =>
     Effect.gen(function* () {
       const nativeThreadId = "kept-context-thread";
       const nativeTurnId = "kept-context-turn";
@@ -4261,7 +4261,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       assert.notInclude(
         requested,
         "thread/inject_items",
-        "injected yunoo context that Codex kept in its compacted history",
+        "injected Yunoo context that Codex kept in its compacted history",
       );
     }).pipe(
       Effect.provide(
@@ -6812,7 +6812,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                     id: `image-${index}`,
                     status: "completed",
                     result,
-                    revisedPrompt: "A tree shaped like yunoo",
+                    revisedPrompt: "A tree shaped like Yunoo",
                     transparentBackground: true,
                     ...image,
                   },
@@ -6859,7 +6859,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         assert.strictEqual(item.title, "Generate image");
         if (item.type !== "dynamic_tool") continue;
         assert.deepEqual(item.input, {
-          prompt: "A tree shaped like yunoo",
+          prompt: "A tree shaped like Yunoo",
           transparent_background: true,
         });
         const image = images[index]!;

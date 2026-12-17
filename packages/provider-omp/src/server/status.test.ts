@@ -325,7 +325,7 @@ describe("checkOmpProviderStatus", () => {
         assert.equal(snapshot.status, "ready");
         assert.equal(
           snapshot.message,
-          "Couldn't list OhMyPi models: `omp models --json` printed output yunoo can't read",
+          "Couldn't list OhMyPi models: `omp models --json` printed output Yunoo can't read",
         );
         assert.deepEqual(
           snapshot.models.map((entry) => entry.slug),
@@ -412,7 +412,7 @@ describe("checkOmpProviderStatus", () => {
           policy,
         );
         assert.equal(snapshot.status, "disabled");
-        assert.equal(snapshot.message, "OhMyPi is disabled in yunoo settings.");
+        assert.equal(snapshot.message, "OhMyPi is disabled in Yunoo settings.");
       }),
     );
   });

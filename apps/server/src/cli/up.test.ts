@@ -173,7 +173,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         label: "SSH installs the service and names the desktop app's steps",
         prints: [
           "Access         SSH from the desktop app",
-          "In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a yunoo server on the welcome screen of a new app, and enter",
+          "In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a Yunoo server on the welcome screen of a new app, and enter",
         ],
         installed: false,
         env: "",
@@ -281,7 +281,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         envAfter: "YUNOO_LAN=true\n",
       },
       {
-        label: "leaving Tailscale turns off the route yunoo made",
+        label: "leaving Tailscale turns off the route Yunoo made",
         tailscale: { serve: serveStatus("http://127.0.0.1:3773") },
         serveChanges: [["serve", "--https=443", "--set-path=/", "off"]],
         installed: true,
@@ -330,7 +330,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           "Pairing URL: https://box.tail1234.ts.net/pair#token=",
           "App link: yunoo://",
           "Note: Tailscale Serve now maps https://box.tail1234.ts.net/ to this server",
-          "In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair --base-dir <baseDir>` for a new one.",
+          "In the desktop app, open Settings → Environments → Add environment, or choose Connect to a Yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in 5 minutes. Run `yunoo pair --base-dir <baseDir>` for a new one.",
         ],
         installed: true,
         env: "YUNOO_LAN=false\nYUNOO_TAILSCALE_SERVE=false\n",
@@ -595,7 +595,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       {
         label: "no agent on the server",
         prints: [
-          "No coding agent found. yunoo needs at least one to run threads.",
+          "No coding agent found. Yunoo needs at least one to run threads.",
           "Claude Code    not installed\n    curl -fsSL https://claude.ai/install.sh | bash",
           "Codex          not installed\n    curl -fsSL https://chatgpt.com/codex/install.sh",
           "Antigravity    not installed\n    curl -fsSL https://antigravity.google/cli/install.sh | bash",
