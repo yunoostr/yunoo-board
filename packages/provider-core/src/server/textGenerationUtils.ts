@@ -2,6 +2,8 @@ import { TextGenerationError } from "@yunoo/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { isCommandMissingCause } from "./snapshotProbe.ts";
+
 const isTextGenerationError = Schema.is(TextGenerationError);
 const decodeJsonThreadTitle = Schema.decodeOption(
   Schema.fromJsonString(Schema.Struct({ title: Schema.String })),
@@ -103,6 +105,7 @@ export function normalizeCliError(
   if (error instanceof Error) {
     const lower = error.message.toLowerCase();
     if (
+      isCommandMissingCause(error) ||
       error.message.includes(`Command not found: ${cliName}`) ||
       lower.includes(`spawn ${cliName}`) ||
       lower.includes("enoent")

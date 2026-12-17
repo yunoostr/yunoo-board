@@ -56,7 +56,8 @@ interface FakeCodexInput {
   forbidArg?: string;
   stdinMustContain?: string;
   stdinMustNotContain?: string;
-  mcpServers?: ReadonlyArray<{ name: string; enabled: boolean }> | number;
+  // A number exits `mcp list` with that code; a string is its raw stdout.
+  mcpServers?: ReadonlyArray<{ name: string; enabled: boolean }> | number | string;
   requiredCwd?: string;
   requireInstructions?: string;
   requireMcpServersOff?: ReadonlyArray<string>;
@@ -103,7 +104,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
             ]),
         "if (isMcpList) {",
         '  if (typeof check.mcpServers === "number") process.exit(check.mcpServers);',
-        "  process.stdout.write(JSON.stringify(check.mcpServers));",
+        '  process.stdout.write(typeof check.mcpServers === "string" ? check.mcpServers : JSON.stringify(check.mcpServers));',
         "  process.exit(0);",
         "}",
         'const originalArgs = ` ${args.join(" ")} `;',
@@ -158,6 +159,8 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         "for (const [name, hasTransport] of servers) {",
         '  if (!hasTransport) fail("Error loading config.toml: invalid transport in `mcp_servers." + name + "`", 12);',
         "}",
+        "// Listed servers are turned off by name, so the user config stays.",
+        'if (Array.isArray(check.mcpServers) && args.includes("--ignore-user-config")) fail("user config ignored", 15);',
         "for (const name of check.requireMcpServersOff) {",
         '  if (!offServers.has(name)) fail("MCP server left on: " + name, 13);',
         "}",
@@ -367,24 +370,44 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
       ),
   );
 
-  it.effect("does not generate when Codex cannot list its MCP servers", () =>
+  it.effect.each([
+    { case: "mcp list exits non-zero", mcpServers: 2 },
+    { case: "mcp list prints an unexpected format", mcpServers: "WARNING: config\n[]" },
+  ])("generates without the user config when $case", ({ mcpServers }) =>
     withFakeCodexEnv(
       {
         output: JSON.stringify({ branch: "remove-default-shapes" }),
-        mcpServers: 2,
+        mcpServers,
+        launchArgs: "-c mcp_servers.docs.url=https://docs.example --config=mcp_servers={}",
+        requireArg: "--ignore-user-config",
+        forbidArg: "mcp_servers.docs.url=https://docs.example",
       },
       (textGeneration) =>
         Effect.gen(function* () {
-          const error = yield* textGeneration
-            .generateBranchName({
-              cwd: process.cwd(),
-              message: "Remove default shapes from characters",
-              modelSelection: DEFAULT_TEST_MODEL_SELECTION,
-            })
-            .pipe(Effect.flip);
-          expect(error.detail).toContain("could not list its MCP servers");
+          const result = yield* textGeneration.generateBranchName({
+            cwd: process.cwd(),
+            message: "Remove default shapes from characters",
+            modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+          });
+          expect(result.branch).toBe("remove-default-shapes");
         }),
     ),
+  );
+
+  it.effect("reports a missing Codex binary instead of an MCP listing failure", () =>
+    Effect.gen(function* () {
+      const textGeneration = yield* makeCodexTextGeneration(
+        decodeCodexSettings({ binaryPath: "/nonexistent/yunoo-test/codex" }),
+      );
+      const error = yield* textGeneration
+        .generateBranchName({
+          cwd: process.cwd(),
+          message: "Remove default shapes from characters",
+          modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+        })
+        .pipe(Effect.flip);
+      expect(error.detail).toContain("not available on PATH");
+    }),
   );
 
   it.effect("keeps user hooks off over launch args that turn them on", () =>
