@@ -1,4 +1,4 @@
-import type { Bot, BotId, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotGroupId, BotId, EnvironmentId } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -29,6 +29,7 @@ const bot = (id: string, name: string) =>
 const state = vi.hoisted(() => ({
   scopeIds: [] as ReadonlyArray<string>,
   disconnected: [] as ReadonlyArray<{ environmentId: string; label: string }>,
+  grouped: false,
 }));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
@@ -41,6 +42,16 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     loaded: true,
     answered: [MAC, VPS],
   }),
+  useBotLayouts: () =>
+    [MAC, VPS].map((environmentId) => ({
+      environmentId,
+      layout: state.grouped
+        ? {
+            ungrouped: [],
+            groups: [{ id: "pole" as BotGroupId, name: "Dev", botIds: ["arthur" as BotId] }],
+          }
+        : { ungrouped: ["arthur" as BotId], groups: [] },
+    })),
   useDisconnectedEnvironments: () => state.disconnected as never,
   useCanCreateBot: () => true,
 }));
@@ -111,4 +122,14 @@ it("says when the chosen environment is disconnected", async () => {
     .toBeInTheDocument();
   // No empty list under the note: it says why there is nothing.
   expect(screen.container.textContent).not.toContain("New bot");
+});
+
+it("lists a group's bots under its name", async () => {
+  state.scopeIds = [VPS];
+  state.disconnected = [];
+  state.grouped = true;
+  await using screen = await render(<BotsSettings />);
+  state.grouped = false;
+  await expect.element(screen.getByTestId("settings-bot-group-pole")).toHaveTextContent("Dev");
+  await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
 });

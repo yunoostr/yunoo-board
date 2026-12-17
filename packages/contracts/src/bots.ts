@@ -222,6 +222,30 @@ export type BotMemoryPath = typeof BotMemoryPath.Type;
 export const BotReadMemoryInput = Schema.Struct({ id: BotId, path: BotMemoryPath });
 export type BotReadMemoryInput = typeof BotReadMemoryInput.Type;
 
+export const BotGroupId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
+  Schema.brand("BotGroupId"),
+);
+export type BotGroupId = typeof BotGroupId.Type;
+
+/** A group of bots (a "pole") in the owner's sidebar; a bot belongs to at most one. */
+export const BotGroup = Schema.Struct({
+  id: BotGroupId,
+  name: BotName,
+  botIds: Schema.Array(BotId),
+});
+export type BotGroup = typeof BotGroup.Type;
+
+/**
+ * How the owner ranked the bots of one environment: the bots outside any group, then each group,
+ * every list in its own order. A bot the layout does not name is last among the ungrouped, and a
+ * name of a bot that no longer exists is ignored.
+ */
+export const BotLayout = Schema.Struct({
+  ungrouped: Schema.Array(BotId),
+  groups: Schema.Array(BotGroup),
+});
+export type BotLayout = typeof BotLayout.Type;
+
 /** The first event is the whole list; later ones are single changes. */
 export const BotEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: BotList }),

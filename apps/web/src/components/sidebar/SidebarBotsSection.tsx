@@ -1,18 +1,42 @@
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
-import { useState } from "react";
-import type { Bot, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
+import { type MouseEvent as ReactMouseEvent, useState } from "react";
+import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
+import { settlePromise } from "@yunoo/client-runtime/state/runtime";
+import {
+  type Bot,
+  BotGroupId,
+  type BotId,
+  type BotLayout,
+  type ContextMenuSource,
+  type EnvironmentId,
+  type ScopedThreadRef,
+} from "@yunoo/contracts";
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 
-import { cn } from "~/lib/utils";
-import { useBotCreation, useBotMail, useCanCreateBot, useEnvironmentBots } from "~/state/bots";
+import { botGroupKey, useBotListStore } from "~/botListStore";
+import { contextMenuSourceOf } from "~/contextMenuSource";
+import { cn, randomUUID } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
+import {
+  useBotCreation,
+  useBotLayouts,
+  useBotMail,
+  useCanCreateBot,
+  useEnvironmentBots,
+  useSaveBotLayout,
+} from "~/state/bots";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { hasSeveralEnvironments } from "../bots/botAddress.logic";
+import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
+import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
 import { Bouille } from "../bots/Bouille";
 import {
@@ -37,22 +61,73 @@ function BotRow(props: {
   allThreads: ReadonlyArray<BotThread>;
   /** The bots of the same environment: the only ones this bot can write to. */
   team: ReadonlyArray<Bot>;
+  /** The groups of the bot's environment, and the one the bot is in. */
+  groups: ReadonlyArray<{ readonly id: BotGroupId; readonly name: string }>;
+  groupId: BotGroupId | null;
+  /** Null takes the bot out of its group. */
+  onMoveToGroup: (groupId: BotGroupId | null) => void;
+  onNewGroup: () => void;
   onOpen: () => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const [collapsed, setCollapsed] = useState(false);
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.bot.id,
+  });
+  const showMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const clicked = await settlePromise(() =>
+      api.contextMenu.show(
+        [
+          {
+            id: "move-to-group",
+            label: gt`Move to group`,
+            children: [
+              ...props.groups.map((group) => ({
+                id: `group:${group.id}`,
+                label: group.name,
+                checked: group.id === props.groupId,
+              })),
+              { id: "no-group", label: gt`No group`, checked: props.groupId === null },
+              { id: "new-group", label: gt`New group…`, separatorBefore: true },
+            ],
+          },
+        ],
+        position,
+        source,
+      ),
+    );
+    if (clicked._tag === "Failure" || clicked.value === null) return;
+    if (clicked.value === "new-group") props.onNewGroup();
+    else if (clicked.value === "no-group") props.onMoveToGroup(null);
+    else if (clicked.value.startsWith("group:")) {
+      props.onMoveToGroup(BotGroupId.make(clicked.value.slice("group:".length)));
+    }
+  };
+  const handleContextMenu = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    void showMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+  };
   const mail = useBotMail(props.environmentId);
   const waitedOn = (thread: BotThread) => botsWaitedOn(mail, props.team, thread.id);
   const { running, needsDecision } = summarizeBotThreads(props.threads);
   const waiting = props.threads.some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
   return (
-    <li className="list-none" data-mood={mood}>
+    <li
+      ref={setNodeRef}
+      {...listeners}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("list-none", isDragging && "relative z-10 rounded-md bg-sidebar shadow-md")}
+      data-mood={mood}
+    >
       <div className="relative flex items-center">
         <button
           type="button"
           onClick={props.onOpen}
+          onContextMenu={handleContextMenu}
           data-testid={`sidebar-bot-${props.bot.id}`}
           className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
@@ -188,6 +263,106 @@ function BotRow(props: {
   );
 }
 
+/** The bots of one environment: the ungrouped first, then each group, which folds away. */
+function EnvironmentBotList(props: {
+  environmentId: EnvironmentId;
+  layout: BotLayout;
+  bots: ReadonlyArray<Bot>;
+  showEnvironment: boolean;
+  onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
+  onOpenThread: (threadRef: ScopedThreadRef) => void;
+}) {
+  const gt = useGT();
+  const { environmentId, layout } = props;
+  const threads = useVisibleThreadShells();
+  const save = useSaveBotLayout();
+  const collapsedGroups = useBotListStore((state) => state.collapsedGroups);
+  const toggleGroup = useBotListStore((state) => state.toggleGroup);
+  const [naming, setNaming] = useState<BotId | null>(null);
+  const byId = new Map(props.bots.map((bot) => [bot.id, bot]));
+  const change = (next: BotLayout) => void save(environmentId, next);
+  const rows = (ids: ReadonlyArray<BotId>, groupId: BotGroupId | null) =>
+    ids.map((id) => {
+      const bot = byId.get(id);
+      if (bot === undefined) return null;
+      const botThreadsAll = botThreads(threads, environmentId, bot.id);
+      return (
+        <BotRow
+          key={bot.id}
+          environmentId={environmentId}
+          bot={bot}
+          showEnvironment={props.showEnvironment}
+          allThreads={botThreadsAll}
+          threads={botThreadsAll.filter((thread) => thread.settledAt === null)}
+          team={props.bots}
+          groups={layout.groups}
+          groupId={groupId}
+          onMoveToGroup={(target) =>
+            change(moveBotInLayout(layout, bot.id, target, Number.POSITIVE_INFINITY))
+          }
+          onNewGroup={() => setNaming(bot.id)}
+          onOpen={() => props.onOpenBot(environmentId, bot)}
+          onOpenThread={props.onOpenThread}
+        />
+      );
+    });
+  return (
+    <BotLayoutDnd layout={layout} onChange={change}>
+      <BotDropList
+        container={UNGROUPED}
+        items={layout.ungrouped}
+        as="ul"
+        className="flex flex-col gap-px"
+      >
+        {rows(layout.ungrouped, null)}
+      </BotDropList>
+      {layout.groups.map((group) => {
+        const key = botGroupKey(environmentId, group.id);
+        const collapsed = collapsedGroups.includes(key);
+        return (
+          <div key={group.id} data-testid={`sidebar-bot-group-${group.id}`} className="mt-1">
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={() => toggleGroup(key)}
+              className="flex h-6 w-full cursor-pointer items-center gap-1 rounded-sm px-2 text-xs font-medium text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            >
+              <ChevronDownIcon
+                aria-hidden
+                className={cn("size-3 shrink-0 transition-transform", collapsed && "-rotate-90")}
+              />
+              <span className="min-w-0 truncate">{group.name}</span>
+              {props.showEnvironment ? <BotEnvironmentBadge environmentId={environmentId} /> : null}
+              <span className="ms-auto tabular-nums">{group.botIds.length}</span>
+            </button>
+            {collapsed ? null : (
+              <BotDropList
+                container={group.id}
+                items={group.botIds}
+                as="ul"
+                className="flex min-h-1 flex-col gap-px"
+              >
+                {rows(group.botIds, group.id)}
+              </BotDropList>
+            )}
+          </div>
+        );
+      })}
+      <BotGroupNameDialog
+        open={naming === null ? null : { title: gt`New group`, name: "" }}
+        onClose={() => setNaming(null)}
+        onSubmit={(name) => {
+          if (naming === null) return;
+          const id = BotGroupId.make(randomUUID());
+          change(
+            moveBotInLayout(addBotGroup(layout, id, name), naming, id, Number.POSITIVE_INFINITY),
+          );
+        }}
+      />
+    </BotLayoutDnd>
+  );
+}
+
 export function SidebarBotsSection(props: {
   onOpenAll: () => void;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
@@ -199,12 +374,27 @@ export function SidebarBotsSection(props: {
   const canCreate = useCanCreateBot();
   const creation = useBotCreation(draft?.environmentId ?? null);
   const { entries, loaded } = useEnvironmentBots();
-  const threads = useVisibleThreadShells();
+  const layouts = useBotLayouts();
+  const listCollapsed = useBotListStore((state) => state.listCollapsed);
+  const toggleList = useBotListStore((state) => state.toggleList);
   const showEnvironment = hasSeveralEnvironments(entries);
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
       <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
-        <h2>
+        <h2 className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="sidebar-bots-toggle"
+            aria-expanded={!listCollapsed}
+            aria-label={listCollapsed ? gt`Show the bots` : gt`Hide the bots`}
+            onClick={toggleList}
+            className="flex size-4 cursor-pointer items-center justify-center rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            <ChevronDownIcon
+              aria-hidden
+              className={cn("size-3 transition-transform", listCollapsed && "-rotate-90")}
+            />
+          </button>
           <button
             type="button"
             data-testid="sidebar-bots-all"
@@ -218,7 +408,7 @@ export function SidebarBotsSection(props: {
           <PlusIcon />
         </SidebarHeaderIconButton>
       </div>
-      {loaded && entries.length === 0 && draft === null ? (
+      {listCollapsed ? null : loaded && entries.length === 0 && draft === null ? (
         <div className="flex items-center gap-2 px-2 py-1.5">
           <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
           <div className="flex min-w-0 flex-col items-start">
@@ -234,47 +424,45 @@ export function SidebarBotsSection(props: {
           </div>
         </div>
       ) : (
-        <ul className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+        <div className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
           {draft === null ? null : (
-            <li
-              data-testid="sidebar-bot-draft"
-              className="flex h-8 list-none items-center gap-2 px-2 text-sm"
-            >
-              <Bouille
-                color={draft.color}
-                accessory={draft.accessory ?? matchAccessory(draft.role) ?? "glasses"}
-                state="idle"
-                size={20}
-              />
-              <span className="min-w-0 truncate font-medium">
-                {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
-              </span>
-              <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
-              {creation.showEnvironment && creation.environmentLabel !== null ? (
-                <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
-                  {creation.environmentLabel}
+            <ul>
+              <li
+                data-testid="sidebar-bot-draft"
+                className="flex h-8 list-none items-center gap-2 px-2 text-sm"
+              >
+                <Bouille
+                  color={draft.color}
+                  accessory={draft.accessory ?? matchAccessory(draft.role) ?? "glasses"}
+                  state="idle"
+                  size={20}
+                />
+                <span className="min-w-0 truncate font-medium">
+                  {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
                 </span>
-              ) : null}
-            </li>
+                <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
+                {creation.showEnvironment && creation.environmentLabel !== null ? (
+                  <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
+                    {creation.environmentLabel}
+                  </span>
+                ) : null}
+              </li>
+            </ul>
           )}
-          {entries.map(({ environmentId, bot }) => (
-            <BotRow
-              key={`${environmentId}:${bot.id}`}
+          {layouts.map(({ environmentId, layout }) => (
+            <EnvironmentBotList
+              key={environmentId}
               environmentId={environmentId}
-              bot={bot}
-              showEnvironment={showEnvironment}
-              allThreads={botThreads(threads, environmentId, bot.id)}
-              threads={botThreads(threads, environmentId, bot.id).filter(
-                (thread) => thread.settledAt === null,
-              )}
-              team={entries
+              layout={layout}
+              bots={entries
                 .filter((entry) => entry.environmentId === environmentId)
                 .map((entry) => entry.bot)}
-              onOpen={() => props.onOpenBot(environmentId, bot)}
+              showEnvironment={showEnvironment}
+              onOpenBot={props.onOpenBot}
               onOpenThread={props.onOpenThread}
             />
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

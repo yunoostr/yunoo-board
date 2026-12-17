@@ -476,6 +476,7 @@ import {
   BotDetails,
   BotError,
   BotEvent,
+  BotLayout,
   BotExchangeDecisionError,
   BotExchangeDecisionInput,
   BotIdInput,
@@ -734,6 +735,8 @@ export const WS_METHODS = {
   botsSetPicture: "bots.setPicture",
   botsDelete: "bots.delete",
   botsSubscribe: "bots.subscribe",
+  botsLayoutSubscribe: "bots.layoutSubscribe",
+  botsSetLayout: "bots.setLayout",
   botMailSubscribe: "botMail.subscribe",
   botsDecideExchange: "bots.decideExchange",
   inboxList: "inbox.list",
@@ -2717,6 +2720,19 @@ const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   stream: true,
 });
 
+const WsBotsLayoutSubscribeRpc = Rpc.make(WS_METHODS.botsLayoutSubscribe, {
+  payload: Schema.Struct({}),
+  success: BotLayout,
+  error: BotRpcError,
+  stream: true,
+});
+
+const WsBotsSetLayoutRpc = Rpc.make(WS_METHODS.botsSetLayout, {
+  payload: BotLayout,
+  success: BotLayout,
+  error: BotRpcError,
+});
+
 const WsBotMailSubscribeRpc = Rpc.make(WS_METHODS.botMailSubscribe, {
   payload: Schema.Struct({}),
   success: BotMailEvent,
@@ -2970,6 +2986,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsBotsSetPictureRpc,
   WsBotsDeleteRpc,
   WsBotsSubscribeRpc,
+  WsBotsLayoutSubscribeRpc,
+  WsBotsSetLayoutRpc,
   WsBotMailSubscribeRpc,
   WsBotsDecideExchangeRpc,
   WsInboxListRpc,

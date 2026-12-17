@@ -1,7 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
+import { completeBotLayout, createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
-import type { Bot, BotId, BotMemoryPath, BotMessage, EnvironmentId } from "@yunoo/contracts";
+import type {
+  Bot,
+  BotId,
+  BotLayout,
+  BotMemoryPath,
+  BotMessage,
+  EnvironmentId,
+} from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import {
@@ -15,6 +22,7 @@ import { useConnectedEnvironmentIds, useEnvironments } from "./environments";
 import { environmentSummaries } from "./presentation";
 import { primaryEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentQueryDataAtom, useEnvironmentQuery, useEnvironmentQueryData } from "./query";
+import { useAtomCommand } from "./use-atom-command";
 
 export const botEnvironment = createBotEnvironmentAtoms(connectionAtomRuntime);
 
@@ -22,6 +30,7 @@ export const botMailEnvironment = createBotMailEnvironmentAtoms(connectionAtomRu
 
 const NO_BOTS: ReadonlyArray<Bot> = [];
 const NO_MAIL: ReadonlyArray<BotMessage> = [];
+const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
 /** The mail between the bots of one environment's server, oldest first. */
 export function useBotMail(environmentId: EnvironmentId | null): ReadonlyArray<BotMessage> {
@@ -44,7 +53,36 @@ export function useBotsOf(environmentId: EnvironmentId | null): {
   return { environmentId, bots: bots ?? NO_BOTS, loaded: bots !== null };
 }
 
+/** One environment's bots as the owner ranked them: every bot is named once. */
+interface EnvironmentBotLayout {
+  readonly environmentId: EnvironmentId;
+  readonly layout: BotLayout;
+}
+
+const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotLayout> =>
+  get(environmentSummaries.connectedEnvironmentIdsAtom).flatMap((environmentId) => {
+    const bots = get(environmentQueryDataAtom(botEnvironment.list({ environmentId, input: {} })));
+    if (bots === null || bots.length === 0) return [];
+    // Until the layout arrives, the bots keep the order they were made in.
+    const saved = get(
+      environmentQueryDataAtom(botEnvironment.layout({ environmentId, input: {} })),
+    );
+    return [{ environmentId, layout: completeBotLayout(bots, saved ?? NO_LAYOUT) }];
+  }),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentBotLayout>>(
+    (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  ),
+  Atom.withLabel("web-environment-bot-layouts"),
+);
+
+/** The owner's order and groups for each connected environment that has bots. */
+export function useBotLayouts(): ReadonlyArray<EnvironmentBotLayout> {
+  return useAtomValue(environmentBotLayoutsAtom);
+}
+
 interface EnvironmentBots {
+  /** The bots in the owner's order: per environment, the ungrouped first, then each group. */
   readonly entries: ReadonlyArray<EnvironmentBot>;
   readonly loaded: boolean;
   /** The connected environments that have answered, with their list or an error. */
@@ -67,13 +105,23 @@ function sameEnvironmentBots(a: EnvironmentBots, b: EnvironmentBots): boolean {
 
 const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
+  const layouts = get(environmentBotLayoutsAtom);
   const entries: Array<EnvironmentBot> = [];
   const answered: Array<EnvironmentId> = [];
   for (const environmentId of connected) {
     const list = botEnvironment.list({ environmentId, input: {} });
     const bots = get(environmentQueryDataAtom(list));
     if (bots !== null) {
-      for (const bot of bots) entries.push({ environmentId, bot });
+      const layout = layouts.find((entry) => entry.environmentId === environmentId)?.layout;
+      const byId = new Map(bots.map((bot) => [bot.id, bot]));
+      const ids =
+        layout === undefined
+          ? bots.map((bot) => bot.id)
+          : [...layout.ungrouped, ...layout.groups.flatMap((group) => group.botIds)];
+      for (const id of ids) {
+        const bot = byId.get(id);
+        if (bot !== undefined) entries.push({ environmentId, bot });
+      }
     }
     if (bots !== null || get(list)._tag !== "Initial") answered.push(environmentId);
   }
@@ -89,11 +137,22 @@ const environmentBotsAtom = Atom.make((get): EnvironmentBots => {
 );
 
 /**
- * The bots of every connected environment, in the order of the environments then oldest first.
+ * The bots of every connected environment, in the order of the environments then the owner's ranking.
  * `loaded` is true once each connected environment has answered, with its list or an error.
  */
 export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
+}
+
+/** Saves the owner's order and groups of one environment; a failure shows as a toast. */
+export function useSaveBotLayout(): (
+  environmentId: EnvironmentId,
+  layout: BotLayout,
+) => Promise<void> {
+  const setLayout = useAtomCommand(botEnvironment.setLayout);
+  return async (environmentId, layout) => {
+    await setLayout({ environmentId, input: layout });
+  };
 }
 
 interface DisconnectedEnvironment {
