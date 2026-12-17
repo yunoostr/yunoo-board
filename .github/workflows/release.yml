@@ -29,11 +29,17 @@ jobs:
     if: github.repository == 'yunoostr/yunoo-board'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # "Find builds to reuse" reads other Release runs and their artifacts.
+    permissions:
+      actions: read
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
       prerelease: ${{ steps.version.outputs.prerelease }}
       make_latest: ${{ steps.version.outputs.make_latest }}
+      markers: ${{ steps.reuse.outputs.markers }}
+      reuse: ${{ steps.reuse.outputs.reuse }}
     steps:
       - name: Resolve version
         id: version
@@ -70,6 +76,25 @@ jobs:
             echo "::error::Une release ne se crée que depuis un commit de main ($GITHUB_REF, $GITHUB_SHA). Relance avec publish=false pour un simple build."
             exit 1
           }
+
+      # The script hashes the commit's tree, which a sparse checkout still fetches.
+      - name: Checkout release workflow
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/workflows/release.yml
+            /.github/scripts/release-build-reuse.sh
+          sparse-checkout-cone-mode: false
+
+      # A CLI or desktop build that an earlier run on main made from the same inputs is
+      # copied from that run instead of built (docs/operations/03_release.md#reusing-builds).
+      - name: Find builds to reuse
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .github/scripts/release-build-reuse.sh
 
   bundle:
     name: Build JS bundle
@@ -136,8 +161,15 @@ jobs:
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
     environment: release
-    runs-on: ${{ matrix.runner }}
+    # A reused build only downloads and uploads, so it needs no macOS runner.
+    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('cli-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
     timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: read
+    env:
+      REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('cli-{0}', matrix.key)] }}
+      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('cli-{0}', matrix.key)] }}
     strategy:
       fail-fast: true
       matrix:
@@ -169,6 +201,7 @@ jobs:
             rust_target: aarch64-pc-windows-msvc
     steps:
       - name: Checkout
+        if: ${{ !env.REUSE_RUN }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
@@ -179,43 +212,48 @@ jobs:
 
       # The two Windows jobs install the same store on the same runner as linux-x64, which saves it.
       - name: Setup dependencies
+        if: ${{ !env.REUSE_RUN }}
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=yunoo... --filter=@yunoo/scripts...
           save-pnpm-store: ${{ matrix.platform != 'win' }}
 
       - name: Align package versions to release version
+        if: ${{ !env.REUSE_RUN }}
         run: node scripts/update-release-package-versions.ts "${{ needs.version.outputs.version }}"
 
       - name: Download JS bundle
+        if: ${{ !env.REUSE_RUN }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: js-bundle
           path: apps
 
       - name: Setup Rust
+        if: ${{ !env.REUSE_RUN }}
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
           targets: ${{ matrix.rust_target }}
 
       - name: Install cargo-xwin
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-xwin@0.23.1
 
       - name: Build resource monitor
+        if: ${{ !env.REUSE_RUN }}
         run: cargo ${{ matrix.platform == 'win' && 'xwin build' || 'build' }} --locked --release --manifest-path native/resource-monitor/Cargo.toml --target "${{ matrix.rust_target }}"
 
       - name: Resolve target Node.js for the CLI executable
         id: target_node
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         run: echo "version=$(node -p 'require("./package.json").engines.node')" >> "$GITHUB_OUTPUT"
 
       - name: Restore target Node.js for the CLI executable
         id: target_node_cache
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/node-download
@@ -224,7 +262,7 @@ jobs:
       # tsdown fetches the target Node once with no retry, and nodejs.org drops
       # that download often enough to fail releases.
       - name: Download target Node.js for the CLI executable
-        if: matrix.platform == 'win' && steps.target_node_cache.outputs.cache-hit != 'true'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' && steps.target_node_cache.outputs.cache-hit != 'true' }}
         env:
           VERSION: ${{ steps.target_node.outputs.version }}
         run: |
@@ -238,14 +276,14 @@ jobs:
           (cd "$dir" && grep " $name.zip\$" SHASUMS256.txt | sha256sum -c -)
 
       - name: Save target Node.js for the CLI executable
-        if: matrix.platform == 'win' && steps.target_node_cache.outputs.cache-hit != 'true'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' && steps.target_node_cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/node-download
           key: ${{ steps.target_node_cache.outputs.cache-primary-key }}
 
       - name: Install target Node.js for the CLI executable
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         env:
           VERSION: ${{ steps.target_node.outputs.version }}
         run: |
@@ -258,9 +296,11 @@ jobs:
           unzip -p "$dir/$name.zip" "$name/node.exe" > "$dest/node.exe"
 
       - name: Build CLI single-executable
+        if: ${{ !env.REUSE_RUN }}
         run: node apps/server/scripts/cli.ts build-exe --verbose ${{ matrix.platform == 'win' && format('--target win-{0}', matrix.arch) || '' }}
 
       - name: Stage resource monitor for the CLI archive
+        if: ${{ !env.REUSE_RUN }}
         run: |
           set -euo pipefail
           binary="yunoo-resource-monitor${{ matrix.platform == 'win' && '.exe' || '' }}"
@@ -270,11 +310,11 @@ jobs:
 
       # The Linux archive ships libatomic.so.1 and points yunoo's RUNPATH at it.
       - name: Install patchelf
-        if: matrix.platform == 'linux'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'linux' }}
         run: command -v patchelf || { sudo apt-get update && sudo apt-get install -y patchelf; }
 
       - name: Configure macOS signing
-        if: matrix.platform == 'mac'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
         env:
           REQUIRE_SIGNING: ${{ needs.version.outputs.publish }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -323,6 +363,7 @@ jobs:
           echo "macOS signing enabled."
 
       - name: Build CLI archive
+        if: ${{ !env.REUSE_RUN }}
         run: |
           node scripts/build-cli-archive.ts \
             --platform "${{ matrix.platform }}" \
@@ -333,8 +374,17 @@ jobs:
             ${{ matrix.platform == 'mac' && '--notary-submission-file "$RUNNER_TEMP/cli-notary-submission"' || '' }}
 
       - name: Await CLI notarization
-        if: matrix.platform == 'mac'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
         run: node scripts/build-cli-archive.ts await-notarization --submission-file "$RUNNER_TEMP/cli-notary-submission"
+
+      - name: Download reused CLI archive
+        if: env.REUSE_RUN
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-${{ matrix.key }}
+          path: release-cli
+          run-id: ${{ env.REUSE_RUN }}
+          github-token: ${{ github.token }}
 
       - name: Upload CLI archive
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -343,6 +393,20 @@ jobs:
           path: release-cli/*
           if-no-files-found: error
           compression-level: 0
+
+      # Only a signed and notarized macOS build may be reused by a release.
+      - name: Write build marker
+        if: matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_CLI_MAC_SIGN_IDENTITY
+        id: marker
+        run: echo "$BUILD_MARKER" > "$RUNNER_TEMP/build-marker"
+
+      - name: Record build for reuse
+        if: steps.marker.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.BUILD_MARKER }}
+          path: ${{ runner.temp }}/build-marker
+          if-no-files-found: error
 
   smoke:
     name: Smoke ${{ matrix.key }}
@@ -397,13 +461,18 @@ jobs:
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
     environment: release
-    runs-on: ${{ matrix.runner }}
-    # "Wait for Linux CLI archive" reads this run's jobs and artifacts through the Actions API.
+    # A reused build only downloads and uploads, so it needs no macOS runner.
+    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('desktop-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
+    # "Wait for Linux CLI archive" reads this run's jobs and artifacts through the Actions API,
+    # and a reused build downloads another run's artifacts.
     permissions:
       actions: read
       contents: read
     # Windows also waits for the Linux CLI archive (see "Wait for Linux CLI archive").
     timeout-minutes: ${{ matrix.platform == 'win' && 75 || 45 }}
+    env:
+      REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('desktop-{0}', matrix.key)] }}
+      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('desktop-{0}', matrix.key)] }}
     strategy:
       fail-fast: true
       matrix:
@@ -440,6 +509,7 @@ jobs:
             rust_target: aarch64-pc-windows-msvc
     steps:
       - name: Checkout
+        if: ${{ !env.REUSE_RUN }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
@@ -450,28 +520,32 @@ jobs:
 
       # Jobs on the same runner type install the same store, so one per type saves it.
       - name: Setup dependencies
+        if: ${{ !env.REUSE_RUN }}
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@yunoo/desktop... --filter=yunoo... --filter=@yunoo/scripts...
           save-pnpm-store: ${{ matrix.key == 'mac-arm64' || matrix.key == 'linux-x64' }}
 
       - name: Align package versions to release version
+        if: ${{ !env.REUSE_RUN }}
         run: node scripts/update-release-package-versions.ts "${{ needs.version.outputs.version }}"
 
       - name: Download JS bundle
+        if: ${{ !env.REUSE_RUN }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: js-bundle
           path: apps
 
       - name: Setup desktop build
+        if: ${{ !env.REUSE_RUN }}
         uses: ./.github/actions/setup-desktop-build
         with:
           platform: ${{ matrix.platform }}
           rust-target: ${{ matrix.rust_target }}
 
       - name: Cache Linux capture helpers
-        if: matrix.platform == 'linux'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'linux' }}
         id: capture_helper_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -481,7 +555,7 @@ jobs:
           key: linux-capture-helpers-${{ matrix.rust_target }}-${{ hashFiles('native/kde-snap-shot/Cargo.lock', 'native/kde-snap-shot/Cargo.toml', 'native/kde-snap-shot/src/**', 'native/hyprland-snap-shot/Cargo.lock', 'native/hyprland-snap-shot/Cargo.toml', 'native/hyprland-snap-shot/src/**', 'native/hyprland-snap-shot/protocols/**') }}
 
       - name: Install Linux desktop build libraries
-        if: matrix.platform == 'linux'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'linux' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1
@@ -490,7 +564,7 @@ jobs:
           fi
 
       - name: Ensure Rosetta for macOS x64 bytecode generation
-        if: matrix.platform == 'mac' && matrix.arch == 'x64'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' && matrix.arch == 'x64' }}
         run: |
           if [[ "$(uname -m)" == "arm64" ]] && ! /usr/bin/arch -x86_64 /usr/bin/true; then
             sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
@@ -500,7 +574,7 @@ jobs:
       # This job starts alongside the CLI job that builds it, so it waits here,
       # after the rest of its setup, and stops early if that job ends without it.
       - name: Wait for Linux CLI archive
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         shell: pwsh
         timeout-minutes: 40
         env:
@@ -550,7 +624,7 @@ jobs:
       # The token makes the action look the artifact up through the REST API the
       # wait above polls; the runner's artifact service can lag it by seconds.
       - name: Download Linux CLI archive for WSL
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-linux-${{ matrix.arch }}
@@ -558,7 +632,7 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Configure macOS signing
-        if: matrix.platform == 'mac'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
         env:
           REQUIRE_SIGNING: ${{ needs.version.outputs.publish }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -602,6 +676,7 @@ jobs:
           echo "macOS signing enabled."
 
       - name: Build desktop artifact
+        if: ${{ !env.REUSE_RUN }}
         env:
           YUNOO_DESKTOP_REUSE_RESOURCE_MONITOR: true
           YUNOO_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS: ${{ steps.capture_helper_cache.outputs.cache-hit == 'true' }}
@@ -621,7 +696,7 @@ jobs:
 
       # electron-builder notarizes and staples the app, not the disk image around it.
       - name: Notarize macOS disk image
-        if: matrix.platform == 'mac' && env.YUNOO_DESKTOP_SIGNED == 'true'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' && env.YUNOO_DESKTOP_SIGNED == 'true' }}
         run: |
           set -euo pipefail
           dmg="$(ls release/*.dmg)"
@@ -631,13 +706,31 @@ jobs:
       # electron-builder names the manifest latest-mac.yml or latest.yml whatever the arch;
       # the release job merges them by these names.
       - name: Name update manifest by architecture
-        if: matrix.key == 'mac-x64' || matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && (matrix.key == 'mac-x64' || matrix.platform == 'win') }}
         run: |
           if [[ "${{ matrix.platform }}" == mac ]]; then
             mv release/latest-mac.yml release/latest-mac-x64.yml
           else
             mv release/latest.yml "release/latest-win-${{ matrix.arch }}.yml"
           fi
+
+      - name: Download reused desktop app
+        if: env.REUSE_RUN
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-${{ matrix.key }}
+          path: release
+          run-id: ${{ env.REUSE_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Download reused verification inputs
+        if: env.REUSE_RUN && matrix.platform == 'win'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verify-${{ matrix.key }}
+          path: verify
+          run-id: ${{ env.REUSE_RUN }}
+          github-token: ${{ github.token }}
 
       - name: Upload desktop app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -658,7 +751,7 @@ jobs:
       # Windows apps are packaged on Linux, so their natives never load during the build.
       # The verify job loads them on Windows; its script is bundled so that job needs no install.
       - name: Stage verification inputs
-        if: matrix.platform == 'win'
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'win' }}
         run: |
           set -euo pipefail
           mkdir -p verify
@@ -679,6 +772,20 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 1
+
+      # Only a signed and notarized macOS build may be reused by a release.
+      - name: Write build marker
+        if: matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_DESKTOP_SIGNED == 'true'
+        id: marker
+        run: echo "$BUILD_MARKER" > "$RUNNER_TEMP/build-marker"
+
+      - name: Record build for reuse
+        if: steps.marker.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.BUILD_MARKER }}
+          path: ${{ runner.temp }}/build-marker
+          if-no-files-found: error
 
   # Opens the shipped app on an old database and waits for its thread, so a build whose
   # embedded server cannot start or migrate is never released. The x64 dmg is not launched:
