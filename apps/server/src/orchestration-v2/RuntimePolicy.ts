@@ -213,9 +213,9 @@ export const layerFromProjectStore: Layer.Layer<
         const bot =
           botId === undefined || Option.isNone(bots)
             ? undefined
-            : yield* Effect.all([bots.value.task(botId), bots.value.list]).pipe(
-                Effect.flatMap(([task, team]) =>
-                  Effect.forEach(task.bot.projects, (projectId) =>
+            : yield* Effect.all([bots.value.get(botId), bots.value.list]).pipe(
+                Effect.flatMap(([details, team]) =>
+                  Effect.forEach(details.projects, (projectId) =>
                     projects.get(projectId).pipe(
                       Effect.flatMap((found) =>
                         Option.isNone(found) || found.value.archivedAt !== null
@@ -224,20 +224,31 @@ export const layerFromProjectStore: Layer.Layer<
                               Effect.map((root) =>
                                 root === scratchRoot
                                   ? Option.none()
-                                  : Option.some({ id: projectId, title: found.value.title }),
+                                  : Option.some({ id: projectId, title: found.value.title, root }),
                               ),
                             ),
                       ),
                       Effect.orElseSucceed(() => Option.none()),
                     ),
                   ).pipe(
-                    Effect.map((found) => ({
-                      task,
-                      team,
-                      projects: found.flatMap((project) =>
+                    Effect.flatMap((found) => {
+                      const resolved = found.flatMap((project) =>
                         Option.isSome(project) ? [project.value] : [],
-                      ),
-                    })),
+                      );
+                      // Checked skills of the bot's projects reach a Claude bot through its prompt.
+                      return bots.value
+                        .task(
+                          botId,
+                          resolved.map((project) => project.root),
+                        )
+                        .pipe(
+                          Effect.map((task) => ({
+                            task,
+                            team,
+                            projects: resolved.map(({ id, title }) => ({ id, title })),
+                          })),
+                        );
+                    }),
                   ),
                 ),
                 Effect.map(({ task, team, projects: botProjects }) => ({
@@ -245,6 +256,7 @@ export const layerFromProjectStore: Layer.Layer<
                     task,
                     team.bots.filter((other) => other.id !== botId),
                     botProjects,
+                    { sharedSkills: instance?.driverKind === "claudeAgent" },
                   ),
                   soulPath: task.soulPath,
                   memoryDir: task.memoryDir,
@@ -252,6 +264,7 @@ export const layerFromProjectStore: Layer.Layer<
                   skillsDir: task.skillsDir,
                   skills: task.bot.skills,
                   ownSkillDirs: task.skills.map((skill) => path.dirname(skill.path)),
+                  sharedSkillDirs: task.sharedSkills.map((skill) => path.dirname(skill.path)),
                 })),
                 Effect.catch((cause) =>
                   Effect.gen(function* () {

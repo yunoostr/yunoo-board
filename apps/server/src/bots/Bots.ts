@@ -183,7 +183,7 @@ export interface BotTask {
   readonly memoryIndex: string;
   /** The skills in the bot's own `skills/` folder. */
   readonly skills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
-  /** Checked skills from `~/.agents`, `~/.codex` or `~/.omp`, which Claude Code does not read. */
+  /** Checked skills from `.agents`, `.codex` or `.omp` folders, home or project, that Claude Code does not read. */
   readonly sharedSkills: ReadonlyArray<{ readonly name: string; readonly path: string }>;
 }
 
@@ -245,8 +245,10 @@ export class Bots extends Context.Service<
       Bot,
       BotNotFoundError | BotFileInvalidError | BotPictureRejectedError | BotStorageError
     >;
+    /** `projectRoots` are the folders of the bot's projects, where checked shared skills are looked up too. */
     readonly task: (
       id: BotId,
+      projectRoots?: ReadonlyArray<string>,
     ) => Effect.Effect<BotTask, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
@@ -497,20 +499,25 @@ const make = Effect.gen(function* () {
     projectRoots,
   }) {
     yield* readBot(id);
-    const fromProjects = yield* Effect.forEach(projectRoots, (root) =>
-      Effect.forEach(PROJECT_SKILL_ROOTS, ([dir, origin]) =>
-        scanSkills(path.join(root, dir, SKILLS_DIR), "project", origin),
-      ),
-    );
     const found = [
       ...(yield* scanSkills(path.join(botDir(id), SKILLS_DIR), "bot", "bot")),
       ...(yield* homeSkills),
-      ...fromProjects.flat(2),
+      ...(yield* projectSkills(projectRoots, PROJECT_SKILL_ROOTS)),
     ];
     // Skills are switched on by name, so a name listed in several folders shows once.
     const seen = new Set<string>();
     return found.filter((skill) => !seen.has(skill.name) && seen.add(skill.name));
   });
+
+  const projectSkills = (
+    projectRoots: ReadonlyArray<string>,
+    roots: ReadonlyArray<readonly [string, BotSkillOrigin]>,
+  ) =>
+    Effect.forEach(projectRoots, (root) =>
+      Effect.forEach(roots, ([dir, origin]) =>
+        scanSkills(path.join(root, dir, SKILLS_DIR), "project", origin),
+      ),
+    ).pipe(Effect.map((found) => found.flat(2)));
 
   /** `~/.claude` first, then the folders of the other tools. */
   const homeSkills = Effect.gen(function* () {
@@ -642,7 +649,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id) {
+  const task: Bots["Service"]["task"] = Effect.fn("Bots.task")(function* (id, projectRoots = []) {
     const bot = yield* get(id);
     const memoryIndexPath = path.join(botDir(id), MEMORY_FILE);
     // A bot's first task already has an index to read and, through `remember`, to grow.
@@ -653,20 +660,38 @@ const make = Effect.gen(function* () {
     const skillsDir = path.join(botDir(id), "skills");
     const entries = yield* fs.readDirectory(skillsDir).pipe(Effect.orElseSucceed(() => []));
     const skills: Array<{ name: string; path: string }> = [];
-    const listed = yield* homeSkills;
-    const readByClaude = new Set(
-      listed.filter((skill) => skill.origin === "claude").map((skill) => skill.name),
-    );
-    const sharedSkills = listed
-      .filter((skill) => skill.origin !== "claude" && !readByClaude.has(skill.name))
-      .filter((skill) => bot.skills.includes(skill.name))
-      .map(({ name, path }) => ({ name, path }));
     // A folder name becomes a path in the prompt, so it must be a plain slug like a bot id.
     for (const name of entries.toSorted()) {
       if (!isBotId(name)) continue;
       const skillFile = path.join(skillsDir, name, "SKILL.md");
       if (yield* fs.exists(skillFile).pipe(Effect.orElseSucceed(() => false))) {
         skills.push({ name, path: skillFile });
+      }
+    }
+    // Claude Code reads `.claude/skills` on its own; a checked skill it cannot find by itself gets
+    // its path in the prompt. Nothing is scanned for a bot with no checked skill.
+    const sharedSkills: Array<{ name: string; path: string }> = [];
+    if (bot.skills.length > 0) {
+      const known = new Set([
+        ...skills.map((skill) => skill.name),
+        ...(yield* homeSkills)
+          .filter((skill) => skill.origin === "claude")
+          .map((skill) => skill.name),
+        ...(yield* projectSkills(projectRoots, [[".claude", "project"]])).map(
+          (skill) => skill.name,
+        ),
+      ]);
+      const others = [
+        ...(yield* homeSkills).filter((skill) => skill.origin !== "claude"),
+        ...(yield* projectSkills(
+          projectRoots,
+          PROJECT_SKILL_ROOTS.filter(([dir]) => dir !== ".claude"),
+        )),
+      ];
+      for (const skill of others) {
+        if (!bot.skills.includes(skill.name) || known.has(skill.name)) continue;
+        known.add(skill.name);
+        sharedSkills.push({ name: skill.name, path: skill.path });
       }
     }
     return {

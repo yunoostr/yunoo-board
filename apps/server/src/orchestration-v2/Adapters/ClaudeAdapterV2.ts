@@ -2957,6 +2957,7 @@ function claudeBotAllowedTools(
     `Read(${claudeAbsolutePathRule(bot.memoryIndexPath)})`,
     `Read(${claudeAbsolutePathRule(`${bot.memoryDir}/**`)})`,
     `Read(${claudeAbsolutePathRule(`${bot.skillsDir}/**`)})`,
+    ...(bot.sharedSkillDirs ?? []).map((dir) => `Read(${claudeAbsolutePathRule(`${dir}/**`)})`),
   ];
 }
 

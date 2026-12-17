@@ -350,6 +350,16 @@ describe("ClaudeAdapterV2 runtime query policy", () => {
       (options.systemPrompt as { readonly append?: string }).append,
       "<bot>\nYou are Arthur.\n</bot>",
     );
+    const shared = ClaudeAdapterV2.makeClaudeQueryOptions({
+      modelSelection: CLAUDE_TEST_MODEL_SELECTION,
+      nativeThreadId: "native-shared",
+      resume: false,
+      cwd: "/workspace",
+      bot: { ...bot, sharedSkillDirs: ["/home/user/.agents/skills/deploy"] },
+    });
+    assert.deepEqual(shared.allowedTools?.slice(-1), [
+      "Read(//home/user/.agents/skills/deploy/**)",
+    ]);
     const plain = ClaudeAdapterV2.makeClaudeQueryOptions({
       modelSelection: CLAUDE_TEST_MODEL_SELECTION,
       nativeThreadId: "native-plain",

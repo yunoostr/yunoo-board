@@ -40,6 +40,10 @@ import { SettingsRow } from "./settingsLayout";
 
 const decodeSkillName = Schema.decodeOption(BotSkillName);
 
+/** A newer server may send an origin this client does not know: the skill goes where its `source` does. */
+const originOf = (skill: BotSkill): BotSkillOrigin =>
+  BOT_SKILL_ORIGINS.find((origin) => origin === skill.origin) ?? skill.source;
+
 const skillKey = (skill: BotSkill) => `${skill.source}:${skill.name}`;
 
 type RightPane = "detail" | "new" | "import";
@@ -155,9 +159,7 @@ function AddSkillDialog(props: {
                 <p className="text-sm text-muted-foreground">{skills.error ?? gt`Loading…`}</p>
               ) : (
                 BOT_SKILL_ORIGINS.map((source) => {
-                  const inSource = list.filter(
-                    (skill) => (skill.origin ?? skill.source) === source,
-                  );
+                  const inSource = list.filter((skill) => originOf(skill) === source);
                   return (
                     <section key={source} aria-label={labels[source]}>
                       <h3 className="px-1 pb-1 text-xs font-medium text-muted-foreground">

@@ -117,6 +117,8 @@ export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
   projects: ReadonlyArray<{ readonly id: string; readonly title: string }> = [],
+  /** Only Claude Code needs the paths: Codex and omp load those folders themselves. */
+  options: { readonly sharedSkills?: boolean } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
   const soul = bot.instructions.trim();
@@ -150,7 +152,7 @@ export function botInstructions(
             "</own_skills>",
           ].join("\n"),
         ]),
-    ...(task.sharedSkills.length === 0
+    ...(options.sharedSkills !== true || task.sharedSkills.length === 0
       ? []
       : [
           [
