@@ -52,10 +52,11 @@ import {
   type TrackerDestination,
 } from "./newIssue.logic";
 
-const UNASSIGNED = "none";
+// Sentinels no tracker can produce: a state is a name and an assignee a login, neither starts with "@@".
+const UNASSIGNED = "@@unassigned";
 const OWNER = "owner";
 const botValue = (bot: Bot) => `bot:${bot.id}`;
-const NO_STATE = "default";
+const NO_STATE = "@@default-state";
 
 /** What a tracker takes beside the title and the description; reset when the destination changes. */
 interface TrackerPicks {
@@ -89,6 +90,8 @@ export function NewIssueDialog(props: {
   readonly defaultStatus: YunooIssueStatus;
   /** The tracker scopes the list reads that can file an issue. */
   readonly trackers: ReadonlyArray<TrackerDestination>;
+  /** The trackers have not all answered yet, so the last destination may not be offered yet. */
+  readonly trackersPending: boolean;
 }) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -115,6 +118,11 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
   const [description, setDescription] = useState("");
 
   const destination = chosenDestination(destinationKey, props.projects.length > 0, props.trackers);
+  // The last destination is a tracker that has not answered yet: show it as loading, never Yunoo.
+  const resolving =
+    props.trackersPending &&
+    destinationKey !== YUNOO_DESTINATION &&
+    !props.trackers.some((entry) => trackerDestinationKey(entry) === destinationKey);
   const tracker = destination === null || destination === YUNOO_DESTINATION ? null : destination;
 
   // Yunoo's own properties.
@@ -169,8 +177,11 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
       ],
     },
   ];
-  const selectedDestinationKey =
-    tracker === null ? YUNOO_DESTINATION : trackerDestinationKey(tracker);
+  const selectedDestinationKey = resolving
+    ? destinationKey
+    : tracker === null
+      ? YUNOO_DESTINATION
+      : trackerDestinationKey(tracker);
   const changeDestination = (key: string) => {
     setDestinationKey(key);
     setPicks(NO_TRACKER_PICKS);
@@ -192,7 +203,7 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
 
   const submit = async (another: boolean) => {
     const text = title.trim();
-    if (text === "" || pending) return;
+    if (text === "" || pending || resolving) return;
     if (tracker === null && project === undefined) return;
     setPending(true);
     let created = false;
@@ -248,7 +259,8 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
     setDescription("");
     titleRef.current?.focus();
   };
-  const canCreate = title.trim() !== "" && !pending && (tracker !== null || project !== undefined);
+  const canCreate =
+    title.trim() !== "" && !pending && !resolving && (tracker !== null || project !== undefined);
 
   return (
     <DialogPopup
@@ -315,11 +327,11 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
             <ChoicePill
               ariaLabel={gt`Destination`}
               value={selectedDestinationKey}
-              placeholder={gt`Destination`}
+              placeholder={resolving ? gt`Loading…` : gt`Destination`}
               groups={destinationGroups}
               onChange={changeDestination}
             />
-            {tracker === null ? (
+            {resolving ? null : tracker === null ? (
               <>
                 <ChoicePill
                   ariaLabel={gt`Status`}

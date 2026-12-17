@@ -37,7 +37,7 @@ export function useYunooIssueProjects() {
  * The tracker scopes a new issue can be filed in: the ones the issues page reads, asked for one
  * issue each so the answer names them with what each tracker can do, only while the form is open.
  */
-function useTrackerDestinations(open: boolean): ReadonlyArray<TrackerDestination> {
+function useTrackerDestinations(open: boolean) {
   const { environments } = useEnvironments();
   const projects = useProjects();
   const capable = environments.filter(
@@ -51,11 +51,12 @@ function useTrackerDestinations(open: boolean): ReadonlyArray<TrackerDestination
         { state: "open", involvement: "all", limit: 1 },
       )
     : [];
-  const { answers } = useIssueList(targets);
-  return creatableTrackerScopes(
+  const { answers, isPending } = useIssueList(targets);
+  const trackers: ReadonlyArray<TrackerDestination> = creatableTrackerScopes(
     issueFilterScopes(holdIssuePages(answers, new Map()), projects),
     answers,
   );
+  return { trackers, isPending };
 }
 
 /** New issue for the issues page: in Yunoo, where the filters decide its project and status, or in a tracker. */
@@ -64,7 +65,7 @@ export function YunooNewIssue(props: {
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const projects = useYunooIssueProjects();
-  const trackers = useTrackerDestinations(props.open);
+  const { trackers, isPending } = useTrackerDestinations(props.open);
   const { entries: bots } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const [{ filters }] = useYunooIssuePagePreferences();
@@ -75,6 +76,7 @@ export function YunooNewIssue(props: {
       projects={projects}
       bots={bots}
       trackers={trackers}
+      trackersPending={isPending}
       environmentLabel={(id) =>
         environments.find((entry) => entry.environmentId === id)?.label ?? ""
       }
