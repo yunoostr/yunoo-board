@@ -24,7 +24,7 @@ targets() {
 # Every tracked file except the workflows (the jobs that build come from job above)
 # and the native helpers this target does not build.
 sources() {
-  git ls-tree -r HEAD | awk -F '\t' -v skip="^(\\.github/workflows/|native/($1)/)" '$2 !~ skip'
+  git ls-tree -r HEAD | awk -F '\t' -v skip="^([.]github/workflows/|native/($1)/)" '$2 !~ skip'
 }
 
 hash() {
