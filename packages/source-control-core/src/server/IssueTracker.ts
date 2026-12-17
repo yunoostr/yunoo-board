@@ -17,6 +17,7 @@ import type {
   IssueListSort,
   IssueLinkedPullRequest,
   IssueListState,
+  IssuePriority,
   IssueReaction,
   IssueReactionContent,
   IssueSummary,
@@ -156,6 +157,10 @@ export interface IssueTrackerApi {
       readonly body: string;
       readonly labels: ReadonlyArray<string>;
       readonly assignees: ReadonlyArray<string>;
+      /** Only with `capabilities.createState`. */
+      readonly state?: string | undefined;
+      /** Only with `capabilities.createPriority`. */
+      readonly priority?: IssuePriority | undefined;
     },
   ) => Effect.Effect<IssueCreateResult, IssueTrackerError>;
 

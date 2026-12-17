@@ -325,6 +325,52 @@ describe("IssueService", () => {
     }),
   );
 
+  it.effect("files with a starting state or priority only where the tracker declared them", () =>
+    Effect.gen(function* () {
+      const filed: Array<{ state?: string | undefined; priority?: string | undefined }> = [];
+      const create: Required<IssueTrackerApi>["create"] = ({ state, priority }) =>
+        Effect.sync(() => {
+          filed.push({ state, priority });
+          return { key: "9", displayKey: "#9", url: "https://github.com/acme/web/issues/9" };
+        });
+      const own = {
+        projectId: "web" as ProjectId,
+        tracker: GITHUB,
+        scope: "acme/web",
+        title: "Ship it",
+        body: "",
+        labels: [],
+        assignees: [],
+      };
+      const plain = yield* makeService({
+        projects: [project({ id: "web", repository: "acme/web" })],
+        trackers: [fakeTracker({ create })],
+      });
+      yield* plain.create(own);
+      const refused = yield* plain.create({ ...own, state: "Backlog" }).pipe(Effect.result);
+      expect(refused).toMatchObject({ _tag: "Failure", failure: { _tag: "IssueOperationError" } });
+      const refusedPriority = yield* plain.create({ ...own, priority: "high" }).pipe(Effect.result);
+      expect(refusedPriority._tag).toBe("Failure");
+      expect(filed).toEqual([{ state: undefined, priority: undefined }]);
+
+      const rich = yield* makeService({
+        projects: [project({ id: "web", repository: "acme/web" })],
+        trackers: [
+          fakeTracker({
+            create,
+            capabilities: {
+              ...fakeTracker().capabilities,
+              createState: true,
+              createPriority: true,
+            },
+          }),
+        ],
+      });
+      yield* rich.create({ ...own, state: "Backlog", priority: "high" });
+      expect(filed.at(-1)).toEqual({ state: "Backlog", priority: "high" });
+    }),
+  );
+
   it.effect("reads an unowned repository's issue URL through a same-host project, read-only", () =>
     Effect.gen(function* () {
       // `web` tracks acme/web; `group` is a plain folder with no repository identity of its own.

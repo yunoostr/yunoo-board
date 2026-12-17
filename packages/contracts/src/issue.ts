@@ -10,6 +10,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { YunooIssuePriority } from "./issues.ts";
 import {
   PullRequestActor,
   PullRequestLabel,
@@ -233,6 +234,10 @@ export const IssueCapabilities = Schema.Struct({
   search: Schema.Boolean,
   /** Some issues keep internal notes apart from customer replies; see `commentAudiences`. */
   internalComments: Schema.optional(Schema.Boolean),
+  /** A new issue can start in a state other than the default: `IssueCandidates.states` lists them. */
+  createState: Schema.optional(Schema.Boolean),
+  /** A new issue can be filed with a priority. */
+  createPriority: Schema.optional(Schema.Boolean),
 });
 export type IssueCapabilities = typeof IssueCapabilities.Type;
 
@@ -381,6 +386,10 @@ const IssueTitle = TrimmedNonEmptyString.check(Schema.isMaxLength(1024));
 const IssueBody = Schema.String.check(Schema.isMaxLength(65_536));
 const CommentBody = Schema.String.check(Schema.isNonEmpty()).check(Schema.isMaxLength(65_536));
 
+/** How urgent a new issue is, spelled as the Yunoo source spells it. */
+export const IssuePriority = YunooIssuePriority;
+export type IssuePriority = typeof IssuePriority.Type;
+
 export const IssueCreateInput = Schema.Struct({
   ...IssueScopeRef.fields,
   title: IssueTitle,
@@ -388,6 +397,10 @@ export const IssueCreateInput = Schema.Struct({
   body: IssueBody,
   labels: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(50)),
   assignees: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(25)),
+  /** The name of one of the candidates' `states`; refused where `createState` is not declared. */
+  state: Schema.optional(TrimmedNonEmptyString),
+  /** Refused where `createPriority` is not declared. */
+  priority: Schema.optional(IssuePriority),
 });
 export type IssueCreateInput = typeof IssueCreateInput.Type;
 
@@ -490,6 +503,8 @@ export const IssueCandidates = Schema.Struct({
   assignees: Schema.Array(IssueAssigneeCandidate),
   /** `assignees` is incomplete, and the tracker searches the rest by `IssueCandidatesInput.query`. */
   assigneeSearch: Schema.optional(Schema.Boolean),
+  /** The states a new issue can start in, in workflow order, where `createState` is declared. */
+  states: Schema.optional(Schema.Array(IssueState)),
   /** The tracker has more than were read, so somebody missing is not necessarily ineligible. */
   truncated: Schema.Boolean,
 });

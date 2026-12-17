@@ -428,6 +428,76 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+  it.effect("files an issue in a chosen starting state and priority, and offers the states", () =>
+    Effect.gen(function* () {
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      const created: Array<unknown> = [];
+      const { tracker } = fakeLinear({
+        YunooTeam: () => ({
+          teams: {
+            nodes: [
+              {
+                id: "team_eng",
+                key: "ENG",
+                name: "Engineering",
+                states: {
+                  nodes: [
+                    state("Done", "completed", 2),
+                    state("Backlog", "backlog", 0),
+                    state("Todo", "unstarted", 1),
+                  ],
+                  pageInfo,
+                },
+                labels: { nodes: [], pageInfo },
+                members: { nodes: [], pageInfo },
+                templates: { nodes: [] },
+              },
+            ],
+          },
+          issueLabels: { nodes: [], pageInfo },
+        }),
+        YunooIssueCreate: (variables) => {
+          created.push(variables.input);
+          return {
+            issueCreate: {
+              success: true,
+              issue: { identifier: "ENG-9", url: "https://linear.app/acme/issue/ENG-9" },
+            },
+          };
+        },
+      });
+      const api = yield* tracker;
+      expect(api.capabilities).toMatchObject({ createState: true, createPriority: true });
+      const candidates = yield* api.listCandidates({ ...target });
+      expect(candidates.states?.map((entry) => entry.name)).toEqual(["Backlog", "Todo", "Done"]);
+
+      const result = yield* api.create({
+        ...target,
+        title: "Ship it",
+        body: "",
+        labels: [],
+        assignees: [],
+        state: "Backlog",
+        priority: "high",
+      });
+      expect(result.displayKey).toBe("ENG-9");
+      expect(created).toEqual([
+        {
+          teamId: "team_eng",
+          title: "Ship it",
+          description: "",
+          labelIds: [],
+          stateId: "st_backlog",
+          priority: 2,
+        },
+      ]);
+      const unknown = yield* Effect.flip(
+        api.create({ ...target, title: "x", body: "", labels: [], assignees: [], state: "Nope" }),
+      );
+      expect(unknown.message).toContain('no "Nope" state');
+    }),
+  );
+
   it.effect("closes through the team's completed state, without a key or outside the team", () =>
     Effect.gen(function* () {
       const updates: Array<Record<string, unknown>> = [];

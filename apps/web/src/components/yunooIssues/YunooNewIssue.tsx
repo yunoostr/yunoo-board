@@ -1,3 +1,7 @@
+import { creatableTrackerScopes, type TrackerDestination } from "../issue/newIssue.logic";
+import { NewIssueDialog } from "../issue/NewIssueDialog";
+import { issueListTargets } from "../issue/issuesSearch.logic";
+import { holdIssuePages, issueFilterScopes } from "@yunoo/client-runtime/issue-list";
 import { useEnvironmentBots } from "~/state/bots";
 import { useProjects } from "~/state/entities";
 import {
@@ -5,7 +9,7 @@ import {
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
-import { NewYunooIssueDialog } from "./NewYunooIssueDialog";
+import { useIssueList } from "~/state/issues";
 import { defaultNewIssueStatus, useYunooIssuePagePreferences } from "./yunooIssuePagePreferences";
 
 /**
@@ -29,21 +33,48 @@ export function useYunooIssueProjects() {
     );
 }
 
-/** New issue for the issues page: the filters of the Yunoo source decide its project and status. */
+/**
+ * The tracker scopes a new issue can be filed in: the ones the issues page reads, asked for one
+ * issue each so the answer names them with what each tracker can do, only while the form is open.
+ */
+function useTrackerDestinations(open: boolean): ReadonlyArray<TrackerDestination> {
+  const { environments } = useEnvironments();
+  const projects = useProjects();
+  const capable = environments.filter(
+    (environment) => environment.serverConfig?.environment.capabilities.issues === true,
+  );
+  const targets = open
+    ? issueListTargets(
+        capable.map((environment) => environment.environmentId),
+        [],
+        undefined,
+        { state: "open", involvement: "all", limit: 1 },
+      )
+    : [];
+  const { answers } = useIssueList(targets);
+  return creatableTrackerScopes(
+    issueFilterScopes(holdIssuePages(answers, new Map()), projects),
+    answers,
+  );
+}
+
+/** New issue for the issues page: in Yunoo, where the filters decide its project and status, or in a tracker. */
 export function YunooNewIssue(props: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
   const projects = useYunooIssueProjects();
+  const trackers = useTrackerDestinations(props.open);
   const { entries: bots } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const [{ filters }] = useYunooIssuePagePreferences();
   return (
-    <NewYunooIssueDialog
+    <NewIssueDialog
       open={props.open}
       onOpenChange={props.onOpenChange}
       projects={projects}
       bots={bots}
+      trackers={trackers}
       environmentLabel={(id) =>
         environments.find((entry) => entry.environmentId === id)?.label ?? ""
       }
