@@ -66,7 +66,6 @@ import {
   OrchestrationGetFullThreadDiffError,
   OrchestrationSearchThreadsError,
   OrchestrationV2SearchThreadError,
-  type OrchestrationV2Command,
   type OrchestrationV2SearchThreadInput,
   type OrchestrationV2ThreadProjection,
   OrchestrationGetTurnDiffError,
@@ -158,7 +157,8 @@ import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
-import { botDisabledSkills, botLaunch, botModelSelection } from "./bots/botTask.ts";
+import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
+import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -2008,29 +2008,6 @@ export const layerWsRpc = (
       const previewManager = yield* PreviewManager.PreviewManager;
       const portDiscovery = yield* PortScanner.PortDiscovery;
       const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
-      /** A thread given to a bot goes on with the bot's model, effort and permissions. */
-      const withBotSelection = Effect.fn("ws.withBotSelection")(function* (
-        command: OrchestrationV2Command,
-      ) {
-        if (command.type !== "thread.bot.set") return command;
-        const { modelSelection: _modelSelection, runtimeMode: _runtimeMode, ...rest } = command;
-        // Without a bot the thread keeps its own; a missing thread is refused by the orchestrator.
-        const shell =
-          command.botId === null ? null : yield* threadManagement.getThreadShell(command.threadId);
-        if (command.botId === null || shell === null) return rest;
-        const bot = yield* bots.get(command.botId);
-        const modelSelection = yield* botModelSelection(
-          bot,
-          shell.modelSelection,
-          yield* providerRegistry.getProviders,
-        );
-        const resolved: OrchestrationV2Command = {
-          ...rest,
-          modelSelection,
-          runtimeMode: bot.permissions,
-        };
-        return resolved;
-      });
       const providerInstances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
       const acpRegistryCatalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
       const acpRegistryRuntimeCoordinator =
@@ -2595,7 +2572,7 @@ export const layerWsRpc = (
                 .enqueueCommand(
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
-                    : withBotSelection(command).pipe(
+                    : withThreadBotSelection(command).pipe(
                         Effect.flatMap((command) =>
                           ThreadMessageIntake.dispatchCommand(
                             ThreadManagementService.withCreationProvenance(command, {
@@ -2607,8 +2584,22 @@ export const layerWsRpc = (
                               managesProviders:
                                 currentSession.scopes.includes(AuthProvidersManageScope),
                             },
+                          ).pipe(
+                            // The thread's automations go on under its new bot.
+                            Effect.tap(() =>
+                              command.type === "thread.bot.set"
+                                ? scheduledTasks
+                                    .setThreadTasksBot({
+                                      threadId: command.threadId,
+                                      botId: command.botId,
+                                    })
+                                    .pipe(Effect.ignoreCause({ log: true }))
+                                : Effect.void,
+                            ),
                           ),
                         ),
+                        Effect.provideService(Bots.Bots, bots),
+                        Effect.provideService(ProviderRegistry.ProviderRegistry, providerRegistry),
                       )
                   ).pipe(Effect.provide(intakeContext)),
                 )

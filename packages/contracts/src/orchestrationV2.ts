@@ -646,10 +646,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
   /**
-   * Set when the thread changes bots. Its next turn opens a new provider session that starts
-   * from a summary of the conversation, since a bot's instructions are fixed when a session opens.
+   * Set when the thread changes bots, to the bot its last session opened with (null: none). Its
+   * next turn opens a new provider session that starts from a summary of the conversation, since
+   * a bot's instructions are fixed when a session opens.
    */
-  botSwitchPending: Schema.optional(Schema.Boolean),
+  botSwitchFrom: Schema.optional(Schema.NullOr(BotId)),
   /**
    * Stamped by the server on a thread an agent opens from a bot's work. Its automation limits
    * apply here. Not this thread's bot: no memory, skills or card.

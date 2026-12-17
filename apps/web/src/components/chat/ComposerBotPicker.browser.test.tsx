@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { type Bot, BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -26,6 +26,8 @@ const hugo = makeBot("hugo", "Hugo");
 
 const state = vi.hoisted(() => ({
   running: false,
+  queued: 0,
+  canOperate: true,
   serverVersion: "0.4.2",
   succeeds: true,
   sent: [] as Array<{ readonly threadId: string; readonly botId: string | null }>,
@@ -50,6 +52,20 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   useServerConfigs: (() =>
     new Map([[environmentId, { environment: { serverVersion: state.serverVersion } }]])) as never,
 }));
+vi.mock(import("~/state/session"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentScope: () => state.canOperate,
+}));
+vi.mock(import("~/state/threads"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    environmentThreadDetails: {
+      ...original.environmentThreadDetails,
+      queuedCountAtom: () => Atom.make(state.queued),
+    },
+  };
+});
 vi.mock(import("~/state/use-orchestration-command"), () => ({
   useOrchestrationCommand: (() =>
     async (value: {
@@ -82,8 +98,16 @@ function Picker() {
   return <ComposerBotPicker state={state} size="sm" />;
 }
 
-const setup = (input: { running?: boolean; serverVersion?: string; succeeds?: boolean }) => {
+const setup = (input: {
+  running?: boolean;
+  queued?: number;
+  canOperate?: boolean;
+  serverVersion?: string;
+  succeeds?: boolean;
+}) => {
   state.running = input.running ?? false;
+  state.queued = input.queued ?? 0;
+  state.canOperate = input.canOperate ?? true;
   state.serverVersion = input.serverVersion ?? "0.4.2";
   state.succeeds = input.succeeds ?? true;
   state.sent = [];
@@ -97,8 +121,11 @@ it("gives an idle thread to another bot from the composer", async () => {
   expect(state.sent).toEqual([{ threadId, botId: hugo.id }]);
 });
 
-it("says why the bot can't change while it works", async () => {
-  setup({ running: true });
+it.each([
+  ["works", { running: true }],
+  ["has a queued message", { queued: 1 }],
+])("says why the bot can't change while the thread %s", async (_case, input) => {
+  setup(input);
   await using screen = await render(<Picker />);
   await screen.getByRole("button", { name: "Bot" }).click();
   await expect
@@ -108,6 +135,13 @@ it("says why the bot can't change while it works", async () => {
     .element(page.getByRole("menuitemradio", { name: "Hugo" }))
     .toHaveAttribute("aria-disabled", "true");
   expect(state.sent).toEqual([]);
+});
+
+it("shows the bot without a picker to a connection that can't operate the thread", async () => {
+  setup({ canOperate: false });
+  await using screen = await render(<Picker />);
+  await expect.element(screen.getByTestId("composer-bot")).toHaveTextContent("Arthur");
+  expect(screen.container.querySelector("[data-testid=composer-bot-picker]")).toBeNull();
 });
 
 it("asks to update a server too old to switch bots", async () => {

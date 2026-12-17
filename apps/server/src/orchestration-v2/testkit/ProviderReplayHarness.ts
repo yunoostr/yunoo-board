@@ -303,6 +303,8 @@ export function layerWithRegistry<Error>(
       store: ProjectionStore.ProjectionStoreV2Shape,
     ) => ProjectionStore.ProjectionStoreV2Shape;
     readonly managedPolicy?: ManagedPolicyDocument;
+    /** A real runtime policy instead of the scenario's fixed one, such as one that reads bots. */
+    readonly runtimePolicy?: Layer.Layer<RuntimePolicy.RuntimePolicyV2>;
     /** The instances the ingestor reads snapshots from, such as an endpoint behind a hub. */
     readonly providerInstances?: Partial<
       ProviderInstanceRegistry.ProviderInstanceRegistry["Service"]
@@ -341,11 +343,13 @@ export function layerWithRegistry<Error>(
     }),
   );
   const layerRuntimeBase =
-    scenario.runtimePolicyOverride === undefined
-      ? layerScenarioWorkspacePolicy
-      : RuntimePolicy.layerWithOverride(scenario.runtimePolicyOverride).pipe(
-          Layer.provide(layerScenarioWorkspacePolicy),
-        );
+    options.runtimePolicy !== undefined
+      ? options.runtimePolicy
+      : scenario.runtimePolicyOverride === undefined
+        ? layerScenarioWorkspacePolicy
+        : RuntimePolicy.layerWithOverride(scenario.runtimePolicyOverride).pipe(
+            Layer.provide(layerScenarioWorkspacePolicy),
+          );
   const layerDatabase = options.databaseLayer ?? SqlitePersistence.layerMemory;
   // Share one continuation queue across adapters, orchestrator, and worker through layer memoization.
   const layerContinuationRequests =

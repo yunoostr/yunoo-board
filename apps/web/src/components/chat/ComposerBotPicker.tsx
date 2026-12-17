@@ -1,4 +1,11 @@
-import type { Bot, EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@yunoo/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  AuthOrchestrationOperateScope,
+  type Bot,
+  type EnvironmentId,
+  type ScopedThreadRef,
+  type ServerProviderSkill,
+} from "@yunoo/contracts";
 import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
@@ -6,6 +13,8 @@ import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { useSetThreadBot } from "~/hooks/useSetThreadBot";
 import { useBotsOf, useBotSkills } from "~/state/bots";
 import { useThreadShell } from "~/state/entities";
+import { useEnvironmentScope } from "~/state/session";
+import { environmentThreadDetails } from "~/state/threads";
 import { BotFace } from "../bots/BotFace";
 import { threadBotMenu } from "../threadActionMenu.logic";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -49,6 +58,10 @@ export function useComposerBot(input: {
   const draftBot = useDraftBot(input.environmentId, input.draftId);
   const shell = useThreadShell(input.routeKind === "server" ? input.routeThreadRef : null);
   const setThreadBot = useSetThreadBot();
+  // As in the thread's menu: a connection that can't operate the thread can't switch its bot.
+  const canOperate = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
+  // A queued message also blocks a switch: the server refuses one until the queue is empty.
+  const queued = useAtomValue(environmentThreadDetails.queuedCountAtom(input.routeThreadRef));
   const shellBotId = shell?.source.botId;
   // A deleted bot leaves its threads as plain ones.
   const bot =
@@ -56,10 +69,12 @@ export function useComposerBot(input: {
       ? draftBot
       : (bots.find((candidate) => candidate.id === shellBotId) ?? null);
   const menu =
-    input.routeKind === "server" && shell !== null ? threadBotMenu(shell, bots) : undefined;
+    input.routeKind === "server" && shell !== null && canOperate
+      ? threadBotMenu(shell, bots)
+      : undefined;
   const editable =
     input.routeKind === "draft" ? input.draftId !== null && bots.length > 0 : menu !== undefined;
-  const busy = menu?.busy === true;
+  const busy = menu?.busy === true || (input.routeKind === "server" && queued > 0);
   const select = (next: Bot | null) => {
     if (input.routeKind === "server") {
       void setThreadBot(input.routeThreadRef, next === null ? null : next.id);

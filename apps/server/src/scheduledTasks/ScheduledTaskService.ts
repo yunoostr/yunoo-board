@@ -274,6 +274,14 @@ export class ScheduledTaskService extends Context.Service<
     readonly deleteForThread: (threadId: ThreadId) => Effect.Effect<void, ScheduledTaskError>;
     /** Deletes a deleted bot's tasks, including their webhook deliveries. */
     readonly deleteForBot: (botId: BotId) => Effect.Effect<void, ScheduledTaskError>;
+    /**
+     * Gives the tasks bound to a thread to the thread's new bot, or to none. The bot's task limit
+     * counts at creation only, so a switch never fails on it.
+     */
+    readonly setThreadTasksBot: (input: {
+      readonly threadId: ThreadId;
+      readonly botId: BotId | null;
+    }) => Effect.Effect<void, ScheduledTaskError>;
     /** Points tasks bound to these threads at the project the threads moved to. */
     readonly moveThreadTasks: (input: {
       readonly threadIds: ReadonlyArray<ThreadId>;
@@ -2032,6 +2040,21 @@ export const layer = Layer.effect(
       if (moved.length > 0) yield* notifyChanged;
     });
 
+    const setThreadTasksBot: ScheduledTaskService["Service"]["setThreadTasksBot"] = Effect.fn(
+      "ScheduledTaskService.setThreadTasksBot",
+    )(function* (input) {
+      const moved = yield* sql<{ task_id: ScheduledTaskId }>`
+        UPDATE scheduled_tasks SET bot_id = ${input.botId}
+        WHERE thread_id = ${input.threadId} AND bot_id IS NOT ${input.botId}
+        RETURNING task_id
+      `.pipe(
+        Effect.mapError((cause) =>
+          taskError("Could not give the thread's automations to its new bot.", { cause }),
+        ),
+      );
+      if (moved.length > 0) yield* notifyChanged;
+    });
+
     const runNow: ScheduledTaskService["Service"]["runNow"] = Effect.fn(
       "ScheduledTaskService.runNow",
     )(function* (input: ScheduledTaskRunNowInput) {
@@ -2872,6 +2895,7 @@ export const layer = Layer.effect(
       delete: deleteTask,
       deleteForThread,
       deleteForBot,
+      setThreadTasksBot,
       moveThreadTasks,
       runNow,
       rotateWebhookToken,

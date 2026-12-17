@@ -5493,7 +5493,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         case "thread.tool-overrides.set":
           return { ...thread, toolOverrides: command.toolOverrides };
         case "thread.bot.set": {
-          const { botId: _botId, ...rest } = thread;
+          const { botId: _botId, botSwitchFrom: _botSwitchFrom, ...rest } = thread;
+          const sessionBot =
+            thread.botSwitchFrom !== undefined ? thread.botSwitchFrom : (thread.botId ?? null);
           return {
             ...rest,
             ...(command.botId === null ? {} : { botId: command.botId }),
@@ -5504,8 +5506,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   modelSelection: command.modelSelection,
                 }),
             ...(command.runtimeMode === undefined ? {} : { runtimeMode: command.runtimeMode }),
-            // A thread that never ran has no conversation to hand over.
-            ...(thread.activeProviderThreadId === null ? {} : { botSwitchPending: true }),
+            // A thread that never ran has nothing to hand over, and one back on the bot its last
+            // session opened with resumes that conversation.
+            ...(thread.activeProviderThreadId === null || command.botId === sessionBot
+              ? {}
+              : { botSwitchFrom: sessionBot }),
             updatedAt: now,
           };
         }
@@ -9094,12 +9099,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
     const now = yield* DateTime.now;
     // This turn opens the new bot's session, so the switch is no longer pending.
-    const botSwitchPending = projection.thread.botSwitchPending === true;
+    const botSwitchPending = projection.thread.botSwitchFrom !== undefined;
     const selectionChanged =
       !modelSelectionsEqual(projection.thread.modelSelection, modelSelection) ||
       projection.thread.providerInstanceId !== modelSelection.instanceId;
     if (selectionChanged || botSwitchPending) {
-      const { botSwitchPending: _botSwitchPending, ...thread } = projection.thread;
+      const { botSwitchFrom: _botSwitchFrom, ...thread } = projection.thread;
       yield* emit(
         events,
         command,
