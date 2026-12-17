@@ -391,6 +391,19 @@ query YunooWorkspaceSubscribedIssues($after: String) {
   }
 }
 
+query YunooWorkspaceViewIssues($id: String!, $after: String) {
+  customView(id: $id) {
+    issues(first: 250, after: $after) {
+      nodes {
+        id
+      }
+      pageInfo {
+        ...LinearPageInfo
+      }
+    }
+  }
+}
+
 query YunooWorkspaceIssues(
   $first: Int!
   $after: String

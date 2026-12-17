@@ -77,6 +77,7 @@ export function LinearIssueRow(props: {
   const labels = issue.labelIds.flatMap((id) => records.labels.get(id) ?? []);
   return (
     <div
+      role="listitem"
       data-testid="linear-issue-row"
       data-issue-id={issue.id}
       aria-current={props.selected ? "true" : undefined}

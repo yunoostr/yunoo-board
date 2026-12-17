@@ -52,22 +52,36 @@ export function applyLinearWorkspaceEvent(
 export function createLinearWorkspaceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  /** One account's workspace and issues, kept current while subscribed. */
+  const copy = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:linear:workspace",
+    tag: WS_METHODS.linearSubscribeWorkspace,
+    transform: (events) =>
+      events.pipe(
+        Stream.scan((): LinearWorkspaceCopy | null => null, applyLinearWorkspaceEvent),
+        // The seed, and anything before the snapshot, is not a copy.
+        Stream.filter((copy): copy is LinearWorkspaceCopy => copy !== null),
+      ),
+  });
   return {
     /** The connected Linear accounts and the workspace each reaches. */
     workspaces: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:linear:workspaces",
       tag: WS_METHODS.linearListWorkspaces,
     }),
-    /** One account's workspace and issues, kept current while subscribed. */
-    copy: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:linear:workspace",
-      tag: WS_METHODS.linearSubscribeWorkspace,
-      transform: (events) =>
-        events.pipe(
-          Stream.scan((): LinearWorkspaceCopy | null => null, applyLinearWorkspaceEvent),
-          // The seed, and anything before the snapshot, is not a copy.
-          Stream.filter((copy): copy is LinearWorkspaceCopy => copy !== null),
-        ),
+    copy,
+    /**
+     * The issues Linear lists in a view the client cannot filter itself, asked again whenever
+     * the account's copy changes, so the list follows the copy.
+     */
+    viewIssues: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:linear:view-issues",
+      tag: WS_METHODS.linearViewIssues,
+      refreshTrigger: ({ environmentId, input }) =>
+        copy({
+          environmentId,
+          input: input.accountId === undefined ? {} : { accountId: input.accountId },
+        }),
     }),
   };
 }

@@ -173,11 +173,15 @@ export class LinearApi extends Context.Service<
       {
         readonly workspace: LinearWorkspace;
         readonly issueCount: number;
-        /** The live issues the key's own user follows. */
-        readonly subscribedIssueIds: ReadonlyArray<string>;
+        /** The live issues the key's own user follows; null when Linear did not say. */
+        readonly subscribedIssueIds: ReadonlyArray<string> | null;
       },
       IssueTrackerError
     >;
+    /** The issues Linear lists in a saved view, for a filter the client cannot run itself. */
+    readonly readViewIssueIds: (
+      viewId: string,
+    ) => Effect.Effect<ReadonlyArray<string>, IssueTrackerError>;
     /** Every live issue when `updatedSince` is null, else the ones changed from it onward. */
     readonly readIssues: (input: {
       readonly updatedSince: string | null;
@@ -581,8 +585,19 @@ export const make = Effect.gen(function* () {
         read("readFavorites", (linear, after) =>
           linear.YunooWorkspaceFavorites({ after }).pipe(Effect.map((data) => data.favorites)),
         ),
+        // Only `subscribed` hangs on it: a refusal leaves that as it was, not the whole read.
         read("readSubscribedIssues", (linear, after) =>
           linear.YunooWorkspaceSubscribedIssues({ after }).pipe(Effect.map((data) => data.issues)),
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.as(
+              Effect.logWarning("Linear did not list the issues the viewer follows", {
+                reason: error.reason,
+                detail: error.detail,
+              }),
+              null,
+            ),
+          ),
         ),
       ],
       // A few at a time: a first read stays quick without bursting against the hourly quota.
@@ -649,9 +664,21 @@ export const make = Effect.gen(function* () {
     return {
       workspace,
       issueCount: teams.reduce((sum, team) => sum + team.issueCount, 0),
-      subscribedIssueIds: subscribed.map((issue) => issue.id),
+      subscribedIssueIds: subscribed === null ? null : subscribed.map((issue) => issue.id),
     };
   }).pipe(Effect.withSpan("LinearApi.readWorkspace"));
+
+  const readViewIssueIds: LinearApi["Service"]["readViewIssueIds"] = (viewId) =>
+    paginate((after) =>
+      call("readViewIssues", (linear) =>
+        linear
+          .YunooWorkspaceViewIssues({ id: viewId, after })
+          .pipe(Effect.map((data) => data.customView.issues)),
+      ),
+    ).pipe(
+      Effect.map((nodes) => nodes.map((node) => node.id)),
+      Effect.withSpan("LinearApi.readViewIssueIds"),
+    );
 
   const readIssues: LinearApi["Service"]["readIssues"] = Effect.fn("LinearApi.readIssues")(
     function* (input) {
@@ -694,6 +721,7 @@ export const make = Effect.gen(function* () {
     listReactions,
     readWorkspace,
     readIssues,
+    readViewIssueIds,
   });
 });
 

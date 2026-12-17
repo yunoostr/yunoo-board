@@ -15,4 +15,5 @@ export const make = LinearIssueTracker.make.pipe(
 export const makeWorkspaceReader = Effect.map(LinearApi.make, (api) => ({
   readWorkspace: api.readWorkspace,
   readIssues: api.readIssues,
+  readViewIssueIds: api.readViewIssueIds,
 }));

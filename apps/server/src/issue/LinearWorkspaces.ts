@@ -11,6 +11,7 @@ import {
   LinearWorkspaceError,
   type LinearWorkspaceEvent,
   type LinearWorkspaceList,
+  type LinearViewIssues,
   LinearSyncStatus,
 } from "@yunoo/contracts";
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
@@ -58,6 +59,14 @@ export class LinearWorkspaces extends Context.Service<
     readonly events: (
       accountId: IssueTrackerAccountId | null,
     ) => Stream.Stream<LinearWorkspaceEvent, LinearWorkspaceError>;
+    /**
+     * The issues Linear lists in a saved view, asked of Linear each time: for a view whose
+     * filter the client cannot run on the copy.
+     */
+    readonly viewIssueIds: (
+      accountId: IssueTrackerAccountId | null,
+      viewId: string,
+    ) => Effect.Effect<LinearViewIssues, LinearWorkspaceError>;
     /** Reads a watched copy again now, after a write to Linear. Nobody watching, it waits. */
     readonly refresh: (accountId: IssueTrackerAccountId | null) => Effect.Effect<void>;
     /** Drops the copy of an account whose key was removed. */
@@ -110,6 +119,12 @@ const storageError = (cause: unknown) =>
       ),
     ),
   );
+
+const notConnected = () =>
+  new LinearWorkspaceError({
+    reason: "not-connected",
+    detail: "This Linear account has no key saved on the server.",
+  });
 
 const fromTrackerError = (error: IssueTrackerError) =>
   new LinearWorkspaceError({
@@ -258,10 +273,7 @@ const make = Effect.gen(function* () {
   /** One pass against Linear. Fails without touching the copy, which stays as it was. */
   const pass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
     if (!(yield* connected(live.accountId))) {
-      return yield* new LinearWorkspaceError({
-        reason: "not-connected",
-        detail: "This Linear account has no key saved on the server.",
-      });
+      return yield* notConnected();
     }
     const now = yield* Clock.currentTimeMillis;
     const syncedAt = DateTime.formatIso(DateTime.makeUnsafe(now));
@@ -313,16 +325,19 @@ const make = Effect.gen(function* () {
       if (now - live.workspaceReadAt >= Duration.toMillis(WORKSPACE_EVERY) || pointsElsewhere) {
         const read = yield* readWorkspace;
         issueCount = read.issueCount;
-        // Following an issue leaves its updatedAt alone, so no change list carries it.
-        const followed = new Set(read.subscribedIssueIds);
-        const changed = new Map(upserted.map((issue) => [issue.id, issue]));
-        for (const issue of issues.values()) {
-          if (issue.subscribed === followed.has(issue.id)) continue;
-          const fixed = { ...issue, subscribed: !issue.subscribed };
-          issues.set(issue.id, fixed);
-          changed.set(issue.id, fixed);
+        // Following an issue leaves its updatedAt alone, so no change list carries it. When
+        // Linear did not list the followed issues, `subscribed` stays as the copy has it.
+        if (read.subscribedIssueIds !== null) {
+          const followed = new Set(read.subscribedIssueIds);
+          const changed = new Map(upserted.map((issue) => [issue.id, issue]));
+          for (const issue of issues.values()) {
+            if (issue.subscribed === followed.has(issue.id)) continue;
+            const fixed = { ...issue, subscribed: !issue.subscribed };
+            issues.set(issue.id, fixed);
+            changed.set(issue.id, fixed);
+          }
+          upserted = [...changed.values()];
         }
-        upserted = [...changed.values()];
         // A new key for the same account may reach another workspace entirely.
         const moved = read.workspace.organization.id !== previous.workspace.organization.id;
         workspace = read.workspace;
@@ -501,6 +516,15 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  const viewIssueIds: LinearWorkspaces["Service"]["viewIssueIds"] = Effect.fn(
+    "LinearWorkspaces.viewIssueIds",
+  )(function* (accountId, viewId) {
+    if (!(yield* connected(accountId))) {
+      return yield* notConnected();
+    }
+    return { issueIds: yield* linear(accountId, reader.readViewIssueIds(viewId)) };
+  });
+
   const refresh: LinearWorkspaces["Service"]["refresh"] = (accountId) =>
     RcMap.getOption(lives, accountId).pipe(
       Effect.flatMap(
@@ -523,7 +547,7 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LinearWorkspaces.of({ list, events, refresh, forget });
+  return LinearWorkspaces.of({ list, events, viewIssueIds, refresh, forget });
 });
 
 export const layer = Layer.effect(LinearWorkspaces, make);

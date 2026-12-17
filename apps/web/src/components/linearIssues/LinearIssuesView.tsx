@@ -6,13 +6,25 @@ import {
   linearDetailProject,
   sortLinearIssues,
   type LinearDefaultViewKey,
+  type LinearIssueFilterNode,
   type LinearIssueGroup,
 } from "@yunoo/client-runtime/linear-issues";
-import { IssueTrackerKind, type LinearIssue, type LinearWorkspace } from "@yunoo/contracts";
+import {
+  linearViewDisplay,
+  linearViewFilter,
+  linearViewSections,
+  type LinearFavoriteEntry,
+} from "@yunoo/client-runtime/linear-views";
+import {
+  IssueTrackerKind,
+  type LinearCustomView,
+  type LinearIssue,
+  type LinearWorkspace,
+} from "@yunoo/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronDownIcon, ExternalLinkIcon, EyeOffIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -20,6 +32,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useProjects } from "~/state/entities";
 import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import {
+  useLinearViewIssues,
   useLinearWorkspaceCopy,
   useLinearWorkspaces,
   type LinearWorkspaceEntry,
@@ -43,7 +56,11 @@ import {
   linearRecords,
   type LinearRecords,
 } from "./LinearIssueRow";
-import { useLinearIssuePagePreferences } from "./linearIssuePagePreferences";
+import {
+  useLinearIssuePagePreferences,
+  type LinearIssuePagePreferences,
+} from "./linearIssuePagePreferences";
+import { LinearViewsMenu } from "./LinearViewsMenu";
 import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 
 const LINEAR_TRACKER = IssueTrackerKind.make("linear");
@@ -57,6 +74,13 @@ const MY_ISSUES: ReadonlyArray<LinearDefaultViewKey> = [
   "myIssuesCreatedByMe",
   "myIssuesSubscribedTo",
 ];
+
+/** The preferences back on a built-in view: no saved view, nor what was changed on it. */
+const withoutSavedView = ({
+  customViewId: _customViewId,
+  viewDisplay: _viewDisplay,
+  ...rest
+}: LinearIssuePagePreferences): LinearIssuePagePreferences => rest;
 
 const workspaceKey = (entry: {
   readonly environmentId?: string | undefined;
@@ -206,25 +230,64 @@ function LinearWorkspaceIssues(props: {
   const listBoxRef = useRef<HTMLDivElement>(null);
 
   const view = LINEAR_DEFAULT_VIEWS.find((entry) => entry.key === preferences.view);
-  const issues = filterLinearIssues(
-    props.issues,
-    workspace,
-    {
-      conditions: [...(view?.conditions ?? []), ...preferences.conditions],
-      text,
-      completed: preferences.completed,
-    },
-    now,
+  const hidden = new Set(preferences.hiddenViews);
+  const sections = linearViewSections(workspace, hidden);
+  // A saved view deleted or hidden since falls back to the built-in view.
+  const customView = workspace.views.find(
+    (entry) =>
+      entry.id === preferences.customViewId && entry.modelName === "Issue" && !hidden.has(entry.id),
   );
+  const viewFilter = customView === undefined ? null : linearViewFilter(customView, workspace);
+  // A filter the client cannot run: Linear lists the view's issues, the copy supplies them.
+  const listed = useLinearViewIssues(
+    customView !== undefined && viewFilter === null ? target : null,
+    customView?.id ?? null,
+  );
+  const viewConditions: ReadonlyArray<LinearIssueFilterNode> | null =
+    customView === undefined
+      ? (view?.conditions ?? [])
+      : viewFilter !== null
+        ? [viewFilter]
+        : listed.issueIds === null
+          ? null
+          : [
+              listed.issueIds.length === 0
+                ? { or: [] }
+                : { field: "issue", values: listed.issueIds },
+            ];
+  const display =
+    customView === undefined
+      ? {
+          grouping: preferences.grouping,
+          ordering: preferences.ordering,
+          completed: preferences.completed,
+          reversed: false,
+          subIssues: true,
+        }
+      : { ...linearViewDisplay(customView), ...preferences.viewDisplay };
+  const issues =
+    viewConditions === null
+      ? []
+      : filterLinearIssues(
+          props.issues,
+          workspace,
+          {
+            conditions: [...viewConditions, ...preferences.conditions],
+            text,
+            completed: display.completed,
+            subIssues: display.subIssues,
+          },
+          now,
+        );
   const groups = groupLinearIssues(
-    sortLinearIssues(issues, preferences.ordering),
-    preferences.grouping,
+    sortLinearIssues(issues, display.ordering, display.reversed),
+    display.grouping,
     workspace,
   );
   const order = groups.flatMap((group) => group.issues);
   // One flat list for the virtualizer: each group's heading, then its issues.
   const rows: ReadonlyArray<ListRow> = groups.flatMap((group) => [
-    ...(preferences.grouping === "none"
+    ...(display.grouping === "none"
       ? []
       : [{ kind: "heading" as const, key: `heading:${group.key}`, group }]),
     ...group.issues.map((issue) => ({
@@ -312,10 +375,34 @@ function LinearWorkspaceIssues(props: {
       ? [{ key: "triage" as const, name: viewNames.triage }]
       : []),
   ];
-  const mine = MY_ISSUES.includes(preferences.view);
-  const pickView = (key: LinearDefaultViewKey) => {
-    setPreferences({ ...preferences, view: key, conditions: [] });
+  const mine = customView === undefined && MY_ISSUES.includes(preferences.view);
+  const pickView = (
+    key: LinearDefaultViewKey,
+    conditions: LinearIssuePagePreferences["conditions"] = [],
+  ) => {
+    setPreferences({ ...withoutSavedView(preferences), view: key, conditions });
     setFocusedId(null);
+  };
+  const pickSavedView = (saved: LinearCustomView) => {
+    setPreferences({ ...withoutSavedView(preferences), customViewId: saved.id, conditions: [] });
+    setFocusedId(null);
+  };
+  const pickFavorite = (entry: LinearFavoriteEntry) => {
+    switch (entry.kind) {
+      case "view":
+        return pickSavedView(entry.view);
+      case "builtIn":
+        return pickView(
+          entry.viewType,
+          entry.teamId === null ? [] : [{ field: "team", values: [entry.teamId] }],
+        );
+      case "project":
+        return pickView("allIssues", [{ field: "project", values: [entry.projectId] }]);
+      case "cycle":
+        return pickView("allIssues", [{ field: "cycle", values: [entry.cycleId] }]);
+      case "folder":
+        return;
+    }
   };
 
   return (
@@ -345,8 +432,8 @@ function LinearWorkspaceIssues(props: {
                 />
               ) : null}
               <ToggleGroup
-                aria-label={gt`Linear views`}
-                value={[mine ? "myIssues" : preferences.view]}
+                aria-label={gt`Built-in views`}
+                value={customView === undefined ? [mine ? "myIssues" : preferences.view] : []}
                 onValueChange={(next) => {
                   const tab = tabs.find((entry) => entry.key === next[0]);
                   if (tab !== undefined) pickView(tab.key);
@@ -358,6 +445,20 @@ function LinearWorkspaceIssues(props: {
                   </Toggle>
                 ))}
               </ToggleGroup>
+              <LinearViewsMenu
+                workspace={workspace}
+                sections={sections}
+                current={customView}
+                defaultViewNames={viewNames}
+                onView={pickSavedView}
+                onFavorite={pickFavorite}
+                onShow={(shown) =>
+                  setPreferences({
+                    ...preferences,
+                    hiddenViews: preferences.hiddenViews.filter((id) => id !== shown.id),
+                  })
+                }
+              />
               {mine ? (
                 <ToggleGroup
                   aria-label={gt`My issues`}
@@ -400,17 +501,50 @@ function LinearWorkspaceIssues(props: {
                   <T>Clear filters</T>
                 </Button>
               ) : null}
-              <div className="ms-auto">
+              <div className="ms-auto flex items-center gap-2">
+                {customView === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setPreferences({
+                        ...withoutSavedView(preferences),
+                        hiddenViews: [...preferences.hiddenViews, customView.id],
+                      })
+                    }
+                  >
+                    <EyeOffIcon aria-hidden />
+                    <T>Hide view</T>
+                  </Button>
+                )}
                 <LinearIssueDisplayMenu
-                  grouping={preferences.grouping}
-                  ordering={preferences.ordering}
-                  completed={preferences.completed}
-                  onChange={(patch) => setPreferences({ ...preferences, ...patch })}
+                  grouping={display.grouping}
+                  ordering={display.ordering}
+                  completed={display.completed}
+                  onChange={(patch) =>
+                    // On a saved view, the change is kept apart, over the view's own display.
+                    setPreferences(
+                      customView === undefined
+                        ? { ...preferences, ...patch }
+                        : { ...preferences, viewDisplay: { ...preferences.viewDisplay, ...patch } },
+                    )
+                  }
                 />
               </div>
             </div>
           </div>
-          {issues.length === 0 ? (
+          {viewConditions === null ? (
+            listed.error === null ? (
+              <Centered>
+                <Spinner size="lg" tone="muted" />
+              </Centered>
+            ) : (
+              <PullRequestsUnavailableState
+                title={gt`Linear did not list this view`}
+                error={listed.error}
+              />
+            )
+          ) : issues.length === 0 ? (
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>
@@ -426,7 +560,12 @@ function LinearWorkspaceIssues(props: {
               </EmptyHeader>
             </Empty>
           ) : (
-            <div ref={listBoxRef} className="flex min-h-0 flex-1 flex-col">
+            <div
+              ref={listBoxRef}
+              role="list"
+              aria-label={gt`Linear issues`}
+              className="flex min-h-0 flex-1 flex-col"
+            >
               <LegendList<ListRow>
                 ref={listRef}
                 data={rows}
@@ -435,17 +574,19 @@ function LinearWorkspaceIssues(props: {
                 extraData={{ focusedId, selectedId: selected?.id, records }}
                 renderItem={({ item: row }) =>
                   row.kind === "heading" ? (
-                    <h2 className="flex h-9 items-center gap-2 border-b bg-muted/40 px-4 text-sm font-medium">
-                      <GroupHeading
-                        group={row.group}
-                        grouping={preferences.grouping}
-                        workspace={workspace}
-                        records={records}
-                      />
-                      <span className="tabular-nums text-muted-foreground">
-                        {row.group.issues.length}
-                      </span>
-                    </h2>
+                    <div role="listitem">
+                      <h2 className="flex h-9 items-center gap-2 border-b bg-muted/40 px-4 text-sm font-medium">
+                        <GroupHeading
+                          group={row.group}
+                          grouping={display.grouping}
+                          workspace={workspace}
+                          records={records}
+                        />
+                        <span className="tabular-nums text-muted-foreground">
+                          {row.group.issues.length}
+                        </span>
+                      </h2>
+                    </div>
                   ) : (
                     <LinearIssueRow
                       issue={row.issue}

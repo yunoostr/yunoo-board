@@ -1,4 +1,5 @@
 import {
+  LINEAR_COMPLETED_ISSUES,
   LINEAR_GROUPINGS,
   LINEAR_ME,
   LINEAR_ORDERINGS,
@@ -33,8 +34,6 @@ import {
 } from "../ui/menu";
 import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 import { LINEAR_PRIORITY_LEVEL, LinearPriorityIcon, LinearStatusIcon } from "./LinearIssueRow";
-
-const COMPLETED: ReadonlyArray<LinearCompletedIssues> = ["all", "week", "none"];
 
 /** One entry of a filter menu; several values when one name stands for several records. */
 interface Choice {
@@ -328,7 +327,9 @@ export function LinearIssueDisplayMenu(props: {
   };
   const completed: Record<LinearCompletedIssues, string> = {
     all: gt`All`,
+    day: gt`Past day`,
     week: gt`Past week`,
+    month: gt`Past month`,
     none: gt`None`,
   };
   const section = <Value extends string>(
@@ -370,8 +371,12 @@ export function LinearIssueDisplayMenu(props: {
           props.onChange({ ordering }),
         )}
         <MenuSeparator />
-        {section(gt`Completed issues`, props.completed, COMPLETED, completed, (value) =>
-          props.onChange({ completed: value }),
+        {section(
+          gt`Completed issues`,
+          props.completed,
+          LINEAR_COMPLETED_ISSUES,
+          completed,
+          (value) => props.onChange({ completed: value }),
         )}
       </MenuPopup>
     </Menu>
