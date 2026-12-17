@@ -118,11 +118,12 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
   const [description, setDescription] = useState("");
 
   const destination = chosenDestination(destinationKey, props.projects.length > 0, props.trackers);
-  // The last destination is a tracker that has not answered yet: show it as loading, never Yunoo.
-  const resolving =
-    props.trackersPending &&
+  // The chosen destination is a tracker that is not offered: still loading, or it failed. Never
+  // fall back to Yunoo silently, or Create would file the issue in the wrong place.
+  const unresolved =
     destinationKey !== YUNOO_DESTINATION &&
     !props.trackers.some((entry) => trackerDestinationKey(entry) === destinationKey);
+  const unresolvedName = issueTrackerPresentation(destinationKey.split("|")[1] ?? "").providerName;
   const tracker = destination === null || destination === YUNOO_DESTINATION ? null : destination;
 
   // Yunoo's own properties.
@@ -177,7 +178,7 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
       ],
     },
   ];
-  const selectedDestinationKey = resolving
+  const selectedDestinationKey = unresolved
     ? destinationKey
     : tracker === null
       ? YUNOO_DESTINATION
@@ -203,7 +204,7 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
 
   const submit = async (another: boolean) => {
     const text = title.trim();
-    if (text === "" || pending || resolving) return;
+    if (text === "" || pending || unresolved) return;
     if (tracker === null && project === undefined) return;
     setPending(true);
     let created = false;
@@ -260,7 +261,7 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
     titleRef.current?.focus();
   };
   const canCreate =
-    title.trim() !== "" && !pending && !resolving && (tracker !== null || project !== undefined);
+    title.trim() !== "" && !pending && !unresolved && (tracker !== null || project !== undefined);
 
   return (
     <DialogPopup
@@ -327,11 +328,17 @@ function NewIssueForm(props: Parameters<typeof NewIssueDialog>[0]) {
             <ChoicePill
               ariaLabel={gt`Destination`}
               value={selectedDestinationKey}
-              placeholder={resolving ? gt`Loading…` : gt`Destination`}
+              placeholder={
+                unresolved
+                  ? props.trackersPending
+                    ? gt`Loading…`
+                    : gt`${{ name: unresolvedName }} unavailable`
+                  : gt`Destination`
+              }
               groups={destinationGroups}
               onChange={changeDestination}
             />
-            {resolving ? null : tracker === null ? (
+            {unresolved ? null : tracker === null ? (
               <>
                 <ChoicePill
                   ariaLabel={gt`Status`}

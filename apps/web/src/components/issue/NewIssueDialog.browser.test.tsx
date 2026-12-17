@@ -96,6 +96,41 @@ describe("NewIssueDialog", () => {
     }
   });
 
+  it("says the last destination is unavailable when its tracker failed, and Create stays off", async () => {
+    remember(trackerDestinationKey(linear));
+    state.createInTracker.mockReset();
+    try {
+      await using screen = await render(dialog([], false));
+      await expect
+        .element(screen.getByRole("button", { name: "Destination" }))
+        .toHaveTextContent("Linear unavailable");
+      await userEvent.fill(screen.getByRole("textbox", { name: "Title" }), "Lost");
+      await expect.element(screen.getByRole("button", { name: "Create issue" })).toBeDisabled();
+      await userEvent.keyboard("{Control>}{Enter}{/Control}");
+      expect(state.createInTracker).not.toHaveBeenCalled();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
+  it("lets Yunoo be picked in the pill while the tracker does not answer", async () => {
+    remember(trackerDestinationKey(linear));
+    try {
+      await using screen = await render(dialog([], true));
+      const pill = screen.getByRole("button", { name: "Destination" });
+      await expect.element(pill).toHaveTextContent("Loading…");
+      await act(() => (pill.element() as HTMLElement).click());
+      const yunoo = screen.getByRole("menuitemradio", { name: "Yunoo" });
+      await expect.element(yunoo).toBeInTheDocument();
+      await act(() => (yunoo.element() as HTMLElement).click());
+      await expect.element(pill).toHaveTextContent("Yunoo");
+      await userEvent.fill(screen.getByRole("textbox", { name: "Title" }), "Mine");
+      await expect.element(screen.getByRole("button", { name: "Create issue" })).toBeEnabled();
+    } finally {
+      localStorage.clear();
+    }
+  });
+
   it("files in the tracker with Cmd+Enter, and again after Create and create another", async () => {
     remember(trackerDestinationKey(linear));
     state.createInTracker.mockReset();
