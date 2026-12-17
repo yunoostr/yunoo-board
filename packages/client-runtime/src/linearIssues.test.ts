@@ -161,11 +161,21 @@ describe("filterLinearIssues", () => {
     expect(run({ text: `ISSUE ${mine.number}` })).toEqual([mine.identifier]);
   });
 
-  it("shows completed issues of all time, of the past week, or none", () => {
+  it("shows completed issues of all time, of the past day, week or month, or none", () => {
     expect(run({ completed: "all" })).toContain(doneLongAgo.identifier);
     expect(run({ completed: "week" })).toEqual(expect.arrayContaining([doneLately.identifier]));
     expect(run({ completed: "week" })).not.toContain(doneLongAgo.identifier);
+    expect(run({ completed: "day" })).not.toContain(doneLately.identifier);
+    expect(run({ completed: "month" })).toContain(doneLongAgo.identifier);
     expect(run({ completed: "none" })).not.toContain(doneLately.identifier);
+  });
+
+  it("leaves sub-issues out when asked", () => {
+    const child = issue({ parentId: mine.id });
+    const shown = (subIssues: boolean) =>
+      ids(filterLinearIssues([mine, child], workspace, filter({ subIssues }), NOW));
+    expect(shown(true)).toEqual(ids([mine, child]));
+    expect(shown(false)).toEqual(ids([mine]));
   });
 });
 
@@ -182,6 +192,15 @@ describe("sortLinearIssues", () => {
     expect(ids(sortLinearIssues([urgent, none, low], "created"))[0]).toBe(low.identifier);
     expect(ids(sortLinearIssues([low, urgent, none], "title"))).toEqual(ids([none, urgent, low]));
     expect(ids(sortLinearIssues([low, none, urgent], "manual"))).toEqual(ids([urgent, none, low]));
+  });
+
+  it("turns an ordering over", () => {
+    expect(ids(sortLinearIssues([urgent, low, none], "updated", true))).toEqual(
+      ids([urgent, low, none]),
+    );
+    expect(ids(sortLinearIssues([low, urgent, none], "title", true))).toEqual(
+      ids([low, urgent, none]),
+    );
   });
 });
 

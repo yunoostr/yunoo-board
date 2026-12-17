@@ -279,6 +279,18 @@ export const LinearWorkspaceSubscribeInput = Schema.Struct({
 });
 export type LinearWorkspaceSubscribeInput = typeof LinearWorkspaceSubscribeInput.Type;
 
+/** A saved view of one connected Linear account. */
+export const LinearViewIssuesInput = Schema.Struct({
+  accountId: Schema.optional(IssueTrackerAccountId),
+  /** Linear's ids are UUIDs; the bound keeps a stray value out of the server's cache. */
+  viewId: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
+});
+export type LinearViewIssuesInput = typeof LinearViewIssuesInput.Type;
+
+/** The issues Linear lists in a view, archived ones aside. */
+export const LinearViewIssues = Schema.Struct({ issueIds: Schema.Array(LinearId) });
+export type LinearViewIssues = typeof LinearViewIssues.Type;
+
 /** A connected Linear account. `organization` is null until the server first reaches it. */
 export const LinearWorkspaceAccount = Schema.Struct({
   accountId: Schema.optional(IssueTrackerAccountId),

@@ -6,7 +6,7 @@ import {
   WS_METHODS,
 } from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -49,24 +49,69 @@ export function applyLinearWorkspaceEvent(
   }
 }
 
+interface ViewIssuesSignal {
+  readonly issues: ReadonlyArray<LinearIssue> | null;
+  readonly viewUpdatedAt: string | null;
+}
+
+/**
+ * Changes with the copy's issues, whose array only a snapshot, upserted or removed issues
+ * replace, and with the view's own edits; not with sync status or other workspace records.
+ */
+export const viewIssuesSignal = (
+  copy: Atom.Atom<AsyncResult.AsyncResult<LinearWorkspaceCopy, unknown>>,
+  viewId: string,
+): Atom.Atom<ViewIssuesSignal> =>
+  Atom.make((get): ViewIssuesSignal => {
+    const result = get(copy);
+    if (result._tag !== "Success") return { issues: null, viewUpdatedAt: null };
+    return {
+      issues: result.value.issues,
+      viewUpdatedAt:
+        result.value.workspace.views.find((view) => view.id === viewId)?.updatedAt ?? null,
+    };
+  }).pipe(
+    Atom.withEquality<ViewIssuesSignal>(
+      (left, right) => left.issues === right.issues && left.viewUpdatedAt === right.viewUpdatedAt,
+    ),
+  );
+
 export function createLinearWorkspaceEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  /** One account's workspace and issues, kept current while subscribed. */
+  const copy = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:linear:workspace",
+    tag: WS_METHODS.linearSubscribeWorkspace,
+    transform: (events) =>
+      events.pipe(
+        Stream.scan((): LinearWorkspaceCopy | null => null, applyLinearWorkspaceEvent),
+        // The seed, and anything before the snapshot, is not a copy.
+        Stream.filter((copy): copy is LinearWorkspaceCopy => copy !== null),
+      ),
+  });
   return {
     /** The connected Linear accounts and the workspace each reaches. */
     workspaces: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:linear:workspaces",
       tag: WS_METHODS.linearListWorkspaces,
     }),
-    /** One account's workspace and issues, kept current while subscribed. */
-    copy: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-      label: "environment-data:linear:workspace",
-      tag: WS_METHODS.linearSubscribeWorkspace,
-      transform: (events) =>
-        events.pipe(
-          Stream.scan((): LinearWorkspaceCopy | null => null, applyLinearWorkspaceEvent),
-          // The seed, and anything before the snapshot, is not a copy.
-          Stream.filter((copy): copy is LinearWorkspaceCopy => copy !== null),
+    copy,
+    /**
+     * The issues Linear lists in a view the client cannot filter itself, asked again when the
+     * copy's issues change (a snapshot, upserted or removed issues) or the view itself does; the
+     * server answers from a 30-second memo.
+     */
+    viewIssues: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:linear:view-issues",
+      tag: WS_METHODS.linearViewIssues,
+      refreshTrigger: ({ environmentId, input }) =>
+        viewIssuesSignal(
+          copy({
+            environmentId,
+            input: input.accountId === undefined ? {} : { accountId: input.accountId },
+          }),
+          input.viewId,
         ),
     }),
   };

@@ -68,13 +68,21 @@ interface IssuesVariables {
   readonly after: string | null;
   readonly filter: { readonly updatedAt?: { readonly gte?: string } } | null;
   readonly includeArchived: boolean;
+  /** A saved view's id, for its issues. */
+  readonly id?: string;
 }
 
 /** Answers each workspace query the way Linear would, from records a test can change. */
 function fakeLinear(count: number) {
   const issues = new Map<string, IssueNode>();
   for (let number = 1; number <= count; number++) issues.set(`iss_${number}`, issueNode(number));
-  const state = { online: true, connected: true };
+  const state = {
+    online: true,
+    connected: true,
+    /** Linear refuses to list the issues the viewer follows. */
+    subscribedFails: false,
+    viewName: "Urgent",
+  };
   /** The issues the key's own user follows. */
   const followed = new Set<string>();
   const requests: Array<{ readonly operation: string; readonly variables: IssuesVariables }> = [];
@@ -174,7 +182,7 @@ function fakeLinear(count: number) {
             nodes: [
               {
                 id: "view_urgent",
-                name: "Urgent",
+                name: state.viewName,
                 description: null,
                 icon: null,
                 color: null,
@@ -231,7 +239,21 @@ function fakeLinear(count: number) {
           },
         };
       }
+      case "YunooWorkspaceViewIssues":
+        return variables.id === "view_urgent"
+          ? {
+              customView: {
+                issues: {
+                  nodes: live()
+                    .filter((issue) => issue.priority === 1)
+                    .map((issue) => ({ id: issue.id })),
+                  pageInfo: PAGE,
+                },
+              },
+            }
+          : undefined;
       case "YunooWorkspaceSubscribedIssues":
+        if (state.subscribedFails) return undefined;
         return {
           issues: {
             nodes: live()
@@ -489,6 +511,112 @@ describe("LinearWorkspaces", () => {
         ["iss_1", false],
         ["iss_2", true],
       ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("keeps `subscribed` as it was when only the followed issues cannot be read", () => {
+    const linear = fakeLinear(3);
+    linear.followed.add("iss_1");
+    return Effect.gen(function* () {
+      const events = yield* subscribe();
+      const snapshot = yield* Queue.take(events);
+      expect(
+        snapshot.type === "snapshot" &&
+          snapshot.issues.find((issue) => issue.id === "iss_1")?.subscribed,
+      ).toBe(true);
+      expect((yield* Queue.take(events)).type).toBe("status");
+
+      linear.state.subscribedFails = true;
+      linear.followed.delete("iss_1");
+      linear.state.viewName = "Urgent issues";
+      for (let turn = 0; turn < 20; turn++) yield* Effect.yieldNow;
+      yield* TestClock.adjust("5 minutes");
+
+      // The rest of the workspace is read, with no failure and no change to iss_1.
+      const workspace = yield* Queue.take(events);
+      expect(workspace.type === "workspace" && workspace.workspace.views[0]?.name).toBe(
+        "Urgent issues",
+      );
+      expect(yield* Queue.size(events)).toBe(0);
+      const again = yield* Queue.take(yield* subscribe());
+      expect(
+        again.type === "snapshot" && again.issues.find((issue) => issue.id === "iss_1")?.subscribed,
+      ).toBe(true);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("asks Linear for a view's issues once per view and 30 seconds", () => {
+    const linear = fakeLinear(6);
+    const viewCalls = () =>
+      linear.requests.filter((request) => request.operation === "YunooWorkspaceViewIssues").length;
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      // Two clients at once, then a third right after: one call to Linear.
+      const [first, second] = yield* Effect.all(
+        [
+          workspaces.viewIssueIds(null, "view_urgent"),
+          workspaces.viewIssueIds(null, "view_urgent"),
+        ],
+        { concurrency: "unbounded" },
+      );
+      expect(first).toEqual({ issueIds: ["iss_1", "iss_6"] });
+      expect(second).toEqual(first);
+      yield* workspaces.viewIssueIds(null, "view_urgent");
+      expect(viewCalls()).toBe(1);
+
+      // Thirty seconds on, Linear is asked again and the answer follows it.
+      linear.issues.set("iss_2", { ...issueNode(2), priority: 1 });
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
+        issueIds: ["iss_1", "iss_2", "iss_6"],
+      });
+      expect(viewCalls()).toBe(2);
+
+      const missing = yield* workspaces.viewIssueIds(null, "view_gone").pipe(Effect.exit);
+      expect(Exit.isFailure(missing) && JSON.stringify(missing.cause)).toContain("failed");
+
+      linear.state.connected = false;
+      yield* TestClock.adjust("30 seconds");
+      const disconnected = yield* workspaces.viewIssueIds(null, "view_urgent").pipe(Effect.exit);
+      expect(Exit.isFailure(disconnected) && JSON.stringify(disconnected.cause)).toContain(
+        "not-connected",
+      );
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("asks Linear again for a view once the copy's issues change, within 30 seconds", () => {
+    const linear = fakeLinear(6);
+    const viewCalls = () =>
+      linear.requests.filter((request) => request.operation === "YunooWorkspaceViewIssues").length;
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const events = yield* subscribe();
+      expect((yield* Queue.take(events)).type).toBe("snapshot");
+      expect((yield* Queue.take(events)).type).toBe("status");
+      expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
+        issueIds: ["iss_1", "iss_6"],
+      });
+
+      // An issue enters the view: the copy gets it, and the client's next ask must see it too.
+      linear.issues.set("iss_2", { ...issueNode(2, 50), priority: 1 });
+      yield* workspaces.refresh(null);
+      expect((yield* Queue.take(events)).type).toBe("upserted");
+      expect(yield* workspaces.viewIssueIds(null, "view_urgent")).toEqual({
+        issueIds: ["iss_1", "iss_2", "iss_6"],
+      });
+      expect(viewCalls()).toBe(2);
+      // Nothing changed since: the answer is reused.
+      yield* workspaces.viewIssueIds(null, "view_urgent");
+      expect(viewCalls()).toBe(2);
     }).pipe(
       Effect.scoped,
       Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),

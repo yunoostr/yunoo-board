@@ -519,6 +519,8 @@ import {
   LinearWorkspaceEvent,
   LinearWorkspaceList,
   LinearWorkspaceSubscribeInput,
+  LinearViewIssues,
+  LinearViewIssuesInput,
 } from "./linear.ts";
 import {
   ProjectCloneActionInput,
@@ -814,6 +816,7 @@ export const WS_METHODS = {
   issueTrackersBindProject: "issueTrackers.bindProject",
   linearListWorkspaces: "linear.listWorkspaces",
   linearSubscribeWorkspace: "linear.subscribeWorkspace",
+  linearViewIssues: "linear.viewIssues",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1711,6 +1714,16 @@ const WsLinearSubscribeWorkspaceRpc = Rpc.make(WS_METHODS.linearSubscribeWorkspa
   success: LinearWorkspaceEvent,
   error: LinearRpcError,
   stream: true,
+});
+
+/**
+ * The issues Linear lists in a saved view, read from Linear on each call: for a view whose
+ * filter the client cannot run on its copy.
+ */
+const WsLinearViewIssuesRpc = Rpc.make(WS_METHODS.linearViewIssues, {
+  payload: LinearViewIssuesInput,
+  success: LinearViewIssues,
+  error: LinearRpcError,
 });
 
 const WsSourceControlLookupRepositoryRpc = Rpc.make(WS_METHODS.sourceControlLookupRepository, {
@@ -2926,6 +2939,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsIssueTrackersBindProjectRpc,
   WsLinearListWorkspacesRpc,
   WsLinearSubscribeWorkspaceRpc,
+  WsLinearViewIssuesRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,

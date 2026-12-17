@@ -732,6 +732,10 @@
       "types": "./src/linearIssues.ts",
       "default": "./src/linearIssues.ts"
     },
+    "./linear-views": {
+      "types": "./src/linearViews.ts",
+      "default": "./src/linearViews.ts"
+    },
     "./issue-list": {
       "types": "./src/issueList.ts",
       "default": "./src/issueList.ts"

@@ -84,3 +84,22 @@ export function useLinearWorkspaceCopy(target: LinearWorkspaceTarget | null) {
   const status = useEnvironmentQuerySelector(atom, serverFeatureStatus);
   return { copy: query.data, error: query.error, status };
 }
+
+/**
+ * The issues Linear lists in a saved view whose filter the client cannot run, asked again
+ * whenever the copy changes. Null target or view: nothing is asked.
+ */
+export function useLinearViewIssues(target: LinearWorkspaceTarget | null, viewId: string | null) {
+  const atom =
+    target === null || viewId === null
+      ? null
+      : linearWorkspaceEnvironment.viewIssues({
+          environmentId: target.environmentId,
+          input: {
+            viewId,
+            ...(target.accountId === undefined ? {} : { accountId: target.accountId }),
+          },
+        });
+  const query = useEnvironmentQuery(atom);
+  return { issueIds: query.data?.issueIds ?? null, error: query.error };
+}

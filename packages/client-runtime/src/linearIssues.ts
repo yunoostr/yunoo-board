@@ -5,12 +5,13 @@ import type {
   ProjectId,
 } from "@yunoo/contracts";
 import { issueTrackerBindingScopes } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 
 /**
  * The Linear source of the issues page filters, groups and sorts the server's copy of a workspace
- * on the client, so a change of view costs no request. A filter is a list of conditions that must
- * all hold, each met by any of its values: the shape of a Linear view's `filterData`, whose `and`
- * of `{ field: { in: [...] } }` translates one condition per field.
+ * on the client, so a change of view costs no request. A filter is a tree of conditions under
+ * `and` and `or`, each comparing one field of the issue: the shape of a Linear view's
+ * `filterData`, which `linearViews.ts` translates.
  */
 
 /** Stands for the viewer in a condition, as Linear's `isMe`. */
@@ -28,20 +29,76 @@ export const LINEAR_FILTER_FIELDS = [
   "priority",
   "team",
   "cycle",
+  "parent",
+  /** The issue's own id. */
+  "issue",
+  "number",
+  "estimate",
+  "title",
+  "createdAt",
+  "updatedAt",
+  "startedAt",
+  "completedAt",
+  "canceledAt",
+  "dueDate",
 ] as const;
 export type LinearFilterField = (typeof LINEAR_FILTER_FIELDS)[number];
 
-/** A record id, a state type, a priority, `LINEAR_ME`, or null for "none". */
+/** Fields holding an instant, compared in time; `dueDate` by the day. */
+const DATE_FIELDS: ReadonlySet<LinearFilterField> = new Set([
+  "createdAt",
+  "updatedAt",
+  "startedAt",
+  "completedAt",
+  "canceledAt",
+  "dueDate",
+]);
+
+/**
+ * A record id, a state type, a priority, `LINEAR_ME`, a text, or null for "none". A date is an
+ * ISO instant or day, or an ISO duration from now, as `-P2W`, the way Linear writes both.
+ */
 export type LinearFilterValue = string | number | null;
+
+/**
+ * `in` holds when the issue has any of the values, `nin` when it has none of them. The orderings
+ * and the text operators compare the issue's value, when it has one, with the first value.
+ */
+export type LinearFilterOperator =
+  | "in"
+  | "nin"
+  | "gt"
+  | "gte"
+  | "lt"
+  | "lte"
+  | "contains"
+  | "notContains"
+  | "startsWith"
+  | "notStartsWith"
+  | "endsWith"
+  | "notEndsWith";
 
 export interface LinearIssueCondition {
   readonly field: LinearFilterField;
-  /** Any of them; an empty list holds for every issue. */
+  /** `in` when absent. */
+  readonly operator?: LinearFilterOperator | undefined;
+  /** For `in`, an empty list holds for every issue. */
   readonly values: ReadonlyArray<LinearFilterValue>;
+  /** Text compares whatever the case. */
+  readonly ignoreCase?: boolean | undefined;
+  /** Text compares whatever the accents. */
+  readonly ignoreAccents?: boolean | undefined;
 }
 
+/** A condition, or nodes that must all (`and`) or any (`or`) hold. An empty `or` holds for none. */
+export type LinearIssueFilterNode =
+  | LinearIssueCondition
+  | { readonly and: ReadonlyArray<LinearIssueFilterNode> }
+  | { readonly or: ReadonlyArray<LinearIssueFilterNode> };
+
 /** How long completed and canceled issues stay listed, as Linear's `showCompletedIssues`. */
-export type LinearCompletedIssues = "all" | "week" | "none";
+export const LINEAR_COMPLETED_ISSUES = ["all", "day", "week", "month", "none"] as const;
+export type LinearCompletedIssues = (typeof LINEAR_COMPLETED_ISSUES)[number];
 
 export const LINEAR_GROUPINGS = [
   "status",
@@ -90,7 +147,13 @@ const LINEAR_STATE_TYPES = [
 export const LINEAR_PRIORITIES = [1, 2, 3, 4, 0] as const;
 
 const CLOSED_TYPES: ReadonlySet<string> = new Set(["completed", "canceled"]);
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** How far back a closed issue stays listed. */
+const COMPLETED_WINDOW: Record<Exclude<LinearCompletedIssues, "all" | "none">, number> = {
+  day: DAY_MS,
+  week: 7 * DAY_MS,
+  month: 30 * DAY_MS,
+};
 
 const typeRank = (type: string) => {
   const index = LINEAR_STATE_TYPES.indexOf(type as (typeof LINEAR_STATE_TYPES)[number]);
@@ -129,17 +192,145 @@ function valuesOf(
       return [issue.teamId];
     case "cycle":
       return [issue.cycleId];
+    case "parent":
+      return [issue.parentId];
+    case "issue":
+      return [issue.id];
+    case "number":
+      return [issue.number];
+    case "estimate":
+      return [issue.estimate];
+    case "title":
+      return [issue.title];
+    case "createdAt":
+    case "updatedAt":
+    case "startedAt":
+    case "completedAt":
+    case "canceledAt":
+    case "dueDate":
+      return [issue[field]];
   }
 }
 
+const ISO_DURATION =
+  /^(-)?P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/u;
+
+/** An ISO instant, day or duration from `now` in epoch milliseconds; NaN when it is none. */
+export function linearDateValue(value: string, now: number): number {
+  const duration = ISO_DURATION.exec(value);
+  if (duration === null || value === "P" || value === "-P") return Date.parse(value);
+  const [, minus, years, months, weeks, days, hours, minutes, seconds] = duration;
+  const sign = minus === undefined ? 1 : -1;
+  const count = (part: string | undefined) => sign * Number(part ?? 0);
+  return DateTime.toEpochMillis(
+    DateTime.add(DateTime.makeUnsafe(now), {
+      years: count(years),
+      months: count(months),
+      weeks: count(weeks),
+      days: count(days),
+      hours: count(hours),
+      minutes: count(minutes),
+      seconds: count(seconds),
+    }),
+  );
+}
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+/** The day an instant falls on where the viewer is, as `2026-12-31`. */
+const localDay = (millis: number) =>
+  DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(millis), DateTime.zoneMakeLocal()));
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+
+type Comparable = string | number | null;
+
+/** The node as a test of one issue, its values worked out once. */
+function compileNode(
+  node: LinearIssueFilterNode,
+  context: {
+    readonly stateTypes: ReadonlyMap<string, string>;
+    readonly viewerId: string;
+    readonly now: number;
+  },
+): (issue: LinearIssue) => boolean {
+  if ("and" in node) {
+    const tests = node.and.map((child) => compileNode(child, context));
+    return (issue) => tests.every((test) => test(issue));
+  }
+  if ("or" in node) {
+    const tests = node.or.map((child) => compileNode(child, context));
+    return (issue) => tests.some((test) => test(issue));
+  }
+  const { field, values } = node;
+  const operator = node.operator ?? "in";
+  const date = DATE_FIELDS.has(field);
+  const day = field === "dueDate";
+  const normalize = (value: LinearFilterValue, wanted: boolean): Comparable => {
+    if (value === null) return null;
+    if (wanted && value === LINEAR_ME) return context.viewerId;
+    if (day && typeof value === "string") {
+      // A due date is a calendar day; an instant or a duration counts by the viewer's day.
+      return CALENDAR_DAY.test(value) ? value : localDay(linearDateValue(value, context.now));
+    }
+    if (date && typeof value === "string") {
+      return wanted ? linearDateValue(value, context.now) : Date.parse(value);
+    }
+    if (typeof value !== "string") return value;
+    const text = node.ignoreAccents === true ? withoutAccents(value) : value;
+    return node.ignoreCase === true ? text.toLowerCase() : text;
+  };
+  const held = (issue: LinearIssue) =>
+    valuesOf(issue, field, context.stateTypes, context.viewerId).map((value) =>
+      normalize(value, false),
+    );
+  if (operator === "in" || operator === "nin") {
+    if (operator === "in" && values.length === 0) return () => true;
+    const wanted = new Set(values.map((value) => normalize(value, true)));
+    const found = (issue: LinearIssue) => held(issue).some((value) => wanted.has(value));
+    return operator === "in" ? found : (issue) => !found(issue);
+  }
+  const target = normalize(values[0] ?? null, true);
+  if (target === null) return () => false;
+  const compare = (value: Comparable): boolean => {
+    if (value === null) return false;
+    const text = String(value);
+    const goal = String(target);
+    switch (operator) {
+      case "gt":
+        return value > target;
+      case "gte":
+        return value >= target;
+      case "lt":
+        return value < target;
+      case "lte":
+        return value <= target;
+      case "contains":
+        return text.includes(goal);
+      case "notContains":
+        return !text.includes(goal);
+      case "startsWith":
+        return text.startsWith(goal);
+      case "notStartsWith":
+        return !text.startsWith(goal);
+      case "endsWith":
+        return text.endsWith(goal);
+      case "notEndsWith":
+        return !text.endsWith(goal);
+    }
+  };
+  return (issue) => held(issue).some(compare);
+}
+
 export interface LinearIssueFilter {
-  readonly conditions: ReadonlyArray<LinearIssueCondition>;
+  /** Each must hold. */
+  readonly conditions: ReadonlyArray<LinearIssueFilterNode>;
   /** Found in the key or the title, whatever the case. */
   readonly text: string;
   readonly completed: LinearCompletedIssues;
+  /** False leaves sub-issues out, as Linear's `showSubIssues`. */
+  readonly subIssues?: boolean | undefined;
 }
 
-/** The issues the filter keeps, in the order given. `now` dates "this week". */
+/** The issues the filter keeps, in the order given. `now` dates "this week" and durations. */
 export function filterLinearIssues(
   issues: ReadonlyArray<LinearIssue>,
   workspace: Pick<LinearWorkspace, "states" | "viewerId">,
@@ -147,21 +338,21 @@ export function filterLinearIssues(
   now: number,
 ): ReadonlyArray<LinearIssue> {
   const stateTypes = new Map(workspace.states.map((state) => [state.id, state.type]));
-  const conditions = filter.conditions
-    .filter((condition) => condition.values.length > 0)
-    .map((condition) => ({
-      field: condition.field,
-      values: new Set(
-        condition.values.map((value) => (value === LINEAR_ME ? workspace.viewerId : value)),
-      ),
-    }));
+  const test = compileNode(
+    { and: filter.conditions },
+    { stateTypes, viewerId: workspace.viewerId, now },
+  );
   const text = filter.text.trim().toLowerCase();
+  const { completed } = filter;
   return issues.filter((issue) => {
     const type = stateTypes.get(issue.stateId);
-    if (type !== undefined && CLOSED_TYPES.has(type) && filter.completed !== "all") {
+    if (type !== undefined && CLOSED_TYPES.has(type) && completed !== "all") {
       const closedAt = issue.completedAt ?? issue.canceledAt ?? issue.updatedAt;
-      if (filter.completed === "none" || Date.parse(closedAt) < now - WEEK_MS) return false;
+      if (completed === "none" || Date.parse(closedAt) < now - COMPLETED_WINDOW[completed]) {
+        return false;
+      }
     }
+    if (filter.subIssues === false && issue.parentId !== null) return false;
     if (
       text &&
       !issue.identifier.toLowerCase().includes(text) &&
@@ -169,18 +360,20 @@ export function filterLinearIssues(
     ) {
       return false;
     }
-    return conditions.every(({ field, values }) =>
-      valuesOf(issue, field, stateTypes, workspace.viewerId).some((value) => values.has(value)),
-    );
+    return test(issue);
   });
 }
 
 const newerFirst = (left: string, right: string) => right.localeCompare(left);
 
-/** Sorts a copy; ties fall to the newest update, then the key, so the order never jumps. */
+/**
+ * Sorts a copy; ties fall to the newest update, then the key, so the order never jumps. Each
+ * ordering has its own way round (newest, A to Z, urgent first); `reversed` turns it over.
+ */
 export function sortLinearIssues(
   issues: ReadonlyArray<LinearIssue>,
   ordering: LinearIssueOrdering,
+  reversed = false,
 ): ReadonlyArray<LinearIssue> {
   const primary = (left: LinearIssue, right: LinearIssue): number => {
     switch (ordering) {
@@ -190,7 +383,7 @@ export function sortLinearIssues(
           left.prioritySortOrder - right.prioritySortOrder
         );
       case "updated":
-        return 0;
+        return newerFirst(left.updatedAt, right.updatedAt);
       case "created":
         return newerFirst(left.createdAt, right.createdAt);
       case "title":
@@ -199,9 +392,10 @@ export function sortLinearIssues(
         return left.sortOrder - right.sortOrder;
     }
   };
+  const way = reversed ? -1 : 1;
   return [...issues].sort(
     (left, right) =>
-      primary(left, right) ||
+      way * primary(left, right) ||
       newerFirst(left.updatedAt, right.updatedAt) ||
       left.identifier.localeCompare(right.identifier),
   );

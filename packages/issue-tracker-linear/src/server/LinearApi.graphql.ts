@@ -987,6 +987,41 @@ export declare namespace YunooWorkspaceSubscribedIssues {
   export type Result = typeof YunooWorkspaceSubscribedIssues.result.Type
 }
 
+/** A custom view built from a saved filter, sort, and grouping configuration. Views can be personal (visible only to the owner) or shared with the entire workspace. They define which issues, projects, initiatives, or feed items are displayed and how they are organized. Views can optionally be scoped to a team, project, or initiative. */
+export const YunooWorkspaceViewIssuesCustomViewCustomView = Schema.Struct({
+  /** Issues matching the custom view's issue filter. Returns an empty connection if the view's modelName is not "Issue". */
+  issues: YunooWorkspaceSubscribedIssuesIssuesIssueConnection
+})
+export interface YunooWorkspaceViewIssuesCustomViewCustomView extends Schema.Struct.Type<typeof YunooWorkspaceViewIssuesCustomViewCustomView.fields> {}
+
+/** `query YunooWorkspaceViewIssues` */
+export const YunooWorkspaceViewIssues = GraphQL.query("YunooWorkspaceViewIssues", {
+  document: {
+    variables: [
+      { name: "id", body: "String!" },
+      { name: "after", body: "String" }
+    ],
+    selections: [
+      { name: "customView", body: ["(id:$", "id", "){issues(first:250 after:$", "after", "){nodes{id}pageInfo{...LinearPageInfo}}}"] }
+    ],
+    fragments: [
+      { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
+    ]
+  },
+  variables: {
+    id: Schema.String,
+    after: Schema.optional(Schema.NullOr(Schema.String))
+  },
+  result: Schema.Struct({
+    /** One specific custom view, looked up by ID or slug. */
+    customView: YunooWorkspaceViewIssuesCustomViewCustomView
+  })
+})
+export declare namespace YunooWorkspaceViewIssues {
+  export type Variables = typeof YunooWorkspaceViewIssues.variables.Type
+  export type Result = typeof YunooWorkspaceViewIssues.result.Type
+}
+
 export const YunooWorkspaceIssuesIssuesIssueConnection = Schema.Struct({
   nodes: Schema.Array(LinearWorkspaceIssue),
   pageInfo: LinearPageInfo
@@ -1595,11 +1630,11 @@ export const ParentFavorite = Schema.Struct({
 export interface ParentFavorite extends Schema.Struct.Type<typeof ParentFavorite.fields> {}
 
 /** A custom view built from a saved filter, sort, and grouping configuration. Views can be personal (visible only to the owner) or shared with the entire workspace. They define which issues, projects, initiatives, or feed items are displayed and how they are organized. Views can optionally be scoped to a team, project, or initiative. */
-export const CustomViewCustomView = Schema.Struct({
+export const NodesCustomViewCustomView = Schema.Struct({
   /** The unique identifier of the entity. */
   id: Shared.ID
 })
-export interface CustomViewCustomView extends Schema.Struct.Type<typeof CustomViewCustomView.fields> {}
+export interface NodesCustomViewCustomView extends Schema.Struct.Type<typeof NodesCustomViewCustomView.fields> {}
 
 /** A user's bookmarked item that appears in their sidebar for quick access. Favorites can reference various entity types including issues, projects, cycles, views, documents, initiatives, labels, users, customers, dashboards, pull requests, and Agent conversations. Favorites can be organized into folders and ordered by the user. Each favorite is owned by a single user and links to exactly one target entity (or is a folder containing other favorites). */
 export const NodesFavorite = Schema.Struct({
@@ -1616,7 +1651,7 @@ export const NodesFavorite = Schema.Struct({
   /** The parent folder of the favorite. Null if the favorite is at the top level of the sidebar. Only favorites of type 'folder' can be parents. */
   parent: Schema.NullOr(ParentFavorite),
   /** The favorited custom view. */
-  customView: Schema.NullOr(CustomViewCustomView),
+  customView: Schema.NullOr(NodesCustomViewCustomView),
   /** The favorited project. */
   project: Schema.NullOr(ProjectProject),
   /** The favorited cycle. */
@@ -1659,4 +1694,4 @@ export declare namespace YunooWorkspaceFavorites {
 }
 
 /** Every operation in LinearApi.graphql. */
-export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceSubscribedIssues, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)
+export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceSubscribedIssues, YunooWorkspaceViewIssues, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)

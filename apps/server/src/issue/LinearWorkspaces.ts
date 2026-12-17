@@ -11,6 +11,7 @@ import {
   LinearWorkspaceError,
   type LinearWorkspaceEvent,
   type LinearWorkspaceList,
+  type LinearViewIssues,
   LinearSyncStatus,
 } from "@yunoo/contracts";
 import * as LinearDriver from "@yunoo/issue-tracker-linear/server/driver";
@@ -19,6 +20,7 @@ import * as IssueTrackerHost from "@yunoo/source-control-core/server/IssueTracke
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -41,6 +43,22 @@ const REFRESH_EVERY = Duration.seconds(30);
 const WORKSPACE_EVERY = Duration.minutes(5);
 /** A copy nobody watches stays in memory this long, so reopening the page skips SQLite. */
 const IDLE_TTL = Duration.minutes(1);
+/**
+ * How long Linear's answer for a view's issues is reused, unless the copy's issues change first.
+ * Every client asks whenever its copy changes; this keeps it to one Linear call per view.
+ */
+const VIEW_ISSUES_TTL = Duration.seconds(30);
+/** Answers kept before settled, expired or outdated ones are swept. */
+const VIEW_ISSUES_KEPT = 256;
+
+/** Linear's answer for one view, while asked or once given. */
+interface ViewIssuesMemo {
+  readonly answer: Deferred.Deferred<LinearViewIssues, LinearWorkspaceError>;
+  /** When Linear answered, in epoch milliseconds; null while asked. */
+  settledAt: number | null;
+  /** The copy's issues changed since Linear was asked: the answer may miss them. */
+  outdated: boolean;
+}
 
 const WorkspaceJson = Schema.fromJsonString(LinearWorkspace);
 const IssueJson = Schema.fromJsonString(LinearIssue);
@@ -58,6 +76,14 @@ export class LinearWorkspaces extends Context.Service<
     readonly events: (
       accountId: IssueTrackerAccountId | null,
     ) => Stream.Stream<LinearWorkspaceEvent, LinearWorkspaceError>;
+    /**
+     * The issues Linear lists in a saved view, asked of Linear each time: for a view whose
+     * filter the client cannot run on the copy.
+     */
+    readonly viewIssueIds: (
+      accountId: IssueTrackerAccountId | null,
+      viewId: string,
+    ) => Effect.Effect<LinearViewIssues, LinearWorkspaceError>;
     /** Reads a watched copy again now, after a write to Linear. Nobody watching, it waits. */
     readonly refresh: (accountId: IssueTrackerAccountId | null) => Effect.Effect<void>;
     /** Drops the copy of an account whose key was removed. */
@@ -110,6 +136,12 @@ const storageError = (cause: unknown) =>
       ),
     ),
   );
+
+const notConnected = () =>
+  new LinearWorkspaceError({
+    reason: "not-connected",
+    detail: "This Linear account has no key saved on the server.",
+  });
 
 const fromTrackerError = (error: IssueTrackerError) =>
   new LinearWorkspaceError({
@@ -165,6 +197,16 @@ const make = Effect.gen(function* () {
   const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
   const host = yield* IssueTrackerHost.IssueTrackerHost;
   const reader = yield* LinearDriver.makeWorkspaceReader;
+  const scope = yield* Effect.scope;
+  /** Linear's answers for views, by account key and view id. */
+  const viewMemos = new Map<string, ViewIssuesMemo>();
+  const viewMemoKey = (accountId: IssueTrackerAccountId | null, viewId: string) =>
+    `${accountKey(accountId)}\n${viewId}`;
+  /** The account's issues changed: its views' answers, given or still asked, may miss that. */
+  const outdateViewIssues = (accountId: IssueTrackerAccountId | null) => {
+    const prefix = `${accountKey(accountId)}\n`;
+    for (const [key, memo] of viewMemos) if (key.startsWith(prefix)) memo.outdated = true;
+  };
 
   const as =
     (accountId: IssueTrackerAccountId | null) =>
@@ -258,10 +300,7 @@ const make = Effect.gen(function* () {
   /** One pass against Linear. Fails without touching the copy, which stays as it was. */
   const pass = Effect.fn("LinearWorkspaces.pass")(function* (live: Live) {
     if (!(yield* connected(live.accountId))) {
-      return yield* new LinearWorkspaceError({
-        reason: "not-connected",
-        detail: "This Linear account has no key saved on the server.",
-      });
+      return yield* notConnected();
     }
     const now = yield* Clock.currentTimeMillis;
     const syncedAt = DateTime.formatIso(DateTime.makeUnsafe(now));
@@ -313,16 +352,19 @@ const make = Effect.gen(function* () {
       if (now - live.workspaceReadAt >= Duration.toMillis(WORKSPACE_EVERY) || pointsElsewhere) {
         const read = yield* readWorkspace;
         issueCount = read.issueCount;
-        // Following an issue leaves its updatedAt alone, so no change list carries it.
-        const followed = new Set(read.subscribedIssueIds);
-        const changed = new Map(upserted.map((issue) => [issue.id, issue]));
-        for (const issue of issues.values()) {
-          if (issue.subscribed === followed.has(issue.id)) continue;
-          const fixed = { ...issue, subscribed: !issue.subscribed };
-          issues.set(issue.id, fixed);
-          changed.set(issue.id, fixed);
+        // Following an issue leaves its updatedAt alone, so no change list carries it. When
+        // Linear did not list the followed issues, `subscribed` stays as the copy has it.
+        if (read.subscribedIssueIds !== null) {
+          const followed = new Set(read.subscribedIssueIds);
+          const changed = new Map(upserted.map((issue) => [issue.id, issue]));
+          for (const issue of issues.values()) {
+            if (issue.subscribed === followed.has(issue.id)) continue;
+            const fixed = { ...issue, subscribed: !issue.subscribed };
+            issues.set(issue.id, fixed);
+            changed.set(issue.id, fixed);
+          }
+          upserted = [...changed.values()];
         }
-        upserted = [...changed.values()];
         // A new key for the same account may reach another workspace entirely.
         const moved = read.workspace.organization.id !== previous.workspace.organization.id;
         workspace = read.workspace;
@@ -353,6 +395,8 @@ const make = Effect.gen(function* () {
           ...(upserted.length === 0 ? [] : [{ type: "upserted" as const, issues: upserted }]),
           ...(removed.length === 0 ? [] : [{ type: "removed" as const, issueIds: removed }]),
         ];
+    // Before subscribers hear of it, so the view answers they ask for next are read again.
+    if (full || upserted.length > 0 || removed.length > 0) outdateViewIssues(live.accountId);
     yield* live.publishing.withPermits(1)(
       Effect.andThen(Ref.set(live.copy, copy), PubSub.publishAll(live.changes, events)),
     );
@@ -501,6 +545,65 @@ const make = Effect.gen(function* () {
       }),
     );
 
+  const askViewIssues = Effect.fnUntraced(function* (
+    accountId: IssueTrackerAccountId | null,
+    viewId: string,
+  ) {
+    if (!(yield* connected(accountId))) {
+      return yield* notConnected();
+    }
+    return { issueIds: yield* linear(accountId, reader.readViewIssueIds(viewId)) };
+  });
+
+  /**
+   * One call in flight per view, and its answer, or refusal, kept 30 seconds or until the copy's
+   * issues change: every client asks at each change, and a burst against Linear's quota would
+   * stall the copy too. A call asked before a change is waited for, then asked again.
+   */
+  const viewIssueIds: LinearWorkspaces["Service"]["viewIssueIds"] = Effect.fn(
+    "LinearWorkspaces.viewIssueIds",
+  )(function* (accountId, viewId) {
+    const key = viewMemoKey(accountId, viewId);
+    const ttl = Duration.toMillis(VIEW_ISSUES_TTL);
+    while (true) {
+      const now = yield* Clock.currentTimeMillis;
+      const memo = viewMemos.get(key);
+      if (memo !== undefined && memo.settledAt === null) {
+        const exit = yield* Effect.exit(Deferred.await(memo.answer));
+        if (!memo.outdated) return yield* exit;
+        continue;
+      }
+      if (memo !== undefined && memo.settledAt !== null) {
+        if (!memo.outdated && now - memo.settledAt < ttl) return yield* Deferred.await(memo.answer);
+      }
+      // From the lookup to here nothing yields, so no other caller starts a second call.
+      if (viewMemos.size >= VIEW_ISSUES_KEPT) {
+        for (const [other, entry] of viewMemos) {
+          if (entry.settledAt !== null && (entry.outdated || now - entry.settledAt >= ttl)) {
+            viewMemos.delete(other);
+          }
+        }
+      }
+      const fresh: ViewIssuesMemo = {
+        answer: Deferred.makeUnsafe<LinearViewIssues, LinearWorkspaceError>(),
+        settledAt: null,
+        outdated: false,
+      };
+      viewMemos.set(key, fresh);
+      // In the service's scope: a caller that leaves does not strand the others waiting.
+      yield* askViewIssues(accountId, viewId).pipe(
+        Effect.exit,
+        Effect.flatMap((exit) =>
+          Effect.flatMap(Clock.currentTimeMillis, (settledAt) => {
+            fresh.settledAt = settledAt;
+            return Deferred.done(fresh.answer, exit);
+          }),
+        ),
+        Effect.forkIn(scope),
+      );
+    }
+  });
+
   const refresh: LinearWorkspaces["Service"]["refresh"] = (accountId) =>
     RcMap.getOption(lives, accountId).pipe(
       Effect.flatMap(
@@ -523,7 +626,7 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LinearWorkspaces.of({ list, events, refresh, forget });
+  return LinearWorkspaces.of({ list, events, viewIssueIds, refresh, forget });
 });
 
 export const layer = Layer.effect(LinearWorkspaces, make);
