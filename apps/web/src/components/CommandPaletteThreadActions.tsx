@@ -1,6 +1,7 @@
 import type { ContextMenuItem, KeybindingCommand, ScopedThreadRef } from "@yunoo/contracts";
 import {
   ArchiveIcon,
+  BotIcon,
   CircleCheckIcon,
   ClockIcon,
   CopyIcon,
@@ -33,6 +34,7 @@ import type { ThreadActionMenuId } from "./threadActionMenu.logic";
 
 const ICONS: Record<string, LucideIcon> = {
   "list-tree": ListTreeIcon,
+  bot: BotIcon,
   ungroup: UngroupIcon,
   archive: ArchiveIcon,
   "circle-check": CircleCheckIcon,

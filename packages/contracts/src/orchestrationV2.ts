@@ -646,6 +646,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
   /** The bot doing this thread's task. The bot may since have been deleted. */
   botId: Schema.optional(BotId),
   /**
+   * Set when the thread changes bots. Its next turn opens a new provider session that starts
+   * from a summary of the conversation, since a bot's instructions are fixed when a session opens.
+   */
+  botSwitchPending: Schema.optional(Schema.Boolean),
+  /**
    * Stamped by the server on a thread an agent opens from a bot's work. Its automation limits
    * apply here. Not this thread's bot: no memory, skills or card.
    */
@@ -1935,6 +1940,13 @@ const OrchestrationV2McpSignIn = Schema.Struct({
 });
 
 /** A same-harness model or effort change that took effect with this message. */
+/** A thread's move from one bot to another; null is no bot. */
+export const OrchestrationV2BotSwitch = Schema.Struct({
+  from: Schema.NullOr(BotId),
+  to: Schema.NullOr(BotId),
+});
+export type OrchestrationV2BotSwitch = typeof OrchestrationV2BotSwitch.Type;
+
 export const OrchestrationV2ModelSwitch = Schema.Struct({
   from: ModelSelection,
   to: ModelSelection,
@@ -2240,6 +2252,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    /** The thread changed bots here. `message` says it in English for older clients. */
+    botSwitch: Schema.optional(OrchestrationV2BotSwitch),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -2417,6 +2431,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
+      "thread.bot-changed",
     ]),
     payload: OrchestrationV2AppThread,
   }),
@@ -3299,6 +3314,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     message: Schema.String,
     level: Schema.optional(OrchestrationV2SystemNoticeLevel),
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
+    /** The thread changed bots here. `message` says it in English for older clients. */
+    botSwitch: Schema.optional(OrchestrationV2BotSwitch),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,
@@ -3540,6 +3557,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
+      "thread.bot-changed",
     ]),
     payload: OrchestrationV2AppThreadJson,
   }),
@@ -4213,6 +4231,18 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
     modelSelection: ModelSelection,
+  }),
+  /**
+   * Gives an idle thread to another bot, or to none. The server fills `modelSelection` and
+   * `runtimeMode` from the bot; without a bot the thread keeps its own.
+   */
+  Schema.Struct({
+    type: Schema.Literal("thread.bot.set"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    botId: Schema.NullOr(BotId),
+    modelSelection: Schema.optional(ModelSelection),
+    runtimeMode: Schema.optional(RuntimeMode),
   }),
 ]);
 export type OrchestrationV2Command = typeof OrchestrationV2Command.Type;

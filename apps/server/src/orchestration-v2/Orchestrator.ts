@@ -30,6 +30,7 @@ import {
   isCompactionCommandMessage,
   isDeliveredProviderTurn,
   isOrchestrationV2WorkActive,
+  isDelegatedAppThread,
   isProviderNativeSubagentThread,
   MessageId,
   type NodeId,
@@ -708,6 +709,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.tag.set":
     case "thread.group.set":
     case "thread.tool-overrides.set":
+    case "thread.bot.set":
     case "thread.visit":
     case "thread.mark-unread":
     case "thread.metadata.update":
@@ -4642,6 +4644,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.tag.set"
           | "thread.group.set"
           | "thread.tool-overrides.set"
+          | "thread.bot.set"
           | "thread.active.reorder"
           | "thread.mark-unread"
           | "thread.metadata.update"
@@ -5065,8 +5068,33 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const toolOverridesChanged =
       command.type === "thread.tool-overrides.set" &&
       !threadToolOverridesEqual(command.toolOverrides, thread.toolOverrides);
+    if (command.type === "thread.bot.set") {
+      if ((command.botId ?? undefined) === thread.botId) return;
+      if (isDelegatedAppThread(thread)) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "An agent drives this thread, so its bot can't change.",
+        });
+      }
+      // The bot's instructions go into a session when it opens, so the switch replaces it.
+      if (
+        threadHasUnfinishedWork(
+          yield* loadProjectionForCommand(command, ["runs", "runtimeRequests"], {
+            turnItemTypes: [],
+          }),
+        )
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "The bot can change once the thread's current work finishes.",
+        });
+      }
+    }
     const needsProviderState =
       toolOverridesChanged ||
+      command.type === "thread.bot.set" ||
       command.type === "thread.runtime-mode.set" ||
       command.type === "thread.model-selection.set" ||
       command.type === "provider.switch" ||
@@ -5130,7 +5158,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                   (session) => !session.capabilities.sessions.supportsRuntimeModeSwitchInSession,
                 )
                 .map((session) => session.id)
-            : toolOverridesChanged
+            : toolOverridesChanged || command.type === "thread.bot.set"
               ? (providerContext?.providerSessions ?? []).map((session) => session.id)
               : (providerSwitchPlan?.releaseProviderSessionIds ?? []),
     );
@@ -5461,6 +5489,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         case "thread.tool-overrides.set":
           return { ...thread, toolOverrides: command.toolOverrides };
+        case "thread.bot.set": {
+          const { botId: _botId, ...rest } = thread;
+          return {
+            ...rest,
+            ...(command.botId === null ? {} : { botId: command.botId }),
+            ...(command.modelSelection === undefined
+              ? {}
+              : {
+                  providerInstanceId: command.modelSelection.instanceId,
+                  modelSelection: command.modelSelection,
+                }),
+            ...(command.runtimeMode === undefined ? {} : { runtimeMode: command.runtimeMode }),
+            // A thread that never ran has no conversation to hand over.
+            ...(thread.activeProviderThreadId === null ? {} : { botSwitchPending: true }),
+            updatedAt: now,
+          };
+        }
         case "thread.group.set":
           return { ...thread, group: command.group };
         case "thread.tag.set": {
@@ -6006,6 +6051,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.tags-updated" as const;
         case "thread.tool-overrides.set":
           return "thread.tool-overrides-updated" as const;
+        case "thread.bot.set":
+          return "thread.bot-changed" as const;
         case "thread.mark-unread":
           return "thread.marked-unread" as const;
         case "thread.workspace.move":
@@ -6042,6 +6089,37 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: updatedThread,
     });
+    if (command.type === "thread.bot.set") {
+      const from = thread.botId ?? null;
+      yield* emit(
+        events,
+        command,
+      )({
+        type: "turn-item.updated",
+        threadId: command.threadId,
+        providerInstanceId: updatedThread.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          id: TurnItemId.make(`turn-item:bot-switch:${command.commandId}`),
+          threadId: command.threadId,
+          runId: null,
+          nodeId: null,
+          providerThreadId: null,
+          providerTurnId: null,
+          nativeItemRef: null,
+          parentItemId: null,
+          ordinal: yield* nextTurnItemOrdinal({ thread }),
+          status: "completed",
+          title: null,
+          startedAt: now,
+          completedAt: now,
+          updatedAt: now,
+          type: "system_notice",
+          message: `Thread moved from ${from ?? "no bot"} to ${command.botId ?? "no bot"}.`,
+          botSwitch: { from, to: command.botId },
+        },
+      });
+    }
 
     if (
       command.type === "thread.model-selection.set" &&
@@ -6237,7 +6315,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                           ? "Runtime mode changed."
                           : command.type === "thread.tool-overrides.set"
                             ? "Tools changed."
-                            : "Provider or model selection changed.",
+                            : command.type === "thread.bot.set"
+                              ? "Bot changed."
+                              : "Provider or model selection changed.",
               },
             });
             const pendingEffect = {
@@ -6258,7 +6338,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                           ? "Runtime mode changed."
                           : command.type === "thread.tool-overrides.set"
                             ? "Tools changed."
-                            : "Provider or model selection changed.",
+                            : command.type === "thread.bot.set"
+                              ? "Bot changed."
+                              : "Provider or model selection changed.",
                 // Terminal detaches revoke MCP credentials; reattachments need other detach reasons to preserve them.
                 ...(command.type === "thread.archive" ? { revokeMcpCredential: true } : {}),
               },
@@ -9007,23 +9089,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (transfer) => transfer.id !== pendingMergeBackTransfer?.id,
     );
     const now = yield* DateTime.now;
-    if (
+    // This turn opens the new bot's session, so the switch is no longer pending.
+    const botSwitchPending = projection.thread.botSwitchPending === true;
+    const selectionChanged =
       !modelSelectionsEqual(projection.thread.modelSelection, modelSelection) ||
-      projection.thread.providerInstanceId !== modelSelection.instanceId
-    ) {
+      projection.thread.providerInstanceId !== modelSelection.instanceId;
+    if (selectionChanged || botSwitchPending) {
+      const { botSwitchPending: _botSwitchPending, ...thread } = projection.thread;
       yield* emit(
         events,
         command,
       )({
-        type:
-          projection.thread.providerInstanceId === modelSelection.instanceId
+        type: !selectionChanged
+          ? "thread.metadata-updated"
+          : projection.thread.providerInstanceId === modelSelection.instanceId
             ? "thread.model-selection-updated"
             : "thread.provider-switched",
         threadId: command.threadId,
         providerInstanceId: modelSelection.instanceId,
         occurredAt: now,
         payload: {
-          ...projection.thread,
+          ...thread,
           providerInstanceId: modelSelection.instanceId,
           modelSelection,
           updatedAt: now,
@@ -9052,28 +9138,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       projection.thread.historyOrigin === "v1_import" && contextBoundary === 0
         ? yield* readHandoffItems(command.threadId, [null])
         : [];
+    // A new bot hands over like a new provider: a new session that starts from a summary.
+    const botHandoff = botSwitchPending && !freshContext && activeProviderThread !== undefined;
     const isProviderSwitch =
       activeProviderThread !== undefined &&
-      activeProviderThread.providerInstanceId !== modelSelection.instanceId;
+      (botHandoff || activeProviderThread.providerInstanceId !== modelSelection.instanceId);
     // Account overlays share native history. Selection commands may already
     // have updated the app thread, so classify against the native thread's owner.
-    const providerSwitchPlan = isProviderSwitch
-      ? yield* providerSwitchService
-          .plan({
-            projection: {
-              ...projection,
-              thread: {
-                ...projection.thread,
-                modelSelection: {
-                  ...projection.thread.modelSelection,
-                  instanceId: activeProviderThread.providerInstanceId,
+    // The bot switch already closed the thread's sessions; it never resumes one.
+    const providerSwitchPlan =
+      isProviderSwitch && !botHandoff
+        ? yield* providerSwitchService
+            .plan({
+              projection: {
+                ...projection,
+                thread: {
+                  ...projection.thread,
+                  modelSelection: {
+                    ...projection.thread.modelSelection,
+                    instanceId: activeProviderThread.providerInstanceId,
+                  },
                 },
               },
-            },
-            targetModelSelection: modelSelection,
-          })
-          .pipe(mapDispatchError(command))
-      : null;
+              targetModelSelection: modelSelection,
+            })
+            .pipe(mapDispatchError(command))
+        : null;
     const canResumeAcrossInstances =
       !freshContext &&
       isProviderSwitch &&
@@ -9569,8 +9659,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
       ),
     );
-    const targetProviderThread =
-      isProviderSwitch && !canResumeAcrossInstances
+    const targetProviderThread = botHandoff
+      ? undefined
+      : isProviderSwitch && !canResumeAcrossInstances
         ? rootProviderThreadsForProvider(projection, modelSelection.instanceId)[0]
         : activeProviderThread;
     const providerSessionId =
@@ -17266,6 +17357,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.tag.set":
       case "thread.group.set":
       case "thread.tool-overrides.set":
+      case "thread.bot.set":
       case "thread.mark-unread":
       case "thread.pull-request.link":
       case "thread.pull-request.unlink":

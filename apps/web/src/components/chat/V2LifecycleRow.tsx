@@ -13,6 +13,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopeProjectRef } from "@yunoo/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { useBotsOf } from "../../state/bots";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import * as DateTime from "effect/DateTime";
 import { WorkLogRow } from "./WorkLog";
@@ -28,7 +29,9 @@ import {
 } from "@yunoo/client-runtime/state/subagent-display";
 import {
   ProviderDriverKind,
+  type BotId,
   type ModelSelection,
+  type OrchestrationV2BotSwitch,
   type OrchestrationV2ModelSwitch,
   type OrchestrationV2Notification,
   type OrchestrationV2TurnItem,
@@ -660,6 +663,27 @@ function EnvironmentHandoffRow({
 export function FreshSessionRow() {
   const gt = useGT();
   return <TimelineSystemDivider label={gt`New session`} icon={EraserIcon} />;
+}
+
+/** Where the thread went from one bot to another. A deleted bot shows by its id. */
+export function BotSwitchRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly botSwitch: OrchestrationV2BotSwitch;
+}) {
+  const gt = useGT();
+  const { bots } = useBotsOf(props.environmentId);
+  const name = (id: BotId) => bots.find((bot) => bot.id === id)?.name ?? id;
+  const { from, to } = props.botSwitch;
+  // The server records only a change, so at least one side is a bot.
+  const label =
+    from !== null && to !== null
+      ? gt`Thread moved from ${{ from: name(from) }} to ${{ to: name(to) }}`
+      : to !== null
+        ? gt`Thread moved to ${{ to: name(to) }}`
+        : from !== null
+          ? gt`Thread moved from ${{ from: name(from) }} to no bot`
+          : null;
+  return label === null ? null : <TimelineSystemDivider label={label} icon={BotIcon} />;
 }
 
 /** A same-harness model or effort change. Shows only what changed. */

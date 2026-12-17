@@ -5,6 +5,7 @@ import { vi } from "vite-plus/test";
 import { historyResponseItems } from "@yunoo/provider-core/server/handoffBudget";
 import { assert, describe, it } from "@effect/vitest";
 import {
+  BotId,
   CommandId,
   type ChatAttachment,
   EventId,
@@ -5925,5 +5926,135 @@ describe("orchestration v2 provider switching", () => {
         ),
       );
     }),
+  );
+
+  it.live("gives an idle thread to another bot in a new session that starts from a summary", () =>
+    Effect.gen(function* () {
+      const name = "bot-switch";
+      const cwd = yield* checkpointWorkspace(name);
+      const capturedTurns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const closedSessions = yield* Ref.make<ReadonlyArray<string>>([]);
+      const started = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const registry = ProviderAdapterRegistry.layerFromAdapters([
+        makeTestAdapter({
+          instanceId: CLAUDE_MODEL_SELECTION.instanceId,
+          driver: CLAUDE_DRIVER,
+          capabilities: ClaudeProviderCapabilitiesV2,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          responseByRunOrdinal: { 1: "The blue notebook is on the top shelf." },
+          capturedTurns,
+          closedSessions,
+          holdFirstTurn: started,
+          releaseFirstTurn: release,
+        }),
+      ]);
+      const arthur = BotId.make("arthur");
+      const hugo = BotId.make("hugo");
+      const hugoSelection: ModelSelection = { ...CLAUDE_MODEL_SELECTION, model: "claude-opus-4-6" };
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const send = (text: string) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`command:${text}`),
+            threadId,
+            messageId: MessageId.make(`message:${text}`),
+            createdBy: "user",
+            creationSource: "web",
+            text,
+            attachments: [],
+            modelSelection: hugoSelection,
+            dispatchMode: { type: "start_immediately" },
+          });
+        const setBot = (commandId: string) =>
+          orchestrator.dispatch({
+            type: "thread.bot.set",
+            commandId: CommandId.make(commandId),
+            threadId,
+            botId: hugo,
+            modelSelection: hugoSelection,
+            runtimeMode: "approval-required",
+          });
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create"),
+          threadId,
+          projectId,
+          createdBy: "user",
+          creationSource: "web",
+          title: name,
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          botId: arthur,
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          commandId: CommandId.make("command:first"),
+          threadId,
+          messageId: MessageId.make("message:first"),
+          createdBy: "user",
+          creationSource: "web",
+          text: "Where did I leave the blue notebook?",
+          attachments: [],
+          modelSelection: CLAUDE_MODEL_SELECTION,
+          dispatchMode: { type: "start_immediately" },
+        });
+        yield* worker.drain().pipe(Effect.forkScoped);
+        yield* Deferred.await(started);
+        const busy = yield* Effect.flip(setBot("switch-while-running"));
+        assert.include(userFacingDispatchErrorMessage(busy), "current work finishes");
+        yield* Deferred.succeed(release, undefined);
+        const before = yield* waitForIdle(threadId);
+        yield* worker.drain();
+        const arthurProviderThreadId = before.thread.activeProviderThreadId;
+        assert.isNotNull(arthurProviderThreadId);
+
+        yield* setBot("switch");
+        yield* worker.drain();
+        const switched = yield* orchestrator.getThreadProjection(threadId);
+        assert.equal(switched.thread.botId, hugo);
+        assert.isTrue(switched.thread.botSwitchPending);
+        assert.deepEqual(switched.thread.modelSelection, hugoSelection);
+        assert.equal(switched.thread.runtimeMode, "approval-required");
+        assert.lengthOf(yield* Ref.get(closedSessions), 1);
+        const notice = switched.turnItems.find((item) => item.type === "system_notice");
+        assert.deepEqual(notice?.type === "system_notice" ? notice.botSwitch : undefined, {
+          from: arthur,
+          to: hugo,
+        });
+
+        yield* send("And the red one?");
+        const after = yield* waitForIdle(threadId);
+        yield* worker.drain();
+        const turn = (yield* Ref.get(capturedTurns)).at(-1)!;
+        assert.notEqual(turn.providerThreadId, arthurProviderThreadId);
+        assert.equal(turn.modelSelection.model, hugoSelection.model);
+        assert.include(turn.text, "Where did I leave the blue notebook?");
+        assert.include(turn.text, "The blue notebook is on the top shelf.");
+        assert.include(turn.text, "And the red one?");
+        assert.isUndefined(after.thread.botSwitchPending);
+        assert.equal(after.runs.at(-1)?.status, "completed");
+        assert.isNotNull(after.runs.at(-1)?.contextHandoffId);
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            {
+              name,
+              runtimePolicyOverride: {
+                cwd,
+                approvalPolicy: "never",
+                sandboxPolicy: { type: "readOnly" },
+              },
+            },
+            registry,
+          ),
+        ),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 });
