@@ -2,7 +2,8 @@ import { useEffect } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 
-const OWNS_KEYS =
+/** Elements that take a bare key for themselves. */
+export const OWNS_KEYS =
   "input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
 /** Runs `handler` on a bare letter key, unless a field, dialog or menu has the focus. */

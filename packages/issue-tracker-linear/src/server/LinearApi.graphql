@@ -358,6 +358,12 @@ fragment LinearWorkspaceIssue on Issue {
   parent {
     id
   }
+  # Only the viewer: whether the copy's own account follows the issue.
+  subscribers(first: 1, filter: { isMe: { eq: true } }) {
+    nodes {
+      id
+    }
+  }
 }
 
 fragment LinearViewPreferenceValues on ViewPreferencesValues {

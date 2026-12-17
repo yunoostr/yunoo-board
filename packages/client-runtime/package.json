@@ -424,6 +424,10 @@
       "types": "./src/state/unstartedThreadModel.ts",
       "default": "./src/state/unstartedThreadModel.ts"
     },
+    "./state/linear-workspace": {
+      "types": "./src/state/linearWorkspace.ts",
+      "default": "./src/state/linearWorkspace.ts"
+    },
     "./state/issue-trackers": {
       "types": "./src/state/issueTrackers.ts",
       "default": "./src/state/issueTrackers.ts"
@@ -723,6 +727,10 @@
     "./issue-presentation": {
       "types": "./src/issuePresentation.ts",
       "default": "./src/issuePresentation.ts"
+    },
+    "./linear-issues": {
+      "types": "./src/linearIssues.ts",
+      "default": "./src/linearIssues.ts"
     },
     "./issue-list": {
       "types": "./src/issueList.ts",

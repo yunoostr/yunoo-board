@@ -421,6 +421,23 @@ export function squashAtomCommandFailure(result: {
   return typeof squashed === "string" ? new Error(squashed) : squashed;
 }
 
+/**
+ * Whether a server answers a method newer than some servers: `ready` once a value arrived (a
+ * later failure keeps it), `unsupported` when the first call died on an unknown request tag (the
+ * server predates the method), `failed` otherwise.
+ */
+export type ServerFeatureStatus = "loading" | "ready" | "unsupported" | "failed";
+
+export function serverFeatureStatus<A>(
+  result: AsyncResult.AsyncResult<A, unknown>,
+): ServerFeatureStatus {
+  if (AsyncResult.isSuccess(result)) return "ready";
+  if (!AsyncResult.isFailure(result)) return "loading";
+  if (Option.isSome(result.previousSuccess)) return "ready";
+  // An older server answers an unknown request with a defect carrying this text.
+  return Cause.pretty(result.cause).includes("Unknown request tag") ? "unsupported" : "failed";
+}
+
 export async function settleAsyncResult<A, E>(
   execute: () => Promise<Exit.Exit<A, E>>,
 ): Promise<SettledAsyncResult<A, E>> {

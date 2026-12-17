@@ -59,6 +59,7 @@ const issueNode = (number: number, updatedSecond = number) => ({
   projectMilestone: null,
   cycle: null,
   parent: null,
+  subscribers: { nodes: [] as Array<{ readonly id: string }> },
 });
 type IssueNode = ReturnType<typeof issueNode>;
 

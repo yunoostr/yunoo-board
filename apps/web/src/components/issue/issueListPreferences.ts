@@ -34,6 +34,9 @@ export interface IssueListPreferences {
  */
 export const YUNOO_SOURCE = "yunoo";
 
+/** The `host` filter that shows one Linear workspace from the server's copy. Not remembered either. */
+export const LINEAR_SOURCE = "linear";
+
 const DEFAULT_ISSUE_LIST_PREFERENCES = {
   who: "all",
   status: "open",
@@ -89,7 +92,10 @@ export function issueListPreferences(search: {
   readonly assignee?: string | undefined;
   readonly order?: "created" | undefined;
 }): IssueListPreferences {
-  const host = search.host && search.host !== YUNOO_SOURCE ? boundIssueFilterText(search.host) : "";
+  const host =
+    search.host && search.host !== YUNOO_SOURCE && search.host !== LINEAR_SOURCE
+      ? boundIssueFilterText(search.host)
+      : "";
   const q = search.q ? boundIssueFilterText(search.q) : "";
   const label = search.label
     ?.slice(0, LABELS_MAX)

@@ -71,6 +71,7 @@ export const issuesSearchFromUrl = (raw: Record<string, unknown>): IssuesSearch 
   key: bounded(raw.key),
   yunooEnvironmentId: bounded(raw.yunooEnvironmentId) as EnvironmentId | undefined,
   yunooIssueId: bounded(raw.yunooIssueId),
+  linearIssueId: bounded(raw.linearIssueId),
 });
 
 /**

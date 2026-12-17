@@ -231,6 +231,11 @@ export const CycleCycle = Schema.Struct({
 })
 export interface CycleCycle extends Schema.Struct.Type<typeof CycleCycle.fields> {}
 
+export const SubscribersUserConnection = Schema.Struct({
+  nodes: Schema.Array(AssigneeUser)
+})
+export interface SubscribersUserConnection extends Schema.Struct.Type<typeof SubscribersUserConnection.fields> {}
+
 /**
  * `fragment LinearWorkspaceIssue on Issue`
  *
@@ -289,7 +294,9 @@ export const LinearWorkspaceIssue = Schema.Struct({
   /** The cycle that the issue is associated with. Null if the issue is not part of any cycle. */
   cycle: Schema.NullOr(CycleCycle),
   /** The parent of the issue. */
-  parent: Schema.NullOr(CommentIssueIssue)
+  parent: Schema.NullOr(CommentIssueIssue),
+  /** Users who are subscribed to the issue. */
+  subscribers: SubscribersUserConnection
 })
 export interface LinearWorkspaceIssue extends Schema.Struct.Type<typeof LinearWorkspaceIssue.fields> {}
 
@@ -967,7 +974,7 @@ export const YunooWorkspaceIssues = GraphQL.query("YunooWorkspaceIssues", {
       { name: "issues", body: ["(first:$", "first", " after:$", "after", " filter:$", "filter", " includeArchived:$", "includeArchived", " orderBy:updatedAt){nodes{...LinearWorkspaceIssue}pageInfo{...LinearPageInfo}}"] }
     ],
     fragments: [
-      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}}"] },
+      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}subscribers(first:1 filter:{isMe:{eq:true}}){nodes{id}}}"] },
       { name: "LinearPageInfo", body: ["on PageInfo{hasNextPage endCursor}"] }
     ]
   },

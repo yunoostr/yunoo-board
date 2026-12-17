@@ -298,6 +298,7 @@ const toWorkspaceIssue = ({
   projectMilestone,
   cycle,
   parent,
+  subscribers,
   ...issue
 }: LinearWorkspaceIssueNode): LinearWorkspaceIssue => ({
   ...issue,
@@ -309,6 +310,7 @@ const toWorkspaceIssue = ({
   projectMilestoneId: idOf(projectMilestone),
   cycleId: idOf(cycle),
   parentId: idOf(parent),
+  subscribed: subscribers.nodes.length > 0,
 });
 
 /** The built-in views whose display the viewer may have changed, read by alias in one request. */
