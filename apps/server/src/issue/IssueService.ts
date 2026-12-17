@@ -740,17 +740,23 @@ const make = Effect.gen(function* () {
       Effect.flatMap((project) =>
         project.api.create === undefined || !project.api.capabilities.create
           ? Effect.fail(unsupported("create", "filing issues"))
-          : project.api
-              .create({
-                cwd: project.project.workspaceRoot,
-                host: project.host,
-                scope: project.scope,
-                title: input.title,
-                body: input.body,
-                labels: input.labels,
-                assignees: input.assignees,
-              })
-              .pipe(Effect.mapError(toIssueError("create"))),
+          : input.state !== undefined && project.api.capabilities.createState !== true
+            ? Effect.fail(unsupported("create", "choosing a starting state"))
+            : input.priority !== undefined && project.api.capabilities.createPriority !== true
+              ? Effect.fail(unsupported("create", "filing with a priority"))
+              : project.api
+                  .create({
+                    cwd: project.project.workspaceRoot,
+                    host: project.host,
+                    scope: project.scope,
+                    title: input.title,
+                    body: input.body,
+                    labels: input.labels,
+                    assignees: input.assignees,
+                    ...(input.state === undefined ? {} : { state: input.state }),
+                    ...(input.priority === undefined ? {} : { priority: input.priority }),
+                  })
+                  .pipe(Effect.mapError(toIssueError("create"))),
       ),
     );
 
