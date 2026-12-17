@@ -256,7 +256,7 @@ function LinearWorkspaceIssues(props: {
 
   const viewNames: Record<LinearDefaultViewKey, string> = {
     myIssues: gt`Assigned`,
-    myIssuesCreatedByMe: gt`Created`,
+    myIssuesCreatedByMe: gt({ context: "issues I created" })`Created`,
     myIssuesSubscribedTo: gt`Subscribed`,
     activeIssues: gt`Active`,
     backlog: gt`Backlog`,
