@@ -81,7 +81,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
           },
         );
         expect(code, output).toBe(0);
-        expect(output).toContain(`Installed yunoo ${version}`);
+        expect(output).toContain(`Installed Yunoo ${version}`);
       } finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -202,7 +202,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
         env: { HOME: root, PATH: `${binDir}/:/usr/bin:/bin` },
       });
       expect(slashed.code, slashed.output).toBe(0);
-      expect(slashed.output).toContain("Run yunoo to use yunoo here");
+      expect(slashed.output).toContain("Run yunoo to use Yunoo here");
 
       // A relative folder is made absolute, so the PATH command never follows the working directory.
       const relative = await installOver({
@@ -240,7 +240,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh yun
 });
 
 const SETUP_QUESTION =
-  "Set up yunoo on this server now? It installs the background service and pairs your apps. [Y/n]";
+  "Set up Yunoo on this server now? It installs the background service and pairs your apps. [Y/n]";
 
 /** Runs install.sh over an unpacked fake yunoo that records its arguments and the first line it reads. */
 async function installThenAsk(input: {
@@ -351,7 +351,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   },
 );
 
-const ROOT_QUESTION = "Create a user named yunoo and install yunoo there? [Y/n]";
+const ROOT_QUESTION = "Create a user named yunoo and install Yunoo there? [Y/n]";
 
 /**
  * Runs install.sh as a fake root: id, useradd, runuser, loginctl, and tailscale only record their arguments.
@@ -406,7 +406,7 @@ async function installAsRoot(
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as root", () => {
   it("refuses under sudo and names the user to run it as", async () => {
     const result = await installAsRoot({ terminal: true, env: { SUDO_USER: "alice" } });
-    expect(result.output).toContain("yunoo does not run as root.");
+    expect(result.output).toContain("Yunoo does not run as root.");
     expect(result.output).toContain("Run this command without sudo, as alice.");
     expect(result.output).not.toContain(ROOT_QUESTION);
     expect(result.calls).toEqual([]);
@@ -445,7 +445,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh as 
       "url http://127.0.0.1:9/install.sh",
     ]);
     // Root has no key to copy here, so yunoo cannot be reached over SSH yet.
-    expect(result.output).toContain("yunoo has no SSH key");
+    expect(result.output).toContain("The yunoo user has no SSH key");
     expect(result.output).toContain("run passwd yunoo");
     expect(result.output).not.toContain("Next time, connect as yunoo");
     expect(result.code).toBe(0);
@@ -532,7 +532,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
         });
         expect(slashed.code, slashed.output).toBe(0);
-        expect(slashed.output).toContain("to use yunoo here");
+        expect(slashed.output).toContain("to use Yunoo here");
         // The same when the install folder itself is given with a trailing separator.
         const bothSlashed = await installOver({
           script: "install.ps1",
@@ -541,7 +541,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           env: { [pathKey]: `${binDir}\\;${process.env[pathKey] ?? ""}` },
         });
         expect(bothSlashed.code, bothSlashed.output).toBe(0);
-        expect(bothSlashed.output).toContain("to use yunoo here");
+        expect(bothSlashed.output).toContain("to use Yunoo here");
       } finally {
         await NodeFSP.rm(root, { recursive: true, force: true });
       }
@@ -656,7 +656,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
           } else {
             expect(code).not.toBe(0);
             expect(output).toContain("checksum mismatch");
-            expect(output).not.toContain("Installed yunoo");
+            expect(output).not.toContain("Installed Yunoo");
             expect(await NodeFSP.readdir(versions)).toEqual([]);
           }
         } finally {
