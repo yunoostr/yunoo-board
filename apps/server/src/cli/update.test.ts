@@ -58,7 +58,7 @@ const releaseRunner = (fs: FileSystem.FileSystem, path: Path.Path, version: stri
           yield* fs.writeFileString(path.join(stagingDir, "yunoo"), "").pipe(Effect.orDie);
         }
         return {
-          stdout: input.args.includes("--version") ? `yunoo v${version}\n` : "",
+          stdout: input.args.includes("--version") ? `Yunoo v${version}\n` : "",
           stderr: "",
           code: ChildProcessSpawner.ExitCode(0),
           timedOut: false,
@@ -186,7 +186,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
         assert.equal(result.exit._tag, "Success");
         assert.equal(
           result.output,
-          "This yunoo command comes with the desktop app and updates with it.\nOpen yunoo, then Settings → Updates → Check for Updates.",
+          "This yunoo command comes with the desktop app and updates with it.\nOpen Yunoo, then Settings → Updates → Check for Updates.",
         );
         assert.isFalse(result.versionsDirExists);
       }
@@ -197,7 +197,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
     Effect.gen(function* () {
       const result = yield* update({ latest: "0.2.0" });
       assert.equal(result.exit._tag, "Success");
-      assert.equal(result.output, "yunoo 0.2.0 is up to date.");
+      assert.equal(result.output, "Yunoo 0.2.0 is up to date.");
       assert.isNull(result.lastUpdate);
     }).pipe(Effect.scoped),
   );
@@ -206,14 +206,14 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
     Effect.gen(function* () {
       const result = yield* update({ latest: "0.3.0" });
       assert.equal(result.exit._tag, "Success");
-      assert.include(result.output, "Updated to yunoo 0.3.0.");
+      assert.include(result.output, "Updated to Yunoo 0.3.0.");
       assert.isTrue(yield* result.installed("0.3.0"));
       assert.isTrue(result.versionsDirExists);
       assert.deepInclude(result.lastUpdate, {
         from: "0.2.0",
         to: "0.3.0",
         ok: true,
-        message: "Updated to yunoo 0.3.0.",
+        message: "Updated to Yunoo 0.3.0.",
       });
     }).pipe(Effect.scoped),
   );
@@ -223,7 +223,7 @@ it.layer(NodeServices.layer)("yunoo update", (it) => {
       const result = yield* update({ latest: "0.3.0", service: { running: true } });
       assert.equal(result.error, undefined);
       assert.deepStrictEqual(result.serviceInstalls, [{ version: "0.3.0", start: true }]);
-      assert.include(result.output, "Updated to yunoo 0.3.0.");
+      assert.include(result.output, "Updated to Yunoo 0.3.0.");
       assert.notInclude(result.output, "stopped");
     }).pipe(Effect.scoped),
   );

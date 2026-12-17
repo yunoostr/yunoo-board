@@ -24,11 +24,11 @@ What happens when the message goes out:
 - **A task that ends without replying still answers.** Its last message goes back as the reply. If the task failed, was cancelled or was interrupted, the reply says so.
 - **The project is added to the recipient** when the message is about one it doesn't work on yet.
 
-A restart doesn't lose mail: yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime.
+A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the replies of tasks that finished in the meantime.
 
 ## The counters
 
-Two bots can keep asking each other things forever, and each answer costs tokens. yunoo counts, and stops to ask you.
+Two bots can keep asking each other things forever, and each answer costs tokens. Yunoo counts, and stops to ask you.
 
 - **The exchange counter.** An exchange is a message and the replies that follow it, between two bots. Four messages go through. The fifth is held.
 - **The chain counter.** A chain starts with the first message a task you started sends, and takes in every task opened by mail after it. Replies stay in the chain of what they answer, and a task in a chain writes in that chain, whichever bots are involved. Eight messages go through. The ninth is held.

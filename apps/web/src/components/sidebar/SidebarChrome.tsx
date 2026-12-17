@@ -156,7 +156,7 @@ function SidebarBrand() {
   const gt = useGT();
   return (
     <Link
-      aria-label={gt`yunoo home`}
+      aria-label={gt`Yunoo home`}
       className="relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex"
       to="/"
     >
@@ -167,9 +167,8 @@ function SidebarBrand() {
 
 function SidebarBrandMark({ still = false }: { still?: boolean }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tracking-tight text-foreground">
+    <span className="inline-flex min-w-0 items-center">
       <BrandMark size={20} className="shrink-0" still={still} />
-      <span className="truncate">{"yunoo"}</span>
     </span>
   );
 }

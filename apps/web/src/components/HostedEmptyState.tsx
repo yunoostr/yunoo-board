@@ -1,3 +1,4 @@
+import { BrandMark } from "./bots/BrandMark";
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
 import type { ReactNode } from "react";
@@ -20,8 +21,8 @@ export function HostedEmptyState() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b border-border">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground md:text-muted-foreground/60">
-              {APP_DISPLAY_NAME}
+            <span role="img" aria-label={APP_DISPLAY_NAME} className="inline-flex">
+              <BrandMark size={20} />
             </span>
           </div>
         </WorkspacePageHeader>
@@ -35,7 +36,7 @@ export function HostedEmptyState() {
               {localEnvironmentOff ? (
                 <T>Turn it back on, or connect a different computer.</T>
               ) : (
-                <T>Your agents run on your computer. Start yunoo there first.</T>
+                <T>Your agents run on your computer. Start Yunoo there first.</T>
               )}
             </EmptyDescription>
           </EmptyHeader>

@@ -10,7 +10,7 @@ Bots run on Claude, Codex or OhMyPi for now. A task that would run on a model fr
 
 Click **+** next to **Bots** in the sidebar, or **Create my first bot** on the Bots page. You fill in:
 
-- **Name**: up to 64 characters. yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
+- **Name**: up to 64 characters. Yunoo derives the bot's id from it (`Arthur` becomes `arthur`, a second Arthur becomes `arthur-2`).
 - **Role**: up to 120 characters, shown under the name. It also picks the first accessory for you: "designer" suggests a beret, "reviewer" or "team lead" glasses, "backend" or "devops" a hard hat, "developer" or "frontend" headphones. When no rule matches, the hint says so and you pick one yourself.
 - **Color**: one of eight.
 - **Accessory**: headphones, glasses, hard hat or beret.
@@ -33,7 +33,7 @@ Once created, the environment is fixed: a bot can't move to another environment.
 
 The Bots page, the sidebar, the home screen and Settings → Bots (for the scope you picked) list the bots of every connected environment together. The name of a bot's environment appears next to it only when the list holds bots from more than one environment. A task you give a bot runs on its environment, in one of its projects there, and `@` in a thread offers the bots of that thread's environment.
 
-When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
+When an environment disconnects, its bots leave the lists and a line at the top says "... is disconnected. Its bots are hidden until it reconnects." They come back with it. To set one up from scratch, follow [Install Yunoo on a VPS](./vps.md) and then [create the bot](#create-a-bot) on it.
 
 ## The bouille
 
@@ -70,11 +70,11 @@ A bot's tasks run in a worktree of their own, never in your project's main check
 
 **Add skill** offers three sources: skills the bot already owns, skills from your Claude Code setup, and skills from the project folders. You can also write a new one (it creates `skills/<name>/SKILL.md` in the bot's folder) or import a folder that contains a `SKILL.md`. An import is refused above 5 MB, 500 files, 100 folders or a folder depth of 8, and symbolic links are not followed.
 
-Only the skills you turned on are available to the bot. Any other skill yunoo knows about is switched off for its tasks.
+Only the skills you turned on are available to the bot. Any other skill Yunoo knows about is switched off for its tasks.
 
 ### Memory
 
-When a bot learns a preference, a decision or a lesson, it calls the `remember` tool with a topic and a note. yunoo writes the note to `memory/<date>-<topic>.md` and adds a line at the top of `MEMORY.md`, the index the bot reads at the start of each task. A bot can hold 500 notes; past that it has to update an existing one. The **Memory** tab on the bot's page shows what it has kept.
+When a bot learns a preference, a decision or a lesson, it calls the `remember` tool with a topic and a note. Yunoo writes the note to `memory/<date>-<topic>.md` and adds a line at the top of `MEMORY.md`, the index the bot reads at the start of each task. A bot can hold 500 notes; past that it has to update an existing one. The **Memory** tab on the bot's page shows what it has kept.
 
 ### Where it lives
 
@@ -93,7 +93,7 @@ Deleting a bot moves its folder to `.trash/` in the same place, so nothing is er
 
 ## Automations
 
-An automation wakes a bot up without you. It is a [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) that belongs to a bot: when it fires, yunoo starts a task for that bot with the automation's prompt, using the bot's instructions, memory, skills, model and effort.
+An automation wakes a bot up without you. It is a [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks) that belongs to a bot: when it fires, Yunoo starts a task for that bot with the automation's prompt, using the bot's instructions, memory, skills, model and effort.
 
 A bot can wake up:
 
@@ -129,7 +129,7 @@ The bot's page has an **Automations** tab with all of the bot's automations. Fro
 
 ### How a run goes
 
-- **It runs on the bot's environment**, the machine its folder is on. The environment has to be running, but the yunoo app doesn't: a server kept alive as a [background service](./background-service.md) runs automations with the app closed. A **once** automation that came due while the environment was off runs when it reconnects.
+- **It runs on the bot's environment**, the machine its folder is on. The environment has to be running, but the Yunoo app doesn't: a server kept alive as a [background service](./background-service.md) runs automations with the app closed. A **once** automation that came due while the environment was off runs when it reconnects.
 - **Each run starts like a task of the bot.** The bot's current model, effort and permissions are read again at every run, in a worktree. The permission is capped by the one the automation was saved with, so a bot can't schedule itself into more access than it has.
 - **A bound thread keeps its own mode.** An automation bound to a thread continues that thread in the mode the thread already has. The bot's permission applies only when the thread is created, so a bot switched from Full access to Supervised later still runs a bound automation in the thread's mode. Unbind it, or recreate the thread, to pick up the change.
 - **A run that starts a new thread needs a usable bot.** A model from a provider bots don't run on (anything but Claude, Codex or OhMyPi), or from a provider that isn't configured on the server, fails each run that starts a new thread. So does a bot that is gone, and that one also pauses the automation. The unsupported-provider failure doesn't pause it, so fix the bot's model or pause it yourself. A run bound to an existing thread continues that thread as it is and skips these checks.
@@ -160,7 +160,7 @@ Its instructions say that it leads and never does the tasks itself: it reads an 
 
 Only the bots on your team can take a task. When none fits the role, the team lead says so instead of keeping the work.
 
-The template reads issues from the project's tracker (GitHub, Linear and the others in [Source control](./source-control.md)). For issues kept by yunoo itself, see [Issues](./issues.md).
+The template reads issues from the project's tracker (GitHub, Linear and the others in [Source control](./source-control.md)). For issues kept by Yunoo itself, see [Issues](./issues.md).
 
 ## Working with a bot
 

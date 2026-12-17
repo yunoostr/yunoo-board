@@ -169,7 +169,7 @@ const buildExeCmd = Command.make(
 );
 
 const cli = Command.make("cli").pipe(
-  Command.withDescription("yunoo server build CLI."),
+  Command.withDescription("Yunoo server build CLI."),
   Command.withSubcommands([buildCmd, buildExeCmd]),
 );
 

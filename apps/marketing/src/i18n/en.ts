@@ -2,12 +2,12 @@
 // `{name}` placeholders are filled at render time and must survive translation.
 export const en = {
   layout: {
-    defaultTitle: "yunoo",
+    defaultTitle: "Yunoo",
     defaultDescription:
       "A team of coding bots with names, jobs and skills. They plan, write, review and test, and only bring you the decisions.",
     socialImageAlt:
-      "yunoo, with its six round bots next to the line: Hand them an issue at nine. Read the PR at six.",
-    homeLabel: "yunoo home",
+      "Yunoo, with its six round bots next to the line: Hand them an issue at nine. Read the PR at six.",
+    homeLabel: "Yunoo home",
     docs: "Docs",
     download: "Download",
     language: "Language",
@@ -28,11 +28,11 @@ export const en = {
     openSource: "MIT licensed. Built in the open.",
   },
   home: {
-    title: "yunoo | A coding team that lives on your machine",
+    title: "Yunoo | A coding team that lives on your machine",
     description:
       "A team of coding bots with names, jobs and skills. They plan, write, review and test, and only bring you the decisions.",
     heroTitle: "Hand them an issue at nine. Read the PR at six.",
-    heroLead: "yunoo is a team of coding bots, each with a name, a job and its own skills.",
+    heroLead: "Yunoo is a team of coding bots, each with a name, a job and its own skills.",
     heroBody: "They plan, write, review and test, and pass the work along by mail.",
     heroNote: "You only see the decisions, on your Mac or in a browser.",
     downloadForMac: "Download for macOS",
@@ -156,14 +156,14 @@ export const en = {
     edit: "Edit",
     chatReply: "go. ask Léa for the test",
     chatLast: "On it. I've written to Léa, and Thomas gets the PR when it's up.",
-    chatCaption: "09:38, approving Arthur's plan from the yunoo desktop app.",
+    chatCaption: "09:38, approving Arthur's plan from the Yunoo desktop app.",
     runsTitle: "Runs where your code is.",
     runsLead: "Your Mac by default, your server when you want them working at night.",
     runsBody: "Same team, same inbox, wherever you open it.",
     places: [
       { title: "Your Mac", text: "The desktop app runs the whole team." },
       { title: "Your server", text: "One command on any Linux VPS." },
-      { title: "In your browser", text: "Open your yunoo server from any browser." },
+      { title: "In your browser", text: "Open your Yunoo server from any browser." },
     ],
     macRows: [
       { text: "Arthur", label: "working" },
@@ -181,18 +181,18 @@ export const en = {
     installOnServer: "Install on a server",
   },
   download: {
-    title: "Download yunoo for macOS, Windows and Linux | yunoo",
+    title: "Download Yunoo for macOS, Windows and Linux | Yunoo",
     description:
-      "Download the official yunoo desktop app for macOS, Windows or Linux, straight from the latest GitHub release.",
+      "Download the official Yunoo desktop app for macOS, Windows or Linux, straight from the latest GitHub release.",
     breadcrumb: "Download",
-    heading: "Download yunoo.",
+    heading: "Download Yunoo.",
     lead: "Free and open source, MIT.",
     leadBody: "Every build on this page comes straight from our GitHub releases.",
     note: "Install it on your Mac, or put the team on a Linux server with one command.",
     views: {
       mac: {
         status: "macOS on Apple silicon detected",
-        title: "yunoo for macOS",
+        title: "Yunoo for macOS",
         body: "The desktop app runs the whole team on your Mac. Sign in to the Claude Code or Codex plan you already have and give your first bot an issue.",
         button: "Download for macOS",
         alt: "On an Intel Mac? {link}. macOS 13 or later.",
@@ -201,7 +201,7 @@ export const en = {
       },
       win: {
         status: "Windows detected",
-        title: "yunoo for Windows",
+        title: "Yunoo for Windows",
         body: "The desktop app runs the whole team on your PC. Sign in to the Claude Code or Codex plan you already have and give your first bot an issue.",
         button: "Download for Windows",
         alt: "On an Arm PC? {link}. Windows 10 or later.",
@@ -210,7 +210,7 @@ export const en = {
       },
       linux: {
         status: "Linux detected",
-        title: "yunoo for Linux",
+        title: "Yunoo for Linux",
         body: "The desktop app runs the whole team on your machine. Sign in to the Claude Code or Codex plan you already have and give your first bot an issue.",
         button: "Download for Linux",
         alt: "Prefer a package? {link}. x64 only.",
@@ -219,7 +219,7 @@ export const en = {
       },
       none: {
         title: "Choose your platform",
-        body: "yunoo runs on macOS, Windows and Linux. Pick your system below, every build is a direct download.",
+        body: "Yunoo runs on macOS, Windows and Linux. Pick your system below, every build is a direct download.",
       },
     },
     allReleases: "All releases",
@@ -251,7 +251,7 @@ export const en = {
       copied: "Copied",
       stepsTitle: "Then, on the server",
       steps: [
-        "Answer yes when the installer offers to set up yunoo, or run yunoo up yourself. It asks how your apps reach the server: Tailscale, SSH or the local network. For Tailscale, install it and join your tailnet as root before you run the command above.",
+        "Answer yes when the installer offers to set up Yunoo, or run yunoo up yourself. It asks how your apps reach the server: Tailscale, SSH or the local network. For Tailscale, install it and join your tailnet as root before you run the command above.",
         "With Tailscale or the local network, it shows a pairing link and a QR code. In the desktop app, open Settings → Environments → Add environment and paste the link.",
         "With SSH there is no link. In the desktop app, open Settings → Environments → Add environment → SSH and enter yunoo@<your server>.",
       ],

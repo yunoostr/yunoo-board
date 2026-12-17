@@ -35,4 +35,4 @@ Configure defaults in **Settings → Diffs & pull requests**:
 - **Hide whitespace changes**: Ignore whitespace-only edits.
 - **Default diff file state**: Expanded or collapsed by default.
 - **Open subagents, pull requests, and changes panels proactively**: Automatically open the relevant panel when something new appears.
-- **Open pull requests in yunoo**: Open PR and local commit links inside yunoo instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).
+- **Open pull requests in Yunoo**: Open PR and local commit links inside Yunoo instead of an external browser (`Cmd/Ctrl+Click` always opens in your external browser).

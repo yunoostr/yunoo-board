@@ -41,7 +41,7 @@ it("links the new .deb and its apt command, and explains an install that cannot 
   await expect
     .element(
       screen.getByText(
-        "yunoo 0.3.1 is available. Download the new package, then install it with: sudo apt install ./yunoo-0.3.1-amd64.deb",
+        "Yunoo 0.3.1 is available. Download the new package, then install it with: sudo apt install ./yunoo-0.3.1-amd64.deb",
       ),
     )
     .toBeVisible();
@@ -52,7 +52,7 @@ it("links the new .deb and its apt command, and explains an install that cannot 
   await act(() => publish({ ...common, status: "disabled", reason: "unsupported-install" }));
   await expect
     .element(
-      screen.getByText("Updates are not available for this install. Download yunoo from GitHub."),
+      screen.getByText("Updates are not available for this install. Download Yunoo from GitHub."),
     )
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Check for Updates" })).toBeDisabled();

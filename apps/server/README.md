@@ -1,3 +1,3 @@
 # Server
 
-Node.js WebSocket server for the yunoo app.
+Node.js WebSocket server for the Yunoo app.

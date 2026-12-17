@@ -114,7 +114,7 @@ function createWindow(
     resizable: false,
     show: false,
     skipTaskbar: true,
-    title: "yunoo Snapshot Animation",
+    title: "Yunoo Snapshot Animation",
     transparent: true,
     webPreferences: {
       backgroundThrottling: false,

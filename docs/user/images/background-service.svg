@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" viewBox="0 0 760 380" role="img" aria-labelledby="title desc">
-  <title id="title">How the background service runs yunoo</title>
-  <desc id="desc">The system service manager (systemd, launchd or Task Scheduler) starts the yunoo server at login or boot and restarts it when it exits. The server reads service.env, drives the coding agents, and accepts the desktop app and browser on the same machine. Other devices can connect over the LAN or Tailscale only after yunoo up --lan, with a pairing code.</desc>
+  <title id="title">How the background service runs Yunoo</title>
+  <desc id="desc">The system service manager (systemd, launchd or Task Scheduler) starts the Yunoo server at login or boot and restarts it when it exits. The server reads service.env, drives the coding agents, and accepts the desktop app and browser on the same machine. Other devices can connect over the LAN or Tailscale only after yunoo up --lan, with a pairing code.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10z" fill="#a3a3a3"/>
@@ -30,7 +30,7 @@
   <path d="M208 273 L 242 273" class="link" marker-end="url(#arrow)"/>
 
   <rect x="250" y="30" width="250" height="320" rx="14" class="card" style="stroke:#8b5cf6;stroke-width:1.6"/>
-  <text x="272" y="68" class="label">yunoo server</text>
+  <text x="272" y="68" class="label">Yunoo server</text>
   <text x="272" y="92" class="sub">Threads, history, settings</text>
   <text x="272" y="114" class="sub">Listens on 127.0.0.1:3773</text>
   <text x="272" y="132" class="sub">by default</text>

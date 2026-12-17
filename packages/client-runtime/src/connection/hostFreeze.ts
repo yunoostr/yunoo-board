@@ -33,6 +33,6 @@ export function hostFreezeNotice(
               },
             )}).`,
           )
-        : resolve(msg`yunoo on ${{ host: hostLabel }} was too busy to answer.`),
+        : resolve(msg`Yunoo on ${{ host: hostLabel }} was too busy to answer.`),
   };
 }

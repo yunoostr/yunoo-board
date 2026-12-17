@@ -91,11 +91,11 @@ export function resolveProviderCompatibility(
       : "unknown";
   const message =
     status === "broken"
-      ? "This provider version is known to be incompatible with this yunoo release."
+      ? "This provider version is known to be incompatible with this Yunoo release."
       : status === "unsupported"
-        ? "This provider version is outside the supported range for this yunoo release."
+        ? "This provider version is outside the supported range for this Yunoo release."
         : status === "graceful"
-          ? "This provider version has limited compatibility with this yunoo release."
+          ? "This provider version has limited compatibility with this Yunoo release."
           : null;
   const recommendedVersion = policy.recommendedVersion ?? null;
   const recommendedRange = policy.recommendedRange ?? null;

@@ -2,12 +2,12 @@ import type { Messages } from "./en";
 
 export const fr: Messages = {
   layout: {
-    defaultTitle: "yunoo",
+    defaultTitle: "Yunoo",
     defaultDescription:
       "Une équipe de bots de code qui ont un nom, un métier et des compétences. Ils planifient, écrivent, relisent et testent, et ne t'apportent que les décisions.",
     socialImageAlt:
-      "yunoo, avec ses six bots tout ronds à côté de la phrase : Hand them an issue at nine. Read the PR at six.",
-    homeLabel: "Accueil yunoo",
+      "Yunoo, avec ses six bots tout ronds à côté de la phrase : Hand them an issue at nine. Read the PR at six.",
+    homeLabel: "Accueil Yunoo",
     docs: "Docs",
     download: "Télécharger",
     language: "Langue",
@@ -28,12 +28,12 @@ export const fr: Messages = {
     openSource: "Licence MIT. Construit au grand jour.",
   },
   home: {
-    title: "yunoo | Une équipe de code qui vit sur ta machine",
+    title: "Yunoo | Une équipe de code qui vit sur ta machine",
     description:
       "Une équipe de bots de code qui ont un nom, un métier et des compétences. Ils planifient, écrivent, relisent et testent, et ne t'apportent que les décisions.",
     heroTitle: "Donne-leur une issue à 9 h. Relis la PR à 18 h.",
     heroLead:
-      "yunoo est une équipe de bots de code, chacun avec un prénom, un métier et ses propres compétences.",
+      "Yunoo est une équipe de bots de code, chacun avec un prénom, un métier et ses propres compétences.",
     heroBody:
       "Ils planifient, écrivent, relisent et testent, et se passent le travail par courrier.",
     heroNote: "Tu ne vois que les décisions, sur ton Mac ou dans un navigateur.",
@@ -176,7 +176,7 @@ export const fr: Messages = {
     edit: "Modifier",
     chatReply: "ok. demande le test à Léa",
     chatLast: "J'y vais. J'ai écrit à Léa, et Thomas reçoit la PR dès qu'elle est ouverte.",
-    chatCaption: "09:38, validation du plan d'Arthur depuis l'app de bureau yunoo.",
+    chatCaption: "09:38, validation du plan d'Arthur depuis l'app de bureau Yunoo.",
     runsTitle: "Tourne là où est ton code.",
     runsLead: "Ton Mac par défaut, ton serveur quand tu veux qu'ils bossent la nuit.",
     runsBody: "Même équipe, même boîte de réception, où que tu l'ouvres.",
@@ -185,7 +185,7 @@ export const fr: Messages = {
       { title: "Ton serveur", text: "Une commande sur n'importe quel VPS Linux." },
       {
         title: "Dans ton navigateur",
-        text: "Ouvre ton serveur yunoo depuis n'importe quel navigateur.",
+        text: "Ouvre ton serveur Yunoo depuis n'importe quel navigateur.",
       },
     ],
     macRows: [
@@ -204,18 +204,18 @@ export const fr: Messages = {
     installOnServer: "Installer sur un serveur",
   },
   download: {
-    title: "Télécharger yunoo pour macOS, Windows et Linux | yunoo",
+    title: "Télécharger Yunoo pour macOS, Windows et Linux | Yunoo",
     description:
-      "Télécharge l'app de bureau officielle yunoo pour macOS, Windows ou Linux, directement depuis la dernière release GitHub.",
+      "Télécharge l'app de bureau officielle Yunoo pour macOS, Windows ou Linux, directement depuis la dernière release GitHub.",
     breadcrumb: "Télécharger",
-    heading: "Télécharger yunoo.",
+    heading: "Télécharger Yunoo.",
     lead: "Libre et open source, MIT.",
     leadBody: "Chaque version de cette page vient directement de nos releases GitHub.",
     note: "Installe-le sur ton Mac, ou mets l'équipe sur un serveur Linux avec une seule commande.",
     views: {
       mac: {
         status: "macOS sur Apple silicon détecté",
-        title: "yunoo pour macOS",
+        title: "Yunoo pour macOS",
         body: "L'app de bureau fait tourner toute l'équipe sur ton Mac. Connecte le forfait Claude Code ou Codex que tu as déjà et donne une première issue à ton premier bot.",
         button: "Télécharger pour macOS",
         alt: "Sur un Mac Intel ? {link}. macOS 13 ou plus récent.",
@@ -224,7 +224,7 @@ export const fr: Messages = {
       },
       win: {
         status: "Windows détecté",
-        title: "yunoo pour Windows",
+        title: "Yunoo pour Windows",
         body: "L'app de bureau fait tourner toute l'équipe sur ton PC. Connecte le forfait Claude Code ou Codex que tu as déjà et donne une première issue à ton premier bot.",
         button: "Télécharger pour Windows",
         alt: "Sur un PC Arm ? {link}. Windows 10 ou plus récent.",
@@ -233,7 +233,7 @@ export const fr: Messages = {
       },
       linux: {
         status: "Linux détecté",
-        title: "yunoo pour Linux",
+        title: "Yunoo pour Linux",
         body: "L'app de bureau fait tourner toute l'équipe sur ta machine. Connecte le forfait Claude Code ou Codex que tu as déjà et donne une première issue à ton premier bot.",
         button: "Télécharger pour Linux",
         alt: "Tu préfères un paquet ? {link}. x64 uniquement.",
@@ -242,7 +242,7 @@ export const fr: Messages = {
       },
       none: {
         title: "Choisis ta plateforme",
-        body: "yunoo tourne sur macOS, Windows et Linux. Choisis ton système ci-dessous, chaque version est un téléchargement direct.",
+        body: "Yunoo tourne sur macOS, Windows et Linux. Choisis ton système ci-dessous, chaque version est un téléchargement direct.",
       },
     },
     allReleases: "Toutes les versions",
@@ -274,7 +274,7 @@ export const fr: Messages = {
       copied: "Copié",
       stepsTitle: "Ensuite, sur le serveur",
       steps: [
-        "Réponds oui quand l'installeur propose de configurer yunoo, ou lance yunoo up toi-même. Il demande comment tes apps joignent le serveur : Tailscale, SSH ou le réseau local. Pour Tailscale, installe-le et rejoins ton tailnet en root avant de lancer la commande ci-dessus.",
+        "Réponds oui quand l'installeur propose de configurer Yunoo, ou lance yunoo up toi-même. Il demande comment tes apps joignent le serveur : Tailscale, SSH ou le réseau local. Pour Tailscale, installe-le et rejoins ton tailnet en root avant de lancer la commande ci-dessus.",
         "Avec Tailscale ou le réseau local, il affiche un lien d'appairage et un QR code. Dans l'app de bureau, ouvre Paramètres → Environnements → Ajouter un environnement et colle le lien.",
         "Avec SSH, il n'y a pas de lien. Dans l'app de bureau, ouvre Paramètres → Environnements → Ajouter un environnement → SSH et saisis yunoo@<ton serveur>.",
       ],

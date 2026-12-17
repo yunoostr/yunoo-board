@@ -52,7 +52,7 @@ Slash commands (such as `/compact` or `/context`) wait for the current turn to f
 
 ## Custom models and defaults
 
-- **Remembered defaults**: yunoo remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
+- **Remembered defaults**: Yunoo remembers your last provider, model, and options for new threads. A project's configured model overrides this. Leaving reasoning level or service tier unset uses the provider's default.
 - **Custom models**: Add unlisted models in **Settings → Providers → Models** (not supported for Antigravity, which uses its account catalog).
 - **Rename a built-in model across all clients**: Add an entry in the server's `userdata/settings.json`:
 
@@ -124,7 +124,7 @@ through your selected environment and use API billing. They share the API keys s
 voice, then use the preview to try it. For OpenRouter, you can choose **Sign in with OpenRouter**
 instead of pasting a key: OpenRouter creates a key for your environment after you approve it. If
 your environment isn't reachable over HTTPS or on this computer, OpenRouter shows a code to paste
-back into yunoo instead.
+back into Yunoo instead.
 
 **Local model** reads replies on your selected environment, so the text never leaves it.
 Download a model once from the same settings page, where you can search models and filter them by
@@ -159,7 +159,7 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 Type `/` for commands or `$` for skills from the selected environment and provider.
 
 - Skills also appear in the `/` menu unless you disable **Settings → Chat → Show skills in slash menu**.
-- Provider commands must start the message; yunoo commands (like `/model`) and `$` skills work on any line.
+- Provider commands must start the message; Yunoo commands (like `/model`) and `$` skills work on any line.
 - `/compact` reduces context usage when supported by the provider.
 - `/clear` starts a fresh provider session in the same thread (earlier messages and diffs stay visible above a **New session** divider).
 - After adding or changing skills, plugins, or MCP servers, run **Restart agent session** from the command palette so your next message picks up the new config.
@@ -188,7 +188,7 @@ Attached context (files, terminal excerpts, diff/file review comments, preview a
 
 Select any file chip in a draft or sent message to preview it (syntax-highlighted code/JSON, rendered/raw Markdown/HTML/CSV/TSV, audio playback, and ZIP folder browsing). Select **Load anyway** when a remote attachment exceeds the preview download limit.
 
-When a preview asks for a file password, enter it and select **Unlock**. yunoo uses the password on your device. It can unlock supported PDF, ZIP, Office, and OpenDocument files. Ebooks protected by DRM need a compatible reader.
+When a preview asks for a file password, enter it and select **Unlock**. Yunoo uses the password on your device. It can unlock supported PDF, ZIP, Office, and OpenDocument files. Ebooks protected by DRM need a compatible reader.
 
 ## Images and videos in messages
 
@@ -204,4 +204,4 @@ Following an agent's file link to a file outside the workspace opens it read-onl
 
 ## HTML and PDF files in the file viewer
 
-HTML and PDF files open rendered (HTML previews are sandboxed from your yunoo session; line-specific HTML links open source view).
+HTML and PDF files open rendered (HTML previews are sandboxed from your Yunoo session; line-specific HTML links open source view).

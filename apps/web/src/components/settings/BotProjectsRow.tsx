@@ -116,7 +116,7 @@ function AddFolderDialog(props: {
           <DialogPanel>
             <div className="flex flex-col gap-2">
               <p className="text-sm text-muted-foreground">
-                {gt`The folder becomes a project in yunoo, and ${{ name: props.bot.name }} works on it.`}
+                {gt`The folder becomes a project in Yunoo, and ${{ name: props.bot.name }} works on it.`}
               </p>
               <div className="flex gap-2">
                 <Input

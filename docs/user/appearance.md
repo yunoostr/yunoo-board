@@ -1,6 +1,6 @@
 # Appearance and themes
 
-Customize yunoo's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
+Customize Yunoo's theme, light/dark appearance, math rendering, motion, and custom CSS. Appearance settings are saved per device or browser.
 
 ## Switch themes and appearance
 
@@ -29,7 +29,7 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Custom themes
 
-Choose **Create theme** in **Settings → Appearance** to edit a palette, import a yunoo or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
+Choose **Create theme** in **Settings → Appearance** to edit a palette, import a Yunoo or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
 
 ### Custom CSS
 
@@ -42,7 +42,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle yunoo for you (for example, "give yunoo a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle Yunoo for you (for example, "give Yunoo a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
 
 ## Environment themes
 
@@ -62,7 +62,7 @@ yunoo theme show            # List the default and all published themes
 
 Save an exported theme JSON into `~/.yunoo/userdata/themes/` on the server (or `themes/` under your custom state directory). The filename sets the theme ID (e.g. `nightfall.json` → `yunoo theme set nightfall`). Avoid reserved IDs (`system`, `light`, `dark`, or built-in theme IDs).
 
-You can also use a minimal palette format, and yunoo generates the remaining tokens:
+You can also use a minimal palette format, and Yunoo generates the remaining tokens:
 
 ```json
 {

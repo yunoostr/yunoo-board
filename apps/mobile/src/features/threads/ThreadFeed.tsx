@@ -2522,7 +2522,7 @@ function renderFeedEntry(
         >
           {presentation.attribution === "yunoo" ? (
             <Text className="mb-1 pr-1 font-yunoo-medium text-2xs text-foreground-muted opacity-60">
-              {m(msg("Sent by yunoo"))}
+              {m(msg("Sent by Yunoo"))}
             </Text>
           ) : null}
           {mediaAttachments.length + pendingMedia.length > 0 ? (

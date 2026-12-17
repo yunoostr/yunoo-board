@@ -392,7 +392,7 @@ function cursorBlockedMcpServersNotice(servers: ReadonlyArray<string>): string {
   return [
     ...(servers.includes(YUNOO_MCP_SERVER)
       ? [
-          "Your Grok Build team's MCP policy blocks yunoo's MCP server, so Grok Build runs in this thread without yunoo tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the yunoo server.",
+          "Your Grok Build team's MCP policy blocks Yunoo's MCP server, so Grok Build runs in this thread without Yunoo tools such as delegation, thread tools, and device control. A Grok Build team admin can allow the Yunoo server.",
         ]
       : []),
     ...(others.length === 0
@@ -1051,7 +1051,7 @@ interface ActiveCursorTurn {
 type CursorTurnUsage = NonNullable<Extract<InteractionUpdate, { type: "turn-ended" }>["usage"]>;
 
 const CURSOR_BACKGROUND_WAIT_INSTRUCTIONS =
-  'To wait for a background shell you started (tests, a build), call `yunoo_background_wait` with `taskIds: ["<shellId or pid>"]` (as strings) before you end your turn. It returns at once, and yunoo wakes you when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
+  'To wait for a background shell you started (tests, a build), call `yunoo_background_wait` with `taskIds: ["<shellId or pid>"]` (as strings) before you end your turn. It returns at once, and Yunoo wakes you when the shell exits. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.';
 
 const BACKGROUND_SHELL_DETAIL_COMMAND_MAX_LENGTH = 200;
 

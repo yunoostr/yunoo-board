@@ -15,8 +15,8 @@ export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
       msg`${plural(
         { count: prompt.hiddenCharacters },
         {
-          one: part`yunoo removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
-          other: part`yunoo removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+          one: part`Yunoo removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+          other: part`Yunoo removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
         },
       )}`,
     ),

@@ -41,14 +41,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
           return yield* describeRunningServer(statePath, current);
         });
 
-      assert.include(yield* describeRunningServer(statePath, installed), "No yunoo server");
+      assert.include(yield* describeRunningServer(statePath, installed), "No Yunoo server");
       assert.include(yield* running(installed), "loaded this policy.");
       assert.include(
         yield* running(yield* loaded("Other Corp")),
         "loaded Other Corp's policy from /etc/yunoo/policy.json",
       );
-      assert.include(yield* running(null), "loaded no policy. Restart yunoo");
-      assert.include(yield* running(installed, null), "Restart yunoo to apply");
+      assert.include(yield* running(null), "loaded no policy. Restart Yunoo");
+      assert.include(yield* running(installed, null), "Restart Yunoo to apply");
       assert.include(yield* running(null, null), "runs without a policy, as installed");
       assert.include(yield* running(undefined), "does not report which policy it loaded");
     }),

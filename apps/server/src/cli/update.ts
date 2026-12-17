@@ -62,7 +62,7 @@ const SERVICE_NOT_UPDATED =
   "Updated, but the stopped service still points at the old version. Run yunoo service status to see why.";
 const UPDATES_WITH_DESKTOP_APP = [
   "This yunoo command comes with the desktop app and updates with it.",
-  "Open yunoo, then Settings → Updates → Check for Updates.",
+  "Open Yunoo, then Settings → Updates → Check for Updates.",
 ].join("\n");
 
 const decodeLatestRelease = Schema.decodeUnknownEffect(
@@ -90,7 +90,7 @@ export const resolveLatestVersion = Effect.gen(function* () {
     : undefined;
   if (version === undefined) {
     return yield* new CliUpdateError({
-      reason: "GitHub did not name a latest yunoo release. Nothing changed.",
+      reason: "GitHub did not name a latest Yunoo release. Nothing changed.",
     });
   }
   return version;
@@ -166,7 +166,7 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
       Effect.mapError(
         (cause) =>
           new CliUpdateError({
-            reason: `Could not record the yunoo launcher at ${launcher}.`,
+            reason: `Could not record the Yunoo launcher at ${launcher}.`,
             cause,
           }),
       ),
@@ -184,7 +184,7 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
         Effect.mapError(
           (cause) =>
             new CliUpdateError({
-              reason: `Could not rewrite the yunoo launcher at ${shimPath}.`,
+              reason: `Could not rewrite the Yunoo launcher at ${shimPath}.`,
               cause,
             }),
         ),
@@ -206,7 +206,7 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
       Effect.mapError(
         (cause) =>
           new CliUpdateError({
-            reason: `Could not repoint the yunoo launcher at ${launcher}.`,
+            reason: `Could not repoint the Yunoo launcher at ${launcher}.`,
             cause,
           }),
       ),
@@ -240,7 +240,7 @@ export const updateCommand = Command.make("update", {
   version: versionArgument,
 }).pipe(
   Command.withDescription(
-    "Update yunoo to the latest GitHub release and restart its background service. Exits 1 when nothing could be updated.",
+    "Update Yunoo to the latest GitHub release and restart its background service. Exits 1 when nothing could be updated.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
@@ -290,15 +290,15 @@ const describeInstallFailure = (
   const { step, httpStatus } = error;
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   if (platformKey === undefined || isUnpublishedRelease(error)) {
-    return `There is no yunoo ${input.version} for ${input.platform}-${input.arch}. Nothing changed.`;
+    return `There is no Yunoo ${input.version} for ${input.platform}-${input.arch}. Nothing changed.`;
   }
-  if (step === "verifying the yunoo release archive checksum") {
+  if (step === "verifying the Yunoo release archive checksum") {
     return `Checksum mismatch for ${cliArchiveFileName(input.version, platformKey)}. Nothing changed.`;
   }
   if (input.fromGithub && httpStatus === undefined && step.startsWith("downloading")) {
     return UNREACHABLE;
   }
-  return `Could not install yunoo ${input.version} while ${step}. Nothing changed.`;
+  return `Could not install Yunoo ${input.version} while ${step}. Nothing changed.`;
 };
 
 export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
@@ -328,7 +328,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   const requested = input.requestedVersion?.replace(/^v/, "");
   if (requested !== undefined && !isExactServiceVersion(requested)) {
     return yield* new CliUpdateError({
-      reason: `'${input.requestedVersion}' is not a yunoo version, such as 0.2.0.`,
+      reason: `'${input.requestedVersion}' is not a Yunoo version, such as 0.2.0.`,
     });
   }
   const targetVersion = requested ?? (yield* resolveLatestVersion);
@@ -349,7 +349,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       : undefined;
   const serviceBehind = serviceVersion !== undefined && serviceVersion !== targetVersion;
   if (targetVersion === input.currentVersion && !serviceBehind) {
-    yield* Console.log(`yunoo ${targetVersion} is up to date.`);
+    yield* Console.log(`Yunoo ${targetVersion} is up to date.`);
     return;
   }
   const newestInstalled =
@@ -359,7 +359,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       : input.currentVersion;
   if (!input.allowDowngrade && compareExactServiceVersions(targetVersion, newestInstalled) < 0) {
     return yield* new CliUpdateError({
-      reason: `yunoo ${targetVersion} is older than the installed ${newestInstalled}. Pass --allow-downgrade to install it anyway. Nothing changed.`,
+      reason: `Yunoo ${targetVersion} is older than the installed ${newestInstalled}. Pass --allow-downgrade to install it anyway. Nothing changed.`,
     });
   }
 
@@ -373,7 +373,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     }
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
-        message: `Update yunoo ${from} to ${targetVersion}? Running agent turns will stop.`,
+        message: `Update Yunoo ${from} to ${targetVersion}? Running agent turns will stop.`,
         initial: true,
         placeholder: { defaultConfirm: "[Y/n]" },
       }),
@@ -462,8 +462,8 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     }
 
     const done = handedOff
-      ? `Updated to yunoo ${targetVersion}. The service restarts in the background.`
-      : `Updated to yunoo ${targetVersion}.`;
+      ? `Updated to Yunoo ${targetVersion}. The service restarts in the background.`
+      : `Updated to Yunoo ${targetVersion}.`;
     yield* Console.log(done);
     if (serviceBehind && !serviceRunning) {
       yield* Console.log("The service is stopped; start it with yunoo service restart.");

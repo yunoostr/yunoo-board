@@ -51,7 +51,7 @@
   "173fdc5b4643db9d": "Inte installerad på den här datorn.",
   "844111bf06abda7b": "Behöver åtkomst till nyckelringen för att läsa sina cookies.",
   "5200d1e06ba2b6af": "Ingen krypteringsnyckel i nyckelringen. Logga in i webbläsaren en gång och försök sedan igen.",
-  "e665afd19b515de3": "Ge yunoo Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
+  "a0d00cf091d6decf": "Ge Yunoo Full skivåtkomst i Systeminställningar → Integritet och säkerhet och försök sedan igen.",
   "0014fd338f658c7e": "Avsluta webbläsaren först så att dess cookie-databas kan läsas.",
   "a9c9b92f663fa340": "Import från den här webbläsaren går inte på den här plattformen.",
   "d8429a8868b599d8": "Systemets nyckelring kunde inte nås. Kontrollera att skrivbordets nyckelring körs och är upplåst och försök sedan igen.",
@@ -2646,26 +2646,26 @@
     ["host"],
     "."
   ],
-  "e2f6e41621acbb5a": [
-    "Server on yunoo ",
+  "be80e259a741e52c": [
+    "Server on Yunoo ",
     ["serverVersion"],
     ", this app is ",
     ["appVersion"],
     "."
   ],
-  "34f4cb6cfb393dcf": "Den här klienten kräver en nyare server. Uppdatera yunoo på host för att ansluta.",
+  "b3ac135e9054ab6b": "Den här klienten kräver en nyare server. Uppdatera Yunoo på host för att ansluta.",
   "061db4286660c980": "Den här enheten är offline",
-  "9139e8a5850e9039": "host kör en äldre yunoo",
+  "74d8573a8543fd2f": "host kör en äldre Yunoo",
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
-  "384a1eccb980bc85": "yunoo på host tog inte emot den här enhetens inloggning",
+  "4247e56bdaf0d7ae": "Yunoo på host tog inte emot den här enhetens inloggning",
   "0e7c41f9168ff3d4": "Den här enheten kunde inte förbereda anslutningen",
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
-  "2750ec7289fd0ef3": "yunoo på host godtog inte den här enheten",
-  "594baa0c895dc9cf": "yunoo på host svarade inte",
-  "fed92eab02ca713c": "Anslut den här enheten till internet. yunoo återansluter av sig själv.",
-  "0e15eda1634bd3cc": "Uppdatera yunoo på host.",
+  "c9c7f30739784086": "Yunoo på host godtog inte den här enheten",
+  "63d4e2375b0b38d2": "Yunoo på host svarade inte",
+  "6520b87d8bea2840": "Anslut den här enheten till internet. Yunoo återansluter av sig själv.",
+  "71da5e81c24307d8": "Uppdatera Yunoo på host.",
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -2692,7 +2692,7 @@
     ["host"],
     "."
   ],
-  "85d2e02b9189fdbf": "Starta om yunoo på den här enheten.",
+  "ab42e47e21f63179": "Starta om Yunoo på den här enheten.",
   "a06bdd94d9a766d7": [
     "Om det fortsätter att misslyckas, ta bort ",
     ["host"],
@@ -2712,10 +2712,10 @@
     ["host"],
     "."
   ],
-  "59ec7f67a123cd69": "Se till att yunoo körs på host.",
+  "71ac62b3ca816eb4": "Se till att Yunoo körs på host.",
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
   "d794ec1b0592d85a": "Den här enheten",
-  "727d21fbd3a465ae": "yunoo på host",
+  "b035806eb682b7bf": "Yunoo på host",
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -2731,7 +2731,7 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "44b39c0723ee4e6c": "Den här adressen kör nu en annan yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
+  "543230cd5c955ce8": "Den här adressen kör nu en annan Yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
@@ -2755,7 +2755,7 @@
     ],
     ")."
   ],
-  "d76c8398a9714e8a": "yunoo på host var för upptagen för att svara.",
+  "790d9be983ec4f71": "Yunoo på host var för upptagen för att svara.",
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -2907,7 +2907,7 @@
   "805d4132c9755233": "Versionerna har inte kontrollerats. Återanslut värden och kontrollera versionerna.",
   "ee8f10f9673d9aa2": "Uppdatering väntar. Nödvändiga verktyg installeras automatiskt nästa gång de används. Värden behöver nätverksåtkomst; en äldre installation används inte som reserv.",
   "97ecf466ac79272d": "Nödvändiga verktyg installeras automatiskt när de behövs. Att kontrollera versioner installerar eller startar ingenting.",
-  "819d0e7a9c45393d": "Den här miljöns yunoo-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
+  "54d02be571f6c6e0": "Den här miljöns Yunoo-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
   "80f2e896f90df81a": "Miljön är inte ansluten.",
   "83297c79d5753217": "Den här miljön är inte ansluten.",
   "e97081b544864b59": "Committa",
@@ -3150,14 +3150,14 @@
   "94e485621988ab44": ["Sökväg: ", ["path"]],
   "ff56417bdb195448": ["Miljö: ", ["environment"]],
   "d4c2ae84e841347e": ["Det här tar bort ", ["count"], " grupperade projektposter."],
-  "5e067789e05c96b1": "De trådarna och eventuella arkiverade trådar tas bort från yunoo. Leverantörssessioner behålls.",
-  "c4a7bb0b4a9d0f50": "Eventuella arkiverade trådar tas bort från yunoo. Leverantörssessioner behålls.",
+  "5af2ae1a74e248e3": "De trådarna och eventuella arkiverade trådar tas bort från Yunoo. Leverantörssessioner behålls.",
+  "d063966919c84845": "Eventuella arkiverade trådar tas bort från Yunoo. Leverantörssessioner behålls.",
   "bebcd316dae945d9": "Det här tar bara bort projektposterna, inte filerna på disken.",
   "35dbd4fa0d95b57e": "Andra poster i det här grupperade projektet påverkas inte.",
   "0e54bead1984a4c7": "Den här åtgärden kan inte ångras.",
   "dfed99393c514126": "Den här miljösessionen har gått ut. Uppdatera sidan eller parkoppla den här enheten igen.",
   "e86e515f1ecc08b7": "Den här miljösessionen har återkallats. Parkoppla den här enheten igen för att återställa åtkomsten.",
-  "c0e5623f4a225bb1": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna yunoo igen.",
+  "bf99b492b3022c84": "Den här miljösessionen är inte längre giltig (invalid_credential). Uppdatera sidan eller avsluta och öppna Yunoo igen.",
   "f35ed412353e4761": "Miljön svarade inte på PR-begäran.",
   "fbd8f6c6e68baa18": "Miljön togs bort.",
   "d08ccb18ce9f350f": "Miljöns HTTP-anslutning är inte klar.",
@@ -3355,7 +3355,7 @@
   "86fd5e56fce46f08": "Konfigurerad hook",
   "983f531acc51c3c2": "Varför får jag den här frågan?",
   "2f74dfe54d8347e3": "Full åtkomst hoppar över godkännanden, men en fråga-regel i agentens egna inställningar matchar den här åtgärden, så den frågar ändå. Ta bort eller begränsa regeln för att slippa de här frågorna.",
-  "a1a3aa6f1b499d54": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. yunoo kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
+  "236d0e31211d6ec0": "Full åtkomst hoppar över godkännanden, men agenten stannar ändå för några egna säkerhetskontroller som ingen inställning kan hoppa över, till exempel en radering vars sökväg den inte kan verifiera. Yunoo kan inte stänga av dem, så kontrollera begäran och godkänn den om den är vad du väntar dig.",
   "1c7d050a23500052": [
     [
       "count",
@@ -4194,81 +4194,81 @@
       }
     ]
   ],
-  "46c57cfd8a2aaa14": [
+  "5d7b625b7475ff49": [
     [
       "statusselect",
       {
-        "completed": "Skapade yunoo-trådar",
-        "declined": "Avböjde att skapa yunoo-trådar",
-        "failed": "Kunde inte skapa yunoo-trådar",
-        "inProgress": "Skapar yunoo-trådar",
-        "other": "Skapar yunoo-trådar",
-        "stopped": "Slutade skapa yunoo-trådar"
+        "completed": "Skapade Yunoo-trådar",
+        "declined": "Avböjde att skapa Yunoo-trådar",
+        "failed": "Kunde inte skapa Yunoo-trådar",
+        "inProgress": "Skapar Yunoo-trådar",
+        "other": "Skapar Yunoo-trådar",
+        "stopped": "Slutade skapa Yunoo-trådar"
       }
     ]
   ],
-  "daf339e4dc6d27bb": [
+  "7949409d41cf7d47": [
     [
       "statusselect",
       {
-        "completed": "Startade en yunoo-tråd",
-        "declined": "Avböjde att starta en yunoo-tråd",
-        "failed": "Kunde inte starta en yunoo-tråd",
-        "inProgress": "Startar en yunoo-tråd",
-        "other": "Startar en yunoo-tråd",
-        "stopped": "Slutade starta en yunoo-tråd"
+        "completed": "Startade en Yunoo-tråd",
+        "declined": "Avböjde att starta en Yunoo-tråd",
+        "failed": "Kunde inte starta en Yunoo-tråd",
+        "inProgress": "Startar en Yunoo-tråd",
+        "other": "Startar en Yunoo-tråd",
+        "stopped": "Slutade starta en Yunoo-tråd"
       }
     ]
   ],
-  "026cef8cde4352b6": [
+  "ab9db860439d5e25": [
     [
       "statusselect",
       {
-        "completed": "Listade yunoo-trådar",
-        "declined": "Avböjde att lista yunoo-trådar",
-        "failed": "Kunde inte lista yunoo-trådar",
-        "inProgress": "Listar yunoo-trådar",
-        "other": "Listar yunoo-trådar",
-        "stopped": "Slutade lista yunoo-trådar"
+        "completed": "Listade Yunoo-trådar",
+        "declined": "Avböjde att lista Yunoo-trådar",
+        "failed": "Kunde inte lista Yunoo-trådar",
+        "inProgress": "Listar Yunoo-trådar",
+        "other": "Listar Yunoo-trådar",
+        "stopped": "Slutade lista Yunoo-trådar"
       }
     ]
   ],
-  "79360bac21d2c7da": [
+  "c4dcbdbf48b7c4de": [
     [
       "statusselect",
       {
-        "completed": "Läste en yunoo-tråd",
-        "declined": "Avböjde att läsa en yunoo-tråd",
-        "failed": "Kunde inte läsa en yunoo-tråd",
-        "inProgress": "Läser en yunoo-tråd",
-        "other": "Läser en yunoo-tråd",
-        "stopped": "Slutade läsa en yunoo-tråd"
+        "completed": "Läste en Yunoo-tråd",
+        "declined": "Avböjde att läsa en Yunoo-tråd",
+        "failed": "Kunde inte läsa en Yunoo-tråd",
+        "inProgress": "Läser en Yunoo-tråd",
+        "other": "Läser en Yunoo-tråd",
+        "stopped": "Slutade läsa en Yunoo-tråd"
       }
     ]
   ],
-  "d2811c3ff0c06fd2": [
+  "43507ccd783adacc": [
     [
       "statusselect",
       {
-        "completed": "Skickade till en yunoo-tråd",
-        "declined": "Avböjde att skicka till en yunoo-tråd",
-        "failed": "Kunde inte skicka till en yunoo-tråd",
-        "inProgress": "Skickar till en yunoo-tråd",
-        "other": "Skickar till en yunoo-tråd",
-        "stopped": "Slutade skicka till en yunoo-tråd"
+        "completed": "Skickade till en Yunoo-tråd",
+        "declined": "Avböjde att skicka till en Yunoo-tråd",
+        "failed": "Kunde inte skicka till en Yunoo-tråd",
+        "inProgress": "Skickar till en Yunoo-tråd",
+        "other": "Skickar till en Yunoo-tråd",
+        "stopped": "Slutade skicka till en Yunoo-tråd"
       }
     ]
   ],
-  "4a90268f5d5adc0b": [
+  "e6395bf82fdb5e5b": [
     [
       "statusselect",
       {
-        "completed": "Väntade på en yunoo-tråd",
-        "declined": "Avböjde att vänta på en yunoo-tråd",
-        "failed": "Kunde inte vänta på en yunoo-tråd",
-        "inProgress": "Väntar på en yunoo-tråd",
-        "other": "Väntar på en yunoo-tråd",
-        "stopped": "Slutade vänta på en yunoo-tråd"
+        "completed": "Väntade på en Yunoo-tråd",
+        "declined": "Avböjde att vänta på en Yunoo-tråd",
+        "failed": "Kunde inte vänta på en Yunoo-tråd",
+        "inProgress": "Väntar på en Yunoo-tråd",
+        "other": "Väntar på en Yunoo-tråd",
+        "stopped": "Slutade vänta på en Yunoo-tråd"
       }
     ]
   ],
@@ -4300,16 +4300,16 @@
       }
     ]
   ],
-  "8e7d6bca1c67835b": [
+  "e8e25ae31404fdaf": [
     [
       "statusselect",
       {
-        "completed": "Begärde avbrott av en yunoo-tråd",
-        "declined": "Avböjde att avbryta en yunoo-tråd",
-        "failed": "Kunde inte avbryta en yunoo-tråd",
-        "inProgress": "Avbryter en yunoo-tråd",
-        "other": "Avbryter en yunoo-tråd",
-        "stopped": "Slutade försöka avbryta en yunoo-tråd"
+        "completed": "Begärde avbrott av en Yunoo-tråd",
+        "declined": "Avböjde att avbryta en Yunoo-tråd",
+        "failed": "Kunde inte avbryta en Yunoo-tråd",
+        "inProgress": "Avbryter en Yunoo-tråd",
+        "other": "Avbryter en Yunoo-tråd",
+        "stopped": "Slutade försöka avbryta en Yunoo-tråd"
       }
     ]
   ],
@@ -4957,16 +4957,16 @@
       }
     ]
   ],
-  "a1ac1bb16a1c8bc3": [
+  "395ec1d8781cabb6": [
     [
       "statusselect",
       {
-        "completed": "Uppdaterade yunoo-trådens metadata",
-        "declined": "Avböjde att uppdatera yunoo-trådens metadata",
-        "failed": "Kunde inte uppdatera yunoo-trådens metadata",
-        "inProgress": "Uppdaterar yunoo-trådens metadata",
-        "other": "Uppdaterar yunoo-trådens metadata",
-        "stopped": "Slutade uppdatera yunoo-trådens metadata"
+        "completed": "Uppdaterade Yunoo-trådens metadata",
+        "declined": "Avböjde att uppdatera Yunoo-trådens metadata",
+        "failed": "Kunde inte uppdatera Yunoo-trådens metadata",
+        "inProgress": "Uppdaterar Yunoo-trådens metadata",
+        "other": "Uppdaterar Yunoo-trådens metadata",
+        "stopped": "Slutade uppdatera Yunoo-trådens metadata"
       }
     ]
   ],
@@ -5398,12 +5398,12 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
-  "3ed17d12166c07da": "Den här prompten är längre än maxLength tecken, så yunoo öppnade den inte.",
-  "6c6b97958e8353bc": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. yunoo öppnade den inte.",
-  "c63efdab68746afa": "Den här länken pekar på en pull request som yunoo inte kan läsa.",
+  "2a3a75c337486aca": "Den här prompten är längre än maxLength tecken, så Yunoo öppnade den inte.",
+  "02e2fab795b560d0": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Yunoo öppnade den inte.",
+  "0d2b7323eeecfbc1": "Den här länken pekar på en pull request som Yunoo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
-  "7869938df74a6a5c": "Den här länken pekar på ett repo som yunoo inte kan läsa.",
-  "2cc6cdddbed12242": "När du stoppar skickar environment inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl.",
+  "7413a8d591456ba0": "Den här länken pekar på ett repo som Yunoo inte kan läsa.",
+  "8c935875d6263834": "När du stoppar skickar environment inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. Yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl.",
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
     ["environment"],
@@ -5554,15 +5554,15 @@
   "40c8e225eed10ca7": "Uppdatera en schemalagd uppgift",
   "0e50139ae52e8574": "Ta bort en schemalagd uppgift",
   "426e688beafeafb5": "Be om en hemlighet",
-  "6bac9af215209583": "Skapa yunoo-trådar",
-  "321a71a0492245f7": "Starta en yunoo-tråd",
-  "ab00fc399c4ed0af": "Lista yunoo-trådar",
-  "62ac6caf19a4b397": "Läs en yunoo-tråd",
-  "9319f17a23ef6cdb": "Skicka till en yunoo-tråd",
-  "2d9c65f0e83c97dc": "Vänta på en yunoo-tråd",
+  "7eabcf1eccd4fade": "Skapa Yunoo-trådar",
+  "920aa5205611405d": "Starta en Yunoo-tråd",
+  "802cc54cd5efd77b": "Lista Yunoo-trådar",
+  "16c945d4f9a2c687": "Läs en Yunoo-tråd",
+  "0497b0d45a592ae9": "Skicka till en Yunoo-tråd",
+  "c980875d7fbcb24d": "Vänta på en Yunoo-tråd",
   "6c0f36e93d8e8707": "Stoppa ett arbetsflöde",
   "ad9eee7524568002": "Uppdatera bakgrundsväntan",
-  "814e623054643203": "Avbryt en yunoo-tråd",
+  "086291095c6775ef": "Avbryt en Yunoo-tråd",
   "c2df5bdda884d8bc": "Lämna över tråden till en git-worktree",
   "d27ed5407327d529": "Hämta trådens worktree-status",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
@@ -5609,7 +5609,7 @@
   "b8f026420851a65e": "Sök i trådinnehåll",
   "5f92fd5ae0997594": "Läs trådöverföringar",
   "51dba0dc3fafe4af": "Organisera en tråd",
-  "26dc6a9ca2d2f687": "Uppdatera yunoo-trådens metadata",
+  "223c0eb03c107afb": "Uppdatera Yunoo-trådens metadata",
   "bfe15d7f26aa7012": "Lista arbetsytans grenar",
   "509b376752a0aaac": "Lista förhandsvisningsflikar",
   "289a225a6b746ff3": "Stäng en förhandsvisningsflik",
@@ -5641,22 +5641,22 @@
   "2e90146a23faa738": "Fråga vad som helst. @ filer, $ färdigheter, / kommandon",
   "33d049d4935616a6": "Snabbmeny",
   "4e2dae5c8bcc5804": "Unable to restart to update",
-  "0c53b97c6c4cb7f6": ["yunoo ", ["version"], " is ready"],
+  "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
   "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
   "4abee348e58b2712": "Restart to update",
   "3921cceee05d5540": "What's new",
   "e821adbeb7085e2f": "Later",
-  "428693c339324ea7": "The update installs the next time you quit yunoo.",
-  "86bca81811473275": ["yunoo ", ["version"], " är tillgänglig"],
+  "121c6c7a8b51d3e3": "The update installs the next time you quit Yunoo.",
+  "2c5371138f59c535": ["Yunoo ", ["version"], " är tillgänglig"],
   "c9f5b725c3df1a41": ["Ladda ned det nya paketet och installera det sedan med: ", ["command"]],
-  "521cf32325b5cd4e": "yunoo kan inte ersätta den här AppImage-filen där den ligger. Ladda ned den nya AppImage-filen och ersätt den här med den.",
+  "a59352f982566bf6": "Yunoo kan inte ersätta den här AppImage-filen där den ligger. Ladda ned den nya AppImage-filen och ersätt den här med den.",
   "c297318a4dc9bd54": "Ladda ned .deb",
   "0a7265dce60a44ef": "Ladda ned AppImage",
   "1526b2291263031f": "Det gick inte att öppna länken.",
   "e49886f521295c3e": "Kommandot har kopierats",
   "a854b1ea0d27aa51": "Could not copy the command",
   "53aa3165c34a2082": "Kopiera kommando",
-  "8c190c6dd5cd42cb": ["Updated to yunoo ", ["version"]],
+  "6a03e1e5c8e50d1b": ["Updated to Yunoo ", ["version"]],
   "e692e031f82cd6d3": "Redigerare",
   "9cabf6351248fa9d": "Öppna i redigerare",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
@@ -6195,7 +6195,7 @@
   "a3bf0c85c10be78d": "Sidochattar kan inte starta sidochattar.",
   "809d0e3585ae77f9": "Subagenttrådar kan inte starta sidochattar.",
   "2bf8fbd744403f7e": "Sidochattar är inte redo än. Försök igen om en stund.",
-  "16853ff3ab1d152f": "Uppdatera den här miljöns yunoo-server för att använda sidochattar.",
+  "aceb27cbceeb97ab": "Uppdatera den här miljöns Yunoo-server för att använda sidochattar.",
   "04c97ae61f290b83": "Sidochattar startar efter det första meddelandet.",
   "48b6684ebd5e0190": "Tillgängligt när trådens worktree har konfigurerats.",
   "f8abce94738017ae": "Det gick inte att komprimera kontexten.",
@@ -6260,7 +6260,7 @@
   "7ad1ff3a368cfe88": "Ny tråd i...",
   "571ffaa4bc0b1432": "Ny tråd utan projekt",
   "9a9813c9ac981d18": "Triagera ett ärende",
-  "ccbe55b258aa1cda": "En agent undersöker ett problem i yunoo och hjälper till att skapa ett ärende",
+  "a83f2808acd85d02": "En agent undersöker ett problem i Yunoo och hjälper till att skapa ett ärende",
   "f6386ab1adfc0f0a": "Sök i aktuell tråd",
   "0a11016604287688": "Sök på sidan i webbläsaren",
   "1e4799a24780496c": "Kopiera promptlänk",
@@ -6421,7 +6421,7 @@
   "909d75a87db4ea85": "Dagar",
   "a91dd8bf0432d8e7": "Redigera snooze-alternativ",
   "8637f52504a3e1d3": "Snooza",
-  "4b28c0c50af58655": ["What's new in yunoo ", ["version"]],
+  "433e85b3100ffb2f": ["What's new in Yunoo ", ["version"]],
   "e52a8b8c6ce33c89": [
     [
       "count",
@@ -6568,7 +6568,7 @@
   "2c7dd1701c1e4878": "Leverantören sparade filinnehåll utan diff.",
   "7af7238975f15a8f": "Läser in kod...",
   "0b9f7b7a24d4faf3": ["Dator, ", ["label"]],
-  "0f92df4ef38e406c": "yunoo-miljö",
+  "d69fb46d3f00611b": "Yunoo-miljö",
   "6f06b922ea9c03e7": "Datorn finns inte i den här appen",
   "ad68fc61081a248e": "Moln-VM",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -6904,16 +6904,16 @@
   "809d74fd98dd8b0f": "Checka ut funktionsgren och fortsätt",
   "cfb1a85746fe42a4": "Stjärnmärker…",
   "567b7f461cf778d0": "Tack för stjärnan!",
-  "227d509816558df1": "Det hjälper verkligen yunoo att växa.",
+  "9d81746f4891748c": "Det hjälper verkligen Yunoo att växa.",
   "3c5be802ccc64b05": "Öppna GitHub",
-  "f574bfb291a69b20": "Gillar du yunoo?",
+  "e9a147943bf0b45d": "Gillar du Yunoo?",
   "99020a2649fd8ba8": "Ge oss en stjärna på GitHub och berätta det!",
   "0bd1b8f50cb4b363": "Stjärnmärk på GitHub",
   "a9c009ddc444e832": "Stäng",
   "6df5a5badc04a75a": "Den här datorn är avstängd",
   "ae659281075cedc6": "Ingen dator ansluten",
   "3ad17519c118edf8": "Slå på den igen eller anslut en annan dator.",
-  "161deb4e8925c281": "Dina agenter körs på din dator. Starta yunoo där först.",
+  "24942cdda6dcb895": "Dina agenter körs på din dator. Starta Yunoo där först.",
   "0e2f68b7c6915c72": "Öppna Miljöer",
   "c65de112b48a66ed": "Lägg till parkopplingslänk",
   "bc8ab792af1d656f": "Kör på din dator:",
@@ -7222,7 +7222,7 @@
   "d71dae2d1974f886": ["Tryck på ", ["shortcut"], " igen för att avsluta"],
   "95edd468c7119d8f": "Kunde inte öppna vyn igen",
   "158a785cabe10dda": "Arbetsytepanel",
-  "4b1d68faff588451": "Webbläsarförhandsvisningar finns bara i skrivbordsappen yunoo.",
+  "0c6bfcfcecfa8813": "Webbläsarförhandsvisningar finns bara i skrivbordsappen Yunoo.",
   "0391227db64b87f9": "Terminalytor finns bara i en projekttråd.",
   "102c7f0fb471514a": "Filer är bara tillgängliga när ett projekt är öppet.",
   "f50dec606ae09c8d": "Diff är bara tillgänglig för servertrådar i Git-repon.",
@@ -7910,11 +7910,11 @@
   "cbbd08753f9cc234": ["Stäng terminal (", ["shortcut"], ")"],
   "c058cbab7f260701": "Stäng terminal",
   "9b1326a11cfe3308": "Inga terminalsessioner för den här tråden än.",
-  "6c1669f432233933": "Välkommen till yunoo",
+  "f73f75ba14631a2b": "Välkommen till Yunoo",
   "5413f25ee25f4634": "Välkommen till",
   "a6253b7d50105825": "Dina bottar kodar. Du bestämmer. Skapa en första bot, ge den ett yrke och ge den en uppgift.",
   "001f536877bb2052": "Skapa min första bot",
-  "2de491909616b090": "Anslut till en yunoo-server",
+  "00826fda613f543b": "Anslut till en Yunoo-server",
   "afe27a6f6f6d3a2e": "Fyra mallar redo: webbutvecklare, granskare, backend, teamledare",
   "f49a87f1d9610d58": "Körs när en worktree-tråd startar och när dess mapp återställs",
   "98afc858aabb8604": "Körs när en tråds worktree tas bort",
@@ -8127,7 +8127,7 @@
     ["label"],
     ", en annan dator. Lägg till den som en egen miljö i stället."
   ],
-  "6e8595ecfdfc4a93": "label kör yunoo serverVersion, men den här skrivbordsappen är appVersion, och servern kunde inte ta emot parkopplingen. Starta om yunoo-servern på label så att den kör appVersion och försök sedan igen.",
+  "610935ca1ed1fe87": "label kör Yunoo serverVersion, men den här skrivbordsappen är appVersion, och servern kunde inte ta emot parkopplingen. Starta om Yunoo-servern på label så att den kör appVersion och försök sedan igen.",
   "584160a2f4e6cbc8": [
     "Kunde inte läsa in skrivbordsappens primära autentiseringsuppgift: ",
     ["cause"]
@@ -8305,7 +8305,7 @@
   "d13cfe60eca8e859": ["Skapade ", ["name"], " utan en första commit"],
   "9415847bb6dca558": [["error"], " Projektet finns i ", ["path"], "."],
   "6d9a543832f6486a": [["error"], " Det visas i sidofältet när den här klienten har kommit ikapp."],
-  "ea184c5299d35165": "yunoo kunde inte lägga till projektet.",
+  "17ebd49703046a28": "Yunoo kunde inte lägga till projektet.",
   "fb68ae7ea4686b5e": "Anslut den valda miljön och försök igen.",
   "12c17fc60b42a941": ["Anslut ", ["environment"], " och försök igen."],
   "03a98c96b3759e56": [["title"], " i den aktuella miljön"],
@@ -8344,7 +8344,7 @@
     ["command"],
     " i en terminal på den datorn i stället."
   ],
-  "71c191f7003d8a23": "yunoo kunde inte öppna en ny tråd.",
+  "f04afa192d250fa8": "Yunoo kunde inte öppna en ny tråd.",
   "6e01e12de3f3f856": "Den här datorn kan inte starta trådar utan ett projekt.",
   "2154e532c4f5d9e7": "Startar felsökning…",
   "73a5d7d37a9886ae": "Trådåtgärder är inte tillgängliga",
@@ -8572,7 +8572,7 @@
     " för att ändra dess inställningar."
   ],
   "886648d451e3a22e": "Förhandsvisning finns bara i skrivbordsappen",
-  "1f5ac5461b2c3f43": "Öppna yunoo i skrivbordsappen för att använda förhandsvisningen i appen.",
+  "54e8ea261c0e83ab": "Öppna Yunoo i skrivbordsappen för att använda förhandsvisningen i appen.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -8605,8 +8605,8 @@
   "1b97c33e42a717f1": "Utkastets miljö är inte tillgänglig för att städa transkriptionen.",
   "1db011556ef33d67": "Den ursprungliga transkriptionen lades till.",
   "6efe47ed9a984825": "Det gick inte att städa transkriptionen",
-  "3883247dce9bc474": "The yunoo command is unavailable.",
-  "4f151467c72d866a": "Failed to load the yunoo command state.",
+  "7dc7eebf1dd5237a": "The Yunoo command is unavailable.",
+  "0b4e0bd8517e2b8d": "Failed to load the Yunoo command state.",
   "9b0bc9933df21dd0": "Skrivbordsappens nätverksåtkomst är inte tillgänglig.",
   "cd762e21e23327b2": "Det gick inte att läsa in skrivbordsserverns exponeringsstatus.",
   "fdc822182cb2f080": "Det gick inte att läsa in skrivbordsappens annonserade slutpunkter.",
@@ -8722,8 +8722,8 @@
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
   "e9f4b93c4ec30453": "Inloggningskod",
-  "da10fab136af2198": [
-    "Get one from Use yunoo in another app (MCP), Settings → Sharing & access, or",
+  "1b0a68b6335b243f": [
+    "Get one from Use Yunoo in another app (MCP), Settings → Sharing & access, or",
     " ",
     {
       "t": "code",
@@ -8914,7 +8914,7 @@
   "c2c167358f4f235e": "Create the bot",
   "12e31d2d0bf2d466": ["Create ", ["name"]],
   "15803be23a4fc975": "New bot",
-  "9cff7139c08f20a0": "A name and a role. yunoo suggests the character, you can change it.",
+  "714ce74e38454800": "A name and a role. Yunoo suggests the character, you can change it.",
   "882899ce03a4baa3": "Role",
   "cc5d2f5ce8ee576e": "Miljö",
   "b0cbc9acb4698e63": "Färg",
@@ -9612,7 +9612,7 @@
   "ec21b232e0eacd4a": "Logga in",
   "7833bb766b06f6d4": "Fråga inte igen",
   "03266c0790a8be16": ["Inloggad på ", ["server"]],
-  "cae2daa1d71dc632": "server behöver en inloggning i yunoo",
+  "de91920782c806f0": "server behöver en inloggning i Yunoo",
   "40444c5493b45927": "Agenten behöver den här inloggningen för att använda servern. Du slutför den i webbläsaren.",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "2281dc87b05d4a4c": "Startar inloggningen…",
@@ -9909,7 +9909,7 @@
   "0a390286be34ef82": "Sparar",
   "aa48b4d278b7fae5": "Redigeras i inmatningsfältet",
   "49414ffb9aed57ab": "Ta bort från kön",
-  "e177dcc48eb2ef4f": "Skickat av yunoo",
+  "aceb78595febfcf9": "Skickat av Yunoo",
   "ded43a280aed9f20": "Öppna tråd",
   "7635dd64bbbe10ec": "Öppna automatisering",
   "a5f0bcfda41e0b8c": "Fortsätt läsa upp",
@@ -9923,9 +9923,9 @@
   "88e63f144acff25e": "Sluta läsa upp",
   "912fdb97fe4427d7": "Avbryt talgenereringen",
   "6f0e108a57a89d78": "Pull requests är inte tillgängliga",
-  "09c420da66f54b10": "Uppdatera den här miljöns yunoo-server för att bläddra bland pull requests.",
+  "3f647270f681ba63": "Uppdatera den här miljöns Yunoo-server för att bläddra bland pull requests.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
-  "d77a170fb36c657d": "Uppdatera yunoo-servern i den här miljön för att bläddra bland ärenden.",
+  "0245737d5625a9e1": "Uppdatera Yunoo-servern i den här miljön för att bläddra bland ärenden.",
   "d11234c744676a1e": ["Visa ", ["label"]],
   "993dcd04611f9571": "Spara säkert",
   "37369a29116b293b": "Tillbaka till subagenter",
@@ -10671,7 +10671,7 @@
   "75cdbffdefbbae3a": "Ultrasnabbt läge på",
   "79c3a186139f8c86": "Snabbläge på",
   "a772b49a38a3db40": "Vad gick fel?",
-  "15abf06475511981": "Agenten läser yunoos loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
+  "392df2630de58f82": "Agenten läser yunoos loggar och källkod här och frågar innan den tillämpar en åtgärd eller publicerar något.",
   "b29e1856c4aab31f": "Den här datorn",
   "275a97b4af3c6482": "Kopiera kommando, för en terminal",
   "e7588632064e0364": "Kopierat",
@@ -11205,7 +11205,7 @@
   "be40f211fbbc30c2": "SSH-verifieringsfrågan misslyckades.",
   "525b4957642458df": "Den här SSH-verifieringsfrågan har gått ut. Försök ansluta igen.",
   "f76ea65218a25f9f": "SSH-verifiering krävs",
-  "fdf75a23b6455477": [
+  "d828022603fcba88": [
     "Ange lösenordet eller verifieringskoden som krävs av ",
     {
       "t": "code",
@@ -11215,7 +11215,7 @@
         "v": "v"
       }
     },
-    ". yunoo skickar ditt svar till den lokala SSH-processen och behåller det i minnet för att återanvända det för den här värden. yunoo skriver det inte till disk."
+    ". Yunoo skickar ditt svar till den lokala SSH-processen och behåller det i minnet för att återanvända det för den här värden. Yunoo skriver det inte till disk."
   ],
   "1c26f62937f27d39": "SSH-nycklar kan ersätta ett lösenord, men servern kan fortfarande kräva en verifieringskod.",
   "542ef10ed251b050": "Vikkommandot fick timeout.",
@@ -12324,7 +12324,7 @@
   "4c55f95d7bf70897": "Kunde inte läsa inställningarna",
   "a88b5d1676f9a308": "Ansluter fortfarande",
   "a57764994115b134": "Dina sparade inställningar kunde inte läsas in.",
-  "135052e76fa45f16": "yunoo kunde inte bekräfta den här arbetsytan.",
+  "e2575c50849c28c2": "Yunoo kunde inte bekräfta den här arbetsytan.",
   "cc423ba542c74378": "Läs in igen",
   "148cf2b3cf1dc68a": "Urklipps-API:t är inte tillgängligt när inloggningskoden kopieras.",
   "462408c0af7ee994": "Det gick inte att kopiera inloggningskoden till urklipp.",
@@ -12532,8 +12532,8 @@
   "41c978af6006ea19": "Fler agenter i ACP Registry",
   "2e2db5059c528f47": "Bläddra",
   "53d6f3510e1d2505": "Ta med dina projekt",
-  "694e7366b6fc5702": [
-    "yunoo kan läsa din sessionshistorik från ",
+  "9ce3c66076c706a5": [
+    "Yunoo kan läsa din sessionshistorik från ",
     {
       "i": 1,
       "v": "v"
@@ -12656,7 +12656,7 @@
   ],
   "ea8745cfdf25286d": "Rensa cookies",
   "2f7b5572591cd41e": "Rensa cache",
-  "952a7ff29ddb7527": "Förhandsvisning finns bara i skrivbordsappen yunoo.",
+  "834a260f4434488e": "Förhandsvisning finns bara i skrivbordsappen Yunoo.",
   "4c3c081c81a78125": "Parkoppla den här klienten igen med förhandsvisningsåtkomst för att styra webbläsarförhandsvisningar.",
   "62b5ae473fdf126c": ["Ta bort ", ["url"], " från historiken"],
   "88520f583bd9918c": "Dölj detaljer",
@@ -12725,7 +12725,7 @@
   "b0a1af4e89b4e8f3": "Kunde inte fånga det valda elementet",
   "41ac21fdaa637d6d": "Anteckningen behölls utan skärmbilden.",
   "9549a160004549ab": "Sidan lästes inte in. Välj är inte tillgängligt förrän sidan har renderats",
-  "3389f9db79b195fb": "Den här fliken är öppen i skrivbordsappen yunoo.",
+  "f7b22ca3aea919d8": "Den här fliken är öppen i skrivbordsappen Yunoo.",
   "f106196e1bc1a00a": "Det gick inte att bryta ut förhandsvisningen",
   "0e3e43dd1a4b9723": "Svävande webbläsarförhandsvisning",
   "8e68e7854bab1b9f": "Stäng utbruten förhandsvisning",
@@ -12756,17 +12756,17 @@
   "38227f5b6b4c543f": "Öppna den här prompten",
   "167cf684e9d85641": "Den öppnas som ett utkast. Ingenting körs förrän du trycker på Skicka.",
   "7c0f0bd5e505a698": "Öppna den här tråden",
-  "ea58bad7376dd73e": "Den öppnas i yunoo om du är ansluten till datorn den körs på.",
+  "f3caac4ba1e21b0b": "Den öppnas i Yunoo om du är ansluten till datorn den körs på.",
   "cbc73ea0c2e9b6cb": "Öppnar en av dina trådar.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repo ", ["repository"]],
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
-  "207f9965a116846a": [
+  "2fcaa7785c791fe8": [
     [
       "countplural",
       {
-        "one": ["yunoo tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
-        "other": ["yunoo tog bort ", ["count"], " dolda tecken. Läs prompten innan du skickar den."]
+        "one": ["Yunoo tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
+        "other": ["Yunoo tog bort ", ["count"], " dolda tecken. Läs prompten innan du skickar den."]
       }
     ]
   ],
@@ -12774,7 +12774,7 @@
   "60abb7032bfcfda5": "Öppna i skrivbordsappen",
   "74da45ffb53c3ab1": "Den här prompten hade dolda tecken och kan vara skadlig",
   "2053d7c11214c657": "Fortsätt här",
-  "a8b1a5837e332c59": "Skaffa yunoo",
+  "fb5460a980b9328d": "Skaffa Yunoo",
   "d2e48075c05360e5": "Kom ihåg mitt val",
   "f3498c9e655a4498": [
     "Länken bad om ",
@@ -12789,7 +12789,7 @@
     " inte erbjuder här, så dess standardmodell används."
   ],
   "4b20f4873b1cf837": "Ingen av dina datorer kan starta en tråd utan projekt just nu.",
-  "b171d2684998a8c8": "Den här datorn kan inte klona från en länk. Uppdatera yunoo på den eller klona repot från kommandopaletten.",
+  "5c04e7838dd71590": "Den här datorn kan inte klona från en länk. Uppdatera Yunoo på den eller klona repot från kommandopaletten.",
   "d15324f768b3e25e": "Kloningen startade, men projektet dök inte upp.",
   "59be9c259fa76f57": ["Klonar ", ["repository"]],
   "1fe57bd1a1dcff23": "Öppna länken igen när kloningen är klar.",
@@ -14482,7 +14482,7 @@
   "a29603c0eaad2794": "Sök pull requests eller label:bug",
   "15ee8bc75c1646fe": "Välj en pull request först",
   "73b5306b70c02abc": "Läser in pull requests…",
-  "2c1ff1ffc59ccbd2": "Uppdatera dina yunoo-servrar för att bläddra bland pull requests.",
+  "58c8780ebdc13bb5": "Uppdatera dina Yunoo-servrar för att bläddra bland pull requests.",
   "afacf4f25b6a2a2a": [["error"], " Visar de senast inlästa pull requests."],
   "0dbb6316a2cd3f42": "Uppdaterar pull requests",
   "46980a32845968e2": "Läser in fler",
@@ -14878,7 +14878,7 @@
   "20f3cb39c1f669d7": "Kunde inte inaktivera ACP-leverantören",
   "47d6ece51d3ebbb2": "Kunde inte logga ut från ACP-agenten",
   "d625821545e3ae43": "Inbyggda sessioner",
-  "b0d5fa76ad35c5a7": "Återuppta agentägda konversationer som yunoo-trådar.",
+  "86de57bd876e365f": "Återuppta agentägda konversationer som Yunoo-trådar.",
   "e516960215bf709e": "Lägg till ett projekt innan du importerar sessioner.",
   "8b3cdd5bc557db66": "Loggar ut",
   "5271f62a8c9e39ef": "Logga ut",
@@ -15211,7 +15211,7 @@
   "cc310b2ec0179edf": "Konfigurera bakgrundsaktivitet",
   "2e08295b16da372c": "Could not add the folder.",
   "8b5bbdb65a618ede": "Add folder",
-  "cb7499309ce9ebb0": ["The folder becomes a project in yunoo, and ", ["name"], " works on it."],
+  "24f4eb8b09762fb7": ["The folder becomes a project in Yunoo, and ", ["name"], " works on it."],
   "98b28d934fd1a647": "Folder",
   "d3f38576c64b6fb8": "Absolute path of the folder",
   "6430ada9174619bf": "Browse",
@@ -15330,8 +15330,8 @@
   "cd5e05a529847cb4": "Kunde inte öppna Systeminställningar. Försök med Tillåt igen.",
   "47fc369e9a4a7dd4": "Full skivåtkomst",
   "a7d90441942c4c42": ["Läs cookies från ", ["browser"], " för den här importen."],
-  "a10cc471f9b7afe6": "Åtkomst krävs fortfarande. Avsluta och öppna yunoo igen om du precis tillät det, och försök sedan importera igen.",
-  "71da0d52ab7deea1": "Om åtkomsten inte uppdateras efter att du har tillåtit den, avsluta och öppna yunoo igen och försök sedan importera igen.",
+  "6cc3b1031e85a51d": "Åtkomst krävs fortfarande. Avsluta och öppna Yunoo igen om du precis tillät det, och försök sedan importera igen.",
+  "8418f354853e9b57": "Om åtkomsten inte uppdateras efter att du har tillåtit den, avsluta och öppna Yunoo igen och försök sedan importera igen.",
   "e4955b221bd7c8ed": "Du har nått gränsen för profiler. Välj en befintlig profil att importera till.",
   "85ad4f28189b521f": "Från",
   "d61bde17529b8cf1": "Till",
@@ -15408,20 +15408,20 @@
     " är öppen, så dess cookies kan inte läsas än. Avsluta den och fortsätt sedan."
   ],
   "33e46d95a6e43975": "Jag har avslutat den",
-  "2274c1b63dadcc88": [
-    "Låt yunoo läsa cookies från ",
+  "e525cea96044c4d5": [
+    "Låt Yunoo läsa cookies från ",
     {
       "i": 1,
       "v": "v"
     }
   ],
-  "b45b53528fb75e9c": [
+  "3b28e75b46796d64": [
     "För att importera cookies från ",
     {
       "i": 1,
       "v": "v"
     },
-    " behöver yunoo Full skivåtkomst. Aktivera det i Systeminställningar och kom sedan tillbaka för att slutföra importen. Du kan återkalla det igen när importen är klar."
+    " behöver Yunoo Full skivåtkomst. Aktivera det i Systeminställningar och kom sedan tillbaka för att slutföra importen. Du kan återkalla det igen när importen är klar."
   ],
   "defcbc970d66a405": [
     "Importera från ",
@@ -15472,7 +15472,7 @@
   "23c1cb8450787fa4": "Förbereder ändringar…",
   "e5303c69b96c06dc": "Granska ändringar",
   "c2ab637b0bf64772": "Ansluter till ditt skrivbord…",
-  "736b5808964a4283": "Starta om yunoo för att slutföra anslutningen av ditt kortkommando.",
+  "2708a16d130bd58d": "Starta om Yunoo för att slutföra anslutningen av ditt kortkommando.",
   "85474a0da7454f91": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. En anpassad --config eller NIRI_CONFIG kan ändra dess plats.",
   "b62fb1454a000d47": "Använd skrivbordsmiljöns inställningsfil för kortkommandon. På Omarchy använder du din egen bindningsfil, inte dess standardfil.",
   "1fea9b88e86bfcea": ["Säkerhetskopia: ", ["path"]],
@@ -15486,10 +15486,10 @@
   "256a718904049152": "Kortkommando",
   "8e69f303e7e62311": "Tryck på ditt kortkommando. Esc avbryter.",
   "8ab8ef3dc5c9ccbe": "Bara de här ändringarna sparas. Vi behåller en säkerhetskopia.",
-  "78171802a188b127": "Låt yunoo läsa dina skrivbordsinställningar. Du granskar eventuella ändringar här innan de sparas.",
+  "742e725e7cfd3293": "Låt Yunoo läsa dina skrivbordsinställningar. Du granskar eventuella ändringar här innan de sparas.",
   "0f3ce8b38a3b806f": "Felsökning",
   "b472a7b2482b54bf": "Inställningsfil",
-  "08686c66218c9faf": "yunoo läser också alla filer som den här filen inkluderar.",
+  "b7e541667c77717a": "Yunoo läser också alla filer som den här filen inkluderar.",
   "527020f2ae8b43af": [
     "Länkad till ",
     {
@@ -15502,8 +15502,8 @@
   "e1fcc4b74faaae02": "Ta bort kortkommando…",
   "efa55bbb1d3aa45e": "Granska ändringar",
   "3e02b74615e20d82": "Manuell konfiguration",
-  "b64415aea6c13444": [
-    "Stäng av inspelning i yunoo för att stoppa den. Ta bort kortkommandot från ",
+  "d0a84deaf4adb273": [
+    "Stäng av inspelning i Yunoo för att stoppa den. Ta bort kortkommandot från ",
     {
       "i": 1,
       "v": "v"
@@ -15518,7 +15518,7 @@
   "647aa17e2ff223b1": "Ta bort anslutning",
   "182883a609f139c2": "Fortsätt med ChatGPT",
   "6b9b6ebc5d641bc1": "Ditt ChatGPT-abonnemang är anslutet",
-  "49111ba414fbd5c1": "Kvalificerad användning i yunoo använder ditt ChatGPT-abonnemang. Hantera din delade användning och eventuella kreditinställningar i ChatGPT.",
+  "213c03884b7ea559": "Kvalificerad användning i Yunoo använder ditt ChatGPT-abonnemang. Hantera din delade användning och eventuella kreditinställningar i ChatGPT.",
   "9fab133b45263f32": [
     {
       "i": 1,
@@ -15530,15 +15530,15 @@
       "v": "v"
     }
   ],
-  "8fd1f18400699104": "Could not install yunoo",
-  "81e49e4564a9829e": "Could not remove yunoo",
-  "50645b985278db11": "Could not add yunoo to PATH",
-  "a3e2a61eb9a41268": [
-    "Another yunoo at ",
+  "6465ade22a661a0f": "Could not install Yunoo",
+  "b091c93857e111ec": "Could not remove Yunoo",
+  "aa158baf8e031bd5": "Could not add Yunoo to PATH",
+  "3d982760ba9a4e57": [
+    "Another Yunoo at ",
     ["path"],
-    " runs first in a new terminal. Remove it to use yunoo's."
+    " runs first in a new terminal. Remove it to use Yunoo's."
   ],
-  "07b8d55ed76cf4f9": "Run yunoo's CLI as `yunoo` from any terminal.",
+  "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": ["Installerad i ", ["path"], ". Öppna en ny terminal för att använda den."],
   "08a21c563e58a6e1": [
     "Installerad i ",
@@ -15646,10 +15646,10 @@
   "73e395d4cb08ad28": "Installerar Codex.",
   "2d911c334e9f2a0d": "Kontrollerar Codex.",
   "cbbe7293960a5d6f": ["Använder ditt installerade Codex · v", ["version"], "."],
-  "16ffe38cca7230ef": "Hanteras av yunoo · vversion.",
+  "b9bc51bc859a2538": "Hanteras av Yunoo · vversion.",
   "ce84e0c74d921247": "Använder ditt installerade Codex.",
-  "f923c453b3724c4b": "Hanteras av yunoo.",
-  "3fecbfe24acd00bb": "yunoo laddar ned och hanterar Codex åt dig.",
+  "c49ebd5138bae7a1": "Hanteras av Yunoo.",
+  "20798b570d7b0b00": "Yunoo laddar ned och hanterar Codex åt dig.",
   "66f98835467ce801": "Slutför inloggningen...",
   "222f13f4adfb81ed": ["Fortsätt som ", ["email"], " hos OpenAI."],
   "ba40572040ee5f0f": "Slutför inloggningen i webbläsaren.",
@@ -15670,7 +15670,7 @@
   "06356117a40f80ea": "Återanslut konto",
   "564d9e9e3de4ea8d": "Kunde inte läsa konfigurationsstatusen för Codex. Återanslut och försök igen.",
   "9a12ec418f919ea5": "Sökväg till binärfil",
-  "dedd9f8985224720": "Vald av yunoo.",
+  "e621b99809f94786": "Vald av Yunoo.",
   "5154ad8f04662671": "Sökväg till Codex-binärfilen",
   "3dade534f028d632": "Kunde inte läsa sökvägen till körmiljön",
   "9fe8ab688d5a67b8": "CODEX_HOME-sökväg",
@@ -15692,11 +15692,11 @@
     },
     "."
   ],
-  "e280c87079e3ee23": "Om inloggningen inte återvänder till yunoo, klistra in URL:en från den sista localhost-sidan.",
+  "2bd94842454d75a0": "Om inloggningen inte återvänder till Yunoo, klistra in URL:en från den sista localhost-sidan.",
   "90f46dbf8782cfde": "Anslut",
   "2c2103f711ffceb5": "Prova att logga in i webbläsaren",
   "f2400365e53495c3": "Andra sätt att ansluta",
-  "6a218a9a1d5d6289": "Använd yunoo-skrivbordsappen för automatisk återgång",
+  "e29516e0de316fab": "Använd Yunoo-skrivbordsappen för automatisk återgång",
   "ee07cdc25d1562d0": "Uppdatera Codex",
   "c4e68ca143d1cb28": "Byt konto",
   "d356add77d113720": "Koppla från",
@@ -15796,7 +15796,7 @@
   "4b3ae2362abf9fda": "WSL-backend",
   "40054beb65cb31c5": "(standard)",
   "d239ed7c6e542da6": "Endast WSL",
-  "d9d34d0dd85f0171": "Kör bara WSL-backenden. yunoo startar om när detta ändras.",
+  "735a481d1e49b3ed": "Kör bara WSL-backenden. Yunoo startar om när detta ändras.",
   "ba3bf51fa2a6ae22": "Kör endast WSL",
   "6a8d63ab52d247dd": "Använd Tailscale Serve för att exponera den här backenden via en HTTPS-URL i MagicDNS.",
   "98d6a6eacdf5ff2b": "Aktivera Tailscale HTTPS",
@@ -15818,8 +15818,8 @@
   "a353886ba6693ab7": "Auktoriserade klienter",
   "320abbac2c297ca3": "Aktivera nätverksåtkomst?",
   "e3f8e8aa11137a18": "Inaktivera nätverksåtkomst?",
-  "fe0d53c59ef09bb2": "Låt dina andra enheter ansluta till yunoo via nätverket. Parkoppla enheter för att ge dem åtkomst. yunoo startas om.",
-  "3e59026d541aeea6": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som Tailscale HTTPS, fortsätter att fungera. yunoo startas om.",
+  "311ef148749d1dfe": "Låt dina andra enheter ansluta till Yunoo via nätverket. Parkoppla enheter för att ge dem åtkomst. Yunoo startas om.",
+  "3a3be069c9f1309d": "Enheter som är anslutna via ditt lokala nätverk kopplas från. Befintliga tunnlar, som Tailscale HTTPS, fortsätter att fungera. Yunoo startas om.",
   "cbe80eca0e698d0a": "Starta om och aktivera",
   "2628614d596fcd69": "Starta om och inaktivera",
   "a2d5eb6f5a1d67ea": "Stänga av WSL och byta tillbaka till Windows?",
@@ -15828,12 +15828,12 @@
   "25514bc3306419ab": "Starta WSL-backenden",
   "05274816cd0b8669": "Köra bara WSL-backenden?",
   "c3e67c8230a47a12": "Aktivera Windows-backenden igen?",
-  "208e113bb13539c4": "yunoo startar om med Windows-backenden. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen och blir tillgängliga igen när du aktiverar WSL igen.",
-  "cbc5cb0e43a733fa": "WSL-backenden stoppas. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen, men de är inte tillgängliga i yunoo förrän du aktiverar WSL igen.",
-  "f77912709395e062": "yunoo startar om WSL-backenden på den nya distributionen. Sessioner som fortfarande körs på den nuvarande distributionen avbryts.",
+  "24b55a5e322d17b4": "Yunoo startar om med Windows-backenden. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen och blir tillgängliga igen när du aktiverar WSL igen.",
+  "2d54ffbd07cabb45": "WSL-backenden stoppas. Trådar och projekt som öppnats mot WSL finns kvar säkert i distributionen, men de är inte tillgängliga i Yunoo förrän du aktiverar WSL igen.",
+  "81bdcfbc71297bee": "Yunoo startar om WSL-backenden på den nya distributionen. Sessioner som fortfarande körs på den nuvarande distributionen avbryts.",
   "bf5ef5a44a36a059": "Köra WSL-backenden parallellt med Windows-backenden, eller stoppa Windows-backenden och bara använda WSL? Du kan ändra det senare i Inställningar.",
-  "64b227b0d6741be1": "yunoo startar om och startar bara WSL-backenden. Dina projekt på Windows-sidan är inte åtkomliga förrän du stänger av det här igen.",
-  "dffb2ff741d84370": "yunoo startar om och startar Windows-backenden igen parallellt med WSL.",
+  "3f3bed5fdeaf0eb0": "Yunoo startar om och startar bara WSL-backenden. Dina projekt på Windows-sidan är inte åtkomliga förrän du stänger av det här igen.",
+  "84d6665394f31053": "Yunoo startar om och startar Windows-backenden igen parallellt med WSL.",
   "033c5775e5fb5b00": "Använd endast WSL",
   "c920939b5c6dd8af": "Kör båda backendarna",
   "81c78109f4ae0e38": "Byt till Windows",
@@ -15863,10 +15863,10 @@
   "5efa21c55ba2ac54": "Den här anslutningen kan skapa åtkomstlänkar men kan inte visa auktoriserade klienter.",
   "40335d08877bc746": "Tillämpar…",
   "84fc63fcbcce915e": "Inaktivera Tailscale HTTPS?",
-  "579c561eed1966a5": "yunoo startar om den lokala backenden utan Tailscale Serve.",
+  "2d47728cb9dc2d13": "Yunoo startar om den lokala backenden utan Tailscale Serve.",
   "336b538d6e55ed78": "Startar om…",
   "cd7ad8d91a063d09": "Konfigurera Tailscale HTTPS?",
-  "3b0701c0ca144066": "yunoo startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
+  "da2bf3370782523b": "Yunoo startar om den lokala backenden med Tailscale Serve aktiverat och ber Tailscale att vidarebefordra HTTPS-trafik till den här backenden.",
   "2a0148ea9068a814": "HTTPS-port",
   "7f4f2ba57d3d1c76": "Ange en port mellan 1 och 65535.",
   "82af9c66caf2f40c": "HTTPS-slutpunkt",
@@ -15900,9 +15900,9 @@
   "60edca873aeab5aa": "Databaserna håller fortfarande utrymme som frigjorts av historikrensning. Kör kommandot på varje dator för att återta det. Det startar om bakgrundstjänsten. Avsluta skrivbordsappen först om den är värd för miljön.",
   "63e94f9165c2d8be": [["amount"], " på ", ["environment"]],
   "5e566004b35a229c": ["Återtar ", ["amount"], " på ", ["environment"]],
-  "a10829aae4a49ec7": "yunoo där startar om och är tillbaka om cirka minutes min.",
+  "d6585091c8c82ce5": "Yunoo där startar om och är tillbaka om cirka minutes min.",
   "891e6a0042a5823d": ["Kunde inte återta utrymme på ", ["environment"]],
-  "f3f7e8a64829fbee": "Startar om yunoo där. Det är offline i cirka minutes min.",
+  "75bce3502b8770d8": "Startar om Yunoo där. Det är offline i cirka minutes min.",
   "127d03b4d22e1c7e": ["Senaste försöket misslyckades: ", ["reason"]],
   "2b083cdcf213ce2f": "Återta",
   "32441d85d8403ba4": "Kopiera kommando",
@@ -15919,8 +15919,8 @@
     },
     "?"
   ],
-  "b261195d7cdf55e0": [
-    "yunoo på ",
+  "c44eddc5907d6022": [
+    "Yunoo på ",
     {
       "i": 1,
       "v": "v"
@@ -16041,7 +16041,7 @@
   "e2ac02a6e1c73828": ["Kunde inte skicka ", ["signal"], "."],
   "ce6972cd8f367f64": ["Kunde inte skicka ", ["signal"]],
   "ffdd21efa04271ce": "Processen har redan avslutats",
-  "ecf180ebf455da7a": "Processen är inte en underprocess till yunoo-servern. Den kan redan ha avslutats.",
+  "fd92e40437d474c2": "Processen är inte en underprocess till Yunoo-servern. Den kan redan ha avslutats.",
   "ed33043f6024489c": "Anslut en miljö för att se diagnostik.",
   "09dcfad3da6317c4": "Kontrollerar åtkomst till diagnostik…",
   "3eb589386105b027": "Aktiva processer",
@@ -16055,7 +16055,7 @@
   "d489f6ab9a0ef0cd": "Resurshistorik",
   "2f19f17367b3ab23": "Uppdatera resurshistorik",
   "cb4cf9fd738f6d4d": "CPU-tid",
-  "f9d47e9312f9447e": "Ungefärlig aktiv CPU-tid för yunoo-serverns rotprocess och dess underordnade processer under det valda fönstret. Den växer bara medan de samplade processerna använder CPU, och äldre sampel försvinner när fönstret flyttas.",
+  "44d5133f4325178a": "Ungefärlig aktiv CPU-tid för Yunoo-serverns rotprocess och dess underordnade processer under det valda fönstret. Den växer bara medan de samplade processerna använder CPU, och äldre sampel försvinner när fönstret flyttas.",
   "683c45c1912cd9de": "Sampel",
   "c3b9d0afcb711282": "Processampel som servern håller i minnet. Servern samplar bara medan diagnostiken är öppen, och detta nollställs när servern startar om.",
   "6fc1033f8bf7f4ed": "Intervall",
@@ -16512,9 +16512,9 @@
   "82af8a0e0d14fc69": "Anpassad sök-URL",
   "31d7676b713825e4": "Använd %s där söktermerna ska stå.",
   "a34a786b38317a5a": "Ange en http- eller https-URL som innehåller %s. Sökningar använder DuckDuckGo tills dess.",
-  "743db1bafa6979b7": "När du klickar på en länk till en pull request öppnas den i yunoo. Stäng av för att öppna länkar till pull requests som vanliga länkar, hos din Git-värd.",
-  "1d612cbd0038403b": "Återställ Öppna pull requests i yunoo till standard",
-  "7201dc00cb0564bc": "Öppna pull requests i yunoo",
+  "13b0b39ccd19b0ea": "När du klickar på en länk till en pull request öppnas den i Yunoo. Stäng av för att öppna länkar till pull requests som vanliga länkar, hos din Git-värd.",
+  "e2b4c9aeb7138f89": "Återställ Öppna pull requests i Yunoo till standard",
+  "347c7c61e4eccaa7": "Öppna pull requests i Yunoo",
   "62017ef7b25bf4cd": "Enhetsinställningarna sparades inte i alla miljöer",
   "1fa14cc049b3d8bc": ["Kunde inte uppdatera ", ["environments"], "."],
   "b54d5742ca89d371": "Uppdatera",
@@ -16736,7 +16736,7 @@
   "0d1271defa812dae": "Öppna keybindings.json",
   "ba861fd9cbf4595e": "Anslut en miljö för att ändra kortkommandon.",
   "d2579ef5c9a5da83": "Den här anslutningen kan visa kortkommandon men inte ändra dem.",
-  "1f2844e3cba87ea0": "yunoo känner inte igen det här villkoret än. Det kan ändå sparas, men det kanske inte matchar om inte körmiljön tillhandahåller det.",
+  "ef58f247f308270b": "Yunoo känner inte igen det här villkoret än. Det kan ändå sparas, men det kanske inte matchar om inte körmiljön tillhandahåller det.",
   "be1f3ea0fa490562": "Den senaste matchande bindningen vinner när båda villkoren kan gälla.",
   "bc73d7a0c9ccc021": "Rätta uttrycket ovan för att fortsätta redigera visuellt.",
   "7189314b73d9fe61": "Ej tilldelat",
@@ -16754,7 +16754,7 @@
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
   "1c1929d5704758d3": "Länkade miljöer",
-  "2e3b7b45c92eaf02": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns yunoo-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
+  "aed000dcd004e06f": "Kör arbetsflöden i flera steg från filer i mappen workflows i serverns Yunoo-hemkatalog. Öppna dem från kommandopaletten. När det är av körs inget i mappen; körningar väntar tills det slås på igen.",
   "b43641ed4dc3539a": "Arbetsflöden",
   "1740c3938dd7faa9": "Hur många överhoppade körningar varje arbetsflöde behåller i sin historik. Äldre överhoppade körningar tas bort; körningar som gjorde något behålls alltid.",
   "a8db80235fa5f820": "Återställ antal sparade överhoppade körningar till standard",
@@ -16762,10 +16762,10 @@
   "bb45f1f3e73b1a88": "Blandat",
   "1fdf38562bbcf86e": "Visa ett förutsagt nästa meddelande i det tomma inmatningsfältet efter en omgång med Claude eller Codex. Tab använder det. Varje förslag är en extra cachad begäran i ditt abonnemang. Kräver Codex 0.165+. Claude-trådar uppdateras vid omstart.",
   "ab8c13ed56c1c28b": "Föreslå nästa prompt",
-  "4da1abfe4c538b14": "Agenter når HTTP MCP-servrar via yunoo, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
+  "95afbf76479b6ceb": "Agenter når HTTP MCP-servrar via Yunoo, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
   "889c35cc22f62748": "MCP-gateway",
   "a9a30551ce8c448f": "Simlock-enhetsvärdar",
-  "3cabff743f6b081d": "På en Mac klonas nya worktrees från en utcheckning som cachas i yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
+  "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i Yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "bff0033ea41eb38e": [
     "Låt agenter här arbeta på dina andra datorer, och deras här. Aktivera det på varje dator och länka dem sedan under",
@@ -16777,7 +16777,7 @@
     },
     ". När det är av startar inget nytt via en länk; pågående uppgifter slutförs."
   ],
-  "b0412aee39250b16": [
+  "c41f8258215828ba": [
     "Låt enhetspanelen hyra simulatorer och emulatorer från din egen ",
     {
       "t": "a",
@@ -16790,7 +16790,7 @@
       "i": 2,
       "c": "Enheter"
     },
-    ". En alfaversion som kan ändras eller sluta fungera. yunoo installerar aldrig Simlock."
+    ". En alfaversion som kan ändras eller sluta fungera. Yunoo installerar aldrig Simlock."
   ],
   "3836976622328d61": "Vad agenter här får göra där",
   "b20c269e7ad96f42": "En agent får aldrig mer åtkomst där än sitt eget läge här. Utan full åtkomst kan den bara ändra trådar som den här länken startade, inte den datorns egna trådar, projekt eller inställningar.",
@@ -16878,7 +16878,7 @@
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
   "0b6c86f601844b68": "Inga länkade miljöer",
-  "d464ed38b9f91366": "Länka en annan dator som kör yunoo, till exempel en VPS, så att agenter här kan starta och styra trådar där.",
+  "9dfcf79a63cb27bb": "Länka en annan dator som kör Yunoo, till exempel en VPS, så att agenter här kan starta och styra trådar där.",
   "193ef0f7d070bed2": [["via"], " kunde inte hämta en parkopplingskod från ", ["target"]],
   "bd3cdefd7c725f7f": "Ange dess adress och en parkopplingskod därifrån i stället.",
   "0e731b3862330fb5": "Kunde inte länka miljön",
@@ -16920,25 +16920,25 @@
   "0437f14dc850d81d": ["Belastningsinställning för ", ["environment"]],
   "a49a651079f9664d": "Nya trådar i delade projekt startar på den dator som har mest ledig CPU och minne, viktat efter varje dators inställning.",
   "eee9cceb562f819c": "Det gick inte att ändra inställningen.",
-  "6093ba5e7e4bcbbb": "Kör agenter på den här datorn. Stäng av för att bara använda yunoo med fjärrmiljöer.",
+  "220279d2668b33fb": "Kör agenter på den här datorn. Stäng av för att bara använda Yunoo med fjärrmiljöer.",
   "6dae9abc78e31699": "Avstängd. Agenter körs bara i fjärrmiljöer.",
   "c876a52d35e9bda6": "Lokal miljö",
   "98f22d2462790e6b": "Stänga av den lokala miljön?",
   "b0923967c1b81c03": "Aktivera den lokala miljön?",
-  "1401c240d7caf157": "yunoo startar om utan att köra en server på den här datorn. Agenter och terminaler som körs här stoppas, och andra enheter kan inte längre ansluta till den här datorn. Dina projekt, din historik och dina fjärrmiljöer påverkas inte.",
-  "f35442dbdd0c1b74": "yunoo startar om och börjar köra en server på den här datorn igen.",
+  "56ff7271f9f3dcb0": "Yunoo startar om utan att köra en server på den här datorn. Agenter och terminaler som körs här stoppas, och andra enheter kan inte längre ansluta till den här datorn. Dina projekt, din historik och dina fjärrmiljöer påverkas inte.",
+  "12ff5637400e62a5": "Yunoo startar om och börjar köra en server på den här datorn igen.",
   "ad4c0dc7cb149010": "Starta om och stäng av",
   "6cf55bab5d92fa90": "Starta om och aktivera",
   "46d479d1b152442f": [["server"], " sparades"],
   "d4a54e392cc7b9aa": [["server"], " lades till"],
   "f59c4eab59b5c8dd": "Lägg till en MCP-server",
   "d3262164682ff1f5": ["Redigera ", ["server"]],
-  "f9e68908bbd1a67c": "Lägg till server i yunoo",
-  "9371b10c8fbb1b73": "Hur yunoo når den",
+  "c345db6c722a6da6": "Lägg till server i Yunoo",
+  "dbb90b89a7c202b2": "Hur Yunoo når den",
   "b9c4c7d3dfe7987e": "Klientregistrering",
   "e97d4e7821636f8b": "Sparat. Skriv för att ersätta det.",
   "29dd981bf838aad1": "Bara om klienten har en",
-  "d0dd4ddc53e9c6ef": "yunoo behåller inte de här inställningarna: settings.",
+  "7d030822cb5c903d": "Yunoo behåller inte de här inställningarna: settings.",
   "be21b2f58d2e4c60": "Rubriknamn",
   "1894118c5ac15892": "Variabelnamn",
   "3bcdb4aa83c99ebf": "Värde",
@@ -16946,7 +16946,7 @@
   "9d81377ebcc1ad8c": ["Värde för ", ["name"]],
   "305dbd9eab931373": "Ta bort rubrik",
   "a8f1086a51ee475d": "Ta bort variabel",
-  "3f7e5766e97375f3": "Alla agenter får den från yunoo. Agentens egen konfiguration förblir som den är.",
+  "4a679846e2fac305": "Alla agenter får den från Yunoo. Agentens egen konfiguration förblir som den är.",
   "c6441dec648218e1": "Alla agenter i den här miljön får den.",
   "dc634d8a4725cea7": "URL",
   "4b38d6d240fa28ea": "Argument, ett per rad",
@@ -16966,14 +16966,14 @@
   "8bc4b2121710b2ea": "Klientregistrering",
   "5f35cdb6701a255d": "Automatisk",
   "503855211a14e0ae": "Manuell",
-  "32d2389d9807a894": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter yunoo registrera en.",
-  "11f88e9f31aed695": "yunoo registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
+  "ab8714ee606ef6ac": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter Yunoo registrera en.",
+  "55fbd45982055922": "Yunoo registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
   "43c1f0f9ff920a00": "Klient-ID",
   "c684ff9c409fc8c0": "Klienthemlighet",
   "2645be659a9140fb": "Utfärdare, om det inte är serverns egen",
   "7cdd2d273988c65d": "Tokenslutpunkt, om den inte finns på utfärdarens adress",
   "27b44316eab62b46": "Lägg till server",
-  "40e155901334520f": "yunoo har redan en server med det här namnet.",
+  "7e7e4063aac9b4f7": "Yunoo har redan en server med det här namnet.",
   "d5ae1220fef464ca": "Använd gemener, siffror, - och _, och börja med en bokstav.",
   "b8f689eb90bde889": "Ange kommandot som startar servern.",
   "5997d8db800cf069": "Ange serverns URL.",
@@ -17021,20 +17021,20 @@
   "111dbc8f88feacff": "Inga språk matchar.",
   "003aa9115365f752": "Sortera efter",
   "736406a96ddadcd8": "Endast nedladdade",
-  "b9b746612eff1d43": [
+  "be29cf003776e6af": [
     "Vi rekommenderar inte att du hanterar flera ",
     {
       "i": 1,
       "v": "v"
     },
-    "-konton i yunoo. ",
+    "-konton i Yunoo. ",
     {
       "t": "a",
       "i": 2,
       "c": "Mer info"
     }
   ],
-  "d35064fc6aa94f02": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan yunoo är öppen.",
+  "6de4a258acc08eba": "Systemaviseringar när en tråd blir klar, misslyckas eller behöver indata eller godkännande. Gäller den här enheten medan Yunoo är öppen.",
   "8f3543ce0f2efc8f": "Aviseringar kräver en webbläsare som stöds via HTTPS, eller skrivbordsappen. Endast ljud är fortfarande tillgängligt.",
   "ef17f1556922239b": "Aviseringar är inte tillgängliga i den här webbläsaren. Endast ljud är fortfarande tillgängligt.",
   "9ee6f063bf6f5ed6": "Tillåt aviseringar i webbläsarens eller systemets inställningar och välj sedan det här alternativet igen. Endast ljud är fortfarande tillgängligt.",
@@ -17497,7 +17497,7 @@
   "e81236ae11c24762": "Extra CLI-argument som skickas efter omp acp när sessionen startar.",
   "8c50f508a32ef536": "Sökväg till Muse Code-binären i den här miljön. Logga in med muse login på den värden.",
   "55c5e772a15a272b": "Sökväg till OpenCode-binären.",
-  "585b6ccadd826f1c": "Lämna tomt för att låta yunoo starta servern vid behov.",
+  "0fb9a6179231b2bd": "Lämna tomt för att låta Yunoo starta servern vid behov.",
   "85ed7d87f9d82e97": "Lagras separat på värden.",
   "05100e67460b0231": "Sökväg till binären för kodagenten Pi.",
   "0cd1d572e8d4d0de": "Extra CLI-argument som skickas till pi --mode rpc när sessionen startar.",
@@ -17514,7 +17514,7 @@
   "03061f8b23d9e122": "Google-konto",
   "acb057fb20f6832a": "Gemini API-nyckel",
   "100e50358fc96dc1": "Lokalt kommando",
-  "7ef9824dd0dd6c7a": ["yunoo manages ", ["flag"], " for ", ["provider"], "."],
+  "9f73f553b90a138a": ["Yunoo manages ", ["flag"], " for ", ["provider"], "."],
   "f22bc7b2110bce2c": "Körbar fil",
   "b3cc9547be2143e3": "Namn eller sökväg för den körbara filen i den här miljön.",
   "179f379d4573d10f": "t.ex. dsh",
@@ -17546,7 +17546,7 @@
   "e466d65f3252de93": ["Kunde inte uppdatera ", ["provider"]],
   "f3d22b20bb1626fd": "Leverantörens uppdateringskommando kunde inte startas.",
   "bf8dc75bfb03ff52": "Kunde inte uppdatera leverantörsinstansen",
-  "3b2a50afff438a8f": "Miljön stöder inte den här inställningen. Uppdatera yunoo där.",
+  "1f1d03703a359d04": "Miljön stöder inte den här inställningen. Uppdatera Yunoo där.",
   "169deb753849aaea": ["Ta bort leverantörsinstansen ", ["provider"], "?"],
   "c7cbf68c5346e288": "Kunde inte ta bort leverantörsinstansen",
   "e2b388715f77b641": "Leverantören togs bort, men hanterade filer finns kvar",
@@ -17733,7 +17733,7 @@
   "a7ed9f047a895afc": "Hoppa över kodblock vid uppläsning",
   "c4bc14284dfb850e": "Förhandsvisning",
   "327315889483ee44": "Spelar upp ett kort exempel med den valda talleverantören.",
-  "5e4ed66222f2043b": "Det här är yunoo. Agentens svar är redo att läsas upp.",
+  "9a8abd5e3e83d9c8": "Det här är Yunoo. Agentens svar är redo att läsas upp.",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
   "41713934f94f2521": [
@@ -17779,7 +17779,7 @@
   "172bd168010e1783": "Ingen talmodell matchar.",
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
-  "c36a86cf553d56df": "Uppdatera yunoo i den här miljön för att byta namn på den.",
+  "aee9a7a8055dd265": "Uppdatera Yunoo i den här miljön för att byta namn på den.",
   "d9b307729a2ddeaf": "Datornamn",
   "7a5b4572ef7aeae7": "Byt namn på miljö",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -17804,7 +17804,7 @@
   "400a0f9306c4cf67": "Renderare",
   "c087e1da0dc9378b": "Electrons hjälpprocess",
   "3cbac41eddac50a5": "Övervakare",
-  "035035c0eeeb061e": "yunoo-process",
+  "d4e9c38c58346df9": "Yunoo-process",
   "addc78bb457301d6": "Lagringsbyte",
   "dbcb24b060cb8669": "Logiska byte",
   "002cdca641ce0cb6": "Alla I/O-byte",
@@ -17934,7 +17934,7 @@
   "cd6fd6913adfa373": "Antal",
   "4d05417a58dd4fc2": "Ingen instrumenterad I/O i applikationen har registrerats än.",
   "ca04162de1fbce83": "Uppdatera telemetriögonblicksbild",
-  "2acd2f615b917503": "yunoo:s systemavtryck",
+  "a5991ebf1004de00": "Yunoo:s systemavtryck",
   "68adbf70a881158a": "Aktiva inbyggda räknare för servern, leverantörer, terminaler, skrivbordsprocesser och själva övervakaren.",
   "d8aa38c63052c605": "Försök starta övervakaren igen",
   "1486685f8451aff4": "Värdens tillstånd",
@@ -17951,7 +17951,7 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logiska byte per åtgärd",
-  "f133c67358cacac3": "Inbyggda räknare visar vilken process som läser eller skriver. De här räknarna på applikationsnivå identifierar kända yunoo-åtgärder så att processtoppar kan kopplas till specifika lagrings- och loggningsvägar.",
+  "5480d1da193d4f85": "Inbyggda räknare visar vilken process som läser eller skriver. De här räknarna på applikationsnivå identifierar kända Yunoo-åtgärder så att processtoppar kan kopplas till specifika lagrings- och loggningsvägar.",
   "7df42b68a7c35187": ["Återansluter: ", ["error"]],
   "03c0131f9b8891fe": ["Anslutningen misslyckades: ", ["error"]],
   "217b8df0fc8e3f8c": "Urklipps-API:t är inte tillgängligt vid kopiering av MCP-URL:en.",
@@ -18076,7 +18076,7 @@
   "4f24fa4f183c947d": "Ogiltigt intervall",
   "20ff7cde5d7004c3": "Ange ett intervall på minst en minut.",
   "5e234c337a1af33b": "En gång är inte tillgängligt här",
-  "4968db9cc5e2ee7b": "Den här miljön kör en äldre version av yunoo. Uppdatera den för att schemalägga en engångsuppgift, eller välj ett annat schema.",
+  "6e6233b42c10bd09": "Den här miljön kör en äldre version av Yunoo. Uppdatera den för att schemalägga en engångsuppgift, eller välj ett annat schema.",
   "99799e968e7056d2": "Sökväg till utcheckningen krävs",
   "cab08d42617e77cc": "Ange sökvägen till utcheckningen som ska köras i.",
   "e9cb2528597b7ea5": "Kunde inte spara den schemalagda uppgiften",
@@ -18219,8 +18219,8 @@
   "64f4418aeb64d5dc": "Lägg till ett 1Password-konto och välj det sedan som källa för en leverantörsvariabel.",
   "89f807b5e63060fe": "Växla kontots synlighet",
   "c65abbd37077ac5b": ["Leverantör som inte stöds (", ["kind"], ")"],
-  "b61bff4771bd36ed": [
-    "Uppdatera yunoo på ",
+  "64ecd9d55aa1cc86": [
+    "Uppdatera Yunoo på ",
     {
       "i": 1,
       "v": "v"
@@ -18259,15 +18259,15 @@
     ["host"],
     ": den här enheten får inte uppdatera den."
   ],
-  "20832d9ecd7ad5a8": [
+  "14c39ba82030a176": [
     "Det gick inte att uppdatera ",
     ["host"],
-    ": yunoo körs inte som tjänst där. Kör yunoo update på den datorn."
+    ": Yunoo körs inte som tjänst där. Kör yunoo update på den datorn."
   ],
-  "69b9d6cacaefed53": [
+  "ac7b572efb57b87e": [
     "Det gick inte att uppdatera ",
     ["host"],
-    ": yunoo körs i skrivbordsappen där. Uppdatera den appen."
+    ": Yunoo körs i skrivbordsappen där. Uppdatera den appen."
   ],
   "75a1fd562d3104cd": [
     "Det gick inte att uppdatera ",
@@ -18292,10 +18292,10 @@
   ],
   "43f019329c652bc0": ["Det gick inte att uppdatera ", ["host"], ": ", ["message"], "."],
   "6866dd9c8655b6f9": ["Uppdaterar ", ["host"], "…"],
-  "8b023643ab8c64ef": [["host"], " kör yunoo ", ["version"]],
+  "7ac088902cbb314e": [["host"], " kör Yunoo ", ["version"]],
   "f1d42b26fae9d703": ["Uppdatera ", ["host"], "?"],
-  "928e07362f10bff3": [
-    "yunoo på ",
+  "bb0df26cdab81cf0": [
+    "Yunoo på ",
     ["host"],
     " går från ",
     ["fromVersion"],
@@ -18577,7 +18577,7 @@
   ],
   "797e1de9bb2deae5": "See your agents and import projects.",
   "4caaafb5bd6e5556": "Juridiskt",
-  "2265ff84e6c88e77": "Meddelanden för beroenden, resurser och valfria verktyg som yunoo använder.",
+  "3b803462548eb0f3": "Meddelanden för beroenden, resurser och valfria verktyg som Yunoo använder.",
   "cbf6a6bbc17e75e1": "Visa ett popup-meddelande när en annan tråd blir klar, misslyckas eller behöver indata eller godkännande medan appen har fokus.",
   "83ca942c7163904f": "Slå ihop matchande repon från olika miljöer.",
   "609da998ca13521e": "Ordningen på projekt i sidofältets projektväljare och kommandopaletten.",
@@ -18934,7 +18934,7 @@
   "7c4ba57761477cff": "Kunde inte tillåta fångst av apptext",
   "f39eb68f8fe1edc6": "Kunde inte kontrollera kortkommandot.",
   "33de3826e1268c6a": "Tryck på ditt kortkommando. Esc avbryter.",
-  "5446636844cb9e48": "yunoo använder redan detta för ”command”.",
+  "7e7469b3dee2bf78": "Yunoo använder redan detta för ”command”.",
   "eb34ce091b425e55": "Kontrollerar kortkommandot…",
   "8babdbdd84de9c84": "Redo att spara.",
   "3f6cbae9912730a2": "Prova ett kortkommando som Ctrl+Shift+2.",
@@ -18973,7 +18973,7 @@
   "2d192f49e02b8859": "Åtkomst",
   "17c269657b2c23a1": "Kortkommando",
   "1815b62081d354ef": "Installera tillägget",
-  "4e236c3ec7aa5e47": "Med GNOME-tillägget för yunoo kan du fånga andra fönster och ta in dem i ditt utkast. Logga ut en gång efter installationen.",
+  "13307af689d9efaf": "Med GNOME-tillägget för Yunoo kan du fånga andra fönster och ta in dem i ditt utkast. Logga ut en gång efter installationen.",
   "08a52827eb121ee5": "Tillägget är installerat",
   "82803d4b15897dd5": "Spara ditt arbete och logga sedan ut och in igen. Din konfiguration väntar här.",
   "7fa9827113b721e0": "Uppdatera tillägget",
@@ -18981,13 +18981,13 @@
   "c0b46f14d6e28750": "Tillåt GNOME-tillägg",
   "18d968335ebca0e2": "Öppna GNOME Extensions och slå på tillägg, och kontrollera sedan igen.",
   "9f3f07294dea7d56": "Aktivera tillägget",
-  "21ab703b723dbcc7": "Aktivera yunoo SnapShots för att börja fånga fönster.",
+  "d8308bedbb1c218a": "Aktivera Yunoo SnapShots för att börja fånga fönster.",
   "a89203266254bb69": "Skärmfångsten är redo",
   "f9e09253d998c3a3": "Välj sedan ditt kortkommando.",
   "76a265aaea458a65": "Automatisk fångst är inte tillgänglig",
   "a34017c7bb90d72b": "Använd Ta ögonblicksbild i kommandopaletten för att välja ett fönster.",
   "9368ba432b822921": "Kunde inte konfigurera tillägget",
-  "7ad2be02c68d5c85": "Kontrollera yunoo SnapShots i GNOME Extensions och försök sedan igen.",
+  "0b65f6ecf4c654ea": "Kontrollera Yunoo SnapShots i GNOME Extensions och försök sedan igen.",
   "b330a212b79494e3": "Vi försöker igen",
   "b2ade4e31e35e148": "Kunde inte kontrollera ögonblicksbilder. Försök igen för att fortsätta.",
   "40ad1b4baf743921": "Kontrollera åtkomst för skärmfångst",
@@ -18996,7 +18996,7 @@
   "0cc7fef8947a1735": "Försök installera om fångsthjälpen och kontrollera sedan igen.",
   "09b4a36d585552d2": "Uppdatera fångsthjälpen",
   "b360e6afc4560223": "Tillåt ögonblicksbilder",
-  "17b7eaf35a5a96db": "Med yunoos fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i yunoo.",
+  "f6e255e8b8645ce6": "Med yunoos fångsthjälp kan du fånga andra appar och återgå till ditt utkast. Den ingår i Yunoo.",
   "1c17416799e52ded": "Välj ett fönster varje gång",
   "83c414f0c86928ae": "Ditt skrivbord stöder inte automatisk fångst. Du väljer i stället vilket fönster som ska fångas.",
   "f23678ed61f02362": "Ditt skrivbord kan be om behörighet första gången du fångar.",
@@ -19028,7 +19028,7 @@
   "065d4e8c98bf7fd1": "Installera om hjälpen",
   "96f626130ea0ccc5": "Skärmfångsten behöver åtgärdas. Gå tillbaka för att kontrollera åtkomsten.",
   "435b1ca4e061c17d": "Kunde inte slutföra det här steget. Försök igen eller se Avancerat för hjälp.",
-  "3ce0b90c73476bb0": "Ingår i yunoo. Ingen nedladdning behövs.",
+  "d6b92fd09e49b8c9": "Ingår i Yunoo. Ingen nedladdning behövs.",
   "e67452f247cc5272": "Inaktivera tillägget",
   "199401965e68b97b": "Ta bort fångsthjälpen",
   "1da20f6040c60f86": [
@@ -19445,7 +19445,7 @@
   "4d6851557ad60082": "Ej committade ändringar",
   "768b9a26068535b1": "Redigerade spårade filer",
   "80efb3b748eec039": [["counts"], " på alla datorer"],
-  "6d451763c4aadfb9": "Mapp där nya worktrees skapas, på valfri enhet, till exempel D:\\worktrees eller ~/worktrees. Befintliga worktrees ligger kvar där de är. Lämna tomt för att använda yunoo-hemmappen.",
+  "fed85e846468f532": "Mapp där nya worktrees skapas, på valfri enhet, till exempel D:\\worktrees eller ~/worktrees. Befintliga worktrees ligger kvar där de är. Lämna tomt för att använda Yunoo-hemmappen.",
   "d8db23c37e3b4683": "Återställ plats för worktrees till standard",
   "06488e13efb35ebc": "Plats för worktrees",
   "95e2dbc011342486": ["Minska ", ["label"]],
@@ -19833,7 +19833,7 @@
   "2d5c2ae988aab0e2": "Temafilen är ogiltig.",
   "e0dba26c06830eb7": "Välj filer",
   "7a0519cb192a9918": "Läser…",
-  "303716d76c40da50": "Släpp .json-filer från yunoo eller VS Code",
+  "984959a9be77fdd4": "Släpp .json-filer från Yunoo eller VS Code",
   "d9b33fc9ec6e71e5": "Lägg till ett tema",
   "bd980445dcea2bc1": "eller importera en fil",
   "00980f2deaad3a4c": "Tema-JSON",
@@ -19989,14 +19989,14 @@
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
   "ed16b7112186fcee": "Hittade i dina agenter",
   "ac0e43322ffe0fa7": "Visa servrar från",
-  "8525dd276bcd1ea0": "Redan i yunoo.",
-  "5507df318d9e0f09": "Använder SSE, som yunoo inte stöder.",
+  "efa6e1d765d0aa79": "Redan i Yunoo.",
+  "6d9032684f260ba9": "Använder SSE, som Yunoo inte stöder.",
   "62f675cebd956a18": "Avstängd",
-  "592022279ed83bc2": "Avstängd i inställningarna. yunoo har kvar inloggningen.",
+  "aa3e422ccdb6f78e": "Avstängd i inställningarna. Yunoo har kvar inloggningen.",
   "0462bb0803bc46c8": "Lokal",
-  "6d97a4cec20477c1": "Körs på den här datorn. yunoo har kvar inloggningen.",
+  "45515f85a1071342": "Körs på den här datorn. Yunoo har kvar inloggningen.",
   "4fb23f60717d69d3": "Okrypterad HTTP",
-  "e82d30cf1061b5bf": "Okrypterad HTTP till en annan dator; yunoo skickar ingen inloggning dit. yunoo har kvar inloggningen.",
+  "410602c6005f67f8": "Okrypterad HTTP till en annan dator; Yunoo skickar ingen inloggning dit. Yunoo har kvar inloggningen.",
   "eb18941d08cbd941": "Nåddes inte",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
   "6e26e63dc5feafca": "Använder rubriker",
@@ -20004,7 +20004,7 @@
   "599789f783e8fee1": "Ingen inloggning",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
   "df44fd2648fe2216": "Körs på den här datorn; agenter startar den själva.",
-  "690dc1dc498c47ed": "Okrypterad HTTP till en annan dator; yunoo skickar ingen inloggning dit.",
+  "f906c637d8f1da9d": "Okrypterad HTTP till en annan dator; Yunoo skickar ingen inloggning dit.",
   "87f474254f5564fe": "Avstängd i inställningarna.",
   "d7bf7c4fdd617190": "Kontrollerar dina MCP-servrar …",
   "0b5843cf39b250c2": "Kunde inte kontrollera dina MCP-servrar",
@@ -20022,9 +20022,9 @@
   "4cfc9c05b5b568d7": "Andra servrar",
   "ce3e67b64d87bb9c": "Loggar ut …",
   "9ec433045537acfc": "Kontrollera igen",
-  "445cd7a56901be0f": "Agenterna slutar få den från yunoo, och yunoo loggar ut från den.",
-  "1afeaedc441376d9": "Agenterna slutar få den från yunoo.",
-  "ec23e1b1b577a3bf": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till yunoo utan att ändra deras filer.",
+  "2470bd6cdc30f2ef": "Agenterna slutar få den från Yunoo, och Yunoo loggar ut från den.",
+  "4ddf68e05c665221": "Agenterna slutar få den från Yunoo.",
+  "b708402d5e13b0d1": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till Yunoo utan att ändra deras filer.",
   "7d15dc75ec276b91": "Läser dina agenters konfigurationer …",
   "14f96c8b70800339": "Det gick inte att läsa dina agenters konfigurationer",
   "afa0931235ed3081": "Inga MCP-servrar hittades",
@@ -20032,9 +20032,9 @@
   "3a47c1420ef44a91": "Alla agenter",
   "e9f4c03a60bb16e0": "Från",
   "1c5d25b5c3efcf91": "SSE-transport",
-  "520dd3fe0a110697": "Tillagd",
+  "15f57eb55788672b": "Tillagd",
   "3b7f35692d960ae2": "Stöds inte",
-  "f5349f2636cc78f8": "Lägg till",
+  "3247a9d98557ffd4": "Lägg till",
   "885c3f0f158e54e3": "Systemets teckensnitt med fast bredd",
   "fcb3d30a4941a9ff": "Återställ gränssnittets typsnitt till standard",
   "cd06083d34011f56": "Allt utanför kodblock och terminalen.",
@@ -20090,7 +20090,7 @@
   "dc165cf0bb3e4f03": "Flytta till Program",
   "3ef224a6d1edb064": "Could not check for updates",
   "93a0de7f3ff8287b": "Check for Updates",
-  "68e42916a5d5bb21": "yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
+  "399f5c53409e704c": "Yunoo asks GitHub for a new version at launch and every 4 hours. The request carries no identifier.",
   "89a9567bc63aab0f": "Could not change the setting",
   "7675af089a1ff471": "Check for updates automatically",
   "72c93eccca3a0af2": "Inga användningskällor har konfigurerats.",
@@ -20289,7 +20289,7 @@
   "d0e96f3fe761fab8": "Anpassad API-slutpunkt",
   "8666717172688da8": "Kontrollerar leverantörsstatus",
   "e855a298a345f695": "Väntar på att servern rapporterar detaljer om installation och autentisering.",
-  "f6ef9a1bdb447126": "Leverantören är installerad men inaktiverad för nya sessioner i yunoo.",
+  "2203f5e20674fc81": "Leverantören är installerad men inaktiverad för nya sessioner i Yunoo.",
   "0e32cc7d63961210": "Hittades inte",
   "f07b905ec4f8c3cb": "CLI:t hittades inte i PATH.",
   "08edaeb8f59af541": ["Inte autentiserad · ", ["method"]],
@@ -20503,7 +20503,7 @@
   "d503b7b5c884e329": "genererade trådtitlar prompt anpassad stil namngivning byt namn generera om",
   "f62679be23ad43cc": "om version uppdatera källkod bygg om",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
-  "97d910c138236f74": "Kommandot yunoo",
+  "0ebc04ee4cb16879": "Kommandot Yunoo",
   "53950e7deed2d40e": "cli terminal skal sökväg installera kommandorad",
   "91b2507cf21becbe": "Mobilapp",
   "9fd00997254ee3c0": "telefon surfplatta iPhone iPad iOS Android App Store Google Play QR",
@@ -20640,7 +20640,7 @@
   "ee108aaf16281eef": "draft",
   "2fbd421139ce3c29": "Gå tillbaka",
   "c4828c33d09ed09c": "Gå framåt",
-  "f66c0f73dc103e0b": "yunoo start",
+  "2c2c225af0044a1e": "Yunoo start",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [
@@ -20659,7 +20659,7 @@
   "559c03ba240f117f": "Datorns server är inte ansluten än",
   "4f9941ad8ed5c541": "Försök igen när den har anslutit.",
   "9a31dcf7a4717ebd": ["Kunde inte lägga till ”", ["name"], "”"],
-  "1fcc8b159754a949": "yunoo kunde inte läsa mappens sökväg.",
+  "240f4fad4c769903": "Yunoo kunde inte läsa mappens sökväg.",
   "975137f883225ea8": "Endast mappar kan läggas till som projekt",
   "b1334089f58d4000": "Släpp filer på en tråd för att bifoga dem.",
   "ba96aa0a018ba351": "Släpp mappar för att lägga till projekt",
@@ -20676,7 +20676,7 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "f1ab12d12fa1d728": "free kvar där yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver.",
+  "1cdb3a7992e017f5": "free kvar där Yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver.",
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "3bcac46e6636e88c": [
@@ -20871,13 +20871,13 @@
   "e7bc1ae8c3cc7ad1": [["step"], ", steg ", ["number"], ", ", ["summary"]],
   "714f828e9d55616b": [["step"], ", steg ", ["number"]],
   "8d802467f2a7f93b": "Visa agenternas användning?",
-  "7f9d2276aa16e70b": "yunoo läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
+  "2ee2d52b723f465a": "Yunoo läser det här från varje agent, i hela systemet. Välj vilka agenter du tillåter.",
   "d0eb90f0a42166b7": "Tillåt inte",
   "c23c1f8ee3808edb": "Tillåt",
   "bdce0ad68690fdc1": "Läser sessionshistoriken och inloggningen för att koppla gränserna till ditt konto och fråga Anthropic om dina återställningskrediter.",
   "693a46777fff9c2c": "Läser användningsdatabasen och Go-nyckeln för att fråga OpenCode om dina Go-gränser.",
   "642b2fc0473884a4": "Läser konversationshistoriken och inloggningen för att fråga Google om dina gränser.",
-  "3f4a34034985f32d": "Frågar Grok Build om kontots användning med API-nyckeln du gav yunoo.",
+  "a4800ad7ee244f14": "Frågar Grok Build om kontots användning med API-nyckeln du gav Yunoo.",
   "dd05e52097323d6a": "Läser sessionshistoriken.",
   "7c9ec5cf59c9dbda": "Före takten: förbrukar snabbare än fönstret löper",
   "5c8b7faca2aff2b3": "I takt med fönstret",
@@ -21569,7 +21569,7 @@
   "16f1a3f1b6ae2035": "Den här tråden finns inte längre.",
   "4963c6955bddfb92": "Läser in tråden…",
   "11dd359b78813cb2": "Brödsmulor för arbetsflöden",
-  "60feb1ca03785a7a": "Miljö",
+  "6980ce6236974927": "Miljö",
   "1cc2901cea59419c": "Visning av arbetsflöden",
   "5a91caa9e89d9378": "Definitioner",
   "97c2f81dfd3f97c7": "Arbetsflöden är avstängda",
@@ -21596,7 +21596,7 @@
   "3a1ceb6d18340867": "Add a description…",
   "d0745bde808667b0": "Andra botar, läggs till i projektet",
   "71d374e384c306e2": "bug, ui",
-  "f273cdeb48da9a51": "The issue is kept by yunoo, and a bot can pick it up.",
+  "c1a614c35e7622d4": "The issue is kept by Yunoo, and a bot can pick it up.",
   "204167c06dc9fb6e": "Status",
   "db89367b182189de": "Priority",
   "41d99dd500d1d611": "Create issue",

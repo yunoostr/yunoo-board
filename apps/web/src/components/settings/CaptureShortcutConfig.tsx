@@ -224,7 +224,7 @@ export function CaptureShortcutConfig({
         <>
           <p className="text-muted-foreground">
             <T>
-              Allow yunoo to read your desktop settings. You'll review any changes here before
+              Allow Yunoo to read your desktop settings. You'll review any changes here before
               saving.
             </T>
           </p>
@@ -246,7 +246,7 @@ export function CaptureShortcutConfig({
         <p role="status" className="text-muted-foreground">
           {state.shortcutPending
             ? gt`Connecting to your desktop…`
-            : gt`Restart yunoo to finish connecting your shortcut.`}
+            : gt`Restart Yunoo to finish connecting your shortcut.`}
         </p>
       ) : null}
       <details className="text-xs text-muted-foreground">
@@ -273,7 +273,7 @@ export function CaptureShortcutConfig({
             </p>
             {niri ? (
               <p>
-                <T>yunoo also reads any files included by this file.</T>
+                <T>Yunoo also reads any files included by this file.</T>
               </p>
             ) : null}
             {preview && preview.resolvedPath !== preview.path ? (
@@ -343,7 +343,7 @@ export function CaptureShortcutConfig({
           </Button>
           <p>
             <T>
-              Turn capture off in yunoo to stop it. Remove the shortcut from <Var>{desktop}</Var> to
+              Turn capture off in Yunoo to stop it. Remove the shortcut from <Var>{desktop}</Var> to
               free up the keys.
             </T>
           </p>

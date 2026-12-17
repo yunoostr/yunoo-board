@@ -6,7 +6,7 @@ describe("resolveVersionGap", () => {
   it("names the server as behind when it is older than the app", () => {
     const gap = resolveVersionGap("0.3.0", "0.3.1");
     expect(gap).toEqual({ side: "server", serverVersion: "0.3.0", appVersion: "0.3.1" });
-    expect(gap && versionGapText(gap)).toBe("Server on yunoo 0.3.0, this app is 0.3.1.");
+    expect(gap && versionGapText(gap)).toBe("Server on Yunoo 0.3.0, this app is 0.3.1.");
   });
 
   it("names the app as behind when the server is newer", () => {

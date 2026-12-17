@@ -131,7 +131,7 @@
   "e5d6452f7cc33d19": "保存图片",
   "206e7ded56e57bd0": "已保存到照片",
   "5d9ec13a4496fad2": "无法保存图片",
-  "d43e9eff16472a38": "请在“设置”中允许 yunoo 添加照片。",
+  "2a40c09a6da0a29f": "请在“设置”中允许 Yunoo 添加照片。",
   "2d73953823ca7484": [["position"], "/", ["total"]],
   "715f10c75e69c6df": "账户",
   "018f9e5edf0f7b0a": ["打开 ", ["app"], " 以刷新"],
@@ -216,10 +216,10 @@
   "82bcca755b3375da": "那里的预览隧道已关闭，因此其本地服务器只能在串流浏览器中打开。",
   "02149a5e94cf92b9": "此设备无法打开 localhost 页面",
   "01e9eeba94f16e47": [["reason"], " 你仍可以为此标签页使用流式浏览器。"],
-  "8178c65d8fc1f4c5": "请更新 environment 上的 yunoo",
+  "b6359402cd7b387d": "请更新 environment 上的 Yunoo",
   "75468727bc97f171": ["未连接到 ", ["environment"]],
   "ef0966762e0bc8a2": ["无法访问 ", ["host"]],
-  "94509f1267b2b9a6": "environment 运行的 yunoo 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。",
+  "56b8256f3d7da648": "environment 运行的 Yunoo 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。",
   "e0024a2eaf9b5531": [
     ["environment"],
     " 上的 localhost 页面通过其连接加载。重新连接后请再试一次。"
@@ -483,7 +483,7 @@
   "20de429f218cecde": [["name"], " 负载过高"],
   "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
   "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
-  "f1ab12d12fa1d728": "yunoo 存放数据和工作树的位置还剩 free。空间用尽后智能体会失败。请删除不再需要的工作树。",
+  "1cdb3a7992e017f5": "Yunoo 存放数据和工作树的位置还剩 free。空间用尽后智能体会失败。请删除不再需要的工作树。",
   "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
   "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
   "8331636ba4228be0": [["agent"], "（共享）"],
@@ -881,7 +881,7 @@
   "06f372b474ad4cc7": "环境离线",
   "d499607681259951": "重新连接以加载 issue。",
   "9d4dd7d1d3c2c1bf": "issue 不可用",
-  "10cfd91565decdd0": "请更新该环境的 yunoo 服务器以浏览 issue。",
+  "0d517ed91b1aab81": "请更新该环境的 Yunoo 服务器以浏览 issue。",
   "a20baba0c6f9c47f": "连接环境",
   "6302509a41c43566": "请在设置中添加环境以浏览其 issue。",
   "ee07a37a7d4fa36f": "下一页加载失败。",
@@ -2277,7 +2277,7 @@
   "1c1929d5704758d3": "关联环境",
   "c7bf5f50c9f01bd4": "让一台机器上的智能体在你的其他机器上工作，也让其他机器的智能体在它上面工作。请在每台机器上开启此功能。关闭时，不会通过关联启动新任务；正在运行的任务会继续完成。",
   "eaa192350a5a77de": "快速创建工作树",
-  "3cabff743f6b081d": "在 Mac 上，从缓存在 yunoo 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
+  "812caeae93029258": "在 Mac 上，从缓存在 Yunoo 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
   "e16a9dad2a2b646f": "连接一个环境以试用其测试版功能。",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "标签顺序",
@@ -3308,7 +3308,7 @@
   "6d49600afc9dede2": "此队列中没有等待的消息。",
   "509a461bc24d0107": "附件",
   "7ac271fd763812bc": "排队消息",
-  "909731c45c06bbd0": "由 yunoo 发送",
+  "bea6a55bf59c0ca2": "由 Yunoo 发送",
   "79dc8f0e03d92a29": "编辑中",
   "a4a5a4c55a65e00d": ["排队消息 ", ["number"], " 的操作"],
   "30acc752519ca54c": "立即发送",
@@ -4096,7 +4096,7 @@
   "173fdc5b4643db9d": "此机器尚未安装。",
   "844111bf06abda7b": "需要钥匙串访问权限才能读取 Cookie。",
   "5200d1e06ba2b6af": "钥匙串中没有加密密钥。请先在该浏览器中登录一次，再重试。",
-  "e665afd19b515de3": "请在“系统设置”→“隐私与安全性”中授予 yunoo 完全磁盘访问权限，然后重试。",
+  "a0d00cf091d6decf": "请在“系统设置”→“隐私与安全性”中授予 Yunoo 完全磁盘访问权限，然后重试。",
   "0014fd338f658c7e": "请先退出浏览器，才能读取其 Cookie 数据库。",
   "a9c9b92f663fa340": "此平台不支持从这个浏览器导入。",
   "d8429a8868b599d8": "无法访问系统密钥环。请确认桌面密钥环正在运行且已解锁，然后重试。",
@@ -6339,26 +6339,26 @@
     ["host"],
     "。"
   ],
-  "e2f6e41621acbb5a": [
-    "Server on yunoo ",
+  "be80e259a741e52c": [
+    "Server on Yunoo ",
     ["serverVersion"],
     ", this app is ",
     ["appVersion"],
     "."
   ],
-  "34f4cb6cfb393dcf": "此客户端需要更新的服务器。请更新 host 上的 yunoo 后再连接。",
+  "b3ac135e9054ab6b": "此客户端需要更新的服务器。请更新 host 上的 Yunoo 后再连接。",
   "061db4286660c980": "此设备离线",
-  "9139e8a5850e9039": "host 运行的 yunoo 版本较旧",
+  "74d8573a8543fd2f": "host 运行的 Yunoo 版本较旧",
   "1264a8595d7f54c0": "此设备的时钟不准确",
   "4b3c32488aeb6888": ["此设备在 ", ["host"], " 上的会话已过期"],
   "4f999b756625e3c9": ["此设备对 ", ["host"], " 的访问权限已被撤销"],
-  "384a1eccb980bc85": "host 上的 yunoo 未收到此设备的登录信息",
+  "4247e56bdaf0d7ae": "host 上的 Yunoo 未收到此设备的登录信息",
   "0e7c41f9168ff3d4": "此设备无法准备连接",
   "99764ff16fb386f2": ["此设备没有访问 ", ["host"], " 的权限"],
-  "2750ec7289fd0ef3": "host 上的 yunoo 未接受此设备",
-  "594baa0c895dc9cf": "host 上的 yunoo 没有响应",
-  "fed92eab02ca713c": "请将此设备连接到互联网。yunoo 会自动重新连接。",
-  "0e15eda1634bd3cc": "请更新 host 上的 yunoo。",
+  "c9c7f30739784086": "host 上的 Yunoo 未接受此设备",
+  "63d4e2375b0b38d2": "host 上的 Yunoo 没有响应",
+  "6520b87d8bea2840": "请将此设备连接到互联网。Yunoo 会自动重新连接。",
+  "71da5e81c24307d8": "请更新 host 上的 Yunoo。",
   "1bac9f2b328d0f1a": ["请在此设备和 ", ["host"], " 上开启自动日期与时间，然后重试。"],
   "296de0abdaad2844": [
     "此设备在 ",
@@ -6381,7 +6381,7 @@
     ["host"],
     " 提供的新配对链接重新配对此设备。"
   ],
-  "85d2e02b9189fdbf": "请在此设备上重启 yunoo。",
+  "ab42e47e21f63179": "请在此设备上重启 Yunoo。",
   "a06bdd94d9a766d7": ["如果仍然失败，请从此设备移除 ", ["host"], "，然后重新添加。"],
   "be9c037310085460": [
     "此设备在 ",
@@ -6397,9 +6397,9 @@
     ["host"],
     " 提供的新配对链接重新配对。"
   ],
-  "59ec7f67a123cd69": "请确认 host 上的 yunoo 正在运行。",
+  "71ac62b3ca816eb4": "请确认 host 上的 Yunoo 正在运行。",
   "908211dc25baaa25": "请重试。如果仍然失败，请复制诊断信息。",
-  "727d21fbd3a465ae": "host 上的 yunoo",
+  "b035806eb682b7bf": "host 上的 Yunoo",
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP 状态",
   "5097e97ca9105f0b": "尝试次数",
@@ -6411,7 +6411,7 @@
   "1a0b465bc6ae14a6": [["host"], " 在所有已保存的路由上均无响应。"],
   "f5ab5f07f6647836": ["连接配置 ", ["connectionId"], " 不可用。"],
   "1b71a62f4551088c": ["连接凭据 ", ["connectionId"], " 不可用。"],
-  "44b39c0723ee4e6c": "此地址现在运行的是另一个 yunoo 安装（actual，而非 expected）。请移除此连接后重新添加。",
+  "543230cd5c955ce8": "此地址现在运行的是另一个 Yunoo 安装（actual，而非 expected）。请移除此连接后重新添加。",
   "57b997ea239b01eb": "环境未收到此请求的凭据。",
   "4e35f20768655e8d": "环境会话已过期。",
   "3db2fe8775c0c11c": "环境会话已被撤销。",
@@ -6422,7 +6422,7 @@
   "c168c9fffdde7ad8": "环境无法授权此连接。",
   "306dc7a7b3d1ea18": [["host"], " 卡顿了 ", ["seconds"], " 秒"],
   "3fefb8cc98706b0e": ["其 CPU 过载（", ["cpuCount"], " 核负载 ", ["load"], "）。"],
-  "d76c8398a9714e8a": "host 上的 yunoo 太忙，未能响应。",
+  "790d9be983ec4f71": "host 上的 Yunoo 太忙，未能响应。",
   "8abbb805af80b2a5": "配对信息无效。",
   "f0d1a3ad1f6a872f": ["该地址指向另一台机器 ", ["host"], "。请将其添加为独立环境。"],
   "9e0bfb0117e752dd": "环境 URL 无效。",
@@ -6539,7 +6539,7 @@
   "805d4132c9755233": "尚未检查版本。请重新连接主机并检查版本。",
   "ee8f10f9673d9aa2": "有待处理的更新。所需工具将在下次使用时自动安装。主机需要网络访问；不会回退使用旧版安装。",
   "97ecf466ac79272d": "所需工具会在需要时自动安装。检查版本不会安装或启动任何内容。",
-  "819d0e7a9c45393d": "此环境的 yunoo 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
+  "54d02be571f6c6e0": "此环境的 Yunoo 服务器为自身及其 SSH 主机选择设备工具版本。更新该服务器才能获得更新的工具版本；仅更新浏览器或移动应用不会更新远程服务器。",
   "80f2e896f90df81a": "环境未连接。",
   "83297c79d5753217": "此环境未连接。",
   "e97081b544864b59": "提交",
@@ -6766,14 +6766,14 @@
   "94e485621988ab44": ["路径：", ["path"]],
   "ff56417bdb195448": ["环境：", ["environment"]],
   "d4c2ae84e841347e": ["将移除 ", ["count"], " 个已分组的项目条目。"],
-  "5e067789e05c96b1": "这些会话及所有已归档会话将从 yunoo 中删除。提供方自身保存的对话记录会保留。",
-  "c4a7bb0b4a9d0f50": "所有已归档会话将从 yunoo 中删除。提供方自身保存的对话记录会保留。",
+  "5af2ae1a74e248e3": "这些会话及所有已归档会话将从 Yunoo 中删除。提供方自身保存的对话记录会保留。",
+  "d063966919c84845": "所有已归档会话将从 Yunoo 中删除。提供方自身保存的对话记录会保留。",
   "bebcd316dae945d9": "仅移除项目条目，磁盘上的文件会保留。",
   "35dbd4fa0d95b57e": "此项目组中的其他条目不受影响。",
   "0e54bead1984a4c7": "此操作无法撤销。",
   "dfed99393c514126": "此环境会话已过期。请刷新页面或重新配对此设备。",
   "e86e515f1ecc08b7": "此环境会话已被撤销。请重新配对此设备以恢复访问权限。",
-  "c0e5623f4a225bb1": "此环境的登录状态已失效（invalid_credential）。请刷新页面，或退出并重新打开 yunoo。",
+  "bf99b492b3022c84": "此环境的登录状态已失效（invalid_credential）。请刷新页面，或退出并重新打开 Yunoo。",
   "f35ed412353e4761": "环境未响应 PR 请求。",
   "fbd8f6c6e68baa18": "环境已被移除。",
   "d08ccb18ce9f350f": "环境 HTTP 连接尚未就绪。",
@@ -6942,7 +6942,7 @@
   "86fd5e56fce46f08": "已配置的钩子",
   "983f531acc51c3c2": "为什么要问我这个？",
   "2f74dfe54d8347e3": "完全访问会跳过审批，但智能体自身设置里有一条“询问”规则匹配了这个操作，所以它仍会询问。删除或缩小这条规则即可不再提示。",
-  "a1a3aa6f1b499d54": "完全访问会跳过审批，但智能体仍会因少数自带的安全检查而暂停，任何设置都无法跳过，例如无法确认路径的删除操作。yunoo 无法关闭这些检查，请核对请求，符合预期再批准。",
+  "236d0e31211d6ec0": "完全访问会跳过审批，但智能体仍会因少数自带的安全检查而暂停，任何设置都无法跳过，例如无法确认路径的删除操作。Yunoo 无法关闭这些检查，请核对请求，符合预期再批准。",
   "1c7d050a23500052": [
     [
       "count",
@@ -7723,81 +7723,81 @@
       }
     ]
   ],
-  "46c57cfd8a2aaa14": [
+  "5d7b625b7475ff49": [
     [
       "statusselect",
       {
-        "completed": "已创建 yunoo 会话",
-        "declined": "已拒绝创建 yunoo 会话",
-        "failed": "创建 yunoo 会话失败",
-        "inProgress": "正在创建 yunoo 会话",
-        "other": "正在创建 yunoo 会话",
-        "stopped": "已停止创建 yunoo 会话"
+        "completed": "已创建 Yunoo 会话",
+        "declined": "已拒绝创建 Yunoo 会话",
+        "failed": "创建 Yunoo 会话失败",
+        "inProgress": "正在创建 Yunoo 会话",
+        "other": "正在创建 Yunoo 会话",
+        "stopped": "已停止创建 Yunoo 会话"
       }
     ]
   ],
-  "daf339e4dc6d27bb": [
+  "7949409d41cf7d47": [
     [
       "statusselect",
       {
-        "completed": "已启动 yunoo 会话",
-        "declined": "已拒绝启动 yunoo 会话",
-        "failed": "启动 yunoo 会话失败",
-        "inProgress": "正在启动 yunoo 会话",
-        "other": "正在启动 yunoo 会话",
-        "stopped": "已停止启动 yunoo 会话"
+        "completed": "已启动 Yunoo 会话",
+        "declined": "已拒绝启动 Yunoo 会话",
+        "failed": "启动 Yunoo 会话失败",
+        "inProgress": "正在启动 Yunoo 会话",
+        "other": "正在启动 Yunoo 会话",
+        "stopped": "已停止启动 Yunoo 会话"
       }
     ]
   ],
-  "026cef8cde4352b6": [
+  "ab9db860439d5e25": [
     [
       "statusselect",
       {
-        "completed": "已列出 yunoo 会话",
-        "declined": "已拒绝列出 yunoo 会话",
-        "failed": "列出 yunoo 会话失败",
-        "inProgress": "正在列出 yunoo 会话",
-        "other": "正在列出 yunoo 会话",
-        "stopped": "已停止列出 yunoo 会话"
+        "completed": "已列出 Yunoo 会话",
+        "declined": "已拒绝列出 Yunoo 会话",
+        "failed": "列出 Yunoo 会话失败",
+        "inProgress": "正在列出 Yunoo 会话",
+        "other": "正在列出 Yunoo 会话",
+        "stopped": "已停止列出 Yunoo 会话"
       }
     ]
   ],
-  "79360bac21d2c7da": [
+  "c4dcbdbf48b7c4de": [
     [
       "statusselect",
       {
-        "completed": "已读取 yunoo 会话",
-        "declined": "已拒绝读取 yunoo 会话",
-        "failed": "读取 yunoo 会话失败",
-        "inProgress": "正在读取 yunoo 会话",
-        "other": "正在读取 yunoo 会话",
-        "stopped": "已停止读取 yunoo 会话"
+        "completed": "已读取 Yunoo 会话",
+        "declined": "已拒绝读取 Yunoo 会话",
+        "failed": "读取 Yunoo 会话失败",
+        "inProgress": "正在读取 Yunoo 会话",
+        "other": "正在读取 Yunoo 会话",
+        "stopped": "已停止读取 Yunoo 会话"
       }
     ]
   ],
-  "d2811c3ff0c06fd2": [
+  "43507ccd783adacc": [
     [
       "statusselect",
       {
-        "completed": "已发送到 yunoo 会话",
-        "declined": "已拒绝发送到 yunoo 会话",
-        "failed": "发送到 yunoo 会话失败",
-        "inProgress": "正在发送到 yunoo 会话",
-        "other": "正在发送到 yunoo 会话",
-        "stopped": "已停止发送到 yunoo 会话"
+        "completed": "已发送到 Yunoo 会话",
+        "declined": "已拒绝发送到 Yunoo 会话",
+        "failed": "发送到 Yunoo 会话失败",
+        "inProgress": "正在发送到 Yunoo 会话",
+        "other": "正在发送到 Yunoo 会话",
+        "stopped": "已停止发送到 Yunoo 会话"
       }
     ]
   ],
-  "4a90268f5d5adc0b": [
+  "e6395bf82fdb5e5b": [
     [
       "statusselect",
       {
-        "completed": "已等待 yunoo 会话",
-        "declined": "已拒绝等待 yunoo 会话",
-        "failed": "等待 yunoo 会话失败",
-        "inProgress": "正在等待 yunoo 会话",
-        "other": "正在等待 yunoo 会话",
-        "stopped": "已停止等待 yunoo 会话"
+        "completed": "已等待 Yunoo 会话",
+        "declined": "已拒绝等待 Yunoo 会话",
+        "failed": "等待 Yunoo 会话失败",
+        "inProgress": "正在等待 Yunoo 会话",
+        "other": "正在等待 Yunoo 会话",
+        "stopped": "已停止等待 Yunoo 会话"
       }
     ]
   ],
@@ -7829,16 +7829,16 @@
       }
     ]
   ],
-  "8e7d6bca1c67835b": [
+  "e8e25ae31404fdaf": [
     [
       "statusselect",
       {
-        "completed": "已请求中断 yunoo 会话",
-        "declined": "已拒绝中断 yunoo 会话",
-        "failed": "中断 yunoo 会话失败",
-        "inProgress": "正在中断 yunoo 会话",
-        "other": "正在中断 yunoo 会话",
-        "stopped": "已停止中断 yunoo 会话"
+        "completed": "已请求中断 Yunoo 会话",
+        "declined": "已拒绝中断 Yunoo 会话",
+        "failed": "中断 Yunoo 会话失败",
+        "inProgress": "正在中断 Yunoo 会话",
+        "other": "正在中断 Yunoo 会话",
+        "stopped": "已停止中断 Yunoo 会话"
       }
     ]
   ],
@@ -8486,16 +8486,16 @@
       }
     ]
   ],
-  "a1ac1bb16a1c8bc3": [
+  "395ec1d8781cabb6": [
     [
       "statusselect",
       {
-        "completed": "已更新 yunoo 会话元数据",
-        "declined": "已拒绝更新 yunoo 会话元数据",
-        "failed": "更新 yunoo 会话元数据失败",
-        "inProgress": "正在更新 yunoo 会话元数据",
-        "other": "正在更新 yunoo 会话元数据",
-        "stopped": "已停止更新 yunoo 会话元数据"
+        "completed": "已更新 Yunoo 会话元数据",
+        "declined": "已拒绝更新 Yunoo 会话元数据",
+        "failed": "更新 Yunoo 会话元数据失败",
+        "inProgress": "正在更新 Yunoo 会话元数据",
+        "other": "正在更新 Yunoo 会话元数据",
+        "stopped": "已停止更新 Yunoo 会话元数据"
       }
     ]
   ],
@@ -8923,12 +8923,12 @@
   "b6696b946a92478c": [["name"], "（设置，标为已搞定时）"],
   "28876a1af0f91aaf": [["name"], "（设置）"],
   "88cabe9d3d76aa3c": [["name"], "（标为已搞定时）"],
-  "3ed17d12166c07da": "此提示词超过 maxLength 个字符，因此 yunoo 未打开它。",
-  "6c6b97958e8353bc": "此提示词只包含隐藏字符，可能是恶意内容。yunoo 未打开它。",
-  "c63efdab68746afa": "此链接指向 yunoo 无法读取的 pull request。",
+  "2a3a75c337486aca": "此提示词超过 maxLength 个字符，因此 Yunoo 未打开它。",
+  "02e2fab795b560d0": "此提示词只包含隐藏字符，可能是恶意内容。Yunoo 未打开它。",
+  "0d2b7323eeecfbc1": "此链接指向 Yunoo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
-  "7869938df74a6a5c": "此链接指向 yunoo 无法读取的仓库。",
-  "2cc6cdddbed12242": "停止录音后，environment 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。yunoo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。",
+  "7413a8d591456ba0": "此链接指向 Yunoo 无法读取的仓库。",
+  "8c935875d6263834": "停止录音后，environment 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Yunoo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。",
   "3dddfb8a85fbfab9": [
     "停止后，",
     ["environment"],
@@ -9058,15 +9058,15 @@
   "40c8e225eed10ca7": "更新定时任务",
   "0e50139ae52e8574": "删除定时任务",
   "426e688beafeafb5": "请求凭据",
-  "6bac9af215209583": "创建 yunoo 会话",
-  "321a71a0492245f7": "启动 yunoo 会话",
-  "ab00fc399c4ed0af": "列出 yunoo 会话",
-  "62ac6caf19a4b397": "读取 yunoo 会话",
-  "9319f17a23ef6cdb": "发送到 yunoo 会话",
-  "2d9c65f0e83c97dc": "等待 yunoo 会话",
+  "7eabcf1eccd4fade": "创建 Yunoo 会话",
+  "920aa5205611405d": "启动 Yunoo 会话",
+  "802cc54cd5efd77b": "列出 Yunoo 会话",
+  "16c945d4f9a2c687": "读取 Yunoo 会话",
+  "0497b0d45a592ae9": "发送到 Yunoo 会话",
+  "c980875d7fbcb24d": "等待 Yunoo 会话",
   "6c0f36e93d8e8707": "停止工作流",
   "ad9eee7524568002": "更新后台等待",
-  "814e623054643203": "中断 yunoo 会话",
+  "086291095c6775ef": "中断 Yunoo 会话",
   "c2df5bdda884d8bc": "将会话移交给 Git 工作树",
   "d27ed5407327d529": "获取会话工作树状态",
   "fc504215ae399b8d": "获取预览浏览器状态",
@@ -9113,7 +9113,7 @@
   "b8f026420851a65e": "搜索会话内容",
   "5f92fd5ae0997594": "读取会话传输",
   "51dba0dc3fafe4af": "整理会话",
-  "26dc6a9ca2d2f687": "更新 yunoo 会话元数据",
+  "223c0eb03c107afb": "更新 Yunoo 会话元数据",
   "bfe15d7f26aa7012": "列出工作区分支",
   "509b376752a0aaac": "列出预览标签页",
   "289a225a6b746ff3": "关闭预览标签页",
@@ -9154,7 +9154,7 @@
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "预览版",
   "72204cfcf2944f48": "实时编码环境的移动控制界面",
-  "b33486c4f59dc9c6": "yunoo，会话",
+  "2a99115b8334e41f": "Yunoo，会话",
   "fef8fba3d31d6e90": ["重试上传 ", ["name"]],
   "c487d01b5d9e8bf4": ["正在上传 ", ["name"], "，", ["percent"], "%"],
   "b7fc3c8b11777d62": ["打开 ", ["name"]],
@@ -10531,7 +10531,7 @@
   "06159fe223ae0433": "跳过代码块",
   "95be9183d2878d55": "停止试听",
   "92d17671e6a4dff8": "播放试听",
-  "5e4ed66222f2043b": "这里是 yunoo。你的代理回复已可以朗读。",
+  "9a8abd5e3e83d9c8": "这里是 Yunoo。你的代理回复已可以朗读。",
   "8ed56457c94b3078": "在所选环境上运行，朗读回复时文本不会离开该环境。",
   "635dac88b4f0e978": ["取消 ", ["name"], " 下载"],
   "f3df412f1662e110": ["已下载 ", ["percent"], "%"],
@@ -11663,7 +11663,7 @@
   ],
   "1f8486f9b5a75976": "无法保存用量访问设置",
   "411d9136c9e0dae3": "显示智能体用量吗？",
-  "9b13644cf1e2c512": "yunoo 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
+  "900612b7f3d18690": "Yunoo 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
   "16d1331d666983ae": "你可以在网页版或桌面版的“设置”→“提供方”中为每个代理更改此项。",
   "20b2af0ee024aed5": [["environment"], " · ", ["detail"]],
   "a4620bf76d66be52": "允许",
@@ -11825,7 +11825,7 @@
   "c43ff42b3f7fabea": "隐藏听写控件",
   "6cd19936ba9f9f89": "重试听写",
   "136e886dfbe5951a": "录音器尚未就绪。请重试。",
-  "a0de570963a86c27": "更新 yunoo 以在环境上转写。",
+  "91c47cda21e50508": "更新 Yunoo 以在环境上转写。",
   "60fbd9ca94b40a70": [["title"], " 的理由"],
   "5609160185fd6322": [
     {

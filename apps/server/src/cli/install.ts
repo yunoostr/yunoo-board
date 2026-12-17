@@ -52,7 +52,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
   const windows = platform === "win32";
   if (Option.isNone(runtime)) {
     return yield* new CliInstallError({
-      reason: `Only the standalone yunoo can install itself. Build it from ${REPOSITORY_URL}, or use Settings in the desktop app.`,
+      reason: `Only the standalone Yunoo can install itself. Build it from ${REPOSITORY_URL}, or use Settings in the desktop app.`,
     });
   }
   const { executable, versionsDir, runtimeDir } = runtime.value;
@@ -111,7 +111,7 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
     )
   ) {
     return yield* new CliInstallError({
-      reason: `Another yunoo is already at ${link}. Remove it, then run this again.`,
+      reason: `Another Yunoo is already at ${link}. Remove it, then run this again.`,
     });
   }
 
@@ -201,14 +201,14 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
 const reportInstalled = Effect.fn("cli.install.report")(function* (
   installed: Effect.Success<ReturnType<typeof installCli>>,
 ) {
-  yield* Console.log(`Installed yunoo ${packageJson.version} at ${installed.link}.`);
+  yield* Console.log(`Installed Yunoo ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
     const platform = yield* HostProcess.Platform;
     // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
     const launcher =
       platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
-      `Another yunoo at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
+      `Another Yunoo at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
     );
   }
   if (installed.onPath) return yield* Console.log("Run `yunoo` to get started.");

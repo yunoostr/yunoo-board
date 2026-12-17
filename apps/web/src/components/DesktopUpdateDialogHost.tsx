@@ -36,7 +36,7 @@ function WhatsNewContent({ target: { version, releaseNotes, releaseUrl } }: What
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{gt`What's new in yunoo ${{ version }}`}</DialogTitle>
+        <DialogTitle>{gt`What's new in Yunoo ${{ version }}`}</DialogTitle>
       </DialogHeader>
       {releaseNotes === null ? null : (
         <DialogPanel>

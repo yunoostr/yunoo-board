@@ -462,7 +462,7 @@ describe("yunoo pair", () => {
         const rendered = String(
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
-        assert.include(rendered, "No running yunoo server found.");
+        assert.include(rendered, "No running Yunoo server found.");
         for (const subcommand of ["serve"]) {
           const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
           assert.include(rendered, `\`${command}\``);
@@ -504,7 +504,7 @@ describe("yunoo pair", () => {
           ),
         );
 
-        assert.include(String(error), "No running yunoo server found.");
+        assert.include(String(error), "No running Yunoo server found.");
         assert.notInclude(String(error), sharedHome);
         assert.deepEqual(NodeFS.readdirSync(NodePath.join(sharedHome, "userdata")), [
           "server-runtime.json",
@@ -541,7 +541,7 @@ describe("yunoo pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `yunoo 0.0.45 instead: \`yunoo pair --base-dir ${baseDir}\``,
+              `Yunoo 0.0.45 instead: \`yunoo pair --base-dir ${baseDir}\``,
             );
           }
         }),

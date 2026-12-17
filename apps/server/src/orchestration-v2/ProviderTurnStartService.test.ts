@@ -1668,7 +1668,7 @@ effectIt.effect(
           failure: {
             class: "unknown",
             message:
-              "yunoo could not start this turn. Send the message again; if it keeps failing, check the server logs.",
+              "Yunoo could not start this turn. Send the message again; if it keeps failing, check the server logs.",
           },
         },
       ]);

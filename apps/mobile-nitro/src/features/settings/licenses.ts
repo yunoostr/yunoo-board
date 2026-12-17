@@ -90,7 +90,7 @@ export const NITRO_LICENSES: ReadonlyArray<LicenseEntry> = [
   },
   {
     key: "react-native-enriched-markdown@1.2.0-yunoo.1",
-    name: "react-native-enriched-markdown (yunoo fork, native renderer only)",
+    name: "react-native-enriched-markdown (Yunoo fork, native renderer only)",
     version: "1.2.0-yunoo.1",
     license: "MIT",
     source: "https://github.com/software-mansion/enriched-markdown",

@@ -56,21 +56,21 @@ const RELEASE_ASSETS = {
 
 const VARIANT_CONFIG = {
   development: {
-    appName: "yunoo Dev",
+    appName: "Yunoo Dev",
     scheme: "yunoo-dev",
     iosBundleIdentifier: "dev.yunoo.app.dev",
     androidPackage: "dev.yunoo.app.dev",
     assets: DEVELOPMENT_ASSETS,
   },
   preview: {
-    appName: "yunoo Preview",
+    appName: "Yunoo Preview",
     scheme: "yunoo-preview",
     iosBundleIdentifier: "dev.yunoo.app.preview",
     androidPackage: "dev.yunoo.app.preview",
     assets: PREVIEW_ASSETS,
   },
   production: {
-    appName: "yunoo",
+    appName: "Yunoo",
     scheme: "yunoo",
     iosBundleIdentifier: "dev.yunoo.app",
     androidPackage: "dev.yunoo.app",
@@ -119,7 +119,7 @@ const widgetsPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
       {
         name: "SubscriptionUsage",
         displayName: "Subscription usage",
-        description: "Subscription quotas from your connected yunoo environments.",
+        description: "Subscription quotas from your connected Yunoo environments.",
         ios: {
           configuration: {
             title: "Subscription usage",
@@ -227,11 +227,11 @@ const config: ExpoConfig = {
         NSAllowsArbitraryLoads: true,
       },
       NSLocalNetworkUsageDescription:
-        "Allow yunoo to connect to yunoo servers on your local network or tailnet.",
+        "Allow Yunoo to connect to Yunoo servers on your local network or tailnet.",
       // Built with the iOS 27 SDK, only view controllers can hide or style the status bar.
       UIViewControllerBasedStatusBarAppearance: true,
       NSPhotoLibraryAddUsageDescription:
-        "Allow yunoo to save images and videos to your photo library.",
+        "Allow Yunoo to save images and videos to your photo library.",
       // System picture in picture needs background audio to start and survive outside the app.
       UIBackgroundModes: ["audio"],
       ITSAppUsesNonExemptEncryption: false,
@@ -328,7 +328,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow yunoo to use your microphone for voice input.",
+        microphonePermission: "Allow Yunoo to use your microphone for voice input.",
         recordAudioAndroid: true,
         enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
@@ -338,7 +338,7 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow yunoo to use your camera to scan pairing QR codes and take photos to attach.",
+          "Allow Yunoo to use your camera to scan pairing QR codes and take photos to attach.",
         microphonePermission: false,
         barcodeScannerEnabled: true,
         recordAudioAndroid: false,
@@ -349,7 +349,7 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow yunoo to use your microphone for voice input.",
+        microphonePermission: "Allow Yunoo to use your microphone for voice input.",
       },
     ],
     [

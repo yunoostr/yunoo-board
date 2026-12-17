@@ -43,9 +43,9 @@ export function ServerUpdateButton({
       case "forbidden":
         return gt`Could not update ${{ host }}: this device may not update it.`;
       case "not-a-service":
-        return gt`Could not update ${{ host }}: yunoo does not run as a service there. Run yunoo update on that machine.`;
+        return gt`Could not update ${{ host }}: Yunoo does not run as a service there. Run yunoo update on that machine.`;
       case "desktop-managed":
-        return gt`Could not update ${{ host }}: yunoo runs inside the desktop app there. Update that app.`;
+        return gt`Could not update ${{ host }}: Yunoo runs inside the desktop app there. Update that app.`;
       case "up-to-date":
         return gt`Could not update ${{ host }}: it already runs this version or a newer one.`;
       case "in-progress":
@@ -85,7 +85,7 @@ export function ServerUpdateButton({
       toastManager.add(
         stackedThreadToast({
           type: "success",
-          title: gt`${{ host }} is on yunoo ${{ version: result.value }}`,
+          title: gt`${{ host }} is on Yunoo ${{ version: result.value }}`,
         }),
       );
     }
@@ -102,7 +102,7 @@ export function ServerUpdateButton({
           <AlertDialogHeader>
             <AlertDialogTitle>{gt`Update ${{ host }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {gt`yunoo on ${{ host }} goes from ${{ fromVersion }} to ${{ targetVersion }} and restarts. Agent turns running there stop and resume after the restart.`}
+              {gt`Yunoo on ${{ host }} goes from ${{ fromVersion }} to ${{ targetVersion }} and restarts. Agent turns running there stop and resume after the restart.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

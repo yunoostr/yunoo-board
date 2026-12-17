@@ -153,7 +153,7 @@ export function VersionSection(props: { readonly environmentId: EnvironmentId })
   const version = config?.environment.serverVersion ?? null;
 
   return (
-    <GroupedSection title="yunoo">
+    <GroupedSection title="Yunoo">
       <TextBlock
         title={version === null ? m(msg("Update required")) : m(msg`Version ${{ version }}`)}
         lines={[

@@ -1,13 +1,13 @@
 # Managed policy
 
-A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The yunoo server enforces the policy for all connected clients (desktop and web).
+A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The Yunoo server enforces the policy for all connected clients (desktop and web).
 
 ## Roll out a policy
 
 1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets, since all local users can read the policy.
 2. Validate it: `yunoo policy check policy.json`.
 3. Deploy via MDM/GPO or a file to [one supported location](#where-the-policy-goes).
-4. Restart yunoo on the machine (policies load at startup only).
+4. Restart Yunoo on the machine (policies load at startup only).
 5. Verify with `yunoo policy show`.
 
 ## Write a policy
@@ -33,7 +33,7 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
 
 ## Where the policy goes
 
-Use **one** source per machine (having both a native policy and a policy file prevents yunoo from starting):
+Use **one** source per machine (having both a native policy and a policy file prevents Yunoo from starting):
 
 | OS          | Native policy                                                                     | Policy file (admin-writable only)                |
 | ----------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -42,14 +42,14 @@ Use **one** source per machine (having both a native policy and a policy file pr
 | **Linux**   | None                                                                              | `/etc/yunoo/policy.json`                         |
 
 - **macOS profile**: Generate `macos/yunoo.mobileconfig` with `yunoo policy templates <dir> --policy policy.json` (or `plutil -convert xml1 -o dev.yunoo.app.plist policy.json`). Deploy as a single device profile (profiles cannot represent `null`; use a policy file if needed).
-- **Windows GPO**: Generate `windows/yunoo.admx` and `windows/en-US/yunoo.adml` with `yunoo policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → yunoo**, set **Organization**, run `gpupdate /target:computer /force`, and restart yunoo.
+- **Windows GPO**: Generate `windows/yunoo.admx` and `windows/en-US/yunoo.adml` with `yunoo policy templates <dir>`, import into `PolicyDefinitions`/Intune under **Computer Configuration → Administrative Templates → Yunoo**, set **Organization**, run `gpupdate /target:computer /force`, and restart Yunoo.
 - **Windows registry**: Set `Policy` (`REG_SZ`) to single-line JSON (do not mix with GPO template values).
 
 ## Check what the server loaded
 
-Run `yunoo policy show` as the user running yunoo to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `yunoo service restart`. Removing a policy restores the user's own saved settings.
+Run `yunoo policy show` as the user running Yunoo to inspect the installed policy, fingerprint, and whether the running server has loaded it. After any policy change or removal, restart the desktop app or run `yunoo service restart`. Removing a policy restores the user's own saved settings.
 
-> Note: yunoo **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `yunoo policy check` and upgrade yunoo before deploying newer keys.
+> Note: Yunoo **refuses to start** if a policy is unreadable, invalid, uses unknown keys from a newer version, or conflicts with another policy source. Always validate with `yunoo policy check` and upgrade Yunoo before deploying newer keys.
 
 ## Settings
 
@@ -58,7 +58,7 @@ Run `yunoo policy settings` to list every manageable path from `settings.json` a
 - `"locked": false` sets a default (users can override).
 - `"locked": true` enforces the value across Settings and project overrides.
 
-Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. yunoo stops reading, waiting on, or interrupting threads through those links and stops checking whether linked machines are reachable. You can still unlink and revoke access. Saved links work again after removing the policy and restarting yunoo if the links are still valid and linked environments are enabled.
+Locking `linkedEnvironmentsEnabled` to `false` also disables existing links. Yunoo stops reading, waiting on, or interrupting threads through those links and stops checking whether linked machines are reachable. You can still unlink and revoke access. Saved links work again after removing the policy and restarting Yunoo if the links are still valid and linked environments are enabled.
 
 Key constraints:
 
@@ -104,7 +104,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
-- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to yunoo (or if a legacy service has LAN enabled: run `yunoo up --no-lan`).
+- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve, and refuses startup if a Tailscale Serve route still forwards to Yunoo (or if a legacy service has LAN enabled: run `yunoo up --no-lan`).
 
 ### Other capabilities
 
@@ -112,7 +112,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 - `browserCookieImport: false`: Disables importing cookies from other browsers.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `worktreeLayoutCommands: false`: Disables `yunoo.json` `worktreeLayout` `create`/`remove` commands.
-- `telemetry`: Still accepted so existing policy files load. yunoo sends no usage data, so it has no effect.
+- `telemetry`: Still accepted so existing policy files load. Yunoo sends no usage data, so it has no effect.
 
 ### Providers
 
@@ -123,4 +123,4 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 - **Provider CLIs**: Restrict underlying CLIs with their own managed settings (e.g., Claude Code managed settings).
 - **WSL**: Managed Windows desktop disables its WSL environment; a server started manually inside WSL reads `/etc/yunoo/policy.json` in that distro.
-- **Local admins / port forwarding**: Administrators can modify policies or yunoo binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.
+- **Local admins / port forwarding**: Administrators can modify policies or Yunoo binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.

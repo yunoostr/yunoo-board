@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="390" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
   <title id="title">Where devices run and how they reach you</title>
-  <desc id="desc">The Device panel in your client and the agents' device tools both talk to the device hub on the yunoo server. The hub starts devices from four sources: simulators and emulators on the server's own machine, a machine reached over SSH, a Simlock pool (alpha), or Expo Simulators in the cloud. Video and input pass through the server, so they work over a LAN or Tailscale.</desc>
+  <desc id="desc">The Device panel in your client and the agents' device tools both talk to the device hub on the Yunoo server. The hub starts devices from four sources: simulators and emulators on the server's own machine, a machine reached over SSH, a Simlock pool (alpha), or Expo Simulators in the cloud. Video and input pass through the server, so they work over a LAN or Tailscale.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10z" fill="#a3a3a3"/>
@@ -28,7 +28,7 @@
   <path d="M198 257 L 242 257" class="link" marker-end="url(#arrow)"/>
 
   <rect x="250" y="30" width="260" height="330" rx="14" class="card" style="stroke:#8b5cf6;stroke-width:1.6"/>
-  <text x="272" y="68" class="label">yunoo server</text>
+  <text x="272" y="68" class="label">Yunoo server</text>
   <text x="272" y="92" class="sub">Device hub: starts devices,</text>
   <text x="272" y="110" class="sub">streams video, relays input</text>
   <text x="272" y="288" class="sub">Video and input pass through</text>

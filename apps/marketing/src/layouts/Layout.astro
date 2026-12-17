@@ -73,7 +73,7 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
     <meta name="description" content={description} />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="yunoo" />
+    <meta property="og:site_name" content="Yunoo" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -106,7 +106,6 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
         <nav class="site-nav">
           <a href={homeHref} class="brand" aria-label={t.homeLabel}>
             <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.2" fill="#5b7cf6"/><rect x="8" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="19" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="9" y="11" width="2" height="2" fill="#fff"/><rect x="20" y="11" width="2" height="2" fill="#fff"/><rect x="3" y="22" width="4" height="2" fill="#ff8fb1"/><rect x="25" y="22" width="4" height="2" fill="#ff8fb1"/></svg>
-            yunoo
           </a>
           <div class="site-nav-links">
             <a href={`${homeHref}#day`}>{t.navDay}</a>
@@ -129,9 +128,8 @@ const canonicalUrl = absoluteUrl(Astro.url.pathname);
         <div class="rule"></div>
         <div class="site-foot">
           <div>
-            <a href={homeHref} class="brand">
+            <a href={homeHref} class="brand" aria-label="Yunoo">
               <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7.2" fill="#5b7cf6"/><rect x="8" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="19" y="9" width="5" height="12" rx="2.5" fill="#121318"/><rect x="9" y="11" width="2" height="2" fill="#fff"/><rect x="20" y="11" width="2" height="2" fill="#fff"/><rect x="3" y="22" width="4" height="2" fill="#ff8fb1"/><rect x="25" y="22" width="4" height="2" fill="#ff8fb1"/></svg>
-              yunoo
             </a>
             <p class="site-foot-about">{t.about}</p>
           </div>

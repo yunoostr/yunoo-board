@@ -1401,6 +1401,56 @@ describe("PiAdapterV2", () => {
       }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  it.effect(
+    "routes internal yunoo.* events while a native wake is pending instead of buffering them",
+    () =>
+      Effect.gen(function* () {
+        const fake = yield* makeFakePi;
+        const offers =
+          yield* Queue.unbounded<ProviderContinuationRequests.ProviderContinuationRequest>();
+        const { runtime, takeEvent } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          {
+            offer: (request) => Queue.offer(offers, request).pipe(Effect.asVoid),
+          },
+        );
+        yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+        });
+        // No active turn and a pending wake: every other event is buffered into the wake.
+        yield* fake.emit({ type: "agent_start" });
+        yield* Queue.take(offers);
+        yield* fake.emit({
+          type: "extension_ui_request",
+          id: "wake-dialog-with-timeout",
+          method: "confirm",
+          title: "Continue background work?",
+          timeout: 1_000,
+        });
+        const dialog = yield* takeEvent((event) => event.type === "runtime_request.updated");
+        assert.isTrue(dialog.type === "runtime_request.updated");
+        if (dialog.type !== "runtime_request.updated") return;
+        assert.equal(dialog.runtimeRequest.status, "pending");
+
+        // The timer offers a yunoo.ui_request_expired event. It must reach its handler, which
+        // cancels the dialog; a buffered copy would leave the request pending for good.
+        yield* TestClock.adjust(Duration.seconds(1));
+        const expired = yield* takeEvent(
+          (event) =>
+            event.type === "runtime_request.updated" &&
+            event.runtimeRequest.id === dialog.runtimeRequest.id &&
+            event.runtimeRequest.status === "cancelled",
+        );
+        assert.isTrue(expired.type === "runtime_request.updated");
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("stops provider-initiated work that has no yunoo turn owner", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakePi;

@@ -41,7 +41,7 @@ const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, Net
 export const makeCli = () =>
   Command.make("yunoo", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run yunoo in this terminal and open it in your browser. To use it from your other devices, run `yunoo up`.",
+      "Run Yunoo in this terminal and open it in your browser. To use it from your other devices, run `yunoo up`.",
     ),
     Command.withHandler(runDefaultServerCommand),
     Command.withSubcommands([

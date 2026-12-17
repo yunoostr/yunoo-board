@@ -48,7 +48,7 @@ describe("presentConnectionDiagnosis", () => {
     expect(revoked?.headline).toBe("This device's access to Mac mini was revoked");
 
     const missing = diagnose(authInvalid({ reason: "missing_credential" }));
-    expect(missing?.headline).toBe("yunoo on Mac mini did not receive this device's sign-in");
+    expect(missing?.headline).toBe("Yunoo on Mac mini did not receive this device's sign-in");
     expect(missing?.steps.join(" ")).toContain("Authorization header");
 
     const forbidden = diagnose(
@@ -64,7 +64,7 @@ describe("presentConnectionDiagnosis", () => {
     expect(forbidden?.steps.join(" ")).toContain("permissions");
 
     const legacy = diagnose(authInvalid({}));
-    expect(legacy?.headline).toBe("yunoo on Mac mini did not accept this device");
+    expect(legacy?.headline).toBe("Yunoo on Mac mini did not accept this device");
     expect(legacy?.steps.join(" ")).toContain("expired or was revoked");
   });
 });

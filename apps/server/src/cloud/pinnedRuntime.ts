@@ -195,8 +195,8 @@ const resolveGithubReleaseAssets = Effect.fn("cloud.pinned_runtime.resolve_githu
             new PinnedRuntimeInstallError({
               step:
                 cause._tag === "TimeoutError"
-                  ? "listing yunoo releases (timed out)"
-                  : "listing yunoo releases",
+                  ? "listing Yunoo releases (timed out)"
+                  : "listing Yunoo releases",
               httpStatus:
                 HttpClientError.isHttpClientError(cause) && cause.reason._tag === "StatusCodeError"
                   ? cause.reason.response.status
@@ -212,7 +212,7 @@ const resolveGithubReleaseAssets = Effect.fn("cloud.pinned_runtime.resolve_githu
         Effect.mapError(
           (cause) =>
             new PinnedRuntimeInstallError({
-              step: "decoding the yunoo release index",
+              step: "decoding the Yunoo release index",
               cause,
             }),
         ),
@@ -360,7 +360,7 @@ const fetchNamedReleaseAsset = Effect.fn("cloud.pinned_runtime.fetch_named_relea
       const assetUrl = releaseAssets.get(fileName);
       if (assetUrl === undefined) {
         return yield* new PinnedRuntimeInstallError({
-          step: `finding ${fileName} in the yunoo release assets`,
+          step: `finding ${fileName} in the Yunoo release assets`,
         });
       }
       const headers: Record<string, string> = { Accept: "application/octet-stream" };
@@ -392,7 +392,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   if (platformKey === undefined) {
     return yield* new PinnedRuntimeInstallError({
-      step: `selecting a yunoo release archive for ${input.platform}-${input.arch}`,
+      step: `selecting a Yunoo release archive for ${input.platform}-${input.arch}`,
     });
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
@@ -400,7 +400,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const archive = yield* fetchNamedReleaseAsset(
     input,
     fileName,
-    "downloading the yunoo release archive",
+    "downloading the Yunoo release archive",
     true,
     releaseAssets,
     input.onProgress,
@@ -409,11 +409,11 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
   const digest = yield* Effect.tryPromise({
     try: () => crypto.subtle.digest("SHA-256", archive),
     catch: (cause) =>
-      new PinnedRuntimeInstallError({ step: "verifying the yunoo release archive", cause }),
+      new PinnedRuntimeInstallError({ step: "verifying the Yunoo release archive", cause }),
   });
   if (Hex.encode(new Uint8Array(digest)) !== expected) {
     return yield* new PinnedRuntimeInstallError({
-      step: "verifying the yunoo release archive checksum",
+      step: "verifying the Yunoo release archive checksum",
     });
   }
   return archive;
@@ -431,11 +431,11 @@ const installFromArchive = Effect.fn("cloud.pinned_runtime.install_archive")(fun
     .pipe(
       Effect.mapError(
         (cause) =>
-          new PinnedRuntimeInstallError({ step: "writing the yunoo release archive", cause }),
+          new PinnedRuntimeInstallError({ step: "writing the Yunoo release archive", cause }),
       ),
     );
   input.onProgress?.({ stage: "extract" });
-  const extractStep = "extracting the yunoo release archive";
+  const extractStep = "extracting the Yunoo release archive";
   // Strip the archive's stem directory so the executable lands at <versionDir>/yunoo.
   yield* input.runner
     .run({
@@ -476,7 +476,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
     return yield* fetchNamedReleaseAsset(
       input,
       CLI_RELEASE_CHECKSUMS_FILE,
-      "downloading the yunoo release checksums",
+      "downloading the Yunoo release checksums",
       false,
       releaseAssets,
     );
@@ -488,7 +488,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
       : yield* fetchNamedReleaseAsset(
           input,
           CLI_RELEASE_CHECKSUMS_FILE,
-          "downloading the yunoo release checksums",
+          "downloading the Yunoo release checksums",
           false,
           undefined,
         ).pipe(
@@ -501,7 +501,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   const expected = checksums.get(fileName);
   if (expected === undefined) {
     return yield* new PinnedRuntimeInstallError({
-      step: `finding ${fileName} in the yunoo release checksums`,
+      step: `finding ${fileName} in the Yunoo release checksums`,
     });
   }
   return { fileName, expected, releaseAssets };
@@ -513,7 +513,7 @@ const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
-    (error.step.startsWith("downloading the yunoo release") &&
+    (error.step.startsWith("downloading the Yunoo release") &&
       HttpClientError.isHttpClientError(error.cause) &&
       error.cause.response?.status === 404));
 
@@ -538,7 +538,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
       const platformKey = cliArchivePlatformKey(input.platform, input.arch);
       if (platformKey === undefined) {
         return yield* new PinnedRuntimeInstallError({
-          step: `selecting a yunoo release archive for ${input.platform}-${input.arch}`,
+          step: `selecting a Yunoo release archive for ${input.platform}-${input.arch}`,
         });
       }
       yield* publishedArchive(input, platformKey);
@@ -657,7 +657,7 @@ export const checkPinnedRuntimeVersion =
       .pipe(
         Effect.mapError(
           (cause) =>
-            new PinnedRuntimeInstallError({ step: "verifying the pinned yunoo runtime", cause }),
+            new PinnedRuntimeInstallError({ step: "verifying the pinned Yunoo runtime", cause }),
         ),
         Effect.flatMap((result) => {
           const reportedVersion = /\bv(\S+)\s*$/.exec(result.stdout)?.[1];
@@ -665,7 +665,7 @@ export const checkPinnedRuntimeVersion =
             ? Effect.void
             : Effect.fail(
                 new PinnedRuntimeInstallError({
-                  step: "verifying the pinned yunoo runtime",
+                  step: "verifying the pinned Yunoo runtime",
                   exitCode: Number(result.code),
                   stdoutLength: result.stdout.length,
                   stderrLength: result.stderr.length,
@@ -1136,7 +1136,7 @@ const selectUnusedRuntimes = Effect.fn("cloud.pinned_runtime.select_unused")(fun
       Effect.andThen(fs.rename(versionDir, target)),
       Effect.andThen(Effect.sync(() => pruned.add(target))),
       Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused yunoo runtime.", { version, cause }),
+        Effect.logWarning("Could not remove an unused Yunoo runtime.", { version, cause }),
       ),
     );
   }
@@ -1171,7 +1171,7 @@ export const prunePinnedRuntimes = Effect.fn("cloud.pinned_runtime.prune")(funct
         }),
       ),
       Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused yunoo runtime.", { target, cause }),
+        Effect.logWarning("Could not remove an unused Yunoo runtime.", { target, cause }),
       ),
     );
   }

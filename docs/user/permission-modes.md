@@ -19,7 +19,7 @@ Permission modes never stop an agent from asking clarifying questions. Subagent 
 
 ## Git push hooks below Full access
 
-When an agent below **Full access** opens a PR using yunoo's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), yunoo prompts you every time, naming the branch and hook files/commands, before pushing.
+When an agent below **Full access** opens a PR using Yunoo's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), Yunoo prompts you every time, naming the branch and hook files/commands, before pushing.
 
 - Declining cancels the push. There is no "always allow" option, and Plan mode prompts too.
 - Providers that can't show this prompt push without running hooks and inform the agent.
@@ -38,6 +38,6 @@ Providers enforce permissions differently, and some read-only actions proceed ev
 - **Kiro**: Only **Supervised** and **Full access** (other modes fall back to Supervised). In Supervised, Kiro also asks you to review turn file changes; see [Kiro](./providers-kiro.md#permission-modes).
 - **OhMyPi**: See [OhMyPi](./providers-omp.md#permission-modes). Only **Supervised** and **Full access** (other modes fall back to Supervised). OhMyPi applies the mode itself (`omp acp --approval-mode always-ask` or `yolo`); changing it restarts OhMyPi before the next message and keeps the conversation. In **Full access**, OhMyPi still asks about restricted folders, critical commands, and its own `prompt` policies. Its extensions (`.omp/extensions`) load when it starts, before any approval, even in **Supervised**; add `--no-extensions` to its launch arguments in an untrusted project.
 - **Antigravity**: May still send native approval prompts in **Full access**.
-- **ACP Registry agents**: yunoo answers their approval requests according to the selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
+- **ACP Registry agents**: Yunoo answers their approval requests according to the selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 
 See the [provider guides](./install.md#providers) for provider-specific setup and limits.

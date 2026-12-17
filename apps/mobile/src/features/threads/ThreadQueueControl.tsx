@@ -104,7 +104,7 @@ function QueuedRunSender(props: {
             label: senderShell?.title.trim() || linkedSender?.title.trim() || gt`Agent`,
           }
         : attribution === "yunoo"
-          ? { icon: null, label: gt`Sent by yunoo` }
+          ? { icon: null, label: gt`Sent by Yunoo` }
           : null;
   if (sender === null) return null;
   return (

@@ -1,4 +1,4 @@
-# yunoo on Nitro UI (trial)
+# Yunoo on Nitro UI (trial)
 
 A trial port of the mobile client to [Nitro UI](https://github.com/margelo/nitro-ui) `0.4.0`, Margelo's
 Hermes renderer with UIKit/AndroidX hosts. React Native is not involved. The app reuses

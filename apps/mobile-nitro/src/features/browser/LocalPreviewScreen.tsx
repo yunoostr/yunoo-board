@@ -96,13 +96,13 @@ export function LocalPreviewScreen(props?: { readonly inspector?: LocalPreviewIn
       : failed
         ? {
             title: outdated
-              ? m(msg`Update yunoo on ${{ environment: environmentLabel }}`)
+              ? m(msg`Update Yunoo on ${{ environment: environmentLabel }}`)
               : disconnected
                 ? m(msg`Not connected to ${{ environment: environmentLabel }}`)
                 : m(msg`Can't reach ${{ host: hostOf(current) }}`),
             detail: outdated
               ? m(
-                  msg`${{ environment: environmentLabel }} runs a version of yunoo that can't open its localhost pages on this device. Update it there, then try again.`,
+                  msg`${{ environment: environmentLabel }} runs a version of Yunoo that can't open its localhost pages on this device. Update it there, then try again.`,
                 )
               : disconnected
                 ? m(

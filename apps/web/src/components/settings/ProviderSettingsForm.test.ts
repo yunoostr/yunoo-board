@@ -7,7 +7,9 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
-import { m } from "../../i18n/messages";
+import { mFallback } from "gt-react";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 import { providerClients } from "./providerDriverMeta";
 import {
   deriveProviderSettingsFields,
@@ -81,9 +83,23 @@ describe("launch argument rejection", () => {
   };
 
   it("carries the message of the filter that refused the value", () => {
-    expect(launchArgs().rejection?.("--yolo")).toContain("yunoo manages --yolo for OhMyPi.");
+    expect(launchArgs().rejection?.("--yolo")).toContain("Yunoo manages --yolo for OhMyPi.");
     expect(rejectionText(launchArgs().rejection?.("--yolo"), m)).toBe(
-      "yunoo manages --yolo for OhMyPi.",
+      "Yunoo manages --yolo for OhMyPi.",
+    );
+  });
+
+  it("translates the managed-flag message through the resolver, not just echoes it", () => {
+    // A resolver that changes every message it resolves: the identity `m` cannot tell whether
+    // the regex matched the text the server sends.
+    const translating = ((message, values) =>
+      `[fr] ${mFallback(message, values)}`) as MessageResolver;
+    expect(rejectionText(launchArgs().rejection?.("--yolo"), translating)).toBe(
+      "[fr] Yunoo manages --yolo for OhMyPi.",
+    );
+    // Any other filter message shows as authored.
+    expect(rejectionText("Some other filter message.", translating)).toBe(
+      "Some other filter message.",
     );
   });
 

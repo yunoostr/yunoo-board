@@ -1,6 +1,6 @@
 # Prompt links
 
-A prompt link opens yunoo with a prefilled draft. Use it to share a prompt or to add a one-click fix to a pull request comment.
+A prompt link opens Yunoo with a prefilled draft. Use it to share a prompt or to add a one-click fix to a pull request comment.
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
@@ -36,9 +36,9 @@ A `yunoo://` link goes straight to the desktop app. On a hosted web app, opening
 - **`pr`**: Opens the thread linked to that PR, or prepares a new worktree draft on the PR branch after you confirm checkout.
 - **Thread prompt link** (`yunoo://threads/<environment>/<thread>?prompt=…`): Prefills that thread's composer (asks before overwriting an existing draft).
 
-`repo` and `pr` URLs work on any source control host yunoo supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
+`repo` and `pr` URLs work on any source control host Yunoo supports, such as GitLab or Bitbucket Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
 
-yunoo strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
+Yunoo strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
 
 ## Share a thread
 

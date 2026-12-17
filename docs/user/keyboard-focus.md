@@ -1,6 +1,6 @@
 # Keyboard focus
 
-Navigate yunoo's workspace, sidebar, and settings entirely from the keyboard. See [Keybindings](./keybindings.md) to customize shortcuts.
+Navigate Yunoo's workspace, sidebar, and settings entirely from the keyboard. See [Keybindings](./keybindings.md) to customize shortcuts.
 
 ## Move between workspace areas
 

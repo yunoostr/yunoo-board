@@ -1,6 +1,6 @@
-# yunoo
+# Yunoo
 
-yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs and serves web, desktop (Electron) and mobile clients. Layout and domain terms: [docs/internals/00_glossary.md](docs/internals/00_glossary.md) and [01_architecture.md](docs/internals/01_architecture.md). Read the internal doc for an area before changing it ([docs/README.md](docs/README.md) lists them).
+Yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs and serves web, desktop (Electron) and mobile clients. Layout and domain terms: [docs/internals/00_glossary.md](docs/internals/00_glossary.md) and [01_architecture.md](docs/internals/01_architecture.md). Read the internal doc for an area before changing it ([docs/README.md](docs/README.md) lists them).
 
 ## Commands
 

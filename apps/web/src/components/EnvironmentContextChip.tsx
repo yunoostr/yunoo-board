@@ -33,7 +33,7 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
-      label={environment ? gt`yunoo environment` : gt`Machine not in this app`}
+      label={environment ? gt`Yunoo environment` : gt`Machine not in this app`}
     />
   );
 }

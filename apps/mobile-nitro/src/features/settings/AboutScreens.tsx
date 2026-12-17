@@ -42,10 +42,10 @@ export function AboutScreen() {
         footer={
           isAndroid
             ? m(
-                msg`${{ product: "yunoo" }} for Android, built on NitroUI. It shares ${{ package: "@yunoo/client-runtime" }} with the other clients.`,
+                msg`${{ product: "Yunoo" }} for Android, built on NitroUI. It shares ${{ package: "@yunoo/client-runtime" }} with the other clients.`,
               )
             : m(
-                msg`${{ product: "yunoo" }} for iOS, built on NitroUI. It shares ${{ package: "@yunoo/client-runtime" }} with the other clients.`,
+                msg`${{ product: "Yunoo" }} for iOS, built on NitroUI. It shares ${{ package: "@yunoo/client-runtime" }} with the other clients.`,
               )
         }
       >
@@ -95,7 +95,7 @@ export function AboutScreen() {
               detail={
                 presentation.serverConfig === null
                   ? m(msg("Not connected"))
-                  : `yunoo ${presentation.serverConfig.environment.serverVersion}`
+                  : `Yunoo ${presentation.serverConfig.environment.serverVersion}`
               }
             />
           ))}

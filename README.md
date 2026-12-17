@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1><img src="./assets/brand/mark-128.png" alt="yunoo" width="64" align="absmiddle" /> yunoo</h1>
+<h1><img src="./assets/brand/mark-128.png" alt="Yunoo" width="64" align="absmiddle" /> Yunoo</h1>
 
 <p>A team of coding bots on your machine. Each bot has a role, they pass work to each other, and you make the calls.</p>
 
@@ -29,11 +29,11 @@
 
 </div>
 
-## What is yunoo
+## What is Yunoo
 
-yunoo is a desktop and web app for coding agents. Instead of one chat with one agent, you build a small team: Thomas reviews, Arthur fixes, Etienne checks migrations. You give each bot a name and a role, and they work on the same project.
+Yunoo is a desktop and web app for coding agents. Instead of one chat with one agent, you build a small team: Thomas reviews, Arthur fixes, Etienne checks migrations. You give each bot a name and a role, and they work on the same project.
 
-yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider and nowhere else. yunoo does not resell tokens.
+Yunoo does not ship its own model. It drives the agents you already have installed and signed in to (Claude Code, Codex, OpenCode and more, see [below](#the-agents-it-drives)), so your code and prompts go from your machine to your provider and nowhere else. Yunoo does not resell tokens.
 
 ## The team
 
@@ -60,7 +60,7 @@ Download the file for your system from the [latest release](https://github.com/y
 | Windows            | `yunoo-<version>-x64.exe` (`arm64.exe` on Arm PCs)     |
 | Linux              | `yunoo-x86_64.AppImage` or `yunoo-<version>-amd64.deb` |
 
-The desktop app bundles the server and the `yunoo` command. [Install yunoo](./docs/user/install.md) covers the Windows SmartScreen prompt, the Linux packages and how to verify a download with `SHA256SUMS`.
+The desktop app bundles the server and the `yunoo` command. [Install Yunoo](./docs/user/install.md) covers the Windows SmartScreen prompt, the Linux packages and how to verify a download with `SHA256SUMS`.
 
 ### Server or command line
 
@@ -78,7 +78,7 @@ yunoo up               # set up remote access from another device
 yunoo service install  # keep it running in the background
 ```
 
-Run it on a VPS: [Install yunoo on a VPS](./docs/user/vps.md) goes from a fresh server to your first thread.
+Run it on a VPS: [Install Yunoo on a VPS](./docs/user/vps.md) goes from a fresh server to your first thread.
 
 See [Remote access](./docs/user/remote-access.md), [Background service](./docs/user/background-service.md) and the [CLI reference](./docs/user/cli.md).
 
@@ -97,7 +97,7 @@ Open the pairing URL that `vp run dev` prints. The [development runbook](./docs/
 
 ## The agents it drives
 
-Install and sign in to the agent on the machine that runs yunoo, then enable it in **Settings → Providers**. [Install yunoo](./docs/user/install.md#providers) has the steps for each one.
+Install and sign in to the agent on the machine that runs Yunoo, then enable it in **Settings → Providers**. [Install Yunoo](./docs/user/install.md#providers) has the steps for each one.
 
 - [Claude Code](./docs/user/providers-claude.md)
 - [Codex](./docs/user/providers-codex.md)
@@ -113,8 +113,8 @@ Install and sign in to the agent on the machine that runs yunoo, then enable it 
 
 ## Documentation
 
-- [User guide](./docs/user/README.md) for how yunoo works and what to expect
-- [Install yunoo](./docs/user/install.md) and the [FAQ](./docs/user/faq.md)
+- [User guide](./docs/user/README.md) for how Yunoo works and what to expect
+- [Install Yunoo](./docs/user/install.md) and the [FAQ](./docs/user/faq.md)
 - [Permission modes](./docs/user/permission-modes.md) to choose when an agent asks before acting
 - [Source control](./docs/user/source-control.md) for branches, diffs and pull requests
 - [All docs](./docs/README.md), and the [architecture overview](./docs/internals/01_architecture.md) if you want to see how it works
@@ -127,6 +127,6 @@ Bug fixes are what we can review. New features, new providers and UI overhauls a
 
 ## Credits and license
 
-yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and has since diverged: the bots, their mail and the inbox are new. The original copyright stays in the [LICENSE](./LICENSE). yunoo is an independent project, not affiliated with or endorsed by T3 Tools, Inc.
+Yunoo started from [T3 Code](https://github.com/pingdotgg/t3code) (MIT) and has since diverged: the bots, their mail and the inbox are new. The original copyright stays in the [LICENSE](./LICENSE). Yunoo is an independent project, not affiliated with or endorsed by T3 Tools, Inc.
 
 The source code is under the [MIT License](./LICENSE). The license covers source code only, not names and logos; see [TRADEMARK.md](./TRADEMARK.md).

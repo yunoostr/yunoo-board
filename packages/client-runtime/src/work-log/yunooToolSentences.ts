@@ -607,29 +607,29 @@ const YUNOO_TOOL_SENTENCES: ReadonlyMap<string, YunooToolSentence> = new Map<
         msg`${select(
           { status },
           {
-            inProgress: "Creating yunoo threads",
-            completed: "Created yunoo threads",
-            failed: "Failed to create yunoo threads",
-            declined: "Declined to create yunoo threads",
-            stopped: "Stopped creating yunoo threads",
-            other: "Creating yunoo threads",
+            inProgress: "Creating Yunoo threads",
+            completed: "Created Yunoo threads",
+            failed: "Failed to create Yunoo threads",
+            declined: "Declined to create Yunoo threads",
+            stopped: "Stopped creating Yunoo threads",
+            other: "Creating Yunoo threads",
           },
         )}`,
     },
   ],
   [
-    "Start\nStarting\nStarted\na yunoo thread",
+    "Start\nStarting\nStarted\na Yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Starting a yunoo thread",
-            completed: "Started a yunoo thread",
-            failed: "Failed to start a yunoo thread",
-            declined: "Declined to start a yunoo thread",
-            stopped: "Stopped starting a yunoo thread",
-            other: "Starting a yunoo thread",
+            inProgress: "Starting a Yunoo thread",
+            completed: "Started a Yunoo thread",
+            failed: "Failed to start a Yunoo thread",
+            declined: "Declined to start a Yunoo thread",
+            stopped: "Stopped starting a Yunoo thread",
+            other: "Starting a Yunoo thread",
           },
         )}`,
     },
@@ -641,63 +641,63 @@ const YUNOO_TOOL_SENTENCES: ReadonlyMap<string, YunooToolSentence> = new Map<
         msg`${select(
           { status },
           {
-            inProgress: "Listing yunoo threads",
-            completed: "Listed yunoo threads",
-            failed: "Failed to list yunoo threads",
-            declined: "Declined to list yunoo threads",
-            stopped: "Stopped listing yunoo threads",
-            other: "Listing yunoo threads",
+            inProgress: "Listing Yunoo threads",
+            completed: "Listed Yunoo threads",
+            failed: "Failed to list Yunoo threads",
+            declined: "Declined to list Yunoo threads",
+            stopped: "Stopped listing Yunoo threads",
+            other: "Listing Yunoo threads",
           },
         )}`,
     },
   ],
   [
-    "Read\nReading\nRead\na yunoo thread",
+    "Read\nReading\nRead\na Yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Reading a yunoo thread",
-            completed: "Read a yunoo thread",
-            failed: "Failed to read a yunoo thread",
-            declined: "Declined to read a yunoo thread",
-            stopped: "Stopped reading a yunoo thread",
-            other: "Reading a yunoo thread",
+            inProgress: "Reading a Yunoo thread",
+            completed: "Read a Yunoo thread",
+            failed: "Failed to read a Yunoo thread",
+            declined: "Declined to read a Yunoo thread",
+            stopped: "Stopped reading a Yunoo thread",
+            other: "Reading a Yunoo thread",
           },
         )}`,
     },
   ],
   [
-    "Send\nSending\nSent\nto a yunoo thread",
+    "Send\nSending\nSent\nto a Yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Sending to a yunoo thread",
-            completed: "Sent to a yunoo thread",
-            failed: "Failed to send to a yunoo thread",
-            declined: "Declined to send to a yunoo thread",
-            stopped: "Stopped sending to a yunoo thread",
-            other: "Sending to a yunoo thread",
+            inProgress: "Sending to a Yunoo thread",
+            completed: "Sent to a Yunoo thread",
+            failed: "Failed to send to a Yunoo thread",
+            declined: "Declined to send to a Yunoo thread",
+            stopped: "Stopped sending to a Yunoo thread",
+            other: "Sending to a Yunoo thread",
           },
         )}`,
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a yunoo thread",
+    "Wait\nWaiting\nWaited\nfor a Yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Waiting for a yunoo thread",
-            completed: "Waited for a yunoo thread",
-            failed: "Failed to wait for a yunoo thread",
-            declined: "Declined to wait for a yunoo thread",
-            stopped: "Stopped waiting for a yunoo thread",
-            other: "Waiting for a yunoo thread",
+            inProgress: "Waiting for a Yunoo thread",
+            completed: "Waited for a Yunoo thread",
+            failed: "Failed to wait for a Yunoo thread",
+            declined: "Declined to wait for a Yunoo thread",
+            stopped: "Stopped waiting for a Yunoo thread",
+            other: "Waiting for a Yunoo thread",
           },
         )}`,
     },
@@ -737,18 +737,18 @@ const YUNOO_TOOL_SENTENCES: ReadonlyMap<string, YunooToolSentence> = new Map<
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na yunoo thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na Yunoo thread",
     {
       detail: ({ status }: { status: string }) =>
         msg`${select(
           { status },
           {
-            inProgress: "Interrupting a yunoo thread",
-            completed: "Requested an interrupt of a yunoo thread",
-            failed: "Failed to interrupt a yunoo thread",
-            declined: "Declined to interrupt a yunoo thread",
-            stopped: "Stopped interrupting a yunoo thread",
-            other: "Interrupting a yunoo thread",
+            inProgress: "Interrupting a Yunoo thread",
+            completed: "Requested an interrupt of a Yunoo thread",
+            failed: "Failed to interrupt a Yunoo thread",
+            declined: "Declined to interrupt a Yunoo thread",
+            stopped: "Stopped interrupting a Yunoo thread",
+            other: "Interrupting a Yunoo thread",
           },
         )}`,
     },
@@ -1542,12 +1542,12 @@ const YUNOO_TOOL_SENTENCES: ReadonlyMap<string, YunooToolSentence> = new Map<
         msg`${select(
           { status },
           {
-            inProgress: "Updating yunoo thread metadata",
-            completed: "Updated yunoo thread metadata",
-            failed: "Failed to update yunoo thread metadata",
-            declined: "Declined to update yunoo thread metadata",
-            stopped: "Stopped updating yunoo thread metadata",
-            other: "Updating yunoo thread metadata",
+            inProgress: "Updating Yunoo thread metadata",
+            completed: "Updated Yunoo thread metadata",
+            failed: "Failed to update Yunoo thread metadata",
+            declined: "Declined to update Yunoo thread metadata",
+            stopped: "Stopped updating Yunoo thread metadata",
+            other: "Updating Yunoo thread metadata",
           },
         )}`,
     },

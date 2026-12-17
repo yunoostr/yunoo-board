@@ -173,7 +173,7 @@ const tailscaleRefused = (userMessage: string) =>
 
 const servePortTaken = (servePort: number, serviceEnvPath: string) =>
   tailscaleRefused(
-    `HTTPS port ${String(servePort)} on the tailnet already serves something else. Set YUNOO_TAILSCALE_SERVE_PORT in ${serviceEnvPath} to publish yunoo on another port, then run yunoo up again.`,
+    `HTTPS port ${String(servePort)} on the tailnet already serves something else. Set YUNOO_TAILSCALE_SERVE_PORT in ${serviceEnvPath} to publish Yunoo on another port, then run yunoo up again.`,
   );
 
 /** What Tailscale Serve needs, checked before anything changes or restarts. */
@@ -256,7 +256,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
   // This home's access settings reach no service, so only the service is shown.
   if (service.otherBaseDir !== undefined) {
     return [
-      `  ${"Service".padEnd(15)}installed for another yunoo home · ${service.otherBaseDir}`,
+      `  ${"Service".padEnd(15)}installed for another Yunoo home · ${service.otherBaseDir}`,
       "",
       `Pass \`${BootService.formatBootServiceBaseDirOption(service.otherBaseDir)}\` to manage it.`,
     ].join("\n");
@@ -305,7 +305,7 @@ const formatNextSteps = Effect.fn("cli.up.format_next_steps")(function* (
 ) {
   if (setup.access === "ssh") {
     const user = (yield* HostProcess.Username) ?? "<user>";
-    return `In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a yunoo server on the welcome screen of a new app, and enter ${user}@<this server>.`;
+    return `In the desktop app, open Settings → Environments → Add environment → SSH, or choose Connect to a Yunoo server on the welcome screen of a new app, and enter ${user}@<this server>.`;
   }
   const tailscale =
     setup.access === "tailscale" && setup.tailscaleUrl !== null
@@ -363,7 +363,7 @@ const formatPairing = Effect.fn("cli.up.format_pairing")(function* (input: {
       formatPairingLink(issued.pairingUrl),
       ...formatPairingNotes(input.tailscale?.notes ?? directPairingNotes(target, pairingBaseUrl)),
       "",
-      `In the desktop app, open Settings → Environments → Add environment, or choose Connect to a yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
+      `In the desktop app, open Settings → Environments → Add environment, or choose Connect to a Yunoo server on the welcome screen of a new app, and paste the pairing URL. It works once and expires in ${String(PAIRING_TTL_MINUTES)} minutes. Run \`${input.hints.pair}\` for a new one.`,
     ].join("\n");
   }).pipe(
     Effect.catchTags({
@@ -460,7 +460,7 @@ const formatAgents = Effect.fn("cli.up.format_agents")(function* () {
   const missing = agents.filter((agent) => !agent.found);
   return [
     ...(missing.length === AGENTS.length
-      ? ["No coding agent found. yunoo needs at least one to run threads.", ""]
+      ? ["No coding agent found. Yunoo needs at least one to run threads.", ""]
       : []),
     "Agents on this server",
     ...agents.flatMap((agent) => [
@@ -575,7 +575,7 @@ ${formatSetup(before, hints)}
     const confirmed = yield* Prompt.run(
       Prompt.Confirm({
         message: update
-          ? "Update and restart yunoo? Running agent turns will stop."
+          ? "Update and restart Yunoo? Running agent turns will stop."
           : "Apply changes and restart? Running agent turns will stop.",
         initial: true,
       }),
@@ -639,7 +639,7 @@ ${formatSetup(before, hints)}
       yield* Console.log(`Keeping installed service version yunoo@${installedVersion}.`);
     }
     if (update && !interactive) {
-      yield* Console.log("Updating yunoo. Running agent turns will stop.");
+      yield* Console.log("Updating Yunoo. Running agent turns will stop.");
     }
     const result = newer
       ? ({ changed: false } as const)
@@ -664,7 +664,7 @@ ${formatSetup(before, hints)}
     } else if (restart) {
       {
         if (!interactive && !stopped) {
-          yield* Console.log("Restarting yunoo. Running agent turns will stop.");
+          yield* Console.log("Restarting Yunoo. Running agent turns will stop.");
         }
         const outcome = yield* service.restart.pipe(Effect.tapError(() => rollBack));
         if (outcome === "queued") {
@@ -785,9 +785,9 @@ export const upCommand = Command.make("up", {
     Flag.withDefault(false),
   ),
 }).pipe(
-  Command.withShortDescription("Set up remote access and the yunoo background service."),
+  Command.withShortDescription("Set up remote access and the Yunoo background service."),
   Command.withDescription(
-    "Set up remote access and the yunoo background service. An access flag (--tailscale, --ssh or --lan) skips the question. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+    "Set up remote access and the Yunoo background service. An access flag (--tailscale, --ssh or --lan) skips the question. Without a terminal, a needed restart runs without asking and stops running agent turns.",
   ),
   Command.withExamples([
     { command: "yunoo up", description: "Choose remote access." },

@@ -149,7 +149,7 @@ const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({
     reason: "failed",
     message: refusesArgument(cause, "subagentBranches")
-      ? "Update yunoo on the other machine before moving a thread with subagent branches."
+      ? "Update Yunoo on the other machine before moving a thread with subagent branches."
       : cause.message,
     cause,
   });
@@ -925,7 +925,7 @@ const make = Effect.gen(function* () {
       if (scope.thread === undefined) {
         return yield* new ThreadHandoffError({
           reason: "refused",
-          message: "Only an agent running in a yunoo thread can ask to move it.",
+          message: "Only an agent running in a Yunoo thread can ask to move it.",
         });
       }
       const threadId = scope.thread.threadId;

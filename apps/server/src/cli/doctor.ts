@@ -61,7 +61,7 @@ const reportSettingsFile = Effect.fn("runDoctor.reportSettingsFile")(function* (
   const failure = yield* readServerSettingsFileFailure;
   if (Option.isNone(failure)) return;
   yield* Console.log(
-    `Settings file rejected: ${failure.value.settingsPath}\n  yunoo is using default settings and cannot save changes until this file is fixed:\n  ${failure.value.reason.replaceAll("\n", "\n  ")}`,
+    `Settings file rejected: ${failure.value.settingsPath}\n  Yunoo is using default settings and cannot save changes until this file is fixed:\n  ${failure.value.reason.replaceAll("\n", "\n  ")}`,
   );
 });
 
@@ -186,7 +186,7 @@ export const doctorCommand = Command.make("doctor", {
   ),
 }).pipe(
   Command.withDescription(
-    "Inspect this yunoo data directory and repair it. Pauses and restarts the background service as needed.",
+    "Inspect this Yunoo data directory and repair it. Pauses and restarts the background service as needed.",
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {

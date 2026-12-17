@@ -1,6 +1,6 @@
 # Outside agents
 
-Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any OAuth-capable MCP client) to your yunoo environment over MCP to read projects/threads, launch and message threads, and monitor events.
+Connect external agents (Claude Code or Codex in your terminal, ChatGPT, or any OAuth-capable MCP client) to your Yunoo environment over MCP to read projects/threads, launch and message threads, and monitor events.
 
 ## Quick setup
 
@@ -33,7 +33,7 @@ The first time an outside agent connects, approve its sign-in page (from an alre
 
 ## Available tools and limits
 
-Tools that act as a running yunoo thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `yunoo_worktree_handoff`) only work for agents running **inside** yunoo.
+Tools that act as a running Yunoo thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `yunoo_worktree_handoff`) only work for agents running **inside** Yunoo.
 
 - Use `yunoo_thread_launch` + `yunoo_thread_wait` / `yunoo_thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `yunoo_thread_list`).

@@ -117,7 +117,7 @@ export function resolvePiLaunchArgs(launchArgs: string): PiLaunchArgsResolution 
     if (reserved !== undefined) {
       return {
         ok: false,
-        message: `Pi launch argument '${reserved}' is controlled by yunoo and cannot be overridden.`,
+        message: `Pi launch argument '${reserved}' is controlled by Yunoo and cannot be overridden.`,
       };
     }
     if (arg === "--") {
@@ -151,7 +151,7 @@ export function resolvePiLaunchArgs(launchArgs: string): PiLaunchArgsResolution 
       continue;
     }
     if (arg.startsWith("-")) {
-      return { ok: false, message: `Pi launch argument '${arg}' is not supported by yunoo.` };
+      return { ok: false, message: `Pi launch argument '${arg}' is not supported by Yunoo.` };
     }
     return {
       ok: false,

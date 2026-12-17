@@ -34,7 +34,7 @@ it("tells a macOS app outside Applications why it cannot update and offers to mo
   );
 
   await expect
-    .element(screen.getByText("Move yunoo to the Applications folder to get updates."))
+    .element(screen.getByText("Move Yunoo to the Applications folder to get updates."))
     .toBeVisible();
   await screen.getByRole("button", { name: "Move to Applications" }).click();
   expect(moveToApplications).toHaveBeenCalledOnce();
@@ -42,14 +42,14 @@ it("tells a macOS app outside Applications why it cannot update and offers to mo
   await act(() => publish(disabled("read-only")));
   await expect
     .element(
-      screen.getByText("yunoo cannot update itself here. Move it to the Applications folder."),
+      screen.getByText("Yunoo cannot update itself here. Move it to the Applications folder."),
     )
     .toBeVisible();
   expect(screen.getByRole("button", { name: "Move to Applications" }).elements()).toHaveLength(0);
 
   await act(() => publish(disabled("unsigned")));
   await expect
-    .element(screen.getByText("Updates need a signed build. Download yunoo from GitHub."))
+    .element(screen.getByText("Updates need a signed build. Download Yunoo from GitHub."))
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Check for Updates" })).toBeDisabled();
   vi.unstubAllGlobals();

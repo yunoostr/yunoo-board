@@ -1,10 +1,10 @@
-# Install yunoo
+# Install Yunoo
 
-yunoo runs coding agents on your computer (or server) and lets you control them from the desktop app or web app. Install yunoo on the machine where your agents will run first.
+Yunoo runs coding agents on your computer (or server) and lets you control them from the desktop app or web app. Install Yunoo on the machine where your agents will run first.
 
 ## Requirements
 
-You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch yunoo first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch Yunoo first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Command line
 
@@ -20,7 +20,7 @@ curl -fsSL https://code.yunoo.dev/install.sh | sh
 irm https://code.yunoo.dev/install.ps1 | iex
 ```
 
-The scripts install the latest published release. To set up a server from scratch, follow [Install yunoo on a VPS](./vps.md). On Linux, when a terminal is attached, `install.sh` ends by asking whether to set up yunoo on this server now; answer yes to run `yunoo up`. Set `YUNOO_NO_SETUP=1` to skip the question. You can also unpack an archive from a release yourself.
+The scripts install the latest published release. To set up a server from scratch, follow [Install Yunoo on a VPS](./vps.md). On Linux, when a terminal is attached, `install.sh` ends by asking whether to set up Yunoo on this server now; answer yes to run `yunoo up`. Set `YUNOO_NO_SETUP=1` to skip the question. You can also unpack an archive from a release yourself.
 
 | Task                          | Command                                                                    |
 | ----------------------------- | -------------------------------------------------------------------------- |
@@ -80,17 +80,17 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ### Updates
 
-The desktop app updates itself ([Updating yunoo](./updating.md#update-the-desktop-app)). v0.2.0 cannot: install the next version by hand once.
+The desktop app updates itself ([Updating Yunoo](./updating.md#update-the-desktop-app)). v0.2.0 cannot: install the next version by hand once.
 
 ### The `yunoo` command
 
-The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → yunoo command**); it updates with the app. Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → Yunoo command**); it updates with the app. Use **Add to PATH** if needed, then open a new terminal.
 
 - **Open a folder in the running desktop app**: Run `yunoo app` (or `yunoo app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ### Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). yunoo manages its own server runtime inside WSL automatically.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). Yunoo manages its own server runtime inside WSL automatically.
 
 ## Providers
 
@@ -116,7 +116,7 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 
 ### Provider check timeouts
 
-If a working CLI times out during yunoo's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during Yunoo's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
 YUNOO_CODEX_PROBE_TIMEOUT_MS=60000 YUNOO_CLAUDE_PROBE_TIMEOUT_MS=60000 yunoo serve
@@ -138,8 +138,8 @@ YUNOO_CODEX_PROBE_TIMEOUT_MS=60000 YUNOO_CLAUDE_PROBE_TIMEOUT_MS=60000 yunoo ser
 
 ## Next steps
 
-- [User guide index](./README.md): overview of how yunoo works.
+- [User guide index](./README.md): overview of how Yunoo works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
-- [Updating yunoo](./updating.md): keep apps, servers, and providers up to date.
+- [Updating Yunoo](./updating.md): keep apps, servers, and providers up to date.

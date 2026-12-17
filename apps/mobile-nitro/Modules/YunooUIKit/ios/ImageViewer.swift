@@ -10,7 +10,7 @@ internal import UniformTypeIdentifiers
 @MainActor private var viewerText = ImageViewerLabels(
   loadFailed: "This image could not be loaded.", tryAgain: "Try Again", save: "Save image",
   saved: "Saved to Photos", saveFailed: "Could not save image", saveFailedDetail: "Try again.",
-  photosDenied: "Allow yunoo to add photos in Settings.", ok: "OK", counter: "{position} of {total}")
+  photosDenied: "Allow Yunoo to add photos in Settings.", ok: "OK", counter: "{position} of {total}")
 
 extension HybridYunooUIKit {
   @MainActor private static var imageViewer: YunooNativeImageViewer?
