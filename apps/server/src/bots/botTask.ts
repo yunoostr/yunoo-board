@@ -150,6 +150,16 @@ export function botInstructions(
             "</own_skills>",
           ].join("\n"),
         ]),
+    ...(task.sharedSkills.length === 0
+      ? []
+      : [
+          [
+            "<shared_skills>",
+            "Skills you have switched on that live in the folders of other tools. Read a skill's file before you use it:",
+            ...task.sharedSkills.map((skill) => `- ${skill.name}: ${skill.path}`),
+            "</shared_skills>",
+          ].join("\n"),
+        ]),
     ...(projects.length === 0
       ? []
       : [

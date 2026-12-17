@@ -131,6 +131,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
       assert.notInclude(botInstructions(task, []), "<projects>");
+      assert.notInclude(prompt, "<shared_skills>");
+      const shared = { name: "deploy", path: "/home/user/.agents/skills/deploy/SKILL.md" };
+      assert.include(
+        botInstructions({ ...task, sharedSkills: [shared] }, []),
+        `<shared_skills>\nSkills you have switched on that live in the folders of other tools. Read a skill's file before you use it:\n- deploy: ${shared.path}`,
+      );
       const withProjects = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }]);
       assert.include(withProjects, "- yunoo-board (p-1)");
       assert.include(withProjects, "Never edit a project's main checkout");
@@ -406,7 +412,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         (yield* bots.listSkills({ id: bot.id, projectRoots: [] })).filter(
           (listed) => listed.source === "bot",
         ),
-        [{ ...skill, description: "Review: a pull request" }],
+        [{ ...skill, description: "Review: a pull request", origin: "bot" }],
       );
       const again = yield* bots
         .createSkill({ id: bot.id, name: BotSkillName.make("review"), description: "" })
@@ -495,6 +501,34 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           .filter((skill) => skill.source === "project")
           .map(({ name, description }) => ({ name, description })),
         [{ name: "lint", description: "Run the linter" }],
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerBots())),
+  );
+
+  it.effect("lists the skills of .agents and .omp once by name, each with its origin", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bot = yield* bots.create({ name: "Arthur" });
+      const project = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-project-" });
+      for (const [dir, name] of [
+        [".agents", "deploy"],
+        [".omp", "deploy"],
+        [".omp", "triage"],
+      ] as const) {
+        yield* fs.makeDirectory(path.join(project, dir, "skills", name), { recursive: true });
+        yield* fs.writeFileString(path.join(project, dir, "skills", name, "SKILL.md"), "# Skill");
+      }
+      const skills = yield* bots.listSkills({ id: bot.id, projectRoots: [project] });
+      assert.deepStrictEqual(
+        skills
+          .filter((skill) => skill.source === "project")
+          .map(({ name, source, origin }) => ({ name, source, origin })),
+        [
+          { name: "deploy", source: "project", origin: "project" },
+          { name: "triage", source: "project", origin: "project" },
+        ],
       );
     }).pipe(Effect.scoped, Effect.provide(layerBots())),
   );

@@ -626,6 +626,7 @@ const botRuntime = (setup: NonNullable<McpToolUseCase["setup"]["bot"]>) => {
     memoryIndexPath: `${folder}/MEMORY.md`,
     memoryIndex: "",
     skills: [],
+    sharedSkills: [],
   };
   return {
     instructions: botInstructions(task, []),

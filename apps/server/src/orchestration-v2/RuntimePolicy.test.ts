@@ -220,6 +220,7 @@ const arthur: Bots.BotTask = {
   memoryIndexPath: "/bots/arthur/MEMORY.md",
   memoryIndex: "",
   skills: [{ name: "review", path: "/bots/arthur/skills/review/SKILL.md" }],
+  sharedSkills: [],
 };
 
 const layerWithBots = layerTest.pipe(
