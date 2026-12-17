@@ -6,8 +6,10 @@ import {
   type BotLayout,
   WS_METHODS,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -29,6 +31,22 @@ export function applyBotEvent(bots: ReadonlyArray<Bot>, event: BotEvent): Readon
     case "upserted":
       return [...bots.filter((bot) => bot.id !== event.bot.id), event.bot].sort(oldestFirst);
   }
+}
+
+/**
+ * `ready` once a layout arrived (a later failure keeps it); `unsupported` when the first
+ * subscription died on an unknown request tag (a server older than 0.4.1); `failed` otherwise.
+ */
+export type BotLayoutStatus = "loading" | "ready" | "unsupported" | "failed";
+
+export function botLayoutStatus(
+  result: AsyncResult.AsyncResult<BotLayout, unknown>,
+): BotLayoutStatus {
+  if (AsyncResult.isSuccess(result)) return "ready";
+  if (!AsyncResult.isFailure(result)) return "loading";
+  if (Option.isSome(result.previousSuccess)) return "ready";
+  // An older server answers an unknown request with a defect carrying this text.
+  return Cause.pretty(result.cause).includes("Unknown request tag") ? "unsupported" : "failed";
 }
 
 /**
@@ -157,6 +175,8 @@ export function createBotEnvironmentAtoms<R, E>(
     layout: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:bots:layout",
       tag: WS_METHODS.botsLayoutSubscribe,
+      // A server older than 0.4.1 ends it with a defect; once updated, it answers.
+      retryFailureOnNewSession: true,
     }),
     /** Replaces the whole layout; saves go one at a time, so the last one sent stays. */
     setLayout: createEnvironmentRpcCommand(runtime, {

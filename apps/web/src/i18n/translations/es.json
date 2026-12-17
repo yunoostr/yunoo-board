@@ -15396,7 +15396,9 @@
     ["version"],
     " to order and group bots."
   ],
+  "89100f68c5a9f9a6": "Could not load the order and groups of the bots.",
   "c2cb29128044e0d2": "New group",
+  "954873750815a6f6": "the server",
   "4c4de918b9d780bb": "Move to group",
   "ccce448e13511ae3": "No group",
   "305cbe27cea5acb6": "New group…",

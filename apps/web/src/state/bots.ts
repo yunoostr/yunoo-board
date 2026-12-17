@@ -1,5 +1,10 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { completeBotLayout, createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
+import {
+  type BotLayoutStatus,
+  botLayoutStatus,
+  completeBotLayout,
+  createBotEnvironmentAtoms,
+} from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
 import type {
   Bot,
@@ -61,8 +66,8 @@ interface EnvironmentBotLayout {
   readonly layout: BotLayout;
   /** False until the server has sent the layout: `layout` is then the default order, not the saved one. */
   readonly loaded: boolean;
-  /** The server never answered `bots.layoutSubscribe`: it is older than 0.4.1 and cannot order or group bots. */
-  readonly unsupported: boolean;
+  /** `unsupported`: the server is older than 0.4.1 and cannot order or group bots; `failed`: it did not answer for another reason. */
+  readonly status: BotLayoutStatus;
 }
 
 const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotLayout> =>
@@ -77,8 +82,7 @@ const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotL
         environmentId,
         layout: completeBotLayout(bots, saved ?? NO_LAYOUT),
         loaded: saved !== null,
-        // A failure with no layout ever received: an older server dies on the unknown request.
-        unsupported: saved === null && result._tag === "Failure",
+        status: botLayoutStatus(result),
       },
     ];
   }),

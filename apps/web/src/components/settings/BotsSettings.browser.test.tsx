@@ -30,8 +30,19 @@ const state = vi.hoisted(() => ({
   scopeIds: [] as ReadonlyArray<string>,
   disconnected: [] as ReadonlyArray<{ environmentId: string; label: string }>,
   grouped: false,
-  unsupported: false,
+  status: "ready" as "ready" | "unsupported" | "failed",
 }));
+
+/** Sets the mocked layout for one test; disposing puts it back. */
+const layoutAs = (patch: { grouped?: boolean; status?: "ready" | "unsupported" | "failed" }) => {
+  Object.assign(state, patch);
+  return {
+    [Symbol.dispose]: () => {
+      state.grouped = false;
+      state.status = "ready";
+    },
+  };
+};
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -46,8 +57,8 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotLayouts: () =>
     [MAC, VPS].map((environmentId) => ({
       environmentId,
-      loaded: !state.unsupported,
-      unsupported: state.unsupported,
+      loaded: state.status === "ready",
+      status: state.status,
       layout: state.grouped
         ? {
             ungrouped: [],
@@ -130,9 +141,8 @@ it("says when the chosen environment is disconnected", async () => {
 it("lists a group's bots under its name", async () => {
   state.scopeIds = [VPS];
   state.disconnected = [];
-  state.grouped = true;
+  using _layout = layoutAs({ grouped: true });
   await using screen = await render(<BotsSettings />);
-  state.grouped = false;
   await expect.element(screen.getByTestId("settings-bot-group-pole")).toHaveTextContent("Dev");
   await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
 });
@@ -140,7 +150,7 @@ it("lists a group's bots under its name", async () => {
 it("says an older server cannot order or group, and offers no dead control", async () => {
   state.scopeIds = [VPS];
   state.disconnected = [];
-  state.unsupported = true;
+  using _layout = layoutAs({ status: "unsupported" });
   await using screen = await render(<BotsSettings />);
   await expect.element(screen.getByText("Arthur VPS")).toBeInTheDocument();
   await expect
@@ -148,5 +158,14 @@ it("says an older server cannot order or group, and offers no dead control", asy
     .toBeInTheDocument();
   expect(screen.container.textContent).not.toContain("New group");
   expect(screen.container.querySelector('[aria-label^="Move "]')).toBeNull();
-  state.unsupported = false;
+});
+
+it("says so, without the update button, when the layout failed for another reason", async () => {
+  state.scopeIds = [VPS];
+  state.disconnected = [];
+  using _layout = layoutAs({ status: "failed" });
+  await using screen = await render(<BotsSettings />);
+  await expect.element(screen.getByTestId("settings-bots-layout-failed")).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("Update VPS");
+  expect(screen.container.textContent).not.toContain("New group");
 });

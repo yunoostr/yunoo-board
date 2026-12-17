@@ -134,6 +134,12 @@ interface EnvironmentSubscriptionAtomOptions<Input, A, E, R> {
   readonly idleTtlMs?: number;
   /** Keeps a completed value this long after its last reader leaves, so reopening skips a resubscribe. */
   readonly completedTtlMs?: number;
+  /**
+   * A subscription that failed for good (the client ends it on a defect such as an unknown request
+   * tag) subscribes again when the environment comes back on a new session, e.g. after the server
+   * was updated. Without it the atom stays failed until the app reloads.
+   */
+  readonly retryFailureOnNewSession?: boolean;
 }
 
 export type SettledAsyncResult<A, E> = AsyncResult.Success<A, E> | AsyncResult.Failure<A, E>;
@@ -964,16 +970,30 @@ export function createEnvironmentSubscriptionAtomFamily<R, ER, Input, A, E>(
       : `${options.label}:${key}`;
   const live = Atom.family((key: string) => {
     const target = parseEnvironmentRpcKey<Input>(key);
-    return runtime
-      .atom(
-        Stream.suspend(() =>
-          followStreamInEnvironment(
-            target.environmentId,
-            options.subscribe(target.input, target.environmentId),
-          ),
-        ).pipe(options.completeWhen ? Stream.takeUntil(options.completeWhen) : (stream) => stream),
-      )
-      .pipe(Atom.setIdleTTL(idleTtlMs), Atom.withLabel(label(key)));
+    const subscription = runtime.atom(
+      Stream.suspend(() =>
+        followStreamInEnvironment(
+          target.environmentId,
+          options.subscribe(target.input, target.environmentId),
+        ),
+      ).pipe(options.completeWhen ? Stream.takeUntil(options.completeWhen) : (stream) => stream),
+    );
+    const generation = environmentSessionGenerationAtom(runtime, target.environmentId);
+    return (
+      options.retryFailureOnNewSession === true
+        ? Atom.transform(
+            subscription,
+            (get) => {
+              get.subscribe(subscription, (value) => get.setSelf(value));
+              get.subscribe(generation, () => {
+                if (AsyncResult.isFailure(get.once(subscription))) get.refresh(subscription);
+              });
+              return get.once(subscription);
+            },
+            { initialValueTarget: subscription },
+          )
+        : subscription
+    ).pipe(Atom.setIdleTTL(idleTtlMs), Atom.withLabel(label(key)));
   });
   const { completeWhen, completedTtlMs } = options;
   if (completeWhen === undefined || completedTtlMs === undefined) {
@@ -1085,6 +1105,7 @@ export function createEnvironmentRpcSubscriptionAtomFamily<
     readonly idleTtlMs?: number;
     readonly completeWhen?: (value: B) => boolean;
     readonly completedTtlMs?: number;
+    readonly retryFailureOnNewSession?: boolean;
     readonly transform?: (
       stream: Stream.Stream<
         EnvironmentRpcStreamValue<TTag>,
@@ -1103,6 +1124,9 @@ export function createEnvironmentRpcSubscriptionAtomFamily<
     ...(options.completeWhen === undefined ? {} : { completeWhen: options.completeWhen }),
     ...(options.completedTtlMs === undefined ? {} : { completedTtlMs: options.completedTtlMs }),
     ...(options.idleTtlMs === undefined ? {} : { idleTtlMs: options.idleTtlMs }),
+    ...(options.retryFailureOnNewSession === undefined
+      ? {}
+      : { retryFailureOnNewSession: options.retryFailureOnNewSession }),
     subscribe: (input: EnvironmentRpcInput<TTag>) => {
       const stream = subscribe(options.tag, input);
       return options.transform === undefined

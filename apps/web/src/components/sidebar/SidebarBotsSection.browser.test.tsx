@@ -22,7 +22,11 @@ const arthur = bot("arthur", "Arthur");
 const camille = bot("camille", "Camille");
 const GROUP = "pole-dev" as BotGroupId;
 
-const layoutState = vi.hoisted(() => ({ loaded: true, save: vi.fn() }));
+const layoutState = vi.hoisted(() => ({
+  loaded: true,
+  status: "ready" as "ready" | "loading" | "unsupported",
+  save: vi.fn(),
+}));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -39,7 +43,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     {
       environmentId: ENV,
       loaded: layoutState.loaded,
-      unsupported: false,
+      status: layoutState.status,
       layout: {
         ungrouped: [camille.id],
         groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id] }],
@@ -68,6 +72,7 @@ const props = {
 const reset = () => {
   useBotListStore.setState({ listCollapsed: false, collapsedGroups: [] });
   layoutState.loaded = true;
+  layoutState.status = "ready";
   layoutState.save.mockClear();
 };
 
@@ -172,6 +177,40 @@ it("keeps the bots in place until the saved layout has arrived", async () => {
   const { x, y } = pickUp(row("camille"));
   await expect(
     vi.waitFor(() => expect(dragged(row("camille"))).not.toBeNull(), { timeout: 300 }),
+  ).rejects.toThrow();
+  document.dispatchEvent(pointer("pointerup", x, y + 60));
+  expect(layoutState.save).not.toHaveBeenCalled();
+});
+
+it("shows a grip on each row once the layout is saved, without moving the rows", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const grip = screen.container.querySelector("[data-testid=sidebar-grip-arthur]");
+  expect(grip).not.toBeNull();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-arthur]")?.className).toContain(
+    "ps-4",
+  );
+});
+
+it("shows no grip and no drag on a server too old to save a layout", async () => {
+  reset();
+  layoutState.loaded = false;
+  layoutState.status = "unsupported";
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  expect(screen.container.querySelector("[data-testid^=sidebar-grip-]")).toBeNull();
+  const row = screen.container.querySelector("[data-testid=sidebar-bot-camille]")!;
+  expect(row.className).toContain("ps-4");
+  const { x, y } = pickUp(row);
+  await expect(
+    vi.waitFor(() => expect(dragged(row)).not.toBeNull(), { timeout: 300 }),
   ).rejects.toThrow();
   document.dispatchEvent(pointer("pointerup", x, y + 60));
   expect(layoutState.save).not.toHaveBeenCalled();

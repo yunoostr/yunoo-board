@@ -1,6 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  type BotLayoutStatus,
   addBotGroup,
   moveBotInLayout,
   removeBotGroup,
@@ -54,8 +55,8 @@ function SortableBotRow(props: {
   layout: BotLayout;
   /** False while the saved layout has not arrived: a gesture would start from the default order. */
   editable: boolean;
-  /** True on a server too old to save a layout: no handle, no menu. */
-  unsupported: boolean;
+  /** True when no layout can be saved (a server too old, or that failed): no handle, no menu. */
+  unavailable: boolean;
   onChange: (layout: BotLayout) => void;
   onNewGroup: () => void;
 }) {
@@ -75,7 +76,7 @@ function SortableBotRow(props: {
         data-testid={`settings-bot-${bot.id}`}
         title={
           <span className="flex items-center gap-2">
-            {props.unsupported ? null : (
+            {props.unavailable ? null : (
               <span
                 ref={setActivatorNodeRef}
                 {...listeners}
@@ -95,7 +96,7 @@ function SortableBotRow(props: {
         description={bot.role === "" ? undefined : bot.role}
         control={
           <div className="flex items-center gap-1">
-            {props.unsupported ? null : (
+            {props.unavailable ? null : (
               <Menu>
                 <MenuTrigger
                   render={
@@ -200,14 +201,14 @@ function EnvironmentBotRanking(props: {
   layout: BotLayout;
   /** False until the server has sent the saved layout: nothing can be moved before. */
   loaded: boolean;
-  /** True when the server is older than 0.4.1: it cannot order or group bots. */
-  unsupported: boolean;
+  status: BotLayoutStatus;
   /** The environment's name, for the update prompt. */
   environmentLabel: string;
   bots: ReadonlyArray<Bot>;
 }) {
   const gt = useGT();
-  const { environmentId, layout, loaded, unsupported } = props;
+  const { environmentId, layout, loaded, status } = props;
+  const unavailable = status === "unsupported" || status === "failed";
   const save = useSaveBotLayout();
   const change = (next: BotLayout) => {
     if (loaded) void save(environmentId, next);
@@ -230,7 +231,7 @@ function EnvironmentBotRanking(props: {
           groupId={groupId}
           layout={layout}
           editable={loaded}
-          unsupported={unsupported}
+          unavailable={unavailable}
           onChange={change}
           onNewGroup={() => setNaming({ kind: "new", botId: id })}
         />
@@ -255,7 +256,7 @@ function EnvironmentBotRanking(props: {
         </div>
       ))}
       <div className="px-3 py-2 sm:px-4">
-        {unsupported ? (
+        {status === "unsupported" ? (
           <div
             data-testid="settings-bots-layout-unsupported"
             className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
@@ -269,6 +270,10 @@ function EnvironmentBotRanking(props: {
               targetVersion={APP_VERSION}
             />
           </div>
+        ) : status === "failed" ? (
+          <p data-testid="settings-bots-layout-failed" className="text-xs text-muted-foreground">
+            {gt`Could not load the order and groups of the bots.`}
+          </p>
         ) : (
           <Button
             size="xs"
@@ -329,8 +334,10 @@ export function BotsSettings() {
         environmentId={environmentId}
         layout={entry.layout}
         loaded={entry.loaded}
-        unsupported={entry.unsupported}
-        environmentLabel={environments.find((e) => e.environmentId === environmentId)?.label ?? ""}
+        status={entry.status}
+        environmentLabel={
+          environments.find((e) => e.environmentId === environmentId)?.label ?? gt`the server`
+        }
         bots={shown.filter((entry) => entry.environmentId === environmentId).map((e) => e.bot)}
       />
     );

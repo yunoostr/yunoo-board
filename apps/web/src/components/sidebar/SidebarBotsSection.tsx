@@ -140,10 +140,7 @@ function BotRow(props: {
           onClick={props.onOpen}
           onContextMenu={handleContextMenu}
           data-testid={`sidebar-bot-${props.bot.id}`}
-          className={cn(
-            "flex h-8 w-full cursor-pointer items-center gap-2 rounded-md pe-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-            props.canEdit ? "ps-4" : "ps-2",
-          )}
+          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md ps-4 pe-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
           {props.bot.picture.kind === "yunoo" ? (
             <Bouille

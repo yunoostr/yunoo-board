@@ -1757,6 +1757,43 @@ describe("finite environment subscription lifecycle", () => {
   );
 });
 
+describe("environment subscription retry", () => {
+  const retryAfterNewSession = (retryFailureOnNewSession: boolean) =>
+    Effect.gen(function* () {
+      const harness = yield* makeEnvironmentQueryHarness(Effect.succeed("unused"));
+      let updated = false;
+      const family = createEnvironmentSubscriptionAtomFamily(harness.runtime, {
+        label: "test.retry-subscription",
+        // Fails for good until the server is updated, as an older one does on an unknown request.
+        subscribe: () => (updated ? Stream.make("layout") : Stream.fail("Unknown request tag")),
+        retryFailureOnNewSession,
+        idleTtlMs: 0,
+      });
+      const atom = family({ environmentId: QUERY_ENVIRONMENT.environmentId, input: undefined });
+      const registry = yield* mountEnvironmentQuery(atom);
+      for (let i = 0; i < 20; i++) yield* Effect.yieldNow;
+      expect(AsyncResult.isFailure(registry.get(atom))).toBe(true);
+      // The server was updated: the environment comes back on a new session.
+      updated = true;
+      yield* SubscriptionRef.set(harness.supervisorSession, Option.some({ ...QUERY_RPC_SESSION }));
+      for (let i = 0; i < 20; i++) yield* Effect.yieldNow;
+      return registry.get(atom);
+    });
+
+  it.effect("subscribes again when the environment comes back on a new session", () =>
+    Effect.gen(function* () {
+      const result = yield* retryAfterNewSession(true);
+      expect(AsyncResult.isSuccess(result) && result.value).toBe("layout");
+    }),
+  );
+
+  it.effect("keeps a failed subscription failed without the option", () =>
+    Effect.gen(function* () {
+      expect(AsyncResult.isFailure(yield* retryAfterNewSession(false))).toBe(true);
+    }),
+  );
+});
+
 describe("environment query lifecycle", () => {
   it.effect(
     "terminal metadata retains known sessions until a new snapshot and keeps the manager identity",
