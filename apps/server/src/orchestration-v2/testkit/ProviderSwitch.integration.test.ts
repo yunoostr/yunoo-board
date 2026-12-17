@@ -6150,6 +6150,7 @@ describe("orchestration v2 provider switching", () => {
           memoryIndexPath: `/bots/${id}/MEMORY.md`,
           memoryIndex: "",
           skills: [],
+          sharedSkills: [],
         });
         const tasks = [
           task("arthur", "Answer as a reviewer."),
@@ -6168,6 +6169,8 @@ describe("orchestration v2 provider switching", () => {
               }),
               Layer.mock(Bots.Bots)({
                 task: (id) => Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!),
+                get: (id) =>
+                  Effect.succeed(tasks.find((candidate) => candidate.bot.id === id)!.bot),
                 list: Effect.succeed({ bots: tasks.map((candidate) => candidate.bot), broken: [] }),
               }),
               ServerSettings.layerTest({}),
