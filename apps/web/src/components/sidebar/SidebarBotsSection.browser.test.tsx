@@ -1,4 +1,4 @@
-import type { Bot, BotGroupId, BotId, EnvironmentId } from "@yunoo/contracts";
+import type { Bot, BotGroupId, BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -59,7 +59,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
   useVisibleThreadShells: () => shells.current as never,
 }));
 
-import { useBotListStore } from "~/botListStore";
+import { botTaskKey, useBotListStore } from "~/botListStore";
 import { SidebarProvider } from "../ui/sidebar";
 import { SidebarBotsSection } from "./SidebarBotsSection";
 
@@ -278,4 +278,19 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-orphan-child"))
     .toHaveTextContent("Subagent of parent");
+});
+
+it("shows a decision of a subagent on its parent the user folded", async () => {
+  reset();
+  shells.current = [task("parent"), subagent("child", "parent", { hasPendingApprovals: true })];
+  useBotListStore.setState({ openTasks: { [botTaskKey(ENV, "parent" as ThreadId)]: false } });
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-decision-parent"))
+    .toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
 });

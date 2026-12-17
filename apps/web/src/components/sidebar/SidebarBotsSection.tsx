@@ -250,7 +250,9 @@ function BotRow(props: {
   const mail = useBotMail(props.environmentId);
   const waitedOn = (thread: BotThread) => botsWaitedOn(mail, props.team, thread.id);
   const { running, needsDecision } = summarizeBotThreads(props.tasks.map(taskStatusThread));
-  const waiting = props.tasks.some(({ thread }) => isWaiting(thread, waitedOn(thread)));
+  const waiting = props.tasks
+    .flatMap((task) => [...(task.dimmed ? [] : [task.thread]), ...task.children])
+    .some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
   return (
     <li

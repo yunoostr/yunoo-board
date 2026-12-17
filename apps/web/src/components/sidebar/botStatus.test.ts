@@ -17,6 +17,7 @@ import {
   botTasks,
   botThreads,
   isWaiting,
+  rootBotThreads,
   summarizeBotThreads,
   taskStatusThread,
 } from "./botStatus";
@@ -247,6 +248,32 @@ describe("botTasks", () => {
     expect(tasks([sub("a", "gone")])[0]?.orphan).toEqual({ parentTitle: null });
   });
 
+  it("nests a subagent under its orphan parent, in the order of the threads", () => {
+    const archived = shell("p", { archivedAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([shell("x"), sub("a", "p"), sub("b", "a"), shell("y")], arthur)).toEqual([
+      { id: "x", children: [], dimmed: false, orphan: null },
+      { id: "a", children: ["b"], dimmed: false, orphan: { parentTitle: null } },
+      { id: "y", children: [], dimmed: false, orphan: null },
+    ]);
+    expect(tasks([archived, sub("a", "p"), sub("b", "a")])).toEqual([
+      { id: "a", children: ["b"], dimmed: false, orphan: { parentTitle: "p" } },
+    ]);
+  });
+
+  it("keeps a subagent with no parent link at the root", () => {
+    const lone = shell("a", {
+      lineage: { relationshipToParent: "subagent", parentThreadId: null },
+    });
+    expect(tasks([lone])).toEqual([{ id: "a", children: [], dimmed: false, orphan: null }]);
+  });
+
+  it("loses no subagent to a cycle or a chain too long to follow", () => {
+    expect(tasks([sub("a", "b"), sub("b", "a")]).map((task) => task.id)).toEqual(["a", "b"]);
+    const chain = Array.from({ length: 20 }, (_, index) => sub(`s${index}`, `s${index + 1}`));
+    const placed = tasks([shell("s20"), ...chain]).flatMap((task) => [task.id, ...task.children]);
+    expect(new Set(placed).size).toBe(21);
+  });
+
   it("shows a settled parent dimmed while a subagent runs, and hides it otherwise", () => {
     const settled = shell("p", { settledAt: "2026-12-10T10:00:00.000Z" });
     expect(tasks([settled, sub("a", "p")])).toEqual([
@@ -266,5 +293,20 @@ describe("taskStatusThread", () => {
     expect(pick([busy, asking])).toBe("a");
     expect(pick([busy])).toBe("b");
     expect(pick([])).toBe("p");
+  });
+});
+
+describe("rootBotThreads", () => {
+  it("leaves subagents, side chats and workflow steps out of the bot's totals", () => {
+    const thread = (lineage: object) => ({ ...working, lineage }) as never;
+    const roots = rootBotThreads([
+      thread({}),
+      thread({ relationshipToParent: "fork" }),
+      thread({ relationshipToParent: "subagent" }),
+      thread({ sideChat: true }),
+      thread({ workflowStep: true }),
+    ]);
+    expect(roots).toHaveLength(2);
+    expect(summarizeBotThreads(roots)).toEqual({ running: 2, needsDecision: 0 });
   });
 });
