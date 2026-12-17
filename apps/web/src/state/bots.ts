@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { completeBotLayout, createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
 import { createBotMailEnvironmentAtoms } from "@yunoo/client-runtime/state/botMail";
 import type {
@@ -10,6 +10,7 @@ import type {
   EnvironmentId,
 } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
+import { useContext } from "react";
 
 import {
   resolveCreationEnvironmentId,
@@ -17,6 +18,7 @@ import {
   type EnvironmentBot,
 } from "../components/bots/botAddress.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { saveBotLayout, shownBotLayout, useBotLayoutPendingStore } from "./botLayoutPending";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
 import { useConnectedEnvironmentIds, useEnvironments } from "./environments";
 import { environmentSummaries } from "./presentation";
@@ -57,6 +59,8 @@ export function useBotsOf(environmentId: EnvironmentId | null): {
 interface EnvironmentBotLayout {
   readonly environmentId: EnvironmentId;
   readonly layout: BotLayout;
+  /** False until the server has sent the layout: `layout` is then the default order, not the saved one. */
+  readonly loaded: boolean;
 }
 
 const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotLayout> =>
@@ -67,7 +71,13 @@ const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotL
     const saved = get(
       environmentQueryDataAtom(botEnvironment.layout({ environmentId, input: {} })),
     );
-    return [{ environmentId, layout: completeBotLayout(bots, saved ?? NO_LAYOUT) }];
+    return [
+      {
+        environmentId,
+        layout: completeBotLayout(bots, saved ?? NO_LAYOUT),
+        loaded: saved !== null,
+      },
+    ];
   }),
 ).pipe(
   Atom.withEquality<ReadonlyArray<EnvironmentBotLayout>>(
@@ -76,9 +86,17 @@ const environmentBotLayoutsAtom = Atom.make((get): ReadonlyArray<EnvironmentBotL
   Atom.withLabel("web-environment-bot-layouts"),
 );
 
-/** The owner's order and groups for each connected environment that has bots. */
+/**
+ * The owner's order and groups for each connected environment that has bots, with a layout just
+ * saved shown at once, before the server sends it back.
+ */
 export function useBotLayouts(): ReadonlyArray<EnvironmentBotLayout> {
-  return useAtomValue(environmentBotLayoutsAtom);
+  const servers = useAtomValue(environmentBotLayoutsAtom);
+  const pending = useBotLayoutPendingStore((state) => state.pending);
+  return servers.map((entry) => ({
+    ...entry,
+    layout: shownBotLayout(entry.layout, pending[entry.environmentId]),
+  }));
 }
 
 interface EnvironmentBots {
@@ -144,15 +162,28 @@ export function useEnvironmentBots(): EnvironmentBots {
   return useAtomValue(environmentBotsAtom);
 }
 
-/** Saves the owner's order and groups of one environment; a failure shows as a toast. */
+/**
+ * Saves the owner's order and groups of one environment. They show at once; a failure puts the
+ * server's layout back and shows as a toast.
+ */
 export function useSaveBotLayout(): (
   environmentId: EnvironmentId,
   layout: BotLayout,
 ) => Promise<void> {
   const setLayout = useAtomCommand(botEnvironment.setLayout);
-  return async (environmentId, layout) => {
-    await setLayout({ environmentId, input: layout });
-  };
+  const registry = useContext(RegistryContext);
+  return (environmentId, layout) =>
+    saveBotLayout(
+      async (sent) => {
+        const result = await setLayout({ environmentId, input: sent });
+        return result._tag === "Success" ? { stored: result.value } : null;
+      },
+      environmentId,
+      // Read when the owner drops, so the base is the layout the server holds right then.
+      registry.get(environmentBotLayoutsAtom).find((entry) => entry.environmentId === environmentId)
+        ?.layout ?? NO_LAYOUT,
+      layout,
+    );
 }
 
 interface DisconnectedEnvironment {

@@ -15,15 +15,19 @@ import type { ReactNode } from "react";
 /** The container of the bots that belong to no group. */
 export const UNGROUPED = "ungrouped";
 
-/** Lets the owner drag bots within and between the lists of one environment. */
+/**
+ * Lets the owner drag bots within and between the lists of one environment. `disabled` keeps
+ * them in place, while the saved layout has not arrived.
+ */
 export function BotLayoutDnd(props: {
   readonly layout: BotLayout;
+  readonly disabled: boolean;
   readonly onChange: (layout: BotLayout) => void;
   readonly children: ReactNode;
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (over === null || active.id === over.id) return;
+    if (props.disabled || over === null || active.id === over.id) return;
     // A bot row carries its place in `sortable`; an empty list is dropped on through `container`.
     const container: string | undefined =
       over.data.current?.sortable?.containerId ?? over.data.current?.container;
@@ -41,7 +45,11 @@ export function BotLayoutDnd(props: {
     );
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={props.disabled ? [] : sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+    >
       {props.children}
     </DndContext>
   );

@@ -45,6 +45,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotLayouts: () =>
     [MAC, VPS].map((environmentId) => ({
       environmentId,
+      loaded: true,
       layout: state.grouped
         ? {
             ungrouped: [],

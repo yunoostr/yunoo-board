@@ -50,6 +50,8 @@ function SortableBotRow(props: {
   bot: Bot;
   groupId: BotGroupId | null;
   layout: BotLayout;
+  /** False while the saved layout has not arrived: a gesture would start from the default order. */
+  editable: boolean;
   onChange: (layout: BotLayout) => void;
   onNewGroup: () => void;
 }) {
@@ -90,6 +92,7 @@ function SortableBotRow(props: {
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
+                    disabled={!props.editable}
                     aria-label={gt`Move ${{ name: bot.name }} to a group`}
                   />
                 }
@@ -141,7 +144,12 @@ function SortableBotRow(props: {
   );
 }
 
-function GroupHeader(props: { group: BotGroup; onRename: () => void; onDelete: () => void }) {
+function GroupHeader(props: {
+  group: BotGroup;
+  editable: boolean;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
   const gt = useGT();
   return (
     <div
@@ -155,6 +163,7 @@ function GroupHeader(props: { group: BotGroup; onRename: () => void; onDelete: (
             <Button
               size="icon-xs"
               variant="ghost-muted"
+              disabled={!props.editable}
               aria-label={gt`Actions for the group ${{ name: props.group.name }}`}
             />
           }
@@ -178,12 +187,16 @@ function GroupHeader(props: { group: BotGroup; onRename: () => void; onDelete: (
 function EnvironmentBotRanking(props: {
   environmentId: EnvironmentId;
   layout: BotLayout;
+  /** False until the server has sent the saved layout: nothing can be moved before. */
+  loaded: boolean;
   bots: ReadonlyArray<Bot>;
 }) {
   const gt = useGT();
-  const { environmentId, layout } = props;
+  const { environmentId, layout, loaded } = props;
   const save = useSaveBotLayout();
-  const change = (next: BotLayout) => void save(environmentId, next);
+  const change = (next: BotLayout) => {
+    if (loaded) void save(environmentId, next);
+  };
   // `botId` is the bot to put in the group once it exists; null for an empty group.
   const [naming, setNaming] = useState<
     | { readonly kind: "new"; readonly botId: BotId | null }
@@ -201,13 +214,14 @@ function EnvironmentBotRanking(props: {
           bot={bot}
           groupId={groupId}
           layout={layout}
+          editable={loaded}
           onChange={change}
           onNewGroup={() => setNaming({ kind: "new", botId: id })}
         />
       );
     });
   return (
-    <BotLayoutDnd layout={layout} onChange={change}>
+    <BotLayoutDnd layout={layout} disabled={!loaded} onChange={change}>
       <BotDropList container={UNGROUPED} items={layout.ungrouped} as="div">
         {rows(layout.ungrouped, null)}
       </BotDropList>
@@ -215,6 +229,7 @@ function EnvironmentBotRanking(props: {
         <div key={group.id} className="border-t border-border/50">
           <GroupHeader
             group={group}
+            editable={loaded}
             onRename={() => setNaming({ kind: "rename", group })}
             onDelete={() => change(removeBotGroup(layout, group.id))}
           />
@@ -227,6 +242,7 @@ function EnvironmentBotRanking(props: {
         <Button
           size="xs"
           variant="ghost-muted"
+          disabled={!loaded}
           onClick={() => setNaming({ kind: "new", botId: null })}
         >
           <PlusIcon />
@@ -275,11 +291,12 @@ export function BotsSettings() {
   const newBotEnvironment = scope.environmentIds.length === 1 ? scope.environmentIds[0] : undefined;
 
   const ranking = (environmentId: EnvironmentId) => {
-    const layout = layouts.find((entry) => entry.environmentId === environmentId)?.layout;
-    return layout === undefined ? null : (
+    const entry = layouts.find((candidate) => candidate.environmentId === environmentId);
+    return entry === undefined ? null : (
       <EnvironmentBotRanking
         environmentId={environmentId}
-        layout={layout}
+        layout={entry.layout}
+        loaded={entry.loaded}
         bots={shown.filter((entry) => entry.environmentId === environmentId).map((e) => e.bot)}
       />
     );

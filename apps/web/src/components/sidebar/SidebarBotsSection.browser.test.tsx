@@ -22,6 +22,8 @@ const arthur = bot("arthur", "Arthur");
 const camille = bot("camille", "Camille");
 const GROUP = "pole-dev" as BotGroupId;
 
+const layoutState = vi.hoisted(() => ({ loaded: true, save: vi.fn() }));
+
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentBots: () => ({
@@ -32,9 +34,11 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     loaded: true,
     answered: [ENV],
   }),
+  useSaveBotLayout: () => layoutState.save,
   useBotLayouts: () => [
     {
       environmentId: ENV,
+      loaded: layoutState.loaded,
       layout: {
         ungrouped: [camille.id],
         groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id] }],
@@ -60,7 +64,52 @@ const props = {
   onCreateBot: vi.fn(),
 };
 
-const reset = () => useBotListStore.setState({ listCollapsed: false, collapsedGroups: [] });
+const reset = () => {
+  useBotListStore.setState({ listCollapsed: false, collapsedGroups: [] });
+  layoutState.loaded = true;
+  layoutState.save.mockClear();
+};
+
+/** Where a drag moved the row, in px; `null` before dnd-kit has picked it up. */
+const dragged = (row: Element) =>
+  row.closest("li")?.className.includes("shadow-md") ? row.closest("li")?.style.transform : null;
+
+/** A drag by pointer events, which is what dnd-kit's pointer sensor listens to. */
+function pointer(type: string, clientX: number, clientY: number) {
+  return new PointerEvent(type, {
+    clientX,
+    clientY,
+    pointerId: 1,
+    pointerType: "mouse",
+    isPrimary: true,
+    button: 0,
+    buttons: type === "pointerup" ? 0 : 1,
+    bubbles: true,
+    cancelable: true,
+  });
+}
+
+/** Presses on `from` and moves a few px, which is enough for dnd-kit to pick the row up. */
+function pickUp(from: Element) {
+  const start = from.getBoundingClientRect();
+  const x = start.x + 40;
+  const y = start.y + start.height / 2;
+  from.dispatchEvent(pointer("pointerdown", x, y));
+  document.dispatchEvent(pointer("pointermove", x, y + 8));
+  return { x, y };
+}
+
+/** Moves `from` onto `to` and drops it there; resolves once dnd-kit has seen the whole move. */
+async function drag(from: Element, to: Element) {
+  const { x } = pickUp(from);
+  await vi.waitFor(() => expect(dragged(from)).not.toBeNull());
+  const end = to.getBoundingClientRect();
+  const toY = end.y + end.height / 2;
+  document.dispatchEvent(pointer("pointermove", x, toY));
+  // The row slides to the slot of the row it is over.
+  await vi.waitFor(() => expect(dragged(from)).not.toBe("translate3d(0px, 0px, 0px)"));
+  document.dispatchEvent(pointer("pointerup", x, toY));
+}
 
 it("lists the ungrouped bots first, then each group with its bots", async () => {
   reset();
@@ -92,4 +141,37 @@ it("folds a group, then the whole list, and keeps both for the next launch", asy
   const saved = JSON.parse(localStorage.getItem("yunoo:bot-list:v1") ?? "{}");
   expect(saved.state.listCollapsed).toBe(true);
   expect(saved.state.collapsedGroups).toHaveLength(1);
+});
+
+it("saves a drag once the saved layout has arrived", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = (id: string) => screen.container.querySelector(`[data-testid=sidebar-bot-${id}]`)!;
+  await drag(row("camille"), row("arthur"));
+  await vi.waitFor(() => expect(layoutState.save).toHaveBeenCalledTimes(1));
+  const [environmentId, layout] = layoutState.save.mock.calls[0] ?? [];
+  expect(environmentId).toBe(ENV);
+  expect(layout.groups[0].botIds).toEqual([camille.id, arthur.id]);
+  expect(layout.ungrouped).toEqual([]);
+});
+
+it("keeps the bots in place until the saved layout has arrived", async () => {
+  reset();
+  layoutState.loaded = false;
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = (id: string) => screen.container.querySelector(`[data-testid=sidebar-bot-${id}]`)!;
+  const { x, y } = pickUp(row("camille"));
+  await expect(
+    vi.waitFor(() => expect(dragged(row("camille"))).not.toBeNull(), { timeout: 300 }),
+  ).rejects.toThrow();
+  document.dispatchEvent(pointer("pointerup", x, y + 60));
+  expect(layoutState.save).not.toHaveBeenCalled();
 });

@@ -222,6 +222,11 @@ export type BotMemoryPath = typeof BotMemoryPath.Type;
 export const BotReadMemoryInput = Schema.Struct({ id: BotId, path: BotMemoryPath });
 export type BotReadMemoryInput = typeof BotReadMemoryInput.Type;
 
+/** A layout names bots in lists this long at most. */
+export const BOT_LAYOUT_MAX_BOTS = 1000;
+export const BOT_LAYOUT_MAX_GROUPS = 200;
+const BotIdList = Schema.Array(BotId).check(Schema.isMaxLength(BOT_LAYOUT_MAX_BOTS));
+
 export const BotGroupId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
   Schema.brand("BotGroupId"),
 );
@@ -231,7 +236,7 @@ export type BotGroupId = typeof BotGroupId.Type;
 export const BotGroup = Schema.Struct({
   id: BotGroupId,
   name: BotName,
-  botIds: Schema.Array(BotId),
+  botIds: BotIdList,
 });
 export type BotGroup = typeof BotGroup.Type;
 
@@ -241,8 +246,8 @@ export type BotGroup = typeof BotGroup.Type;
  * name of a bot that no longer exists is ignored.
  */
 export const BotLayout = Schema.Struct({
-  ungrouped: Schema.Array(BotId),
-  groups: Schema.Array(BotGroup),
+  ungrouped: BotIdList,
+  groups: Schema.Array(BotGroup).check(Schema.isMaxLength(BOT_LAYOUT_MAX_GROUPS)),
 });
 export type BotLayout = typeof BotLayout.Type;
 

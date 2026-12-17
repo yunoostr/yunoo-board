@@ -64,6 +64,8 @@ function BotRow(props: {
   /** The groups of the bot's environment, and the one the bot is in. */
   groups: ReadonlyArray<{ readonly id: BotGroupId; readonly name: string }>;
   groupId: BotGroupId | null;
+  /** False while the saved layout has not arrived: a gesture would start from the default order. */
+  canEdit: boolean;
   /** Null takes the bot out of its group. */
   onMoveToGroup: (groupId: BotGroupId | null) => void;
   onNewGroup: () => void;
@@ -77,7 +79,7 @@ function BotRow(props: {
   });
   const showMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
-    if (!api) return;
+    if (!api || !props.canEdit) return;
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
@@ -267,20 +269,23 @@ function BotRow(props: {
 function EnvironmentBotList(props: {
   environmentId: EnvironmentId;
   layout: BotLayout;
+  loaded: boolean;
   bots: ReadonlyArray<Bot>;
   showEnvironment: boolean;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
-  const { environmentId, layout } = props;
+  const { environmentId, layout, loaded } = props;
   const threads = useVisibleThreadShells();
   const save = useSaveBotLayout();
   const collapsedGroups = useBotListStore((state) => state.collapsedGroups);
   const toggleGroup = useBotListStore((state) => state.toggleGroup);
   const [naming, setNaming] = useState<BotId | null>(null);
   const byId = new Map(props.bots.map((bot) => [bot.id, bot]));
-  const change = (next: BotLayout) => void save(environmentId, next);
+  const change = (next: BotLayout) => {
+    if (loaded) void save(environmentId, next);
+  };
   const rows = (ids: ReadonlyArray<BotId>, groupId: BotGroupId | null) =>
     ids.map((id) => {
       const bot = byId.get(id);
@@ -297,6 +302,7 @@ function EnvironmentBotList(props: {
           team={props.bots}
           groups={layout.groups}
           groupId={groupId}
+          canEdit={loaded}
           onMoveToGroup={(target) =>
             change(moveBotInLayout(layout, bot.id, target, Number.POSITIVE_INFINITY))
           }
@@ -307,7 +313,7 @@ function EnvironmentBotList(props: {
       );
     });
   return (
-    <BotLayoutDnd layout={layout} onChange={change}>
+    <BotLayoutDnd layout={layout} disabled={!loaded} onChange={change}>
       <BotDropList
         container={UNGROUPED}
         items={layout.ungrouped}
@@ -449,11 +455,12 @@ export function SidebarBotsSection(props: {
               </li>
             </ul>
           )}
-          {layouts.map(({ environmentId, layout }) => (
+          {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
             <EnvironmentBotList
               key={environmentId}
               environmentId={environmentId}
               layout={layout}
+              loaded={layoutLoaded}
               bots={entries
                 .filter((entry) => entry.environmentId === environmentId)
                 .map((entry) => entry.bot)}

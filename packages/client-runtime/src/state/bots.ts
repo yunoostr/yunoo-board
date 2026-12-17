@@ -35,7 +35,10 @@ export function applyBotEvent(bots: ReadonlyArray<Bot>, event: BotEvent): Readon
  * The layout with every bot named once: the ones it does not know come last among the ungrouped,
  * in the order given, and the names of bots that are gone drop out.
  */
-export function completeBotLayout(bots: ReadonlyArray<Bot>, layout: BotLayout): BotLayout {
+export function completeBotLayout(
+  bots: ReadonlyArray<Pick<Bot, "id">>,
+  layout: BotLayout,
+): BotLayout {
   const known = new Set<BotId>(bots.map((bot) => bot.id));
   const named = new Set<BotId>();
   const kept = (ids: ReadonlyArray<BotId>) =>
