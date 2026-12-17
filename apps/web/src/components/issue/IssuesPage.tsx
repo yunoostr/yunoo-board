@@ -38,7 +38,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   Fragment,
   useEffect,
@@ -62,7 +62,11 @@ import {
   writeIssueListPreferences,
   type IssueListPreferences,
 } from "~/components/issue/issueListPreferences";
-import { IssueGlyph, issueTrackerPresentation } from "~/components/issue/issuePresentation";
+import {
+  IssueGlyph,
+  YunooSourceIcon,
+  issueTrackerPresentation,
+} from "~/components/issue/issuePresentation";
 import { PullRequestDetailPanel } from "~/components/pullRequest/PullRequestDetailPanel";
 import { PullRequestMarkdownPanelContext } from "~/components/pullRequest/PullRequestMarkdown";
 import { PullRequestListGhost } from "~/components/pullRequest/PullRequestGhosts";
@@ -77,10 +81,17 @@ import { resolveFilterOptions } from "../pullRequest/pullRequestListOptions";
 import { IssueFiltersMenu } from "./IssueListFilterPickers";
 import { issueFilterProjects, issueListTargets, issueProjectKeys } from "./issuesSearch.logic";
 import { useInboxShortcut } from "../inbox/useInboxShortcut";
-import { YunooIssuesGroup } from "../yunooIssues/YunooIssuesGroup";
+import { YunooIssueRow } from "../yunooIssues/YunooIssueRow";
 import { YunooIssuesView } from "../yunooIssues/YunooIssuesView";
 import { YunooNewIssue, useYunooIssueProjects } from "../yunooIssues/YunooNewIssue";
-import { findEnvironmentIssue } from "../yunooIssues/yunooIssues.logic";
+import {
+  botsOfEnvironment,
+  environmentKey,
+  findEnvironmentIssue,
+  hasSeveralIssueEnvironments,
+  issuesForListFilters,
+} from "../yunooIssues/yunooIssues.logic";
+import { useDisconnectedEnvironments, useEnvironmentBots } from "~/state/bots";
 import { ISSUE_SAVED_VIEWS } from "./issueSavedViews";
 import { SavedViewsMenu } from "~/components/SavedViewsMenu";
 import { PullRequestCompactFilterMenu } from "../pullRequest/PullRequestCompactFilterMenu";
@@ -197,7 +208,7 @@ function hostOptionsFor(
   }
   return [
     { value: "", label: resolve(msg({ context: "issue filter" })`All`), Icon: Plug2Icon },
-    { value: YUNOO_SOURCE, label: resolve(msg("Yunoo")), Icon: IssueGlyph.issue },
+    { value: YUNOO_SOURCE, label: resolve(msg("Yunoo")), Icon: YunooSourceIcon },
     // A remembered host no project is on any more stays listed, so the filter can be taken off.
     ...(chosen !== undefined && chosen !== YUNOO_SOURCE && !hosts.has(chosen)
       ? [{ value: chosen, label: chosen, Icon: Plug2Icon }]
@@ -252,7 +263,9 @@ export function IssuesPage() {
   // The tracker the list is narrowed to: the Yunoo source is not one.
   const trackerHost = search.host === YUNOO_SOURCE ? undefined : search.host;
   const yunooProjects = useYunooIssueProjects();
-  const { issues: yunooIssues } = useEnvironmentYunooIssues();
+  const { issues: yunooIssues, loaded: yunooLoaded } = useEnvironmentYunooIssues();
+  const { entries: botEntries } = useEnvironmentBots();
+  const disconnectedYunoo = useDisconnectedEnvironments();
   const [creating, setCreating] = useState(false);
   const canCreate = yunooProjects.length > 0;
   const openCreate = () => {
@@ -389,6 +402,44 @@ export function IssuesPage() {
         )
       : held;
   const groups = groupIssues(shown, debouncedQuery, projects, search.order ?? "updated");
+  // Yunoo's own issues join the list under the same filters. An assignee is a tracker login,
+  // which no Yunoo issue has, so it leaves them out, as does a single tracker.
+  const labelNames = new Set((search.label ?? []).map((label) => label.toLowerCase()));
+  const order = search.order ?? "updated";
+  const yunooRows =
+    yunooOnly || trackerHost || search.assignee
+      ? []
+      : issuesForListFilters(yunooIssues, {
+          state: search.status,
+          involvement: search.who,
+          query: debouncedQuery,
+          order,
+        }).filter(
+          (issue) =>
+            !hiddenProjects.has(
+              pullRequestProjectKey({ environmentId: issue.environmentId, id: issue.projectId }),
+            ) &&
+            (labelNames.size === 0 ||
+              issue.labels.some((label) => labelNames.has(label.toLowerCase()))),
+        );
+  // One list, every source, newest first.
+  const merged = [
+    ...groups.flatMap((group) => group.rows.map((row) => ({ kind: "tracker" as const, row }))),
+    ...yunooRows.map((issue) => ({ kind: "yunoo" as const, issue })),
+  ];
+  const items = merged.toSorted((left, right) => {
+    const date = (item: (typeof merged)[number]) =>
+      Date.parse(
+        item.kind === "yunoo"
+          ? order === "created"
+            ? item.issue.createdAt
+            : item.issue.updatedAt
+          : order === "created"
+            ? item.row.createdAt
+            : item.row.updatedAt,
+      );
+    return date(right) - date(left);
+  });
   const filterScopes = issueFilterScopes(
     shown,
     projects.filter((project) => !hiddenProjects.has(pullRequestProjectKey(project))),
@@ -600,7 +651,8 @@ export function IssuesPage() {
 
   // Every writable scope the workspace has, for the composer.
 
-  const showTracker = groups.length > 1;
+  const showScope =
+    new Set(groups.flatMap((group) => group.rows.map((row) => row.scope.toLowerCase()))).size > 1;
   const noneAnswered = list.answers.length === 0;
 
   const listBody: ReactNode = !issuesSupported ? (
@@ -632,7 +684,7 @@ export function IssuesPage() {
         </Button>
       </EmptyContent>
     </Empty>
-  ) : groups.length === 0 ? (
+  ) : groups.length === 0 && yunooIssues.length === 0 ? (
     <Empty>
       <EmptyMedia variant="icon">
         <IssueGlyph.issue />
@@ -660,30 +712,20 @@ export function IssuesPage() {
           </Button>
         </div>
       ) : null}
+      {disconnectedYunoo.map(({ environmentId, label }) => (
+        <p
+          key={environmentId}
+          data-testid={`yunoo-issues-disconnected-${environmentId}`}
+          className="px-3 text-xs text-muted-foreground"
+        >{gt`${{ label }} is disconnected. Its issues are hidden until it reconnects.`}</p>
+      ))}
       {groups.map((group) => {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
-        const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
-              <span className="shrink-0">{presentation.providerName}</span>
-              <span className="min-w-0 truncate font-normal">
-                {presentation.providerName.toLowerCase() !== group.tracker.host
-                  ? `· ${group.tracker.host} `
-                  : null}
-                ·{" "}
-                {gt`${plural(
-                  { count: group.tracker.projectCount },
-                  {
-                    one: part`${{ count: group.tracker.projectCount }} project`,
-                    other: part`${{ count: group.tracker.projectCount }} projects`,
-                  },
-                )}`}
-              </span>
-            </h2>
+          <Fragment key={issueTrackerKey(group.tracker)}>
             {!group.tracker.configured ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
+                <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
                 {group.tracker.detail === null
                   ? gt`This tracker cannot be read right now.`
                   : issueTrackerDetailText(group.tracker.detail, resolve)}
@@ -697,59 +739,71 @@ export function IssuesPage() {
                 {error.projectTitle}: {error.message}
               </p>
             ))}
-            {group.tracker.configured && group.rows.length === 0 && group.errors.length === 0 ? (
-              <p className="px-3 text-sm text-muted-foreground">
-                {debouncedQuery ? (
-                  <T>Nothing matches that.</T>
-                ) : (
-                  <T>No issues under these filters.</T>
-                )}
-              </p>
-            ) : null}
-            {group.rows.map((row) => {
-              return (
-                <IssueRow
-                  key={`${row.environmentId}:${issueEntryKey(row)}`}
-                  entry={row}
-                  selected={row === panelListEntry}
-                  showScope={showScope}
-                  showTracker={showTracker}
-                  {...(capableEnvironments.length > 1 && environmentLabels.has(row.environmentId)
-                    ? { environmentLabel: environmentLabels.get(row.environmentId) }
-                    : {})}
-                  onSelect={selectEntry}
-                  onIntent={prefetchEntry}
-                />
-              );
-            })}
-            {group.more.map((environmentId) => {
-              const page = held.get(environmentId);
-              const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
-              return (
-                <Fragment key={environmentId}>
-                  {moreFailure === null ? null : (
-                    <p className="px-3 text-xs text-destructive">{moreFailure}</p>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="ghost-muted"
-                    className="self-start"
-                    disabled={loadingMore !== null}
-                    onClick={() => void loadMore(environmentId, group.tracker.host)}
-                  >
-                    {loadingMore === `${environmentId} ${group.tracker.host}` ? (
-                      <T>Loading…</T>
-                    ) : moreFailure === null ? (
-                      <T>Load more</T>
-                    ) : (
-                      <T>Retry</T>
-                    )}
-                  </Button>
-                </Fragment>
-              );
-            })}
-          </section>
+          </Fragment>
         );
+      })}
+      {items.length === 0 && yunooLoaded ? (
+        <p className="px-3 text-sm text-muted-foreground">
+          {debouncedQuery ? <T>Nothing matches that.</T> : <T>No issues under these filters.</T>}
+        </p>
+      ) : null}
+      <ul className="flex flex-col gap-1">
+        {items.map((item) =>
+          item.kind === "yunoo" ? (
+            <YunooIssueRow
+              key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
+              issue={item.issue}
+              bots={botsOfEnvironment(botEntries, item.issue.environmentId)}
+              showEnvironment={hasSeveralIssueEnvironments(yunooIssues)}
+              selected={false}
+              compact={false}
+              showSource
+            />
+          ) : (
+            <li key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}>
+              <IssueRow
+                entry={item.row}
+                selected={item.row === panelListEntry}
+                showScope={showScope}
+                {...(capableEnvironments.length > 1 && environmentLabels.has(item.row.environmentId)
+                  ? { environmentLabel: environmentLabels.get(item.row.environmentId) }
+                  : {})}
+                onSelect={selectEntry}
+                onIntent={prefetchEntry}
+              />
+            </li>
+          ),
+        )}
+      </ul>
+      {groups.flatMap((group) => {
+        const presentation = issueTrackerPresentation(group.tracker.tracker);
+        return group.more.map((environmentId) => {
+          const page = held.get(environmentId);
+          const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
+          return (
+            <Fragment key={`${issueTrackerKey(group.tracker)}:${environmentId}`}>
+              {moreFailure === null ? null : (
+                <p className="px-3 text-xs text-destructive">{moreFailure}</p>
+              )}
+              <Button
+                size="sm"
+                variant="ghost-muted"
+                className="self-start"
+                disabled={loadingMore !== null}
+                onClick={() => void loadMore(environmentId, group.tracker.host)}
+              >
+                <presentation.Icon aria-hidden />
+                {loadingMore === `${environmentId} ${group.tracker.host}` ? (
+                  <T>Loading…</T>
+                ) : moreFailure === null ? (
+                  <T>Load more</T>
+                ) : (
+                  <T>Retry</T>
+                )}
+              </Button>
+            </Fragment>
+          );
+        });
       })}
     </div>
   );
@@ -937,22 +991,6 @@ export function IssuesPage() {
                     <RefreshIcon size="md" refreshing={list.isPending} />
                   </Button>
                 </div>
-                {trackerHost || search.label?.length || search.assignee ? null : (
-                  <YunooIssuesGroup
-                    state={search.status}
-                    involvement={search.who}
-                    query={debouncedQuery}
-                    order={search.order ?? "updated"}
-                    hidden={(issue) =>
-                      hiddenProjects.has(
-                        pullRequestProjectKey({
-                          environmentId: issue.environmentId,
-                          id: issue.projectId,
-                        }),
-                      )
-                    }
-                  />
-                )}
                 {listBody}
               </WorkspacePageContainer>
             </div>

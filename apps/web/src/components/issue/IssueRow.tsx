@@ -27,7 +27,6 @@ function IssueRowImpl({
   entry,
   selected,
   showScope,
-  showTracker,
   environmentLabel,
   onSelect,
   onIntent,
@@ -36,8 +35,6 @@ function IssueRowImpl({
   selected: boolean;
   /** Only when the list spans more than one scope, where the key alone is ambiguous. */
   showScope: boolean;
-  /** Only when the list spans more than one tracker or host. */
-  showTracker: boolean;
   /** Names the server this row was read from, where the list spans more than one. */
   environmentLabel?: string | undefined;
   onSelect: (entry: IssueRowTarget) => void;
@@ -99,12 +96,10 @@ function IssueRowImpl({
           meta={
             <>
               <PullRequestRowAuthor actor={entry.author} />
-              {showTracker ? (
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <tracker.Icon aria-hidden className="size-3" />
-                  <span className="sr-only">{tracker.providerName}</span>
-                </span>
-              ) : null}
+              <span className="inline-flex shrink-0 items-center gap-1">
+                <tracker.Icon aria-hidden className="size-3" />
+                <span className="sr-only">{tracker.providerName}</span>
+              </span>
               {showScope ? <span className="truncate">{entry.scope}</span> : null}
               {environmentLabel ? <span className="truncate">{environmentLabel}</span> : null}
               {entry.labels.length > 0 ? (

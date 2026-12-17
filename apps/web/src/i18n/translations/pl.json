@@ -13351,17 +13351,9 @@
   "b09ad1ea73a1d76c": "Najnowsze",
   "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "Nie udało się wczytać następnej strony.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " projekty"],
-        "many": [["count"], " projektów"],
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projektów"]
-      }
-    ]
+  "4d1cb75a904153f8": [
+    ["label"],
+    " jest rozłączony. Jego zgłoszenia są ukryte do czasu ponownego połączenia."
   ],
   "66f919cd9fe92841": "Tego trackera nie można teraz odczytać.",
   "f66fc92df602b7d6": "Filter by source",
@@ -23326,22 +23318,6 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "fa3164cb63c7b8a1": "Yunoo issues",
-  "37f1546497cfd101": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " issue"],
-        "other": [["count"], " issues"]
-      }
-    ]
-  ],
-  "4d1cb75a904153f8": [
-    ["label"],
-    " jest rozłączony. Jego zgłoszenia są ukryte do czasu ponownego połączenia."
-  ],
-  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",

@@ -243,7 +243,7 @@ describe("IssuesPage sources", () => {
     createdBy: { type: "owner" },
     pullRequestUrl: null,
     createdAt: "2026-10-01T00:00:00.000Z" as never,
-    updatedAt: "2026-10-01T00:00:00.000Z" as never,
+    updatedAt: "2026-10-02T00:00:00.000Z" as never,
   } satisfies EnvironmentYunooIssue;
   const renderPage = (search: Record<string, string>) => {
     state.search = search;
@@ -254,7 +254,7 @@ describe("IssuesPage sources", () => {
     );
   };
 
-  it("lists the Yunoo issues beside a tracker's, each source named", async () => {
+  it("lists the Yunoo issues among a tracker's in one list, each row marked with its source", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
     state.yunooIssues = [yunooIssue];
@@ -264,9 +264,14 @@ describe("IssuesPage sources", () => {
     await expect
       .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
       .toBeInTheDocument();
-    await expect
-      .element(screen.getByRole("heading", { name: /Yunoo.*1 issue/ }))
-      .toBeInTheDocument();
+    const yunooRow = screen.getByTestId("yunoo-issue-row").element();
+    const trackerRow = screen.getByRole("button", { name: /Tracker issue/ }).element();
+    expect(yunooRow.textContent).toContain("Yunoo");
+    expect(trackerRow.textContent).toContain("GitHub");
+    // Newest first, whatever the source.
+    expect(
+      yunooRow.compareDocumentPosition(trackerRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("leaves the Yunoo issues out once one tracker is picked", async () => {

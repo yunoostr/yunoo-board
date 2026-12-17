@@ -2,9 +2,11 @@ import type { Bot } from "@yunoo/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 
+import { cn } from "~/lib/utils";
 import { RelativeTime } from "../RelativeTime";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { YunooSourceIcon } from "../issue/issuePresentation";
 import { yunooIssueSearch } from "../issue/issuesSearch.logic";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
@@ -20,6 +22,8 @@ export function YunooIssueRow(props: {
   readonly selected: boolean;
   /** Narrow list beside the detail: only what identifies the issue. */
   readonly compact: boolean;
+  /** Marks the row with the Yunoo icon, in a list that mixes sources. */
+  readonly showSource?: boolean;
 }) {
   const gt = useGT();
   const labels = useYunooIssueLabels();
@@ -29,7 +33,10 @@ export function YunooIssueRow(props: {
     <li
       data-testid="yunoo-issue-row"
       aria-current={props.selected ? "true" : undefined}
-      className="relative flex h-10 items-center gap-3 border-b border-border/50 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent [content-visibility:auto] [contain-intrinsic-block-size:40px]"
+      className={cn(
+        "relative flex h-10 items-center gap-3 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent [content-visibility:auto] [contain-intrinsic-block-size:40px]",
+        props.showSource ? "rounded-md" : "border-b border-border/50",
+      )}
     >
       <span className="flex">
         <YunooIssuePriorityIcon priority={issue.priority} />
@@ -50,6 +57,12 @@ export function YunooIssueRow(props: {
       >
         {issue.title}
       </Link>
+      {props.showSource ? (
+        <span className="flex shrink-0">
+          <YunooSourceIcon aria-hidden className="size-3.5" />
+          <span className="sr-only">{gt`Yunoo`}</span>
+        </span>
+      ) : null}
       {props.showEnvironment ? (
         <span className="relative z-10 shrink-0">
           <BotEnvironmentBadge environmentId={issue.environmentId} />
