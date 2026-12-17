@@ -7,7 +7,7 @@ import type {
   YunooIssueId,
 } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import type { EnvironmentBot } from "../bots/botAddress.logic";
@@ -169,9 +169,12 @@ it("creates an issue in the environment of its project, and offers that environm
   );
   // The primary environment's project is the default one; the other is named after its environment.
   await expect
-    .element(page.getByRole("combobox", { name: /Project/ }))
+    .element(page.getByRole("button", { name: "Project" }))
     .toHaveTextContent("Website · Mac");
-  await page.getByRole("combobox", { name: /Assignee/ }).click();
-  await expect.element(page.getByRole("option", { name: "Marcel" })).toBeInTheDocument();
-  expect(page.getByRole("option", { name: "Arthur" }).elements()).toHaveLength(0);
+  // This test loads no stylesheet, so the dialog's fixed overlay covers the unpositioned pills:
+  // open the menu from the keyboard.
+  page.getByRole("button", { name: "Assignee" }).element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("menuitemradio", { name: "Marcel" })).toBeInTheDocument();
+  expect(page.getByRole("menuitemradio", { name: "Arthur" }).elements()).toHaveLength(0);
 });

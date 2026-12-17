@@ -12,6 +12,7 @@ import {
   type IssueEvent,
   type IssueExternalTemplate,
   type IssueLinkedPullRequest,
+  type IssuePriority,
   type IssueReaction,
   type IssueReactionContent,
   type IssueState,
@@ -57,6 +58,17 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: true,
   events: true,
   search: true,
+  createState: true,
+  createPriority: true,
+};
+
+/** Linear's priority numbers: 0 is none, 1 urgent, down to 4 low. */
+const PRIORITY_NUMBER: Record<IssuePriority, number> = {
+  none: 0,
+  urgent: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
 };
 
 /** Everything granted: Linear's API reports no per-issue permissions and refuses with a message. */
@@ -543,12 +555,20 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, LinearApi.Lin
         const scope = yield* requireTeam("create", input.scope);
         const labels = yield* labelIds("create", scope, input.labels);
         const assignee = yield* assigneeId("create", scope, input.assignees);
+        const state =
+          input.state === undefined
+            ? undefined
+            : scope.team.states.nodes.find((candidate) => candidate.name === input.state);
+        if (input.state !== undefined && state === undefined)
+          return yield* failed("create", `This team's workflow has no "${input.state}" state.`);
         const created = yield* linear.createIssue({
           teamId: scope.team.id,
           title: input.title,
           description: input.body,
           labelIds: labels,
           ...(assignee === null ? {} : { assigneeId: assignee }),
+          ...(state === undefined ? {} : { stateId: state.id }),
+          ...(input.priority === undefined ? {} : { priority: PRIORITY_NUMBER[input.priority] }),
         });
         return { key: created.identifier, displayKey: created.identifier, url: created.url };
       }),
@@ -641,6 +661,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, LinearApi.Lin
               description: label.description ?? null,
             })),
             assignees: scope.team.members.nodes.map((user) => ({ ...toActor(user), id: user.id })),
+            states: inWorkflowOrder(scope.team.states.nodes).map(toState),
             truncated: scope.truncated,
           })),
         ),
