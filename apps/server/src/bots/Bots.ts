@@ -67,6 +67,7 @@ const HOME_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
 const PROJECT_SKILL_ROOTS: ReadonlyArray<readonly [string, BotSkillOrigin]> = [
   [".claude", "project"],
   [".agents", "project"],
+  [".codex", "project"],
   [".omp", "project"],
 ];
 const SKILL_FILE = "SKILL.md";
