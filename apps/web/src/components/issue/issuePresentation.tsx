@@ -6,10 +6,16 @@ import { cn } from "~/lib/utils";
 import { JiraIcon, LinearIcon, type Icon } from "~/components/Icons";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 
+import { BrandMark } from "../bots/BrandMark";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { PULL_REQUEST_STATE_PRESENTATION } from "../pullRequest/pullRequestIcons";
 
 export const IssueGlyph = { issue: CircleDotIcon } as const;
+
+/** The Pastille, as the mark of the Yunoo source next to the trackers' icons. */
+export const YunooSourceIcon: Icon = ({ className }) => (
+  <BrandMark size={16} still {...(className ? { className } : {})} />
+);
 
 /** Name and mark per standalone tracker kind; one missing here falls back to its kind and a ticket. */
 const STANDALONE_TRACKERS: Partial<Record<string, { providerName: string; Icon: Icon }>> = {

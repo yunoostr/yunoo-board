@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   detailReads: [] as Array<string>,
   search: null as Record<string, string> | null,
   yunooIssues: [] as ReadonlyArray<EnvironmentYunooIssue>,
+  listError: null as string | null,
 }));
 const environmentId = EnvironmentId.make("env-1");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -95,7 +96,7 @@ vi.mock(import("~/state/issues"), async (original) => {
       answers: useAtomValue(answers),
       readAnswers: () => state.registry.get(answers),
       isPending: false,
-      error: null,
+      error: state.listError,
       refresh: () => {},
       reload: () => {},
       retry: () => {},
@@ -140,6 +141,7 @@ function setup() {
   state.detailReads = [];
   state.search = null;
   state.yunooIssues = [];
+  state.listError = null;
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -243,7 +245,7 @@ describe("IssuesPage sources", () => {
     createdBy: { type: "owner" },
     pullRequestUrl: null,
     createdAt: "2026-10-01T00:00:00.000Z" as never,
-    updatedAt: "2026-10-01T00:00:00.000Z" as never,
+    updatedAt: "2026-10-02T00:00:00.000Z" as never,
   } satisfies EnvironmentYunooIssue;
   const renderPage = (search: Record<string, string>) => {
     state.search = search;
@@ -254,7 +256,7 @@ describe("IssuesPage sources", () => {
     );
   };
 
-  it("lists the Yunoo issues beside a tracker's, each source named", async () => {
+  it("lists the Yunoo issues among a tracker's in one list, each row marked with its source", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
     state.yunooIssues = [yunooIssue];
@@ -262,11 +264,16 @@ describe("IssuesPage sources", () => {
     await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: /Tracker issue/ })).toBeInTheDocument();
     await expect
-      .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+      .element(screen.getByRole("button", { name: /^New issue/ }).first())
       .toBeInTheDocument();
-    await expect
-      .element(screen.getByRole("heading", { name: /Yunoo.*1 issue/ }))
-      .toBeInTheDocument();
+    const yunooRow = screen.getByTestId("yunoo-issue-row").element();
+    const trackerRow = screen.getByRole("button", { name: /Tracker issue/ }).element();
+    expect(yunooRow.textContent).toContain("Yunoo");
+    expect(trackerRow.textContent).toContain("GitHub");
+    // Newest first, whatever the source.
+    expect(
+      yunooRow.compareDocumentPosition(trackerRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("leaves the Yunoo issues out once one tracker is picked", async () => {
@@ -330,13 +337,37 @@ describe("IssuesPage sources", () => {
     }
   });
 
-  it("says New Yunoo issue when trackers share the page, New issue on the Yunoo source alone", async () => {
+  it("keeps the Yunoo issues when every tracker fails", async () => {
+    using _setupState = setup();
+    state.listError = "Linear is down.";
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ who: "all", status: "open" });
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByText(/Linear is down\./)).toBeInTheDocument();
+  });
+
+  it("asks for every chosen label on a Yunoo issue", async () => {
+    using _setupState = setup();
+    state.yunooIssues = [{ ...yunooIssue, labels: ["bug"] }];
+    const list = { who: "all", status: "open" };
+    {
+      await using screen = await renderPage({ ...list, label: ["bug"] as never });
+      await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    }
+    {
+      await using screen = await renderPage({ ...list, label: ["bug", "docs"] as never });
+      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+  });
+
+  it("says New issue whatever the sources on the page", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Tracker issue", "next")]]);
     {
       await using screen = await renderPage({ who: "all", status: "open" });
       await expect
-        .element(screen.getByRole("button", { name: /New Yunoo issue/ }))
+        .element(screen.getByRole("button", { name: /^New issue/ }).first())
         .toBeInTheDocument();
     }
     {

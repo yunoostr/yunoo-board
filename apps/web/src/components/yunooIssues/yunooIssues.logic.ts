@@ -270,7 +270,8 @@ export function issueTimeline(
 /**
  * The Yunoo issues the tracker list's own controls leave in: Open, Closed or All, the people
  * filter and the search text, newest first. "Mentioning me" leaves none, as a Yunoo issue
- * mentions nobody. The other tracker filters (labels, assignee, projects) do not apply.
+ * mentions nobody. The page applies the label and project filters itself, and an assignee
+ * filter leaves no Yunoo issue in, since a tracker assignee is a login and a Yunoo one is a bot.
  */
 export function issuesForListFilters<Issue extends YunooIssue>(
   issues: ReadonlyArray<Issue>,

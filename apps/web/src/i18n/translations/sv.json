@@ -12245,16 +12245,7 @@
   "b09ad1ea73a1d76c": "Nyaste",
   "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " projekt"],
-        "other": [["count"], " projekt"]
-      }
-    ]
-  ],
+  "4d1cb75a904153f8": [["label"], " är frånkopplad. Dess ärenden är dolda tills den återansluter."],
   "66f919cd9fe92841": "Den här ärendehanteraren kan inte läsas just nu.",
   "f66fc92df602b7d6": "Filter by source",
   "487e4bdd845ad99f": "Brödsmulor för ärenden",
@@ -12266,6 +12257,7 @@
   "df23678c28c56593": "Alla projekt är dolda",
   "2ccf231996dc89c2": "Inga ärendehanterare att läsa",
   "ffdb63a22901a1fa": "Lägg till ett projekt vars fjärr finns i en ärendehanterare som stöds.",
+  "aa58e5d40e3357b7": "Update this environment's Yunoo server to browse tracker issues.",
   "bde6b3c04b760b43": [
     {
       "i": 1,
@@ -12277,7 +12269,6 @@
   "50d0eefcbc70f840": "Inga ärenden med de här filtren.",
   "c9cae7bac5f42342": "Läs in fler",
   "54f59582f641cbaf": "Ärenden",
-  "03a58a082dcc9b8d": "New Yunoo issue",
   "75ff4f50ae6b9bf4": "New issue",
   "a7fa3bb3284419c4": "Inte tilldelat",
   "d571aa91aca8f59f": "Issue created",
@@ -21647,19 +21638,6 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "fa3164cb63c7b8a1": "Yunoo issues",
-  "37f1546497cfd101": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " issue"],
-        "other": [["count"], " issues"]
-      }
-    ]
-  ],
-  "4d1cb75a904153f8": [["label"], " är frånkopplad. Dess ärenden är dolda tills den återansluter."],
-  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",

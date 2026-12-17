@@ -12395,15 +12395,9 @@
   "b09ad1ea73a1d76c": "Neueste",
   "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "Die nächste Seite konnte nicht geladen werden.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Projekt"],
-        "other": [["count"], " Projekte"]
-      }
-    ]
+  "4d1cb75a904153f8": [
+    ["label"],
+    " ist getrennt. Die Issues sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
   ],
   "66f919cd9fe92841": "Dieser Tracker kann gerade nicht gelesen werden.",
   "f66fc92df602b7d6": "Filter by source",
@@ -12416,6 +12410,7 @@
   "df23678c28c56593": "Alle Projekte sind ausgeblendet",
   "2ccf231996dc89c2": "Keine Tracker zum Lesen",
   "ffdb63a22901a1fa": "Füge ein Projekt hinzu, dessen Remote bei einem unterstützten Tracker liegt.",
+  "aa58e5d40e3357b7": "Update this environment's Yunoo server to browse tracker issues.",
   "bde6b3c04b760b43": [
     {
       "i": 1,
@@ -12427,7 +12422,6 @@
   "50d0eefcbc70f840": "Keine Issues mit diesen Filtern.",
   "c9cae7bac5f42342": "Mehr laden",
   "54f59582f641cbaf": "Issues",
-  "03a58a082dcc9b8d": "New Yunoo issue",
   "75ff4f50ae6b9bf4": "New issue",
   "a7fa3bb3284419c4": "Nicht zugewiesen",
   "d571aa91aca8f59f": "Issue created",
@@ -21808,22 +21802,6 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "fa3164cb63c7b8a1": "Yunoo issues",
-  "37f1546497cfd101": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " issue"],
-        "other": [["count"], " issues"]
-      }
-    ]
-  ],
-  "4d1cb75a904153f8": [
-    ["label"],
-    " ist getrennt. Die Issues sind ausgeblendet, bis die Verbindung wiederhergestellt ist."
-  ],
-  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",

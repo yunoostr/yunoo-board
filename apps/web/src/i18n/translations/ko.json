@@ -11644,14 +11644,9 @@
   "b09ad1ea73a1d76c": "최신순",
   "d965752ff3e77dd9": "Yunoo",
   "ee07a37a7d4fa36f": "다음 페이지를 불러오지 못했습니다.",
-  "2efc3a752cd1f1d3": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["프로젝트 ", ["count"], "개"]
-      }
-    ]
+  "4d1cb75a904153f8": [
+    ["label"],
+    "의 연결이 끊겼습니다. 다시 연결될 때까지 해당 이슈가 숨겨집니다."
   ],
   "66f919cd9fe92841": "지금은 이 트래커를 읽을 수 없습니다.",
   "f66fc92df602b7d6": "Filter by source",
@@ -11664,6 +11659,7 @@
   "df23678c28c56593": "모든 프로젝트가 숨겨져 있습니다",
   "2ccf231996dc89c2": "읽을 트래커 없음",
   "ffdb63a22901a1fa": "원격 저장소가 지원되는 트래커에 있는 프로젝트를 추가하세요.",
+  "aa58e5d40e3357b7": "Update this environment's Yunoo server to browse tracker issues.",
   "bde6b3c04b760b43": [
     {
       "i": 1,
@@ -11675,7 +11671,6 @@
   "50d0eefcbc70f840": "이 필터에 해당하는 이슈가 없습니다.",
   "c9cae7bac5f42342": "더 불러오기",
   "54f59582f641cbaf": "이슈",
-  "03a58a082dcc9b8d": "New Yunoo issue",
   "75ff4f50ae6b9bf4": "New issue",
   "a7fa3bb3284419c4": "할당되지 않음",
   "d571aa91aca8f59f": "Issue created",
@@ -20708,22 +20703,6 @@
   "672fdf3e0b865d78": "Created by",
   "6aac9c0dadddf59b": "Labels (any of)",
   "40525322ad113f8b": ["Open the pull request of ", ["identifier"]],
-  "fa3164cb63c7b8a1": "Yunoo issues",
-  "37f1546497cfd101": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " issue"],
-        "other": [["count"], " issues"]
-      }
-    ]
-  ],
-  "4d1cb75a904153f8": [
-    ["label"],
-    "의 연결이 끊겼습니다. 다시 연결될 때까지 해당 이슈가 숨겨집니다."
-  ],
-  "e0a0a46aa7179f9b": "Yunoo",
   "58789f3a37fa7cf2": "All issues",
   "0325345a208bc875": "Active",
   "add61d1394f2447b": "Backlog",

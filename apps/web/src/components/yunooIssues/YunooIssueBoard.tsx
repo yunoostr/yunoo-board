@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
+import { YunooSourceIcon } from "../issue/issuePresentation";
 import { yunooIssueSearch } from "../issue/issuesSearch.logic";
 import { Assignee } from "./YunooIssueAssigneeMenu";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "./YunooIssueIcons";
@@ -47,6 +48,7 @@ function Card(props: {
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <YunooIssuePriorityIcon priority={issue.priority} />
         <span className="tabular-nums">{issue.identifier}</span>
+        <YunooSourceIcon aria-hidden className="size-3.5" />
         {props.environments.showEnvironment ? (
           <BotEnvironmentBadge environmentId={issue.environmentId} />
         ) : null}
