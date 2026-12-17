@@ -5,6 +5,13 @@ import { useGT } from "gt-react";
 import { cn } from "~/lib/utils";
 import { RelativeTime } from "../RelativeTime";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
+import {
+  PULL_REQUEST_PAGE_ROW_CLASS,
+  PULL_REQUEST_ROW_CLASS,
+  PULL_REQUEST_ROW_NUMBER_CLASS,
+  PullRequestRowLines,
+} from "../pullRequest/PullRequestListRow";
+import { PullRequestLabelChip } from "../pullRequest/pullRequestPresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { YunooSourceIcon } from "../issue/issuePresentation";
 import { yunooIssueSearch } from "../issue/issuesSearch.logic";
@@ -29,13 +36,95 @@ export function YunooIssueRow(props: {
   const labels = useYunooIssueLabels();
   const { issue } = props;
   const pullRequestUrl = safePullRequestUrl(issue.pullRequestUrl);
+  if (props.showSource) {
+    // The same row as a tracker's in IssueRow, so a mixed list keeps one height and one shape.
+    return (
+      <li
+        data-testid="yunoo-issue-row"
+        aria-current={props.selected ? "true" : undefined}
+        className="relative flex items-center rounded-md hover:bg-accent/60 aria-current:bg-accent [content-visibility:auto] [contain-intrinsic-block-size:56.5px]"
+      >
+        <div
+          className={cn(
+            PULL_REQUEST_ROW_CLASS,
+            PULL_REQUEST_PAGE_ROW_CLASS,
+            "cursor-default @container/issue-row-meta",
+          )}
+        >
+          <span className="flex">
+            <YunooIssueStatusIcon status={issue.status} />
+            <span className="sr-only">{labels.status[issue.status]}</span>
+          </span>
+          <PullRequestRowLines
+            number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{issue.identifier}</span>}
+            title={
+              <Link
+                to="/issues"
+                from="/issues"
+                search={(search) => yunooIssueSearch(search, issue)}
+                className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+              >
+                {issue.title}
+              </Link>
+            }
+            status={
+              <>
+                {pullRequestUrl === null ? null : (
+                  <a
+                    href={pullRequestUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={gt`Open the pull request of ${{ identifier: issue.identifier }}`}
+                    className="relative z-10 text-muted-foreground hover:text-foreground"
+                  >
+                    <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
+                  </a>
+                )}
+                <span className="relative z-10 flex">
+                  <YunooIssueAssigneeMenu
+                    issue={issue}
+                    environmentId={issue.environmentId}
+                    bots={props.bots}
+                  />
+                </span>
+              </>
+            }
+            meta={
+              <>
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <YunooSourceIcon aria-hidden className="size-3" />
+                  <span className="sr-only">{gt`Yunoo`}</span>
+                </span>
+                {props.showEnvironment ? (
+                  <span className="relative z-10 shrink-0">
+                    <BotEnvironmentBadge environmentId={issue.environmentId} />
+                  </span>
+                ) : null}
+                {issue.labels.length > 0 ? (
+                  <span className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
+                    {issue.labels.slice(0, 3).map((label) => (
+                      <PullRequestLabelChip
+                        key={label}
+                        label={{ name: label, color: "", description: null }}
+                      />
+                    ))}
+                  </span>
+                ) : null}
+              </>
+            }
+            updatedAt={issue.updatedAt}
+          />
+        </div>
+      </li>
+    );
+  }
   return (
     <li
       data-testid="yunoo-issue-row"
       aria-current={props.selected ? "true" : undefined}
       className={cn(
         "relative flex h-10 items-center gap-3 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent [content-visibility:auto] [contain-intrinsic-block-size:40px]",
-        props.showSource ? "rounded-md" : "border-b border-border/50",
+        "border-b border-border/50",
       )}
     >
       <span className="flex">
@@ -57,12 +146,6 @@ export function YunooIssueRow(props: {
       >
         {issue.title}
       </Link>
-      {props.showSource ? (
-        <span className="flex shrink-0">
-          <YunooSourceIcon aria-hidden className="size-3.5" />
-          <span className="sr-only">{gt`Yunoo`}</span>
-        </span>
-      ) : null}
       {props.showEnvironment ? (
         <span className="relative z-10 shrink-0">
           <BotEnvironmentBadge environmentId={issue.environmentId} />

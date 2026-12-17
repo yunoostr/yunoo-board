@@ -419,8 +419,10 @@ export function IssuesPage() {
             !hiddenProjects.has(
               pullRequestProjectKey({ environmentId: issue.environmentId, id: issue.projectId }),
             ) &&
-            (labelNames.size === 0 ||
-              issue.labels.some((label) => labelNames.has(label.toLowerCase()))),
+            // Every label chosen, as the trackers read them.
+            [...labelNames].every((name) =>
+              issue.labels.some((label) => label.toLowerCase() === name),
+            ),
         );
   // One list, every source, newest first.
   const merged = [
@@ -655,158 +657,166 @@ export function IssuesPage() {
     new Set(groups.flatMap((group) => group.rows.map((row) => row.scope.toLowerCase()))).size > 1;
   const noneAnswered = list.answers.length === 0;
 
-  const listBody: ReactNode = !issuesSupported ? (
-    <PullRequestsUnavailableState
-      title={gt`Issues unavailable`}
-      error={gt`Update this environment's Yunoo server to browse issues.`}
-    />
-  ) : noneAnswered && list.isPending ? (
-    <PullRequestListGhost />
-  ) : noneAnswered && list.error ? (
-    <PullRequestsUnavailableState
-      error={list.error}
-      onRetry={list.retry}
-      refreshing={list.isPending}
-    />
-  ) : everyProjectHidden ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <IssueGlyph.issue />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>Every project is hidden</T>
-        </EmptyTitle>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button variant="outline" onClick={() => updateSearch({ hideProjects: undefined })}>
-          <T>Show all projects</T>
-        </Button>
-      </EmptyContent>
-    </Empty>
-  ) : groups.length === 0 && yunooIssues.length === 0 ? (
-    <Empty>
-      <EmptyMedia variant="icon">
-        <IssueGlyph.issue />
-      </EmptyMedia>
-      <EmptyHeader>
-        <EmptyTitle>
-          <T>No trackers to read</T>
-        </EmptyTitle>
-        <EmptyDescription>
-          <T>Add a project whose remote is on a supported tracker.</T>
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  ) : (
-    <div className="flex flex-col gap-6">
-      {list.error ? (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
-          <span>
-            <T>
-              <Var>{list.error}</Var> Showing the issues that loaded.
-            </T>
-          </span>
-          <Button size="xs" variant="outline" onClick={list.retry}>
-            <T>Retry</T>
+  const listBody: ReactNode =
+    !issuesSupported && yunooRows.length === 0 ? (
+      <PullRequestsUnavailableState
+        title={gt`Issues unavailable`}
+        error={gt`Update this environment's Yunoo server to browse issues.`}
+      />
+    ) : noneAnswered && list.isPending && yunooRows.length === 0 ? (
+      <PullRequestListGhost />
+    ) : noneAnswered && list.error && yunooRows.length === 0 ? (
+      <PullRequestsUnavailableState
+        error={list.error}
+        onRetry={list.retry}
+        refreshing={list.isPending}
+      />
+    ) : everyProjectHidden ? (
+      <Empty>
+        <EmptyMedia variant="icon">
+          <IssueGlyph.issue />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>Every project is hidden</T>
+          </EmptyTitle>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" onClick={() => updateSearch({ hideProjects: undefined })}>
+            <T>Show all projects</T>
           </Button>
-        </div>
-      ) : null}
-      {disconnectedYunoo.map(({ environmentId, label }) => (
-        <p
-          key={environmentId}
-          data-testid={`yunoo-issues-disconnected-${environmentId}`}
-          className="px-3 text-xs text-muted-foreground"
-        >{gt`${{ label }} is disconnected. Its issues are hidden until it reconnects.`}</p>
-      ))}
-      {groups.map((group) => {
-        const presentation = issueTrackerPresentation(group.tracker.tracker);
-        return (
-          <Fragment key={issueTrackerKey(group.tracker)}>
-            {!group.tracker.configured ? (
-              <p className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
-                <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
-                {group.tracker.detail === null
-                  ? gt`This tracker cannot be read right now.`
-                  : issueTrackerDetailText(group.tracker.detail, resolve)}
-              </p>
-            ) : null}
-            {group.errors.map((error) => (
-              <p
-                key={`${error.environmentId}:${error.projectTitle}`}
-                className="px-3 text-xs text-destructive"
-              >
-                {error.projectTitle}: {error.message}
-              </p>
-            ))}
-          </Fragment>
-        );
-      })}
-      {items.length === 0 && yunooLoaded ? (
-        <p className="px-3 text-sm text-muted-foreground">
-          {debouncedQuery ? <T>Nothing matches that.</T> : <T>No issues under these filters.</T>}
-        </p>
-      ) : null}
-      <ul className="flex flex-col gap-1">
-        {items.map((item) =>
-          item.kind === "yunoo" ? (
-            <YunooIssueRow
-              key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
-              issue={item.issue}
-              bots={botsOfEnvironment(botEntries, item.issue.environmentId)}
-              showEnvironment={hasSeveralIssueEnvironments(yunooIssues)}
-              selected={false}
-              compact={false}
-              showSource
-            />
-          ) : (
-            <li key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}>
-              <IssueRow
-                entry={item.row}
-                selected={item.row === panelListEntry}
-                showScope={showScope}
-                {...(capableEnvironments.length > 1 && environmentLabels.has(item.row.environmentId)
-                  ? { environmentLabel: environmentLabels.get(item.row.environmentId) }
-                  : {})}
-                onSelect={selectEntry}
-                onIntent={prefetchEntry}
-              />
-            </li>
-          ),
-        )}
-      </ul>
-      {groups.flatMap((group) => {
-        const presentation = issueTrackerPresentation(group.tracker.tracker);
-        return group.more.map((environmentId) => {
-          const page = held.get(environmentId);
-          const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
+        </EmptyContent>
+      </Empty>
+    ) : groups.length === 0 && yunooIssues.length === 0 ? (
+      <Empty>
+        <EmptyMedia variant="icon">
+          <IssueGlyph.issue />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>
+            <T>No trackers to read</T>
+          </EmptyTitle>
+          <EmptyDescription>
+            <T>Add a project whose remote is on a supported tracker.</T>
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    ) : (
+      <div className="flex flex-col gap-6">
+        {!issuesSupported ? (
+          <p className="px-3 text-sm text-muted-foreground">
+            <T>Update this environment's Yunoo server to browse tracker issues.</T>
+          </p>
+        ) : null}
+        {list.error ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-surface px-3 py-2 text-xs">
+            <span>
+              <T>
+                <Var>{list.error}</Var> Showing the issues that loaded.
+              </T>
+            </span>
+            <Button size="xs" variant="outline" onClick={list.retry}>
+              <T>Retry</T>
+            </Button>
+          </div>
+        ) : null}
+        {noneAnswered && list.isPending ? <PullRequestListGhost /> : null}
+        {(yunooOnly || trackerHost ? [] : disconnectedYunoo).map(({ environmentId, label }) => (
+          <p
+            key={environmentId}
+            data-testid={`yunoo-issues-disconnected-${environmentId}`}
+            className="px-3 text-xs text-muted-foreground"
+          >{gt`${{ label }} is disconnected. Its issues are hidden until it reconnects.`}</p>
+        ))}
+        {groups.map((group) => {
+          const presentation = issueTrackerPresentation(group.tracker.tracker);
           return (
-            <Fragment key={`${issueTrackerKey(group.tracker)}:${environmentId}`}>
-              {moreFailure === null ? null : (
-                <p className="px-3 text-xs text-destructive">{moreFailure}</p>
-              )}
-              <Button
-                size="sm"
-                variant="ghost-muted"
-                className="self-start"
-                disabled={loadingMore !== null}
-                onClick={() => void loadMore(environmentId, group.tracker.host)}
-              >
-                <presentation.Icon aria-hidden />
-                {loadingMore === `${environmentId} ${group.tracker.host}` ? (
-                  <T>Loading…</T>
-                ) : moreFailure === null ? (
-                  <T>Load more</T>
-                ) : (
-                  <T>Retry</T>
-                )}
-              </Button>
+            <Fragment key={issueTrackerKey(group.tracker)}>
+              {!group.tracker.configured ? (
+                <p className="flex items-center gap-1.5 px-3 text-sm text-muted-foreground">
+                  <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
+                  {group.tracker.detail === null
+                    ? gt`This tracker cannot be read right now.`
+                    : issueTrackerDetailText(group.tracker.detail, resolve)}
+                </p>
+              ) : null}
+              {group.errors.map((error) => (
+                <p
+                  key={`${error.environmentId}:${error.projectTitle}`}
+                  className="px-3 text-xs text-destructive"
+                >
+                  {error.projectTitle}: {error.message}
+                </p>
+              ))}
             </Fragment>
           );
-        });
-      })}
-    </div>
-  );
+        })}
+        {items.length === 0 && yunooLoaded ? (
+          <p className="px-3 text-sm text-muted-foreground">
+            {debouncedQuery ? <T>Nothing matches that.</T> : <T>No issues under these filters.</T>}
+          </p>
+        ) : null}
+        <ul className="flex flex-col gap-1">
+          {items.map((item) =>
+            item.kind === "yunoo" ? (
+              <YunooIssueRow
+                key={`yunoo:${environmentKey(item.issue.environmentId, item.issue.id)}`}
+                issue={item.issue}
+                bots={botsOfEnvironment(botEntries, item.issue.environmentId)}
+                showEnvironment={hasSeveralIssueEnvironments(yunooIssues)}
+                selected={false}
+                compact={false}
+                showSource
+              />
+            ) : (
+              <li key={`${item.row.environmentId}:${issueEntryKey(item.row)}`}>
+                <IssueRow
+                  entry={item.row}
+                  selected={item.row === panelListEntry}
+                  showScope={showScope}
+                  {...(capableEnvironments.length > 1 &&
+                  environmentLabels.has(item.row.environmentId)
+                    ? { environmentLabel: environmentLabels.get(item.row.environmentId) }
+                    : {})}
+                  onSelect={selectEntry}
+                  onIntent={prefetchEntry}
+                />
+              </li>
+            ),
+          )}
+        </ul>
+        {groups.flatMap((group) => {
+          const presentation = issueTrackerPresentation(group.tracker.tracker);
+          return group.more.map((environmentId) => {
+            const page = held.get(environmentId);
+            const moreFailure = page ? issueMoreFailureForHost(page, group.tracker.host) : null;
+            return (
+              <Fragment key={`${issueTrackerKey(group.tracker)}:${environmentId}`}>
+                {moreFailure === null ? null : (
+                  <p className="px-3 text-xs text-destructive">{moreFailure}</p>
+                )}
+                <Button
+                  size="sm"
+                  variant="ghost-muted"
+                  className="self-start"
+                  disabled={loadingMore !== null}
+                  onClick={() => void loadMore(environmentId, group.tracker.host)}
+                >
+                  <presentation.Icon aria-hidden />
+                  {loadingMore === `${environmentId} ${group.tracker.host}` ? (
+                    <T>Loading…</T>
+                  ) : moreFailure === null ? (
+                    <T>Load more</T>
+                  ) : (
+                    <T>Retry</T>
+                  )}
+                </Button>
+              </Fragment>
+            );
+          });
+        })}
+      </div>
+    );
 
   // New issue creates a Yunoo issue: with trackers on the page, the label says which kind.
   const severalSources = !yunooOnly && hostOptions.length > 2;

@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   detailReads: [] as Array<string>,
   search: null as Record<string, string> | null,
   yunooIssues: [] as ReadonlyArray<EnvironmentYunooIssue>,
+  listError: null as string | null,
 }));
 const environmentId = EnvironmentId.make("env-1");
 const answers = Atom.make<ReadonlyArray<readonly [EnvironmentId, IssueListResult]>>([]);
@@ -95,7 +96,7 @@ vi.mock(import("~/state/issues"), async (original) => {
       answers: useAtomValue(answers),
       readAnswers: () => state.registry.get(answers),
       isPending: false,
-      error: null,
+      error: state.listError,
       refresh: () => {},
       reload: () => {},
       retry: () => {},
@@ -140,6 +141,7 @@ function setup() {
   state.detailReads = [];
   state.search = null;
   state.yunooIssues = [];
+  state.listError = null;
   const registry = AtomRegistry.make();
   state.registry = registry;
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
@@ -331,6 +333,30 @@ describe("IssuesPage sources", () => {
       await expect
         .element(screen.getByText("No issues under these filters.").first())
         .toBeInTheDocument();
+      expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
+    }
+  });
+
+  it("keeps the Yunoo issues when every tracker fails", async () => {
+    using _setupState = setup();
+    state.listError = "Linear is down.";
+    state.yunooIssues = [yunooIssue];
+    await using screen = await renderPage({ who: "all", status: "open" });
+    await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    await expect.element(screen.getByText(/Linear is down\./)).toBeInTheDocument();
+  });
+
+  it("asks for every chosen label on a Yunoo issue", async () => {
+    using _setupState = setup();
+    state.yunooIssues = [{ ...yunooIssue, labels: ["bug"] }];
+    const list = { who: "all", status: "open" };
+    {
+      await using screen = await renderPage({ ...list, label: ["bug"] as never });
+      await expect.element(screen.getByText("Hand this to a bot")).toBeInTheDocument();
+    }
+    {
+      await using screen = await renderPage({ ...list, label: ["bug", "docs"] as never });
+      await expect.element(screen.getByRole("button", { name: /Filters/ })).toBeInTheDocument();
       expect(screen.getByText("Hand this to a bot").elements()).toHaveLength(0);
     }
   });
