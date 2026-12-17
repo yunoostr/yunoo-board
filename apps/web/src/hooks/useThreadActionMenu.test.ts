@@ -36,6 +36,8 @@ function recordEffect(action: string) {
 }
 
 vi.mock("../components/customSnoozeDialogStore", () => ({ requestCustomSnooze: vi.fn() }));
+vi.mock("../state/bots", () => ({ useEnvironmentBots: () => ({ entries: [] }) }));
+vi.mock("./useSetThreadBot", () => ({ useSetThreadBot: () => vi.fn() }));
 vi.mock("../components/ThreadGroupDialog", () => ({
   joinableGroups: () => [],
   openThreadGroupDialog: vi.fn(),
@@ -65,6 +67,7 @@ vi.mock("../state/entities", () => ({
     branch: "main",
     worktreePath: null,
     lineage: { relationshipToParent: null },
+    source: { lineage: { relationshipToParent: null } },
     runtime: null,
     latestRun: state.latestRun,
   }),

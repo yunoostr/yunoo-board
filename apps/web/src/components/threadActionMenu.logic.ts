@@ -279,7 +279,7 @@ export function botForMenuAction(
 }
 
 /** The bot submenu. A bot's session takes its instructions when it opens, so not mid-run. */
-export function buildBotMenuItem(
+function buildBotMenuItem(
   bots: NonNullable<ThreadActionMenuState["bots"]>,
   resolve: MessageResolver = m,
 ): ContextMenuItem<BotMenuId> {

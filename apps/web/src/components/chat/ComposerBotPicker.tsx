@@ -1,29 +1,14 @@
-import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
-import { resolveConnectionVersionGap } from "@yunoo/client-runtime/connection";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@yunoo/client-runtime/state/runtime";
-import type {
-  Bot,
-  BotId,
-  EnvironmentId,
-  ScopedThreadRef,
-  ServerProviderSkill,
-} from "@yunoo/contracts";
-import { useGT, useMessages } from "gt-react";
+import type { Bot, EnvironmentId, ScopedThreadRef, ServerProviderSkill } from "@yunoo/contracts";
+import { useGT } from "gt-react";
 import { BotIcon, ChevronDownIcon } from "lucide-react";
 
-import { APP_VERSION } from "~/branding";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useSetThreadBot } from "~/hooks/useSetThreadBot";
 import { useBotsOf, useBotSkills } from "~/state/bots";
-import { useServerConfigs, useThreadShell } from "~/state/entities";
-import { threadEnvironment } from "~/state/threads";
-import { useOrchestrationCommand } from "~/state/use-orchestration-command";
+import { useThreadShell } from "~/state/entities";
 import { BotFace } from "../bots/BotFace";
 import { threadBotMenu } from "../threadActionMenu.logic";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
-import { toastManager } from "../ui/toast";
 import { botComposerSkills } from "./composerBotItems";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
@@ -52,38 +37,6 @@ export function useComposerBotSkills(
   const loadedSkills = useBotSkills(environmentId, bot?.id ?? null).data;
   if (bot === null) return { skills: null, loaded: true };
   return { skills: botComposerSkills(loadedSkills ?? [], bot), loaded: loadedSkills !== null };
-}
-
-/**
- * Gives a thread to another bot, or to none. A server older than this app may not know how,
- * so the failure then asks to update it.
- */
-export function useSetThreadBot() {
-  const gt = useGT();
-  const m = useMessages();
-  const serverConfigs = useServerConfigs();
-  const setBot = useOrchestrationCommand(threadEnvironment.setBot, { reportFailure: false });
-  return async (threadRef: ScopedThreadRef, botId: BotId | null) => {
-    const result = await setBot({
-      environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, botId },
-    });
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-    const gap = resolveConnectionVersionGap({
-      serverVersion: serverConfigs.get(threadRef.environmentId)?.environment.serverVersion,
-      appVersion: APP_VERSION,
-      serverUpdateRequired: false,
-    });
-    toastManager.add({
-      type: "error",
-      title: gt`Could not switch bots`,
-      description:
-        gap?.side === "server"
-          ? gt`This environment runs Yunoo ${{ serverVersion: gap.serverVersion }}. Update it to ${{ appVersion: gap.appVersion }} to switch a thread's bot.`
-          : (thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-            gt`Check the connection and try again.`),
-    });
-  };
 }
 
 export function useComposerBot(input: {

@@ -33,7 +33,7 @@ import {
   threadBotMenu,
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
-import { useSetThreadBot } from "../components/chat/ComposerBotPicker";
+import { useSetThreadBot } from "./useSetThreadBot";
 import { useEnvironmentBots } from "../state/bots";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";

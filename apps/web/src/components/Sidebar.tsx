@@ -207,7 +207,7 @@ import {
   threadActionRequiresOperate,
   threadBotMenu,
 } from "./threadActionMenu.logic";
-import { useSetThreadBot } from "./chat/ComposerBotPicker";
+import { useSetThreadBot } from "../hooks/useSetThreadBot";
 import { useEnvironmentBots } from "../state/bots";
 import {
   closeThreadPopout,
