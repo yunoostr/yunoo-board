@@ -2336,7 +2336,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           pendingWake !== null &&
           openToolTurn === undefined &&
           !interactiveUiRequest &&
-          !String(event["type"]).startsWith("Yunoo.") &&
+          !String(event["type"]).startsWith("yunoo.") &&
           event["type"] !== "response"
         ) {
           pendingWake.events.push(event);

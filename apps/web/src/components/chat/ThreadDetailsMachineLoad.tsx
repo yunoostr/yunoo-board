@@ -127,7 +127,7 @@ function DiskTooltip({
               <span className="flex min-w-0 items-baseline gap-1.5">
                 <span className="truncate text-foreground">{disk.displayName}</span>
                 {disk.isYunooStorage ? (
-                  <span className="shrink-0 text-3xs text-muted-foreground">yunoo</span>
+                  <span className="shrink-0 text-3xs text-muted-foreground">Yunoo</span>
                 ) : null}
               </span>
               <span className="whitespace-nowrap text-end text-foreground/80">

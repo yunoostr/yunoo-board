@@ -8691,8 +8691,8 @@
   "1b97c33e42a717f1": "O ambiente do rascunho não está disponível para limpar a transcrição.",
   "1db011556ef33d67": "A transcrição original foi adicionada.",
   "6efe47ed9a984825": "Falha ao limpar a transcrição",
-  "3883247dce9bc474": "The yunoo command is unavailable.",
-  "4f151467c72d866a": "Failed to load the yunoo command state.",
+  "7dc7eebf1dd5237a": "The Yunoo command is unavailable.",
+  "0b4e0bd8517e2b8d": "Failed to load the Yunoo command state.",
   "9b0bc9933df21dd0": "O acesso à rede do desktop não está disponível.",
   "cd762e21e23327b2": "Falha ao carregar o estado de exposição do servidor do desktop.",
   "fdc822182cb2f080": "Falha ao carregar os endpoints anunciados do desktop.",
@@ -15643,15 +15643,15 @@
       "v": "v"
     }
   ],
-  "8fd1f18400699104": "Could not install yunoo",
-  "81e49e4564a9829e": "Could not remove yunoo",
-  "50645b985278db11": "Could not add yunoo to PATH",
-  "a3e2a61eb9a41268": [
-    "Another yunoo at ",
+  "6465ade22a661a0f": "Could not install Yunoo",
+  "b091c93857e111ec": "Could not remove Yunoo",
+  "aa158baf8e031bd5": "Could not add Yunoo to PATH",
+  "3d982760ba9a4e57": [
+    "Another Yunoo at ",
     ["path"],
-    " runs first in a new terminal. Remove it to use yunoo's."
+    " runs first in a new terminal. Remove it to use Yunoo's."
   ],
-  "07b8d55ed76cf4f9": "Run yunoo's CLI as `yunoo` from any terminal.",
+  "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": ["Instalado em ", ["path"], ". Abra um novo terminal para usá-lo."],
   "08a21c563e58a6e1": [
     "Instalado em ",
@@ -20634,7 +20634,7 @@
   "d503b7b5c884e329": "títulos gerados de threads prompt estilo personalizado nomenclatura renomear gerar novamente",
   "f62679be23ad43cc": "sobre versão atualizar código-fonte recompilar",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
-  "97d910c138236f74": "Comando yunoo",
+  "0ebc04ee4cb16879": "Comando Yunoo",
   "53950e7deed2d40e": "cli terminal shell path instalar linha de comando",
   "91b2507cf21becbe": "App móvel",
   "9fd00997254ee3c0": "celular tablet iPhone iPad iOS Android App Store Google Play QR",

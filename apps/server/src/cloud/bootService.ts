@@ -107,7 +107,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=yunoo server",
+    "Description=Yunoo server",
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",

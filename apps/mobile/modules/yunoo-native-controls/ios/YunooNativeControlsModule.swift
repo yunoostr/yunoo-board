@@ -362,7 +362,7 @@ public final class YunooNativeControlsModule: Module {
         promise.reject(NSError(
           domain: "YunooNativePhotos",
           code: 1,
-          userInfo: [NSLocalizedDescriptionKey: "Allow yunoo to add photos in Settings."]
+          userInfo: [NSLocalizedDescriptionKey: "Allow Yunoo to add photos in Settings."]
         ))
         return
       }

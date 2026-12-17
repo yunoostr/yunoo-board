@@ -233,7 +233,7 @@ const probeFailure = (
   }
   return new PeerLinkError({
     reason: "not_a_yunoo_environment",
-    message: `${origin} answered, but not as a yunoo environment this version understands.`,
+    message: `${origin} answered, but not as a Yunoo environment this version understands.`,
   });
 };
 
@@ -590,7 +590,7 @@ const make = Effect.gen(function* () {
     if (!linkLimitsHold(peer)) {
       return yield* new PeerLinkError({
         reason: "incompatible",
-        message: `${peer.label} runs a yunoo version that cannot keep a linked agent's limits. Update it, then link again.`,
+        message: `${peer.label} runs a Yunoo version that cannot keep a linked agent's limits. Update it, then link again.`,
       });
     }
     const issued = yield* signIn(primary, input, `${LINK_CLIENT_NAME_PREFIX}${self.label}`);
@@ -825,7 +825,7 @@ const make = Effect.gen(function* () {
       if (!linkLimitsHold(peer)) {
         return yield* new PeerLinkError({
           reason: "incompatible",
-          message: `${link.label} runs a yunoo version that cannot keep a linked agent's limits. Update it, then link again.`,
+          message: `${link.label} runs a Yunoo version that cannot keep a linked agent's limits. Update it, then link again.`,
         });
       }
       return {

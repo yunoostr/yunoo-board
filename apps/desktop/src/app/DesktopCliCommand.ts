@@ -288,7 +288,7 @@ export const make = Effect.gen(function* () {
     Effect.provideService(FileSystem.FileSystem, fs),
     Effect.flatMap(
       Option.match({
-        onNone: () => Effect.fail(fail(`Could not set up the yunoo launcher at ${launcher}.`)),
+        onNone: () => Effect.fail(fail(`Could not set up the Yunoo launcher at ${launcher}.`)),
         onSome: () => Effect.void,
       }),
     ),
@@ -311,7 +311,7 @@ export const make = Effect.gen(function* () {
           .writeFileString(pendingPathMarker, `${binDirectory}\n`)
           .pipe(
             Effect.mapError(() =>
-              fail("Could not record yunoo on your PATH, so it was left unchanged."),
+              fail("Could not record Yunoo on your PATH, so it was left unchanged."),
             ),
           );
         // PowerShell can fail after setting PATH (e.g. on the change notification), so the pending
@@ -334,7 +334,7 @@ export const make = Effect.gen(function* () {
       if (!present || (!(yield* exists(ownedPathMarker)) && (yield* exists(pendingPathMarker)))) {
         yield* fs
           .writeFileString(ownedPathMarker, `${binDirectory}\n`)
-          .pipe(Effect.mapError(() => fail("Added yunoo to your PATH but could not record it.")));
+          .pipe(Effect.mapError(() => fail("Added Yunoo to your PATH but could not record it.")));
         yield* fs.remove(pendingPathMarker).pipe(Effect.ignore);
       }
       return yield* state;
@@ -349,7 +349,7 @@ export const make = Effect.gen(function* () {
     // Our own link into another yunoo home runs first too; it is the one this install updates.
     if (Option.isSome(shadowedBy) && shadowedBy.value !== replaced) {
       return yield* fail(
-        `Another yunoo at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
+        `Another Yunoo at ${shadowedBy.value} runs first in a new terminal. Remove it, or run the launcher directly at ${launcher}.`,
       );
     }
     // An old link of ours is updated where it is, so a yunoo that works now keeps working. It is
@@ -427,11 +427,12 @@ export const make = Effect.gen(function* () {
       return yield* fail("Install the yunoo command first.");
     }
     const setup = startupLine(installed.value);
-    if (setup === undefined) return yield* fail("yunoo cannot add yunoo to this shell's PATH.");
+    if (setup === undefined)
+      return yield* fail("Yunoo cannot add its command to this shell's PATH.");
     const shadowedBy = yield* foreignFirstOnPath;
     if (Option.isSome(shadowedBy)) {
       return yield* fail(
-        `Another yunoo at ${shadowedBy.value} runs first; yunoo leaves it in place.`,
+        `Another Yunoo at ${shadowedBy.value} runs first; Yunoo leaves it in place.`,
       );
     }
     if (!(yield* folderOnPath(installed.value)) && !(yield* hasLine(setup))) {
@@ -439,7 +440,7 @@ export const make = Effect.gen(function* () {
         Effect.andThen(
           fs.writeFileString(setup.path, `\n# Added by yunoo\n${setup.line}\n`, { flag: "a" }),
         ),
-        Effect.mapError(() => fail(`Could not add yunoo to ${setup.file}.`)),
+        Effect.mapError(() => fail(`Could not add Yunoo to ${setup.file}.`)),
       );
     }
     return yield* state;
@@ -458,7 +459,7 @@ export const make = Effect.gen(function* () {
       if (existing !== undefined) {
         const target = yield* fs.readLink(existing).pipe(Effect.option);
         if (Option.getOrUndefined(target) !== launcher) {
-          return yield* logInfo("left another yunoo app's yunoo command in place", {
+          return yield* logInfo("left another Yunoo app's Yunoo command in place", {
             existing,
           });
         }
@@ -471,7 +472,7 @@ export const make = Effect.gen(function* () {
           const present =
             (yield* exists(other)) || Option.isSome(yield* fs.readLink(other).pipe(Effect.option));
           if (present && (windows || !(yield* isOurLink(other)))) {
-            return yield* logInfo("left the yunoo command to Settings beside another yunoo", {
+            return yield* logInfo("left the Yunoo command to Settings beside another Yunoo", {
               other,
             });
           }

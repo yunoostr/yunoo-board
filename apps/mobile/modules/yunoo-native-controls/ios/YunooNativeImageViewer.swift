@@ -870,7 +870,7 @@ final class YunooImageViewerController: UIViewController, UIScrollViewDelegate, 
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { [weak self] status in
       guard status == .authorized || status == .limited else {
         cleanUp()
-        DispatchQueue.main.async { self?.showSaveError("Allow yunoo to add photos in Settings.") }
+        DispatchQueue.main.async { self?.showSaveError("Allow Yunoo to add photos in Settings.") }
         return
       }
       PHPhotoLibrary.shared().performChanges({

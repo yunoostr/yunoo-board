@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="516" viewBox="0 0 960 516" role="img" aria-labelledby="t d">
 <title id="t">Architecture at a glance</title>
-<desc id="d">Desktop, web and mobile clients talk to the yunoo server over WebSocket. The server holds the bots, orchestration and state, and drives provider CLIs such as Claude Code, Codex, OpenCode and other ACP agents installed on your machine.</desc>
+<desc id="d">Desktop, web and mobile clients talk to the Yunoo server over WebSocket. The server holds the bots, orchestration and state, and drives provider CLIs such as Claude Code, Codex, OpenCode and other ACP agents installed on your machine.</desc>
 <defs>
 <marker id="head" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#8a8a96"/></marker>
 <marker id="head-s" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0 0 5 10 10z" fill="#8a8a96"/></marker>

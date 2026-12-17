@@ -84,7 +84,7 @@ The desktop app updates itself ([Updating Yunoo](./updating.md#update-the-deskto
 
 ### The `yunoo` command
 
-The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → yunoo command**); it updates with the app. Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `yunoo` and sets it up on first launch (manage anytime under **Settings → About → Yunoo command**); it updates with the app. Use **Add to PATH** if needed, then open a new terminal.
 
 - **Open a folder in the running desktop app**: Run `yunoo app` (or `yunoo app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 

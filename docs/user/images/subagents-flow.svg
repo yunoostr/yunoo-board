@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="360" viewBox="0 0 960 360" role="img" aria-labelledby="title desc">
   <title id="title">Two kinds of subagents</title>
-  <desc id="desc">A parent thread starts a yunoo-delegated subagent with delegate_task, which has its own composer, or a provider starts a native subagent, which is read-only. You message the delegated subagent directly, and you message the parent for a native one.</desc>
+  <desc id="desc">A parent thread starts a Yunoo-delegated subagent with delegate_task, which has its own composer, or a provider starts a native subagent, which is read-only. You message the delegated subagent directly, and you message the parent for a native one.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10z" fill="#38a8f5"/>
@@ -23,7 +23,7 @@
 
   <text x="330" y="40" class="eyebrow">SUBAGENT</text>
   <rect x="330" y="60" width="300" height="108" rx="10" class="card"/>
-  <text x="350" y="90" class="label">yunoo-delegated</text>
+  <text x="350" y="90" class="label">Yunoo-delegated</text>
   <text x="350" y="112" class="sub">Started with delegate_task</text>
   <text x="350" y="132" class="sub">Other model, worktree or linked machine</text>
   <text x="350" y="152" class="sub">Never exceeds the parent's permission mode</text>

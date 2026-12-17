@@ -7945,8 +7945,8 @@
   "1b97c33e42a717f1": "草稿所在环境不可用，无法整理转写内容。",
   "1db011556ef33d67": "已添加原始转写文本。",
   "6efe47ed9a984825": "转写文本整理失败",
-  "3883247dce9bc474": "The yunoo command is unavailable.",
-  "4f151467c72d866a": "Failed to load the yunoo command state.",
+  "7dc7eebf1dd5237a": "The Yunoo command is unavailable.",
+  "0b4e0bd8517e2b8d": "Failed to load the Yunoo command state.",
   "9b0bc9933df21dd0": "桌面网络访问不可用。",
   "cd762e21e23327b2": "无法加载桌面服务器开放状态。",
   "fdc822182cb2f080": "无法加载桌面应用公布的端点。",
@@ -14528,15 +14528,15 @@
       "v": "v"
     }
   ],
-  "8fd1f18400699104": "Could not install yunoo",
-  "81e49e4564a9829e": "Could not remove yunoo",
-  "50645b985278db11": "Could not add yunoo to PATH",
-  "a3e2a61eb9a41268": [
-    "Another yunoo at ",
+  "6465ade22a661a0f": "Could not install Yunoo",
+  "b091c93857e111ec": "Could not remove Yunoo",
+  "aa158baf8e031bd5": "Could not add Yunoo to PATH",
+  "3d982760ba9a4e57": [
+    "Another Yunoo at ",
     ["path"],
-    " runs first in a new terminal. Remove it to use yunoo's."
+    " runs first in a new terminal. Remove it to use Yunoo's."
   ],
-  "07b8d55ed76cf4f9": "Run yunoo's CLI as `yunoo` from any terminal.",
+  "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": ["已安装在 ", ["path"], "。打开新终端即可使用。"],
   "08a21c563e58a6e1": [
     "已安装在 ",
@@ -19301,7 +19301,7 @@
   "d503b7b5c884e329": "生成 会话标题 提示词 自定义 风格 命名 重命名 重新生成",
   "f62679be23ad43cc": "关于 版本 更新 源代码 重新构建",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
-  "97d910c138236f74": "yunoo 命令",
+  "0ebc04ee4cb16879": "Yunoo 命令",
   "53950e7deed2d40e": "cli 终端 shell 路径 安装 命令行",
   "91b2507cf21becbe": "移动应用",
   "9fd00997254ee3c0": "手机 平板 iPhone iPad iOS Android App Store Google Play 二维码 QR",

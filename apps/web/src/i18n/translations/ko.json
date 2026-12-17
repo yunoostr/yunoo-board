@@ -8109,8 +8109,8 @@
   "1b97c33e42a717f1": "초안의 환경을 사용할 수 없어 받아쓴 내용을 정리할 수 없습니다.",
   "1db011556ef33d67": "원본 받아쓰기 내용이 추가되었습니다.",
   "6efe47ed9a984825": "받아쓴 내용 정리 실패",
-  "3883247dce9bc474": "The yunoo command is unavailable.",
-  "4f151467c72d866a": "Failed to load the yunoo command state.",
+  "7dc7eebf1dd5237a": "The Yunoo command is unavailable.",
+  "0b4e0bd8517e2b8d": "Failed to load the Yunoo command state.",
   "9b0bc9933df21dd0": "데스크톱 네트워크 액세스를 사용할 수 없습니다.",
   "cd762e21e23327b2": "데스크톱 서버 노출 상태를 불러오지 못했습니다.",
   "fdc822182cb2f080": "알려진 데스크톱 엔드포인트를 불러오지 못했습니다.",
@@ -14761,15 +14761,15 @@
     },
     ")"
   ],
-  "8fd1f18400699104": "Could not install yunoo",
-  "81e49e4564a9829e": "Could not remove yunoo",
-  "50645b985278db11": "Could not add yunoo to PATH",
-  "a3e2a61eb9a41268": [
-    "Another yunoo at ",
+  "6465ade22a661a0f": "Could not install Yunoo",
+  "b091c93857e111ec": "Could not remove Yunoo",
+  "aa158baf8e031bd5": "Could not add Yunoo to PATH",
+  "3d982760ba9a4e57": [
+    "Another Yunoo at ",
     ["path"],
-    " runs first in a new terminal. Remove it to use yunoo's."
+    " runs first in a new terminal. Remove it to use Yunoo's."
   ],
-  "07b8d55ed76cf4f9": "Run yunoo's CLI as `yunoo` from any terminal.",
+  "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": [["path"], "에 설치되었습니다. 사용하려면 새 터미널을 여세요."],
   "08a21c563e58a6e1": [
     ["path"],
@@ -19615,7 +19615,7 @@
   "d503b7b5c884e329": "생성된 스레드 제목 프롬프트 사용자 지정 스타일 이름 지정 이름 바꾸기 다시 생성",
   "f62679be23ad43cc": "정보 버전 업데이트 소스 다시 빌드",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
-  "97d910c138236f74": "yunoo 명령",
+  "0ebc04ee4cb16879": "Yunoo 명령",
   "53950e7deed2d40e": "CLI 터미널 셸 경로 설치 명령줄",
   "91b2507cf21becbe": "모바일 앱",
   "9fd00997254ee3c0": "휴대폰 태블릿 iPhone iPad iOS Android App Store Google Play QR",

@@ -303,7 +303,7 @@ function packageFieldText(text: string, resolve: MessageResolver): string {
 
 // Only this filter message is translated. Any other message a filter returns shows as authored,
 // in English; messages the schema generates (pattern, length) never show, the generic text does.
-const MANAGED_FLAG_MESSAGE = /^yunoo manages (\S+) for (.+)\.$/;
+const MANAGED_FLAG_MESSAGE = /^Yunoo manages (\S+) for (.+)\.$/;
 
 // Filter messages are authored in English in the provider packages; this one carries values.
 export function rejectionText(

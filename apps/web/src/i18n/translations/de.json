@@ -2669,7 +2669,7 @@
   ],
   "b3ac135e9054ab6b": "Dieser Client benötigt einen neueren Server. Aktualisiere Yunoo auf host, um dich zu verbinden.",
   "061db4286660c980": "Dieses Gerät ist offline",
-  "74d8573a8543fd2f": "host verwendet eine ältere yunoo-Version",
+  "74d8573a8543fd2f": "host verwendet eine ältere Yunoo-Version",
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
@@ -2741,7 +2741,7 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
-  "543230cd5c955ce8": "Unter dieser Adresse läuft jetzt eine andere yunoo-Installation (actual, nicht expected). Entferne diese Verbindung und füge sie erneut hinzu.",
+  "543230cd5c955ce8": "Unter dieser Adresse läuft jetzt eine andere Yunoo-Installation (actual, nicht expected). Entferne diese Verbindung und füge sie erneut hinzu.",
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
@@ -2942,7 +2942,7 @@
   "805d4132c9755233": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "ee8f10f9673d9aa2": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "97ecf466ac79272d": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "54d02be571f6c6e0": "Der yunoo-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "54d02be571f6c6e0": "Der Yunoo-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "80f2e896f90df81a": "Die Umgebung ist nicht verbunden.",
   "83297c79d5753217": "Diese Umgebung ist nicht verbunden.",
   "e97081b544864b59": "Committen",
@@ -4265,12 +4265,12 @@
     [
       "statusselect",
       {
-        "completed": "yunoo-Threads erstellt",
-        "declined": "Erstellen von yunoo-Threads abgelehnt",
-        "failed": "yunoo-Threads konnten nicht erstellt werden",
-        "inProgress": "yunoo-Threads werden erstellt",
-        "other": "yunoo-Threads werden erstellt",
-        "stopped": "Erstellen von yunoo-Threads abgebrochen"
+        "completed": "Yunoo-Threads erstellt",
+        "declined": "Erstellen von Yunoo-Threads abgelehnt",
+        "failed": "Yunoo-Threads konnten nicht erstellt werden",
+        "inProgress": "Yunoo-Threads werden erstellt",
+        "other": "Yunoo-Threads werden erstellt",
+        "stopped": "Erstellen von Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -4278,12 +4278,12 @@
     [
       "statusselect",
       {
-        "completed": "yunoo-Thread gestartet",
-        "declined": "Starten eines yunoo-Threads abgelehnt",
-        "failed": "yunoo-Thread konnte nicht gestartet werden",
-        "inProgress": "yunoo-Thread wird gestartet",
-        "other": "yunoo-Thread wird gestartet",
-        "stopped": "Starten eines yunoo-Threads abgebrochen"
+        "completed": "Yunoo-Thread gestartet",
+        "declined": "Starten eines Yunoo-Threads abgelehnt",
+        "failed": "Yunoo-Thread konnte nicht gestartet werden",
+        "inProgress": "Yunoo-Thread wird gestartet",
+        "other": "Yunoo-Thread wird gestartet",
+        "stopped": "Starten eines Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -4291,12 +4291,12 @@
     [
       "statusselect",
       {
-        "completed": "yunoo-Threads aufgelistet",
-        "declined": "Auflisten von yunoo-Threads abgelehnt",
-        "failed": "yunoo-Threads konnten nicht aufgelistet werden",
-        "inProgress": "yunoo-Threads werden aufgelistet",
-        "other": "yunoo-Threads werden aufgelistet",
-        "stopped": "Auflisten von yunoo-Threads abgebrochen"
+        "completed": "Yunoo-Threads aufgelistet",
+        "declined": "Auflisten von Yunoo-Threads abgelehnt",
+        "failed": "Yunoo-Threads konnten nicht aufgelistet werden",
+        "inProgress": "Yunoo-Threads werden aufgelistet",
+        "other": "Yunoo-Threads werden aufgelistet",
+        "stopped": "Auflisten von Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -4304,12 +4304,12 @@
     [
       "statusselect",
       {
-        "completed": "yunoo-Thread gelesen",
-        "declined": "Lesen eines yunoo-Threads abgelehnt",
-        "failed": "yunoo-Thread konnte nicht gelesen werden",
-        "inProgress": "yunoo-Thread wird gelesen",
-        "other": "yunoo-Thread wird gelesen",
-        "stopped": "Lesen eines yunoo-Threads abgebrochen"
+        "completed": "Yunoo-Thread gelesen",
+        "declined": "Lesen eines Yunoo-Threads abgelehnt",
+        "failed": "Yunoo-Thread konnte nicht gelesen werden",
+        "inProgress": "Yunoo-Thread wird gelesen",
+        "other": "Yunoo-Thread wird gelesen",
+        "stopped": "Lesen eines Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -4317,12 +4317,12 @@
     [
       "statusselect",
       {
-        "completed": "An einen yunoo-Thread gesendet",
-        "declined": "Senden an einen yunoo-Thread abgelehnt",
-        "failed": "Senden an einen yunoo-Thread fehlgeschlagen",
-        "inProgress": "Wird an einen yunoo-Thread gesendet",
-        "other": "Wird an einen yunoo-Thread gesendet",
-        "stopped": "Senden an einen yunoo-Thread abgebrochen"
+        "completed": "An einen Yunoo-Thread gesendet",
+        "declined": "Senden an einen Yunoo-Thread abgelehnt",
+        "failed": "Senden an einen Yunoo-Thread fehlgeschlagen",
+        "inProgress": "Wird an einen Yunoo-Thread gesendet",
+        "other": "Wird an einen Yunoo-Thread gesendet",
+        "stopped": "Senden an einen Yunoo-Thread abgebrochen"
       }
     ]
   ],
@@ -4330,12 +4330,12 @@
     [
       "statusselect",
       {
-        "completed": "Auf einen yunoo-Thread gewartet",
-        "declined": "Warten auf einen yunoo-Thread abgelehnt",
-        "failed": "Warten auf einen yunoo-Thread fehlgeschlagen",
-        "inProgress": "Wartet auf einen yunoo-Thread",
-        "other": "Wartet auf einen yunoo-Thread",
-        "stopped": "Warten auf einen yunoo-Thread abgebrochen"
+        "completed": "Auf einen Yunoo-Thread gewartet",
+        "declined": "Warten auf einen Yunoo-Thread abgelehnt",
+        "failed": "Warten auf einen Yunoo-Thread fehlgeschlagen",
+        "inProgress": "Wartet auf einen Yunoo-Thread",
+        "other": "Wartet auf einen Yunoo-Thread",
+        "stopped": "Warten auf einen Yunoo-Thread abgebrochen"
       }
     ]
   ],
@@ -4371,12 +4371,12 @@
     [
       "statusselect",
       {
-        "completed": "Unterbrechung eines yunoo-Threads angefordert",
-        "declined": "Unterbrechen eines yunoo-Threads abgelehnt",
-        "failed": "yunoo-Thread konnte nicht unterbrochen werden",
-        "inProgress": "yunoo-Thread wird unterbrochen",
-        "other": "yunoo-Thread wird unterbrochen",
-        "stopped": "Unterbrechen eines yunoo-Threads abgebrochen"
+        "completed": "Unterbrechung eines Yunoo-Threads angefordert",
+        "declined": "Unterbrechen eines Yunoo-Threads abgelehnt",
+        "failed": "Yunoo-Thread konnte nicht unterbrochen werden",
+        "inProgress": "Yunoo-Thread wird unterbrochen",
+        "other": "Yunoo-Thread wird unterbrochen",
+        "stopped": "Unterbrechen eines Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -5028,12 +5028,12 @@
     [
       "statusselect",
       {
-        "completed": "Metadaten des yunoo-Threads aktualisiert",
-        "declined": "Aktualisieren der Metadaten des yunoo-Threads abgelehnt",
-        "failed": "Metadaten des yunoo-Threads konnten nicht aktualisiert werden",
-        "inProgress": "Metadaten des yunoo-Threads werden aktualisiert",
-        "other": "Metadaten des yunoo-Threads werden aktualisiert",
-        "stopped": "Aktualisieren der Metadaten des yunoo-Threads abgebrochen"
+        "completed": "Metadaten des Yunoo-Threads aktualisiert",
+        "declined": "Aktualisieren der Metadaten des Yunoo-Threads abgelehnt",
+        "failed": "Metadaten des Yunoo-Threads konnten nicht aktualisiert werden",
+        "inProgress": "Metadaten des Yunoo-Threads werden aktualisiert",
+        "other": "Metadaten des Yunoo-Threads werden aktualisiert",
+        "stopped": "Aktualisieren der Metadaten des Yunoo-Threads abgebrochen"
       }
     ]
   ],
@@ -5626,15 +5626,15 @@
   "40c8e225eed10ca7": "Geplante Aufgabe aktualisieren",
   "0e50139ae52e8574": "Geplante Aufgabe löschen",
   "426e688beafeafb5": "Nach einem Geheimnis fragen",
-  "7eabcf1eccd4fade": "yunoo-Threads erstellen",
-  "920aa5205611405d": "yunoo-Thread starten",
-  "802cc54cd5efd77b": "yunoo-Threads auflisten",
-  "16c945d4f9a2c687": "yunoo-Thread lesen",
-  "0497b0d45a592ae9": "An einen yunoo-Thread senden",
-  "c980875d7fbcb24d": "Auf einen yunoo-Thread warten",
+  "7eabcf1eccd4fade": "Yunoo-Threads erstellen",
+  "920aa5205611405d": "Yunoo-Thread starten",
+  "802cc54cd5efd77b": "Yunoo-Threads auflisten",
+  "16c945d4f9a2c687": "Yunoo-Thread lesen",
+  "0497b0d45a592ae9": "An einen Yunoo-Thread senden",
+  "c980875d7fbcb24d": "Auf einen Yunoo-Thread warten",
   "6c0f36e93d8e8707": "Workflow stoppen",
   "ad9eee7524568002": "Hintergrund-Wartevorgänge aktualisieren",
-  "086291095c6775ef": "yunoo-Thread unterbrechen",
+  "086291095c6775ef": "Yunoo-Thread unterbrechen",
   "c2df5bdda884d8bc": "Thread an einen Git-Worktree übergeben",
   "d27ed5407327d529": "Worktree-Status des Threads abrufen",
   "fc504215ae399b8d": "Status des Vorschaubrowsers abrufen",
@@ -5681,7 +5681,7 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
-  "223c0eb03c107afb": "Metadaten des yunoo-Threads aktualisieren",
+  "223c0eb03c107afb": "Metadaten des Yunoo-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
   "289a225a6b746ff3": "Vorschau-Tab schließen",
@@ -6290,7 +6290,7 @@
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
-  "aceb27cbceeb97ab": "Aktualisiere den yunoo-Server dieser Umgebung, um Nebenchats zu nutzen.",
+  "aceb27cbceeb97ab": "Aktualisiere den Yunoo-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "04c97ae61f290b83": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "48b6684ebd5e0190": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
   "f8abce94738017ae": "Kontext konnte nicht komprimiert werden.",
@@ -6663,7 +6663,7 @@
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
   "0b9f7b7a24d4faf3": ["Rechner, ", ["label"]],
-  "d69fb46d3f00611b": "yunoo-Umgebung",
+  "d69fb46d3f00611b": "Yunoo-Umgebung",
   "6f06b922ea9c03e7": "Rechner nicht in dieser App",
   "ad68fc61081a248e": "Cloud-VM",
   "4d1054ac404cc03d": "Linux/WSL",
@@ -7307,7 +7307,7 @@
   "d71dae2d1974f886": ["Drücke ", ["shortcut"], " erneut zum Beenden"],
   "95edd468c7119d8f": "Ansicht konnte nicht wieder geöffnet werden",
   "158a785cabe10dda": "Arbeitsbereichspanel",
-  "0c6bfcfcecfa8813": "Browservorschauen sind nur in der yunoo-Desktop-App verfügbar.",
+  "0c6bfcfcecfa8813": "Browservorschauen sind nur in der Yunoo-Desktop-App verfügbar.",
   "0391227db64b87f9": "Terminals sind nur aus einem Projekt-Thread verfügbar.",
   "102c7f0fb471514a": "Dateien sind nur verfügbar, wenn ein Projekt geöffnet ist.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
@@ -7984,7 +7984,7 @@
   "5413f25ee25f4634": "Willkommen bei",
   "a6253b7d50105825": "Deine Bots programmieren. Du entscheidest. Erstelle einen ersten Bot, gib ihm einen Job und übertrage ihm eine Aufgabe.",
   "001f536877bb2052": "Meinen ersten Bot erstellen",
-  "00826fda613f543b": "Mit einem yunoo-Server verbinden",
+  "00826fda613f543b": "Mit einem Yunoo-Server verbinden",
   "afe27a6f6f6d3a2e": "Vier Vorlagen bereit: Webentwicklung, Reviewer, Backend, Teamleiter",
   "f49a87f1d9610d58": "Läuft, wenn ein Worktree-Thread startet und wenn sein Ordner wiederhergestellt wird",
   "98afc858aabb8604": "Läuft, wenn der Worktree eines Threads entfernt wird",
@@ -8202,7 +8202,7 @@
     ["label"],
     ", einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu."
   ],
-  "610935ca1ed1fe87": "label verwendet Yunoo serverVersion, dieser Desktop aber appVersion, und der Server konnte die Kopplung nicht annehmen. Starte den yunoo-Server auf label neu, damit er appVersion verwendet, und versuche es dann erneut.",
+  "610935ca1ed1fe87": "label verwendet Yunoo serverVersion, dieser Desktop aber appVersion, und der Server konnte die Kopplung nicht annehmen. Starte den Yunoo-Server auf label neu, damit er appVersion verwendet, und versuche es dann erneut.",
   "584160a2f4e6cbc8": [
     "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: ",
     ["cause"]
@@ -8700,8 +8700,8 @@
   "1b97c33e42a717f1": "Die Umgebung des Entwurfs ist für die Transkriptbereinigung nicht verfügbar.",
   "1db011556ef33d67": "Das ursprüngliche Transkript wurde eingefügt.",
   "6efe47ed9a984825": "Transkriptbereinigung fehlgeschlagen",
-  "3883247dce9bc474": "The yunoo command is unavailable.",
-  "4f151467c72d866a": "Failed to load the yunoo command state.",
+  "7dc7eebf1dd5237a": "The Yunoo command is unavailable.",
+  "0b4e0bd8517e2b8d": "Failed to load the Yunoo command state.",
   "9b0bc9933df21dd0": "Netzwerkzugriff des Desktops ist nicht verfügbar.",
   "cd762e21e23327b2": "Der Freigabestatus des Desktop-Servers konnte nicht geladen werden.",
   "fdc822182cb2f080": "Die angebotenen Desktop-Endpunkte konnten nicht geladen werden.",
@@ -10038,9 +10038,9 @@
   "88e63f144acff25e": "Vorlesen beenden",
   "912fdb97fe4427d7": "Sprachausgabe abbrechen",
   "6f0e108a57a89d78": "Pull Requests nicht verfügbar",
-  "3f647270f681ba63": "Aktualisiere den yunoo-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
+  "3f647270f681ba63": "Aktualisiere den Yunoo-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "9d4dd7d1d3c2c1bf": "Issues nicht verfügbar",
-  "0245737d5625a9e1": "Aktualisiere den yunoo-Server dieser Umgebung, um Issues zu durchsuchen.",
+  "0245737d5625a9e1": "Aktualisiere den Yunoo-Server dieser Umgebung, um Issues zu durchsuchen.",
   "d11234c744676a1e": [["label"], " anzeigen"],
   "993dcd04611f9571": "Sicher speichern",
   "37369a29116b293b": "Zurück zu Subagenten",
@@ -12819,7 +12819,7 @@
   ],
   "ea8745cfdf25286d": "Cookies löschen",
   "2f7b5572591cd41e": "Cache leeren",
-  "834a260f4434488e": "Die Vorschau ist nur in der yunoo-Desktop-App verfügbar.",
+  "834a260f4434488e": "Die Vorschau ist nur in der Yunoo-Desktop-App verfügbar.",
   "4c3c081c81a78125": "Kopple diesen Client erneut mit Vorschauzugriff, um Browservorschauen zu steuern.",
   "62b5ae473fdf126c": [["url"], " aus dem Verlauf entfernen"],
   "88520f583bd9918c": "Details ausblenden",
@@ -12888,7 +12888,7 @@
   "b0a1af4e89b4e8f3": "Das ausgewählte Element konnte nicht erfasst werden",
   "41ac21fdaa637d6d": "Die Anmerkung wurde ohne Screenshot behalten.",
   "9549a160004549ab": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "f7b22ca3aea919d8": "Dieser Tab ist in der yunoo-Desktop-App geöffnet.",
+  "f7b22ca3aea919d8": "Dieser Tab ist in der Yunoo-Desktop-App geöffnet.",
   "f106196e1bc1a00a": "Vorschau kann nicht ausgelagert werden",
   "0e3e43dd1a4b9723": "Schwebende Browservorschau",
   "8e68e7854bab1b9f": "Ausgelagerte Vorschau schließen",
@@ -14574,7 +14574,7 @@
   "a29603c0eaad2794": "Pull Requests durchsuchen oder label:bug",
   "15ee8bc75c1646fe": "Wähle zuerst einen Pull Request",
   "73b5306b70c02abc": "Pull Requests werden geladen…",
-  "58c8780ebdc13bb5": "Aktualisiere deine yunoo-Server, um Pull Requests zu durchsuchen.",
+  "58c8780ebdc13bb5": "Aktualisiere deine Yunoo-Server, um Pull Requests zu durchsuchen.",
   "afacf4f25b6a2a2a": [["error"], " Die zuletzt geladenen Pull Requests werden angezeigt."],
   "0dbb6316a2cd3f42": "Pull Requests werden aktualisiert",
   "46980a32845968e2": "Weitere werden geladen",
@@ -14981,7 +14981,7 @@
   "20f3cb39c1f669d7": "ACP-Anbieter konnte nicht deaktiviert werden",
   "47d6ece51d3ebbb2": "Abmelden vom ACP-Agenten fehlgeschlagen",
   "d625821545e3ae43": "Native Sitzungen",
-  "86de57bd876e365f": "Unterhaltungen des Agenten als yunoo-Threads fortsetzen.",
+  "86de57bd876e365f": "Unterhaltungen des Agenten als Yunoo-Threads fortsetzen.",
   "e516960215bf709e": "Füge ein Projekt hinzu, bevor du Sitzungen importierst.",
   "8b3cdd5bc557db66": "Wird abgemeldet",
   "5271f62a8c9e39ef": "Abmelden",
@@ -15643,15 +15643,15 @@
       "v": "v"
     }
   ],
-  "8fd1f18400699104": "Could not install yunoo",
-  "81e49e4564a9829e": "Could not remove yunoo",
-  "50645b985278db11": "Could not add yunoo to PATH",
-  "a3e2a61eb9a41268": [
-    "Another yunoo at ",
+  "6465ade22a661a0f": "Could not install Yunoo",
+  "b091c93857e111ec": "Could not remove Yunoo",
+  "aa158baf8e031bd5": "Could not add Yunoo to PATH",
+  "3d982760ba9a4e57": [
+    "Another Yunoo at ",
     ["path"],
-    " runs first in a new terminal. Remove it to use yunoo's."
+    " runs first in a new terminal. Remove it to use Yunoo's."
   ],
-  "07b8d55ed76cf4f9": "Run yunoo's CLI as `yunoo` from any terminal.",
+  "f0f05fcc7569177b": "Run Yunoo's CLI as `yunoo` from any terminal.",
   "497204e7b2dfae2d": [
     "Installiert unter ",
     ["path"],
@@ -16160,7 +16160,7 @@
   "e2ac02a6e1c73828": [["signal"], " konnte nicht gesendet werden."],
   "ce6972cd8f367f64": [["signal"], " konnte nicht gesendet werden"],
   "ffdd21efa04271ce": "Prozess wurde bereits beendet",
-  "fd92e40437d474c2": "Der Prozess ist kein Unterprozess des yunoo-Servers. Er wurde möglicherweise bereits beendet.",
+  "fd92e40437d474c2": "Der Prozess ist kein Unterprozess des Yunoo-Servers. Er wurde möglicherweise bereits beendet.",
   "ed33043f6024489c": "Verbinde eine Umgebung, um die Diagnose zu sehen.",
   "09dcfad3da6317c4": "Diagnosezugriff wird geprüft…",
   "3eb589386105b027": "Laufende Prozesse",
@@ -16174,7 +16174,7 @@
   "d489f6ab9a0ef0cd": "Ressourcenverlauf",
   "2f19f17367b3ab23": "Ressourcenverlauf aktualisieren",
   "cb4cf9fd738f6d4d": "CPU-Zeit",
-  "44d5133f4325178a": "Ungefähre aktive CPU-Zeit des yunoo-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
+  "44d5133f4325178a": "Ungefähre aktive CPU-Zeit des Yunoo-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
   "683c45c1912cd9de": "Messwerte",
   "c3b9d0afcb711282": "Vom Server im Speicher gehaltene Prozessmesswerte. Der Server misst nur, solange die Diagnose geöffnet ist, und die Werte werden beim Neustart des Servers zurückgesetzt.",
   "6fc1033f8bf7f4ed": "Intervall",
@@ -16888,7 +16888,7 @@
   "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "1c1929d5704758d3": "Verknüpfte Umgebungen",
-  "aed000dcd004e06f": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des yunoo-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "aed000dcd004e06f": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des Yunoo-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "b43641ed4dc3539a": "Workflows",
   "1740c3938dd7faa9": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "a8db80235fa5f820": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
@@ -16899,7 +16899,7 @@
   "95afbf76479b6ceb": "Agenten erreichen HTTP-MCP-Server über Yunoo, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "889c35cc22f62748": "MCP-Gateway",
   "a9a30551ce8c448f": "Simlock-Geräte-Hosts",
-  "812caeae93029258": "Auf einem Mac neue Worktrees aus einem im yunoo-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "812caeae93029258": "Auf einem Mac neue Worktrees aus einem im Yunoo-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "bff0033ea41eb38e": [
     "Lass Agenten hier auf deinen anderen Rechnern arbeiten und deren Agenten hier. Schalte es für jeden Rechner ein und verknüpfe sie dann unter",
@@ -17951,7 +17951,7 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron Utility",
   "3cbac41eddac50a5": "Monitor",
-  "d4e9c38c58346df9": "yunoo-Prozess",
+  "d4e9c38c58346df9": "Yunoo-Prozess",
   "addc78bb457301d6": "Speicher-Bytes",
   "dbcb24b060cb8669": "Logische Bytes",
   "002cdca641ce0cb6": "Alle I/O-Bytes",
@@ -18086,7 +18086,7 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logische Bytes nach Vorgang",
-  "5480d1da193d4f85": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte yunoo-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
+  "5480d1da193d4f85": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte Yunoo-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
   "7df42b68a7c35187": ["Verbindung wird wiederhergestellt: ", ["error"]],
   "03c0131f9b8891fe": ["Verbindung fehlgeschlagen: ", ["error"]],
   "217b8df0fc8e3f8c": "Die Zwischenablage-API ist beim Kopieren der MCP-URL nicht verfügbar.",
@@ -19576,7 +19576,7 @@
   "4d6851557ad60082": "Nicht committete Änderungen",
   "768b9a26068535b1": "Bearbeitete versionierte Dateien",
   "80efb3b748eec039": [["counts"], " auf jedem Rechner"],
-  "fed85e846468f532": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den yunoo-Home-Ordner zu verwenden.",
+  "fed85e846468f532": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den Yunoo-Home-Ordner zu verwenden.",
   "d8db23c37e3b4683": "Worktree-Speicherort auf Standard zurücksetzen",
   "06488e13efb35ebc": "Worktree-Speicherort",
   "95e2dbc011342486": [["label"], " verringern"],
@@ -20641,7 +20641,7 @@
   "d503b7b5c884e329": "generierte thread-titel prompt benutzerdefiniert stil benennung umbenennen neu generieren",
   "f62679be23ad43cc": "über version update quellcode neu bauen",
   "bbc8e07e6d5d866f": "updates upgrade new version release github download restart",
-  "97d910c138236f74": "yunoo-Befehl",
+  "0ebc04ee4cb16879": "Yunoo-Befehl",
   "53950e7deed2d40e": "cli terminal shell pfad installieren kommandozeile",
   "91b2507cf21becbe": "Mobile App",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
@@ -20778,7 +20778,7 @@
   "ee108aaf16281eef": "draft",
   "2fbd421139ce3c29": "Zurück",
   "c4828c33d09ed09c": "Vorwärts",
-  "2c2c225af0044a1e": "yunoo-Startseite",
+  "2c2c225af0044a1e": "Yunoo-Startseite",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
     [

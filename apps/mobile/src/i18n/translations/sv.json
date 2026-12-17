@@ -928,7 +928,7 @@
   "06f372b474ad4cc7": "Miljön är offline",
   "d499607681259951": "Anslut igen för att läsa in ärenden.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
-  "0d517ed91b1aab81": "Uppdatera miljöns yunoo-server för att bläddra bland ärenden.",
+  "0d517ed91b1aab81": "Uppdatera miljöns Yunoo-server för att bläddra bland ärenden.",
   "a20baba0c6f9c47f": "Anslut en miljö",
   "6302509a41c43566": "Lägg till en miljö i Inställningar för att bläddra bland dess ärenden.",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
@@ -2374,7 +2374,7 @@
   "1c1929d5704758d3": "Länkade miljöer",
   "c7bf5f50c9f01bd4": "Låt agenter på en dator arbeta på dina andra datorer, och deras på den. Aktivera det på varje dator. När det är av startar inget nytt via en länk; pågående uppgifter slutförs.",
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
-  "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
+  "812caeae93029258": "På en Mac klonas nya worktrees från en utcheckning som cachas i Yunoo-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "e16a9dad2a2b646f": "Anslut en miljö för att prova dess betafunktioner.",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Flikordning",
@@ -6966,7 +6966,7 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "543230cd5c955ce8": "Den här adressen kör nu en annan yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
+  "543230cd5c955ce8": "Den här adressen kör nu en annan Yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
@@ -7138,7 +7138,7 @@
   "805d4132c9755233": "Versionerna har inte kontrollerats. Återanslut värden och kontrollera versionerna.",
   "ee8f10f9673d9aa2": "Uppdatering väntar. Nödvändiga verktyg installeras automatiskt nästa gång de används. Värden behöver nätverksåtkomst; en äldre installation används inte som reserv.",
   "97ecf466ac79272d": "Nödvändiga verktyg installeras automatiskt när de behövs. Att kontrollera versioner installerar eller startar ingenting.",
-  "54d02be571f6c6e0": "Den här miljöns yunoo-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
+  "54d02be571f6c6e0": "Den här miljöns Yunoo-server väljer versioner av enhetsverktygen för sig själv och sina SSH-värdar. Uppdatera den servern för att få nyare verktygsversioner; att bara uppdatera webbläsaren eller mobilappen uppdaterar inte en fjärrserver.",
   "80f2e896f90df81a": "Miljön är inte ansluten.",
   "83297c79d5753217": "Den här miljön är inte ansluten.",
   "e97081b544864b59": "Committa",
@@ -8385,12 +8385,12 @@
     [
       "statusselect",
       {
-        "completed": "Skapade yunoo-trådar",
-        "declined": "Avböjde att skapa yunoo-trådar",
-        "failed": "Kunde inte skapa yunoo-trådar",
-        "inProgress": "Skapar yunoo-trådar",
-        "other": "Skapar yunoo-trådar",
-        "stopped": "Slutade skapa yunoo-trådar"
+        "completed": "Skapade Yunoo-trådar",
+        "declined": "Avböjde att skapa Yunoo-trådar",
+        "failed": "Kunde inte skapa Yunoo-trådar",
+        "inProgress": "Skapar Yunoo-trådar",
+        "other": "Skapar Yunoo-trådar",
+        "stopped": "Slutade skapa Yunoo-trådar"
       }
     ]
   ],
@@ -8398,12 +8398,12 @@
     [
       "statusselect",
       {
-        "completed": "Startade en yunoo-tråd",
-        "declined": "Avböjde att starta en yunoo-tråd",
-        "failed": "Kunde inte starta en yunoo-tråd",
-        "inProgress": "Startar en yunoo-tråd",
-        "other": "Startar en yunoo-tråd",
-        "stopped": "Slutade starta en yunoo-tråd"
+        "completed": "Startade en Yunoo-tråd",
+        "declined": "Avböjde att starta en Yunoo-tråd",
+        "failed": "Kunde inte starta en Yunoo-tråd",
+        "inProgress": "Startar en Yunoo-tråd",
+        "other": "Startar en Yunoo-tråd",
+        "stopped": "Slutade starta en Yunoo-tråd"
       }
     ]
   ],
@@ -8411,12 +8411,12 @@
     [
       "statusselect",
       {
-        "completed": "Listade yunoo-trådar",
-        "declined": "Avböjde att lista yunoo-trådar",
-        "failed": "Kunde inte lista yunoo-trådar",
-        "inProgress": "Listar yunoo-trådar",
-        "other": "Listar yunoo-trådar",
-        "stopped": "Slutade lista yunoo-trådar"
+        "completed": "Listade Yunoo-trådar",
+        "declined": "Avböjde att lista Yunoo-trådar",
+        "failed": "Kunde inte lista Yunoo-trådar",
+        "inProgress": "Listar Yunoo-trådar",
+        "other": "Listar Yunoo-trådar",
+        "stopped": "Slutade lista Yunoo-trådar"
       }
     ]
   ],
@@ -8424,12 +8424,12 @@
     [
       "statusselect",
       {
-        "completed": "Läste en yunoo-tråd",
-        "declined": "Avböjde att läsa en yunoo-tråd",
-        "failed": "Kunde inte läsa en yunoo-tråd",
-        "inProgress": "Läser en yunoo-tråd",
-        "other": "Läser en yunoo-tråd",
-        "stopped": "Slutade läsa en yunoo-tråd"
+        "completed": "Läste en Yunoo-tråd",
+        "declined": "Avböjde att läsa en Yunoo-tråd",
+        "failed": "Kunde inte läsa en Yunoo-tråd",
+        "inProgress": "Läser en Yunoo-tråd",
+        "other": "Läser en Yunoo-tråd",
+        "stopped": "Slutade läsa en Yunoo-tråd"
       }
     ]
   ],
@@ -8437,12 +8437,12 @@
     [
       "statusselect",
       {
-        "completed": "Skickade till en yunoo-tråd",
-        "declined": "Avböjde att skicka till en yunoo-tråd",
-        "failed": "Kunde inte skicka till en yunoo-tråd",
-        "inProgress": "Skickar till en yunoo-tråd",
-        "other": "Skickar till en yunoo-tråd",
-        "stopped": "Slutade skicka till en yunoo-tråd"
+        "completed": "Skickade till en Yunoo-tråd",
+        "declined": "Avböjde att skicka till en Yunoo-tråd",
+        "failed": "Kunde inte skicka till en Yunoo-tråd",
+        "inProgress": "Skickar till en Yunoo-tråd",
+        "other": "Skickar till en Yunoo-tråd",
+        "stopped": "Slutade skicka till en Yunoo-tråd"
       }
     ]
   ],
@@ -8450,12 +8450,12 @@
     [
       "statusselect",
       {
-        "completed": "Väntade på en yunoo-tråd",
-        "declined": "Avböjde att vänta på en yunoo-tråd",
-        "failed": "Kunde inte vänta på en yunoo-tråd",
-        "inProgress": "Väntar på en yunoo-tråd",
-        "other": "Väntar på en yunoo-tråd",
-        "stopped": "Slutade vänta på en yunoo-tråd"
+        "completed": "Väntade på en Yunoo-tråd",
+        "declined": "Avböjde att vänta på en Yunoo-tråd",
+        "failed": "Kunde inte vänta på en Yunoo-tråd",
+        "inProgress": "Väntar på en Yunoo-tråd",
+        "other": "Väntar på en Yunoo-tråd",
+        "stopped": "Slutade vänta på en Yunoo-tråd"
       }
     ]
   ],
@@ -8491,12 +8491,12 @@
     [
       "statusselect",
       {
-        "completed": "Begärde avbrott av en yunoo-tråd",
-        "declined": "Avböjde att avbryta en yunoo-tråd",
-        "failed": "Kunde inte avbryta en yunoo-tråd",
-        "inProgress": "Avbryter en yunoo-tråd",
-        "other": "Avbryter en yunoo-tråd",
-        "stopped": "Slutade försöka avbryta en yunoo-tråd"
+        "completed": "Begärde avbrott av en Yunoo-tråd",
+        "declined": "Avböjde att avbryta en Yunoo-tråd",
+        "failed": "Kunde inte avbryta en Yunoo-tråd",
+        "inProgress": "Avbryter en Yunoo-tråd",
+        "other": "Avbryter en Yunoo-tråd",
+        "stopped": "Slutade försöka avbryta en Yunoo-tråd"
       }
     ]
   ],
@@ -9148,12 +9148,12 @@
     [
       "statusselect",
       {
-        "completed": "Uppdaterade yunoo-trådens metadata",
-        "declined": "Avböjde att uppdatera yunoo-trådens metadata",
-        "failed": "Kunde inte uppdatera yunoo-trådens metadata",
-        "inProgress": "Uppdaterar yunoo-trådens metadata",
-        "other": "Uppdaterar yunoo-trådens metadata",
-        "stopped": "Slutade uppdatera yunoo-trådens metadata"
+        "completed": "Uppdaterade Yunoo-trådens metadata",
+        "declined": "Avböjde att uppdatera Yunoo-trådens metadata",
+        "failed": "Kunde inte uppdatera Yunoo-trådens metadata",
+        "inProgress": "Uppdaterar Yunoo-trådens metadata",
+        "other": "Uppdaterar Yunoo-trådens metadata",
+        "stopped": "Slutade uppdatera Yunoo-trådens metadata"
       }
     ]
   ],
@@ -9735,15 +9735,15 @@
   "40c8e225eed10ca7": "Uppdatera en schemalagd uppgift",
   "0e50139ae52e8574": "Ta bort en schemalagd uppgift",
   "426e688beafeafb5": "Be om en hemlighet",
-  "7eabcf1eccd4fade": "Skapa yunoo-trådar",
-  "920aa5205611405d": "Starta en yunoo-tråd",
-  "802cc54cd5efd77b": "Lista yunoo-trådar",
-  "16c945d4f9a2c687": "Läs en yunoo-tråd",
-  "0497b0d45a592ae9": "Skicka till en yunoo-tråd",
-  "c980875d7fbcb24d": "Vänta på en yunoo-tråd",
+  "7eabcf1eccd4fade": "Skapa Yunoo-trådar",
+  "920aa5205611405d": "Starta en Yunoo-tråd",
+  "802cc54cd5efd77b": "Lista Yunoo-trådar",
+  "16c945d4f9a2c687": "Läs en Yunoo-tråd",
+  "0497b0d45a592ae9": "Skicka till en Yunoo-tråd",
+  "c980875d7fbcb24d": "Vänta på en Yunoo-tråd",
   "6c0f36e93d8e8707": "Stoppa ett arbetsflöde",
   "ad9eee7524568002": "Uppdatera bakgrundsväntan",
-  "086291095c6775ef": "Avbryt en yunoo-tråd",
+  "086291095c6775ef": "Avbryt en Yunoo-tråd",
   "c2df5bdda884d8bc": "Lämna över tråden till en git-worktree",
   "d27ed5407327d529": "Hämta trådens worktree-status",
   "fc504215ae399b8d": "Hämta förhandsvisningswebbläsarens status",
@@ -9790,7 +9790,7 @@
   "b8f026420851a65e": "Sök i trådinnehåll",
   "5f92fd5ae0997594": "Läs trådöverföringar",
   "51dba0dc3fafe4af": "Organisera en tråd",
-  "223c0eb03c107afb": "Uppdatera yunoo-trådens metadata",
+  "223c0eb03c107afb": "Uppdatera Yunoo-trådens metadata",
   "bfe15d7f26aa7012": "Lista arbetsytans grenar",
   "509b376752a0aaac": "Lista förhandsvisningsflikar",
   "289a225a6b746ff3": "Stäng en förhandsvisningsflik",
