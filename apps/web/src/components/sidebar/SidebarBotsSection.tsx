@@ -82,16 +82,19 @@ function BotThreadButton(props: {
         {props.orphanOf == null ? null : (
           <span
             data-testid={`sidebar-bot-thread-orphan-${thread.id}`}
-            className="flex items-center gap-1 truncate text-xs text-sidebar-muted-foreground"
+            className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground"
           >
             <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
-            {!isSubagentThread(thread)
-              ? props.orphanOf.parentTitle === null
-                ? gt`Started by another thread`
-                : gt`Started by ${{ title: props.orphanOf.parentTitle }}`
-              : props.orphanOf.parentTitle === null
-                ? gt`Subagent`
-                : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+            {/* A flex row ellipsizes no bare text: the label needs its own box. */}
+            <span className="truncate">
+              {!isSubagentThread(thread)
+                ? props.orphanOf.parentTitle === null
+                  ? gt`Started by another thread`
+                  : gt`Started by ${{ title: props.orphanOf.parentTitle }}`
+                : props.orphanOf.parentTitle === null
+                  ? gt`Subagent`
+                  : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+            </span>
           </span>
         )}
         {threadNeedsDecision(status) ? (
