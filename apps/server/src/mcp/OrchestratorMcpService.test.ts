@@ -2787,7 +2787,13 @@ describe("OrchestratorMcpService provider resolution", () => {
           const created = (yield* orchestrator.getThreadProjection(child.threadId)).thread;
           assert.deepEqual(created.originBot, { botId: BotId.make("arthur") });
           assert.equal(created.botId, undefined);
+          // The sidebar lists it under the thread that opened it.
+          assert.deepEqual(created.spawnedBy, { threadId: parentThreadId });
           assert.deepEqual(yield* service.createThreads(scope, request), first);
+          assert.deepEqual(
+            (yield* orchestrator.getThreadProjection(child.threadId)).thread.spawnedBy,
+            { threadId: parentThreadId },
+          );
 
           // The creation receipt exists, but this prompt has not been accepted yet.
           const withPrompt = {

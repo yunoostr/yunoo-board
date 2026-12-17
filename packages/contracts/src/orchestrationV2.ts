@@ -152,6 +152,12 @@ export const OrchestrationV2OriginBot = Schema.Struct({
 });
 export type OrchestrationV2OriginBot = typeof OrchestrationV2OriginBot.Type;
 
+/** The thread whose agent opened this one with `create_threads`. */
+export const OrchestrationV2SpawnedBy = Schema.Struct({
+  threadId: ThreadId,
+});
+export type OrchestrationV2SpawnedBy = typeof OrchestrationV2SpawnedBy.Type;
+
 export const OrchestrationV2DelegatedFrom = Schema.Struct({
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -656,6 +662,11 @@ export const OrchestrationV2AppThread = Schema.Struct({
    * apply here. Not this thread's bot: no memory, skills or card.
    */
   originBot: Schema.optional(OrchestrationV2OriginBot),
+  /**
+   * Stamped by the server on a thread an agent opens with `create_threads`. Absent on threads
+   * opened otherwise and on those written before it existed.
+   */
+  spawnedBy: Schema.optional(OrchestrationV2SpawnedBy),
   lastVisitedAt: Schema.NullOr(Schema.DateTimeUtc).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
@@ -2707,6 +2718,11 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
    * apply here. Not this thread's bot: no memory, skills or card.
    */
   originBot: Schema.optional(OrchestrationV2OriginBot),
+  /**
+   * Stamped by the server on a thread an agent opens with `create_threads`. Absent on threads
+   * opened otherwise and on those written before it existed.
+   */
+  spawnedBy: Schema.optional(OrchestrationV2SpawnedBy),
   lastVisitedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   opens: Schema.optional(LenientThreadOpens),
   titleRegeneration: Schema.optional(
@@ -2796,6 +2812,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   toolOverrides: OrchestrationV2ThreadShell.fields.toolOverrides,
   botId: OrchestrationV2ThreadShell.fields.botId,
   originBot: OrchestrationV2ThreadShell.fields.originBot,
+  spawnedBy: OrchestrationV2ThreadShell.fields.spawnedBy,
   lastVisitedAt: OrchestrationV2ThreadShell.fields.lastVisitedAt,
   opens: OrchestrationV2ThreadShell.fields.opens,
   titleRegeneration: OrchestrationV2ThreadShell.fields.titleRegeneration,
@@ -3714,6 +3731,8 @@ export const OrchestrationV2Command = Schema.Union([
     botId: Schema.optional(BotId),
     /** Only the server sets this, from the thread or linked bot an agent opens it from. */
     originBot: Schema.optional(OrchestrationV2OriginBot),
+    /** Only the server sets this, on a thread an agent opens with `create_threads`. */
+    spawnedBy: Schema.optional(OrchestrationV2SpawnedBy),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
     /** Only the server sets this; a client's thread.create never carries one. */

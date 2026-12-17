@@ -213,6 +213,12 @@ describe("botTasks", () => {
       lineage: { parentThreadId: ThreadId.make(parent), relationshipToParent: "subagent" },
       ...fields,
     });
+  // A thread an agent of `parent` opened with create_threads: no bot, only the bot it came from.
+  const worker = (id: string, parent: string, fields: Record<string, unknown> = {}) =>
+    shell(id, {
+      source: { originBot: { botId: arthur }, spawnedBy: { threadId: ThreadId.make(parent) } },
+      ...fields,
+    });
   const tasks = (shells: ReadonlyArray<ReturnType<typeof shell>>, bot = arthur) =>
     botTasks(shells as never, environmentId, bot).map((task) => ({
       id: task.thread.id,
@@ -272,6 +278,33 @@ describe("botTasks", () => {
     const chain = Array.from({ length: 20 }, (_, index) => sub(`s${index}`, `s${index + 1}`));
     const placed = tasks([shell("s20"), ...chain]).flatMap((task) => [task.id, ...task.children]);
     expect(new Set(placed).size).toBe(21);
+  });
+
+  it("nests workers and subagents under the same parent, two levels at most", () => {
+    expect(
+      tasks([shell("p"), worker("w", "p"), sub("a", "p"), sub("b", "w"), worker("v", "b")]),
+    ).toEqual([{ id: "p", children: ["w", "a", "b", "v"], dimmed: false, orphan: null }]);
+  });
+
+  it("leaves workers of a thread with no bot, and old workers with no link, off the bot", () => {
+    expect(tasks([shell("p", { source: {} }), worker("w", "p")])).toEqual([]);
+    expect(tasks([shell("w", { source: { originBot: { botId: arthur } } })])).toEqual([]);
+  });
+
+  it("keeps a worker at the root of its launcher's bot when the launcher is archived", () => {
+    const archived = shell("p", { archivedAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([archived, worker("w", "p"), sub("a", "w")])).toEqual([
+      { id: "w", children: ["a"], dimmed: false, orphan: { parentTitle: "p" } },
+    ]);
+    expect(tasks([worker("w", "gone")], camille)).toEqual([]);
+  });
+
+  it("lists a worker handed to a bot of its own under that bot", () => {
+    const handed = worker("w", "p", {
+      source: { botId: camille, spawnedBy: { threadId: ThreadId.make("p") } },
+    });
+    expect(tasks([shell("p"), handed]).map((task) => task.children)).toEqual([[]]);
+    expect(tasks([shell("p"), handed], camille).map((task) => task.id)).toEqual(["w"]);
   });
 
   it("shows a settled parent dimmed while a subagent runs, and hides it otherwise", () => {

@@ -89,6 +89,8 @@ it("stamps authoritative provenance on commands that create threads or messages"
     botId: BotId.make("arthur"),
     // Nor the bot whose automation limits it keeps: the server reads that from the caller.
     originBot: { botId: BotId.make("arthur") },
+    // Nor the thread whose agent opened it.
+    spawnedBy: { threadId: ThreadId.make("thread:launcher") },
   };
 
   const stamped = ThreadManagementService.withCreationProvenance(command, {
@@ -105,6 +107,7 @@ it("stamps authoritative provenance on commands that create threads or messages"
   expect(stamped).not.toHaveProperty("workflowRun");
   expect(stamped).not.toHaveProperty("botId");
   expect(stamped).not.toHaveProperty("originBot");
+  expect(stamped).not.toHaveProperty("spawnedBy");
 });
 
 const layerReceiptsTest = CommandReceiptStore.layer.pipe(

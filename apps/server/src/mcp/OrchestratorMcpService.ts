@@ -3723,6 +3723,7 @@ const make = Effect.gen(function* () {
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
                   ...(originBot === undefined ? {} : { originBot }),
+                  spawnedBy: { threadId: scope.thread.threadId },
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),

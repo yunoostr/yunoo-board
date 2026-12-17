@@ -2250,6 +2250,9 @@ export function threadShellFromProjection(
     ...(projection.thread.originBot === undefined
       ? {}
       : { originBot: projection.thread.originBot }),
+    ...(projection.thread.spawnedBy === undefined
+      ? {}
+      : { spawnedBy: projection.thread.spawnedBy }),
     lastVisitedAt: projection.thread.lastVisitedAt,
     opens: projection.thread.opens ?? null,
     titleRegeneration: projection.thread.titleRegeneration ?? null,
@@ -2571,6 +2574,9 @@ function shellFromState(input: {
     ...(input.state.thread.originBot === undefined
       ? {}
       : { originBot: input.state.thread.originBot }),
+    ...(input.state.thread.spawnedBy === undefined
+      ? {}
+      : { spawnedBy: input.state.thread.spawnedBy }),
     lastVisitedAt: input.state.thread.lastVisitedAt,
     opens: input.state.thread.opens ?? null,
     titleRegeneration: input.state.thread.titleRegeneration ?? null,
