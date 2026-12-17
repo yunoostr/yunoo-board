@@ -14,9 +14,11 @@ import {
   botMood,
   botMoodExpiresAt,
   botsWaitedOn,
+  botTasks,
   botThreads,
   isWaiting,
   summarizeBotThreads,
+  taskStatusThread,
 } from "./botStatus";
 
 const idle = {
@@ -186,5 +188,83 @@ describe("botMood", () => {
     expect(botMoodExpiresAt([ended("completed", 20_000), ended("failed", 90_000)], now)).toBe(
       now + 30_000,
     );
+  });
+});
+
+describe("botTasks", () => {
+  const environmentId = EnvironmentId.make("local");
+  const arthur = BotId.make("arthur");
+  const camille = BotId.make("camille");
+  const shell = (id: string, fields: Record<string, unknown> = {}) => ({
+    ...idle,
+    id: ThreadId.make(id),
+    title: id,
+    environmentId,
+    settledAt: null,
+    archivedAt: null,
+    deletedAt: null,
+    source: { botId: arthur },
+    lineage: {},
+    ...fields,
+  });
+  const sub = (id: string, parent: string, fields: Record<string, unknown> = {}) =>
+    shell(id, {
+      lineage: { parentThreadId: ThreadId.make(parent), relationshipToParent: "subagent" },
+      ...fields,
+    });
+  const tasks = (shells: ReadonlyArray<ReturnType<typeof shell>>, bot = arthur) =>
+    botTasks(shells as never, environmentId, bot).map((task) => ({
+      id: task.thread.id,
+      children: task.children.map((child) => child.id),
+      dimmed: task.dimmed,
+      orphan: task.orphan,
+    }));
+
+  it("nests subagents under their parent, deeper ones too", () => {
+    expect(tasks([shell("p"), sub("a", "p"), sub("b", "a")])).toEqual([
+      { id: "p", children: ["a", "b"], dimmed: false, orphan: null },
+    ]);
+  });
+
+  it("drops side chats and workflow steps, keeps forks at the root", () => {
+    const fork = shell("f", { lineage: { parentThreadId: "p", relationshipToParent: "fork" } });
+    const side = shell("s", { lineage: { parentThreadId: "p", sideChat: true } });
+    const step = shell("w", { lineage: { workflowStep: true } });
+    expect(tasks([shell("p"), fork, side, step]).map((task) => task.id)).toEqual(["p", "f"]);
+  });
+
+  it("follows the parent to another bot", () => {
+    const shells = [shell("p", { source: { botId: camille } }), sub("a", "p")];
+    expect(tasks(shells, arthur)).toEqual([]);
+    expect(tasks(shells, camille).map((task) => task.children)).toEqual([["a"]]);
+  });
+
+  it("keeps a subagent at the root when its parent is archived or unknown", () => {
+    const archived = shell("p", { archivedAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([archived, sub("a", "p")])).toEqual([
+      { id: "a", children: [], dimmed: false, orphan: { parentTitle: "p" } },
+    ]);
+    expect(tasks([sub("a", "gone")])[0]?.orphan).toEqual({ parentTitle: null });
+  });
+
+  it("shows a settled parent dimmed while a subagent runs, and hides it otherwise", () => {
+    const settled = shell("p", { settledAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([settled, sub("a", "p")])).toEqual([
+      { id: "p", children: ["a"], dimmed: true, orphan: null },
+    ]);
+    expect(tasks([settled, sub("a", "p", { settledAt: "2026-12-10T10:00:00.000Z" })])).toEqual([]);
+  });
+});
+
+describe("taskStatusThread", () => {
+  it("shows a decision of a subagent before work, and work before the parent itself", () => {
+    const thread = { ...idle, id: "p" } as never;
+    const asking = { ...idle, id: "a", hasPendingApprovals: true } as never;
+    const busy = { ...working, id: "b" } as never;
+    const pick = (children: Array<never>) =>
+      (taskStatusThread({ thread, children, dimmed: false, orphan: null }) as { id: string }).id;
+    expect(pick([busy, asking])).toBe("a");
+    expect(pick([busy])).toBe("b");
+    expect(pick([])).toBe("p");
   });
 });

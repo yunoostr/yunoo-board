@@ -53,9 +53,10 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotMail: () => [],
   useCanCreateBot: () => true,
 }));
+const shells = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useVisibleThreadShells: () => [],
+  useVisibleThreadShells: () => shells.current as never,
 }));
 
 import { useBotListStore } from "~/botListStore";
@@ -70,7 +71,8 @@ const props = {
 };
 
 const reset = () => {
-  useBotListStore.setState({ listCollapsed: false, collapsedGroups: [] });
+  useBotListStore.setState({ listCollapsed: false, collapsedGroups: [], openTasks: {} });
+  shells.current = [];
   layoutState.loaded = true;
   layoutState.status = "ready";
   layoutState.save.mockClear();
@@ -214,4 +216,66 @@ it("shows no grip and no drag on a server too old to save a layout", async () =>
   ).rejects.toThrow();
   document.dispatchEvent(pointer("pointerup", x, y + 60));
   expect(layoutState.save).not.toHaveBeenCalled();
+});
+
+const task = (id: string, fields: object = {}) => ({
+  id,
+  title: id,
+  environmentId: ENV,
+  projectId: "project",
+  settledAt: null,
+  archivedAt: null,
+  deletedAt: null,
+  source: { botId: arthur.id },
+  lineage: {},
+  hasPendingApprovals: false,
+  hasPendingUserInput: false,
+  pendingSubagentRequest: false,
+  latestRun: null,
+  runtime: null,
+  ...fields,
+});
+const subagent = (id: string, parent: string, fields: object = {}) =>
+  task(id, { lineage: { parentThreadId: parent, relationshipToParent: "subagent" }, ...fields });
+
+it("folds subagents under their parent, and opens them when one waits for you", async () => {
+  reset();
+  shells.current = [task("parent"), subagent("child", "parent")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+  await screen.getByTestId("sidebar-bot-thread-toggle-parent").click();
+  await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
+});
+
+it("opens the subagents of a task on its own once one asks for approval", async () => {
+  reset();
+  shells.current = [task("parent"), subagent("child", "parent", { hasPendingApprovals: true })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
+  await expect.element(screen.getByTestId("sidebar-bot-thread-decision-child")).toBeInTheDocument();
+});
+
+it("keeps a subagent at the root, naming its parent, when the parent is archived", async () => {
+  reset();
+  shells.current = [
+    task("parent", { archivedAt: "2026-12-10T10:00:00.000Z" }),
+    subagent("child", "parent"),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-orphan-child"))
+    .toHaveTextContent("Subagent of parent");
 });
