@@ -12110,11 +12110,6 @@
   "f4841227d4d0886c": ["La PR #", ["number"], " a été fermée"],
   "fb3d26029f47d8d2": "Le fil est fermé",
   "fa61940b264d8909": "Tu auras une question ici si elle a besoin de toi.",
-  "37f93cf8a394f529": "Rechercher",
-  "f6f09c89fcf00afc": "Rechercher dans la boîte de réception",
-  "8ed22a5756d5bf8d": "Types",
-  "3fe9728594a7340c": "Effacer les filtres",
-  "83738c6520ef6dcb": "Regrouper par",
   "6e77c9a14fda8088": "Impossible de répondre au plan.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",
@@ -12131,22 +12126,25 @@
   "999e98070ce01f91": "Approuver le plan",
   "438183bd7a40220c": "Demander des modifications",
   "2a86172ee9fe399f": "Approuver relance la tâche du bot : il passe l’issue en In Progress, puis en In Review avec sa pull request. Vos modifications sont envoyées au bot en commentaire sur l’issue, et il publie un nouveau plan.",
+  "57076452d1955429": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic is moving without you"],
+        "other": [["count"], " other topics are moving without you"]
+      }
+    ]
+  ],
   "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Fil d’Ariane de la boîte de réception",
   "8373cd2c1243842a": "Onglets de la boîte de réception",
-  "d27babe12645fc24": [["count"], " hidden by filters"],
   "c4ebc24c7dd7c9e0": "Vous êtes à jour",
-  "52e09b6df32b7ff5": "Aucune mise à jour pour l’instant",
   "679035db5ca7d333": "Aucune décision pour l’instant",
   "f0e3133bccf7e0fa": "Rien n’attend votre décision.",
-  "7b2c979a06ea934e": "Les tâches terminées et les aperçus prêts apparaissent ici.",
   "05871c78886ca013": "Les décisions que vous prenez apparaissent ici avec ce que vous avez décidé.",
   "3159c4f6f80940f4": "Boîte de réception",
-  "1b7c524fccf06537": "À traiter",
-  "6aae8ca25ebd3c77": "Mises à jour",
-  "01e0499110394de2": "Tout marquer comme lu",
-  "5f7acfd0947e872f": "Aucun résultat avec ces filtres",
-  "3b94b77959469b0c": "Modifiez la recherche ou les filtres pour en voir plus.",
+  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Aucun commentaire non résolu",
   "bcc9d5522b4692de": [
     [
@@ -12261,12 +12259,6 @@
     ["number"],
     " et les checks sont verts."
   ],
-  "45aab55042fe5c3e": "Plans à approuver",
-  "a6787b198213fb0a": "Entre bots",
-  "cd5ecc149906cb2e": "Prêt à fusionner",
-  "688fefe633059e3b": "Approbations",
-  "16a1f53d1fcb55eb": "Tâche terminée",
-  "9ee8acda12a71375": "Aperçu prêt",
   "d60b6b409d88cae5": "Fusionnée",
   "b18e3e588eda37c4": "Approuvée",
   "9c3dbc6f7042f4bc": "Refusée",
@@ -12524,6 +12516,7 @@
   "9642a23f3f492237": "Aucun espace de travail Linear connecté",
   "6d9addcf3d12a78b": "Ajoutez votre clé d'API Linear dans les Paramètres pour parcourir ses tickets ici.",
   "0d77317043269532": "Ouvrir les paramètres",
+  "3fe9728594a7340c": "Effacer les filtres",
   "b4672aa055ce9c5c": "Masquer la vue",
   "713ff72cfe723065": "Aucun ticket pour l'instant",
   "0b0546510939d6a8": "Aucun ticket ne correspond",
@@ -19136,6 +19129,7 @@
   ],
   "a8c2b705bbb43a80": "Aucun résultat trouvé.",
   "9918143fb25b59c9": "Sections des paramètres",
+  "37f93cf8a394f529": "Rechercher",
   "776b57ff6b80a04d": "Rechercher dans les paramètres",
   "9576ed9e37ba8a78": "Effacer la recherche dans les paramètres",
   "df39fd80b3b9e7e7": "Résultats de la recherche dans les paramètres",

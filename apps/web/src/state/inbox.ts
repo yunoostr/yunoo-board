@@ -25,6 +25,8 @@ const sentDecisionsAtom = Atom.make<ReadonlyArray<SentInboxDecision>>([]).pipe(
 interface EnvironmentInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   /** False until each connected environment has answered, with its list or an error. */
   readonly loaded: boolean;
+  /** Topics moving on without the owner, summed over the connected environments. */
+  readonly othersCount: number;
 }
 
 const sameEntries = (
@@ -39,6 +41,7 @@ const sameEntries = (
 
 const sameEnvironmentInbox = (a: EnvironmentInbox, b: EnvironmentInbox) =>
   a.loaded === b.loaded &&
+  a.othersCount === b.othersCount &&
   a.multipleEnvironments === b.multipleEnvironments &&
   sameEntries(a.items, b.items) &&
   sameEntries(a.updates, b.updates) &&
@@ -52,9 +55,12 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
     readonly items: ReadonlyArray<InboxItem>;
   }> = [];
   let answered = 0;
+  let othersCount = 0;
   for (const environmentId of connected) {
     const list = inboxEnvironment.list({ environmentId, input: {} });
-    const items = get(environmentQueryDataAtom(list))?.items ?? null;
+    const state = get(environmentQueryDataAtom(list));
+    const items = state?.items ?? null;
+    othersCount += state?.othersCount ?? 0;
     if (items !== null || get(list)._tag !== "Initial") answered += 1;
     if (items !== null) {
       lists.push({ environmentId, items: withSentDecisions(environmentId, items, sent) });
@@ -62,6 +68,7 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
   }
   return {
     ...mergeEnvironmentInbox(lists),
+    othersCount,
     loaded: connected.length > 0 && answered === connected.length,
   };
 }).pipe(

@@ -3,17 +3,6 @@ import { useGT } from "gt-react";
 import type { InboxItem, InboxOutcome } from "@yunoo/contracts";
 
 import type { BouilleState } from "../bots/Bouille";
-import type { InboxKind } from "./inbox.logic";
-
-export const INBOX_KIND_CLASS: Record<InboxKind, string> = {
-  "issue-plan": "text-info-foreground",
-  "between-bots": "text-purple-600 dark:text-purple-400",
-  "pr-ready": "text-success-foreground",
-  question: "text-info-foreground",
-  approval: "text-warning-foreground",
-  "task-done": "text-success-foreground",
-  "preview-ready": "text-info-foreground",
-};
 
 /** An open decision keeps the bot waiting; an update, or a decision already taken, means it finished. */
 export const inboxBouilleState = (
@@ -25,28 +14,6 @@ export const inboxBouilleState = (
   item.kind === "preview-ready"
     ? "done"
     : "waiting";
-
-export function useInboxKindLabel() {
-  const gt = useGT();
-  return (kind: InboxKind) => {
-    switch (kind) {
-      case "issue-plan":
-        return gt`Plans to approve`;
-      case "between-bots":
-        return gt`Between bots`;
-      case "pr-ready":
-        return gt`Ready to merge`;
-      case "question":
-        return gt`Questions`;
-      case "approval":
-        return gt`Approvals`;
-      case "task-done":
-        return gt`Task finished`;
-      case "preview-ready":
-        return gt`Preview ready`;
-    }
-  };
-}
 
 export function useInboxOutcomeLabel() {
   const gt = useGT();

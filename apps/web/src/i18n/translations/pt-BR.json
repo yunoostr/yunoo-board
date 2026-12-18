@@ -12092,11 +12092,6 @@
   "f4841227d4d0886c": ["PR #", ["number"], " was closed"],
   "fb3d26029f47d8d2": "The thread is closed",
   "fa61940b264d8909": "You'll get a question here if it needs you.",
-  "37f93cf8a394f529": "Pesquisar",
-  "f6f09c89fcf00afc": "Pesquisar na caixa de entrada",
-  "8ed22a5756d5bf8d": "Tipos",
-  "3fe9728594a7340c": "Limpar filtros",
-  "83738c6520ef6dcb": "Agrupar por",
   "6e77c9a14fda8088": "Não foi possível responder ao plano.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",
@@ -12113,22 +12108,25 @@
   "999e98070ce01f91": "Aprovar plano",
   "438183bd7a40220c": "Pedir mudanças",
   "2a86172ee9fe399f": "Aprovar retoma a tarefa do bot: ele move a issue para In Progress e depois para In Review com o pull request. Suas mudanças chegam ao bot como comentário na issue, e ele publica um novo plano.",
+  "57076452d1955429": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic is moving without you"],
+        "other": [["count"], " other topics are moving without you"]
+      }
+    ]
+  ],
   "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Trilha de navegação da caixa de entrada",
   "8373cd2c1243842a": "Abas da caixa de entrada",
-  "d27babe12645fc24": [["count"], " hidden by filters"],
   "c4ebc24c7dd7c9e0": "Você está em dia",
-  "52e09b6df32b7ff5": "Nenhuma atualização ainda",
   "679035db5ca7d333": "Nenhuma decisão ainda",
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",
-  "7b2c979a06ea934e": "As tarefas concluídas e as prévias prontas aparecem aqui.",
   "05871c78886ca013": "As decisões que você toma aparecem aqui com o que foi decidido.",
   "3159c4f6f80940f4": "Caixa de entrada",
-  "1b7c524fccf06537": "Precisa de você",
-  "6aae8ca25ebd3c77": "Atualizações",
-  "01e0499110394de2": "Marcar tudo como lido",
-  "5f7acfd0947e872f": "Nada corresponde a esses filtros",
-  "3b94b77959469b0c": "Altere a pesquisa ou os filtros para ver mais.",
+  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Nenhum comentário pendente",
   "bcc9d5522b4692de": [
     [
@@ -12244,12 +12242,6 @@
     ["number"],
     " and checks pass."
   ],
-  "45aab55042fe5c3e": "Planos para aprovar",
-  "a6787b198213fb0a": "Entre bots",
-  "cd5ecc149906cb2e": "Pronto para mesclar",
-  "688fefe633059e3b": "Aprovações",
-  "16a1f53d1fcb55eb": "Tarefa concluída",
-  "9ee8acda12a71375": "Prévia pronta",
   "d60b6b409d88cae5": "Mesclada",
   "b18e3e588eda37c4": "Aprovada",
   "9c3dbc6f7042f4bc": "Negada",
@@ -12507,6 +12499,7 @@
   "9642a23f3f492237": "Nenhum workspace do Linear conectado",
   "6d9addcf3d12a78b": "Adicione sua chave de API do Linear nas Configurações para navegar pelas issues aqui.",
   "0d77317043269532": "Abrir Configurações",
+  "3fe9728594a7340c": "Limpar filtros",
   "b4672aa055ce9c5c": "Ocultar visualização",
   "713ff72cfe723065": "Nenhuma issue ainda",
   "0b0546510939d6a8": "Nenhuma issue corresponde",
@@ -19078,6 +19071,7 @@
   ],
   "a8c2b705bbb43a80": "Nenhum resultado encontrado.",
   "9918143fb25b59c9": "Seções de configurações",
+  "37f93cf8a394f529": "Pesquisar",
   "776b57ff6b80a04d": "Buscar configurações",
   "9576ed9e37ba8a78": "Limpar pesquisa de configurações",
   "df39fd80b3b9e7e7": "Resultados da pesquisa de configurações",
