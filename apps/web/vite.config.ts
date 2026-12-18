@@ -14,6 +14,7 @@ import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
 import { DEV_PROXIED_PATH_PREFIXES } from "@yunoo/shared/devProxy";
 
+import { ciTestReporters, ciTestRetry } from "../../scripts/lib/ci-test-retry";
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
@@ -129,8 +130,10 @@ const browserTestProject = {
   test: {
     name: "browser",
     include: ["src/**/*.browser.test.{ts,tsx}"],
-    hookTimeout: 15_000,
-    testTimeout: 15_000,
+    // A file's first test also waits for Vite to transform its imports.
+    hookTimeout: 30_000,
+    testTimeout: 30_000,
+    retry: ciTestRetry,
     setupFiles: ["./test/browserSetup.ts"],
     api: { port: browserTestApiPort, strictPort: false },
     browser: {
@@ -513,6 +516,7 @@ export default defineConfig(({ command, mode }) => {
     },
     worker: { format: "es", plugins: () => [wholeCjkFontsOnlyPlugin()] },
     test: {
+      ...ciTestReporters,
       projects: [
         ...(namesUnitTest === false ? [] : [defineProject(unitTestProject)]),
         ...(namesBrowserTest === false ? [] : [defineProject(browserTestProject)]),

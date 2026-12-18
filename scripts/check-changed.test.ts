@@ -222,6 +222,7 @@ function launcherFixture() {
       console.error('AssertionError: expected 1 to be 2');
     } else {
       console.log('fixture stdout: ' + args[0]);
+      console.log('::warning::fixture warning: ' + args[0]);
       console.error('fixture stderr: ' + args[0]);
     }
     process.exit(args[0] === process.env.FAIL_STEP ? 23 : 0);
@@ -397,6 +398,8 @@ it("--compact omits passing step output, shows failing diagnostics, preserves ex
   const passed = project.run("", ["--compact"]);
   expect(passed.status, passed.stdout + passed.stderr).toBe(0);
   expect(passed.stdout).not.toContain("fixture stdout:");
+  // A test passed on retry still shows its warning.
+  expect(passed.stdout).toMatch(/^::warning::fixture warning: /m);
   expect(passed.stdout).toContain("check:changed summary");
   expect(passed.stdout).toContain("  cache: updated");
 
