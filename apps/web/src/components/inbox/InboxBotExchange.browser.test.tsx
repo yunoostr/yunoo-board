@@ -70,7 +70,11 @@ it("folds the exchange, unfolds one line per message, and renders a body as Mark
   const rows = screen.getByRole("button", { name: /→/ });
   await expect.element(rows.nth(2)).toHaveTextContent("arthur → romane · Ship it");
   await userEvent.click(rows.nth(0));
-  await expect.element(screen.getByText("step one")).toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("listitem").filter({ hasText: /^step one$/ }))
+    .toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("**");
+  expect(screen.container.textContent).not.toContain("- step");
   await userEvent.click(rows.nth(0));
   expect(screen.container.textContent).not.toContain("step one");
 });
