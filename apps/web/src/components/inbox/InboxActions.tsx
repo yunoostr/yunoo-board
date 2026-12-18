@@ -6,6 +6,8 @@ import { Kbd } from "../ui/kbd";
 import { Textarea } from "../ui/textarea";
 import { useInboxShortcut } from "./useInboxShortcut";
 
+const Y_GUARD_MS = 400;
+
 export interface InboxAction {
   label: string;
   onPress: () => void;
@@ -32,17 +34,22 @@ export function InboxActions(props: {
   } | null;
   disabled: boolean;
   error: string | null;
+  /** Off, `Y` and `R` do nothing: the row sits on a page that is not the inbox. */
+  shortcuts?: boolean;
 }) {
   const { primary, reply, disabled } = props;
   const restored = reply?.restored ?? "";
   const [replying, setReplying] = useState(restored !== "");
   const [text, setText] = useState(restored);
   const canAct = !disabled && !replying;
+  const shortcuts = props.shortcuts !== false;
+  // A second press of Y meant for the last item must not accept this one unread.
+  const [openedAt] = useState(() => Date.now());
   useInboxShortcut("y", () => {
-    if (canAct) primary?.onPress();
+    if (shortcuts && canAct && Date.now() - openedAt >= Y_GUARD_MS) primary?.onPress();
   });
   useInboxShortcut("r", () => {
-    if (canAct && reply) setReplying(true);
+    if (shortcuts && canAct && reply) setReplying(true);
   });
 
   const trimmed = text.trim();

@@ -34,6 +34,8 @@ export function InboxIssuePlanDetail(props: {
   environmentId: EnvironmentId;
   primaryLabel: string | null;
   replyPlaceholder: string;
+  /** Off outside the inbox: no `Y` or `R` on an issue page. */
+  shortcuts?: boolean;
   onSent: () => void;
 }) {
   const { item, environmentId } = props;
@@ -88,6 +90,7 @@ export function InboxIssuePlanDetail(props: {
         }}
         disabled={!canDecide || deciding}
         error={error}
+        shortcuts={props.shortcuts !== false}
       />
     </div>
   );

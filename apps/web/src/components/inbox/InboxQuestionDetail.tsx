@@ -174,7 +174,8 @@ export function InboxQuestionDetail(props: {
     return false;
   };
 
-  // What Y sends: what the owner picked, and the recommended option for the rest.
+  // The recommended option of each question: what the main button says and Y sends.
+  // Reply keeps what is picked for the other questions.
   const recommended = item.ask?.type === "answer" ? item.ask.recommended : undefined;
   const withRecommended: Drafts = { ...drafts };
   for (const question of item.questions) {
@@ -186,7 +187,16 @@ export function InboxQuestionDetail(props: {
       withRecommended[question.id] = { selectedOptionValues: picked };
     }
   }
-  const recommendedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
+  const onlyRecommended: Drafts = {};
+  for (const question of item.questions) {
+    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
+      const option = question.options[index];
+      return option === undefined ? [] : [option.value ?? option.label];
+    });
+    if (picked.length > 0) onlyRecommended[question.id] = { selectedOptionValues: picked };
+  }
+  const recommendedAnswers = buildPendingUserInputAnswers(item.questions, onlyRecommended);
+  const pickedAnswers = buildPendingUserInputAnswers(item.questions, drafts);
   const [first] = item.questions;
 
   const stop = async () => {
@@ -214,20 +224,18 @@ export function InboxQuestionDetail(props: {
       {resumable ? (
         <InboxActions
           primary={
-            recommendedAnswers === null
-              ? null
-              : props.primaryLabel !== null
+            recommendedAnswers !== null && props.primaryLabel !== null
+              ? {
+                  label: props.primaryLabel,
+                  onPress: () => void submit(recommendedAnswers, undefined),
+                }
+              : // A question has no recommendation: the owner's own picks can still be sent.
+                pickedAnswers !== null && Object.keys(drafts).length > 0
                 ? {
-                    label: props.primaryLabel,
-                    onPress: () => void submit(recommendedAnswers, undefined),
+                    label: gt`Send answer`,
+                    onPress: () => void submit(pickedAnswers, undefined),
                   }
-                : // Nothing is recommended: the owner's own picks can still be sent.
-                  Object.keys(drafts).length > 0
-                  ? {
-                      label: gt`Send answer`,
-                      onPress: () => void submit(recommendedAnswers, undefined),
-                    }
-                  : null
+                : null
           }
           reply={
             first === undefined || first.allowCustomAnswer === false
