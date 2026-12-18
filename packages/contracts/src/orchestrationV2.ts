@@ -4302,6 +4302,17 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
   }),
+  /**
+   * A bot's review verdict on a pull request linked to the thread: the commit it approved, or null
+   * once a bot requested changes. Only the link's `botApprovedHeadSha` changes.
+   */
+  Schema.Struct({
+    type: Schema.Literal("thread.pull-request.bot-review"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    ...ThreadPullRequestKey.fields,
+    approvedHeadSha: Schema.NullOr(TrimmedNonEmptyString),
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request-watch.sync"),
     commandId: CommandId,

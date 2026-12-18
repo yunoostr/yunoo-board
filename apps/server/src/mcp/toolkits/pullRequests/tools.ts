@@ -783,7 +783,11 @@ const ReviewPullRequestTool = Tool.make("pull_request_review", {
     body: Schema.optional(Schema.String),
     comments: Schema.optional(Schema.Array(ReviewLineComment).check(Schema.isMaxLength(50))),
   }),
-  success: Schema.Struct(PullRequestIdentity),
+  success: Schema.Struct({
+    ...PullRequestIdentity,
+    /** Set when the host refused a bot's approval that Yunoo still recorded. */
+    note: Schema.optional(Schema.String),
+  }),
   failure: PullRequestToolError,
   dependencies: forgeDependencies,
 })

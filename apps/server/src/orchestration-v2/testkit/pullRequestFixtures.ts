@@ -1,4 +1,5 @@
 import type {
+  BotId,
   ModelSelection,
   OrchestrationV2ThreadShell,
   ProjectId,
@@ -28,6 +29,7 @@ export interface PullRequestTestThread {
   readonly archivedAt: string | null;
   readonly settledOverride: OrchestrationV2ThreadShell["settledOverride"];
   readonly settledAt: string | null;
+  readonly botId?: BotId;
 }
 
 export function v2PullRequestThread(thread: PullRequestTestThread): OrchestrationV2ThreadShell {
@@ -70,5 +72,6 @@ export function v2PullRequestThread(thread: PullRequestTestThread): Orchestratio
     settledOverride: thread.settledOverride,
     settledAt: thread.settledAt ? DateTime.makeUnsafe(thread.settledAt) : null,
     deletedAt: null,
+    ...(thread.botId === undefined ? {} : { botId: thread.botId }),
   };
 }

@@ -26,11 +26,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
+import { listLinkedPullRequestThreads } from "../../../pullRequest/linkedThreads.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
 import { resolveTarget, type ResolvedTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
@@ -378,6 +381,7 @@ const make = Effect.gen(function* () {
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
   const pullRequests = yield* PullRequestService.PullRequestService;
+  const sql = yield* SqlClient.SqlClient;
   const git = yield* GitManager.GitManager;
   const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -706,6 +710,45 @@ const make = Effect.gen(function* () {
     }
     return { thread, project, target, ref };
   });
+
+  /**
+   * A bot's approval, or its request for changes, goes on every thread linked to the pull request,
+   * so the inbox reads it beside the GitHub review. False when no thread holds it.
+   */
+  const recordBotVerdict = (
+    thread: OrchestrationV2ThreadShell,
+    target: ResolvedTarget,
+    approvedHeadSha: string | null,
+  ) =>
+    listLinkedPullRequestThreads(target).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.flatMap(({ threads }) =>
+        Effect.forEach(
+          threads,
+          (linked) =>
+            commandId("mcp-pr-bot-review", linked.id).pipe(
+              Effect.flatMap((id) =>
+                engine.dispatch({
+                  type: "thread.pull-request.bot-review",
+                  commandId: id,
+                  threadId: linked.id,
+                  host: target.host,
+                  repository: target.repository,
+                  number: target.number,
+                  approvedHeadSha,
+                }),
+              ),
+            ),
+          { discard: true },
+        ).pipe(Effect.as(threads.length > 0)),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("recording a bot's review verdict failed", {
+          threadId: thread.id,
+          cause,
+        }).pipe(Effect.as(false)),
+      ),
+    );
 
   const identityOf = (target: ResolvedTarget) => ({
     host: target.host,
@@ -1449,9 +1492,9 @@ const make = Effect.gen(function* () {
               "Approving needs expectedHeadSha: the headSha pull_request_read reported for the commits you reviewed.",
           });
         }
-        const { target, ref } = yield* locate(input);
+        const { thread, target, ref } = yield* locate(input);
         const comments = yield* reviewComments(ref, input.comments ?? []);
-        yield* pullRequests
+        const submitted = yield* pullRequests
           .submitReview({
             ...ref,
             verdict: input.verdict,
@@ -1461,8 +1504,21 @@ const make = Effect.gen(function* () {
               ? {}
               : { expectedHeadSha: input.expectedHeadSha }),
           })
-          .pipe(Effect.mapError(forgeFailure));
-        return identityOf(target);
+          .pipe(Effect.mapError(forgeFailure), Effect.result);
+        // Bots often review with their owner's account, whose own pull requests the host will not
+        // let it approve, so Yunoo keeps the verdict whatever the host answered.
+        const approvedHeadSha =
+          input.verdict === "approve" ? (input.expectedHeadSha ?? null) : null;
+        const recorded =
+          thread.botId === undefined || input.verdict === "comment"
+            ? false
+            : yield* recordBotVerdict(thread, target, approvedHeadSha);
+        if (Result.isSuccess(submitted)) return identityOf(target);
+        if (!recorded || approvedHeadSha === null) return yield* submitted.failure;
+        return {
+          ...identityOf(target),
+          note: `The host refused the approval: ${submitted.failure.message} Yunoo recorded it for ${approvedHeadSha}, and it counts while that commit is the head.`,
+        };
       }),
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
