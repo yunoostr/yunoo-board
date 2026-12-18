@@ -15,6 +15,8 @@ export interface InboxState {
   readonly items: ReadonlyArray<InboxItem>;
   /** Topics moving on without the owner: counted, never listed. */
   readonly othersCount: number;
+  /** Requests still waiting that their ticket does not show: never listed nor counted. */
+  readonly hidden: ReadonlyArray<InboxItem>;
 }
 
 /** Items stay newest first, whichever event arrives. */
@@ -24,6 +26,7 @@ export function applyInboxEvent(state: InboxState, event: InboxEvent): InboxStat
       return {
         items: [...event.list.items].sort(newestFirst),
         othersCount: event.list.othersCount,
+        hidden: event.list.hidden,
       };
     case "removed":
       return { ...state, items: state.items.filter((item) => item.id !== event.id) };
@@ -36,6 +39,8 @@ export function applyInboxEvent(state: InboxState, event: InboxEvent): InboxStat
       };
     case "others":
       return { ...state, othersCount: event.othersCount };
+    case "hidden":
+      return { ...state, hidden: event.items };
   }
 }
 
@@ -62,7 +67,10 @@ export function createInboxEnvironmentAtoms<R, E>(
       tag: WS_METHODS.inboxSubscribe,
       transform: (events) =>
         events.pipe(
-          Stream.scan((): InboxState => ({ items: [], othersCount: 0 }), applyInboxEvent),
+          Stream.scan(
+            (): InboxState => ({ items: [], othersCount: 0, hidden: [] }),
+            applyInboxEvent,
+          ),
           // The server sends the whole list first; the empty seed is not a state of its own.
           Stream.drop(1),
         ),

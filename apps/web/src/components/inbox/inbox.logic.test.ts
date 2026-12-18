@@ -7,6 +7,7 @@ import {
   ProjectId,
   RuntimeRequestId,
   ThreadId,
+  YunooIssueId,
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
@@ -15,10 +16,12 @@ import {
   type EnvironmentInboxItem,
   type InboxItemRef,
   adjacentInboxItem,
+  isInboxItemWaiting,
   isRecommendedOption,
   mergeEnvironmentInbox,
   optionTitle,
   selectedInboxItem,
+  waitingIssuePlan,
 } from "./inbox.logic";
 
 const itemId = Schema.decodeSync(InboxItemId);
@@ -160,5 +163,31 @@ describe("recommended option", () => {
     expect(isRecommendedOption("Strict schemas (Recommended)")).toBe(true);
     expect(isRecommendedOption("UI flexibility")).toBe(false);
     expect(optionTitle("Strict schemas (Recommended)")).toBe("Strict schemas");
+  });
+});
+
+describe("requests hidden behind a more urgent one of their ticket", () => {
+  const issueId = YunooIssueId.make("issue-1");
+  const plan: InboxItem = {
+    ...base("plan"),
+    kind: "issue-plan",
+    issueId,
+    identifier: "YUN-1",
+    plan: "Ship it",
+  };
+  // The ticket's question is more urgent: the server lists it and hides the plan.
+  const inbox = { items: [onMac(question("q1"))], hidden: [onMac(plan)] };
+
+  it("still offers the issue its plan", () => {
+    expect(waitingIssuePlan(inbox, mac, issueId)?.id).toBe("plan");
+    expect(waitingIssuePlan(inbox, vps, issueId)).toBeUndefined();
+    expect(waitingIssuePlan({ items: [], hidden: [] }, mac, issueId)).toBeUndefined();
+  });
+
+  it("are still waiting, while a request gone from both lists was answered", () => {
+    expect(isInboxItemWaiting(inbox, ref(mac, "q1"))).toBe(true);
+    expect(isInboxItemWaiting(inbox, ref(mac, "plan"))).toBe(true);
+    expect(isInboxItemWaiting({ items: inbox.items, hidden: [] }, ref(mac, "plan"))).toBe(false);
+    expect(isInboxItemWaiting(inbox, ref(vps, "plan"))).toBe(false);
   });
 });

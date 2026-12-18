@@ -220,6 +220,15 @@ export const InboxList = Schema.Struct({
   badgeCount: NonNegativeInt,
   /** Topics moving on without the owner: counted, never listed. */
   othersCount: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
+  /**
+   * Requests still waiting that their ticket does not show, a more urgent one standing for it:
+   * never listed nor counted, but not decided either. Lenient: empty from a server that does not
+   * send them, or when one does not decode, so the list itself still does.
+   */
+  hidden: Schema.Array(InboxItem).pipe(
+    Schema.catchDecoding(() => Effect.succeedSome([])),
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
 });
 export type InboxList = typeof InboxList.Type;
 
@@ -245,6 +254,8 @@ export const InboxEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
   /** The count of topics moving on without the owner changed; no item did. */
   Schema.Struct({ type: Schema.Literal("others"), othersCount: NonNegativeInt }),
+  /** The requests their ticket does not show changed: the whole new list of them. */
+  Schema.Struct({ type: Schema.Literal("hidden"), items: Schema.Array(InboxItem) }),
 ]);
 export type InboxEvent = typeof InboxEvent.Type;
 

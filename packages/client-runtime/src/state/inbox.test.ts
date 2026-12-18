@@ -39,8 +39,11 @@ describe("applyInboxEvent", () => {
 
   it("keeps items newest first through every kind of event", () => {
     const first = applyInboxEvent(
-      { items: [], othersCount: 0 },
-      { type: "snapshot", list: { items: [old, recent], badgeCount: 2, othersCount: 0 } },
+      { items: [], othersCount: 0, hidden: [] },
+      {
+        type: "snapshot",
+        list: { items: [old, recent], badgeCount: 2, othersCount: 0, hidden: [] },
+      },
     );
     expect(first.items.map((entry) => entry.id)).toEqual(["recent", "old"]);
 
@@ -63,17 +66,29 @@ describe("applyInboxEvent", () => {
 
   it("takes the others count from the snapshot, then from its own event, and keeps the items", () => {
     const first = applyInboxEvent(
-      { items: [], othersCount: 0 },
-      { type: "snapshot", list: { items: [old], badgeCount: 1, othersCount: 2 } },
+      { items: [], othersCount: 0, hidden: [] },
+      { type: "snapshot", list: { items: [old], badgeCount: 1, othersCount: 2, hidden: [] } },
     );
     expect(first.othersCount).toBe(2);
 
     const others = applyInboxEvent(first, { type: "others", othersCount: 5 });
-    expect(others).toEqual({ items: first.items, othersCount: 5 });
+    expect(others).toEqual({ items: first.items, othersCount: 5, hidden: [] });
     expect(others.items).toBe(first.items);
 
     const added = applyInboxEvent(others, { type: "upserted", item: recent });
     expect(added.othersCount).toBe(5);
+  });
+
+  it("takes the hidden requests from the snapshot, then from their own event", () => {
+    const first = applyInboxEvent(
+      { items: [], othersCount: 0, hidden: [] },
+      { type: "snapshot", list: { items: [recent], badgeCount: 1, othersCount: 0, hidden: [old] } },
+    );
+    expect(first.hidden).toEqual([old]);
+
+    const shown = applyInboxEvent(first, { type: "hidden", items: [] });
+    expect(shown.hidden).toEqual([]);
+    expect(shown.items).toBe(first.items);
   });
 
   it("leaves out what is done", () => {

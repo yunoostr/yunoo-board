@@ -15,6 +15,8 @@ interface EnvironmentInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   readonly loaded: boolean;
   /** Topics moving on without the owner, summed over the connected environments. */
   readonly othersCount: number;
+  /** Requests still waiting that their ticket does not show: never listed nor counted. */
+  readonly hidden: ReadonlyArray<EnvironmentInboxItem>;
 }
 
 const sameEntries = (
@@ -33,7 +35,8 @@ const sameEnvironmentInbox = (a: EnvironmentInbox, b: EnvironmentInbox) =>
   a.multipleEnvironments === b.multipleEnvironments &&
   sameEntries(a.items, b.items) &&
   sameEntries(a.updates, b.updates) &&
-  sameEntries(a.done, b.done);
+  sameEntries(a.done, b.done) &&
+  sameEntries(a.hidden, b.hidden);
 
 const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
@@ -41,20 +44,23 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
     readonly environmentId: EnvironmentId;
     readonly items: ReadonlyArray<InboxItem>;
   }> = [];
+  const hidden: Array<EnvironmentInboxItem> = [];
   let answered = 0;
   let othersCount = 0;
   for (const environmentId of connected) {
     const list = inboxEnvironment.list({ environmentId, input: {} });
     const state = get(environmentQueryDataAtom(list));
-    const items = state?.items ?? null;
-    othersCount += state?.othersCount ?? 0;
-    if (items !== null || get(list)._tag !== "Initial") answered += 1;
-    if (items !== null) lists.push({ environmentId, items });
+    if (state !== null || get(list)._tag !== "Initial") answered += 1;
+    if (state === null) continue;
+    othersCount += state.othersCount;
+    lists.push({ environmentId, items: state.items });
+    hidden.push(...state.hidden.map((item) => ({ environmentId, item })));
   }
   return {
     ...mergeEnvironmentInbox(lists),
     othersCount,
     loaded: connected.length > 0 && answered === connected.length,
+    hidden,
   };
 }).pipe(
   // The lists keep their identity until an item changes, so a refetch brings no new render.
