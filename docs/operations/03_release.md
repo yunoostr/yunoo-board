@@ -23,17 +23,43 @@ Use **Re-run failed jobs**, never **Re-run all jobs** (`gh run rerun <id> --fail
 
 When GitHub has no macOS runner for a release (the job fails with "not acquired" or stays queued), the three macOS jobs (CLI darwin-arm64, Desktop mac-arm64, Desktop mac-x64) can run on the owner's Mac instead. It is registered as a repository runner (`yunoo-mac-owner`, label `yunoo-mac`, in `~/actions-runner`) and is only switched on for a release. The repository variable `YUNOO_MAC_RUNNER` picks it: set to `self`, those jobs ask for `[self-hosted, macOS, ARM64, yunoo-mac]`; absent or any other value, they ask for `macos-latest` as before. A reused build still runs on Ubuntu. GitHub reads the variable when a job starts, so a rerun after setting it sends only the jobs it reruns to the Mac.
 
-1. Set the variable: `gh variable set YUNOO_MAC_RUNNER --body self`.
-2. On the owner's Mac, start the runner in a terminal: `cd ~/actions-runner && ./run.sh`.
-3. Rerun the failed jobs: `gh run rerun <id> --failed`. The three jobs share one runner, so they run one after the other.
-4. When they are done, stop the runner (Ctrl-C in its terminal).
+1. Check that no branch and no open pull request changes `.github/workflows`, since any workflow run that asks for the label while the runner is on gets the Mac:
+
+   ```sh
+   git fetch --prune origin
+   git for-each-ref --format='%(refname:short)' refs/remotes/origin | while read -r b; do
+     git diff --quiet origin/main..."$b" -- .github/workflows 2>/dev/null || echo "$b"
+   done
+   gh pr list --state open --json number,files --jq '.[] | select(any(.files[]; .path | startswith(".github/workflows/"))) | .number'
+   ```
+
+   A squash-merged branch is still listed, so check each branch it prints: delete it if its pull request is merged or abandoned. Do not start the runner while an open pull request or a live branch is listed.
+
+2. Set the variable: `gh variable set YUNOO_MAC_RUNNER --body self`.
+3. Rerun the failed jobs: `gh run rerun <id> --failed`. They wait for the runner.
+4. On the owner's Mac, start the runner as an ephemeral one: it takes one job, then removes its own registration, so it registers once per job. Run one pass per macOS job to rerun (three at most); the jobs run one after the other:
+
+   ```sh
+   cd ~/actions-runner
+   for _ in 1 2 3; do
+     token="$(gh api -X POST repos/yunoostr/yunoo-board/actions/runners/registration-token --jq .token)"
+     ./config.sh --unattended --ephemeral --replace --url https://github.com/yunoostr/yunoo-board \
+       --token "$token" --name yunoo-mac-owner --labels yunoo-mac
+     ./run.sh
+   done
+   ```
+
+   The first time, remove the permanent registration first: `./config.sh remove --token "$(gh api -X POST repos/yunoostr/yunoo-board/actions/runners/remove-token --jq .token)"`.
+
 5. Delete the variable: `gh variable delete YUNOO_MAC_RUNNER`. While it is set, every new release waits for the Mac.
+
+After a forced stop (Ctrl-C during a job, a crash, a restart), delete `~/actions-runner/_work`, and remove the registration left behind as above.
 
 Rules for this runner:
 
-- Only the `cli` and `desktop` jobs of `release.yml` ask for it. `ci.yml` and every other workflow never do, and `release.yml` has no `pull_request` trigger. Both jobs use the `release` environment, which only accepts `main` and `v*` tags, so the Mac never runs another branch's code with the signing secrets.
+- Only the `cli` and `desktop` jobs of `release.yml` ask for it. `ci.yml` and every other workflow never do, and `release.yml` has no `pull_request` trigger. Both jobs use the `release` environment, which only accepts `main` and `v*` tags, and the `release tags` ruleset lets only an administrator create, move or delete a `v*` tag. So the Mac never runs another branch's code with the signing secrets.
 - The runner is off outside a release, and the repository requires approval before a workflow from an outside contributor runs. A public repository's pull request can rewrite a workflow to ask for any label, so keep both.
-- The jobs leave nothing on the Mac. A first step points `HOME` and `TMPDIR` into `RUNNER_TEMP`, so Vite+ (Node.js, pnpm), rustup, the pnpm store and electron-builder's own keychain never touch the owner's home; the runner empties `RUNNER_TEMP` after each job. A last step, run even after a failure or a cancel, deletes every keychain under `RUNNER_TEMP` (the CLI's signing keychain and electron-builder's), the `.p12`, `.p8` and provisioning profile, and the checkout.
+- Redirecting `HOME` keeps the jobs from leaving files in the owner's account, but it does not isolate them: a job runs with every right of the account that starts `run.sh`, and can read what that account can read. A first step removes signing material a killed job left behind, then points `HOME` and `TMPDIR` into `RUNNER_TEMP`, so Vite+ (Node.js, pnpm), rustup, the pnpm store, the keychain search list and electron-builder's own keychain stay out of the owner's home; the runner empties `RUNNER_TEMP` after each job. A last step, run even after a failure or a cancel, deletes every keychain under `RUNNER_TEMP` (the CLI's signing keychain and electron-builder's), the `.p12`, `.p8` and provisioning profile, and the checkout.
 - Tools: the jobs need `xcrun notarytool`, `stapler`, `swiftc` and `lipo`, which the Command Line Tools provide. If `xcode-select -p` points somewhere without them, add `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` to `~/actions-runner/.env`. Rosetta is not needed: the x64 app is cross-built and never run. Node.js and pnpm come from the setup actions, Rust from rustup, all under the job's `HOME`.
 - The build keys ([reusing builds](#reusing-builds)) do not depend on the runner, so a build made on the Mac is reused like any other.
 
