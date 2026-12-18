@@ -30,6 +30,51 @@ esac
 jq -r "$4" <<< "$json"
 `;
 
+type Outputs = {
+  readonly markers: Record<string, string>;
+  readonly reuse: Record<string, string>;
+  readonly tested: Record<string, { readonly marker: string; readonly skip?: true }>;
+};
+
+// Runs the script from `cwd`, whose .github/workflows/release.yml it hashes, on this commit.
+const findReuse = (root: string, cwd: string, tested: string): Outputs => {
+  const bin = NodePath.join(root, "bin");
+  NodeFS.mkdirSync(bin, { recursive: true });
+  NodeFS.writeFileSync(NodePath.join(bin, "gh"), fakeGh, { mode: 0o755 });
+  const output = NodePath.join(root, "output");
+  NodeFS.rmSync(output, { force: true });
+  const result = NodeChildProcess.spawnSync(
+    NodePath.join(repoRoot, ".github/scripts/release-build-reuse.sh"),
+    {
+      cwd,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GIT_DIR: gitDir,
+        PATH: `${bin}${NodePath.delimiter}${process.env.PATH ?? ""}`,
+        VERSION: "1.2.3",
+        GITHUB_REPOSITORY: "yunoostr/yunoo-board",
+        GITHUB_RUN_ID: "200",
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: NodePath.join(root, "summary"),
+        FAKE_LOG: NodePath.join(root, "gh.log"),
+        FAKE_MISSING: "^verify-win-arm64$",
+        FAKE_TESTED: tested,
+      },
+    },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  const lines = NodeFS.readFileSync(output, "utf8").trim().split("\n");
+  const value = (name: string) =>
+    JSON.parse(lines.find((line) => line.startsWith(`${name}=`))?.slice(name.length + 1) ?? "");
+  return { markers: value("markers"), reuse: value("reuse"), tested: value("tested") };
+};
+
+const gitDir = NodeChildProcess.spawnSync("git", ["rev-parse", "--absolute-git-dir"], {
+  cwd: repoRoot,
+  encoding: "utf8",
+}).stdout.trim();
+
 const bashMajor = Number(
   NodeChildProcess.spawnSync("bash", ["-c", "echo ${BASH_VERSINFO[0]}"], {
     encoding: "utf8",
@@ -38,40 +83,16 @@ const bashMajor = Number(
 
 // The script needs bash 4 (associative arrays), which macOS's /bin/bash is not.
 it.skipIf(bashMajor < 4)(
-  "reuses builds from an earlier run and reports which were already tested",
+  "reuses builds from an earlier run and skips the tests that run already passed",
   () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-reuse-"));
     try {
-      const bin = NodePath.join(root, "bin");
-      NodeFS.mkdirSync(bin);
-      NodeFS.writeFileSync(NodePath.join(bin, "gh"), fakeGh, { mode: 0o755 });
-      const output = NodePath.join(root, "output");
-      const log = NodePath.join(root, "gh.log");
-      const result = NodeChildProcess.spawnSync(".github/scripts/release-build-reuse.sh", {
-        cwd: repoRoot,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          PATH: `${bin}${NodePath.delimiter}${process.env.PATH ?? ""}`,
-          VERSION: "1.2.3",
-          GITHUB_REPOSITORY: "yunoostr/yunoo-board",
-          GITHUB_RUN_ID: "200",
-          GITHUB_OUTPUT: output,
-          GITHUB_STEP_SUMMARY: NodePath.join(root, "summary"),
-          FAKE_LOG: log,
-          FAKE_MISSING: "^verify-win-arm64$",
-          FAKE_TESTED: "^tested-(cli-linux-x64|desktop-win-x64|desktop-win-arm64)-",
-        },
-      });
-      expect(result.status, result.stderr).toBe(0);
-      const outputs = Object.fromEntries(
-        NodeFS.readFileSync(output, "utf8")
-          .trim()
-          .split("\n")
-          .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+      const first = findReuse(
+        root,
+        repoRoot,
+        "^tested-(cli-linux-x64|desktop-win-x64|desktop-win-arm64)-",
       );
-      const markers: Record<string, string> = JSON.parse(outputs.markers ?? "");
-      const targets = Object.keys(markers).sort();
+      const targets = Object.keys(first.markers).sort();
       expect(targets).toEqual([
         "cli-darwin-arm64",
         "cli-linux-arm64",
@@ -85,41 +106,48 @@ it.skipIf(bashMajor < 4)(
         "desktop-win-x64",
       ]);
       // win-arm64 lost its verification inputs, so it is built again even though it was tested.
-      expect(JSON.parse(outputs.reuse ?? "")).toEqual(
+      expect(first.reuse).toEqual(
         Object.fromEntries(
           targets.filter((target) => target !== "desktop-win-arm64").map((t) => [t, "100"]),
         ),
       );
-      expect(JSON.parse(outputs.tested ?? "")).toEqual({
-        "cli-linux-x64": true,
-        "desktop-win-x64": true,
-      });
-
-      // The name each test job records must be the one the script looks up.
-      const writeTestMarker = [
-        ...workflow.matchAll(/- name: Write test marker\n(?:.*\n)*?\s+run: \|\n((?:\s{10}.*\n)+)/g),
-      ].map((match) => match[1] ?? "");
-      expect(writeTestMarker).toHaveLength(3);
-      const asked = NodeFS.readFileSync(log, "utf8");
-      for (const script of writeTestMarker) {
-        const stepOutput = NodePath.join(root, "step-output");
-        NodeFS.rmSync(stepOutput, { force: true });
-        const step = NodeChildProcess.spawnSync("bash", ["-euo", "pipefail", "-c", script], {
-          cwd: root,
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            BUILD_MARKER: markers["cli-linux-x64"],
-            GITHUB_OUTPUT: stepOutput,
-          },
-        });
-        expect(step.status, step.stderr).toBe(0);
-        const name = NodeFS.readFileSync(stepOutput, "utf8")
-          .trim()
-          .replace(/^name=/, "");
-        expect(name).toMatch(/^tested-cli-linux-x64-[0-9a-f]{64}$/);
-        expect(asked).toContain(`/actions/runs/100/artifacts?name=${name}\n`);
+      // macOS arm64 is tested in its build job; mac-x64 is not tested.
+      expect(Object.keys(first.tested).sort()).toEqual([
+        "cli-linux-arm64",
+        "cli-linux-x64",
+        "cli-win32-arm64",
+        "cli-win32-x64",
+        "desktop-linux-x64",
+        "desktop-win-arm64",
+        "desktop-win-x64",
+      ]);
+      for (const [target, { marker }] of Object.entries(first.tested)) {
+        expect(marker).toMatch(new RegExp(`^tested-${target}-[0-9a-f]{64}$`));
       }
+      const skipped = Object.keys(first.tested).filter((target) => first.tested[target]?.skip);
+      expect(skipped).toEqual(["cli-linux-x64", "desktop-win-x64"]);
+
+      // The smoke job's text changes: the archives are still copied, but tested again.
+      const changed = NodePath.join(root, "changed");
+      NodeFS.mkdirSync(NodePath.join(changed, ".github/workflows"), { recursive: true });
+      NodeFS.writeFileSync(
+        NodePath.join(changed, ".github/workflows/release.yml"),
+        workflow.replace(
+          "    name: Smoke ${{ matrix.key }}\n",
+          "    name: Smoke ${{ matrix.key }}\n    # changed\n",
+        ),
+      );
+      const held = skipped.map((target) => first.tested[target]?.marker).join("|");
+      const second = findReuse(root, changed, `^(${held})$`);
+      expect(second.markers).toEqual(first.markers);
+      expect(second.reuse).toEqual(first.reuse);
+      expect(second.tested["cli-linux-x64"]?.marker).not.toBe(
+        first.tested["cli-linux-x64"]?.marker,
+      );
+      expect(second.tested["desktop-win-x64"]).toEqual(first.tested["desktop-win-x64"]);
+      expect(Object.keys(second.tested).filter((t) => second.tested[t]?.skip)).toEqual([
+        "desktop-win-x64",
+      ]);
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }

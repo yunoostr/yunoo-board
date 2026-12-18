@@ -34,7 +34,9 @@ Dispatch with `feed: wrong-sha512` to check the other side on Linux and Windows:
 
 A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs. The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
 
-Each smoke, launch and verify job that passes uploads a `tested-<target>-<key>` artifact. A copied build whose run holds that artifact is not tested again: the job only records the marker again, on Ubuntu. Otherwise it tests the copy. The macOS arm64 CLI and app are tested in their build job before it records the build, so a copied one has already passed its test. A run that copies every build and test asks for no macOS runner.
+Each smoke, launch and verify job that passes uploads a `tested-<target>-<key>` artifact, whose key hashes the build's key and the text of that test job: changing a test job tests every copy again. A copied build whose run holds that artifact is not tested again: the job only records the marker again, on Ubuntu. Otherwise it tests the copy. The macOS arm64 CLI and app are tested in their build job before it records the build, so a copied one has already passed its test. A run that copies every build and test asks for no macOS runner.
+
+Those two macOS tests run after the build has signed and notarized, with no signing material left: the certificate, API key and provisioning profile files are deleted first, the CLI smoke test runs under `env -i` after its keychain is deleted, and the launch check unsets the signing variables and fails if any `CSC_`, `APPLE_`, `YUNOO_APPLE_` or `YUNOO_MACOS_PROVISIONING` variable is still visible, since its logs are uploaded.
 
 `.github/scripts/release-build-reuse.sh` computes one key per build from:
 

@@ -388,12 +388,16 @@ jobs:
           name: smoke-cli-archive
           path: ${{ runner.temp }}/cli-smoke
 
+      # The archive runs with no signing material left: env -i hides the signing variables,
+      # and the certificate, the API key and the keychain holding them are deleted first.
       - name: Smoke-test CLI archive
         if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
+          rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP"/AuthKey_*.p8
+          security delete-keychain "$RUNNER_TEMP/yunoo-signing.keychain-db" 2>/dev/null || true
           archive="$(ls "$PWD"/release-cli/*)"
           node="$(node -p process.execPath)"
           cd "$RUNNER_TEMP/cli-smoke"
@@ -437,11 +441,11 @@ jobs:
     name: Smoke ${{ matrix.key }}
     needs: [version, cli]
     if: github.repository == 'yunoostr/yunoo-board'
-    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
+    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].skip && 'ubuntu-24.04' || matrix.runner }}
     timeout-minutes: 15
     env:
-      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)] }}
-      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('cli-{0}', matrix.key)] }}
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].marker }}
     strategy:
       fail-fast: false
       matrix:
@@ -488,16 +492,13 @@ jobs:
         run: node smoke/smoke-cli-archive.mjs --archive release-cli/* --expect-version "${{ needs.version.outputs.version }}"
 
       - name: Write test marker
-        id: test_marker
         shell: bash
-        run: |
-          echo "$BUILD_MARKER" > test-marker
-          echo "name=tested-${BUILD_MARKER#build-}" >> "$GITHUB_OUTPUT"
+        run: echo "$TEST_MARKER" > test-marker
 
       - name: Record test for reuse
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.test_marker.outputs.name }}
+          name: ${{ env.TEST_MARKER }}
           path: test-marker
           if-no-files-found: error
 
@@ -756,10 +757,20 @@ jobs:
       # embedded server cannot start or migrate is never released. mac-arm64 does it here
       # rather than in the launch job, so a release asks for one macOS runner instead of two.
       # The x64 app is not launched: the macOS runner is arm64.
+      # Its logs are uploaded, so the app runs with no signing material left: the certificate,
+      # API key and profile files are deleted, the variables "Configure macOS signing" exported
+      # are unset, and the check fails if one is still visible (names only, never values).
       - name: Launch check
         if: ${{ !env.REUSE_RUN && matrix.key == 'mac-arm64' }}
         run: |
           set -euo pipefail
+          rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/yunoo.provisionprofile"
+          unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER YUNOO_APPLE_TEAM_ID YUNOO_MACOS_PROVISIONING_PROFILE
+          leaked=$(compgen -e | grep -E '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)' || true)
+          if [[ -n "$leaked" ]]; then
+            echo "::error::Signing variables still visible to the launch check: ${leaked//$'\n'/ }"
+            exit 1
+          fi
           mount="$RUNNER_TEMP/desktop-launch-dmg"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
           trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
@@ -859,8 +870,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      TESTED: ${{ fromJSON(needs.version.outputs.tested)['desktop-linux-x64'] }}
-      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)['desktop-linux-x64'] }}
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)['desktop-linux-x64'].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)['desktop-linux-x64'].marker }}
     steps:
       - name: Checkout
         if: ${{ !env.TESTED }}
@@ -911,15 +922,12 @@ jobs:
           if-no-files-found: ignore
 
       - name: Write test marker
-        id: test_marker
-        run: |
-          echo "$BUILD_MARKER" > test-marker
-          echo "name=tested-${BUILD_MARKER#build-}" >> "$GITHUB_OUTPUT"
+        run: echo "$TEST_MARKER" > test-marker
 
       - name: Record test for reuse
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.test_marker.outputs.name }}
+          name: ${{ env.TEST_MARKER }}
           path: test-marker
           if-no-files-found: error
 
@@ -928,11 +936,11 @@ jobs:
     name: Verify ${{ matrix.key }}
     needs: [version, desktop]
     if: github.repository == 'yunoostr/yunoo-board'
-    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
+    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].skip && 'ubuntu-24.04' || matrix.runner }}
     timeout-minutes: 15
     env:
-      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)] }}
-      BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('desktop-{0}', matrix.key)] }}
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].marker }}
     strategy:
       fail-fast: false
       matrix:
@@ -1018,16 +1026,13 @@ jobs:
           EOF
 
       - name: Write test marker
-        id: test_marker
         shell: bash
-        run: |
-          echo "$BUILD_MARKER" > test-marker
-          echo "name=tested-${BUILD_MARKER#build-}" >> "$GITHUB_OUTPUT"
+        run: echo "$TEST_MARKER" > test-marker
 
       - name: Record test for reuse
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.test_marker.outputs.name }}
+          name: ${{ env.TEST_MARKER }}
           path: test-marker
           if-no-files-found: error
 

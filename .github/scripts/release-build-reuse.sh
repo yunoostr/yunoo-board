@@ -3,9 +3,10 @@
 # so this run copies their artifacts instead of building them again.
 # Writes three JSON objects keyed by target (cli-linux-x64, desktop-mac-arm64...) to
 # $GITHUB_OUTPUT: `markers`, the artifact name a successful build records its key
-# under, `reuse`, the run to copy each reusable build from, and `tested`, the reused
-# builds whose run also recorded tested-<target>-<key> after their smoke, launch or
-# verify job passed.
+# under, `reuse`, the run to copy each reusable build from, and `tested`, for each build
+# its smoke, launch or verify job tests: `marker`, the artifact that job records once it
+# passes, and `skip`, set when the reused build's run already holds it.
+# The macOS arm64 builds are tested in their own job, before it records the build.
 # How the key is made: docs/operations/03_release.md#reusing-builds.
 set -euo pipefail
 
@@ -13,6 +14,16 @@ set -euo pipefail
 workflow=.github/workflows/release.yml
 repo="repos/$GITHUB_REPOSITORY"
 desktop_only_natives="apple-speech|browser-secret|kde-snap-shot|hyprland-snap-shot"
+
+# The job that tests a target's build, outside the build job.
+test_job() {
+  case "$1" in
+    cli-darwin-* | desktop-mac-*) ;;
+    cli-*) echo smoke ;;
+    desktop-linux-*) echo launch ;;
+    desktop-win-*) echo verify ;;
+  esac
+}
 
 # A top-level job of release.yml as written, up to the next job.
 job() {
@@ -99,15 +110,25 @@ for target in $(printf '%s\n' "${!markers[@]}" | sort); do
   marker_json="$(jq -c --arg t "$target" --arg m "${markers[$target]}" '. + {($t): $m}' <<< "$marker_json")"
   if [[ -n $run ]]; then
     reuse_json="$(jq -c --arg t "$target" --arg r "$run" '. + {($t): $r}' <<< "$reuse_json")"
-    tested=""
-    if has_artifact "$run" "tested-${markers[$target]#build-}"; then
-      tested_json="$(jq -c --arg t "$target" '. + {($t): true}' <<< "$tested_json")"
-      tested=", already tested"
-    fi
-    summary+=$'\n'"| $target | reused from [run $run](${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$run)$tested |"
+    summary+=$'\n'"| $target | reused from [run $run](${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$run)"
   else
-    summary+=$'\n'"| $target | built |"
+    summary+=$'\n'"| $target | built"
   fi
+  # The test marker changes with the build and with the text of the job that tests it.
+  test="$(test_job "$target")"
+  if [[ -n $test ]]; then
+    tested="tested-$target-$({
+      echo "${markers[$target]}"
+      job "$test"
+    } | hash)"
+    skip=false
+    if [[ -n $run ]] && has_artifact "$run" "$tested"; then
+      skip=true
+      summary+=", already tested"
+    fi
+    tested_json="$(jq -c --arg t "$target" --arg m "$tested" --argjson s "$skip" '. + {($t): ({marker: $m} + if $s then {skip: true} else {} end)}' <<< "$tested_json")"
+  fi
+  summary+=" |"
 done
 
 echo "markers=$marker_json" >> "$GITHUB_OUTPUT"
