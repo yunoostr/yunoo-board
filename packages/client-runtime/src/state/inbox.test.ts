@@ -39,8 +39,11 @@ describe("applyInboxEvent", () => {
 
   it("keeps items newest first through every kind of event", () => {
     const first = applyInboxEvent(
-      { items: [], othersCount: 0 },
-      { type: "snapshot", list: { items: [old, recent], badgeCount: 2, othersCount: 0 } },
+      { items: [], othersCount: 0, hidden: [] },
+      {
+        type: "snapshot",
+        list: { items: [old, recent], badgeCount: 2, othersCount: 0, hidden: [] },
+      },
     );
     expect(first.items.map((entry) => entry.id)).toEqual(["recent", "old"]);
 
@@ -63,17 +66,37 @@ describe("applyInboxEvent", () => {
 
   it("takes the others count from the snapshot, then from its own event, and keeps the items", () => {
     const first = applyInboxEvent(
-      { items: [], othersCount: 0 },
-      { type: "snapshot", list: { items: [old], badgeCount: 1, othersCount: 2 } },
+      { items: [], othersCount: 0, hidden: [] },
+      { type: "snapshot", list: { items: [old], badgeCount: 1, othersCount: 2, hidden: [] } },
     );
     expect(first.othersCount).toBe(2);
 
     const others = applyInboxEvent(first, { type: "others", othersCount: 5 });
-    expect(others).toEqual({ items: first.items, othersCount: 5 });
+    expect(others).toEqual({ items: first.items, othersCount: 5, hidden: [] });
     expect(others.items).toBe(first.items);
 
     const added = applyInboxEvent(others, { type: "upserted", item: recent });
     expect(added.othersCount).toBe(5);
+  });
+
+  it("takes the hidden requests from each snapshot and keeps them through single changes", () => {
+    const first = applyInboxEvent(
+      { items: [], othersCount: 0, hidden: [] },
+      { type: "snapshot", list: { items: [recent], badgeCount: 1, othersCount: 0, hidden: [old] } },
+    );
+    expect(first.hidden).toEqual([old]);
+    const read = applyInboxEvent(first, {
+      type: "upserted",
+      item: { ...recent, readAt: isoDate("2026-12-10T12:00:00.000Z") },
+    });
+    expect(read.hidden).toEqual([old]);
+
+    const again = applyInboxEvent(read, {
+      type: "snapshot",
+      list: { items: [old, recent], badgeCount: 2, othersCount: 0, hidden: [] },
+    });
+    expect(again.hidden).toEqual([]);
+    expect(again.items.map((entry) => entry.id)).toEqual(["recent", "old"]);
   });
 
   it("leaves out what is done", () => {

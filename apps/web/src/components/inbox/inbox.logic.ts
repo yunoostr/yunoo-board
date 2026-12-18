@@ -1,6 +1,6 @@
 import { doneInboxItems, inboxUpdates, pendingInboxItems } from "@yunoo/client-runtime/state/inbox";
 import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
-import type { EnvironmentId, InboxItem } from "@yunoo/contracts";
+import type { EnvironmentId, InboxIssuePlanItem, InboxItem, YunooIssueId } from "@yunoo/contracts";
 
 export type InboxKind = InboxItem["kind"];
 
@@ -102,6 +102,30 @@ export const unpublishedDecisions = (
       list.items.some((item) => item.id === decision.id && item.doneAt === null)
     );
   });
+
+interface WaitingInbox {
+  readonly items: ReadonlyArray<EnvironmentInboxItem>;
+  /** Requests their ticket does not show, a more urgent one standing for them. */
+  readonly hidden: ReadonlyArray<EnvironmentInboxItem>;
+}
+
+/** Still waiting on the owner: listed, or hidden behind a more urgent request of its ticket. */
+export const isInboxItemWaiting = (inbox: WaitingInbox, ref: InboxItemRef) =>
+  inbox.items.some((entry) => isInboxItemRef(entry, ref)) ||
+  inbox.hidden.some((entry) => isInboxItemRef(entry, ref));
+
+/** The plan waiting on an issue, even when a more urgent request of its ticket hides it. */
+export const waitingIssuePlan = (
+  inbox: WaitingInbox,
+  environmentId: EnvironmentId,
+  issueId: YunooIssueId,
+) =>
+  [...inbox.items, ...inbox.hidden].find(
+    (entry): entry is EnvironmentInboxItem & { readonly item: InboxIssuePlanItem } =>
+      entry.environmentId === environmentId &&
+      entry.item.kind === "issue-plan" &&
+      entry.item.issueId === issueId,
+  )?.item;
 
 /** One string for an id of an environment, for keys that hold strings. */
 export const environmentKey = (environmentId: EnvironmentId, id: string) =>

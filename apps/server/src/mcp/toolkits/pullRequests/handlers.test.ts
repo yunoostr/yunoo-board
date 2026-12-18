@@ -1,4 +1,5 @@
 import {
+  BotId,
   EnvironmentId,
   ProjectId,
   ProviderInstanceId,
@@ -21,18 +22,21 @@ import {
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import { McpSchema, type Tool } from "effect/ai";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
 
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as Sqlite from "../../../persistence/Sqlite.ts";
 import {
   type PullRequestTestThread,
   v2PullRequestThread,
@@ -170,6 +174,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
   options: HarnessOptions = {},
 ) {
   const commands = yield* Ref.make<ReadonlyArray<OrchestrationCommand>>([]);
+  const sql = Context.get(yield* Layer.build(Sqlite.layerMemory), SqlClient.SqlClient);
   const guideRequests = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
   const thread = options.thread === undefined ? makeThread([]) : options.thread;
   const project = options.project === undefined ? makeProject() : options.project;
@@ -236,6 +241,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
         }),
     }),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
+    Layer.succeed(SqlClient.SqlClient, sql),
     NodeServices.layer,
     ServerSettings.layerTest({}, options.managedPolicy),
     McpToolAccessTestkit.liveThreadsLayer,
@@ -261,7 +267,7 @@ const makeHarness = Effect.fn("makePullRequestsToolkitHarness")(function* (
       Effect.provideService(McpInvocationContext.McpInvocationContext, invocation(capabilities)),
       Effect.provide(layerDependencies),
     );
-  return { commands, guideRequests, call };
+  return { commands, guideRequests, call, sql };
 });
 
 describe("pull request toolkit handlers", () => {
@@ -1694,6 +1700,152 @@ describe("source control tools", () => {
       yield* harness.call("pull_request_review", { verdict: "comment", body: "A question." });
       expect(reviews).toHaveLength(2);
       expect(reviews[1]).not.toHaveProperty("expectedHeadSha");
+    }),
+  );
+
+  const refusing = (detail: string) => ({
+    submitReview: () =>
+      Effect.fail(new PullRequestOperationError({ operation: "submitReview", detail })),
+  });
+  // GitHub's real answer when an account approves its own PR, as GitHubRest words it (see
+  // GitHubRest.test.ts); PullRequestService wraps it in a PullRequestOperationError.
+  const OWN_PULL_REQUEST =
+    "GitHub returned an error: Unprocessable Entity; Review Can not approve your own pull request";
+  const reviewerBot = { ...branchThread, botId: BotId.make("reviewer") };
+  /** Threads linked to PR 42 in the projection the linked-thread lookup reads. */
+  const linkThreads = (
+    sql: SqlClient.SqlClient,
+    ids: ReadonlyArray<string>,
+    archived: ReadonlyArray<string> = [],
+  ) =>
+    Effect.forEach(
+      ids,
+      (id) => sql`
+        INSERT INTO orchestration_v2_projection_threads (
+          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          created_at, updated_at, archived_at, payload_json
+        ) VALUES (
+          ${id}, ${PROJECT_ID}, ${id}, 'codex', 'full-access', 'default',
+          '2026-08-10T00:00:00.000Z', '2026-08-10T00:00:00.000Z',
+          ${archived.includes(id) ? "2026-08-11T00:00:00.000Z" : null},
+          ${JSON.stringify({ pullRequests: [makeLink(42)] })}
+        )
+      `,
+      { discard: true },
+    );
+  const verdictsOf = (commands: Ref.Ref<ReadonlyArray<OrchestrationCommand>>) =>
+    Ref.get(commands).pipe(
+      Effect.map((recorded) =>
+        recorded.flatMap((command) =>
+          command.type === "thread.pull-request.bot-review"
+            ? [[command.threadId, command.approvedHeadSha, command.botId] as const]
+            : [],
+        ),
+      ),
+    );
+
+  it.effect(
+    "keeps a bot's verdict on every linked thread when the host refuses a self-review",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          thread: reviewerBot,
+          pullRequests: refusing(OWN_PULL_REQUEST),
+        });
+        yield* linkThreads(harness.sql, ["author", "reviewer"]);
+
+        const approved = yield* harness.call("pull_request_review", {
+          verdict: "approve",
+          expectedHeadSha: "abc1234",
+        });
+        expect(approved.note).toContain(OWN_PULL_REQUEST);
+        expect(yield* verdictsOf(harness.commands)).toEqual([
+          ["author", "abc1234", "reviewer"],
+          ["reviewer", "abc1234", "reviewer"],
+        ]);
+
+        // Changes requested withdraw the approval; the host's refusal is still the answer.
+        const error = yield* harness
+          .call("pull_request_review", { verdict: "request-changes", body: "Fix it." })
+          .pipe(Effect.flip);
+        expect(error.message).toContain(OWN_PULL_REQUEST);
+        expect((yield* verdictsOf(harness.commands)).slice(2)).toEqual([
+          ["author", null, "reviewer"],
+          ["reviewer", null, "reviewer"],
+        ]);
+      }),
+  );
+
+  it.effect("keeps no verdict when the host refuses for another reason or the head moved", () =>
+    Effect.gen(function* () {
+      for (const detail of [
+        "API rate limit exceeded for user.",
+        "Bad credentials",
+        "The head is now def5678, not abc1234. Review the new commits first.",
+      ]) {
+        const harness = yield* makeHarness({ thread: reviewerBot, pullRequests: refusing(detail) });
+        yield* linkThreads(harness.sql, ["author"]);
+        const error = yield* harness
+          .call("pull_request_review", { verdict: "approve", expectedHeadSha: "abc1234" })
+          .pipe(Effect.flip);
+        expect(error.message).toContain(detail);
+        expect(yield* verdictsOf(harness.commands)).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("skips archived threads, and one thread's refusal keeps the others' verdict", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: reviewerBot,
+        pullRequests: refusing(OWN_PULL_REQUEST),
+        reject: (command) =>
+          command.type === "thread.pull-request.bot-review" && command.threadId === "busy"
+            ? "The thread refused it."
+            : null,
+      });
+      yield* linkThreads(harness.sql, ["author", "busy", "old", "reviewer"], ["old"]);
+      const approved = yield* harness.call("pull_request_review", {
+        verdict: "approve",
+        expectedHeadSha: "abc1234",
+      });
+      expect(approved.note).toContain(OWN_PULL_REQUEST);
+      expect(yield* verdictsOf(harness.commands)).toEqual([
+        ["author", "abc1234", "reviewer"],
+        ["reviewer", "abc1234", "reviewer"],
+      ]);
+    }),
+  );
+
+  it.effect("keeps no approval from the bot that opened the pull request", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: { ...reviewerBot, pullRequests: [makeLink(42, { source: "created" })] },
+        pullRequests: refusing(OWN_PULL_REQUEST),
+      });
+      yield* linkThreads(harness.sql, ["author", "reviewer"]);
+      const error = yield* harness
+        .call("pull_request_review", { verdict: "approve", expectedHeadSha: "abc1234" })
+        .pipe(Effect.flip);
+      expect(error.message).toContain(OWN_PULL_REQUEST);
+      expect(yield* verdictsOf(harness.commands)).toEqual([]);
+    }),
+  );
+
+  it.effect("keeps no verdict for a reviewer that is not a bot", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: branchThread,
+        pullRequests: { submitReview: () => Effect.void },
+      });
+      yield* harness.call("pull_request_review", {
+        verdict: "approve",
+        expectedHeadSha: "abc1234",
+      });
+      const commands = yield* Ref.get(harness.commands);
+      expect(
+        commands.filter((command) => command.type === "thread.pull-request.bot-review"),
+      ).toEqual([]);
     }),
   );
 

@@ -9,6 +9,7 @@ import {
   ProjectId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
 import {
   PullRequestActor,
   PullRequestChecksState,
@@ -148,7 +149,14 @@ export const ThreadPullRequestLink = Schema.Struct({
   snapshot: Schema.NullOr(ThreadPullRequestSnapshot),
   stack: Schema.NullOr(ThreadPullRequestStack),
   watch: Schema.optional(ThreadPullRequestWatch),
+  /** The bot whose approval `botApprovedHeadSha` (below) is. */
+  botApprovedBy: Schema.optional(BotId),
   /** Resume from the ended watch to avoid duplicate notifications. */
   endedWatch: Schema.optional(ThreadPullRequestWatch),
+  /**
+   * The commit a bot approved in Yunoo, which counts as a review even when the host refuses the
+   * approval (a bot reviewing with the author's account). Absent when no bot approved.
+   */
+  botApprovedHeadSha: Schema.optional(TrimmedNonEmptyString),
 });
 export type ThreadPullRequestLink = typeof ThreadPullRequestLink.Type;

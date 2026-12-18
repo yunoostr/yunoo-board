@@ -8,6 +8,7 @@ import {
   MessageId,
   NodeId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
@@ -50,9 +51,32 @@ const apply = Effect.fn(function* (
   yield* (yield* ProjectionStore.ProjectionStoreV2).apply(event);
 });
 
+const firstRun = (
+  threadId: ThreadId,
+  runId: RunId,
+  status: OrchestrationV2Run["status"],
+): OrchestrationV2Run => ({
+  id: runId,
+  threadId,
+  ordinal: 1,
+  providerInstanceId,
+  modelSelection,
+  providerThreadId: null,
+  userMessageId: MessageId.make(`message:${runId}`),
+  rootNodeId: null,
+  activeAttemptId: null,
+  status,
+  requestedAt: at,
+  startedAt: at,
+  completedAt: null,
+  checkpointId: null,
+  contextHandoffId: null,
+});
+
 const createThread = Effect.fn(function* (
   name: string,
   overrides: Partial<OrchestrationV2AppThread> = {},
+  runStatus: OrchestrationV2Run["status"] = "waiting",
 ) {
   const threadId = ThreadId.make(`thread:${name}`);
   const thread: OrchestrationV2AppThread = {
@@ -92,23 +116,7 @@ const createThread = Effect.fn(function* (
     type: "run.created",
     threadId,
     occurredAt: at,
-    payload: {
-      id: runId,
-      threadId,
-      ordinal: 1,
-      providerInstanceId,
-      modelSelection,
-      providerThreadId: null,
-      userMessageId: MessageId.make(`message:${runId}`),
-      rootNodeId: null,
-      activeAttemptId: null,
-      status: "waiting",
-      requestedAt: at,
-      startedAt: at,
-      completedAt: null,
-      checkpointId: null,
-      contextHandoffId: null,
-    },
+    payload: firstRun(threadId, runId, runStatus),
   });
   return { thread, threadId, runId };
 });
@@ -164,6 +172,9 @@ const pullRequest = (number: number, checks: "passing" | "failing"): ThreadPullR
     syncedAt: "2026-12-10T08:31:00.000Z",
     checksState: checks,
     mergeability: "mergeable",
+    headSha: `head-${number}`,
+    approvedHeadSha: `head-${number}`,
+    unresolvedReviewThreads: 0,
   },
   stack: null,
 });
@@ -230,10 +241,15 @@ const seed = Effect.gen(function* () {
   yield* askQuestion(ada, "question");
   const bea = yield* createThread("approval", { botId: BotId.make("bea") });
   yield* askApproval(bea, "approval");
-  const pr = yield* createThread("pr", {
-    botId: BotId.make("bea"),
-    pullRequests: [pullRequest(1, "passing"), pullRequest(2, "failing")],
-  });
+  // A bot still at work on a pull request keeps it from being ready.
+  const pr = yield* createThread(
+    "pr",
+    {
+      botId: BotId.make("bea"),
+      pullRequests: [pullRequest(1, "passing"), pullRequest(2, "failing")],
+    },
+    "interrupted",
+  );
   yield* createThread("pr-without-bot", { pullRequests: [pullRequest(3, "passing")] });
   return { question: ada, approval: bea, pr };
 });
@@ -270,6 +286,76 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     assert.strictEqual(approval?.runtimeMode, "approval-required");
     const ready = items.find((item) => item.kind === "pr-ready");
     assert.strictEqual(ready?.pullRequest.number, 1);
+    assert.strictEqual(ready?.pullRequest.headSha, "head-1");
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("lists a ready pull request only once no bot works on it in any linked thread", () =>
+  Effect.gen(function* () {
+    const open = pullRequest(1, "passing");
+    yield* createThread(
+      "author",
+      { botId: BotId.make("bea"), pullRequests: [open] },
+      "interrupted",
+    );
+    // Without a bot it lists nothing itself, so only a read of the author's thread lists the PR.
+    const reviewer = yield* createThread("reviewer", { pullRequests: [open] }, "running");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+
+    const stopped = {
+      id: EventId.make("event:reviewer:stopped"),
+      type: "run.updated" as const,
+      threadId: reviewer.threadId,
+      occurredAt: at,
+      payload: firstRun(reviewer.threadId, reviewer.runId, "interrupted"),
+    };
+    yield* apply(stopped);
+    yield* inbox.handle(stopped);
+
+    const ready = (yield* inbox.list).items.filter((item) => item.kind === "pr-ready");
+    assert.deepStrictEqual(
+      ready.map((item) => [item.id, item.pullRequest.headSha]),
+      [["pr-ready:github.com:acme/app:1", "head-1"]],
+    );
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("keeps a pull request out while a linked thread without a bot awaits its checks", () =>
+  Effect.gen(function* () {
+    const open = pullRequest(1, "passing");
+    yield* createThread(
+      "author",
+      { botId: BotId.make("bea"), pullRequests: [open] },
+      "interrupted",
+    );
+    yield* createThread(
+      "person",
+      {
+        pullRequests: [
+          {
+            ...open,
+            watch: {
+              startedAt: "2026-12-10T08:40:00.000Z",
+              headSha: "head-1",
+              failedChecks: [],
+              passed: false,
+              passedChecks: [],
+              remarksThrough: "2026-12-10T08:40:00.000Z",
+              remarkIds: [],
+              conflicting: false,
+              wakes: 0,
+              checksPending: true,
+            },
+          },
+        ],
+      },
+      "interrupted",
+    );
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual((yield* inbox.list).items, []);
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
@@ -876,11 +962,11 @@ it.effect("lists one item per ticket, then the next request of the ticket once d
       issues: [inboxV2],
     });
     yield* askQuestion(asking, "ticket-question");
-    yield* createThread("ticket-pr", {
-      botId: BotId.make("bea"),
-      issues: [inboxV2],
-      pullRequests: [pullRequest(4, "passing")],
-    });
+    yield* createThread(
+      "ticket-pr",
+      { botId: BotId.make("bea"), issues: [inboxV2], pullRequests: [pullRequest(4, "passing")] },
+      "interrupted",
+    );
     const plain = yield* createThread("plain", { botId: BotId.make("bea") });
     yield* askApproval(plain, "plain-approval");
     const inbox = yield* Inbox.Inbox;
@@ -921,10 +1007,11 @@ it.effect("lists one item per ticket, then the next request of the ticket once d
 it.effect("lists a pull request linked to two threads once", () =>
   Effect.gen(function* () {
     for (const name of ["one", "two"]) {
-      yield* createThread(`shared-${name}`, {
-        botId: BotId.make("ada"),
-        pullRequests: [pullRequest(5, "passing")],
-      });
+      yield* createThread(
+        `shared-${name}`,
+        { botId: BotId.make("ada"), pullRequests: [pullRequest(5, "passing")] },
+        "interrupted",
+      );
     }
     const inbox = yield* Inbox.Inbox;
     yield* inbox.rebuild;
@@ -938,44 +1025,72 @@ it.effect("lists a pull request linked to two threads once", () =>
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
-it.effect("keeps a held plan behind the more urgent request of its ticket", () =>
-  Effect.gen(function* () {
-    const planned = yield* createThread("planned", {
-      botId: BotId.make("ada"),
-      issues: [issueLink("YB-12", "Inbox v2")],
-    });
-    yield* askQuestion(planned, "planned-question");
-    const inbox = yield* Inbox.Inbox;
-    yield* inbox.rebuild;
-    yield* inbox.putHeld({
-      id: InboxItemId.make("issue-plan:issue:1:1"),
-      kind: "issue-plan",
-      threadId: planned.threadId,
-      botId: BotId.make("ada"),
-      projectId: ProjectId.make("project:inbox"),
-      title: "Inbox v2",
-      summary: "",
-      createdAt: "2026-12-10T08:00:00.000Z",
-      readAt: null,
-      doneAt: null,
-      issueId: YunooIssueId.make("issue:1"),
-      identifier: "YB-12",
-      plan: "",
-    });
+it.effect("keeps a held plan behind the more urgent request of its ticket, hidden until then", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const planned = yield* createThread("planned", {
+        botId: BotId.make("ada"),
+        issues: [issueLink("YB-12", "Inbox v2")],
+      });
+      yield* askQuestion(planned, "planned-question");
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      yield* inbox.putHeld({
+        id: InboxItemId.make("issue-plan:issue:1:1"),
+        kind: "issue-plan",
+        threadId: planned.threadId,
+        botId: BotId.make("ada"),
+        projectId: ProjectId.make("project:inbox"),
+        title: "Inbox v2",
+        summary: "",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        readAt: null,
+        doneAt: null,
+        issueId: YunooIssueId.make("issue:1"),
+        identifier: "YB-12",
+        plan: "",
+      });
 
-    const { items, badgeCount } = yield* inbox.list;
-    assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
-    assert.strictEqual(badgeCount, 1);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+      const { items, badgeCount, hidden } = yield* inbox.list;
+      assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
+      assert.strictEqual(badgeCount, 1);
+      // Waiting, not decided: the issue still offers the plan.
+      assert.deepStrictEqual(
+        hidden.map((item) => [item.id, item.title]),
+        [["issue-plan:issue:1:1", "YB-12 · Inbox v2"]],
+      );
+
+      const pull = yield* Stream.toPull(inbox.events);
+      const [snapshot] = yield* pull;
+      assert.strictEqual(snapshot?.type === "snapshot" && snapshot.list.hidden.length, 1);
+      const answered = {
+        id: EventId.make("event:planned-question:answered"),
+        type: "runtime-request.updated" as const,
+        threadId: planned.threadId,
+        occurredAt: at,
+        payload: request("planned-question", "user_input", "resolved"),
+      };
+      yield* apply(answered);
+      yield* inbox.handle(answered);
+
+      // The hidden requests changed: the whole list again, which every client reads.
+      const [event] = yield* pull;
+      const after = yield* inbox.list;
+      assert.deepStrictEqual(event, { type: "snapshot", list: after });
+      assert.deepStrictEqual(open(after.items), [["issue-plan", "YB-12 · Inbox v2"]]);
+      assert.deepStrictEqual(after.hidden, []);
+    }),
+  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
 it.effect("moves the read and done of a pull request from its thread ids to its own", () =>
   Effect.gen(function* () {
     const { pr } = yield* seed;
-    const other = yield* createThread("pr-again", {
-      botId: BotId.make("ada"),
-      pullRequests: [pullRequest(1, "passing")],
-    });
+    const other = yield* createThread(
+      "pr-again",
+      { botId: BotId.make("ada"), pullRequests: [pullRequest(1, "passing")] },
+      "interrupted",
+    );
     const sql = yield* SqlClient.SqlClient;
     yield* sql`
       INSERT INTO inbox_item_states (item_id, read_at, done_at)

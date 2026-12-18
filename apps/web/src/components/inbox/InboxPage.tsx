@@ -26,6 +26,7 @@ import {
   environmentKey,
   inboxItemRef,
   isInboxItemRef,
+  isInboxItemWaiting,
   selectedInboxItem,
 } from "./inbox.logic";
 import { useInboxShortcut } from "./useInboxShortcut";
@@ -71,7 +72,7 @@ const RETIRED_PREFERENCES_KEY = "yunoo:inbox-preferences";
 export function InboxPage() {
   const gt = useGT();
   const navigate = useNavigate();
-  const { items, done, loaded, multipleEnvironments, othersCount } = useEnvironmentInbox();
+  const { items, done, loaded, multipleEnvironments, othersCount, hidden } = useEnvironmentInbox();
   const { entries: botEntries } = useEnvironmentBots();
   const { environments } = useEnvironments();
   const connectedIds = new Set<EnvironmentId>();
@@ -108,7 +109,7 @@ export function InboxPage() {
     answeredElsewhere === null &&
     // An environment that dropped off hides its items: they are not answered.
     connectedIds.has(lastShown.environmentId) &&
-    !items.some((entry) => isInboxItemRef(entry, inboxItemRef(lastShown)))
+    !isInboxItemWaiting({ items, hidden }, inboxItemRef(lastShown))
   ) {
     setAnsweredElsewhere(lastShown);
   }

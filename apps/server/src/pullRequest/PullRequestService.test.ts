@@ -1050,6 +1050,7 @@ it.effect("refuses a merge or review whose head moved past expectedHeadSha and p
       service.runAction({ ...reference, action: "merge", expectedHeadSha: "0a1b2c4" }),
     );
     assert.include(refused.message, head);
+    assert.equal("reason" in refused ? refused.reason : undefined, "head-moved");
     const tooShort = yield* Effect.flip(
       service.runAction({ ...reference, action: "merge", expectedHeadSha: "0a1b2c" }),
     );
@@ -1936,6 +1937,37 @@ it.effect("reads the fresh diff when detail or summary discovers a changed revis
     yield* service.summary(reference, { recoverTransientFailure: false });
     assert.strictEqual((yield* service.diff(reference)).patch, patch);
     assert.strictEqual(diffCalls, 3);
+  }),
+);
+
+it.effect("takes the head commit from a newer detail read into the held summary", () =>
+  Effect.gen(function* () {
+    const reference = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
+    const service = yield* makeService({
+      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
+      providers: [
+        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          getChangeRequestSummary: () =>
+            Effect.succeed({
+              ...changeRequest(1, "2026-07-02T00:00:00Z"),
+              headSha: "approved",
+              approvedHeadSha: "approved",
+            }),
+          getChangeRequest: () =>
+            Effect.succeed({
+              ...hostedChangeRequest("body"),
+              updatedAt: "2026-07-02T00:01:00Z",
+              headSha: "pushed",
+            }),
+        }),
+      ],
+    });
+
+    yield* service.summary(reference);
+    yield* service.detail(reference);
+    const held = yield* service.summary(reference);
+    assert.strictEqual(held.headSha, "pushed");
+    assert.strictEqual(held.approvedHeadSha, "approved");
   }),
 );
 

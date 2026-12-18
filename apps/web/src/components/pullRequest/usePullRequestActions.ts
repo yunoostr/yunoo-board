@@ -47,6 +47,7 @@ import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
 import {
   checkoutFailureDescription,
   appendHandoff,
+  isPullRequestHeadMoved,
   mergeHeadPin,
   readableFailure,
 } from "./pullRequestDetail.logic";
@@ -235,7 +236,7 @@ export function usePullRequestActionRunner({
   reference: PullRequestRef | null;
   /** The head on screen, which a merge is pinned to. */
   headSha?: string | undefined;
-  onFailure?: (action: PullRequestAction) => void;
+  onFailure?: (action: PullRequestAction, failure: { readonly headMoved: boolean }) => void;
   terminology: ChangeRequestTerminology;
   onSuccess?: (action: PullRequestAction, reply: PullRequestSummary | undefined) => void;
   /** Resolve repository settings on click to avoid per-row reads. */
@@ -277,15 +278,17 @@ export function usePullRequestActionRunner({
     pendingRef.current.delete(actionKey);
     setPendingActions(new Map(pendingRef.current));
     if (result._tag === "Failure") {
+      const failure = squashAtomCommandFailure(result);
+      const description = readableFailure(
+        failure,
+        actionFailureHints(changeRequestTermKind(terminology))[action],
+      );
       toastManager.add({
         type: "error",
         title: actionFailureLabels(changeRequestTermKind(terminology))[action],
-        description: readableFailure(
-          squashAtomCommandFailure(result),
-          actionFailureHints(changeRequestTermKind(terminology))[action],
-        ),
+        description,
       });
-      onFailure?.(action);
+      onFailure?.(action, { headMoved: isPullRequestHeadMoved(failure) });
       return;
     }
     toastManager.add({
