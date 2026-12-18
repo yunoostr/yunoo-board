@@ -2686,6 +2686,7 @@ export const make = Effect.gen(function* () {
                     new PullRequestOperationError({
                       operation,
                       detail: `The head is now ${current.headSha ?? "unknown"}, not ${expected}. Review the new commits first.`,
+                      reason: "head-moved",
                     }),
                   ),
             ),

@@ -1,6 +1,7 @@
 import { SourceControlProviderKind } from "@yunoo/contracts";
 import {
   ProjectId,
+  PullRequestOperationError,
   type PullRequestCheck,
   type PullRequestComment,
   type PullRequestDetail,
@@ -32,7 +33,7 @@ import {
   pullRequestConversationItemComments,
   pullRequestConversationItems,
   appendHandoff,
-  headMovedFailure,
+  isPullRequestHeadMoved,
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
   latestPullRequestReviewOutcomes,
@@ -1215,11 +1216,13 @@ describe("shouldRefreshPullRequestActivityRead", () => {
   });
 });
 
-describe("headMovedFailure", () => {
-  it("recognises the refusal of a moved head only", () => {
-    expect(headMovedFailure("The head is now abc, not def. Review the new commits first.")).toBe(
-      true,
-    );
-    expect(headMovedFailure("The host refused the merge.")).toBe(false);
+describe("isPullRequestHeadMoved", () => {
+  it("recognises the typed refusal of a moved head only", () => {
+    const failure = (reason?: "head-moved" | "not-found") =>
+      new PullRequestOperationError({ operation: "runAction", detail: "Nope.", reason });
+    expect(isPullRequestHeadMoved(failure("head-moved"))).toBe(true);
+    expect(isPullRequestHeadMoved(failure("not-found"))).toBe(false);
+    expect(isPullRequestHeadMoved(failure())).toBe(false);
+    expect(isPullRequestHeadMoved(new Error("The head is now abc"))).toBe(false);
   });
 });

@@ -17,7 +17,6 @@ import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state
 import { useUiStateStore } from "~/uiStateStore";
 import {
   allowedPullRequestMergeMethods,
-  headMovedFailure,
   resolvePullRequestMergeMethod,
 } from "../pullRequest/pullRequestDetail.logic";
 import {
@@ -92,21 +91,25 @@ export function InboxPullRequestDetail(props: {
       lastSelectedMergeMethod,
     );
   const [confirming, setConfirming] = useState(false);
-  const [changed, setChanged] = useState(false);
+  // The head the server refused; the alert holds only while the item still lists that head.
+  const [changedFor, setChangedFor] = useState<string>();
   const { actionPending, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
     headSha: item.pullRequest.headSha ?? detail?.headSha,
     terminology: sourceControlClients.get(detail?.provider).changeRequest,
     resolveMergeMethod: mergeMethodFor,
-    onFailure: (_action, description) => {
+    onFailure: (_action, failure) => {
       // The server refuses a merge when the head moved since the item was listed.
-      if (headMovedFailure(description)) setChanged(true);
+      if (failure.headMoved) setChangedFor(item.pullRequest.headSha ?? "");
       detailQuery.refresh();
     },
   });
 
-  const canMerge = detail !== null && !changed && !actionPending;
+  const changed = changedFor !== undefined && changedFor === (item.pullRequest.headSha ?? "");
+  // Not a ready rule: a pull request that is closed, merged or a draft cannot be merged at all.
+  const mergeable = detail !== null && detail.state === "open" && !detail.isDraft;
+  const canMerge = mergeable && !changed && !actionPending;
   const mergeMethod = detail === null ? null : mergeMethodFor(detail);
   const pullRequest = item.pullRequest;
   const changedFiles = detail?.changedFiles ?? pullRequest.changedFiles;

@@ -1050,6 +1050,7 @@ it.effect("refuses a merge or review whose head moved past expectedHeadSha and p
       service.runAction({ ...reference, action: "merge", expectedHeadSha: "0a1b2c4" }),
     );
     assert.include(refused.message, head);
+    assert.equal("reason" in refused ? refused.reason : undefined, "head-moved");
     const tooShort = yield* Effect.flip(
       service.runAction({ ...reference, action: "merge", expectedHeadSha: "0a1b2c" }),
     );
