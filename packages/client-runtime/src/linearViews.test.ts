@@ -382,8 +382,14 @@ describe("linearViewDisplay", () => {
             issueGrouping: "project",
             viewOrdering: "title",
             showCompletedIssues: "none",
+            layout: "list",
           }),
-          organizationPreferences: preferences({ issueGrouping: "label" }),
+          organizationPreferences: preferences({
+            issueGrouping: "label",
+            layout: "board",
+            issueSubGrouping: "assignee",
+            showEmptyGroups: false,
+          }),
           userPreferences: preferences({
             viewOrdering: "createdAt",
             viewOrderingDirection: "asc",
@@ -392,7 +398,10 @@ describe("linearViewDisplay", () => {
         }),
       ),
     ).toEqual({
+      layout: "board",
       grouping: "label",
+      subGrouping: "assignee",
+      emptyGroups: false,
       ordering: "created",
       reversed: true,
       completed: "none",
@@ -412,7 +421,10 @@ describe("linearViewDisplay", () => {
         }),
       ),
     ).toEqual({
+      layout: "list",
       grouping: "status",
+      subGrouping: "none",
+      emptyGroups: null,
       ordering: "priority",
       reversed: false,
       completed: "week",

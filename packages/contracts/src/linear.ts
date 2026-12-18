@@ -232,7 +232,10 @@ export const LinearIssue = Schema.Struct({
 });
 export type LinearIssue = typeof LinearIssue.Type;
 
-/** Why the copy could not be read or refreshed. `retryAt` is when Linear's quota resets. */
+/**
+ * Why the copy could not be read or refreshed, or a write failed. `invalid` is a write the server
+ * refused before sending anything to Linear. `retryAt` is when Linear's quota resets.
+ */
 const LinearSyncFailureFields = {
   reason: Schema.Literals([
     "not-connected",
@@ -240,6 +243,7 @@ const LinearSyncFailureFields = {
     "rate-limited",
     "failed",
     "storage",
+    "invalid",
   ]),
   detail: TrimmedNonEmptyString,
   retryAt: Schema.optional(Schema.Number),
@@ -306,6 +310,8 @@ export const LinearIssueChange = Schema.Struct({
   /** A label of another team than the issue's is left out for that issue. */
   addedLabelIds: Schema.optional(Schema.Array(LinearId)),
   removedLabelIds: Schema.optional(Schema.Array(LinearId)),
+  /** The issue's place in the manual order of lists and boards. */
+  sortOrder: Schema.optional(Schema.Finite),
 });
 export type LinearIssueChange = typeof LinearIssueChange.Type;
 

@@ -3,9 +3,14 @@ import {
   LINEAR_DEFAULT_VIEWS,
   filterLinearIssues,
   groupLinearIssues,
+  linearBoardStep,
   linearDetailProject,
+  linearGroupChange,
+  linearGroupValues,
   linearIssueRange,
+  linearSortOrderBefore,
   sortLinearIssues,
+  type LinearBoardMove,
   type LinearDefaultViewKey,
   type LinearIssueFilterNode,
   type LinearIssueGroup,
@@ -27,7 +32,13 @@ import {
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { ChevronDownIcon, ExternalLinkIcon, EyeOffIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  EyeOffIcon,
+  LayoutGridIcon,
+  ListIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -59,21 +70,14 @@ import {
   pointAnchor,
   type LinearActionMenuState,
 } from "./LinearIssueActions";
+import { LinearIssueBoard, type LinearBoardSpot } from "./LinearIssueBoard";
 import { LinearIssueDisplayMenu, LinearIssueFilterBar } from "./LinearIssueFilterBar";
-import {
-  LINEAR_PRIORITY_LEVEL,
-  LinearIssueRow,
-  LinearPriorityIcon,
-  LinearStatusIcon,
-  linearRecords,
-  type LinearRecords,
-} from "./LinearIssueRow";
+import { GroupHeading, LinearIssueRow, linearRecords } from "./LinearIssueRow";
 import {
   useLinearIssuePagePreferences,
   type LinearIssuePagePreferences,
 } from "./linearIssuePagePreferences";
 import { LinearViewsMenu } from "./LinearViewsMenu";
-import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 
 const LINEAR_TRACKER = IssueTrackerKind.make("linear");
 
@@ -95,6 +99,16 @@ const withoutSavedView = ({
 }: LinearIssuePagePreferences): LinearIssuePagePreferences => rest;
 
 const NONE: ReadonlySet<string> = new Set();
+
+/** The keys that move the focus on a board, as Linear's arrows; j and k as in the list. */
+const BOARD_KEYS: Readonly<Record<string, LinearBoardMove>> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  ArrowLeft: "left",
+  ArrowRight: "right",
+  j: "down",
+  k: "up",
+};
 
 const workspaceKey = (entry: {
   readonly environmentId?: string | undefined;
@@ -240,7 +254,7 @@ function LinearWorkspaceIssues(props: {
   const [now] = useState(() => Date.now());
   const searchRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<LegendListRef | null>(null);
-  /** The list's own box: Enter opens the focused issue only from inside it. */
+  /** The list's or the board's own box: Enter opens the focused issue only from inside it. */
   const listBoxRef = useRef<HTMLDivElement>(null);
   /** The issue under the pointer, which the action keys change first. */
   const hoveredRef = useRef<string | null>(null);
@@ -294,8 +308,13 @@ function LinearWorkspaceIssues(props: {
           completed: preferences.completed,
           reversed: false,
           subIssues: true,
+          layout: "list" as const,
+          subGrouping: preferences.subGrouping ?? "none",
+          emptyGroups: preferences.emptyGroups ?? null,
         }
       : { ...linearViewDisplay(customView), ...preferences.viewDisplay };
+  const layoutKey = customView?.id ?? preferences.view;
+  const layout = preferences.layouts[layoutKey] ?? display.layout;
   const matching =
     viewConditions === null
       ? []
@@ -318,12 +337,49 @@ function LinearWorkspaceIssues(props: {
           ...matching,
           ...props.issues.filter((issue) => kept.has(issue.id) && !matched.has(issue.id)),
         ];
-  const groups = groupLinearIssues(
-    sortLinearIssues(issues, display.ordering, display.reversed),
-    display.grouping,
-    workspace,
+  const selected =
+    props.selectedIssueId === undefined
+      ? undefined
+      : props.issues.find((issue) => issue.id === props.selectedIssueId);
+  // With an issue open beside it, the board gives way to the narrow list.
+  const board = layout === "board" && selected === undefined;
+  // Linear's board shows every status and priority, the other groupings only those with issues.
+  const showEmpty =
+    display.emptyGroups ??
+    (board && (display.grouping === "status" || display.grouping === "priority"));
+  /** The teams whose statuses, projects and labels an empty group may stand for. */
+  const teamIds = new Set(
+    customView?.teamId != null
+      ? [customView.teamId]
+      : issues.length > 0
+        ? issues.map((issue) => issue.teamId)
+        : workspace.teams.map((team) => team.id),
   );
-  const order = groups.flatMap((group) => group.issues);
+  const sorted = sortLinearIssues(issues, display.ordering, display.reversed);
+  const groups = groupLinearIssues(sorted, display.grouping, workspace, {
+    empty: showEmpty ? linearGroupValues(display.grouping, workspace, teamIds) : [],
+    board,
+  });
+  const subGrouping =
+    board && display.subGrouping !== display.grouping ? display.subGrouping : "none";
+  const lanes =
+    subGrouping === "none"
+      ? [{ group: null, columns: groups }]
+      : groupLinearIssues(sorted, subGrouping, workspace, { board }).map((lane) => {
+          const members = new Set(lane.issues.map((issue) => issue.id));
+          return {
+            group: lane,
+            columns: groups.map((column) => ({
+              ...column,
+              issues: column.issues.filter((issue) => members.has(issue.id)),
+            })),
+          };
+        });
+  /** Each column's issues top to bottom, through every row. */
+  const boardColumns = groups.map((_, index) =>
+    lanes.flatMap((lane) => lane.columns[index]?.issues ?? []),
+  );
+  const order = board ? boardColumns.flat() : groups.flatMap((group) => group.issues);
   // One flat list for the virtualizer: each group's heading, then its issues.
   const rows: ReadonlyArray<ListRow> = groups.flatMap((group) => [
     ...(display.grouping === "none"
@@ -336,10 +392,6 @@ function LinearWorkspaceIssues(props: {
     })),
   ]);
   const records = linearRecords(workspace);
-  const selected =
-    props.selectedIssueId === undefined
-      ? undefined
-      : props.issues.find((issue) => issue.id === props.selectedIssueId);
 
   // Only what the list still shows stays checked.
   const checked = order.filter((issue) => checkedIds.has(issue.id)).map((issue) => issue.id);
@@ -375,15 +427,50 @@ function LinearWorkspaceIssues(props: {
   };
   const change = (issueIds: ReadonlyArray<string>, next: LinearIssueChange) => {
     setScope((latest) => ({ ...latest, kept: new Set([...latest.kept, ...issueIds]) }));
-    void write(issueIds, next).then(({ error }) => {
+    void write(issueIds, next).then(({ error, sent }) => {
       if (error === null) return;
       // The server says how many issues changed, when some did.
       toastManager.add({
         type: "error",
-        title: gt`Linear did not take every change`,
+        title: sent ? gt`Linear did not take every change` : gt`The change was not sent to Linear`,
         description: error || gt`The issues Linear did not change are back as they were.`,
       });
     });
+  };
+  /**
+   * A card dropped on the board: the write of the column and row it reached, as the actions
+   * menu sends it, and its place among the cards when the order is manual.
+   */
+  const move = (
+    issue: LinearIssue,
+    from: LinearBoardSpot,
+    to: LinearBoardSpot,
+    beforeId: string | null,
+  ) => {
+    const issueIds = actedOn(issue.id);
+    // ponytail: a selection keeps its places; one card at a time goes between two others.
+    const sortOrder =
+      display.ordering === "manual" && issueIds.length === 1
+        ? linearSortOrderBefore(to.issues, issue.id, beforeId, display.reversed)
+        : null;
+    const next: LinearIssueChange = {
+      ...(from.column.key === to.column.key
+        ? null
+        : linearGroupChange(display.grouping, from.column.value, to.column.value)),
+      ...(from.lane === null || to.lane === null || from.lane.key === to.lane.key
+        ? null
+        : linearGroupChange(subGrouping, from.lane.value, to.lane.value)),
+      ...(sortOrder === null ? null : { sortOrder }),
+    };
+    if (Object.keys(next).length === 0) return;
+    if (issueIds.length > LINEAR_UPDATE_ISSUES_LIMIT) {
+      toastManager.add({
+        type: "warning",
+        title: gt`Select at most ${{ limit: LINEAR_UPDATE_ISSUES_LIMIT }} issues to change them together.`,
+      });
+      return;
+    }
+    change(issueIds, next);
   };
 
   const open = (issue: LinearIssue) => {
@@ -438,6 +525,28 @@ function LinearWorkspaceIssues(props: {
       openMenu({ issueIds, field, anchor: row ?? listBoxRef.current ?? document.body });
       return;
     }
+    const target = event.target;
+    /** On the page itself or in the list: a button elsewhere keeps its own keys. */
+    const inList =
+      !(target instanceof Element) ||
+      target === document.body ||
+      listBoxRef.current?.contains(target) === true;
+    const boardMove = BOARD_KEYS[event.key];
+    if (board && boardMove !== undefined) {
+      if (!inList) return;
+      event.preventDefault();
+      const next = linearBoardStep(
+        boardColumns.map((column) => column.map((issue) => issue.id)),
+        order.some((issue) => issue.id === focusedId) ? focusedId : null,
+        boardMove,
+      );
+      if (next === null) return;
+      setFocusedId(next);
+      listBoxRef.current
+        ?.querySelector<HTMLElement>(`[data-issue-id="${CSS.escape(next)}"] [data-card-title]`)
+        ?.focus();
+      return;
+    }
     if (event.key === "/") {
       event.preventDefault();
       searchRef.current?.querySelector("input")?.focus();
@@ -446,14 +555,7 @@ function LinearWorkspaceIssues(props: {
       step(event.key === "j" ? 1 : -1);
     } else if (event.key === "Enter") {
       // A button outside the list (Filter, Display, a view) keeps its own Enter.
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        target !== document.body &&
-        listBoxRef.current?.contains(target) !== true
-      ) {
-        return;
-      }
+      if (!inList) return;
       const focused = order.find((issue) => issue.id === focusedId);
       if (focused === undefined) return;
       event.preventDefault();
@@ -626,10 +728,34 @@ function LinearWorkspaceIssues(props: {
                     <T>Hide view</T>
                   </Button>
                 )}
+                {selected === undefined ? (
+                  <ToggleGroup
+                    aria-label={gt`Layout`}
+                    value={[layout]}
+                    onValueChange={(next) => {
+                      const value = next[0];
+                      if (value === "list" || value === "board") {
+                        setPreferences({
+                          ...preferences,
+                          layouts: { ...preferences.layouts, [layoutKey]: value },
+                        });
+                      }
+                    }}
+                  >
+                    <Toggle value="list" aria-label={gt`List`}>
+                      <ListIcon aria-hidden />
+                    </Toggle>
+                    <Toggle value="board" aria-label={gt`Board`}>
+                      <LayoutGridIcon aria-hidden />
+                    </Toggle>
+                  </ToggleGroup>
+                ) : null}
                 <LinearIssueDisplayMenu
                   grouping={display.grouping}
+                  subGrouping={board ? display.subGrouping : null}
                   ordering={display.ordering}
                   completed={display.completed}
+                  emptyGroups={showEmpty}
                   onChange={(patch) =>
                     // On a saved view, the change is kept apart, over the view's own display.
                     setPreferences(
@@ -668,6 +794,35 @@ function LinearWorkspaceIssues(props: {
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
+          ) : board ? (
+            <LinearIssueBoard
+              boxRef={listBoxRef}
+              lanes={lanes}
+              columns={groups}
+              grouping={display.grouping}
+              subGrouping={subGrouping}
+              workspace={workspace}
+              records={records}
+              focusedId={focusedId}
+              checkedIds={checkedIds}
+              actions={allowed}
+              moving={(issueId) => actedOn(issueId).length}
+              onMove={move}
+              onOpen={open}
+              onFocus={(issue) => setFocusedId(issue.id)}
+              onCheck={check}
+              onMenu={(issue, anchor) =>
+                openMenu({
+                  issueIds: actedOn(issue.id),
+                  field: null,
+                  anchor: anchor instanceof Element ? anchor : pointAnchor(anchor.x, anchor.y),
+                })
+              }
+              onHover={(issue, hovered) => {
+                if (hovered) hoveredRef.current = issue.id;
+                else if (hoveredRef.current === issue.id) hoveredRef.current = null;
+              }}
+            />
           ) : (
             <div
               ref={listBoxRef}
@@ -771,76 +926,6 @@ function LinearWorkspaceIssues(props: {
       </div>
     </div>
   );
-}
-
-function GroupHeading(props: {
-  readonly group: LinearIssueGroup;
-  readonly grouping: string;
-  readonly workspace: LinearWorkspace;
-  readonly records: LinearRecords;
-}) {
-  const gt = useGT();
-  const names = useYunooIssueLabels();
-  const { value } = props.group;
-  const id = String(value);
-  switch (props.grouping) {
-    case "status": {
-      const state = props.records.states.get(id);
-      return state === undefined ? (
-        <span>{id}</span>
-      ) : (
-        <>
-          <LinearStatusIcon type={state.type} color={state.color} />
-          {state.name}
-        </>
-      );
-    }
-    case "priority":
-      return (
-        <>
-          <LinearPriorityIcon priority={Number(value)} />
-          {names.priority[LINEAR_PRIORITY_LEVEL[Number(value)] ?? "none"]}
-        </>
-      );
-    case "assignee":
-      return (
-        <span>{value === null ? gt`No assignee` : (props.records.users.get(id)?.name ?? id)}</span>
-      );
-    case "project":
-      return (
-        <span>
-          {value === null ? gt`No project` : (props.records.projects.get(id)?.name ?? id)}
-        </span>
-      );
-    case "label":
-      return (
-        <span>{value === null ? gt`No label` : (props.records.labels.get(id)?.name ?? id)}</span>
-      );
-    case "milestone": {
-      const milestone = props.workspace.milestones.find((entry) => entry.id === id);
-      return (
-        <span>
-          {value === null
-            ? gt`No milestone`
-            : milestone === undefined
-              ? id
-              : `${props.records.projects.get(milestone.projectId)?.name ?? ""} › ${milestone.name}`}
-        </span>
-      );
-    }
-    case "cycle": {
-      const cycle = props.workspace.cycles.find((entry) => entry.id === id);
-      return (
-        <span>
-          {value === null
-            ? gt`No cycle`
-            : (cycle?.name ?? (cycle === undefined ? id : gt`Cycle ${{ number: cycle.number }}`))}
-        </span>
-      );
-    }
-    default:
-      return null;
-  }
 }
 
 function WorkspacePicker(props: {

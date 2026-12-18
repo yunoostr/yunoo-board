@@ -119,7 +119,7 @@ export function useLinearViewIssues(target: LinearWorkspaceTarget | null, viewId
 /**
  * Changes one issue or several of a workspace. The copy shows the change through its own events.
  * `error` is null once Linear took it; else Linear's reason, empty when it gave none, and the
- * copy is back as it was.
+ * copy is back as it was. `sent` is false when the server refused before asking Linear.
  */
 const isLinearError = Schema.is(LinearWorkspaceError);
 
@@ -131,9 +131,9 @@ export function useLinearIssueWrite(target: LinearWorkspaceTarget) {
   const write = async (
     issueIds: ReadonlyArray<string>,
     change: LinearIssueChange,
-  ): Promise<{ readonly error: string | null }> => {
+  ): Promise<{ readonly error: string | null; readonly sent: boolean }> => {
     const [first, ...rest] = issueIds;
-    if (first === undefined) return { error: null };
+    if (first === undefined) return { error: null, sent: false };
     const result = await run({
       environmentId: target.environmentId,
       input: {
@@ -142,9 +142,13 @@ export function useLinearIssueWrite(target: LinearWorkspaceTarget) {
         change,
       },
     });
-    if (result._tag !== "Failure") return { error: null };
+    if (result._tag !== "Failure") return { error: null, sent: true };
     const failure = squashAtomCommandFailure(result);
-    return { error: isLinearError(failure) ? failure.detail : "" };
+    if (!isLinearError(failure)) return { error: "", sent: true };
+    return {
+      error: failure.detail,
+      sent: failure.reason !== "invalid" && failure.reason !== "not-connected",
+    };
   };
   return { allowed, write };
 }

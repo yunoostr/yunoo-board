@@ -511,7 +511,12 @@ export function linearViewFilter(
 }
 
 export interface LinearViewDisplay {
+  readonly layout: "list" | "board";
   readonly grouping: LinearIssueGrouping;
+  /** The board's rows, each holding every column. */
+  readonly subGrouping: LinearIssueGrouping;
+  /** Whether groups without issues show; null leaves it to the layout. */
+  readonly emptyGroups: boolean | null;
   readonly ordering: LinearIssueOrdering;
   /** The ordering the other way round from its own (oldest first, Z to A…). */
   readonly reversed: boolean;
@@ -568,7 +573,10 @@ export function linearViewDisplay(view: LinearCustomView): LinearViewDisplay {
   const own = OWN_DIRECTION[ordering];
   const completed = pick("showCompletedIssues");
   return {
+    layout: pick("layout") === "board" ? "board" : "list",
     grouping: GROUPINGS[pick("issueGrouping") ?? ""] ?? "status",
+    subGrouping: GROUPINGS[pick("issueSubGrouping") ?? ""] ?? "none",
+    emptyGroups: pick("showEmptyGroups"),
     ordering,
     reversed: own !== null && direction !== null && direction !== own,
     completed: LINEAR_COMPLETED_ISSUES.find((value) => value === completed) ?? "all",

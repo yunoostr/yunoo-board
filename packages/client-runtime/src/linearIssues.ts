@@ -1,6 +1,7 @@
 import type {
   IssueTrackerProjectBinding,
   LinearIssue,
+  LinearIssueChange,
   LinearWorkspace,
   ProjectId,
 } from "@yunoo/contracts";
@@ -155,9 +156,19 @@ const COMPLETED_WINDOW: Record<Exclude<LinearCompletedIssues, "all" | "none">, n
   month: 30 * DAY_MS,
 };
 
-const typeRank = (type: string) => {
-  const index = LINEAR_STATE_TYPES.indexOf(type as (typeof LINEAR_STATE_TYPES)[number]);
-  return index === -1 ? LINEAR_STATE_TYPES.length : index;
+/** The order a board lays status types out in, left to right, as the workflow runs. */
+const LINEAR_BOARD_STATE_TYPES: ReadonlyArray<string> = [
+  "triage",
+  "backlog",
+  "unstarted",
+  "started",
+  "completed",
+  "canceled",
+];
+
+const typeRank = (type: string, order: ReadonlyArray<string> = LINEAR_STATE_TYPES) => {
+  const index = order.indexOf(type);
+  return index === -1 ? order.length : index;
 };
 const priorityRank = (priority: number) =>
   LINEAR_PRIORITIES.indexOf(priority as (typeof LINEAR_PRIORITIES)[number]);
@@ -409,9 +420,10 @@ export interface LinearIssueGroup {
 }
 
 /**
- * Splits sorted issues into groups, keeping their order within each, and leaves empty groups out.
- * Statuses of the same type and name merge across teams, as Linear shows them; an issue with
- * several labels shows under each.
+ * Splits sorted issues into groups, keeping their order within each. Statuses of the same type
+ * and name merge across teams, as Linear shows them; an issue with several labels shows under
+ * each. A group without issues shows only when `empty` names its value (a state id for status).
+ * A `board` lays statuses out in workflow order, backlog first, as Linear's board does.
  */
 export function groupLinearIssues(
   issues: ReadonlyArray<LinearIssue>,
@@ -420,15 +432,18 @@ export function groupLinearIssues(
     LinearWorkspace,
     "states" | "users" | "projects" | "milestones" | "labels" | "cycles"
   >,
+  options: { readonly empty?: ReadonlyArray<LinearFilterValue>; readonly board?: boolean } = {},
 ): ReadonlyArray<LinearIssueGroup> {
   if (grouping === "none") return issues.length === 0 ? [] : [{ key: "all", value: null, issues }];
   const states = new Map(workspace.states.map((state) => [state.id, state]));
+  const statusKey = (stateId: string) => {
+    const state = states.get(stateId);
+    return state === undefined ? stateId : `${state.type}:${state.name}`;
+  };
   const keysOf = (issue: LinearIssue): ReadonlyArray<LinearFilterValue> => {
     switch (grouping) {
-      case "status": {
-        const state = states.get(issue.stateId);
-        return [state === undefined ? issue.stateId : `${state.type}:${state.name}`];
-      }
+      case "status":
+        return [statusKey(issue.stateId)];
       case "assignee":
         return [issue.assigneeId];
       case "project":
@@ -443,22 +458,26 @@ export function groupLinearIssues(
         return [issue.cycleId];
     }
   };
-  const groups = new Map<LinearFilterValue, Array<LinearIssue>>();
+  // A status group stands for its first state, whose name, type and color it shows.
+  const groups = new Map<
+    LinearFilterValue,
+    { readonly value: LinearFilterValue; readonly issues: Array<LinearIssue> }
+  >();
+  for (const value of options.empty ?? []) {
+    const key = grouping === "status" ? statusKey(String(value)) : value;
+    if (!groups.has(key)) groups.set(key, { value, issues: [] });
+  }
   for (const issue of issues) {
     for (const key of keysOf(issue)) {
-      const members = groups.get(key);
-      if (members === undefined) groups.set(key, [issue]);
-      else members.push(issue);
+      const group = groups.get(key);
+      if (group === undefined) {
+        groups.set(key, { value: grouping === "status" ? issue.stateId : key, issues: [issue] });
+      } else group.issues.push(issue);
     }
   }
-  const rank = groupRank(grouping, workspace);
+  const rank = groupRank(grouping, workspace, options.board === true);
   return [...groups]
-    .map(([key, members]) => ({
-      key: String(key),
-      // A status group stands for its first state, whose name, type and color it shows.
-      value: grouping === "status" ? (members[0]?.stateId ?? null) : key,
-      issues: members,
-    }))
+    .map(([key, group]) => ({ key: String(key), value: group.value, issues: group.issues }))
     .sort((left, right) => {
       if (left.value === null || right.value === null) {
         return Number(left.value === null) - Number(right.value === null);
@@ -486,6 +505,7 @@ function groupRank(
     LinearWorkspace,
     "states" | "users" | "projects" | "milestones" | "labels" | "cycles"
   >,
+  board: boolean,
 ): (value: string | number) => Rank {
   const last = Number.MAX_SAFE_INTEGER;
   const byId = <Item extends { readonly id: string }>(items: ReadonlyArray<Item>) =>
@@ -503,7 +523,11 @@ function groupRank(
         const state = states.get(id);
         return state === undefined
           ? [last, id]
-          : [typeRank(state.type), state.position, state.name];
+          : [
+              typeRank(state.type, board ? LINEAR_BOARD_STATE_TYPES : LINEAR_STATE_TYPES),
+              state.position,
+              state.name,
+            ];
       }
       case "priority":
         return [priorityRank(Number(value))];
@@ -532,6 +556,145 @@ function groupRank(
       }
     }
   };
+}
+
+/**
+ * Every value a group may stand for on the given teams, so a board shows its empty columns too:
+ * the teams' statuses, active people, priorities, the teams' projects and their milestones,
+ * labels, and cycles not yet completed. Null stands for "none" where an issue may have none.
+ */
+export function linearGroupValues(
+  grouping: LinearIssueGrouping,
+  workspace: Pick<
+    LinearWorkspace,
+    "states" | "users" | "projects" | "milestones" | "labels" | "cycles"
+  >,
+  teamIds: ReadonlySet<string>,
+): ReadonlyArray<LinearFilterValue> {
+  const projects = workspace.projects.filter((project) =>
+    project.teamIds.some((teamId) => teamIds.has(teamId)),
+  );
+  switch (grouping) {
+    case "status":
+      return workspace.states.filter((state) => teamIds.has(state.teamId)).map((state) => state.id);
+    case "assignee":
+      return [null, ...workspace.users.filter((user) => user.active).map((user) => user.id)];
+    case "priority":
+      return LINEAR_PRIORITIES;
+    case "project":
+      return [null, ...projects.map((project) => project.id)];
+    case "milestone": {
+      const projectIds = new Set(projects.map((project) => project.id));
+      return [
+        null,
+        ...workspace.milestones
+          .filter((milestone) => projectIds.has(milestone.projectId))
+          .map((milestone) => milestone.id),
+      ];
+    }
+    case "label":
+      return [
+        null,
+        ...workspace.labels
+          .filter((label) => !label.isGroup && (label.teamId === null || teamIds.has(label.teamId)))
+          .map((label) => label.id),
+      ];
+    case "cycle":
+      return [
+        null,
+        ...workspace.cycles
+          .filter((cycle) => teamIds.has(cycle.teamId) && cycle.completedAt === null)
+          .map((cycle) => cycle.id),
+      ];
+    case "none":
+      return [];
+  }
+}
+
+/**
+ * The write that moves an issue from one group to another, as Linear's board does on a drop:
+ * the label of the group left gives way to the one of the group reached. Null for a grouping
+ * no write sets (cycle, none).
+ */
+export function linearGroupChange(
+  grouping: LinearIssueGrouping,
+  from: LinearFilterValue,
+  to: LinearFilterValue,
+): LinearIssueChange | null {
+  const id = to === null ? null : String(to);
+  switch (grouping) {
+    case "status":
+      return id === null ? null : { stateId: id };
+    case "assignee":
+      return { assigneeId: id };
+    case "priority":
+      return { priority: Number(to ?? 0) };
+    case "project":
+      return { projectId: id };
+    case "milestone":
+      return { projectMilestoneId: id };
+    case "label":
+      return {
+        ...(id === null ? {} : { addedLabelIds: [id] }),
+        ...(from === null ? {} : { removedLabelIds: [String(from)] }),
+      };
+    case "cycle":
+    case "none":
+      return null;
+  }
+}
+
+/**
+ * The manual order that puts an issue just before another in a column listed in manual order,
+ * or last when `beforeId` is null. Null when the issue sits there already or nothing else is in
+ * the column. `reversed` for a column listed from the highest order down.
+ */
+export function linearSortOrderBefore(
+  column: ReadonlyArray<LinearIssue>,
+  issueId: string,
+  beforeId: string | null,
+  reversed = false,
+): number | null {
+  const at = column.findIndex((issue) => issue.id === issueId);
+  if (at !== -1 && (column[at + 1]?.id ?? null) === beforeId) return null;
+  const others = column.filter((issue) => issue.id !== issueId);
+  const index =
+    beforeId === null ? others.length : others.findIndex((issue) => issue.id === beforeId);
+  if (index === -1) return null;
+  const previous = others[index - 1];
+  const next = others[index];
+  const step = reversed ? -1 : 1;
+  if (previous === undefined) return next === undefined ? null : next.sortOrder - step;
+  if (next === undefined) return previous.sortOrder + step;
+  return (previous.sortOrder + next.sortOrder) / 2;
+}
+
+export type LinearBoardMove = "up" | "down" | "left" | "right";
+
+/**
+ * The card a key moves to on a board, columns given as their issue ids top to bottom: up and
+ * down within the column, left and right to the nearest column with cards, at the same height
+ * or its last. The first card when none is focused; the same one at an edge.
+ */
+export function linearBoardStep(
+  columns: ReadonlyArray<ReadonlyArray<string>>,
+  focusedId: string | null,
+  move: LinearBoardMove,
+): string | null {
+  const at = focusedId === null ? -1 : columns.findIndex((column) => column.includes(focusedId));
+  const column = columns[at];
+  if (focusedId === null || column === undefined) {
+    return columns.find((entry) => entry.length > 0)?.[0] ?? null;
+  }
+  const row = column.indexOf(focusedId);
+  if (move === "up" || move === "down")
+    return column[row + (move === "down" ? 1 : -1)] ?? focusedId;
+  const by = move === "right" ? 1 : -1;
+  for (let index = at + by; index >= 0 && index < columns.length; index += by) {
+    const next = columns[index] ?? [];
+    if (next.length > 0) return next[Math.min(row, next.length - 1)] ?? focusedId;
+  }
+  return focusedId;
 }
 
 /** One entry of the status filter: a status name of one type, with every team's state of it. */

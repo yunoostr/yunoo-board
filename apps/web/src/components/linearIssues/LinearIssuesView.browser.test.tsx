@@ -1,3 +1,4 @@
+import "~/index.css";
 import type {
   EnvironmentId,
   LinearCustomView,
@@ -107,6 +108,8 @@ const fake = vi.hoisted(() => ({
   writes: [] as Array<{ issueIds: ReadonlyArray<string>; change: LinearIssueChange }>,
   /** What the server answers a write with: null once Linear took it. */
   writeError: null as string | null,
+  /** False when the server refused the write before asking Linear. */
+  writeSent: true,
   toastAdd: vi.fn(),
 }));
 
@@ -128,17 +131,24 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
     write: (issueIds: ReadonlyArray<string>, change: LinearIssueChange) => {
       fake.writes.push({ issueIds, change });
       const copy = fake.copy;
-      if (copy !== null) {
+      // A refused write leaves the copy as it was.
+      if (copy !== null && fake.writeError === null) {
         fake.copy = {
           ...copy,
           issues: copy.issues.map((entry) =>
-            issueIds.includes(entry.id) && change.stateId !== undefined
-              ? { ...entry, stateId: change.stateId }
+            issueIds.includes(entry.id)
+              ? {
+                  ...entry,
+                  ...(change.stateId === undefined ? {} : { stateId: change.stateId }),
+                  ...(change.priority === undefined ? {} : { priority: change.priority }),
+                  ...(change.assigneeId === undefined ? {} : { assigneeId: change.assigneeId }),
+                  ...(change.sortOrder === undefined ? {} : { sortOrder: change.sortOrder }),
+                }
               : entry,
           ),
         };
       }
-      return Promise.resolve({ error: fake.writeError });
+      return Promise.resolve({ error: fake.writeError, sent: fake.writeSent });
     },
   }),
   useLinearViewIssues: (target: LinearWorkspaceTarget | null, viewId: string | null) => {
@@ -167,6 +177,7 @@ const renderView = (
     copy: { workspace, issues, status: null },
     writes: [],
     writeError: null,
+    writeSent: true,
     ...patch,
   });
   return render(
@@ -437,4 +448,196 @@ it("keeps a team view to its team and lists what Linear lists for a filter it ca
   await page.getByRole("menuitem", { name: /Searched/ }).click();
   await expect.poll(rows).toEqual(["Try a dark theme"]);
   expect(fake.viewIssuesAsked).toContain("v_text");
+});
+
+/** The board's column headings, left to right, each with its count. */
+const columns = () =>
+  Array.from(
+    page.getByRole("region", { name: "Linear board" }).element().querySelectorAll("h2"),
+    (heading) => heading.textContent,
+  );
+const card = (title: string) =>
+  page.getByTestId("linear-issue-card").filter({ hasText: title }).element();
+const cell = (column: string) =>
+  page.getByRole("list", { name: new RegExp(`^${column}\\s*\\d`) }).element();
+
+/** Wide enough for every column, back as it was after the test. */
+async function wideViewport() {
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1400, 900);
+  return { [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height) };
+}
+
+/** All issues, as a board. */
+async function showBoard() {
+  await page.getByRole("button", { name: "All issues", exact: true }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+}
+
+/** Drags with the pointer as a hand does: a press, a few moves, a release. */
+async function drag(from: Element, to: Element, at: "top" | "middle" = "middle") {
+  const start = from.getBoundingClientRect();
+  const end = to.getBoundingClientRect();
+  const [x0, y0] = [start.x + start.width / 2, start.y + start.height / 2];
+  const [x1, y1] = [end.x + end.width / 2, at === "top" ? end.y + 4 : end.y + end.height / 2];
+  const pointer = (type: string, x: number, y: number, buttons: number) =>
+    new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      isPrimary: true,
+      button: 0,
+      buttons,
+      clientX: x,
+      clientY: y,
+    });
+  from.dispatchEvent(pointer("pointerdown", x0, y0, 1));
+  document.dispatchEvent(pointer("pointermove", x0 + 10, y0 + 10, 1));
+  await vi.waitFor(() => expect(from.matches("[data-dragging]")).toBe(true));
+  for (const step of [0.5, 1]) {
+    document.dispatchEvent(pointer("pointermove", x0 + (x1 - x0) * step, y0 + (y1 - y0) * step, 1));
+  }
+  // The board knows where the pointer is before it lets go.
+  await vi.waitFor(() =>
+    expect(to.matches("[data-over]") || to.querySelector("[data-over]") !== null).toBe(true),
+  );
+  document.dispatchEvent(pointer("pointerup", x1, y1, 0));
+}
+
+it("shows a view as a board, a column per status in workflow order, empty ones too", async () => {
+  await using _screen = await renderView(() => undefined);
+  await using _viewport = await wideViewport();
+  await showBoard();
+  await expect.poll(columns).toEqual(["Backlog1", "Todo1", "In Progress1", "Done0"]);
+
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show empty groups" }).click();
+  await expect.poll(columns).toEqual(["Backlog1", "Todo1", "In Progress1"]);
+  await userEvent.keyboard("{Escape}");
+
+  // The layout belongs to the view: another one stays a list.
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  expect(rows()).toEqual(["Try a dark theme"]);
+  await page.getByRole("button", { name: "All issues", exact: true }).click();
+  await expect.element(page.getByRole("region", { name: "Linear board" })).toBeInTheDocument();
+});
+
+it("moves a card dropped on another column, as the status menu does", async () => {
+  await using _screen = await renderView(() => undefined);
+  await using _viewport = await wideViewport();
+  await showBoard();
+  await drag(card("Try a dark theme"), cell("Todo"));
+  await expect
+    .poll(() => fake.writes)
+    .toEqual([{ issueIds: ["iss_3"], change: { stateId: "st_todo" } }]);
+  // Within its own column, ordered by priority: nothing to write.
+  await drag(card("Try a dark theme"), cell("Backlog"));
+  expect(fake.writes).toHaveLength(1);
+});
+
+it("moves the checked cards together, and says why when the write fails", async () => {
+  fake.toastAdd.mockClear();
+  await using _screen = await renderView(() => undefined, {
+    writeError: "Linear refused the request.",
+  });
+  await using _viewport = await wideViewport();
+  await showBoard();
+  await page.getByText("Write the release notes").hover();
+  await userEvent.keyboard("x");
+  await page.getByText("Try a dark theme").hover();
+  await userEvent.keyboard("x");
+  await drag(card("Try a dark theme"), cell("In Progress"));
+  await expect
+    .poll(() => fake.writes)
+    .toEqual([{ issueIds: ["iss_3", "iss_2"], change: { stateId: "st_doing" } }]);
+  await expect.poll(() => fake.toastAdd.mock.calls.length).toBe(1);
+  expect(fake.toastAdd).toHaveBeenCalledWith({
+    type: "error",
+    title: "Linear did not take every change",
+    description: "Linear refused the request.",
+  });
+
+  // Refused by the server before Linear heard of it.
+  fake.writeSent = false;
+  await drag(card("Try a dark theme"), cell("In Progress"));
+  await expect.poll(() => fake.toastAdd.mock.calls.length).toBe(2);
+  expect(fake.toastAdd).toHaveBeenLastCalledWith(
+    expect.objectContaining({ title: "The change was not sent to Linear" }),
+  );
+});
+
+it("puts a card between two others only when the order is manual", async () => {
+  await using _screen = await renderView(() => undefined, {
+    copy: {
+      workspace,
+      issues: [...issues, issue(4, "Plan the launch", { stateId: "st_todo", sortOrder: 10 })],
+      status: null,
+    },
+  });
+  await using _viewport = await wideViewport();
+  await showBoard();
+  await drag(card("Plan the launch"), card("Write the release notes"), "top");
+  expect(fake.writes).toEqual([]);
+
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Manual" }).click();
+  await userEvent.keyboard("{Escape}");
+  await drag(card("Plan the launch"), card("Write the release notes"), "top");
+  await expect.poll(() => fake.writes).toEqual([{ issueIds: ["iss_4"], change: { sortOrder: 1 } }]);
+});
+
+it("lays out a saved board view's sub-grouping as rows, and drops into a row", async () => {
+  await using _screen = await renderView(() => undefined, {
+    copy: {
+      workspace: {
+        ...workspace,
+        views: [
+          savedView({
+            id: "view_board",
+            name: "Board view",
+            values: {
+              ...noGrouping,
+              layout: "board",
+              issueGrouping: "priority",
+              issueSubGrouping: "assignee",
+            },
+          }),
+        ],
+      },
+      issues,
+      status: null,
+    },
+  });
+  await using _viewport = await wideViewport();
+  await page.getByTestId("linear-views-menu").click();
+  await page.getByRole("menuitem", { name: "Board view" }).click();
+  await expect.poll(columns).toEqual(["Urgent0", "High1", "Medium0", "Low1", "No priority1"]);
+  const lanes = page
+    .getByRole("region", { name: "Linear board" })
+    .getByRole("heading", { level: 3 });
+  expect(lanes.elements().map((lane) => lane.textContent)).toEqual(["Ada1", "No assignee2"]);
+
+  const urgentOfAda = page
+    .getByRole("region", { name: /^Ada/ })
+    .getByRole("list", { name: /^Urgent/ })
+    .element();
+  await drag(card("Write the release notes"), urgentOfAda);
+  await expect
+    .poll(() => fake.writes)
+    .toEqual([{ issueIds: ["iss_2"], change: { priority: 1, assigneeId: "usr_me" } }]);
+});
+
+it("moves between cards and columns with the arrow keys, and opens with Enter", async () => {
+  const onSelect = vi.fn();
+  await using _screen = await renderView(onSelect);
+  await using _viewport = await wideViewport();
+  await showBoard();
+  (document.activeElement as HTMLElement | null)?.blur();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(document.activeElement?.textContent).toBe("Try a dark theme");
+  await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+  expect(document.activeElement?.textContent).toBe("Ship the login page");
+  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard("{Enter}");
+  expect(onSelect).toHaveBeenLastCalledWith("iss_2");
 });
