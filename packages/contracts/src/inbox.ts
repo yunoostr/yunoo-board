@@ -62,10 +62,13 @@ export const InboxAsk = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("answer"),
     /**
-     * For each question id, the index of its recommended option in `questions`. A question
-     * without one is left out; absent means no recommendation.
+     * For each question id, the indexes of its recommended options in that question's `options`
+     * (as listed, recommended first). One index for a single choice, several for a multiple
+     * choice. A question without a recommendation is left out; absent means none.
      */
-    recommended: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, NonNegativeInt)),
+    recommended: Schema.optionalKey(
+      Schema.Record(TrimmedNonEmptyString, Schema.Array(NonNegativeInt)),
+    ),
   }),
   Schema.Struct({ type: Schema.Literal("approve") }),
   Schema.Struct({ type: Schema.Literal("approve-plan"), identifier: Schema.String }),
@@ -98,7 +101,8 @@ const InboxItemBase = {
   outcome: Schema.optional(InboxOutcome),
   /** Optional: decisions stored before tickets existed still decode. */
   ticket: Schema.optionalKey(InboxTicket),
-  ask: Schema.optionalKey(InboxAsk),
+  /** Lenient: an ask type this client does not know drops the ask, not the item or the list. */
+  ask: Schema.optionalKey(InboxAsk).pipe(Schema.catchDecoding(() => Effect.succeedNone)),
 };
 
 export const InboxQuestionItem = Schema.Struct({

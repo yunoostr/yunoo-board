@@ -14,7 +14,6 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
-  type OrchestrationV2UserInputQuestion,
   isDelegatedAppThread,
   type PreviewEvent,
   ProviderRequestKind,
@@ -35,6 +34,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import { forkParked } from "../serverActivation.ts";
+import { recommendedFirst, withAsk } from "./inboxAsk.ts";
 
 type Marks = { readonly readAt: string | null; readonly doneAt: string | null };
 
@@ -43,16 +43,6 @@ const decodeItemJson = Schema.decodeEffect(Schema.fromJsonString(InboxItem));
 const encodeItemJson = Schema.encodeEffect(Schema.fromJsonString(InboxItem));
 const sameItem = Schema.toEquivalence(InboxItem);
 const itemId = (...parts: ReadonlyArray<string | number>) => InboxItemId.make(parts.join(":"));
-
-// Claude and Codex agents are told to mark the option they recommend with "(Recommended)".
-const RECOMMENDED = /\(recommended\)/i;
-const recommendedFirst = (question: OrchestrationV2UserInputQuestion) => ({
-  ...question,
-  options: [
-    ...question.options.filter((option) => RECOMMENDED.test(option.label)),
-    ...question.options.filter((option) => !RECOMMENDED.test(option.label)),
-  ],
-});
 
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_DECIDED = 100;
@@ -75,7 +65,7 @@ interface Decision {
 }
 
 /** What waits for the owner in one thread, before read and done are applied. */
-function threadInboxItems(
+function buildThreadInboxItems(
   thread: OrchestrationV2AppThread,
   pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
   requestItems: ReadonlyArray<OrchestrationV2TurnItem>,
@@ -180,6 +170,9 @@ function threadInboxItems(
   }
   return items;
 }
+
+const threadInboxItems = (...args: Parameters<typeof buildThreadInboxItems>) =>
+  buildThreadInboxItems(...args).map(withAsk);
 
 const affectsInbox = (event: OrchestrationV2DomainEvent) =>
   event.type.startsWith("thread.") ||
@@ -592,9 +585,11 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const putHeld: Inbox["Service"]["putHeld"] = (item) =>
+  const putHeld: Inbox["Service"]["putHeld"] = (input) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
+        const item = withAsk(input);
+        // Narrowed again: `withAsk` keeps the kind.
         const previous = held.get(item.id);
         held.set(item.id, item);
         // A message that joins a held item the owner already read is news again.
