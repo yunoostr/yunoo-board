@@ -53,6 +53,22 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotMail: () => [],
   useCanCreateBot: () => true,
 }));
+const menu = vi.hoisted(() => ({
+  show: vi.fn(),
+  persist: vi.fn(),
+  enabled: true,
+}));
+vi.mock(import("~/localApi"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readLocalApi: () => ({ contextMenu: { show: menu.show } }) as never,
+}));
+vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useClientSettings: ((
+    select: (settings: { sidebarBotThreadsInListEnabled: boolean }) => unknown,
+  ) => select({ sidebarBotThreadsInListEnabled: menu.enabled })) as never,
+  persistClientSettingsPatch: menu.persist,
+}));
 const shells = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -330,4 +346,48 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
     .element(screen.getByTestId("sidebar-bot-thread-decision-parent"))
     .toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+});
+
+const rightClick = (element: Element) =>
+  element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+it("offers the bot threads checkbox on the Bots header, even folded, and writes the inverse", async () => {
+  reset();
+  menu.show.mockReset();
+  menu.persist.mockReset();
+  menu.enabled = true;
+  useBotListStore.setState({ listCollapsed: true });
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  menu.show.mockResolvedValueOnce("bot-threads-in-list");
+  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  await vi.waitFor(() =>
+    expect(menu.persist).toHaveBeenCalledWith({ sidebarBotThreadsInListEnabled: false }),
+  );
+  expect(menu.show.mock.calls[0]?.[0]).toEqual([
+    { id: "bot-threads-in-list", label: "Bot threads in the list", checked: true },
+  ]);
+});
+
+it("checks the box off when the setting is off, and gives the New bot button no menu", async () => {
+  reset();
+  menu.show.mockReset();
+  menu.persist.mockReset();
+  menu.enabled = false;
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  rightClick(screen.getByRole("button", { name: "New bot" }).element());
+  expect(menu.show).not.toHaveBeenCalled();
+  menu.show.mockResolvedValueOnce("bot-threads-in-list");
+  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  await vi.waitFor(() =>
+    expect(menu.persist).toHaveBeenCalledWith({ sidebarBotThreadsInListEnabled: true }),
+  );
+  expect(menu.show.mock.calls[0]?.[0]?.[0]?.checked).toBe(false);
 });
