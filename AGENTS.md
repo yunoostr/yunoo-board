@@ -16,7 +16,8 @@ Yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs an
 - Never `pkill -f` or kill a PID found by matching a name or path. Kill only a PID you captured at spawn.
 - Never start a server against `~/.yunoo/userdata`, open it read-write or clean it up. Copy `statev2.sqlite` in instead.
 - Never set `VITE_HTTP_URL` or `VITE_WS_URL` in dev. Vite proxies `/api`, `/ws`, `/oauth` and `/.well-known` on one origin.
-- No force-push. When `main` moves, `gh pr update-branch <n> --rebase`, or merge `origin/main`.
+- No force-push. Update the branch only when GitHub reports a conflict or you are asked to: `gh pr update-branch <n> --rebase`, or merge `origin/main`.
+- Never change repository settings, environments or secrets, and never print a secret.
 - Open a PR only when asked. PRs are squash-merged; one request is one PR. Conventional commit titles in English, 72 characters max.
 - Do not edit or import from `.repos/` (vendored, read-only).
 - Do not commit plans, research notes or scratch files.

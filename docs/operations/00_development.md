@@ -62,13 +62,12 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 Every push and run notifies the account that triggered it, so keep CI quiet.
 
-- Open the PR as a draft. Mark it ready once `vp run check:changed` passes locally.
-- Push once per batch of fixes, not once per attempt. Run `gh pr update-branch` only just before merging, not each time `main` moves.
+- Open the PR as a draft. CI does not run on a draft. Mark it ready when `vp run check:changed` passes locally and the batch of changes is complete.
+- Push once per batch of fixes, not once per attempt. Update the branch only when GitHub reports a conflict or you are asked to (the coordinator updates it before merging).
 - Prove things locally first: tests, `actionlint`, `scripts/vps-sim/vps.sh up --base ubuntu|debian`, a fake `gh` on `PATH`.
-- Prove a failure with a green test that expects it (like `--expect-refusal`). Never push a red run on purpose or an `exit 1` step.
-- Start a GitHub run only for what needs a GitHub runner (signing, Windows, arm64). Start one, and never re-run it if it is red on purpose.
+- Prove a failure with a green test that expects it (like `scripts/rehearse-desktop-update.ts --expect-refusal`), not an `exit 1` step.
+- Start a GitHub run only for what needs a GitHub runner (signing, Windows, arm64). Never start a run that is meant to be red. Do not re-run a red run until the cause is fixed and proven locally.
 - For a release, use "Re-run failed jobs", never "Re-run all jobs".
-- Never change repository settings, environments or secrets, and never print a secret.
 
 ## Agent rules for dev servers and test data
 
