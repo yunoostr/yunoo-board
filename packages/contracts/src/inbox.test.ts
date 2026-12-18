@@ -1,0 +1,73 @@
+import { assert, it } from "@effect/vitest";
+import * as Schema from "effect/Schema";
+
+import { InboxBetweenBotsItem, InboxItem, InboxList, InboxPullRequestReadyItem } from "./inbox.ts";
+
+const decodeItem = Schema.decodeSync(InboxItem);
+const encodeItem = Schema.encodeSync(InboxItem);
+const decodeList = Schema.decodeSync(InboxList);
+
+const base = {
+  id: "item-1",
+  threadId: "thread-1",
+  botId: "bot-1",
+  projectId: "project-1",
+  title: "Fix the login page",
+  summary: "",
+  createdAt: "2026-12-18T09:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+};
+
+const pullRequestReady: typeof InboxPullRequestReadyItem.Encoded = {
+  ...base,
+  kind: "pr-ready",
+  pullRequest: {
+    url: "https://github.com/acme/app/pull/362",
+    host: "github.com",
+    repository: "acme/app",
+    number: 362,
+    title: "Fix the login page",
+    headBranch: "fix-login",
+    baseBranch: "main",
+    reviewDecision: null,
+    additions: 10,
+    deletions: 2,
+    changedFiles: 1,
+  },
+};
+
+it("decodes and encodes an item stored before tickets and asks unchanged", () => {
+  assert.deepStrictEqual(encodeItem(decodeItem(pullRequestReady)), pullRequestReady);
+});
+
+it("round-trips an item with its ticket, its ask and the pull request's head commit", () => {
+  const item: typeof InboxPullRequestReadyItem.Encoded = {
+    ...pullRequestReady,
+    ticket: {
+      source: "issue",
+      key: "linear\u0000linear.app\u0000acme\u0000YB-12",
+      label: "YB-12",
+      title: "Login page breaks on Safari",
+      url: "https://linear.app/acme/issue/YB-12",
+    },
+    ask: { type: "merge", number: 362 },
+    pullRequest: { ...pullRequestReady.pullRequest, headSha: "0123abcd" },
+  };
+  assert.deepStrictEqual(encodeItem(decodeItem(item)), item);
+
+  const betweenBots: typeof InboxBetweenBotsItem.Encoded = {
+    ...base,
+    kind: "between-bots",
+    exchangeId: "message-1",
+    messages: [],
+    ticket: { source: "thread", key: "thread-1", label: null, title: "Review", url: null },
+    ask: { type: "let-continue", fromBotId: "bot-1", toBotId: "bot-2" },
+  };
+  assert.deepStrictEqual(encodeItem(decodeItem(betweenBots)), betweenBots);
+});
+
+it("reads a list without othersCount as zero others", () => {
+  const list = decodeList({ items: [], badgeCount: 0 });
+  assert.strictEqual(list.othersCount, 0);
+});

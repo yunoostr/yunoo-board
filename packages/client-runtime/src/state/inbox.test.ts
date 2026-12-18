@@ -40,7 +40,7 @@ describe("applyInboxEvent", () => {
   it("keeps items newest first through every kind of event", () => {
     const first = applyInboxEvent([], {
       type: "snapshot",
-      list: { items: [old, recent], badgeCount: 2 },
+      list: { items: [old, recent], badgeCount: 2, othersCount: 0 },
     });
     expect(first.map((entry) => entry.id)).toEqual(["recent", "old"]);
 

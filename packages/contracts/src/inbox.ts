@@ -38,6 +38,38 @@ export const InboxOutcome = Schema.Literals([
 ]);
 export type InboxOutcome = typeof InboxOutcome.Type;
 
+/** The ticket an item belongs to: every request about the same ticket is one item. */
+export const InboxTicket = Schema.Struct({
+  source: Schema.Literals(["issue", "pull-request", "thread"]),
+  /**
+   * Stable grouping key: `threadIssueKeyOf` for an issue, `host/repository#number` in lower case
+   * for a pull request, the thread id for a thread.
+   */
+  key: TrimmedNonEmptyString,
+  /** As `YB-12` for an issue or `#362` for a pull request; null for a thread. */
+  label: Schema.NullOr(TrimmedNonEmptyString),
+  title: Schema.String,
+  /** Null for a thread. */
+  url: Schema.NullOr(TrimmedNonEmptyString),
+});
+export type InboxTicket = typeof InboxTicket.Type;
+
+/**
+ * What the item asks of the owner. Only a type and its parameters: the client words the question
+ * in the owner's language. An agent's own question stays in `questions`.
+ */
+export const InboxAsk = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("answer") }),
+  Schema.Struct({ type: Schema.Literal("approve") }),
+  Schema.Struct({ type: Schema.Literal("approve-plan"), identifier: Schema.String }),
+  /** The planning run failed. */
+  Schema.Struct({ type: Schema.Literal("retry-plan"), identifier: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("merge"), number: PositiveInt }),
+  /** A held message between bots: `fromBotId` wrote it, `toBotId` would receive it. */
+  Schema.Struct({ type: Schema.Literal("let-continue"), fromBotId: BotId, toBotId: BotId }),
+]);
+export type InboxAsk = typeof InboxAsk.Type;
+
 const InboxItemBase = {
   id: InboxItemId,
   threadId: ThreadId,
@@ -57,6 +89,9 @@ const InboxItemBase = {
   doneAt: Schema.NullOr(IsoDateTime),
   /** What was decided; set with `doneAt` once the decision is taken, in the inbox or in the thread. */
   outcome: Schema.optional(InboxOutcome),
+  /** Optional: decisions stored before tickets existed still decode. */
+  ticket: Schema.optionalKey(InboxTicket),
+  ask: Schema.optionalKey(InboxAsk),
 };
 
 export const InboxQuestionItem = Schema.Struct({
@@ -105,6 +140,8 @@ export const InboxPullRequestReadyItem = Schema.Struct({
     additions: Schema.NullOr(NonNegativeInt),
     deletions: Schema.NullOr(NonNegativeInt),
     changedFiles: Schema.NullOr(NonNegativeInt),
+    /** The commit the ready rule was checked on; merging from the inbox sends it as `expectedHeadSha`. */
+    headSha: Schema.optionalKey(TrimmedNonEmptyString),
   }),
 });
 export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;
@@ -170,6 +207,8 @@ export const isInboxUpdate = (item: Pick<InboxItem, "kind">) =>
 export const InboxList = Schema.Struct({
   items: Schema.Array(InboxItem),
   badgeCount: NonNegativeInt,
+  /** Topics moving on without the owner: counted, never listed. */
+  othersCount: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
 });
 export type InboxList = typeof InboxList.Type;
 
