@@ -287,6 +287,7 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
+import { withoutBotThreads } from "./sidebar/botStatus";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
@@ -1237,11 +1238,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
+  const environmentBots = useEnvironmentBots().entries;
+  const botThreadsInList = useClientSettings((s) => s.sidebarBotThreadsInListEnabled);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
+  // The bar's search still finds the hidden bot threads.
+  const unhiddenThreads =
+    botThreadsInList || isSearchingThreads ? threads : withoutBotThreads(threads, environmentBots);
   const listedThreads =
     promotingDraftThreadKeys.length === 0
-      ? threads
-      : threads.map((thread) =>
+      ? unhiddenThreads
+      : unhiddenThreads.map((thread) =>
           promotingDraftThreadKeys.includes(threadShellKey(thread))
             ? asLaunchingThread(thread)
             : thread,
@@ -1499,7 +1505,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
-  const environmentBots = useEnvironmentBots().entries;
   const setThreadBot = useSetThreadBot();
   const logicalProjectKeys = new Map(
     projectGroups.flatMap((project) =>
