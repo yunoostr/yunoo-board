@@ -32,6 +32,7 @@ import {
   pullRequestConversationItemComments,
   pullRequestConversationItems,
   appendHandoff,
+  headMovedFailure,
   pullRequestPanelContext,
   threadPullRequestPanelTarget,
   latestPullRequestReviewOutcomes,
