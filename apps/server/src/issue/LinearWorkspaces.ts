@@ -7,6 +7,7 @@ import {
   type IssueTrackerAccountId,
   IssueTrackerKind,
   LinearIssue,
+  type LinearIssueChange,
   LinearWorkspace,
   LinearWorkspaceError,
   type LinearWorkspaceEvent,
@@ -84,6 +85,15 @@ export class LinearWorkspaces extends Context.Service<
       accountId: IssueTrackerAccountId | null,
       viewId: string,
     ) => Effect.Effect<LinearViewIssues, LinearWorkspaceError>;
+    /**
+     * One change to one issue or several. The copy and its subscribers get it at once, then
+     * Linear's answer; what Linear refuses goes back to how it was, and the call fails.
+     */
+    readonly updateIssues: (
+      accountId: IssueTrackerAccountId | null,
+      issueIds: ReadonlyArray<string>,
+      change: LinearIssueChange,
+    ) => Effect.Effect<void, LinearWorkspaceError>;
     /** Reads a watched copy again now, after a write to Linear. Nobody watching, it waits. */
     readonly refresh: (accountId: IssueTrackerAccountId | null) => Effect.Effect<void>;
     /** Drops the copy of an account whose key was removed. */
@@ -181,6 +191,153 @@ function unresolvedIds(workspace: LinearWorkspace, issues: Iterable<LinearIssue>
   }
   return missing;
 }
+
+/** Linear changes at most this many issues a call. */
+const BATCH_UPDATE_LIMIT = 50;
+
+/** What Linear is sent for one issue: the change, read against the issue's own team. */
+interface IssueWrite {
+  stateId?: string;
+  assigneeId?: string | null;
+  priority?: number;
+  projectId?: string | null;
+  projectMilestoneId?: string | null;
+  addedLabelIds?: ReadonlyArray<string>;
+  removedLabelIds?: ReadonlyArray<string>;
+}
+
+/**
+ * A change that names a record the copy does not have, or cannot hold: refused before anything
+ * is shown or sent. Null when every value is known.
+ */
+function invalidLinearChange(change: LinearIssueChange, workspace: LinearWorkspace): string | null {
+  if (change.stateId !== undefined && !workspace.states.some((s) => s.id === change.stateId)) {
+    return "This status is not in the workspace.";
+  }
+  if (change.assigneeId != null) {
+    const user = workspace.users.find((entry) => entry.id === change.assigneeId);
+    if (user === undefined || !user.active) return "This person is not an active member.";
+  }
+  if (
+    change.projectId != null &&
+    !workspace.projects.some((project) => project.id === change.projectId)
+  ) {
+    return "This project is not in the workspace.";
+  }
+  if (change.projectMilestoneId != null) {
+    const milestone = workspace.milestones.find((entry) => entry.id === change.projectMilestoneId);
+    if (milestone === undefined) return "This milestone is not in the workspace.";
+    if (change.projectId != null && change.projectId !== milestone.projectId) {
+      return "This milestone belongs to another project.";
+    }
+  }
+  for (const id of change.addedLabelIds ?? []) {
+    const label = workspace.labels.find((entry) => entry.id === id);
+    if (label === undefined) return "This label is not in the workspace.";
+    if (label.isGroup) return "A label group cannot be put on an issue; pick one of its labels.";
+  }
+  return null;
+}
+
+/**
+ * The change as it applies to one issue, without what it already has. A status of another team
+ * becomes the issue team's status of the same name, else of the same type. `skipped` when part
+ * of the change cannot apply to the issue's team and was left out.
+ */
+export function linearIssueWrite(
+  issue: LinearIssue,
+  change: LinearIssueChange,
+  workspace: LinearWorkspace,
+): { readonly write: IssueWrite; readonly skipped: boolean } {
+  const write: IssueWrite = {};
+  let skipped = false;
+  if (change.stateId !== undefined) {
+    const wanted = workspace.states.find((state) => state.id === change.stateId);
+    const own = workspace.states
+      .filter((state) => state.teamId === issue.teamId)
+      .toSorted((left, right) => left.position - right.position);
+    const state =
+      wanted === undefined || wanted.teamId === issue.teamId
+        ? wanted
+        : (own.find((candidate) => candidate.name === wanted.name) ??
+          own.find((candidate) => candidate.type === wanted.type));
+    if (state === undefined) skipped = true;
+    else if (state.id !== issue.stateId) write.stateId = state.id;
+  }
+  if (change.assigneeId !== undefined && change.assigneeId !== issue.assigneeId) {
+    write.assigneeId = change.assigneeId;
+  }
+  if (change.priority !== undefined && change.priority !== issue.priority) {
+    write.priority = change.priority;
+  }
+  const milestone =
+    change.projectMilestoneId == null
+      ? undefined
+      : workspace.milestones.find((entry) => entry.id === change.projectMilestoneId);
+  const projectId = milestone?.projectId ?? change.projectId;
+  if (projectId !== undefined && projectId !== issue.projectId) {
+    write.projectId = projectId;
+    // Linear drops a milestone of the project the issue leaves.
+    if (change.projectMilestoneId === undefined && issue.projectMilestoneId !== null) {
+      write.projectMilestoneId = null;
+    }
+  }
+  if (
+    change.projectMilestoneId !== undefined &&
+    change.projectMilestoneId !== issue.projectMilestoneId
+  ) {
+    write.projectMilestoneId = change.projectMilestoneId;
+  }
+  // Linear refuses a label of another team than the issue's.
+  const fits = (id: string) => {
+    const label = workspace.labels.find((entry) => entry.id === id);
+    return label !== undefined && (label.teamId === null || label.teamId === issue.teamId);
+  };
+  if ((change.addedLabelIds ?? []).some((id) => !fits(id))) skipped = true;
+  const added = (change.addedLabelIds ?? []).filter(
+    (id) => !issue.labelIds.includes(id) && fits(id),
+  );
+  const removed = (change.removedLabelIds ?? []).filter((id) => issue.labelIds.includes(id));
+  if (added.length > 0) write.addedLabelIds = added;
+  if (removed.length > 0) write.removedLabelIds = removed;
+  return { write, skipped };
+}
+
+/** The issue as Linear will have it once the write lands, for the copy to show meanwhile. */
+function writtenIssue(issue: LinearIssue, write: IssueWrite, workspace: LinearWorkspace) {
+  const { addedLabelIds = [], removedLabelIds = [], ...fields } = write;
+  // A label group holds one of its labels at a time: adding one takes its siblings off.
+  const groups = new Set(
+    addedLabelIds.flatMap(
+      (id) => workspace.labels.find((label) => label.id === id)?.parentId ?? [],
+    ),
+  );
+  const labelIds = issue.labelIds.filter((id) => {
+    if (removedLabelIds.includes(id)) return false;
+    const parentId = workspace.labels.find((label) => label.id === id)?.parentId ?? null;
+    return parentId === null || !groups.has(parentId);
+  });
+  return { ...issue, ...fields, labelIds: [...labelIds, ...addedLabelIds] } satisfies LinearIssue;
+}
+
+/** Equal for two writes that send Linear the same fields. */
+const writeKey = (write: IssueWrite) =>
+  [
+    write.stateId,
+    write.assigneeId,
+    write.priority,
+    write.projectId,
+    write.projectMilestoneId,
+    write.addedLabelIds?.join(","),
+    write.removedLabelIds?.join(","),
+  ]
+    .map(String)
+    .join("|");
+
+const chunked = <A>(items: ReadonlyArray<A>, size: number) =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, index * size + size),
+  );
 
 const newest = (left: string | null, right: string | null) =>
   left === null || (right !== null && right > left) ? right : left;
@@ -604,6 +761,138 @@ const make = Effect.gen(function* () {
     }
   });
 
+  /** Puts issues into the copy and tells subscribers, without storing them. */
+  const showIssues = (live: Live, shown: ReadonlyArray<LinearIssue>) =>
+    live.publishing.withPermits(1)(
+      Effect.gen(function* () {
+        const copy = yield* Ref.get(live.copy);
+        if (copy === null || shown.length === 0) return;
+        const issues = new Map(copy.issues);
+        for (const issue of shown) issues.set(issue.id, issue);
+        yield* Ref.set(live.copy, { ...copy, issues });
+        yield* PubSub.publish(live.changes, { type: "upserted", issues: shown });
+      }),
+    );
+
+  const updateIssues: LinearWorkspaces["Service"]["updateIssues"] = Effect.fn(
+    "LinearWorkspaces.updateIssues",
+  )(
+    function* (accountId, issueIds, change) {
+      if (!(yield* connected(accountId))) {
+        return yield* notConnected();
+      }
+      const live = yield* RcMap.get(lives, accountId);
+      yield* ensureLoaded(live);
+      // Under the pass lock: a pass read before the write must not show the old issues after it.
+      yield* live.lock.withPermits(1)(
+        Effect.gen(function* () {
+          const copy = yield* Ref.get(live.copy);
+          if (copy === null) return yield* notConnected();
+          const invalid = invalidLinearChange(change, copy.workspace);
+          if (invalid !== null) {
+            return yield* new LinearWorkspaceError({ reason: "failed", detail: invalid });
+          }
+          const requested = [...new Set(issueIds)];
+          const writes: Array<{ readonly before: LinearIssue; readonly write: IssueWrite }> = [];
+          /** Issues part of the change could not apply to. */
+          const skipped = new Set<string>();
+          for (const id of requested) {
+            const before = copy.issues.get(id);
+            if (before === undefined) {
+              return yield* new LinearWorkspaceError({
+                reason: "failed",
+                detail: "An issue is no longer in the workspace; it may have been archived.",
+              });
+            }
+            const planned = linearIssueWrite(before, change, copy.workspace);
+            if (planned.skipped) skipped.add(id);
+            if (Object.keys(planned.write).length > 0)
+              writes.push({ before, write: planned.write });
+          }
+          // Issues of one team get the same write, so a selection takes a call per team at most.
+          const batches = new Map<string, { write: IssueWrite; ids: Array<string> }>();
+          for (const { before, write } of writes) {
+            const key = writeKey(write);
+            const batch = batches.get(key) ?? { write, ids: [] };
+            batch.ids.push(before.id);
+            batches.set(key, batch);
+          }
+          const confirmed: Array<LinearIssue> = [];
+          /**
+           * Whatever ends the write (an answer, a refusal, the caller leaving), the copy keeps what
+           * Linear confirmed and takes back the rest: no later pass would, its `updatedAt` being
+           * unchanged. Storing comes after, so a storage failure cannot leave a value Linear lacks.
+           */
+          const settle = Effect.gen(function* () {
+            const landed = new Set(confirmed.map((issue) => issue.id));
+            const refused = writes.flatMap(({ before }) => (landed.has(before.id) ? [] : [before]));
+            yield* showIssues(live, [...confirmed, ...refused]);
+            if (confirmed.length === 0) return;
+            outdateViewIssues(accountId);
+            const stored = yield* Ref.get(live.copy);
+            if (stored === null) return;
+            yield* storeCopy(accountKey(accountId), stored, {
+              full: false,
+              workspaceChanged: false,
+              upserted: confirmed,
+              removed: [],
+            }).pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("a Linear write could not be stored; the next read will", {
+                  cause,
+                }),
+              ),
+            );
+          });
+          const exit = yield* Effect.gen(function* () {
+            yield* showIssues(
+              live,
+              writes.map(({ before, write }) => writtenIssue(before, write, copy.workspace)),
+            );
+            yield* Effect.forEach(
+              [...batches.values()].flatMap(({ write, ids }) =>
+                chunked(ids, BATCH_UPDATE_LIMIT).map((chunk) => ({ write, chunk })),
+              ),
+              ({ write, chunk }) =>
+                linear(accountId, reader.updateIssues(chunk, write)).pipe(
+                  Effect.tap((issues) => Effect.sync(() => confirmed.push(...issues))),
+                ),
+              { discard: true },
+            );
+          }).pipe(Effect.ensuring(settle), Effect.exit);
+          const landed = new Set(confirmed.map((issue) => issue.id));
+          const missed = writes.filter(({ before }) => !landed.has(before.id)).length;
+          const unchanged = new Set([
+            ...skipped,
+            ...writes.flatMap(({ before }) => (landed.has(before.id) ? [] : [before.id])),
+          ]).size;
+          const changed = requested.length - unchanged;
+          const error = failureOf(exit);
+          if (error !== null) {
+            return yield* new LinearWorkspaceError({
+              ...error,
+              detail:
+                changed <= 0
+                  ? error.detail
+                  : `${changed} of ${requested.length} issues changed; the other ${unchanged} did not. ${error.detail}`,
+            });
+          }
+          if (unchanged > 0) {
+            return yield* new LinearWorkspaceError({
+              reason: "failed",
+              detail:
+                missed > 0
+                  ? `Linear left ${unchanged} of ${requested.length} issues unchanged.`
+                  : `${unchanged} of ${requested.length} issues were left unchanged: their team has no such status or label.`,
+            });
+          }
+        }),
+      );
+    },
+    // Holds the copy for the write; it then idles out like an unwatched one.
+    Effect.scoped,
+  );
+
   const refresh: LinearWorkspaces["Service"]["refresh"] = (accountId) =>
     RcMap.getOption(lives, accountId).pipe(
       Effect.flatMap(
@@ -626,7 +915,7 @@ const make = Effect.gen(function* () {
     },
   );
 
-  return LinearWorkspaces.of({ list, events, viewIssueIds, refresh, forget });
+  return LinearWorkspaces.of({ list, events, viewIssueIds, updateIssues, refresh, forget });
 });
 
 export const layer = Layer.effect(LinearWorkspaces, make);

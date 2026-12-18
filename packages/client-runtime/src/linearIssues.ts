@@ -605,3 +605,53 @@ export function linearDetailProject(input: {
   if (input.accountId !== undefined) return null;
   return input.projectIds.find((projectId) => linear(projectId) === undefined) ?? null;
 }
+
+/** What a change to some issues may set, from the copy, as Linear's own menus offer it. */
+export interface LinearIssueActionChoices {
+  /** The statuses of the issues' teams; a name several teams share stands for each team's. */
+  readonly states: ReadonlyArray<LinearStatusChoice>;
+  readonly users: LinearWorkspace["users"];
+  /** Projects every issue's team works on, with their milestones. */
+  readonly projects: LinearWorkspace["projects"];
+  readonly milestones: LinearWorkspace["milestones"];
+  /** Workspace labels, and the team's own when every issue is of one team. */
+  readonly labels: LinearWorkspace["labels"];
+}
+
+export function linearIssueActionChoices(
+  workspace: LinearWorkspace,
+  issues: ReadonlyArray<LinearIssue>,
+): LinearIssueActionChoices {
+  const teams = new Set(issues.map((issue) => issue.teamId));
+  const [onlyTeam] = teams.size === 1 ? teams : [];
+  const projects = workspace.projects
+    .filter((project) => [...teams].every((team) => project.teamIds.includes(team)))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  const projectIds = new Set(projects.map((project) => project.id));
+  return {
+    states: linearStatusChoices(workspace.states.filter((state) => teams.has(state.teamId))),
+    users: workspace.users
+      .filter((user) => user.active)
+      .sort((left, right) => left.name.localeCompare(right.name)),
+    projects,
+    milestones: workspace.milestones
+      .filter((milestone) => projectIds.has(milestone.projectId))
+      .sort((left, right) => left.sortOrder - right.sortOrder),
+    labels: workspace.labels
+      .filter((label) => !label.isGroup && (label.teamId === null || label.teamId === onlyTeam))
+      .sort((left, right) => left.name.localeCompare(right.name)),
+  };
+}
+
+/** The issues from one to another in the list's order, both included, as a Shift+click picks. */
+export function linearIssueRange(
+  order: ReadonlyArray<LinearIssue>,
+  fromId: string,
+  toId: string,
+): ReadonlyArray<string> {
+  const from = order.findIndex((issue) => issue.id === fromId);
+  const to = order.findIndex((issue) => issue.id === toId);
+  if (to === -1) return [];
+  if (from === -1) return [toId];
+  return order.slice(Math.min(from, to), Math.max(from, to) + 1).map((issue) => issue.id);
+}

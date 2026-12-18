@@ -214,6 +214,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.linearListWorkspaces]: "issues",
   [WS_METHODS.linearSubscribeWorkspace]: "issues",
   [WS_METHODS.linearViewIssues]: "issues",
+  [WS_METHODS.linearUpdateIssues]: "issues",
   [WS_METHODS.sourceControlLookupRepository]: "source-control",
   [WS_METHODS.sourceControlCloneRepository]: "source-control",
   [WS_METHODS.sourceControlPublishRepository]: "source-control",

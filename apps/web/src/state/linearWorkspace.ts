@@ -1,12 +1,24 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createLinearWorkspaceEnvironmentAtoms } from "@yunoo/client-runtime/state/linear-workspace";
-import { serverFeatureStatus, type ServerFeatureStatus } from "@yunoo/client-runtime/state/runtime";
-import type { EnvironmentId, IssueTrackerAccountId, LinearOrganization } from "@yunoo/contracts";
+import {
+  serverFeatureStatus,
+  squashAtomCommandFailure,
+  type ServerFeatureStatus,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  LinearWorkspaceError,
+  type EnvironmentId,
+  type IssueTrackerAccountId,
+  type LinearIssueChange,
+  type LinearOrganization,
+} from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentSummaries } from "./presentation";
 import { useEnvironmentQuery, useEnvironmentQuerySelector } from "./query";
+import { useAtomCommand } from "./use-atom-command";
 
 export const linearWorkspaceEnvironment =
   createLinearWorkspaceEnvironmentAtoms(connectionAtomRuntime);
@@ -102,4 +114,37 @@ export function useLinearViewIssues(target: LinearWorkspaceTarget | null, viewId
         });
   const query = useEnvironmentQuery(atom);
   return { issueIds: query.data?.issueIds ?? null, error: query.error };
+}
+
+/**
+ * Changes one issue or several of a workspace. The copy shows the change through its own events.
+ * `error` is null once Linear took it; else Linear's reason, empty when it gave none, and the
+ * copy is back as it was.
+ */
+const isLinearError = Schema.is(LinearWorkspaceError);
+
+export function useLinearIssueWrite(target: LinearWorkspaceTarget) {
+  const run = useAtomCommand(linearWorkspaceEnvironment.updateIssues, { reportFailure: false });
+  const allowed = useAtomValue(
+    linearWorkspaceEnvironment.updateIssues.permissionAtom(target.environmentId),
+  );
+  const write = async (
+    issueIds: ReadonlyArray<string>,
+    change: LinearIssueChange,
+  ): Promise<{ readonly error: string | null }> => {
+    const [first, ...rest] = issueIds;
+    if (first === undefined) return { error: null };
+    const result = await run({
+      environmentId: target.environmentId,
+      input: {
+        ...(target.accountId === undefined ? {} : { accountId: target.accountId }),
+        issueIds: [first, ...rest],
+        change,
+      },
+    });
+    if (result._tag !== "Failure") return { error: null };
+    const failure = squashAtomCommandFailure(result);
+    return { error: isLinearError(failure) ? failure.detail : "" };
+  };
+  return { allowed, write };
 }

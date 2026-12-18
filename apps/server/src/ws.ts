@@ -2556,6 +2556,8 @@ export const layerWsRpc = (
           linearWorkspaces.events(input.accountId ?? null),
         [WS_METHODS.linearViewIssues]: (input) =>
           linearWorkspaces.viewIssueIds(input.accountId ?? null, input.viewId),
+        [WS_METHODS.linearUpdateIssues]: (input) =>
+          linearWorkspaces.updateIssues(input.accountId ?? null, input.issueIds, input.change),
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,

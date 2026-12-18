@@ -2,6 +2,7 @@ import type {
   EnvironmentId,
   LinearCustomView,
   LinearIssue,
+  LinearIssueChange,
   LinearWorkspace,
 } from "@yunoo/contracts";
 import type { ServerFeatureStatus } from "@yunoo/client-runtime/state/runtime";
@@ -102,6 +103,16 @@ const fake = vi.hoisted(() => ({
   /** What Linear lists for a view the client cannot filter, and which views it was asked for. */
   viewIssueIds: null as ReadonlyArray<string> | null,
   viewIssuesAsked: [] as Array<string>,
+  /** Every write asked for; each lands in `copy` at once, as the server's copy shows it. */
+  writes: [] as Array<{ issueIds: ReadonlyArray<string>; change: LinearIssueChange }>,
+  /** What the server answers a write with: null once Linear took it. */
+  writeError: null as string | null,
+  toastAdd: vi.fn(),
+}));
+
+vi.mock(import("../ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  toastManager: { ...(await importOriginal()).toastManager, add: fake.toastAdd },
 }));
 
 vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
@@ -112,6 +123,24 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
     environments: fake.environments,
   }),
   useLinearWorkspaceCopy: () => ({ copy: fake.copy, error: null, status: fake.copyStatus }),
+  useLinearIssueWrite: () => ({
+    allowed: true,
+    write: (issueIds: ReadonlyArray<string>, change: LinearIssueChange) => {
+      fake.writes.push({ issueIds, change });
+      const copy = fake.copy;
+      if (copy !== null) {
+        fake.copy = {
+          ...copy,
+          issues: copy.issues.map((entry) =>
+            issueIds.includes(entry.id) && change.stateId !== undefined
+              ? { ...entry, stateId: change.stateId }
+              : entry,
+          ),
+        };
+      }
+      return Promise.resolve({ error: fake.writeError });
+    },
+  }),
   useLinearViewIssues: (target: LinearWorkspaceTarget | null, viewId: string | null) => {
     const error: string | null = null;
     if (target === null || viewId === null) return { issueIds: null, error };
@@ -121,6 +150,7 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
 }));
 
 import { SidebarProvider } from "../ui/sidebar";
+import { LinearSelectionBar } from "./LinearIssueActions";
 import { LinearIssuesView } from "./LinearIssuesView";
 
 /** Renders the view over a ready copy, with `patch` laid over the fakes. */
@@ -135,6 +165,8 @@ const renderView = (
     listStatus: "ready",
     copyStatus: "ready",
     copy: { workspace, issues, status: null },
+    writes: [],
+    writeError: null,
     ...patch,
   });
   return render(
@@ -192,6 +224,71 @@ it("leaves Enter to a button outside the list while an issue is focused", async 
     .element(page.getByRole("menuitemradio", { name: "No grouping" }))
     .toBeInTheDocument();
   expect(onSelect).not.toHaveBeenCalled();
+});
+
+it("changes the hovered issue with s, and keeps it listed until the view changes", async () => {
+  await using _screen = await renderView(() => undefined);
+  await page.getByText("Write the release notes").hover();
+  await userEvent.keyboard("s");
+  await page.getByRole("menuitemradio", { name: "Done" }).click();
+  expect(fake.writes).toEqual([{ issueIds: ["iss_2"], change: { stateId: "st_done" } }]);
+  // Done is out of the Active view, yet the issue stays where the pointer left it.
+  await expect.poll(rows).toEqual(["Ship the login page", "Write the release notes"]);
+
+  await page.getByRole("button", { name: "Backlog", exact: true }).click();
+  await page.getByRole("button", { name: "Active", exact: true }).click();
+  expect(rows()).toEqual(["Ship the login page"]);
+});
+
+it("checks issues with x and Shift+click, then changes them all from the bar", async () => {
+  await using _screen = await renderView(() => undefined);
+  await page.getByRole("button", { name: "All issues", exact: true }).click();
+  await userEvent.keyboard("j");
+  await userEvent.keyboard("x");
+  await page.getByText("Try a dark theme").click({ modifiers: ["Shift"] });
+  await expect.element(page.getByText("3 issues selected")).toBeInTheDocument();
+
+  await page.getByRole("toolbar").getByRole("button", { name: "Priority" }).click();
+  await page.getByRole("menuitemradio", { name: "Urgent" }).click();
+  expect(fake.writes).toEqual([{ issueIds: ["iss_1", "iss_2", "iss_3"], change: { priority: 1 } }]);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("toolbar")).not.toBeInTheDocument();
+});
+
+it("opens an issue's actions on a right click, each field in its own searchable menu", async () => {
+  await using _screen = await renderView(() => undefined);
+  await page.getByText("Write the release notes").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /Assignee/ }).click();
+  await page.getByRole("searchbox", { name: "Assign to…" }).fill("ad");
+  await page.getByRole("menuitemradio", { name: "Ada" }).click();
+  expect(fake.writes).toEqual([{ issueIds: ["iss_2"], change: { assigneeId: "usr_me" } }]);
+});
+
+it("says how many issues Linear did not change when a write fails", async () => {
+  fake.toastAdd.mockClear();
+  await using _screen = await renderView(() => undefined, {
+    writeError: "1 of 2 issues changed; the other 1 did not. Linear refused the request.",
+  });
+  await page.getByText("Write the release notes").hover();
+  await userEvent.keyboard("p");
+  await page.getByRole("menuitemradio", { name: "Urgent" }).click();
+  await expect.poll(() => fake.toastAdd.mock.calls.length).toBe(1);
+  expect(fake.toastAdd).toHaveBeenCalledWith({
+    type: "error",
+    title: "Linear did not take every change",
+    description: "1 of 2 issues changed; the other 1 did not. Linear refused the request.",
+  });
+});
+
+it("holds back the actions on more issues than one write may change", async () => {
+  await using _screen = await render(
+    <LinearSelectionBar count={501} onAction={() => undefined} onClear={() => undefined} />,
+  );
+  await expect
+    .element(page.getByText("Select at most 500 issues to change them together."))
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Status" })).toBeDisabled();
 });
 
 it("asks to update a server that cannot read a Linear workspace", async () => {

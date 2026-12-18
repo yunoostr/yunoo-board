@@ -10,6 +10,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
+  createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
@@ -102,6 +103,11 @@ export function createLinearWorkspaceEnvironmentAtoms<R, E>(
      * copy's issues change (a snapshot, upserted or removed issues) or the view itself does; the
      * server answers from a 30-second memo.
      */
+    /** One change to one issue or several; the copy shows it through its own events. */
+    updateIssues: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:linear:update-issues",
+      tag: WS_METHODS.linearUpdateIssues,
+    }),
     viewIssues: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:linear:view-issues",
       tag: WS_METHODS.linearViewIssues,

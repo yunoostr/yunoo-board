@@ -5,10 +5,15 @@ import type {
   YunooIssueStatus,
 } from "@yunoo/contracts";
 
+import { useGT } from "gt-react";
+import { EllipsisIcon } from "lucide-react";
+
+import { cn } from "~/lib/utils";
 import {
   PullRequestActorAvatar,
   PullRequestLabelChip,
 } from "../pullRequest/pullRequestPresentation";
+import { Checkbox } from "../ui/checkbox";
 import { YunooIssuePriorityIcon, YunooIssueStatusIcon } from "../yunooIssues/YunooIssueIcons";
 import { useYunooIssueLabels } from "../yunooIssues/useYunooIssueLabels";
 
@@ -68,7 +73,18 @@ export function LinearIssueRow(props: {
   readonly compact: boolean;
   readonly onOpen: () => void;
   readonly onFocus: () => void;
+  /** Writes allowed: a checkbox, a menu and Shift+click on the row. */
+  readonly actions: boolean;
+  readonly checked: boolean;
+  /** Some issue of the list is checked, so every checkbox shows. */
+  readonly checking: boolean;
+  /** `range` from the last issue checked, on Shift+click. */
+  readonly onCheck: (range: boolean) => void;
+  /** Opens the issue's actions at a right click's point, or under the "…" button. */
+  readonly onMenu: (anchor: Element | { readonly x: number; readonly y: number }) => void;
+  readonly onHover: (hovered: boolean) => void;
 }) {
+  const gt = useGT();
   const names = useYunooIssueLabels();
   const { issue, records } = props;
   const state = records.states.get(issue.stateId);
@@ -82,8 +98,34 @@ export function LinearIssueRow(props: {
       data-issue-id={issue.id}
       aria-current={props.selected ? "true" : undefined}
       data-focused={props.focused ? "true" : undefined}
-      className="relative flex h-10 items-center gap-3 border-b border-border/50 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent data-focused:bg-accent/60 [content-visibility:auto] [contain-intrinsic-block-size:40px]"
+      data-checked={props.checked ? "true" : undefined}
+      onMouseEnter={() => props.onHover(true)}
+      onMouseLeave={() => props.onHover(false)}
+      onContextMenu={(event) => {
+        if (!props.actions) return;
+        event.preventDefault();
+        props.onMenu({ x: event.clientX, y: event.clientY });
+      }}
+      className="group relative flex h-10 items-center gap-3 border-b border-border/50 px-4 text-sm hover:bg-accent/40 aria-current:bg-accent data-focused:bg-accent/60 data-checked:bg-accent/50 [content-visibility:auto] [contain-intrinsic-block-size:40px]"
     >
+      {props.actions ? (
+        <span
+          className={cn(
+            "relative z-10 flex",
+            !props.checking &&
+              !props.checked &&
+              "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+          )}
+        >
+          <Checkbox
+            checked={props.checked}
+            aria-label={gt`Select ${{ identifier: issue.identifier }}`}
+            onCheckedChange={(_checked, details) =>
+              props.onCheck(details.event instanceof MouseEvent && details.event.shiftKey)
+            }
+          />
+        </span>
+      ) : null}
       <span className="flex">
         <LinearPriorityIcon priority={issue.priority} />
         <span className="sr-only">
@@ -101,7 +143,10 @@ export function LinearIssueRow(props: {
       )}
       <button
         type="button"
-        onClick={props.onOpen}
+        onClick={(event) => {
+          if (event.shiftKey && props.actions) props.onCheck(true);
+          else props.onOpen();
+        }}
         onFocus={props.onFocus}
         className="min-w-0 flex-1 truncate text-start font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
       >
@@ -142,6 +187,16 @@ export function LinearIssueRow(props: {
         )}
         {assignee === undefined ? null : <span className="sr-only">{assignee.name}</span>}
       </span>
+      {props.actions ? (
+        <button
+          type="button"
+          aria-label={gt`Actions for ${{ identifier: issue.identifier }}`}
+          onClick={(event) => props.onMenu(event.currentTarget)}
+          className="relative z-10 -me-2 flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 outline-none hover:bg-accent group-hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <EllipsisIcon aria-hidden className="size-4" />
+        </button>
+      ) : null}
     </div>
   );
 }

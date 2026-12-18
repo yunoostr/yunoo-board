@@ -519,6 +519,7 @@ import {
   LinearWorkspaceEvent,
   LinearWorkspaceList,
   LinearWorkspaceSubscribeInput,
+  LinearUpdateIssuesInput,
   LinearViewIssues,
   LinearViewIssuesInput,
 } from "./linear.ts";
@@ -817,6 +818,7 @@ export const WS_METHODS = {
   linearListWorkspaces: "linear.listWorkspaces",
   linearSubscribeWorkspace: "linear.subscribeWorkspace",
   linearViewIssues: "linear.viewIssues",
+  linearUpdateIssues: "linear.updateIssues",
 
   sourceControlLookupRepository: "sourceControl.lookupRepository",
   sourceControlCloneRepository: "sourceControl.cloneRepository",
@@ -1723,6 +1725,16 @@ const WsLinearSubscribeWorkspaceRpc = Rpc.make(WS_METHODS.linearSubscribeWorkspa
 const WsLinearViewIssuesRpc = Rpc.make(WS_METHODS.linearViewIssues, {
   payload: LinearViewIssuesInput,
   success: LinearViewIssues,
+  error: LinearRpcError,
+});
+
+/**
+ * Changes one issue or several. The server's copy shows the change at once, then Linear's answer;
+ * when Linear refuses, the copy goes back to how it was and the call fails.
+ */
+const WsLinearUpdateIssuesRpc = Rpc.make(WS_METHODS.linearUpdateIssues, {
+  payload: LinearUpdateIssuesInput,
+  success: Schema.Void,
   error: LinearRpcError,
 });
 
@@ -2940,6 +2952,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLinearListWorkspacesRpc,
   WsLinearSubscribeWorkspaceRpc,
   WsLinearViewIssuesRpc,
+  WsLinearUpdateIssuesRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
   WsServerRefreshProvidersRpc,

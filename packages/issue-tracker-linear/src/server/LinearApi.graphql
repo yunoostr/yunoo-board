@@ -276,6 +276,16 @@ mutation YunooIssueUpdate($id: String!, $input: IssueUpdateInput!) {
   }
 }
 
+# At most 50 ids a call. The issues come back as the workspace copy keeps them.
+mutation YunooIssueBatchUpdate($ids: [UUID!]!, $input: IssueUpdateInput!) {
+  issueBatchUpdate(ids: $ids, input: $input) {
+    success
+    issues {
+      ...LinearWorkspaceIssue
+    }
+  }
+}
+
 mutation YunooCommentCreate($input: CommentCreateInput!) {
   commentCreate(input: $input) {
     success
