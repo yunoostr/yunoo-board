@@ -4,7 +4,8 @@
 // waits for the update notice, checks once more (it must return quickly with the update still
 // downloaded), clicks "Restart to update", then checks that the app comes back
 // as N+1 and still shows the thread. With --expect-refusal, N+1 is unsigned: the app must show
-// macOS's refusal and keep running N. .github/workflows/update-rehearsal.yml runs it.
+// macOS's refusal and keep running N. With --expect-checksum-refusal, N+1's feed carries a wrong
+// sha512: the updater must report "sha512 checksum mismatch" and N must keep running. .github/workflows/update-rehearsal.yml runs it.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -36,6 +37,7 @@ const { values } = NodeUtil.parseArgs({
     "expect-version": { type: "string" },
     "artifacts-dir": { type: "string" },
     "expect-refusal": { type: "boolean", default: false },
+    "expect-checksum-refusal": { type: "boolean", default: false },
     // A .deb downloads nothing: the app only announces the update and its apt command.
     "manual-update": { type: "boolean", default: false },
   },
@@ -44,7 +46,7 @@ const executable = values.executable;
 const expectedVersion = values["expect-version"];
 if (!executable || !expectedVersion) {
   throw new Error(
-    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal | --manual-update] [--artifacts-dir <dir>]",
+    "Usage: rehearse-desktop-update.ts --executable <app> --expect-version <N+1> [--expect-refusal | --expect-checksum-refusal | --manual-update] [--artifacts-dir <dir>]",
   );
 }
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "update-rehearsal");
@@ -122,10 +124,26 @@ const appLogPath = NodePath.join(artifactsDir, "app.log");
 seedYunooHome(yunooHome);
 NodeFS.rmSync(devToolsPortFile, { force: true });
 
+const CHECKSUM_ERROR = "sha512 checksum mismatch";
+
 let step = "launching the app";
 let lastServerVersion: string | null = null;
 let child: NodeChildProcess.ChildProcess | undefined;
 let browser: Browser | undefined;
+// N must still answer as itself once the update was refused.
+const checkStillRuns = async (refused: string) => {
+  step = `checking that the app still runs ${lastServerVersion}`;
+  const version = await readServerVersion();
+  if (
+    child === undefined ||
+    child.exitCode !== null ||
+    child.signalCode !== null ||
+    version !== lastServerVersion
+  ) {
+    throw new Error(`The app should still answer as ${lastServerVersion}, got ${version}.`);
+  }
+  console.log(`Update rehearsal passed: ${refused} and ${version} stayed open.`);
+};
 try {
   const appLog = NodeFS.openSync(appLogPath, "a");
   child = NodeChildProcess.spawn(executable, [], {
@@ -173,14 +191,23 @@ try {
     } finally {
       await screenshot(app.page, "update-refused.png");
     }
-    step = `checking that the app still runs ${lastServerVersion}`;
-    const version = await readServerVersion();
-    if (child.exitCode !== null || child.signalCode !== null || version !== lastServerVersion) {
-      throw new Error(`The app should still answer as ${lastServerVersion}, got ${version}.`);
+    await checkStillRuns(`macOS refused ${expectedVersion}`);
+  } else if (values["expect-checksum-refusal"]) {
+    // The updater's error reaches the page through the desktop bridge, as Settings › About shows it.
+    step = `waiting for the updater's "${CHECKSUM_ERROR}" error`;
+    try {
+      await app.page.waitForFunction(
+        async (expected) => {
+          const state = await window.desktopBridge?.updates?.getState();
+          return state?.status === "error" && state.message.includes(expected);
+        },
+        CHECKSUM_ERROR,
+        { timeout: UPDATE_READY_TIMEOUT_MS, polling: 1_000 },
+      );
+    } finally {
+      await screenshot(app.page, "update-refused.png");
     }
-    console.log(
-      `Update rehearsal passed: macOS refused ${expectedVersion} and ${version} stayed open.`,
-    );
+    await checkStillRuns(`the updater refused ${expectedVersion} (${CHECKSUM_ERROR})`);
   } else {
     step = `waiting for "Yunoo ${expectedVersion} is ready"`;
     await app.page

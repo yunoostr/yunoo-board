@@ -100,7 +100,9 @@ jobs:
             YUNOO_INSTALL_SCRIPT_URL=file:///tmp/install.sh sh -c 'curl -fsSL file:///tmp/install.sh | sh'" < /dev/null
 
       - name: yunoo up --ssh as yunoo
-        run: vps yunoo '~/.local/bin/yunoo up --ssh --yes' < /dev/null
+        run: |
+          # shellcheck disable=SC2088 # the VPS shell expands the ~
+          vps yunoo '~/.local/bin/yunoo up --ssh --yes' < /dev/null
 
       - name: Check the service
         run: vps root check-yunoo < /dev/null
@@ -120,11 +122,15 @@ jobs:
           fi
 
       - name: yunoo pair
-        run: vps yunoo '~/.local/bin/yunoo pair' < /dev/null > /dev/null 2>&1
+        run: |
+          # shellcheck disable=SC2088 # the VPS shell expands the ~
+          vps yunoo '~/.local/bin/yunoo pair' < /dev/null > /dev/null 2>&1
 
       - name: yunoo uninstall
         run: |
+          # shellcheck disable=SC2088 # the VPS shell expands the ~
           vps yunoo '~/.local/bin/yunoo uninstall --yes' < /dev/null
+          # shellcheck disable=SC2016 # the VPS shell expands the $(...)
           vps root 'test ! -e /home/yunoo/.local/bin/yunoo &&
             state=$(systemctl --user -M yunoo@ show -p LoadState --value yunoo.service) &&
             [ "$state" = not-found ]' < /dev/null

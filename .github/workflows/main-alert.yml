@@ -1,0 +1,43 @@
+name: Main alert
+
+# One issue says that main is red. Each time CI, Release or VPS install finishes, this reads the
+# latest finished run of each on main (Release: on a v* tag), and opens the issue, comments when the
+# set of red workflows changes, or closes it when none is red. A failure, timeout or startup failure
+# is red; a cancelled run is ignored. The decision is .github/scripts/main-alert.cjs.
+on:
+  workflow_run:
+    workflows: [CI, Release, VPS install]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+# One run at a time, in order, so two failures never open two issues.
+concurrency:
+  group: main-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    name: Alert
+    # Skip what cannot change main's state, so a pull request run costs no runner.
+    if: >-
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      (github.event.workflow_run.head_branch == 'main' || startsWith(github.event.workflow_run.head_branch, 'v')) &&
+      github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # workflow_run runs the default branch's workflow: only the two scripts are fetched.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/main-alert.sh
