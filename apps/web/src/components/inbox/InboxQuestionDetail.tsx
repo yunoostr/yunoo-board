@@ -7,6 +7,7 @@ import {
   type PendingUserInputDraftAnswer,
 } from "@yunoo/client-runtime/state/pending-user-input";
 import {
+  type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
@@ -21,8 +22,7 @@ import { cn } from "~/lib/utils";
 import { inboxDecision } from "~/state/inbox";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
-import { Button } from "../ui/button";
-import { Textarea } from "../ui/textarea";
+import { InboxActions } from "./InboxActions";
 import { isRecommendedOption, optionTitle } from "./inbox.logic";
 
 type Question = InboxQuestionItem["questions"][number];
@@ -79,10 +79,7 @@ function QuestionBlock(props: {
   disabled: boolean;
   onChange: (draft: PendingUserInputDraftAnswer) => void;
 }) {
-  const gt = useGT();
   const { question, draft } = props;
-  const customAnswer = draft?.customAnswer ?? "";
-  const otherSelected = customAnswer.trim() !== "";
   return (
     <section className="flex flex-col gap-3">
       <div>
@@ -113,27 +110,6 @@ function QuestionBlock(props: {
             }
           />
         ))}
-        {question.allowCustomAnswer === false ? null : (
-          <div
-            className={cn(
-              "flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm",
-              otherSelected && "border-primary bg-accent",
-            )}
-          >
-            <span className="font-medium">
-              <T>Other</T>
-            </span>
-            <Textarea
-              aria-label={gt`Other answer`}
-              placeholder={gt`Type your own answer`}
-              value={customAnswer}
-              disabled={props.disabled}
-              onChange={(event) =>
-                props.onChange(setPendingUserInputCustomAnswer(question, draft, event.target.value))
-              }
-            />
-          </div>
-        )}
       </div>
     </section>
   );
@@ -143,6 +119,8 @@ export function InboxQuestionDetail(props: {
   item: InboxQuestionItem;
   environmentId: EnvironmentId;
   answered: boolean;
+  primaryLabel: string | null;
+  replyPlaceholder: string;
   onSent: () => void;
 }) {
   const { item } = props;
@@ -154,8 +132,10 @@ export function InboxQuestionDetail(props: {
   const respond = useOrchestrationCommand(threadEnvironment.respondToUserInput, {
     reportFailure: false,
   });
+  const interrupt = useOrchestrationCommand(threadEnvironment.interruptTurn, {
+    reportFailure: false,
+  });
   const drafts = seedUserInputDraftAnswers(item.questions, edits);
-  const answers = buildPendingUserInputAnswers(item.questions, drafts);
 
   if (props.answered) {
     return (
@@ -166,24 +146,69 @@ export function InboxQuestionDetail(props: {
   }
 
   const resumable = item.responseCapability !== "not_resumable";
-  const send = async () => {
-    if (answers === null || sending || !resumable) return;
+  const submit = async (
+    given: ReturnType<typeof buildPendingUserInputAnswers>,
+    reply: string | undefined,
+  ) => {
+    if (given === null || sending || !resumable) return false;
     setSending(true);
     setError(null);
-    decision$.begin("answered", { edits });
+    decision$.begin("answered", reply === undefined ? { edits } : { edits, text: reply });
     props.onSent();
     const result = await respond({
       environmentId: props.environmentId,
-      input: { threadId: item.threadId, requestId: item.requestId, answers },
+      input: { threadId: item.threadId, requestId: item.requestId, answers: given },
     });
-    if (result._tag === "Failure") {
-      const message = isAtomCommandInterrupted(result)
-        ? null
-        : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
-      decision$.rollback(gt`The answer was not sent`, message);
-      setError(message);
-      setSending(false);
+    return settle(result);
+  };
+
+  // A send that did not go through brings the item back with its draft.
+  const settle = <A, E>(result: AtomCommandResult<A, E>) => {
+    if (result._tag === "Success") return true;
+    const message = isAtomCommandInterrupted(result)
+      ? null
+      : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
+    decision$.rollback(gt`The answer was not sent`, message);
+    setError(message);
+    setSending(false);
+    return false;
+  };
+
+  // Untouched, the main button and Y send the recommended option of each question; once the
+  // owner picks, they send the picks, completed by the recommended option. Reply does the same.
+  const recommended = item.ask?.type === "answer" ? item.ask.recommended : undefined;
+  const withRecommended: Drafts = { ...drafts };
+  for (const question of item.questions) {
+    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
+      const option = question.options[index];
+      return option === undefined ? [] : [option.value ?? option.label];
+    });
+    if (drafts[question.id] === undefined && picked.length > 0) {
+      withRecommended[question.id] = { selectedOptionValues: picked };
     }
+  }
+  const onlyRecommended: Drafts = {};
+  for (const question of item.questions) {
+    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
+      const option = question.options[index];
+      return option === undefined ? [] : [option.value ?? option.label];
+    });
+    if (picked.length > 0) onlyRecommended[question.id] = { selectedOptionValues: picked };
+  }
+  const recommendedAnswers = buildPendingUserInputAnswers(item.questions, onlyRecommended);
+  const touched = Object.keys(edits).length > 0;
+  const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
+  const [first] = item.questions;
+
+  const stop = async () => {
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    decision$.begin("stopped", { edits });
+    props.onSent();
+    settle(
+      await interrupt({ environmentId: props.environmentId, input: { threadId: item.threadId } }),
+    );
   };
 
   return (
@@ -197,17 +222,50 @@ export function InboxQuestionDetail(props: {
           onChange={(draft) => setEdits({ ...edits, [question.id]: draft })}
         />
       ))}
-      {error === null ? null : <p className="text-sm text-destructive-foreground">{error}</p>}
-      {resumable ? null : (
+      {resumable ? (
+        <InboxActions
+          primary={
+            touched
+              ? // The owner picked: send those picks, the recommended option for the rest.
+                pickedAnswers === null
+                ? null
+                : {
+                    label: gt`Send answer`,
+                    onPress: () => void submit(pickedAnswers, undefined),
+                  }
+              : recommendedAnswers !== null && props.primaryLabel !== null
+                ? {
+                    label: props.primaryLabel,
+                    onPress: () => void submit(recommendedAnswers, undefined),
+                  }
+                : null
+          }
+          reply={
+            first === undefined || first.allowCustomAnswer === false
+              ? null
+              : {
+                  placeholder: props.replyPlaceholder,
+                  // The text answers the first question; the others keep what is picked or recommended.
+                  restored: decision$.restored()?.text,
+                  onSend: (text) =>
+                    submit(
+                      buildPendingUserInputAnswers(item.questions, {
+                        ...withRecommended,
+                        [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
+                      }),
+                      text,
+                    ),
+                }
+          }
+          stop={{ label: gt`Stop`, onPress: () => void stop() }}
+          disabled={sending}
+          error={error}
+        />
+      ) : (
         <p className="text-sm text-muted-foreground">
           <T>This question can no longer be answered here. Open the thread to continue.</T>
         </p>
       )}
-      <div>
-        <Button disabled={answers === null || sending || !resumable} onClick={send}>
-          <T>Send answer</T>
-        </Button>
-      </div>
     </div>
   );
 }
