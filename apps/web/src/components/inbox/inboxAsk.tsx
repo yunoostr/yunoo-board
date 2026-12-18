@@ -61,7 +61,7 @@ export function inboxAskText(m: M, item: InboxItem, botName: InboxBotName) {
 }
 
 /** The hint of the Reply field: who the owner answers. */
-export function inboxReplyPlaceholder(m: M, item: InboxItem, botName: InboxBotName) {
+function inboxReplyPlaceholder(m: M, item: InboxItem, botName: InboxBotName) {
   const bot = (id: BotId | null) => botName(id) ?? m(msg`a bot`);
   return item.ask?.type === "let-continue"
     ? m(
