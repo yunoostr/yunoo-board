@@ -162,8 +162,9 @@ jobs:
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
     environment: release
-    # A reused build only downloads and uploads, so it needs no macOS runner.
-    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('cli-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
+    # A reused build only downloads and uploads, so it needs no macOS runner. With the repository
+    # variable YUNOO_MAC_RUNNER=self, macOS builds run on the owner's Mac (docs/operations/03_release.md#no-macos-runner).
+    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('cli-{0}', matrix.key)] && 'ubuntu-24.04' || (matrix.platform == 'mac' && vars.YUNOO_MAC_RUNNER == 'self') && fromJSON('["self-hosted","macOS","ARM64","yunoo-mac"]') || matrix.runner }}
     timeout-minutes: 45
     permissions:
       actions: read
@@ -201,6 +202,15 @@ jobs:
             arch: arm64
             rust_target: aarch64-pc-windows-msvc
     steps:
+      # The owner's Mac keeps its disk between jobs, so tools, caches and temporary files
+      # (Vite+, Rust, electron-builder's keychain) go under RUNNER_TEMP, which the runner empties.
+      - name: Isolate home on the owner's Mac
+        if: runner.environment == 'self-hosted'
+        run: |
+          mkdir -p "$RUNNER_TEMP/home" "$RUNNER_TEMP/tmp"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+
       - name: Checkout
         if: ${{ !env.REUSE_RUN }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -436,6 +446,18 @@ jobs:
           path: ${{ runner.temp }}/build-marker
           if-no-files-found: error
 
+      # Runs last, even after a failure or a cancel: the owner's Mac keeps no keychain,
+      # signing file or checkout from a release.
+      - name: Clean the owner's Mac
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' | grep "^$RUNNER_TEMP/" | while read -r keychain; do
+            security delete-keychain "$keychain"
+          done
+          security delete-keychain "$RUNNER_TEMP/yunoo-signing.keychain-db" 2>/dev/null || true
+          rm -rf "${RUNNER_TEMP:?}"/{yunoo-signing.p12,AuthKey_*.p8,yunoo.provisionprofile,home,tmp}
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
+
   # darwin-arm64 is smoke-tested in its CLI job. A reused archive whose run already passed
   # this test is not tested again, so it needs no Windows or arm64 runner either.
   smoke:
@@ -508,8 +530,9 @@ jobs:
     needs: [version, bundle]
     if: github.repository == 'yunoostr/yunoo-board'
     environment: release
-    # A reused build only downloads and uploads, so it needs no macOS runner.
-    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('desktop-{0}', matrix.key)] && 'ubuntu-24.04' || matrix.runner }}
+    # A reused build only downloads and uploads, so it needs no macOS runner. With the repository
+    # variable YUNOO_MAC_RUNNER=self, macOS builds run on the owner's Mac (docs/operations/03_release.md#no-macos-runner).
+    runs-on: ${{ fromJSON(needs.version.outputs.reuse)[format('desktop-{0}', matrix.key)] && 'ubuntu-24.04' || (matrix.platform == 'mac' && vars.YUNOO_MAC_RUNNER == 'self') && fromJSON('["self-hosted","macOS","ARM64","yunoo-mac"]') || matrix.runner }}
     # "Wait for Linux CLI archive" reads this run's jobs and artifacts through the Actions API,
     # and a reused build downloads another run's artifacts.
     permissions:
@@ -555,6 +578,15 @@ jobs:
             arch: arm64
             rust_target: aarch64-pc-windows-msvc
     steps:
+      # The owner's Mac keeps its disk between jobs, so tools, caches and temporary files
+      # (Vite+, Rust, electron-builder's keychain) go under RUNNER_TEMP, which the runner empties.
+      - name: Isolate home on the owner's Mac
+        if: runner.environment == 'self-hosted'
+        run: |
+          mkdir -p "$RUNNER_TEMP/home" "$RUNNER_TEMP/tmp"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+
       - name: Checkout
         if: ${{ !env.REUSE_RUN }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -861,6 +893,18 @@ jobs:
           name: ${{ env.BUILD_MARKER }}
           path: ${{ runner.temp }}/build-marker
           if-no-files-found: error
+
+      # Runs last, even after a failure or a cancel: the owner's Mac keeps no keychain,
+      # signing file or checkout from a release.
+      - name: Clean the owner's Mac
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' | grep "^$RUNNER_TEMP/" | while read -r keychain; do
+            security delete-keychain "$keychain"
+          done
+          security delete-keychain "$RUNNER_TEMP/yunoo-signing.keychain-db" 2>/dev/null || true
+          rm -rf "${RUNNER_TEMP:?}"/{yunoo-signing.p12,AuthKey_*.p8,yunoo.provisionprofile,home,tmp}
+          find "${GITHUB_WORKSPACE:?}" -mindepth 1 -delete
 
   # The Linux app's launch check (see "Launch check" in the desktop job, which runs mac-arm64's).
   # A reused app whose run already passed it is not launched again.
