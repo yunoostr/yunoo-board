@@ -62,6 +62,7 @@ const hugo = (model: BotDetails["model"], effort: string | null): BotDetails => 
   effort,
   permissions: "approval-required",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
   instructions: "",

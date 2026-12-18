@@ -2616,6 +2616,7 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                   effort: null,
                   permissions: "full-access",
                   skills: ["grill-me"],
+                  mergesAlone: false,
                   createdAt: "2026-12-10T00:00:00.000Z",
                   updatedAt: "2026-12-10T00:00:00.000Z",
                   instructions: "",

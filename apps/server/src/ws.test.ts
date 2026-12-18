@@ -5515,6 +5515,7 @@ const arthur = {
   effort: "low",
   permissions: "auto-accept-edits",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
 } as const satisfies Bot;

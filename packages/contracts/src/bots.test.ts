@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import {
+  Bot,
   BOT_LAYOUT_MAX_BOTS,
   BOT_LAYOUT_MAX_GROUPS,
   BotGroupId,
@@ -57,4 +58,23 @@ it("bounds the lists of a bot layout", () => {
   const groups = (count: number) => Array.from({ length: count }, (_, index) => group(index));
   assert.isTrue(isLayout({ ungrouped: [], groups: groups(BOT_LAYOUT_MAX_GROUPS) }));
   assert.isFalse(isLayout({ ungrouped: [], groups: groups(BOT_LAYOUT_MAX_GROUPS + 1) }));
+});
+
+it("reads a bot.json without mergesAlone as a bot that may not merge alone", () => {
+  const decode = Schema.decodeUnknownSync(Bot);
+  const file = {
+    id: "arthur",
+    name: "Arthur",
+    role: "",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [],
+    model: null,
+    effort: null,
+    permissions: "full-access",
+    skills: [],
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+  assert.isFalse(decode(file).mergesAlone);
+  assert.isTrue(decode({ ...file, mergesAlone: true }).mergesAlone);
 });

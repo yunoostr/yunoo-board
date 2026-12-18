@@ -1323,6 +1323,7 @@ it.effect(
         effort: "high",
         permissions: "approval-required",
         skills: [],
+        mergesAlone: false,
         createdAt: "2026-12-16T09:00:00.000Z",
         updatedAt: "2026-12-16T09:00:00.000Z",
         instructions: "",

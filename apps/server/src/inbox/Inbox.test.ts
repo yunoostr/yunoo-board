@@ -34,6 +34,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
+import * as Bots from "../bots/Bots.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -109,8 +110,30 @@ const layerTracker = (
       }),
   });
 
-const layerInbox = (tracker = layerTracker()) =>
-  Inbox.layer.pipe(Layer.provide(tracker), Layer.provideMerge(layerStore));
+/** Every bot, of which those in `mergingAlone` have the right to merge alone. */
+const layerBots = (mergingAlone: ReadonlyArray<string> = []) =>
+  Layer.mock(Bots.Bots)({
+    get: (id) =>
+      Effect.succeed({
+        id,
+        name: id,
+        role: "",
+        picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+        projects: [],
+        model: null,
+        effort: null,
+        permissions: "full-access",
+        skills: [],
+        mergesAlone: mergingAlone.includes(id),
+        createdAt: "2026-12-01T00:00:00.000Z",
+        updatedAt: "2026-12-01T00:00:00.000Z",
+        instructions: "",
+        folder: `/bots/${id}`,
+      }),
+  });
+
+const layerInbox = (tracker = layerTracker(), bots = layerBots()) =>
+  Inbox.layer.pipe(Layer.provide(Layer.merge(tracker, bots)), Layer.provideMerge(layerStore));
 
 const providerInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
@@ -324,7 +347,9 @@ const seed = Effect.gen(function* () {
   return { question: ada, approval: bea, pr };
 });
 
-const boot = Effect.scoped(Layer.build(Inbox.layer.pipe(Layer.provide(layerTracker())))).pipe(
+const boot = Effect.scoped(
+  Layer.build(Inbox.layer.pipe(Layer.provide(Layer.merge(layerTracker(), layerBots())))),
+).pipe(
   Effect.map((context) => Context.get(context, Inbox.Inbox)),
   Effect.tap((inbox) => inbox.rebuild),
 );
@@ -1235,7 +1260,7 @@ it.effect(
       // Read again with the pull request unchanged, the issue is not.
       yield* inbox.refreshThread(ThreadId.make("thread:risk-medium"));
       assert.deepStrictEqual(reads.toSorted(), ["YB-20", "YB-21", "YB-22", "YB-23"]);
-    }).pipe(Effect.provide(layerInbox(tracker)));
+    }).pipe(Effect.provide(layerInbox(tracker, layerBots(["bea"]))));
   },
 );
 
@@ -1305,7 +1330,7 @@ it.effect("leaves a failing tracker alone for a minute and reads a kept risk aga
     yield* TestClock.adjust("5 minutes");
     yield* inbox.refreshThread(ThreadId.make("thread:quiet"));
     assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [30, 31, 40]);
-  }).pipe(Effect.provide(layerInbox(layerTracker(labels, reads))));
+  }).pipe(Effect.provide(layerInbox(layerTracker(labels, reads), layerBots(["bea"]))));
 });
 
 it.effect("reads the risk without holding the inbox", () => {
@@ -1334,5 +1359,37 @@ it.effect("reads the risk without holding the inbox", () => {
     yield* Deferred.succeed(answer, undefined);
     yield* Fiber.join(slow);
     assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), []);
-  }).pipe(Effect.provide(layerInbox(tracker)));
+  }).pipe(Effect.provide(layerInbox(tracker, layerBots(["bea"]))));
+});
+
+it.effect("keeps a risk:low pull request for the owner unless its bot may merge alone", () => {
+  const reads: Array<string> = [];
+  return Effect.gen(function* () {
+    // ada has no right to merge alone, as every bot today; bea has it.
+    yield* createThread(
+      "low-ada",
+      {
+        botId: BotId.make("ada"),
+        issues: [issueLink("YB-60", "Low for ada")],
+        pullRequests: [pullRequest(60, "passing")],
+      },
+      "interrupted",
+    );
+    yield* readyForIssue("low-bea", "YB-61", 61);
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const list = yield* inbox.list;
+    assert.deepStrictEqual(readyNumbers(list.items), [60]);
+    assert.strictEqual(list.othersCount, 1);
+    // Without the right, the tracker is not even asked.
+    assert.deepStrictEqual(reads, ["YB-61"]);
+  }).pipe(
+    Effect.provide(
+      layerInbox(
+        layerTracker({ "YB-60": ["risk:low"], "YB-61": ["risk:low"] }, reads),
+        layerBots(["bea"]),
+      ),
+    ),
+  );
 });

@@ -28,6 +28,7 @@ const bot = (id: string, name: string) =>
     effort: null,
     permissions: "full-access",
     skills: [],
+    mergesAlone: false,
     createdAt: at,
     updatedAt: at,
   }) satisfies Bot;

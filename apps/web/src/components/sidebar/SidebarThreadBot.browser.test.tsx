@@ -14,6 +14,7 @@ const bot = {
   effort: null,
   permissions: "full-access",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
 } satisfies Bot;

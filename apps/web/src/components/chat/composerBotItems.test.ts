@@ -52,6 +52,7 @@ describe("matchComposerBotThreadItems", () => {
     effort: null,
     permissions: "approval-required",
     skills: [],
+    mergesAlone: false,
     createdAt: "2026-12-11T10:00:00.000Z",
     updatedAt: "2026-12-11T10:00:00.000Z",
   });
@@ -108,6 +109,7 @@ describe("matchComposerBotItems", () => {
       effort: null,
       permissions: "approval-required",
       skills: [],
+      mergesAlone: false,
       createdAt: "2026-12-11T10:00:00.000Z",
       updatedAt: "2026-12-11T10:00:00.000Z",
     };

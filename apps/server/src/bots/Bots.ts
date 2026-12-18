@@ -729,6 +729,7 @@ const make = Effect.gen(function* () {
           effort: input.effort ?? null,
           permissions: input.permissions ?? DEFAULT_RUNTIME_MODE,
           skills: input.skills ?? [],
+          mergesAlone: false,
           createdAt: now,
           updatedAt: now,
         };
