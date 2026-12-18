@@ -504,76 +504,78 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const exchangeMessages = (exchangeId: BotMessageId) =>
+  const chainMessages = (chainId: string) =>
     rows(
       sql<typeof StoredBotMessage.Encoded>`
         SELECT ${columns} FROM bot_messages
-        WHERE exchange_id = ${exchangeId} AND status != 'dropped'
+        WHERE chain_id = ${chainId} AND status != 'dropped'
         ORDER BY created_at, message_id
       `,
     );
 
-  /** The inbox item of an exchange waiting for the owner, or null when nothing is held. */
-  const heldItem = Effect.fn("BotMail.heldItem")(function* (exchangeId: BotMessageId) {
-    let messages = yield* exchangeMessages(exchangeId);
+  /** The one inbox item of a chain with messages waiting for the owner, or null when none is held. */
+  const heldItem = Effect.fn("BotMail.heldItem")(function* (chainId: string) {
+    let messages = yield* chainMessages(chainId);
     for (const held of messages.filter((message) => message.status === "held")) {
       const shell = yield* threads
         .getThreadShell(held.fromThreadId)
         .pipe(Effect.mapError(storageError));
-      if (shell !== null && shell.deletedAt === null) {
-        const item = heldInboxItem(exchangeId, held, shell.projectId, messages);
-        const exchange = yield* readExchange(exchangeId);
-        if (messages.filter((message) => message.status !== "held").length >= exchange.limit) {
-          return item;
-        }
-        const [chain] = yield* sql<{ readonly count: number }>`
-          SELECT COUNT(*) AS count FROM bot_messages
-          WHERE chain_id = ${yield* chainOfExchange(exchangeId)}
-            AND status NOT IN ('dropped', 'held')
-        `.pipe(Effect.mapError(storageError));
-        return { ...item, chainMessageCount: chain?.count ?? 0 };
+      if (shell === null || shell.deletedAt !== null) {
+        // Nobody can answer for a thread that is gone, and its message would hold the chain forever.
+        yield* sql`UPDATE bot_messages SET status = 'dropped' WHERE message_id = ${held.id}`.pipe(
+          Effect.mapError(storageError),
+        );
+        yield* publish({ ...held, status: "dropped" });
+        messages = messages.filter((message) => message.id !== held.id);
       }
-      // Nobody can answer for a thread that is gone, and its message would hold the exchange forever.
-      yield* sql`UPDATE bot_messages SET status = 'dropped' WHERE message_id = ${held.id}`.pipe(
-        Effect.mapError(storageError),
-      );
-      yield* publish({ ...held, status: "dropped" });
-      messages = messages.filter((message) => message.id !== held.id);
     }
-    return null;
+    const latest = messages.findLast((message) => message.status === "held");
+    if (latest === undefined) return null;
+    const shell = yield* threads
+      .getThreadShell(latest.fromThreadId)
+      .pipe(Effect.mapError(storageError));
+    if (shell === null) return null;
+    const item = heldInboxItem(chainId, latest, shell.projectId, messages);
+    const exchange = yield* readExchange(latest.exchangeId);
+    const sentInExchange = messages.filter(
+      (message) => message.exchangeId === latest.exchangeId && message.status !== "held",
+    );
+    if (sentInExchange.length >= exchange.limit) return item;
+    const [count] = yield* sql<{ readonly count: number }>`
+      SELECT COUNT(*) AS count FROM bot_messages
+      WHERE chain_id = ${chainId} AND status NOT IN ('dropped', 'held')
+    `.pipe(Effect.mapError(storageError));
+    return { ...item, chainMessageCount: count?.count ?? 0 };
   });
 
   const heldInboxItem = (
-    exchangeId: BotMessageId,
-    held: BotMessage,
+    chainId: string,
+    latest: BotMessage,
     projectId: InboxBetweenBotsItem["projectId"],
     messages: ReadonlyArray<BotMessage>,
   ): InboxBetweenBotsItem => ({
-    id: InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${exchangeId}:${held.id}`),
+    id: InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${chainId}`),
     kind: "between-bots",
-    threadId: held.fromThreadId,
-    botId: held.fromBotId,
+    threadId: latest.fromThreadId,
+    botId: latest.fromBotId,
     projectId,
-    title: messages[0]?.subject ?? held.subject,
-    summary: clip(held.body.trim().split("\n", 1)[0] ?? "", 200),
-    createdAt: held.createdAt,
+    title: messages[0]?.subject ?? latest.subject,
+    summary: clip(latest.body.trim().split("\n", 1)[0] ?? "", 200),
+    createdAt: latest.createdAt,
     readAt: null,
     doneAt: null,
-    exchangeId,
+    exchangeId: latest.exchangeId,
     messages: messages.map((message) => ({
       ...message,
       body: clip(message.body, BODY_PREVIEW_LIMIT),
     })),
   });
 
-  const showHeld = (exchangeId: BotMessageId) =>
-    heldItem(exchangeId).pipe(
+  const showHeld = (chainId: string) =>
+    heldItem(chainId).pipe(
       Effect.flatMap((item) => (item === null ? Effect.void : inbox.putHeld(item))),
       Effect.catchCause((cause) =>
-        Effect.logWarning("showing a held bot exchange in the inbox failed", {
-          exchangeId,
-          cause,
-        }),
+        Effect.logWarning("showing a held bot chain in the inbox failed", { chainId, cause }),
       ),
     );
 
@@ -586,7 +588,7 @@ const make = Effect.gen(function* () {
       .withPermits(1)(
         Effect.gen(function* () {
           const existing = yield* get(message.id);
-          if (existing !== null) return { stored: existing, fresh: false };
+          if (existing !== null) return { stored: existing, fresh: false, chainId: null };
           const exchange = yield* readExchange(message.exchangeId);
           if (exchange.stoppedAt !== null) {
             return yield* refuse(
@@ -607,17 +609,14 @@ const make = Effect.gen(function* () {
               ? { ...message, status: "held" }
               : message;
           yield* insert(stored, chain);
-          return { stored, fresh: true };
+          return { stored, fresh: true, chainId: chain.id };
         }),
       )
       .pipe(
-        Effect.flatMap(({ stored, fresh }) => {
+        Effect.flatMap(({ stored, fresh, chainId }) => {
           if (!fresh) return Effect.succeed(stored);
-          if (stored.status === "held") {
-            return publish(stored).pipe(
-              Effect.andThen(showHeld(stored.exchangeId)),
-              Effect.as(stored),
-            );
+          if (stored.status === "held" && chainId !== null) {
+            return publish(stored).pipe(Effect.andThen(showHeld(chainId)), Effect.as(stored));
           }
           return deliver(stored).pipe(
             Effect.tapError(() =>
@@ -787,18 +786,30 @@ const make = Effect.gen(function* () {
 
   const decide: BotMail["Service"]["decide"] = Effect.fn("BotMail.decide")(function* (input) {
     const now = DateTime.formatIso(yield* DateTime.now);
+    const chainId = yield* chainOfExchange(input.exchangeId);
     const taken = yield* gate.withPermits(1)(
       Effect.gen(function* () {
-        const item = yield* heldItem(input.exchangeId);
+        const item = yield* heldItem(chainId);
         if (item === null) return yield* refuse("This exchange is no longer waiting for you.");
         const held = item.messages.filter((message) => message.status === "held");
         const heldIds = held.map((message) => message.id);
-        const exchange = yield* readExchange(input.exchangeId);
-        const limit =
-          input.decision === "continue"
-            ? exchange.limit + BOT_EXCHANGE_MESSAGE_LIMIT
-            : item.messages.length - held.length + BOT_EXCHANGE_MESSAGE_LIMIT;
-        const chainId = yield* chainOfExchange(input.exchangeId);
+        // Every exchange of the chain with a held message gets its limit raised, as one would alone.
+        const heldExchanges = [...new Set(held.map((message) => message.exchangeId))];
+        const limits = yield* Effect.forEach(heldExchanges, (exchangeId) =>
+          Effect.gen(function* () {
+            const exchange = yield* readExchange(exchangeId);
+            const sent = item.messages.filter(
+              (message) => message.exchangeId === exchangeId && message.status !== "held",
+            ).length;
+            return {
+              exchangeId,
+              limit:
+                input.decision === "continue"
+                  ? exchange.limit + BOT_EXCHANGE_MESSAGE_LIMIT
+                  : sent + BOT_EXCHANGE_MESSAGE_LIMIT,
+            };
+          }),
+        );
         const chain = yield* readChain(chainId);
         const chainLimit = Math.max(
           chain.limit,
@@ -806,31 +817,18 @@ const make = Effect.gen(function* () {
             (input.decision === "continue" ? 0 : held.length) +
             BOT_CHAIN_MESSAGE_LIMIT,
         );
-        // A stop ends the whole chain, so what waits in its other exchanges goes too.
-        const otherHeld: Array<InboxBetweenBotsItem> = [];
-        if (input.decision === "stop") {
-          const exchanges = yield* sql<{ readonly exchangeId: BotMessageId }>`
-            SELECT DISTINCT exchange_id AS "exchangeId" FROM bot_messages
-            WHERE chain_id = ${chainId} AND status = 'held' AND exchange_id != ${input.exchangeId}
-          `.pipe(Effect.mapError(storageError));
-          for (const { exchangeId } of exchanges) {
-            const other = yield* heldItem(exchangeId);
-            if (other !== null) otherHeld.push(other);
-          }
-        }
-        const dropped = otherHeld.flatMap((other) =>
-          other.messages.filter((message) => message.status === "held"),
-        );
         yield* sql
           .withTransaction(
             Effect.gen(function* () {
-              yield* sql`
-                INSERT INTO bot_exchanges (exchange_id, message_limit, stopped_at)
-                VALUES (${input.exchangeId}, ${limit}, ${input.decision === "stop" ? now : null})
-                ON CONFLICT (exchange_id) DO UPDATE SET
-                  message_limit = excluded.message_limit,
-                  stopped_at = excluded.stopped_at
-              `;
+              for (const { exchangeId, limit } of limits) {
+                yield* sql`
+                  INSERT INTO bot_exchanges (exchange_id, message_limit, stopped_at)
+                  VALUES (${exchangeId}, ${limit}, ${input.decision === "stop" ? now : null})
+                  ON CONFLICT (exchange_id) DO UPDATE SET
+                    message_limit = excluded.message_limit,
+                    stopped_at = excluded.stopped_at
+                `;
+              }
               yield* sql`
                 INSERT INTO bot_chains (chain_id, message_limit, stopped_at)
                 VALUES (${chainId}, ${chainLimit}, ${input.decision === "stop" ? now : null})
@@ -840,7 +838,7 @@ const make = Effect.gen(function* () {
               `;
               yield* sql`
                 UPDATE bot_messages SET status = ${input.decision === "continue" ? "sent" : "dropped"}
-                WHERE message_id IN ${sql.in([...heldIds, ...dropped.map((message) => message.id)])}
+                WHERE message_id IN ${sql.in(heldIds)}
               `;
               // A reply the owner answered instead still settles what it answered.
               const answered = held.flatMap((message) =>
@@ -861,32 +859,21 @@ const make = Effect.gen(function* () {
             }),
           )
           .pipe(Effect.mapError(storageError));
-        return { item, held, chainId, otherHeld };
+        return { item, held, heldExchanges };
       }),
     );
-    const { item, held, chainId, otherHeld } = taken;
+    const { item, held, heldExchanges } = taken;
     if (input.decision !== "continue") {
       const settled = yield* rows(
         sql<typeof StoredBotMessage.Encoded>`
           SELECT ${columns} FROM bot_messages
-          WHERE (exchange_id = ${input.exchangeId} OR chain_id = ${chainId})
-            AND status IN ('answered', 'dropped')
+          WHERE chain_id = ${chainId} AND status IN ('answered', 'dropped')
           ORDER BY created_at, message_id
         `,
       );
       for (const message of settled) yield* publish(message);
-      for (const other of otherHeld) yield* inbox.decideHeld(other.id, "stopped");
-    }
-    const latestThread = new Map<Bot["id"], ThreadId>();
-    for (const message of item.messages) {
-      latestThread.set(message.fromBotId, message.fromThreadId);
-      if (message.toThreadId !== null) latestThread.set(message.toBotId, message.toThreadId);
     }
     const team = yield* bots.list.pipe(Effect.mapError(storageError));
-    const peerOf = (botId: Bot["id"]) => {
-      const other = [...latestThread.keys()].find((id) => id !== botId);
-      return team.bots.find((bot) => bot.id === other)?.name ?? "the other bot";
-    };
     if (input.decision === "continue") {
       for (const message of held) {
         yield* deliver({ ...message, status: "sent" }).pipe(
@@ -901,7 +888,10 @@ const make = Effect.gen(function* () {
       // The sender was told its message waits for me; without this it never learns it went out.
       for (const threadId of new Set(held.map((message) => message.fromThreadId))) {
         const sender = held.find((message) => message.fromThreadId === threadId)?.fromBotId;
-        const peer = sender === undefined ? "the other bot" : peerOf(sender);
+        const other = held
+          .flatMap((message) => [message.fromBotId, message.toBotId])
+          .find((id) => id !== sender);
+        const peer = team.bots.find((bot) => bot.id === other)?.name ?? "the other bot";
         yield* tellBot(
           item.id,
           threadId,
@@ -910,15 +900,26 @@ const make = Effect.gen(function* () {
       }
     } else {
       const answer = input.decision === "answer" ? input.text : null;
-      for (const [botId, threadId] of latestThread) {
-        const peer = peerOf(botId);
-        yield* tellBot(
-          item.id,
-          threadId,
-          answer === null
-            ? `I stopped your exchange with ${peer} about "${item.title}", and every bot task it led to. Messages still waiting were not delivered, and no bot gets more on this subject. Carry on without it.`
-            : `I stepped into your exchange with ${peer} about "${item.title}" and answered you both:\n\n${answer}`,
-        );
+      const told = new Set<ThreadId>();
+      for (const exchangeId of heldExchanges) {
+        const latestThread = new Map<Bot["id"], ThreadId>();
+        for (const message of item.messages.filter((m) => m.exchangeId === exchangeId)) {
+          latestThread.set(message.fromBotId, message.fromThreadId);
+          if (message.toThreadId !== null) latestThread.set(message.toBotId, message.toThreadId);
+        }
+        for (const [botId, threadId] of latestThread) {
+          if (told.has(threadId)) continue;
+          told.add(threadId);
+          const other = [...latestThread.keys()].find((id) => id !== botId);
+          const peer = team.bots.find((bot) => bot.id === other)?.name ?? "the other bot";
+          yield* tellBot(
+            item.id,
+            threadId,
+            answer === null
+              ? `I stopped your exchange with ${peer} about "${item.title}", and every bot task it led to. Messages still waiting were not delivered, and no bot gets more on this subject. Carry on without it.`
+              : `I stepped into your exchange with ${peer} about "${item.title}" and answered you both:\n\n${answer}`,
+          );
+        }
       }
     }
     const outcome: InboxOutcome =
@@ -959,10 +960,39 @@ const make = Effect.gen(function* () {
         yield* replyFromFinishedTask(ThreadId.make(threadId), status);
       }
     }
-    const held = yield* sql<{ readonly exchangeId: BotMessageId }>`
-      SELECT DISTINCT exchange_id AS "exchangeId" FROM bot_messages WHERE status = 'held'
+    const held = yield* sql<{ readonly chainId: string }>`
+      SELECT DISTINCT chain_id AS "chainId" FROM bot_messages WHERE status = 'held'
     `.pipe(Effect.mapError(storageError));
-    for (const { exchangeId } of held) yield* showHeld(exchangeId);
+    // Items of the old form, one per exchange and held message, give way to their chain's item;
+    // one that was read keeps the new one read.
+    const old = yield* sql<{ readonly itemId: string; readonly readAt: string | null }>`
+      SELECT item_id AS "itemId", read_at AS "readAt" FROM inbox_item_states
+      WHERE item_id LIKE 'between-bots:%:%'
+    `.pipe(Effect.mapError(storageError));
+    for (const { chainId } of held) {
+      yield* showHeld(chainId);
+      const exchanges = yield* sql<{ readonly exchangeId: string }>`
+        SELECT DISTINCT exchange_id AS "exchangeId" FROM bot_messages WHERE chain_id = ${chainId}
+      `.pipe(Effect.mapError(storageError));
+      const wasRead = old.some(
+        (row) =>
+          row.readAt !== null &&
+          exchanges.some(({ exchangeId }) =>
+            row.itemId.startsWith(`${BETWEEN_BOTS_ITEM_PREFIX}${exchangeId}:`),
+          ),
+      );
+      if (wasRead) {
+        yield* inbox.markRead({
+          ids: [InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${chainId}`)],
+          read: true,
+        });
+      }
+    }
+    if (old.length > 0) {
+      yield* sql`DELETE FROM inbox_item_states WHERE item_id LIKE 'between-bots:%:%'`.pipe(
+        Effect.mapError(storageError),
+      );
+    }
   }).pipe(
     Effect.catchCause((cause) => Effect.logWarning("catching up bot mail failed", { cause })),
   );
