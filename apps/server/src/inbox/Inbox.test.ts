@@ -7,6 +7,7 @@ import {
   MessageId,
   NodeId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
   ProviderInstanceId,
@@ -47,9 +48,32 @@ const apply = Effect.fn(function* (
   yield* (yield* ProjectionStore.ProjectionStoreV2).apply(event);
 });
 
+const firstRun = (
+  threadId: ThreadId,
+  runId: RunId,
+  status: OrchestrationV2Run["status"],
+): OrchestrationV2Run => ({
+  id: runId,
+  threadId,
+  ordinal: 1,
+  providerInstanceId,
+  modelSelection,
+  providerThreadId: null,
+  userMessageId: MessageId.make(`message:${runId}`),
+  rootNodeId: null,
+  activeAttemptId: null,
+  status,
+  requestedAt: at,
+  startedAt: at,
+  completedAt: null,
+  checkpointId: null,
+  contextHandoffId: null,
+});
+
 const createThread = Effect.fn(function* (
   name: string,
   overrides: Partial<OrchestrationV2AppThread> = {},
+  runStatus: OrchestrationV2Run["status"] = "waiting",
 ) {
   const threadId = ThreadId.make(`thread:${name}`);
   const thread: OrchestrationV2AppThread = {
@@ -89,23 +113,7 @@ const createThread = Effect.fn(function* (
     type: "run.created",
     threadId,
     occurredAt: at,
-    payload: {
-      id: runId,
-      threadId,
-      ordinal: 1,
-      providerInstanceId,
-      modelSelection,
-      providerThreadId: null,
-      userMessageId: MessageId.make(`message:${runId}`),
-      rootNodeId: null,
-      activeAttemptId: null,
-      status: "waiting",
-      requestedAt: at,
-      startedAt: at,
-      completedAt: null,
-      checkpointId: null,
-      contextHandoffId: null,
-    },
+    payload: firstRun(threadId, runId, runStatus),
   });
   return { thread, threadId, runId };
 });
@@ -161,6 +169,9 @@ const pullRequest = (number: number, checks: "passing" | "failing"): ThreadPullR
     syncedAt: "2026-12-10T08:31:00.000Z",
     checksState: checks,
     mergeability: "mergeable",
+    headSha: `head-${number}`,
+    approvedHeadSha: `head-${number}`,
+    unresolvedReviewThreads: 0,
   },
   stack: null,
 });
@@ -227,10 +238,15 @@ const seed = Effect.gen(function* () {
   yield* askQuestion(ada, "question");
   const bea = yield* createThread("approval", { botId: BotId.make("bea") });
   yield* askApproval(bea, "approval");
-  const pr = yield* createThread("pr", {
-    botId: BotId.make("bea"),
-    pullRequests: [pullRequest(1, "passing"), pullRequest(2, "failing")],
-  });
+  // A bot still at work on a pull request keeps it from being ready.
+  const pr = yield* createThread(
+    "pr",
+    {
+      botId: BotId.make("bea"),
+      pullRequests: [pullRequest(1, "passing"), pullRequest(2, "failing")],
+    },
+    "interrupted",
+  );
   yield* createThread("pr-without-bot", { pullRequests: [pullRequest(3, "passing")] });
   return { question: ada, approval: bea, pr };
 });
@@ -267,6 +283,42 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     assert.strictEqual(approval?.runtimeMode, "approval-required");
     const ready = items.find((item) => item.kind === "pr-ready");
     assert.strictEqual(ready?.pullRequest.number, 1);
+    assert.strictEqual(ready?.pullRequest.headSha, "head-1");
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("lists a ready pull request only once no bot works on it in any linked thread", () =>
+  Effect.gen(function* () {
+    const open = pullRequest(1, "passing");
+    const author = yield* createThread(
+      "author",
+      { botId: BotId.make("bea"), pullRequests: [open] },
+      "interrupted",
+    );
+    const reviewer = yield* createThread(
+      "reviewer",
+      { botId: BotId.make("ada"), pullRequests: [open] },
+      "running",
+    );
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+
+    const stopped = {
+      id: EventId.make("event:reviewer:stopped"),
+      type: "run.updated" as const,
+      threadId: reviewer.threadId,
+      occurredAt: at,
+      payload: firstRun(reviewer.threadId, reviewer.runId, "interrupted"),
+    };
+    yield* apply(stopped);
+    yield* inbox.handle(stopped);
+
+    const ready = (yield* inbox.list).items.filter((item) => item.kind === "pr-ready");
+    assert.deepStrictEqual(ready.map((item) => item.threadId).toSorted(), [
+      author.threadId,
+      reviewer.threadId,
+    ]);
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 

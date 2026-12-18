@@ -3898,6 +3898,8 @@ export const make = Effect.gen(function* () {
     ...(detail.rebaseRequired === undefined ? {} : { rebaseRequired: detail.rebaseRequired }),
     headBranch: detail.headBranch,
     baseBranch: detail.baseBranch,
+    // A held summary's approvedHeadSha is then compared with the new head, not the one approved.
+    ...(detail.headSha === undefined ? {} : { headSha: detail.headSha }),
     closedAt: detail.closedAt,
     mergedAt: detail.mergedAt,
     updatedAt: detail.updatedAt,
