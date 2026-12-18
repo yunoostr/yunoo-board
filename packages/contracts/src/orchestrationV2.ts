@@ -4312,6 +4312,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     ...ThreadPullRequestKey.fields,
     approvedHeadSha: Schema.NullOr(TrimmedNonEmptyString),
+    botId: BotId,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request-watch.sync"),

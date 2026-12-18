@@ -1703,66 +1703,102 @@ describe("source control tools", () => {
     }),
   );
 
+  const refusing = (detail: string) => ({
+    submitReview: () =>
+      Effect.fail(new PullRequestOperationError({ operation: "submitReview", detail })),
+  });
+  const OWN_PULL_REQUEST = "Can not approve your own pull request.";
+  const reviewerBot = { ...branchThread, botId: BotId.make("reviewer") };
+  /** Threads linked to PR 42 in the projection the linked-thread lookup reads. */
+  const linkThreads = (sql: SqlClient.SqlClient, ids: ReadonlyArray<string>) =>
+    Effect.forEach(
+      ids,
+      (id) => sql`
+        INSERT INTO orchestration_v2_projection_threads (
+          thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+          created_at, updated_at, payload_json
+        ) VALUES (
+          ${id}, ${PROJECT_ID}, ${id}, 'codex', 'full-access', 'default',
+          '2026-08-10T00:00:00.000Z', '2026-08-10T00:00:00.000Z',
+          ${JSON.stringify({ pullRequests: [makeLink(42)] })}
+        )
+      `,
+      { discard: true },
+    );
+  const verdictsOf = (commands: Ref.Ref<ReadonlyArray<OrchestrationCommand>>) =>
+    Ref.get(commands).pipe(
+      Effect.map((recorded) =>
+        recorded.flatMap((command) =>
+          command.type === "thread.pull-request.bot-review"
+            ? [[command.threadId, command.approvedHeadSha, command.botId] as const]
+            : [],
+        ),
+      ),
+    );
+
   it.effect(
-    "keeps a bot's verdict on every thread linked to the PR, even when the host refuses it",
+    "keeps a bot's verdict on every linked thread when the host refuses a self-review",
     () =>
       Effect.gen(function* () {
         const harness = yield* makeHarness({
-          thread: { ...branchThread, botId: BotId.make("reviewer") },
-          pullRequests: {
-            submitReview: () =>
-              Effect.fail(
-                new PullRequestOperationError({
-                  operation: "submitReview",
-                  detail: "Can not approve your own pull request.",
-                }),
-              ),
-          },
+          thread: reviewerBot,
+          pullRequests: refusing(OWN_PULL_REQUEST),
         });
-        for (const id of ["author", "reviewer"]) {
-          const link = { ...makeLink(42), linkedAt: "2026-08-10T00:00:00.000Z" };
-          yield* harness.sql`
-          INSERT INTO orchestration_v2_projection_threads (
-            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
-            created_at, updated_at, payload_json
-          ) VALUES (
-            ${id}, ${PROJECT_ID}, ${id}, 'codex', 'full-access', 'default',
-            '2026-08-10T00:00:00.000Z', '2026-08-10T00:00:00.000Z',
-            ${JSON.stringify({ pullRequests: [link] })}
-          )
-        `;
-        }
-        const verdicts = () =>
-          Ref.get(harness.commands).pipe(
-            Effect.map((commands) =>
-              commands.flatMap((command) =>
-                command.type === "thread.pull-request.bot-review"
-                  ? [[command.threadId, command.number, command.approvedHeadSha] as const]
-                  : [],
-              ),
-            ),
-          );
+        yield* linkThreads(harness.sql, ["author", "reviewer"]);
 
         const approved = yield* harness.call("pull_request_review", {
           verdict: "approve",
           expectedHeadSha: "abc1234",
         });
-        expect(approved.note).toContain("Can not approve your own pull request.");
-        expect(yield* verdicts()).toEqual([
-          ["author", 42, "abc1234"],
-          ["reviewer", 42, "abc1234"],
+        expect(approved.note).toContain(OWN_PULL_REQUEST);
+        expect(yield* verdictsOf(harness.commands)).toEqual([
+          ["author", "abc1234", "reviewer"],
+          ["reviewer", "abc1234", "reviewer"],
         ]);
 
         // Changes requested withdraw the approval; the host's refusal is still the answer.
         const error = yield* harness
           .call("pull_request_review", { verdict: "request-changes", body: "Fix it." })
           .pipe(Effect.flip);
-        expect(error.message).toContain("Can not approve your own pull request.");
-        expect((yield* verdicts()).slice(2)).toEqual([
-          ["author", 42, null],
-          ["reviewer", 42, null],
+        expect(error.message).toContain(OWN_PULL_REQUEST);
+        expect((yield* verdictsOf(harness.commands)).slice(2)).toEqual([
+          ["author", null, "reviewer"],
+          ["reviewer", null, "reviewer"],
         ]);
       }),
+  );
+
+  it.effect("keeps no verdict when the host refuses for another reason or the head moved", () =>
+    Effect.gen(function* () {
+      for (const detail of [
+        "API rate limit exceeded for user.",
+        "Bad credentials",
+        "The head is now def5678, not abc1234. Review the new commits first.",
+      ]) {
+        const harness = yield* makeHarness({ thread: reviewerBot, pullRequests: refusing(detail) });
+        yield* linkThreads(harness.sql, ["author"]);
+        const error = yield* harness
+          .call("pull_request_review", { verdict: "approve", expectedHeadSha: "abc1234" })
+          .pipe(Effect.flip);
+        expect(error.message).toContain(detail);
+        expect(yield* verdictsOf(harness.commands)).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("keeps no approval from the bot that opened the pull request", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: { ...reviewerBot, pullRequests: [makeLink(42, { source: "created" })] },
+        pullRequests: refusing(OWN_PULL_REQUEST),
+      });
+      yield* linkThreads(harness.sql, ["author", "reviewer"]);
+      const error = yield* harness
+        .call("pull_request_review", { verdict: "approve", expectedHeadSha: "abc1234" })
+        .pipe(Effect.flip);
+      expect(error.message).toContain(OWN_PULL_REQUEST);
+      expect(yield* verdictsOf(harness.commands)).toEqual([]);
+    }),
   );
 
   it.effect("keeps no verdict for a reviewer that is not a bot", () =>

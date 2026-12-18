@@ -1,4 +1,5 @@
 import {
+  type BotId,
   CommandId,
   NonNegativeInt,
   type ProviderApprovalPushHooks,
@@ -376,6 +377,9 @@ const pushHooksQuestion = (
   return `Push ${branch} and run this repository's ${named} (contents ${key})?`;
 };
 
+// ponytail: GitHub's wording (REST 422); another host's refusal of a self-review is not recognized.
+const OWN_PULL_REQUEST_REFUSAL = /can ?not (approve|request changes on) your own pull request/i;
+
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
@@ -711,36 +715,70 @@ const make = Effect.gen(function* () {
     return { thread, project, target, ref };
   });
 
+  const dispatchBotVerdict = (
+    threads: ReadonlyArray<{ readonly id: ThreadId }>,
+    botId: BotId,
+    target: ResolvedTarget,
+    approvedHeadSha: string | null,
+  ) =>
+    Effect.forEach(
+      threads,
+      (linked) =>
+        commandId("mcp-pr-bot-review", linked.id).pipe(
+          Effect.flatMap((id) =>
+            engine.dispatch({
+              type: "thread.pull-request.bot-review",
+              commandId: id,
+              threadId: linked.id,
+              host: target.host,
+              repository: target.repository,
+              number: target.number,
+              approvedHeadSha,
+              botId,
+            }),
+          ),
+        ),
+      { discard: true },
+    ).pipe(Effect.as(threads.length > 0));
+
   /**
    * A bot's approval, or its request for changes, goes on every thread linked to the pull request,
-   * so the inbox reads it beside the GitHub review. False when no thread holds it.
+   * so the inbox reads it beside the GitHub review. False when no thread holds it, or when the
+   * bot approves a pull request it opened.
    */
   const recordBotVerdict = (
     thread: OrchestrationV2ThreadShell,
+    botId: BotId,
     target: ResolvedTarget,
     approvedHeadSha: string | null,
   ) =>
     listLinkedPullRequestThreads(target).pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
       Effect.flatMap(({ threads }) =>
-        Effect.forEach(
-          threads,
-          (linked) =>
-            commandId("mcp-pr-bot-review", linked.id).pipe(
-              Effect.flatMap((id) =>
-                engine.dispatch({
-                  type: "thread.pull-request.bot-review",
-                  commandId: id,
-                  threadId: linked.id,
-                  host: target.host,
-                  repository: target.repository,
-                  number: target.number,
-                  approvedHeadSha,
-                }),
+        // A bot does not approve its own pull request: one a thread of the same bot opened.
+        (approvedHeadSha === null
+          ? Effect.succeed(false)
+          : Effect.forEach(threads, (linked) =>
+              linked.id === thread.id ? Effect.succeed(thread) : engine.getThreadShell(linked.id),
+            ).pipe(
+              Effect.map((shells) =>
+                [thread, ...shells].some(
+                  (shell) =>
+                    shell?.botId === botId &&
+                    threadPullRequestsOf(shell).some(
+                      (link) =>
+                        link.source === "created" && threadPullRequestKeysEqual(link, target),
+                    ),
+                ),
               ),
-            ),
-          { discard: true },
-        ).pipe(Effect.as(threads.length > 0)),
+            )
+        ).pipe(
+          Effect.flatMap((authored) =>
+            authored
+              ? Effect.succeed(false)
+              : dispatchBotVerdict(threads, botId, target, approvedHeadSha),
+          ),
+        ),
       ),
       Effect.catchCause((cause) =>
         Effect.logWarning("recording a bot's review verdict failed", {
@@ -1506,13 +1544,18 @@ const make = Effect.gen(function* () {
           })
           .pipe(Effect.mapError(forgeFailure), Effect.result);
         // Bots often review with their owner's account, whose own pull requests the host will not
-        // let it approve, so Yunoo keeps the verdict whatever the host answered.
+        // let it approve, so Yunoo keeps the verdict past that one refusal. Any other refusal (a
+        // revoked token, no access, a rate limit, the network, a moved head) keeps nothing.
+        const ownPullRequestRefusal =
+          Result.isFailure(submitted) && OWN_PULL_REQUEST_REFUSAL.test(submitted.failure.message);
         const approvedHeadSha =
           input.verdict === "approve" ? (input.expectedHeadSha ?? null) : null;
         const recorded =
-          thread.botId === undefined || input.verdict === "comment"
+          thread.botId === undefined ||
+          input.verdict === "comment" ||
+          !(Result.isSuccess(submitted) || ownPullRequestRefusal)
             ? false
-            : yield* recordBotVerdict(thread, target, approvedHeadSha);
+            : yield* recordBotVerdict(thread, thread.botId, target, approvedHeadSha);
         if (Result.isSuccess(submitted)) return identityOf(target);
         if (!recorded || approvedHeadSha === null) return yield* submitted.failure;
         return {

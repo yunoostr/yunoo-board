@@ -9,6 +9,7 @@ import {
   ProjectId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
+import { BotId } from "./bots.ts";
 import {
   PullRequestActor,
   PullRequestChecksState,
@@ -155,5 +156,7 @@ export const ThreadPullRequestLink = Schema.Struct({
    * approval (a bot reviewing with the author's account). Absent when no bot approved.
    */
   botApprovedHeadSha: Schema.optional(TrimmedNonEmptyString),
+  /** The bot whose approval `botApprovedHeadSha` is. */
+  botApprovedBy: Schema.optional(BotId),
 });
 export type ThreadPullRequestLink = typeof ThreadPullRequestLink.Type;

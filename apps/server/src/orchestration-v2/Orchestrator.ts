@@ -1042,6 +1042,7 @@ function legacyPullRequestLink(
       ...(existing?.botApprovedHeadSha !== undefined && {
         botApprovedHeadSha: existing.botApprovedHeadSha,
       }),
+      ...(existing?.botApprovedBy !== undefined && { botApprovedBy: existing.botApprovedBy }),
     },
     existing?.watch,
   );
@@ -5823,9 +5824,18 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             (link) => link.source !== "stack-dismissed" && threadPullRequestKeysEqual(link, key),
           );
           const approved = command.approvedHeadSha ?? undefined;
-          if (existing === undefined || existing.botApprovedHeadSha === approved) return thread;
-          const { botApprovedHeadSha: _previous, ...rest } = existing;
-          const next = approved === undefined ? rest : { ...rest, botApprovedHeadSha: approved };
+          if (
+            existing === undefined ||
+            (existing.botApprovedHeadSha === approved &&
+              (approved === undefined || existing.botApprovedBy === command.botId))
+          ) {
+            return thread;
+          }
+          const { botApprovedHeadSha: _sha, botApprovedBy: _bot, ...rest } = existing;
+          const next =
+            approved === undefined
+              ? rest
+              : { ...rest, botApprovedHeadSha: approved, botApprovedBy: command.botId };
           return {
             ...thread,
             pullRequests: linked.map((link) => (link === existing ? next : link)),

@@ -7,7 +7,7 @@ import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import { PullRequestProviderError } from "@yunoo/source-control-core/server/PullRequestProvider";
-import { PullRequestUnavailableError, SourceControlProviderKind } from "@yunoo/contracts";
+import { BotId, PullRequestUnavailableError, SourceControlProviderKind } from "@yunoo/contracts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 import { createOrchestrationV2TurnItemVisibility } from "@yunoo/shared/orchestrationV2Timeline";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
@@ -4248,6 +4248,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           ...key,
           number,
           approvedHeadSha,
+          botId: BotId.make("reviewer"),
         });
 
       // A pull request the thread does not link records nothing, and is no error.
@@ -4262,6 +4263,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       });
       yield* review("approve", "abc123");
       assert.equal(yield* approvedOf, "abc123");
+      assert.equal(
+        (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.botApprovedBy,
+        "reviewer",
+      );
       yield* review("approve-again", "abc123");
 
       yield* orchestrator.dispatch({
@@ -4287,10 +4292,9 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
 
       yield* review("changes", null);
       assert.isUndefined(yield* approvedOf);
-      assert.notProperty(
-        (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0],
-        "botApprovedHeadSha",
-      );
+      const cleared = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0];
+      assert.notProperty(cleared, "botApprovedHeadSha");
+      assert.notProperty(cleared, "botApprovedBy");
     }),
   );
 
