@@ -96,21 +96,32 @@ test("Release counts on a v tag only; other workflows count on main only", () =>
   );
 });
 
-test("main-alert.sh finds the issue by author and title, and closes it when main is green", () => {
+// A fake gh that reads its arguments: `run list` filters a fixture by --workflow, --branch,
+// --event and --limit as GitHub does, and `issue list` shows the issue only for the author
+// "github-actions[bot]". It logs every call.
+const alertWith = (allRuns, { issue = openIssue(["CI"]) } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "main-alert-"));
   try {
     const log = path.join(dir, "gh.log");
-    const issues = JSON.stringify([
-      { number: 3, title: "main is red but not exactly", body: "" },
-      openIssue(["CI"]),
-    ]);
+    fs.writeFileSync(path.join(dir, "fixture.json"), JSON.stringify({ runs: allRuns, issue }));
     fs.writeFileSync(
       path.join(dir, "gh"),
-      `#!/usr/bin/env bash
-echo "$*" >> "${log}"
-if [[ "$1 $2" == "run list" ]]; then echo '[${JSON.stringify(run("success"))}]'; fi
-if [[ "$1 $2" == "issue list" ]]; then echo '${issues}'; fi
-exit 0
+      `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, args.join(" ") + "\\n");
+const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const { runs, issue } = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(dir, "fixture.json"))}, "utf8"));
+if (args[0] === "run" && args[1] === "list") {
+  const picked = runs
+    .filter((run) => run.workflow === flag("--workflow"))
+    .filter((run) => !flag("--branch") || run.headBranch === flag("--branch"))
+    .filter((run) => !flag("--event") || run.event === flag("--event"))
+    .slice(0, Number(flag("--limit") ?? 20));
+  console.log(JSON.stringify(picked));
+} else if (args[0] === "issue" && args[1] === "list") {
+  console.log(JSON.stringify(flag("--author") === "github-actions[bot]" && issue ? [issue] : []));
+}
 `,
       { mode: 0o755 },
     );
@@ -119,15 +130,36 @@ exit 0
       encoding: "utf8",
     });
     assert.equal(result.status, 0, result.stderr);
-    const calls = fs.readFileSync(log, "utf8").trim().split("\n");
-    assert.equal(calls.filter((call) => call.startsWith("run list ")).length, 3);
-    assert.ok(
-      calls.some(
-        (call) => call.startsWith("issue list ") && call.includes("--author app/github-actions"),
-      ),
-    );
-    assert.ok(calls.some((call) => call.startsWith("issue close 7 --repo o/r --comment ")));
+    return fs.readFileSync(log, "utf8").trim().split("\n");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+};
+const prRuns = Array.from({ length: 25 }, () =>
+  run("success", { workflow: "ci.yml", event: "pull_request", headBranch: "yunoostr/x" }),
+);
+const mainRun = (conclusion) => run(conclusion, { workflow: "ci.yml" });
+const writes = (calls) => calls.filter((call) => /^issue (close|edit|comment|create) /.test(call));
+
+test("a window made only of pull request runs changes nothing and the issue stays open", () => {
+  const calls = alertWith(prRuns);
+  assert.deepEqual(writes(calls), []);
+  assert.ok(calls.some((call) => call.startsWith("run list ") && call.includes("--branch main")));
+  assert.ok(calls.some((call) => call.includes("release.yml") && call.includes("--event push")));
+});
+
+test("a workflow with no readable run stays red", () => {
+  assert.equal(
+    decide({ CI: [], Release: [], "VPS install": [] }, openIssue(["CI"])).action,
+    "none",
+  );
+});
+
+test("a red latest run on main keeps the issue open", () => {
+  assert.deepEqual(writes(alertWith([...prRuns, mainRun("failure")])), []);
+});
+
+test("a newer green run on main closes the issue", () => {
+  const calls = alertWith([...prRuns, mainRun("success"), mainRun("failure")]);
+  assert.ok(calls.some((call) => call.startsWith("issue close 7 --repo o/r --comment ")));
 });

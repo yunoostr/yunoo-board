@@ -34,6 +34,7 @@ const describe = (name, run) => `${name} (${run.url})`;
 
 // runsByWorkflow: { [name]: runs, newest first }. issue: the open issue titled TITLE, or null.
 function decide(runsByWorkflow, issue) {
+  const before = marked(issue);
   const red = [];
   const links = [];
   for (const name of WATCHED) {
@@ -41,9 +42,12 @@ function decide(runsByWorkflow, issue) {
     if (run && RED.has(run.conclusion)) {
       red.push(name);
       links.push(describe(name, run));
+    } else if (!run && before.includes(name)) {
+      // No finished run to read: stay as it was rather than call it green.
+      red.push(name);
+      links.push(name);
     }
   }
-  const before = marked(issue);
   if (red.length === 0) {
     return issue
       ? {

@@ -10,10 +10,12 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
 fields=conclusion,status,event,headBranch,url
-runs() { gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" --limit 20 --json "$fields"; }
+# Filter on the server: pull request runs would otherwise fill the window and push main's out.
+runs() { gh run list --repo "$GITHUB_REPOSITORY" --workflow "$1" "${@:2}" --limit 20 --json "$fields"; }
 printf '{"CI":%s,"Release":%s,"VPS install":%s}' \
-  "$(runs ci.yml)" "$(runs release.yml)" "$(runs vps-install.yml)" > "$tmp/runs.json"
-gh issue list --repo "$GITHUB_REPOSITORY" --state open --author app/github-actions \
+  "$(runs ci.yml --branch main)" "$(runs release.yml --event push)" \
+  "$(runs vps-install.yml --branch main)" > "$tmp/runs.json"
+gh issue list --repo "$GITHUB_REPOSITORY" --state open --author "github-actions[bot]" \
   --json number,title,body --limit 50 > "$tmp/issues.json"
 node "$here/main-alert.cjs" "$tmp/issues.json" "$tmp/runs.json" > "$tmp/decision.json"
 field() { node -e 'const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); process.stdout.write(String(d[process.argv[2]] ?? ""))' "$tmp/decision.json" "$1"; }
