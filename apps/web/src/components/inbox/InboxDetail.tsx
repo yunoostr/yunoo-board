@@ -1,21 +1,19 @@
-import type { Bot, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
-import { T } from "gt-react";
+import type { Bot, BotId, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
+import { T, useGT } from "gt-react";
 
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
-import { Button } from "../ui/button";
+import ChatMarkdown from "../ChatMarkdown";
+import { findEnvironmentBot } from "../bots/botAddress.logic";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetweenBotsDetail";
 import { InboxIssuePlan, InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
-import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
+import { useInboxAskText, useInboxReadyContext } from "./inboxAsk";
+import { InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
-import {
-  INBOX_KIND_CLASS,
-  inboxBouilleState,
-  useInboxKindLabel,
-  useInboxOutcomeLabel,
-} from "./inboxKind";
+import { inboxBouilleState, useInboxOutcomeLabel } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
-import { cn } from "~/lib/utils";
+import { useEnvironmentBots } from "~/state/bots";
 
 function InboxTaskDoneBody({ result }: { readonly result: string }) {
   return (
@@ -172,44 +170,75 @@ export function InboxDetail(props: {
   onOpenThread: () => void;
 }) {
   const { item } = props;
-  const kindLabel = useInboxKindLabel();
+  const gt = useGT();
+  const { entries: botEntries } = useEnvironmentBots();
+  const botById = (id: BotId) => findEnvironmentBot(botEntries, props.environmentId, id)?.bot;
+  const ask = useInboxAskText(item, (id) => (id === null ? null : (botById(id)?.name ?? null)));
+  const readyContext = useInboxReadyContext(item.kind === "pr-ready" ? item.pullRequest.number : 0);
+  const context =
+    item.kind === "pr-ready" && item.ask?.type === "merge"
+      ? `${readyContext} [${item.pullRequest.repository}#${item.pullRequest.number}](${item.pullRequest.url})`
+      : item.summary;
+  const bots =
+    item.ask?.type === "let-continue"
+      ? [botById(item.ask.fromBotId), botById(item.ask.toBotId)]
+      : [props.bot];
+  const ticketLine = item.ticket
+    ? item.ticket.label === null
+      ? item.ticket.title
+      : `${item.ticket.label} · ${item.ticket.title}`
+    : item.title;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
-      <header className="flex items-start gap-4">
-        <InboxItemAvatar
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 scrollbar-gutter-both">
+      <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col gap-5">
+        <header className="flex flex-col gap-3">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  onClick={props.onOpenThread}
+                  aria-label={gt`Open thread`}
+                  className="flex min-w-0 items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
+                />
+              }
+            >
+              <span className="flex shrink-0 -space-x-1.5">
+                {bots.map((bot, index) => (
+                  <InboxItemAvatar
+                    key={bot?.id ?? index}
+                    environmentId={props.environmentId}
+                    bot={bot}
+                    state={inboxBouilleState(item)}
+                    size={20}
+                    className="size-5"
+                  />
+                ))}
+              </span>
+              <span className="truncate">{ticketLine}</span>
+              {props.showEnvironment ? (
+                <EnvironmentContextChip
+                  record={{ environmentId: props.environmentId, label: props.environmentId }}
+                />
+              ) : null}
+            </TooltipTrigger>
+            <TooltipPopup side="top">
+              <T>Open thread</T>
+            </TooltipPopup>
+          </Tooltip>
+          <h2 className="text-lg font-semibold">{ask.question}</h2>
+          {context === "" ? null : (
+            <ChatMarkdown text={context} cwd={undefined} environmentId={props.environmentId} />
+          )}
+        </header>
+        <InboxDetailBody
+          item={item}
           environmentId={props.environmentId}
           bot={props.bot}
-          state={inboxBouilleState(item)}
-          size={48}
-          className="size-12"
+          answered={props.answered}
+          onSent={props.onSent}
         />
-        <div className="min-w-0 flex-1">
-          <p className={cn("text-xs font-medium", INBOX_KIND_CLASS[item.kind])}>
-            {kindLabel(item.kind)}
-          </p>
-          <h2 className="text-lg font-semibold">{item.title}</h2>
-          <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-            {props.bot === undefined ? null : <span>{props.bot.name}</span>}
-            {props.projectTitle === null ? null : <span>{props.projectTitle}</span>}
-            {props.showEnvironment ? (
-              <EnvironmentContextChip
-                record={{ environmentId: props.environmentId, label: props.environmentId }}
-              />
-            ) : null}
-            <InboxAge createdAt={item.createdAt} />
-          </p>
-        </div>
-        <Button variant="outline" onClick={props.onOpenThread}>
-          <T>Open thread</T>
-        </Button>
-      </header>
-      <InboxDetailBody
-        item={item}
-        environmentId={props.environmentId}
-        bot={props.bot}
-        answered={props.answered}
-        onSent={props.onSent}
-      />
+      </div>
     </div>
   );
 }
