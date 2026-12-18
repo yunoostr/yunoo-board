@@ -130,8 +130,15 @@ runs:
       shell: bash
       env:
         INSTALL_ARGS: ${{ inputs.install-args }}
-      # Unquoted so each filter is its own argument.
-      run: vp install $INSTALL_ARGS
+      # Unquoted so each filter is its own argument. A tarball corrupted in transit fails its
+      # integrity check once and installs on a second try; any other failure, or a second
+      # integrity failure, fails the step.
+      run: |
+        if ! vp install $INSTALL_ARGS 2>&1 | tee "$RUNNER_TEMP/vp-install.log"; then
+          grep -q ERR_PNPM_TARBALL_INTEGRITY "$RUNNER_TEMP/vp-install.log" || exit 1
+          echo "::warning::vp install failed a tarball integrity check; installing again"
+          vp install $INSTALL_ARGS
+        fi
 
     - name: Save lockfile verification
       if: inputs.install == 'true' && steps.pnpm_verified.outputs.cache-hit != 'true'

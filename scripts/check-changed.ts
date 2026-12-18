@@ -136,6 +136,12 @@ export const runSteps = Effect.fn("checkChanged.runSteps")(function* <R>(
           if (output) {
             yield* Console.log(options.compact ? compactStepOutput(output) : output);
           }
+        } else {
+          // A passing step's output is dropped, but not the warning for a test passed on retry.
+          const warnings = Option.getOrUndefined(result)
+            ?.output.split("\n")
+            .filter((line) => line.startsWith("::warning"));
+          if (warnings?.length) yield* Console.log(warnings.join("\n"));
         }
         return { name: step.name, outcome, time };
       });
@@ -728,7 +734,8 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     );
   }
   const ciOnly = Object.entries({
-    "full test suites": outputs.test || outputs.test_web || outputs.test_server,
+    "full test suites":
+      outputs.test || outputs.test_web || outputs.test_server || outputs.test_mobile,
     build: outputs.build,
   }).flatMap(([job, runs]) => (runs ? [job] : []));
   if (ciOnly.length > 0) summary.push(`  CI also runs: ${ciOnly.join(", ")}`);

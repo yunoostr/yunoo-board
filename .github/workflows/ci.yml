@@ -50,6 +50,7 @@ jobs:
       test_packages: ${{ steps.detect.outputs.test_packages }}
       test_web: ${{ steps.detect.outputs.test_web }}
       test_server: ${{ steps.detect.outputs.test_server }}
+      test_mobile: ${{ steps.detect.outputs.test_mobile }}
       tree: ${{ steps.detect.outputs.tree }}
       reuse: ${{ steps.detect.outputs.reuse }}
     steps:
@@ -295,8 +296,8 @@ jobs:
           cat "$RUNNER_TEMP/typecheck.log"
           exit "$(cat "$RUNNER_TEMP/typecheck-status")"
 
-  # Everything except `yunoo` (apps/server) and the web app, which has its own job
-  # below. `--parallel` drops the package dependency ordering that `vp run`
+  # Everything except `yunoo` (apps/server) and the web and mobile apps, which have
+  # their own jobs below. `--parallel` drops the package dependency ordering that `vp run`
   # applies by default: these `test` tasks declare no `dependsOn` and resolve
   # workspace deps from source, so ordering only bought us idle runners between
   # dependency layers. The concurrency limit stays at the default 4 so peak load
@@ -365,7 +366,7 @@ jobs:
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
         run: |
           set -o pipefail
-          filters=(--filter '!yunoo' --filter '!@yunoo/monorepo' --filter '!@yunoo/web')
+          filters=(--filter '!yunoo' --filter '!@yunoo/monorepo' --filter '!@yunoo/web' --filter '!@yunoo/mobile')
           if [[ -n "$TEST_PACKAGES" ]]; then
             filters=()
             for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
@@ -432,6 +433,34 @@ jobs:
 
       - name: Test
         run: vp run --filter @yunoo/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # The mobile suite, 263 files, ran for about 6 minutes in the shared Test job and
+  # held it open after everything else had finished. Two runners halve it.
+  test_mobile:
+    name: Test Mobile ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test_mobile != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/yunoo-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Test
+        run: vp run --filter @yunoo/mobile test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
   # apps/server sets `fileParallelism: false`, so its test files run strictly
   # one at a time. Sharding spreads them over separate runners instead of
@@ -660,7 +689,7 @@ jobs:
   # push to main that merges it reruns nothing (.github/scripts/ci-full-pass.sh).
   check:
     name: check
-    needs: [changes, check_changed, lint, build, test, test_web, test_server]
+    needs: [changes, check_changed, lint, build, test, test_web, test_server, test_mobile]
     if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
