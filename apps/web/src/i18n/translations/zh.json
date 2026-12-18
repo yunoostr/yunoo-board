@@ -11133,6 +11133,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' 不存在。"],
   "889dc706634b035f": "无法加载文件夹。",
   "5b1c5de444b1e917": "无法下载文件",
+  "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "原因",
   "7366f3d6b2488efc": "权限模式",
   "084b62b9ed5d14fc": "代理没有给出原因。",
@@ -11171,6 +11172,15 @@
     ]
   ],
   "fc86ac14e1ee4b64": "机器人已完成，没有留下消息。",
+  "8392ba1f230c98b2": "A bot",
+  "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
+  "235a98637ea79b19": [["bot"], " finished"],
+  "3b1fc9cf7d8420be": [["bot"], " failed"],
+  "b18c5f40f9a9cab1": [["bot"], " was stopped"],
+  "d2c7f9c4700060e1": ["PR #", ["number"], " is merged"],
+  "f4841227d4d0886c": ["PR #", ["number"], " was closed"],
+  "fb3d26029f47d8d2": "The thread is closed",
+  "fa61940b264d8909": "You'll get a question here if it needs you.",
   "6e77c9a14fda8088": "无法回复该计划。",
   "7a94a39f57775c38": [
     "The bot's planning run on ",

@@ -21,7 +21,9 @@ import {
   mergeEnvironmentInbox,
   optionTitle,
   selectedInboxItem,
+  unpublishedDecisions,
   waitingIssuePlan,
+  withSentDecisions,
 } from "./inbox.logic";
 
 const itemId = Schema.decodeSync(InboxItemId);
@@ -163,6 +165,56 @@ describe("recommended option", () => {
     expect(isRecommendedOption("Strict schemas (Recommended)")).toBe(true);
     expect(isRecommendedOption("UI flexibility")).toBe(false);
     expect(optionTitle("Strict schemas (Recommended)")).toBe("Strict schemas");
+  });
+});
+
+describe("withSentDecisions", () => {
+  const sent = [
+    {
+      environmentId: mac,
+      id: itemId("a"),
+      outcome: "answered" as const,
+      doneAt: "2026-12-18T10:00:00.000Z",
+    },
+  ];
+  it("shows a sent item as done with its outcome, and no other", () => {
+    const [a, b] = withSentDecisions(mac, [question("a"), question("b")], sent);
+    expect(a).toMatchObject({ doneAt: "2026-12-18T10:00:00.000Z", outcome: "answered" });
+    expect(b?.doneAt).toBeNull();
+  });
+  it("keeps the server's own decision and other environments untouched", () => {
+    const decided = {
+      ...question("a"),
+      doneAt: isoDate("2026-12-18T10:00:05.000Z"),
+      outcome: "approved" as const,
+    };
+    expect(withSentDecisions(mac, [decided], sent)[0]).toBe(decided);
+    const other = question("a");
+    expect(withSentDecisions(EnvironmentId.make("pc"), [other], sent)[0]).toBe(other);
+  });
+});
+
+describe("unpublishedDecisions", () => {
+  const sent = [
+    {
+      environmentId: mac,
+      id: itemId("a"),
+      outcome: "answered" as const,
+      doneAt: "2026-12-18T10:00:00.000Z",
+    },
+  ];
+  it("keeps a decision while its item is still open on the server", () => {
+    expect(unpublishedDecisions([{ environmentId: mac, items: [question("a")] }], sent)).toEqual(
+      sent,
+    );
+  });
+  it("drops it once the server holds the item as done, or no longer holds it", () => {
+    const decided = { ...question("a"), doneAt: isoDate("2026-12-18T10:00:05.000Z") };
+    expect(unpublishedDecisions([{ environmentId: mac, items: [decided] }], sent)).toEqual([]);
+    expect(unpublishedDecisions([{ environmentId: mac, items: [] }], sent)).toEqual([]);
+  });
+  it("keeps it while its environment has no list", () => {
+    expect(unpublishedDecisions([], sent)).toEqual(sent);
   });
 });
 

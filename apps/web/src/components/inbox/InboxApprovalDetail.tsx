@@ -11,6 +11,7 @@ import {
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
+import { inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -47,6 +48,7 @@ export function InboxApprovalDetail(props: {
   const m = useMessages();
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const decision$ = inboxDecision(environmentId, item);
   const [responding, setResponding] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,15 +61,19 @@ export function InboxApprovalDetail(props: {
     setConfirming(false);
     setResponding(true);
     setError(null);
+    decision$.begin(decision === "accept" || decision === "acceptAlways" ? "approved" : "denied");
+    props.onSent();
     const result = await respond({
       environmentId,
       input: { threadId: item.threadId, requestId: item.requestId, decision },
     });
-    if (result._tag === "Success") return props.onSent();
+    if (result._tag === "Success") return;
     setResponding(false);
-    if (isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`);
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    const message =
+      failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`;
+    decision$.rollback(gt`The answer was not sent`, message);
+    if (failure !== null) setError(message);
   };
 
   const disabled = !canRespond || responding || answered;
