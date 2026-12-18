@@ -4,6 +4,7 @@ import {
   EventId,
   type InboxItem,
   InboxItemId,
+  IssueTrackerKind,
   MessageId,
   NodeId,
   type OrchestrationV2AppThread,
@@ -13,8 +14,10 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  type ThreadIssueLink,
   type ThreadPullRequestLink,
   TurnItemId,
+  YunooIssueId,
 } from "@yunoo/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Context from "effect/Context";
@@ -790,7 +793,7 @@ it.effect("forgets the state of items that left while the server was down", () =
   Effect.gen(function* () {
     const { pr } = yield* seed;
     const sql = yield* SqlClient.SqlClient;
-    const readyId = InboxItemId.make(`pr-ready:${pr.threadId}:github.com:acme/app:1`);
+    const readyId = InboxItemId.make("pr-ready:github.com:acme/app:1");
     yield* (yield* boot).markDone({ ids: [readyId], done: true });
 
     const archived = { ...pr.thread, archivedAt: at };
@@ -844,4 +847,152 @@ it.effect("follows thread events again after the event stream fails", () =>
       assert.strictEqual(yield* Ref.get(subscriptions), 2);
     }),
   ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+const issueLink = (key: string, title: string): ThreadIssueLink => ({
+  tracker: IssueTrackerKind.make("linear"),
+  host: "linear.app",
+  scope: "acme",
+  key,
+  projectId: ProjectId.make("project:inbox"),
+  url: `https://linear.app/acme/issue/${key}`,
+  source: "agent",
+  linkedAt: "2026-12-10T07:00:00.000Z",
+  displayKey: key,
+  title,
+});
+
+const open = (items: ReadonlyArray<InboxItem>) =>
+  items
+    .filter((item) => item.doneAt === null)
+    .map((item) => [item.kind, item.title] as const)
+    .toSorted();
+
+it.effect("lists one item per ticket, then the next request of the ticket once decided", () =>
+  Effect.gen(function* () {
+    const inboxV2 = issueLink("YB-12", "Inbox v2");
+    const asking = yield* createThread("ticket-question", {
+      botId: BotId.make("ada"),
+      issues: [inboxV2],
+    });
+    yield* askQuestion(asking, "ticket-question");
+    yield* createThread("ticket-pr", {
+      botId: BotId.make("bea"),
+      issues: [inboxV2],
+      pullRequests: [pullRequest(4, "passing")],
+    });
+    const plain = yield* createThread("plain", { botId: BotId.make("bea") });
+    yield* askApproval(plain, "plain-approval");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const before = yield* inbox.list;
+    assert.deepStrictEqual(open(before.items), [
+      ["approval", "Task plain"],
+      ["question", "YB-12 · Inbox v2"],
+    ]);
+    assert.strictEqual(before.badgeCount, 2);
+    const question = before.items.find((item) => item.kind === "question");
+    assert.strictEqual(question?.ticket?.source, "issue");
+    assert.strictEqual(question?.ticket?.url, "https://linear.app/acme/issue/YB-12");
+
+    const answered = {
+      id: EventId.make("event:ticket-question:answered"),
+      type: "runtime-request.updated" as const,
+      threadId: asking.threadId,
+      occurredAt: at,
+      payload: request("ticket-question", "user_input", "resolved"),
+    };
+    yield* apply(answered);
+    yield* inbox.handle(answered);
+
+    const after = yield* inbox.list;
+    assert.deepStrictEqual(open(after.items), [
+      ["approval", "Task plain"],
+      ["pr-ready", "YB-12 · Inbox v2"],
+    ]);
+    const done = after.items.find((item) => item.doneAt !== null);
+    assert.strictEqual(done?.kind === "question" && done.outcome, "answered");
+    assert.strictEqual(done?.title, "YB-12 · Inbox v2");
+    assert.strictEqual(after.badgeCount, 2);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("lists a pull request linked to two threads once", () =>
+  Effect.gen(function* () {
+    for (const name of ["one", "two"]) {
+      yield* createThread(`shared-${name}`, {
+        botId: BotId.make("ada"),
+        pullRequests: [pullRequest(5, "passing")],
+      });
+    }
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const { items, badgeCount } = yield* inbox.list;
+    assert.deepStrictEqual(
+      items.map((item) => [item.id, item.title]),
+      [["pr-ready:github.com:acme/app:5", "#5 · Change 5"]],
+    );
+    assert.strictEqual(badgeCount, 1);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("keeps a held plan behind the more urgent request of its ticket", () =>
+  Effect.gen(function* () {
+    const planned = yield* createThread("planned", {
+      botId: BotId.make("ada"),
+      issues: [issueLink("YB-12", "Inbox v2")],
+    });
+    yield* askQuestion(planned, "planned-question");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    yield* inbox.putHeld({
+      id: InboxItemId.make("issue-plan:issue:1:1"),
+      kind: "issue-plan",
+      threadId: planned.threadId,
+      botId: BotId.make("ada"),
+      projectId: ProjectId.make("project:inbox"),
+      title: "Inbox v2",
+      summary: "",
+      createdAt: "2026-12-10T08:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      issueId: YunooIssueId.make("issue:1"),
+      identifier: "YB-12",
+      plan: "",
+    });
+
+    const { items, badgeCount } = yield* inbox.list;
+    assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
+    assert.strictEqual(badgeCount, 1);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
+it.effect("moves the read and done of a pull request from its thread ids to its own", () =>
+  Effect.gen(function* () {
+    const { pr } = yield* seed;
+    const other = yield* createThread("pr-again", {
+      botId: BotId.make("ada"),
+      pullRequests: [pullRequest(1, "passing")],
+    });
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO inbox_item_states (item_id, read_at, done_at)
+      VALUES (${`pr-ready:${pr.threadId}:github.com:acme/app:1`}, '2026-12-10T09:00:00.000Z', NULL),
+        (${`pr-ready:${other.threadId}:github.com:acme/app:1`}, '2026-12-10T10:00:00.000Z', NULL)
+    `;
+
+    const { items } = yield* (yield* boot).list;
+    const ready = items.filter((item) => item.kind === "pr-ready");
+    assert.deepStrictEqual(
+      ready.map((item) => [item.id, item.readAt]),
+      [["pr-ready:github.com:acme/app:1", "2026-12-10T10:00:00.000Z"]],
+    );
+    const rows = yield* sql<{ readonly item_id: string }>`SELECT item_id FROM inbox_item_states`;
+    assert.deepStrictEqual(
+      rows.map((row) => row.item_id),
+      ["pr-ready:github.com:acme/app:1"],
+    );
+  }).pipe(Effect.provide(layerStore)),
 );
