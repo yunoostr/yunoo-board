@@ -2,6 +2,8 @@ name: CI
 
 on:
   pull_request:
+    # A draft runs only `check`, which fails; marking it ready runs everything.
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - main
@@ -20,7 +22,8 @@ jobs:
   # jobs as main for one that touches 20 or more packages (`sharded`, decided by
   # .github/scripts/ci-changes.cjs). A pull request that touches the app's launch
   # also runs `build`, which opens the built desktop app. `check` at the bottom of this file is the
-  # one status a pull request waits for.
+  # one status a pull request waits for. A push to main whose tree a pull request
+  # already passed on the full path runs nothing (`reuse`).
 
   # Skips jobs a pull request cannot affect: a web change does not run the
   # server shards and a server change does not run the mobile tests.
@@ -29,8 +32,13 @@ jobs:
   # open: if the diff cannot be resolved, everything runs.
   changes:
     name: Changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # Looks up the full-pass artifact of a pull request run (.github/scripts/ci-full-pass.sh).
+      actions: read
     outputs:
       sharded: ${{ steps.detect.outputs.sharded }}
       typecheck: ${{ steps.detect.outputs.typecheck }}
@@ -40,6 +48,8 @@ jobs:
       test_packages: ${{ steps.detect.outputs.test_packages }}
       test_web: ${{ steps.detect.outputs.test_web }}
       test_server: ${{ steps.detect.outputs.test_server }}
+      tree: ${{ steps.detect.outputs.tree }}
+      reuse: ${{ steps.detect.outputs.reuse }}
     steps:
       # Only the package manifests the script reads to build the dependency graph.
       # Depth 2 brings the base commit the change is diffed against.
@@ -50,6 +60,7 @@ jobs:
           sparse-checkout: |
             /pnpm-workspace.yaml
             /.github/scripts/ci-changes.cjs
+            /.github/scripts/ci-full-pass.sh
             /.github/actions/ci-changes/
             /*/package.json
             /*/*/package.json
@@ -68,7 +79,7 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') }}
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -128,7 +139,7 @@ jobs:
   build:
     name: Build and Typecheck
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true' || needs.changes.outputs.desktop_launch == 'true') && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true' || needs.changes.outputs.desktop_launch == 'true') && (needs.changes.outputs.build != 'false' || needs.changes.outputs.typecheck != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -287,7 +298,7 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -368,7 +379,7 @@ jobs:
   test_web:
     name: Test Web ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test_web != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test_web != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -425,7 +436,7 @@ jobs:
   test_server:
     name: Test Server ${{ matrix.shard }}
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test_server != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.reuse != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.sharded == 'true') && needs.changes.outputs.test_server != 'false' }}
     runs-on: ubuntu-24.04
     # Shards take 2-5 minutes.
     timeout-minutes: 20
@@ -502,12 +513,14 @@ jobs:
   # the typecheck of the affected packages and the tests beside the changed
   # files, against the base the PR merges into. Depth 2 brings that base: the
   # checkout is GitHub's merge commit, whose first parent is the base branch.
+  # Then the tests of every affected package outside the server and the web app,
+  # dependents included, as the Test job runs them.
   check_changed:
     name: Check changed files
     needs: changes
     if: ${{ needs.changes.outputs.sharded != 'true' && github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -529,6 +542,8 @@ jobs:
 
       - name: Find what the change needs
         id: needs
+        env:
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
         run: |
           changed="$(git diff --name-only --no-renames HEAD^1 HEAD)"
           echo "browser=$(grep -qE '^apps/(web|server)/' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -538,7 +553,8 @@ jobs:
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
             echo "files=$(tr '\n' ' ' <<< "$changed")" >> "$GITHUB_OUTPUT"
           fi
-          echo "desktop=$(grep -qE '^(apps/desktop/|native/browser-secret/)' <<< "$changed" && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # The desktop tests compile the browser secret helper.
+          echo "desktop=$([[ " $TEST_PACKAGES " == *" @yunoo/desktop "* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/setup-apt-mirrors
         if: steps.needs.outputs.desktop == 'true'
@@ -613,10 +629,28 @@ jobs:
         if: steps.needs.outputs.docs_only != 'true'
         run: vp run check:changed HEAD^1 --compact
 
+      - name: Test the affected packages
+        if: steps.needs.outputs.docs_only != 'true' && needs.changes.outputs.test_packages != ''
+        env:
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          set -o pipefail
+          filters=()
+          for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
+          # The runner's trace writer can crash on surrogate pairs in test output.
+          vp run --parallel --concurrency-limit 4 "${filters[@]}" test 2>&1 | python3 -u -c '
+          import sys
+          for line in sys.stdin:
+              sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
+          '
+
   # The one status `main`'s ruleset requires. It is green only when every job
   # the pull request needed succeeded; a job counts as skipped only when
   # `changes` meant to skip it. A pull request ends up on exactly one path:
-  # `check_changed`, or `lint` and the jobs that mirror main's.
+  # `check_changed`, or `lint` and the jobs that mirror main's. A draft fails here
+  # rather than skipping: the ruleset counts a skipped check as passed. A pass on
+  # the full path records the tested tree, so the push to main that merges it
+  # reruns nothing (.github/scripts/ci-full-pass.sh).
   check:
     name: check
     needs: [changes, check_changed, lint, build, test, test_web, test_server]
@@ -627,7 +661,12 @@ jobs:
       - name: Require every needed job
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          if [[ "$DRAFT" == true ]]; then
+            echo "::error::draft: CI runs when the pull request is marked ready for review."
+            exit 1
+          fi
           required=(changes check_changed)
           if [[ "$(jq -r '.changes.outputs.sharded' <<< "$NEEDS")" == true ]]; then
             required=(changes lint build)
@@ -643,3 +682,18 @@ jobs:
             failed=1
           done
           exit "$failed"
+
+      - name: Record the tree that passed the full suite
+        if: needs.changes.outputs.sharded == 'true' && needs.changes.outputs.tree != ''
+        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/ci-full-pass"
+
+      # A failed upload only makes the push to main run everything.
+      - name: Upload the full-pass marker
+        if: needs.changes.outputs.sharded == 'true' && needs.changes.outputs.tree != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-full-pass-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/ci-full-pass
+          retention-days: 7
+          overwrite: true
