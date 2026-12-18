@@ -12106,6 +12106,8 @@
   "8392ba1f230c98b2": "Un bot",
   "bca4dabd316a3b18": [["bot"], " travaille sur ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " a terminé"],
+  "3b1fc9cf7d8420be": [["bot"], " a échoué"],
+  "b18c5f40f9a9cab1": [["bot"], " a été arrêté"],
   "d2c7f9c4700060e1": ["La PR #", ["number"], " est mergée"],
   "f4841227d4d0886c": ["La PR #", ["number"], " a été fermée"],
   "fb3d26029f47d8d2": "Le fil est fermé",

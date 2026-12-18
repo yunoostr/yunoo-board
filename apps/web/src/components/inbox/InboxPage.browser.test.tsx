@@ -83,7 +83,21 @@ vi.mock(import("~/state/environments"), async (original) => ({
 }));
 vi.mock(import("./InboxDetail"), async (original) => ({
   ...(await original()),
-  InboxDetail: (props: { item: { id: string } }) => <div data-testid="detail">{props.item.id}</div>,
+  InboxDetail: (props: { item: { id: string }; onSent: () => void }) => (
+    <div>
+      <div data-testid="detail">{props.item.id}</div>
+      <button
+        type="button"
+        onClick={() => {
+          // As the real state does: the answered item leaves the list as the answer goes out.
+          props.onSent();
+          store.items = store.items.filter((item) => item.id !== props.item.id);
+        }}
+      >
+        send
+      </button>
+    </div>
+  ),
 }));
 
 import { InboxPage } from "./InboxPage";
@@ -121,4 +135,17 @@ it("walks the flat list with j and k and clears the dot of an opened item", asyn
   await userEvent.keyboard("k");
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
   expect(dots(screen.container)).toBe(1);
+});
+
+it("opens the item that takes the place of the answered one, or the last", async () => {
+  seed();
+  await using screen = await render(<InboxPage />);
+  await userEvent.keyboard("j");
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
+  await userEvent.click(screen.getByRole("button", { name: "send" }));
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i3");
+  await userEvent.click(screen.getByRole("button", { name: "send" }));
+  await expect.element(screen.getByTestId("detail")).toHaveTextContent("i1");
+  await userEvent.click(screen.getByRole("button", { name: "send" }));
+  await expect.element(screen.getByText("You're all caught up")).toBeInTheDocument();
 });

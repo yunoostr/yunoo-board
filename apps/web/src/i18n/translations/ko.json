@@ -11401,6 +11401,8 @@
   "8392ba1f230c98b2": "A bot",
   "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
   "235a98637ea79b19": [["bot"], " finished"],
+  "3b1fc9cf7d8420be": [["bot"], " failed"],
+  "b18c5f40f9a9cab1": [["bot"], " was stopped"],
   "d2c7f9c4700060e1": ["PR #", ["number"], " is merged"],
   "f4841227d4d0886c": ["PR #", ["number"], " was closed"],
   "fb3d26029f47d8d2": "The thread is closed",

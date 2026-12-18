@@ -5,8 +5,10 @@ import { Atom } from "effect/reactivity";
 
 import {
   type EnvironmentInboxItem,
+  type InboxDraft,
   type SentInboxDecision,
   mergeEnvironmentInbox,
+  unpublishedDecisions,
   withSentDecisions,
 } from "../components/inbox/inbox.logic";
 import { toastManager } from "../components/ui/toast";
@@ -47,9 +49,9 @@ const sameEnvironmentInbox = (a: EnvironmentInbox, b: EnvironmentInbox) =>
   sameEntries(a.updates, b.updates) &&
   sameEntries(a.done, b.done);
 
-const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
+/** What the servers hold, as they published it. */
+const serverInboxAtom = Atom.make((get) => {
   const connected = get(environmentSummaries.connectedEnvironmentIdsAtom);
-  const sent = get(sentDecisionsAtom);
   const lists: Array<{
     readonly environmentId: EnvironmentId;
     readonly items: ReadonlyArray<InboxItem>;
@@ -62,14 +64,23 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
     const items = state?.items ?? null;
     othersCount += state?.othersCount ?? 0;
     if (items !== null || get(list)._tag !== "Initial") answered += 1;
-    if (items !== null) {
-      lists.push({ environmentId, items: withSentDecisions(environmentId, items, sent) });
-    }
+    if (items !== null) lists.push({ environmentId, items });
   }
+  return { lists, othersCount, loaded: connected.length > 0 && answered === connected.length };
+});
+
+const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
+  const { lists, othersCount, loaded } = get(serverInboxAtom);
+  const sent = get(sentDecisionsAtom);
   return {
-    ...mergeEnvironmentInbox(lists),
+    ...mergeEnvironmentInbox(
+      lists.map(({ environmentId, items }) => ({
+        environmentId,
+        items: withSentDecisions(environmentId, items, sent),
+      })),
+    ),
     othersCount,
-    loaded: connected.length > 0 && answered === connected.length,
+    loaded,
   };
 }).pipe(
   // The lists keep their identity until an item changes, so a refetch brings no new render.
@@ -91,27 +102,52 @@ export function useInboxBadgeCount(): number {
   return useAtomValue(inboxBadgeCountAtom);
 }
 
+/** What the owner typed for an item whose send failed, until it is opened again. */
+const restoredDrafts = new Map<string, InboxDraft>();
+const draftKey = (environmentId: EnvironmentId, id: string) => `${environmentId}/${id}`;
+
+let pruning = false;
+/** Once the server publishes a decision it replaces the provisional one: forget the latter. */
+function pruneSentDecisionsWhenPublished() {
+  if (pruning) return;
+  pruning = true;
+  appAtomRegistry.subscribe(serverInboxAtom, ({ lists }) => {
+    const sent = appAtomRegistry.get(sentDecisionsAtom);
+    const kept = unpublishedDecisions(lists, sent);
+    if (kept.length !== sent.length) appAtomRegistry.set(sentDecisionsAtom, kept);
+  });
+}
+
 /**
- * Answering an item sends it to "Done" at once, before the server replies. `rollback` brings it
- * back with an error toast. A decision the server published wins over the provisional one.
+ * Answering an item sends it to "Done" at once, before the server replies. `begin` keeps what
+ * was typed; `rollback` brings the item back with an error toast and keeps the draft for
+ * `restored`. A decision the server published wins over the provisional one.
  */
 export function inboxDecision(environmentId: EnvironmentId, item: InboxItem) {
-  const drop = () =>
+  const drop = () => {
+    const sent = appAtomRegistry.get(sentDecisionsAtom);
+    const decision = sent.find((d) => d.environmentId === environmentId && d.id === item.id);
     appAtomRegistry.set(
       sentDecisionsAtom,
-      appAtomRegistry
-        .get(sentDecisionsAtom)
-        .filter((d) => !(d.environmentId === environmentId && d.id === item.id)),
+      sent.filter((d) => d !== decision),
     );
+    return decision;
+  };
   return {
-    begin: (outcome: SentInboxDecision["outcome"]) =>
+    begin: (outcome: SentInboxDecision["outcome"], draft?: InboxDraft) => {
+      pruneSentDecisionsWhenPublished();
+      restoredDrafts.delete(draftKey(environmentId, item.id));
       appAtomRegistry.set(sentDecisionsAtom, [
         ...appAtomRegistry.get(sentDecisionsAtom),
-        { environmentId, id: item.id, outcome, doneAt: new Date().toISOString() },
-      ]),
+        { environmentId, id: item.id, outcome, doneAt: new Date().toISOString(), draft },
+      ]);
+    },
     rollback: (title: string, description: string | null) => {
-      drop();
+      const draft = drop()?.draft;
+      if (draft !== undefined) restoredDrafts.set(draftKey(environmentId, item.id), draft);
       toastManager.add({ type: "error", title, description: description ?? undefined });
     },
+    /** The draft of the last failed send, until the next attempt. */
+    restored: (): InboxDraft | undefined => restoredDrafts.get(draftKey(environmentId, item.id)),
   };
 }

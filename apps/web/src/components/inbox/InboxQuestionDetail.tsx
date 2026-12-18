@@ -148,7 +148,7 @@ export function InboxQuestionDetail(props: {
   const { item } = props;
   const gt = useGT();
   const decision$ = inboxDecision(props.environmentId, item);
-  const [edits, setEdits] = useState<Drafts>({});
+  const [edits, setEdits] = useState<Drafts>(decision$.restored()?.edits ?? {});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const respond = useOrchestrationCommand(threadEnvironment.respondToUserInput, {
@@ -170,7 +170,7 @@ export function InboxQuestionDetail(props: {
     if (answers === null || sending || !resumable) return;
     setSending(true);
     setError(null);
-    decision$.begin("answered");
+    decision$.begin("answered", { edits });
     props.onSent();
     const result = await respond({
       environmentId: props.environmentId,

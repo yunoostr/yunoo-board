@@ -38,7 +38,7 @@ export function InboxBetweenBotsDetail(props: {
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideBetweenBots, { reportFailure: false });
   const decision$ = inboxDecision(environmentId, item);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(decision$.restored()?.text ?? "");
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +52,7 @@ export function InboxBetweenBotsDetail(props: {
         : input.decision === "stop"
           ? "stopped"
           : "answered",
+      { text },
     );
     props.onSent();
     const result = await decide({ environmentId, input });

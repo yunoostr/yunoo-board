@@ -37,7 +37,7 @@ export function InboxIssuePlanDetail(props: {
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideIssuePlan, { reportFailure: false });
   const decision$ = inboxDecision(environmentId, item);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(decision$.restored()?.text ?? "");
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +45,7 @@ export function InboxIssuePlanDetail(props: {
     if (!canDecide || deciding) return;
     setDeciding(true);
     setError(null);
-    decision$.begin(input.decision === "approve" ? "approved" : "changes-requested");
+    decision$.begin(input.decision === "approve" ? "approved" : "changes-requested", { text });
     props.onSent();
     const result = await decide({ environmentId, input });
     if (result._tag === "Success") return;
