@@ -13,6 +13,7 @@ import {
 const decodeItem = Schema.decodeSync(InboxItem);
 const encodeItem = Schema.encodeSync(InboxItem);
 const decodeList = Schema.decodeSync(InboxList);
+const decodeUnknownList = Schema.decodeUnknownSync(InboxList);
 const decodeItemJson = Schema.decodeSync(Schema.fromJsonString(InboxItem));
 const decodeListJson = Schema.decodeSync(Schema.fromJsonString(InboxList));
 const decodeEvent = Schema.decodeSync(InboxEvent);
@@ -78,9 +79,19 @@ it("round-trips an item with its ticket, its ask and the pull request's head com
   assert.deepStrictEqual(encodeItem(decodeItem(betweenBots)), betweenBots);
 });
 
-it("reads a list without othersCount as zero others", () => {
+it("reads a list without othersCount as zero others and without hidden as none hidden", () => {
   const list = decodeList({ items: [], badgeCount: 0 });
   assert.strictEqual(list.othersCount, 0);
+  assert.deepStrictEqual(list.hidden, []);
+});
+
+it("drops hidden requests that do not decode, not the list", () => {
+  const list = decodeUnknownList({
+    items: [],
+    badgeCount: 0,
+    hidden: [{ kind: "from-the-future" }],
+  });
+  assert.deepStrictEqual(list.hidden, []);
 });
 
 it("round-trips an answer ask with and without its recommended options", () => {

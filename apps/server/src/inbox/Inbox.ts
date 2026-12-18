@@ -48,6 +48,7 @@ import {
 } from "../sourceControl/threadPullRequests.ts";
 import { recommendedFirst, withAsk } from "./inboxAsk.ts";
 import {
+  hiddenItems,
   itemTicket,
   publishedItems,
   ticketIssue,
@@ -381,9 +382,6 @@ const make = Effect.gen(function* () {
       ...previews.values(),
       ...held.values(),
     ].map(present);
-  const allItems = () => publishedItems([...liveItems(), ...decided.values()]);
-  const publish = (event: InboxEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
-
   /** Threads that move on without the owner: a bot at work, or a pull request its bot merges. */
   const moving = new Set<ThreadId>();
   /** Tickets with a thread moving on and nothing published for the owner. */
@@ -393,39 +391,58 @@ const make = Effect.gen(function* () {
         .filter((item) => item.doneAt === null && !isInboxUpdate(item))
         .map((item) => item.ticket?.key),
     );
-    const others = new Set([...moving].map((threadId) => tickets.get(threadId)?.key ?? threadId));
-    return [...others].filter((key) => !forOwner.has(key)).length;
+    const keys = new Set([...moving].map((threadId) => tickets.get(threadId)?.key ?? threadId));
+    return [...keys].filter((key) => !forOwner.has(key)).length;
   };
-  const listOf = (items: ReadonlyArray<InboxItem>): InboxList => ({
-    items,
-    badgeCount: inboxBadgeCount(items),
-    othersCount: countOthers(items),
-  });
+  /** What the inbox lists, and the open requests their ticket does not show. */
+  const view = (): InboxList => {
+    const all = [...liveItems(), ...decided.values()];
+    const items = publishedItems(all);
+    return {
+      items,
+      badgeCount: inboxBadgeCount(items),
+      othersCount: countOthers(items),
+      hidden: hiddenItems(all, items),
+    };
+  };
+  const allItems = () => view().items;
+  const publish = (event: InboxEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
 
-  /** What the owner saw last. Every change publishes the difference, under the lock. */
-  let shown = new Map(allItems().map((item) => [item.id, item] as const));
-  let shownOthers = 0;
+  /**
+   * What the owner saw last. Every change publishes the difference, under the lock; a change to
+   * the hidden requests publishes the whole list again, an event every client already reads.
+   */
+  const initial = view();
+  let shown = new Map(initial.items.map((item) => [item.id, item] as const));
+  let hidden = initial.hidden;
+  let others = initial.othersCount;
   const sync = Effect.suspend(() => {
-    const list = listOf(allItems());
-    const next = new Map(list.items.map((item) => [item.id, item] as const));
-    // A new count goes out as the whole list: clients older than the `others` event read it.
-    if (list.othersCount !== shownOthers) {
-      shown = next;
-      shownOthers = list.othersCount;
-      return publish({ type: "snapshot", list });
-    }
-    const events: ReadonlyArray<InboxEvent> = [
-      ...[...shown.keys()]
-        .filter((id) => !next.has(id))
-        .map((id): InboxEvent => ({ type: "removed", id })),
-      ...[...next.values()]
-        .filter((item) => {
-          const previous = shown.get(item.id);
-          return previous === undefined || (previous !== item && !sameItem(previous, item));
-        })
-        .map((item): InboxEvent => ({ type: "upserted", item })),
-    ];
+    const now = view();
+    const next = new Map(now.items.map((item) => [item.id, item] as const));
+    const hiddenChanged =
+      hidden.length !== now.hidden.length ||
+      hidden.some((item, index) => {
+        const other = now.hidden[index];
+        return other === undefined || (item !== other && !sameItem(item, other));
+      });
+    // A new count of others goes out the same way: clients older than the `others` event read it.
+    const events: ReadonlyArray<InboxEvent> =
+      hiddenChanged || now.othersCount !== others
+        ? [{ type: "snapshot", list: now }]
+        : [
+            ...[...shown.keys()]
+              .filter((id) => !next.has(id))
+              .map((id): InboxEvent => ({ type: "removed", id })),
+            ...[...next.values()]
+              .filter((item) => {
+                const previous = shown.get(item.id);
+                return previous === undefined || (previous !== item && !sameItem(previous, item));
+              })
+              .map((item): InboxEvent => ({ type: "upserted", item })),
+          ];
     shown = next;
+    hidden = now.hidden;
+    others = now.othersCount;
     return Effect.forEach(events, publish, { discard: true });
   });
 
@@ -969,7 +986,7 @@ const make = Effect.gen(function* () {
     yield* sync;
   }, lock.withPermits(1));
 
-  const list: Inbox["Service"]["list"] = Effect.sync(() => listOf(allItems()));
+  const list: Inbox["Service"]["list"] = Effect.sync(view);
 
   const events: Inbox["Service"]["events"] = Stream.unwrap(
     Effect.gen(function* () {

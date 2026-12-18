@@ -12,7 +12,13 @@ import {
   YunooIssueId,
 } from "@yunoo/contracts";
 
-import { itemTicket, publishedItems, threadTicket, ticketTitle } from "./inboxTickets.ts";
+import {
+  hiddenItems,
+  itemTicket,
+  publishedItems,
+  threadTicket,
+  ticketTitle,
+} from "./inboxTickets.ts";
 
 const threadId = ThreadId.make("thread:a");
 const projectId = ProjectId.make("project:a");
@@ -241,5 +247,24 @@ describe("publishedItems", () => {
       outcome: "merged",
     };
     assert.deepStrictEqual(publishedItems([ready(byIssue), merged]), [merged]);
+  });
+});
+
+describe("hiddenItems", () => {
+  it("keeps the open requests their ticket does not show, once each", () => {
+    const early = question("early", "2026-12-10T08:00:00.000Z", byIssue);
+    const items = [
+      ready(byIssue),
+      ready(byPullRequest),
+      question("late", "2026-12-10T09:00:00.000Z", byIssue),
+      early,
+    ];
+    const shown = publishedItems(items);
+    assert.deepStrictEqual(ids(shown), ["question:early"]);
+    const hidden = hiddenItems(items, shown);
+    assert.deepStrictEqual(ids(hidden), ["question:late", "pr-ready:github.com:acme/app:7"]);
+    // The pull request under its issue, as it would be listed.
+    assert.strictEqual(hidden[1]?.ticket?.key, "yb-1");
+    assert.deepStrictEqual(hiddenItems([early], publishedItems([early])), []);
   });
 });

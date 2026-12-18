@@ -96,20 +96,25 @@ const precedes = (item: InboxItem, other: InboxItem) => {
   return urgency === 0 ? item.createdAt < other.createdAt : urgency < 0;
 };
 
+/** One item per id: a pull request linked to two threads is listed by both. */
+function oneItemPerId(items: ReadonlyArray<InboxItem>) {
+  const byId = new Map<string, InboxItem>();
+  for (const item of items) {
+    const other = byId.get(item.id);
+    if (other === undefined || keeps(item, other)) byId.set(item.id, item);
+  }
+  return byId.values();
+}
+
 /**
  * What the inbox shows, latest first: one item per id (a pull request linked to two threads is
  * listed by both), and of the open requests of a ticket only the most urgent. Updates and
  * decided items are all shown.
  */
 export function publishedItems(items: ReadonlyArray<InboxItem>): ReadonlyArray<InboxItem> {
-  const byId = new Map<string, InboxItem>();
-  for (const item of items) {
-    const other = byId.get(item.id);
-    if (other === undefined || keeps(item, other)) byId.set(item.id, item);
-  }
   const shown: Array<InboxItem> = [];
   const firstOfTicket = new Map<string, InboxItem>();
-  for (const item of byId.values()) {
+  for (const item of oneItemPerId(items)) {
     const key = item.ticket?.key;
     if (item.doneAt !== null || isInboxUpdate(item) || key === undefined) {
       shown.push(item);
@@ -121,4 +126,18 @@ export function publishedItems(items: ReadonlyArray<InboxItem>): ReadonlyArray<I
   return [...shown, ...firstOfTicket.values()].toSorted((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
+}
+
+/**
+ * The open requests `publishedItems` leaves out, because a more urgent one shows their ticket:
+ * still waiting, never listed nor counted. One item per id, latest first.
+ */
+export function hiddenItems(
+  items: ReadonlyArray<InboxItem>,
+  published: ReadonlyArray<InboxItem>,
+): ReadonlyArray<InboxItem> {
+  const shown = new Set(published.map((item) => item.id));
+  return [...oneItemPerId(items)]
+    .filter((item) => !shown.has(item.id))
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
