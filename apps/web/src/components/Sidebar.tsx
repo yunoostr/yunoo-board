@@ -1238,12 +1238,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
-  const environmentBots = useEnvironmentBots().entries;
+  const { entries: environmentBots, loaded: botsLoaded } = useEnvironmentBots();
   const botThreadsInList = useClientSettings((s) => s.sidebarBotThreadsInListEnabled);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   // The bar's search still finds the hidden bot threads.
   const unhiddenThreads =
-    botThreadsInList || isSearchingThreads ? threads : withoutBotThreads(threads, environmentBots);
+    botThreadsInList || isSearchingThreads
+      ? threads
+      : withoutBotThreads(threads, botsLoaded ? environmentBots : null);
   const listedThreads =
     promotingDraftThreadKeys.length === 0
       ? unhiddenThreads
