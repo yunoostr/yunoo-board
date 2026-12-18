@@ -149,6 +149,8 @@ export const ThreadPullRequestLink = Schema.Struct({
   snapshot: Schema.NullOr(ThreadPullRequestSnapshot),
   stack: Schema.NullOr(ThreadPullRequestStack),
   watch: Schema.optional(ThreadPullRequestWatch),
+  /** The bot whose approval `botApprovedHeadSha` (below) is. */
+  botApprovedBy: Schema.optional(BotId),
   /** Resume from the ended watch to avoid duplicate notifications. */
   endedWatch: Schema.optional(ThreadPullRequestWatch),
   /**
@@ -156,7 +158,5 @@ export const ThreadPullRequestLink = Schema.Struct({
    * approval (a bot reviewing with the author's account). Absent when no bot approved.
    */
   botApprovedHeadSha: Schema.optional(TrimmedNonEmptyString),
-  /** The bot whose approval `botApprovedHeadSha` is. */
-  botApprovedBy: Schema.optional(BotId),
 });
 export type ThreadPullRequestLink = typeof ThreadPullRequestLink.Type;
