@@ -150,5 +150,10 @@ export const ThreadPullRequestLink = Schema.Struct({
   watch: Schema.optional(ThreadPullRequestWatch),
   /** Resume from the ended watch to avoid duplicate notifications. */
   endedWatch: Schema.optional(ThreadPullRequestWatch),
+  /**
+   * The commit a bot approved in Yunoo, which counts as a review even when the host refuses the
+   * approval (a bot reviewing with the author's account). Absent when no bot approved.
+   */
+  botApprovedHeadSha: Schema.optional(TrimmedNonEmptyString),
 });
 export type ThreadPullRequestLink = typeof ThreadPullRequestLink.Type;
