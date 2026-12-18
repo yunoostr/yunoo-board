@@ -377,7 +377,8 @@ const pushHooksQuestion = (
   return `Push ${branch} and run this repository's ${named} (contents ${key})?`;
 };
 
-// ponytail: GitHub's wording (REST 422); another host's refusal of a self-review is not recognized.
+// GitHub's REST 422, checked live: "Review Can not approve your own pull request" (GitHubRest.test.ts).
+// ponytail: another host's refusal of a self-review is not recognized.
 const OWN_PULL_REQUEST_REFUSAL = /can ?not (approve|request changes on) your own pull request/i;
 
 const make = Effect.gen(function* () {
@@ -715,14 +716,15 @@ const make = Effect.gen(function* () {
     return { thread, project, target, ref };
   });
 
+  /** True when at least one unarchived linked thread took it; one thread's refusal is its own. */
   const dispatchBotVerdict = (
-    threads: ReadonlyArray<{ readonly id: ThreadId }>,
+    threads: ReadonlyArray<{ readonly id: ThreadId; readonly archivedAt: string | null }>,
     botId: BotId,
     target: ResolvedTarget,
     approvedHeadSha: string | null,
   ) =>
     Effect.forEach(
-      threads,
+      threads.filter((linked) => linked.archivedAt === null),
       (linked) =>
         commandId("mcp-pr-bot-review", linked.id).pipe(
           Effect.flatMap((id) =>
@@ -737,9 +739,15 @@ const make = Effect.gen(function* () {
               botId,
             }),
           ),
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("recording a bot's review verdict on a thread failed", {
+              threadId: linked.id,
+              cause,
+            }).pipe(Effect.as(false)),
+          ),
         ),
-      { discard: true },
-    ).pipe(Effect.as(threads.length > 0));
+    ).pipe(Effect.map((taken) => taken.includes(true)));
 
   /**
    * A bot's approval, or its request for changes, goes on every thread linked to the pull request,

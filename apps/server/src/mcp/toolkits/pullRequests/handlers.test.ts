@@ -1707,19 +1707,27 @@ describe("source control tools", () => {
     submitReview: () =>
       Effect.fail(new PullRequestOperationError({ operation: "submitReview", detail })),
   });
-  const OWN_PULL_REQUEST = "Can not approve your own pull request.";
+  // GitHub's real answer when an account approves its own PR, as GitHubRest words it (see
+  // GitHubRest.test.ts); PullRequestService wraps it in a PullRequestOperationError.
+  const OWN_PULL_REQUEST =
+    "GitHub returned an error: Unprocessable Entity; Review Can not approve your own pull request";
   const reviewerBot = { ...branchThread, botId: BotId.make("reviewer") };
   /** Threads linked to PR 42 in the projection the linked-thread lookup reads. */
-  const linkThreads = (sql: SqlClient.SqlClient, ids: ReadonlyArray<string>) =>
+  const linkThreads = (
+    sql: SqlClient.SqlClient,
+    ids: ReadonlyArray<string>,
+    archived: ReadonlyArray<string> = [],
+  ) =>
     Effect.forEach(
       ids,
       (id) => sql`
         INSERT INTO orchestration_v2_projection_threads (
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
-          created_at, updated_at, payload_json
+          created_at, updated_at, archived_at, payload_json
         ) VALUES (
           ${id}, ${PROJECT_ID}, ${id}, 'codex', 'full-access', 'default',
           '2026-08-10T00:00:00.000Z', '2026-08-10T00:00:00.000Z',
+          ${archived.includes(id) ? "2026-08-11T00:00:00.000Z" : null},
           ${JSON.stringify({ pullRequests: [makeLink(42)] })}
         )
       `,
@@ -1783,6 +1791,29 @@ describe("source control tools", () => {
         expect(error.message).toContain(detail);
         expect(yield* verdictsOf(harness.commands)).toEqual([]);
       }
+    }),
+  );
+
+  it.effect("skips archived threads, and one thread's refusal keeps the others' verdict", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        thread: reviewerBot,
+        pullRequests: refusing(OWN_PULL_REQUEST),
+        reject: (command) =>
+          command.type === "thread.pull-request.bot-review" && command.threadId === "busy"
+            ? "The thread refused it."
+            : null,
+      });
+      yield* linkThreads(harness.sql, ["author", "busy", "old", "reviewer"], ["old"]);
+      const approved = yield* harness.call("pull_request_review", {
+        verdict: "approve",
+        expectedHeadSha: "abc1234",
+      });
+      expect(approved.note).toContain(OWN_PULL_REQUEST);
+      expect(yield* verdictsOf(harness.commands)).toEqual([
+        ["author", "abc1234", "reviewer"],
+        ["reviewer", "abc1234", "reviewer"],
+      ]);
     }),
   );
 
