@@ -233,6 +233,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
+    ...(settings.sidebarBotThreadsInListEnabled !==
+    DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled
+      ? [gt`Bot threads in the list`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -430,6 +434,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      sidebarBotThreadsInListEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -682,6 +687,38 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt`Working section`}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("bot-threads-in-list")}
+          description={
+            <T>
+              Takes the threads of bots, their workers and their subagents out of the list. They
+              stay under each bot in the Bots section.
+            </T>
+          }
+          resetAction={
+            settings.sidebarBotThreadsInListEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset bot threads in the list to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarBotThreadsInListEnabled:
+                      DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarBotThreadsInListEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarBotThreadsInListEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Bot threads in the list`}
             />
           }
         />

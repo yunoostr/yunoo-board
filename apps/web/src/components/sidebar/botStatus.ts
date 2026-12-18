@@ -32,6 +32,21 @@ export function botThreads(
   );
 }
 
+/**
+ * The list's threads without the ones filed under a bot (its own, its workers, their subagents),
+ * through the same `botThreads` the Bots section uses. Pinned ones stay.
+ */
+export function withoutBotThreads<T extends BotThread>(
+  shells: ReadonlyArray<T>,
+  bots: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly bot: Pick<Bot, "id"> }>,
+): ReadonlyArray<T> {
+  const hidden = new Set<BotThread>();
+  for (const { environmentId, bot } of bots) {
+    for (const thread of botThreads(shells, environmentId, bot.id)) hidden.add(thread);
+  }
+  return shells.filter((thread) => !hidden.has(thread) || thread.pinnedAt != null);
+}
+
 const MAX_PARENT_HOPS = 16;
 
 /**

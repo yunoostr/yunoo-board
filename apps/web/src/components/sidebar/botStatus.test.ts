@@ -20,6 +20,7 @@ import {
   rootBotThreads,
   summarizeBotThreads,
   taskStatusThread,
+  withoutBotThreads,
 } from "./botStatus";
 
 const idle = {
@@ -394,5 +395,39 @@ describe("rootBotThreads", () => {
     ]);
     expect(roots).toHaveLength(3);
     expect(summarizeBotThreads(roots)).toEqual({ running: 3, needsDecision: 0 });
+  });
+});
+
+describe("withoutBotThreads", () => {
+  const environmentId = EnvironmentId.make("local");
+  const arthur = BotId.make("arthur");
+  const thread = (id: string, fields: object = {}) =>
+    ({
+      id,
+      environmentId,
+      archivedAt: null,
+      deletedAt: null,
+      pinnedAt: null,
+      source: {},
+      lineage: {},
+      ...fields,
+    }) as never;
+
+  it("drops the bot's threads and workers from the list, keeps the pinned and the rest", () => {
+    const shells = [
+      thread("mine", { source: { botId: arthur } }),
+      thread("pinned", { source: { botId: arthur }, pinnedAt: "2026-12-10T10:00:00.000Z" }),
+      thread("worker", {
+        source: { spawnedBy: { threadId: "mine" } },
+        lineage: { relationshipToParent: "worker" },
+      }),
+      thread("plain"),
+    ];
+    const bots = [{ environmentId, bot: { id: arthur } }];
+    const ids = (list: ReadonlyArray<{ id: string }>) => list.map((entry) => entry.id);
+    expect(ids(withoutBotThreads(shells, bots))).toEqual(
+      ids(shells).filter((id) => id !== "mine" && id !== "worker"),
+    );
+    expect(withoutBotThreads(shells, [])).toEqual(shells);
   });
 });
