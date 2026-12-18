@@ -27,6 +27,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
@@ -1205,7 +1206,16 @@ it.effect(
           `risk-${name}`,
           {
             botId: BotId.make("bea"),
-            issues: key === null ? [] : [issueLink(key, `Risk ${name}`)],
+            // On a tracker of its own: a failed read leaves its tracker alone for a minute.
+            issues:
+              key === null
+                ? []
+                : [
+                    {
+                      ...issueLink(key, `Risk ${name}`),
+                      host: name === "unreadable" ? "linear.example" : "linear.app",
+                    },
+                  ],
             pullRequests: [pullRequest(number, "passing")],
           },
           "interrupted",
@@ -1260,3 +1270,69 @@ it.effect("counts the tickets a bot works on without the owner, until the bots s
     }),
   ).pipe(Effect.provide(layerInbox())),
 );
+
+/** A thread of bot bea with a ready pull request and the issue `key` on `host`. */
+const readyForIssue = (name: string, key: string, number: number, host = "linear.app") =>
+  createThread(
+    name,
+    {
+      botId: BotId.make("bea"),
+      issues: [{ ...issueLink(key, name), host }],
+      pullRequests: [pullRequest(number, "passing")],
+    },
+    "interrupted",
+  );
+
+const readyNumbers = (items: ReadonlyArray<InboxItem>) =>
+  items.flatMap((item) => (item.kind === "pr-ready" ? [item.pullRequest.number] : [])).toSorted();
+
+it.effect("leaves a failing tracker alone for a minute and reads a kept risk again later", () => {
+  const reads: Array<string> = [];
+  const labels: Record<string, ReadonlyArray<string>> = { "YB-40": ["risk:low"] };
+  return Effect.gen(function* () {
+    yield* readyForIssue("down-a", "YB-30", 30, "down.example");
+    yield* readyForIssue("down-b", "YB-31", 31, "down.example");
+    yield* readyForIssue("quiet", "YB-40", 40);
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [30, 31]);
+    assert.deepStrictEqual(reads.filter((key) => key !== "YB-40").length, 1);
+
+    // risk:high added later, the pull request unchanged: seen once the read is five minutes old.
+    labels["YB-40"] = ["risk:high"];
+    yield* inbox.refreshThread(ThreadId.make("thread:quiet"));
+    assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [30, 31]);
+    yield* TestClock.adjust("5 minutes");
+    yield* inbox.refreshThread(ThreadId.make("thread:quiet"));
+    assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [30, 31, 40]);
+  }).pipe(Effect.provide(layerInbox(layerTracker(labels, reads))));
+});
+
+it.effect("reads the risk without holding the inbox", () => {
+  const reading = Deferred.makeUnsafe<void>();
+  const answer = Deferred.makeUnsafe<void>();
+  const tracker = Layer.mock(IssueService.IssueService)({
+    detail: (input) =>
+      Deferred.succeed(reading, undefined).pipe(
+        Effect.andThen(Deferred.await(answer)),
+        Effect.as(issueDetail(input.key, ["risk:low"])),
+      ),
+  });
+  return Effect.gen(function* () {
+    const asking = yield* createThread("asking-meanwhile", { botId: BotId.make("ada") });
+    yield* askQuestion(asking, "asking-meanwhile");
+    yield* readyForIssue("slow", "YB-50", 50);
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.refreshThread(asking.threadId);
+    const question = (yield* inbox.list).items.find((item) => item.kind === "question");
+
+    const slow = yield* Effect.forkChild(inbox.refreshThread(ThreadId.make("thread:slow")));
+    yield* Deferred.await(reading);
+    // Would wait for the tracker if the read held the lock.
+    yield* inbox.markRead({ ids: [question?.id ?? InboxItemId.make("missing")], read: true });
+    assert.notStrictEqual((yield* inbox.list).items[0]?.readAt, null);
+    yield* Deferred.succeed(answer, undefined);
+    yield* Fiber.join(slow);
+    assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), []);
+  }).pipe(Effect.provide(layerInbox(tracker)));
+});

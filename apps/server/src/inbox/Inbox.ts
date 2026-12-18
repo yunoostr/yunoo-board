@@ -74,9 +74,13 @@ const clip = (text: string, limit: number) =>
 
 const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
 
-/** An issue's risk is read again when its pull request changes, at most this often. */
+/**
+ * An issue's risk is read again when its pull request changes, at most this often. A tracker that
+ * failed is not asked again before this either.
+ */
 const RISK_READ_INTERVAL_MS = 60 * 1000;
-// ponytail: the read runs under the inbox lock, so a slow tracker holds it this long at most.
+/** A risk read is kept at most this long, so a label added later shows even on a quiet pull request. */
+const RISK_MAX_AGE_MS = 5 * 60 * 1000;
 const RISK_READ_TIMEOUT = "10 seconds";
 
 /**
@@ -91,8 +95,8 @@ const botMergesAlone = (labels: ReadonlyArray<{ readonly name: string }>) => {
 interface RiskRead {
   readonly botMergesAlone: boolean;
   readonly readMillis: number;
-  /** The pull request as it was when the risk was read. */
-  readonly pullRequest: string;
+  /** The ready pull requests as they were when the risk was read. */
+  readonly pullRequests: string;
 }
 
 interface FinishedRun {
@@ -546,26 +550,45 @@ const make = Effect.gen(function* () {
 
   /** Each issue's latest risk read, by `threadIssueKeyOf`. */
   const risks = new Map<string, RiskRead>();
+  /** When each tracker (kind and host) last failed a risk read. */
+  const trackerFailures = new Map<string, number>();
 
   /**
-   * Whether the bot may merge the thread's ready pull request alone, from the labels of the
-   * ticket's issue. No issue, or a read that fails, keeps it for the owner.
+   * Reads the risk labels of the ticket's issue when the thread has a ready pull request, outside
+   * the inbox lock: a slow tracker must not hold the inbox. A failed read keeps the pull request
+   * for the owner, and the tracker is left alone for a while.
    */
-  const readBotMergesAlone = Effect.fn("Inbox.readBotMergesAlone")(function* (
-    thread: OrchestrationV2AppThread,
-    item: Extract<InboxItem, { kind: "pr-ready" }>,
-  ) {
+  const readRisk = Effect.fn("Inbox.readRisk")(function* (threadId: ThreadId) {
+    const thread = yield* projections.findThread(threadId);
+    if (thread === null || thread.botId === undefined || thread.archivedAt !== null) return;
     const issue = ticketIssue(thread);
-    if (issue === undefined) return false;
+    if (issue === undefined) return;
+    const pullRequests = (thread.pullRequests ?? [])
+      .flatMap((link) =>
+        link.source === "stack-dismissed" ||
+        link.snapshot === null ||
+        pullRequestBlocker(link.snapshot, false, link.botApprovedHeadSha) !== null
+          ? []
+          : [`${link.url}@${link.snapshot.headSha ?? ""}@${link.snapshot.updatedAt ?? ""}`],
+      )
+      .toSorted()
+      .join(" ");
+    if (pullRequests === "") return;
     const key = threadIssueKeyOf(issue);
-    const pullRequest = `${item.id}@${item.pullRequest.headSha ?? ""}@${item.createdAt}`;
     const known = risks.get(key);
     const now = yield* Clock.currentTimeMillis;
     if (
       known !== undefined &&
-      (known.pullRequest === pullRequest || now - known.readMillis < RISK_READ_INTERVAL_MS)
+      now - known.readMillis < RISK_MAX_AGE_MS &&
+      (known.pullRequests === pullRequests || now - known.readMillis < RISK_READ_INTERVAL_MS)
     ) {
-      return known.botMergesAlone;
+      return;
+    }
+    const tracker = `${issue.tracker}\u0000${issue.host.trim().toLowerCase()}`;
+    const failedAt = trackerFailures.get(tracker);
+    if (failedAt !== undefined && now - failedAt < RISK_READ_INTERVAL_MS) {
+      risks.set(key, { botMergesAlone: false, readMillis: now, pullRequests });
+      return;
     }
     const alone = yield* issues
       .detail({
@@ -580,16 +603,29 @@ const make = Effect.gen(function* () {
       .pipe(
         Effect.timeout(RISK_READ_TIMEOUT),
         Effect.map((detail) => botMergesAlone(detail.labels)),
+        Effect.tap(() => Effect.sync(() => trackerFailures.delete(tracker))),
         Effect.catchCause((cause) =>
-          Effect.logWarning("reading the risk of an issue failed; its pull request stays", {
-            issue: issue.displayKey,
-            cause,
-          }).pipe(Effect.as(false)),
+          Effect.sync(() => trackerFailures.set(tracker, now)).pipe(
+            Effect.andThen(
+              Effect.logWarning("reading the risk of an issue failed; its pull request stays", {
+                issue: issue.displayKey,
+                cause,
+              }),
+            ),
+            Effect.as(false),
+          ),
         ),
       );
-    risks.set(key, { botMergesAlone: alone, readMillis: now, pullRequest });
-    return alone;
+    risks.set(key, { botMergesAlone: alone, readMillis: now, pullRequests });
   });
+
+  /** Whether the bot may merge the thread's ready pull request alone, as last read. */
+  const botMergesAloneIn = (thread: OrchestrationV2AppThread) => {
+    const issue = ticketIssue(thread);
+    return issue === undefined
+      ? false
+      : (risks.get(threadIssueKeyOf(issue))?.botMergesAlone ?? false);
+  };
 
   /** Which of the items the thread listed before were decided, and how. */
   const readDecisions = Effect.fn("Inbox.readDecisions")(function* (
@@ -654,15 +690,9 @@ const make = Effect.gen(function* () {
         busy,
       );
       // A pull request its bot may merge alone asks nothing of the owner.
-      let mergesAlone = false;
-      const found: Array<InboxItem> = [];
-      for (const item of built) {
-        if (item.kind === "pr-ready" && (yield* readBotMergesAlone(records.thread, item))) {
-          mergesAlone = true;
-        } else {
-          found.push(item);
-        }
-      }
+      const alone = botMergesAloneIn(records.thread);
+      const found = built.filter((item) => !alone || item.kind !== "pr-ready");
+      const mergesAlone = alone && found.length < built.length;
       const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
       const kept =
         finished === "running" && live
@@ -716,7 +746,7 @@ const make = Effect.gen(function* () {
     );
 
   /** False when the thread could not be read; its items are left as they were. */
-  const refresh = (threadId: ThreadId) =>
+  const refreshLocked = (threadId: ThreadId) =>
     lock
       .withPermits(1)(
         Effect.gen(function* () {
@@ -768,6 +798,17 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+
+  /** The risk is read first, without the lock; then the thread is read and published under it. */
+  const refresh = (threadId: ThreadId) =>
+    Effect.andThen(
+      readRisk(threadId).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("reading the thread for its issue's risk failed", { threadId, cause }),
+        ),
+      ),
+      refreshLocked(threadId),
+    );
 
   const refreshThread: Inbox["Service"]["refreshThread"] = (threadId) =>
     Effect.asVoid(refresh(threadId));
