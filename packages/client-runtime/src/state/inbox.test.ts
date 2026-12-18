@@ -38,27 +38,42 @@ describe("applyInboxEvent", () => {
   const recent = item("recent", "2026-12-10T10:00:00.000Z");
 
   it("keeps items newest first through every kind of event", () => {
-    const first = applyInboxEvent([], {
-      type: "snapshot",
-      list: { items: [old, recent], badgeCount: 2, othersCount: 0 },
-    });
-    expect(first.map((entry) => entry.id)).toEqual(["recent", "old"]);
+    const first = applyInboxEvent(
+      { items: [], othersCount: 0 },
+      { type: "snapshot", list: { items: [old, recent], badgeCount: 2, othersCount: 0 } },
+    );
+    expect(first.items.map((entry) => entry.id)).toEqual(["recent", "old"]);
 
     const added = applyInboxEvent(first, {
       type: "upserted",
       item: item("newest", "2026-12-10T11:00:00.000Z"),
     });
-    expect(added.map((entry) => entry.id)).toEqual(["newest", "recent", "old"]);
+    expect(added.items.map((entry) => entry.id)).toEqual(["newest", "recent", "old"]);
 
     const read = applyInboxEvent(added, {
       type: "upserted",
       item: { ...recent, readAt: isoDate("2026-12-10T12:00:00.000Z") },
     });
-    expect(read.map((entry) => entry.id)).toEqual(["newest", "recent", "old"]);
-    expect(read[1]?.readAt).not.toBeNull();
+    expect(read.items.map((entry) => entry.id)).toEqual(["newest", "recent", "old"]);
+    expect(read.items[1]?.readAt).not.toBeNull();
 
     const removed = applyInboxEvent(read, { type: "removed", id: old.id });
-    expect(removed.map((entry) => entry.id)).toEqual(["newest", "recent"]);
+    expect(removed.items.map((entry) => entry.id)).toEqual(["newest", "recent"]);
+  });
+
+  it("takes the others count from the snapshot, then from its own event, and keeps the items", () => {
+    const first = applyInboxEvent(
+      { items: [], othersCount: 0 },
+      { type: "snapshot", list: { items: [old], badgeCount: 1, othersCount: 2 } },
+    );
+    expect(first.othersCount).toBe(2);
+
+    const others = applyInboxEvent(first, { type: "others", othersCount: 5 });
+    expect(others).toEqual({ items: first.items, othersCount: 5 });
+    expect(others.items).toBe(first.items);
+
+    const added = applyInboxEvent(others, { type: "upserted", item: recent });
+    expect(added.othersCount).toBe(5);
   });
 
   it("leaves out what is done", () => {

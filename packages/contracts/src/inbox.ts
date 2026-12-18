@@ -59,7 +59,14 @@ export type InboxTicket = typeof InboxTicket.Type;
  * in the owner's language. An agent's own question stays in `questions`.
  */
 export const InboxAsk = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("answer") }),
+  Schema.Struct({
+    type: Schema.Literal("answer"),
+    /**
+     * For each question id, the index of its recommended option in `questions`. A question
+     * without one is left out; absent means no recommendation.
+     */
+    recommended: Schema.optionalKey(Schema.Record(TrimmedNonEmptyString, NonNegativeInt)),
+  }),
   Schema.Struct({ type: Schema.Literal("approve") }),
   Schema.Struct({ type: Schema.Literal("approve-plan"), identifier: Schema.String }),
   /** The planning run failed. */
@@ -232,6 +239,8 @@ export const InboxEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: InboxList }),
   Schema.Struct({ type: Schema.Literal("upserted"), item: InboxItem }),
   Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
+  /** The count of topics moving on without the owner changed; no item did. */
+  Schema.Struct({ type: Schema.Literal("others"), othersCount: NonNegativeInt }),
 ]);
 export type InboxEvent = typeof InboxEvent.Type;
 

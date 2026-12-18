@@ -1,11 +1,20 @@
 import { assert, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
-import { InboxBetweenBotsItem, InboxItem, InboxList, InboxPullRequestReadyItem } from "./inbox.ts";
+import {
+  InboxBetweenBotsItem,
+  InboxEvent,
+  InboxItem,
+  InboxList,
+  InboxPullRequestReadyItem,
+  InboxQuestionItem,
+} from "./inbox.ts";
 
 const decodeItem = Schema.decodeSync(InboxItem);
 const encodeItem = Schema.encodeSync(InboxItem);
 const decodeList = Schema.decodeSync(InboxList);
+const decodeEvent = Schema.decodeSync(InboxEvent);
+const encodeEvent = Schema.encodeSync(InboxEvent);
 
 const base = {
   id: "item-1",
@@ -70,4 +79,30 @@ it("round-trips an item with its ticket, its ask and the pull request's head com
 it("reads a list without othersCount as zero others", () => {
   const list = decodeList({ items: [], badgeCount: 0 });
   assert.strictEqual(list.othersCount, 0);
+});
+
+it("round-trips an answer ask with and without its recommended options", () => {
+  const question: typeof InboxQuestionItem.Encoded = {
+    ...base,
+    kind: "question",
+    requestId: "request-1",
+    responseCapability: "live",
+    questions: [],
+    ask: { type: "answer" },
+  };
+  const decoded = decodeItem(question);
+  assert.deepStrictEqual(encodeItem(decoded), question);
+  assert.deepStrictEqual(decoded.ask, { type: "answer" });
+
+  const recommended: typeof InboxQuestionItem.Encoded = {
+    ...question,
+    ask: { type: "answer", recommended: { scope: 0 } },
+  };
+  assert.deepStrictEqual(encodeItem(decodeItem(recommended)), recommended);
+});
+
+it("round-trips the event that only changes the others count", () => {
+  const event: typeof InboxEvent.Encoded = { type: "others", othersCount: 3 };
+  assert.deepStrictEqual(encodeEvent(decodeEvent(event)), event);
+  assert.throws(() => decodeEvent({ type: "others", othersCount: -1 }));
 });

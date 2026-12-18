@@ -11,18 +11,31 @@ import {
 const newestFirst = (left: InboxItem, right: InboxItem) =>
   right.createdAt.localeCompare(left.createdAt) || left.id.localeCompare(right.id);
 
+export interface InboxState {
+  readonly items: ReadonlyArray<InboxItem>;
+  /** Topics moving on without the owner: counted, never listed. */
+  readonly othersCount: number;
+}
+
 /** Items stay newest first, whichever event arrives. */
-export function applyInboxEvent(
-  items: ReadonlyArray<InboxItem>,
-  event: InboxEvent,
-): ReadonlyArray<InboxItem> {
+export function applyInboxEvent(state: InboxState, event: InboxEvent): InboxState {
   switch (event.type) {
     case "snapshot":
-      return [...event.list.items].sort(newestFirst);
+      return {
+        items: [...event.list.items].sort(newestFirst),
+        othersCount: event.list.othersCount,
+      };
     case "removed":
-      return items.filter((item) => item.id !== event.id);
+      return { ...state, items: state.items.filter((item) => item.id !== event.id) };
     case "upserted":
-      return [...items.filter((item) => item.id !== event.item.id), event.item].sort(newestFirst);
+      return {
+        ...state,
+        items: [...state.items.filter((item) => item.id !== event.item.id), event.item].sort(
+          newestFirst,
+        ),
+      };
+    case "others":
+      return { ...state, othersCount: event.othersCount };
   }
 }
 
@@ -43,13 +56,13 @@ export function createInboxEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
   return {
-    /** Every item of the environment, kept current by `inbox.subscribe`. */
+    /** Every item of the environment and the others count, kept current by `inbox.subscribe`. */
     list: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:inbox:list",
       tag: WS_METHODS.inboxSubscribe,
       transform: (events) =>
         events.pipe(
-          Stream.scan((): ReadonlyArray<InboxItem> => [], applyInboxEvent),
+          Stream.scan((): InboxState => ({ items: [], othersCount: 0 }), applyInboxEvent),
           // The server sends the whole list first; the empty seed is not a state of its own.
           Stream.drop(1),
         ),
