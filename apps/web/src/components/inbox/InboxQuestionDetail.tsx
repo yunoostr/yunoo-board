@@ -174,8 +174,8 @@ export function InboxQuestionDetail(props: {
     return false;
   };
 
-  // The recommended option of each question: what the main button says and Y sends.
-  // Reply keeps what is picked for the other questions.
+  // Untouched, the main button and Y send the recommended option of each question; once the
+  // owner picks, they send the picks, completed by the recommended option. Reply does the same.
   const recommended = item.ask?.type === "answer" ? item.ask.recommended : undefined;
   const withRecommended: Drafts = { ...drafts };
   for (const question of item.questions) {
@@ -196,7 +196,8 @@ export function InboxQuestionDetail(props: {
     if (picked.length > 0) onlyRecommended[question.id] = { selectedOptionValues: picked };
   }
   const recommendedAnswers = buildPendingUserInputAnswers(item.questions, onlyRecommended);
-  const pickedAnswers = buildPendingUserInputAnswers(item.questions, drafts);
+  const touched = Object.keys(edits).length > 0;
+  const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
   const [first] = item.questions;
 
   const stop = async () => {
@@ -224,16 +225,18 @@ export function InboxQuestionDetail(props: {
       {resumable ? (
         <InboxActions
           primary={
-            recommendedAnswers !== null && props.primaryLabel !== null
-              ? {
-                  label: props.primaryLabel,
-                  onPress: () => void submit(recommendedAnswers, undefined),
-                }
-              : // A question has no recommendation: the owner's own picks can still be sent.
-                pickedAnswers !== null && Object.keys(drafts).length > 0
-                ? {
+            touched
+              ? // The owner picked: send those picks, the recommended option for the rest.
+                pickedAnswers === null
+                ? null
+                : {
                     label: gt`Send answer`,
                     onPress: () => void submit(pickedAnswers, undefined),
+                  }
+              : recommendedAnswers !== null && props.primaryLabel !== null
+                ? {
+                    label: props.primaryLabel,
+                    onPress: () => void submit(recommendedAnswers, undefined),
                   }
                 : null
           }
