@@ -1580,6 +1580,11 @@ export function mergeHeadPin(action: PullRequestAction, headSha: string | undefi
     : {};
 }
 
+/** The server's refusal when the head moved since the pull request was listed. */
+export function headMovedFailure(description: string): boolean {
+  return description.includes("The head is now ");
+}
+
 export function readableFailure(failure: unknown, hint: string): string {
   const raw =
     failure instanceof Error ? failure.message : typeof failure === "string" ? failure : "";

@@ -11985,20 +11985,7 @@
     ],
     "."
   ],
-  "3987822f66b144cc": "This pull request is already merged.",
-  "769da2436855007c": "This pull request was closed without merging.",
-  "e43f8d9fb449f4f5": "This pull request is back to draft.",
-  "ad6d17509555f6cf": [
-    "This pull request conflicts with ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "907d24066d62445d": "A check failed, so this pull request is no longer ready to merge.",
-  "6c8c33f1048ef1bb": "Checks are running again. Merge opens once they pass.",
-  "1942a9c3522f9a74": "You cannot merge this pull request from here.",
+  "389b2d527217bb9c": "This pull request changed. It comes back here once it is ready again.",
   "e6485aea7994eee9": [
     "Pull request #",
     {
@@ -12007,7 +11994,6 @@
     }
   ],
   "3ac8ed47fe50bd34": "Title",
-  "63793e941ce016f1": "Checks",
   "e39a57514be028e9": "Review",
   "2d92898eb1772bb9": "No review",
   "c380cf74bf42acaf": [

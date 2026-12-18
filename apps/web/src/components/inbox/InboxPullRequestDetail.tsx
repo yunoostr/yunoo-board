@@ -17,13 +17,10 @@ import { useAssistantMessageText, useQuietThreadVisibleTurnItems } from "~/state
 import { useUiStateStore } from "~/uiStateStore";
 import {
   allowedPullRequestMergeMethods,
-  classifyPullRequestChecks,
-  describePullRequestChecks,
+  headMovedFailure,
   resolvePullRequestMergeMethod,
-  resolveThreadPanelPullRequestAction,
 } from "../pullRequest/pullRequestDetail.logic";
 import {
-  PullRequestCheckStatusIcon,
   PullRequestDiffStat,
   reviewDecisionPresentation,
 } from "../pullRequest/pullRequestPresentation";
@@ -49,43 +46,6 @@ import {
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { useInboxShortcut } from "./useInboxShortcut";
-
-type NotReadyReason = "merged" | "closed" | "draft" | "conflict" | "failing" | "pending" | "denied";
-
-function notReadyReason(detail: PullRequestDetail): NotReadyReason | null {
-  if (resolveThreadPanelPullRequestAction(detail) === "merge") return null;
-  if (detail.state === "merged") return "merged";
-  if (detail.state === "closed") return "closed";
-  if (detail.isDraft) return "draft";
-  if (detail.mergeability === "conflicting") return "conflict";
-  const checks = classifyPullRequestChecks(detail.checks);
-  if (checks === "failing") return "failing";
-  if (checks === "pending") return "pending";
-  return "denied";
-}
-
-function NotReadyMessage({ reason, baseBranch }: { reason: NotReadyReason; baseBranch: string }) {
-  switch (reason) {
-    case "merged":
-      return <T>This pull request is already merged.</T>;
-    case "closed":
-      return <T>This pull request was closed without merging.</T>;
-    case "draft":
-      return <T>This pull request is back to draft.</T>;
-    case "conflict":
-      return (
-        <T>
-          This pull request conflicts with <Var>{baseBranch}</Var>.
-        </T>
-      );
-    case "failing":
-      return <T>A check failed, so this pull request is no longer ready to merge.</T>;
-    case "pending":
-      return <T>Checks are running again. Merge opens once they pass.</T>;
-    case "denied":
-      return <T>You cannot merge this pull request from here.</T>;
-  }
-}
 
 function Row(props: { label: ReactNode; hint?: ReactNode; value: ReactNode }) {
   return (
@@ -132,26 +92,21 @@ export function InboxPullRequestDetail(props: {
       lastSelectedMergeMethod,
     );
   const [confirming, setConfirming] = useState(false);
-  const [armedHead, setArmedHead] = useState<string>();
+  const [changed, setChanged] = useState(false);
   const { actionPending, perform } = usePullRequestActionRunner({
     environmentId,
     reference,
-    headSha: armedHead,
+    headSha: item.pullRequest.headSha ?? detail?.headSha,
     terminology: sourceControlClients.get(detail?.provider).changeRequest,
-    // The runner reads the pull request again right before merging; this refuses a stale ready.
-    resolveMergeMethod: (fresh) => {
-      if (notReadyReason(fresh) !== null) {
-        throw new Error(m("This pull request is no longer ready to merge."));
-      }
-      return mergeMethodFor(fresh);
-    },
-    onFailure: () => {
+    resolveMergeMethod: mergeMethodFor,
+    onFailure: (_action, description) => {
+      // The server refuses a merge when the head moved since the item was listed.
+      if (headMovedFailure(description)) setChanged(true);
       detailQuery.refresh();
     },
   });
 
-  const reason = detail === null ? null : notReadyReason(detail);
-  const canMerge = detail !== null && reason === null && !actionPending;
+  const canMerge = detail !== null && !changed && !actionPending;
   const mergeMethod = detail === null ? null : mergeMethodFor(detail);
   const pullRequest = item.pullRequest;
   const changedFiles = detail?.changedFiles ?? pullRequest.changedFiles;
@@ -165,13 +120,8 @@ export function InboxPullRequestDetail(props: {
     pullRequest.reviewDecision === null
       ? null
       : reviewDecisionPresentation(pullRequest.reviewDecision);
-  const checks = detail?.checks ?? [];
-  const checksState = classifyPullRequestChecks(checks);
 
-  const startMerge = () => {
-    setArmedHead(detail?.headSha);
-    setConfirming(true);
-  };
+  const startMerge = () => setConfirming(true);
   useInboxShortcut("m", () => {
     if (canMerge) startMerge();
   });
@@ -183,14 +133,14 @@ export function InboxPullRequestDetail(props: {
 
   return (
     <>
-      {reason === null || detail === null ? null : (
-        <Alert variant={reason === "merged" ? "info" : "warning"}>
+      {changed ? (
+        <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertDescription>
-            <NotReadyMessage reason={reason} baseBranch={detail.baseBranch} />
+            <T>This pull request changed. It comes back here once it is ready again.</T>
           </AlertDescription>
         </Alert>
-      )}
+      ) : null}
       <section className="flex flex-col gap-2">
         <h3 className="px-1 font-semibold">
           <T>
@@ -201,28 +151,6 @@ export function InboxPullRequestDetail(props: {
           <Row
             label={<T>Title</T>}
             value={<span className="font-medium">{pullRequest.title}</span>}
-          />
-          <Row
-            label={<T>Checks</T>}
-            hint={checks.map((check) => check.name).join(", ") || undefined}
-            value={
-              detail === null ? null : (
-                <>
-                  {checksState === "none" ? null : (
-                    <PullRequestCheckStatusIcon
-                      status={
-                        checksState === "failing"
-                          ? "failure"
-                          : checksState === "pending"
-                            ? "pending"
-                            : "success"
-                      }
-                    />
-                  )}
-                  <span>{describePullRequestChecks(checks, m)}</span>
-                </>
-              )
-            }
           />
           <Row
             label={<T>Review</T>}
