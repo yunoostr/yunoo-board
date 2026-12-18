@@ -57,3 +57,8 @@ it("takes a bot's approval in Yunoo on the head commit as a review", () => {
     "review",
   );
 });
+
+it("keeps a person's request for changes over a bot's approval", () => {
+  const changes = { ...ready, approvedHeadSha: null, reviewDecision: "changes-requested" as const };
+  assert.strictEqual(pullRequestBlocker(changes, false, "head"), "review");
+});

@@ -322,6 +322,43 @@ it.effect("lists a ready pull request only once no bot works on it in any linked
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
+it.effect("keeps a pull request out while a linked thread without a bot awaits its checks", () =>
+  Effect.gen(function* () {
+    const open = pullRequest(1, "passing");
+    yield* createThread(
+      "author",
+      { botId: BotId.make("bea"), pullRequests: [open] },
+      "interrupted",
+    );
+    yield* createThread(
+      "person",
+      {
+        pullRequests: [
+          {
+            ...open,
+            watch: {
+              startedAt: "2026-12-10T08:40:00.000Z",
+              headSha: "head-1",
+              failedChecks: [],
+              passed: false,
+              passedChecks: [],
+              remarksThrough: "2026-12-10T08:40:00.000Z",
+              remarkIds: [],
+              conflicting: false,
+              wakes: 0,
+              checksPending: true,
+            },
+          },
+        ],
+      },
+      "interrupted",
+    );
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    assert.deepStrictEqual((yield* inbox.list).items, []);
+  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
 it.effect("gives every decision its ask and keeps it once done", () =>
   Effect.scoped(
     Effect.gen(function* () {

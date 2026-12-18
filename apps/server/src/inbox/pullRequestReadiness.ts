@@ -27,6 +27,8 @@ export function pullRequestBlocker(
   if (snapshot.mergeability === "conflicting") return "conflict";
   // Absent when the host does not report review threads or has more than one read counts.
   if (snapshot.unresolvedReviewThreads !== 0) return "remarks";
+  // A person's request for changes stands even when a bot approved.
+  if (snapshot.reviewDecision === "changes-requested") return "review";
   // Approved on the head commit, on the host or by a bot in Yunoo.
   const head = snapshot.headSha;
   if (head === undefined || (snapshot.approvedHeadSha !== head && botApprovedHeadSha !== head)) {

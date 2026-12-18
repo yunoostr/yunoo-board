@@ -429,17 +429,15 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Keys of the thread's pull requests that pass every other ready rule but that a bot works on,
-   * in this thread or in another unarchived one linked to the same pull request.
+   * Keys of the thread's pull requests that pass every other ready rule but that someone works on:
+   * this thread or any other unarchived one linked to the same pull request, with a bot or not.
    */
   const readBusyPullRequests = Effect.fn("Inbox.readBusyPullRequests")(function* (
     thread: OrchestrationV2AppThread,
     running: boolean,
   ) {
     const busy = new Set<string>();
-    if (thread.botId === undefined || thread.archivedAt !== null || thread.deletedAt !== null) {
-      return busy;
-    }
+    if (thread.archivedAt !== null || thread.deletedAt !== null) return busy;
     for (const link of visibleThreadPullRequests(thread.pullRequests ?? [])) {
       if (
         link.snapshot === null ||
@@ -453,9 +451,13 @@ const make = Effect.gen(function* () {
         continue;
       }
       const { threads } = yield* linkedThreads(link);
-      for (const other of threads) {
-        if (other.id === thread.id || other.archivedAt !== null) continue;
-        const working = yield* worksOn(other.id, link).pipe(
+      // This thread too: `running` only knows a bot thread's run.
+      const ids = new Set([
+        thread.id,
+        ...threads.filter((other) => other.archivedAt === null).map((other) => other.id),
+      ]);
+      for (const id of ids) {
+        const working = yield* worksOn(id, link).pipe(
           Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeed(false) }),
         );
         if (working) {
