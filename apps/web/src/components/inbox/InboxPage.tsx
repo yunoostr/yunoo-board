@@ -364,7 +364,6 @@ export function InboxPage() {
               item={shown.item}
               environmentId={shown.environmentId}
               bot={botFor(shown)}
-              projectTitle={projectTitleFor(shown)}
               showEnvironment={multipleEnvironments}
               answered={answeredElsewhere !== null}
               onSent={() => {

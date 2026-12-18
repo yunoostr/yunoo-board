@@ -1,5 +1,5 @@
 import type { Bot, BotId, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
-import { T, useGT } from "gt-react";
+import { T } from "gt-react";
 
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import ChatMarkdown from "../ChatMarkdown";
@@ -163,14 +163,12 @@ export function InboxDetail(props: {
   item: InboxItem;
   environmentId: EnvironmentId;
   bot: Bot | undefined;
-  projectTitle: string | null;
   showEnvironment: boolean;
   answered: boolean;
   onSent: () => void;
   onOpenThread: () => void;
 }) {
   const { item } = props;
-  const gt = useGT();
   const { entries: botEntries } = useEnvironmentBots();
   const botById = (id: BotId) => findEnvironmentBot(botEntries, props.environmentId, id)?.bot;
   const ask = useInboxAskText(item, (id) => (id === null ? null : (botById(id)?.name ?? null)));
@@ -179,6 +177,9 @@ export function InboxDetail(props: {
     item.kind === "pr-ready" && item.ask?.type === "merge"
       ? `${readyContext} [${item.pullRequest.repository}#${item.pullRequest.number}](${item.pullRequest.url})`
       : item.summary;
+  // An item without an ask keeps its title as the heading and its summary as the context.
+  const heading = item.ask === undefined ? item.title : ask.question;
+  const showContext = context.trim() !== "" && context.trim() !== heading.trim();
   const bots =
     item.ask?.type === "let-continue"
       ? [botById(item.ask.fromBotId), botById(item.ask.toBotId)]
@@ -198,7 +199,6 @@ export function InboxDetail(props: {
                 <button
                   type="button"
                   onClick={props.onOpenThread}
-                  aria-label={gt`Open thread`}
                   className="flex min-w-0 items-center gap-2 self-start text-sm text-muted-foreground hover:text-foreground"
                 />
               }
@@ -226,10 +226,15 @@ export function InboxDetail(props: {
               <T>Open thread</T>
             </TooltipPopup>
           </Tooltip>
-          <h2 className="text-lg font-semibold">{ask.question}</h2>
-          {context === "" ? null : (
-            <ChatMarkdown text={context} cwd={undefined} environmentId={props.environmentId} />
-          )}
+          <h2 className="text-lg font-semibold">{heading}</h2>
+          {showContext ? (
+            <ChatMarkdown
+              text={context}
+              cwd={undefined}
+              environmentId={props.environmentId}
+              parseRawHtml={false}
+            />
+          ) : null}
         </header>
         <InboxDetailBody
           item={item}
