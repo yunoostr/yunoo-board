@@ -11916,11 +11916,6 @@
     ]
   ],
   "fc86ac14e1ee4b64": "The bot finished without a message.",
-  "37f93cf8a394f529": "Search",
-  "f6f09c89fcf00afc": "Search the inbox",
-  "8ed22a5756d5bf8d": "Types",
-  "3fe9728594a7340c": "Clear filters",
-  "83738c6520ef6dcb": "Group by",
   "6e77c9a14fda8088": "The plan couldn't be answered.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",
@@ -11937,22 +11932,25 @@
   "999e98070ce01f91": "Approve plan",
   "438183bd7a40220c": "Request changes",
   "2a86172ee9fe399f": "Approve resumes the bot's task: it moves the issue to In Progress, then to In Review with its pull request. Your changes go to the bot as a comment on the issue, and it posts a new plan.",
+  "57076452d1955429": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic is moving without you"],
+        "other": [["count"], " other topics are moving without you"]
+      }
+    ]
+  ],
   "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Inbox breadcrumb",
   "8373cd2c1243842a": "Inbox tabs",
-  "d27babe12645fc24": [["count"], " hidden by filters"],
   "c4ebc24c7dd7c9e0": "You're all caught up",
-  "52e09b6df32b7ff5": "No updates yet",
   "679035db5ca7d333": "No decisions yet",
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
-  "7b2c979a06ea934e": "Finished tasks and ready previews show up here.",
   "05871c78886ca013": "Decisions you take appear here with what you decided.",
   "3159c4f6f80940f4": "Inbox",
-  "1b7c524fccf06537": "Needs you",
-  "6aae8ca25ebd3c77": "Updates",
-  "01e0499110394de2": "Mark all read",
-  "5f7acfd0947e872f": "Nothing matches these filters",
-  "3b94b77959469b0c": "Change the search or the filters to see more.",
+  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "No unresolved comments",
   "bcc9d5522b4692de": [
     [
@@ -12323,6 +12321,7 @@
   "9642a23f3f492237": "No Linear workspace connected",
   "6d9addcf3d12a78b": "Add your Linear API key in Settings to browse its issues here.",
   "0d77317043269532": "Open Settings",
+  "3fe9728594a7340c": "Clear filters",
   "b4672aa055ce9c5c": "Hide view",
   "713ff72cfe723065": "No issues yet",
   "0b0546510939d6a8": "No issues match",
@@ -18890,6 +18889,7 @@
   ],
   "a8c2b705bbb43a80": "No matches found.",
   "9918143fb25b59c9": "Settings sections",
+  "37f93cf8a394f529": "Search",
   "776b57ff6b80a04d": "Search settings",
   "9576ed9e37ba8a78": "Clear settings search",
   "df39fd80b3b9e7e7": "Settings search results",
