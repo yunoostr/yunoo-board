@@ -273,6 +273,36 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
+it.effect("gives every decision its ask and keeps it once done", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const { question } = yield* seed;
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      const asks = Object.fromEntries(
+        (yield* inbox.list).items.map((item) => [item.kind, item.ask] as const),
+      );
+      assert.deepStrictEqual(asks, {
+        question: { type: "answer", recommended: { db: [0] } },
+        approval: { type: "approve" },
+        "pr-ready": { type: "merge", number: 1 },
+      });
+      const answered = {
+        id: EventId.make("event:question:ask-answered"),
+        type: "runtime-request.updated" as const,
+        threadId: question.threadId,
+        occurredAt: at,
+        payload: request("question", "user_input", "resolved"),
+      };
+      yield* apply(answered);
+      yield* inbox.handle(answered);
+      const done = (yield* inbox.list).items.find((item) => item.kind === "question");
+      assert.strictEqual(done?.outcome, "answered");
+      assert.deepStrictEqual(done?.ask, { type: "answer", recommended: { db: [0] } });
+    }),
+  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+);
+
 it.effect("moves a question to Done with its outcome once it is answered in its thread", () =>
   Effect.scoped(
     Effect.gen(function* () {

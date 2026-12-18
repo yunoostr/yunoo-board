@@ -13,6 +13,8 @@ import {
 const decodeItem = Schema.decodeSync(InboxItem);
 const encodeItem = Schema.encodeSync(InboxItem);
 const decodeList = Schema.decodeSync(InboxList);
+const decodeItemJson = Schema.decodeSync(Schema.fromJsonString(InboxItem));
+const decodeListJson = Schema.decodeSync(Schema.fromJsonString(InboxList));
 const decodeEvent = Schema.decodeSync(InboxEvent);
 const encodeEvent = Schema.encodeSync(InboxEvent);
 
@@ -96,7 +98,7 @@ it("round-trips an answer ask with and without its recommended options", () => {
 
   const recommended: typeof InboxQuestionItem.Encoded = {
     ...question,
-    ask: { type: "answer", recommended: { scope: 0 } },
+    ask: { type: "answer", recommended: { scope: [0] } },
   };
   assert.deepStrictEqual(encodeItem(decodeItem(recommended)), recommended);
 });
@@ -105,4 +107,16 @@ it("round-trips the event that only changes the others count", () => {
   const event: typeof InboxEvent.Encoded = { type: "others", othersCount: 3 };
   assert.deepStrictEqual(encodeEvent(decodeEvent(event)), event);
   assert.throws(() => decodeEvent({ type: "others", othersCount: -1 }));
+});
+
+it("drops an ask of an unknown type and keeps the item and the list", () => {
+  // As JSON text: a type this build does not know cannot be written as a typed value.
+  const future = { ...base, kind: "preview-ready", url: "http://x", ask: { type: "future" } };
+  const item = decodeItemJson(JSON.stringify(future));
+  assert.strictEqual(item.kind, "preview-ready");
+  assert.strictEqual("ask" in item, false);
+  const list = decodeListJson(
+    JSON.stringify({ items: [future, { ...future, id: "other" }], badgeCount: 0 }),
+  );
+  assert.strictEqual(list.items.length, 2);
 });
