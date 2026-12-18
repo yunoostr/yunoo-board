@@ -39,8 +39,6 @@ export function applyInboxEvent(state: InboxState, event: InboxEvent): InboxStat
       };
     case "others":
       return { ...state, othersCount: event.othersCount };
-    case "hidden":
-      return { ...state, hidden: event.items };
   }
 }
 

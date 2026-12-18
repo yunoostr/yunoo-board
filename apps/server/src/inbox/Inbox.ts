@@ -356,15 +356,23 @@ const make = Effect.gen(function* () {
       ...held.values(),
     ].map(present);
   /** What the inbox lists, and the open requests their ticket does not show. */
-  const view = () => {
+  const view = (): InboxList => {
     const all = [...liveItems(), ...decided.values()];
     const items = publishedItems(all);
-    return { items, hidden: hiddenItems(all, items) };
+    return {
+      items,
+      badgeCount: inboxBadgeCount(items),
+      othersCount: 0,
+      hidden: hiddenItems(all, items),
+    };
   };
   const allItems = () => view().items;
   const publish = (event: InboxEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
 
-  /** What the owner saw last. Every change publishes the difference, under the lock. */
+  /**
+   * What the owner saw last. Every change publishes the difference, under the lock; a change to
+   * the hidden requests publishes the whole list again, an event every client already reads.
+   */
   const initial = view();
   let shown = new Map(initial.items.map((item) => [item.id, item] as const));
   let hidden = initial.hidden;
@@ -377,18 +385,19 @@ const make = Effect.gen(function* () {
         const other = now.hidden[index];
         return other === undefined || (item !== other && !sameItem(item, other));
       });
-    const events: ReadonlyArray<InboxEvent> = [
-      ...[...shown.keys()]
-        .filter((id) => !next.has(id))
-        .map((id): InboxEvent => ({ type: "removed", id })),
-      ...[...next.values()]
-        .filter((item) => {
-          const previous = shown.get(item.id);
-          return previous === undefined || (previous !== item && !sameItem(previous, item));
-        })
-        .map((item): InboxEvent => ({ type: "upserted", item })),
-      ...(hiddenChanged ? [{ type: "hidden", items: now.hidden } as const] : []),
-    ];
+    const events: ReadonlyArray<InboxEvent> = hiddenChanged
+      ? [{ type: "snapshot", list: now }]
+      : [
+          ...[...shown.keys()]
+            .filter((id) => !next.has(id))
+            .map((id): InboxEvent => ({ type: "removed", id })),
+          ...[...next.values()]
+            .filter((item) => {
+              const previous = shown.get(item.id);
+              return previous === undefined || (previous !== item && !sameItem(previous, item));
+            })
+            .map((item): InboxEvent => ({ type: "upserted", item })),
+        ];
     shown = next;
     hidden = now.hidden;
     return Effect.forEach(events, publish, { discard: true });
@@ -872,10 +881,7 @@ const make = Effect.gen(function* () {
     yield* sync;
   }, lock.withPermits(1));
 
-  const list: Inbox["Service"]["list"] = Effect.sync(() => {
-    const { items, hidden } = view();
-    return { items, badgeCount: inboxBadgeCount(items), othersCount: 0, hidden };
-  });
+  const list: Inbox["Service"]["list"] = Effect.sync(view);
 
   const events: Inbox["Service"]["events"] = Stream.unwrap(
     Effect.gen(function* () {

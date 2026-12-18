@@ -247,15 +247,13 @@ export type InboxMarkReadInput = typeof InboxMarkReadInput.Type;
 export const InboxMarkDoneInput = Schema.Struct({ ids: InboxItemIds, done: Schema.Boolean });
 export type InboxMarkDoneInput = typeof InboxMarkDoneInput.Type;
 
-/** The first event is the whole list; later ones are single changes. */
+/** The first event is the whole list; later ones are single changes, or the whole list again. */
 export const InboxEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: InboxList }),
   Schema.Struct({ type: Schema.Literal("upserted"), item: InboxItem }),
   Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
   /** The count of topics moving on without the owner changed; no item did. */
   Schema.Struct({ type: Schema.Literal("others"), othersCount: NonNegativeInt }),
-  /** The requests their ticket does not show changed: the whole new list of them. */
-  Schema.Struct({ type: Schema.Literal("hidden"), items: Schema.Array(InboxItem) }),
 ]);
 export type InboxEvent = typeof InboxEvent.Type;
 

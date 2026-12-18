@@ -2,7 +2,6 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   EventId,
-  type InboxEvent,
   type InboxItem,
   InboxItemId,
   IssueTrackerKind,
@@ -1074,14 +1073,10 @@ it.effect("keeps a held plan behind the more urgent request of its ticket, hidde
       yield* apply(answered);
       yield* inbox.handle(answered);
 
-      const events: Array<InboxEvent> = [];
-      while (!events.some((event) => event.type === "hidden")) events.push(...(yield* pull));
-      assert.deepStrictEqual(
-        events.map((event) => event.type),
-        ["upserted", "upserted", "hidden"],
-      );
-      assert.deepStrictEqual(events.at(-1), { type: "hidden", items: [] });
+      // The hidden requests changed: the whole list again, which every client reads.
+      const [event] = yield* pull;
       const after = yield* inbox.list;
+      assert.deepStrictEqual(event, { type: "snapshot", list: after });
       assert.deepStrictEqual(open(after.items), [["issue-plan", "YB-12 · Inbox v2"]]);
       assert.deepStrictEqual(after.hidden, []);
     }),

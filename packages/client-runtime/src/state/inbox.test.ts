@@ -79,16 +79,24 @@ describe("applyInboxEvent", () => {
     expect(added.othersCount).toBe(5);
   });
 
-  it("takes the hidden requests from the snapshot, then from their own event", () => {
+  it("takes the hidden requests from each snapshot and keeps them through single changes", () => {
     const first = applyInboxEvent(
       { items: [], othersCount: 0, hidden: [] },
       { type: "snapshot", list: { items: [recent], badgeCount: 1, othersCount: 0, hidden: [old] } },
     );
     expect(first.hidden).toEqual([old]);
+    const read = applyInboxEvent(first, {
+      type: "upserted",
+      item: { ...recent, readAt: isoDate("2026-12-10T12:00:00.000Z") },
+    });
+    expect(read.hidden).toEqual([old]);
 
-    const shown = applyInboxEvent(first, { type: "hidden", items: [] });
-    expect(shown.hidden).toEqual([]);
-    expect(shown.items).toBe(first.items);
+    const again = applyInboxEvent(read, {
+      type: "snapshot",
+      list: { items: [old, recent], badgeCount: 2, othersCount: 0, hidden: [] },
+    });
+    expect(again.hidden).toEqual([]);
+    expect(again.items.map((entry) => entry.id)).toEqual(["recent", "old"]);
   });
 
   it("leaves out what is done", () => {
