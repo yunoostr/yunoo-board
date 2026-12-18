@@ -1213,3 +1213,12 @@ describe("shouldRefreshPullRequestActivityRead", () => {
     ).toBe(false);
   });
 });
+
+describe("headMovedFailure", () => {
+  it("recognises the refusal of a moved head only", () => {
+    expect(headMovedFailure("The head is now abc, not def. Review the new commits first.")).toBe(
+      true,
+    );
+    expect(headMovedFailure("The host refused the merge.")).toBe(false);
+  });
+});
