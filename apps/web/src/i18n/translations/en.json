@@ -11898,30 +11898,23 @@
     ". To take a rule back, remove it from that file."
   ],
   "0c03020999ff6569": "Save and approve",
-  "25ece9889ea0425c": "Question",
-  "c81abe4d648e4c27": "Handoff",
-  "8aa36bd095d8ae52": "Reply",
   "e91bed9e1f04dca8": "The exchange couldn't be updated.",
-  "46d0c7b79e6ae43a": [
-    "Bots opened tasks for one another by mail and sent ",
-    ["count"],
-    " messages in this chain. The next one waits for you."
-  ],
-  "bf744966f6dd8f47": [
-    ["first"],
-    " and ",
-    ["second"],
-    " sent ",
-    ["count"],
-    " messages on this subject. The next one waits for you."
-  ],
   "2809aeaf6482b9b8": "Your answer",
   "afaca7ebf086af7e": "Answer both bots yourself",
   "0e0ea3e847fe8a31": ["Continue (", ["count"], " more)"],
   "1c222abac68ff49d": "Stop",
-  "243165df04a9ec90": "Not delivered",
   "693bac748d057c89": "Answer myself",
   "684220113af23efe": "Your answer goes to both bots and resumes their tasks. Stop closes the exchange and every bot task it led to, and tells both bots.",
+  "4c1cbf09df577d5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message between ", ["names"]],
+        "other": [["count"], " messages between ", ["names"]]
+      }
+    ]
+  ],
   "fc86ac14e1ee4b64": "The bot finished without a message.",
   "37f93cf8a394f529": "Search",
   "f6f09c89fcf00afc": "Search the inbox",
