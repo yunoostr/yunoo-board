@@ -1,0 +1,103 @@
+import { InboxItem, type EnvironmentId } from "@yunoo/contracts";
+import { Schema } from "effect";
+import { expect, it } from "vite-plus/test";
+
+import "~/index.css";
+import { render } from "../../../test/render";
+import { InboxList } from "./InboxList";
+
+const decode = Schema.decodeSync(InboxItem);
+const environmentId = "env" as EnvironmentId;
+const row = (id: string, readAt: string | null, extra: object = {}) =>
+  decode({
+    id,
+    threadId: `t-${id}`,
+    botId: null,
+    projectId: "p1",
+    title: `Title ${id}`,
+    summary: "",
+    createdAt: "2026-01-01T10:00:00.000Z",
+    readAt,
+    doneAt: null,
+    kind: "pr-ready",
+    pullRequest: {
+      url: "https://example.com/pull/362",
+      host: "example.com",
+      repository: "example/repo",
+      number: 362,
+      title: "Fix it",
+      headBranch: "fix",
+      baseBranch: "main",
+      reviewDecision: null,
+      additions: null,
+      deletions: null,
+      changedFiles: null,
+    },
+    ticket: {
+      source: "pull-request",
+      key: "example/repo#362",
+      label: "#362",
+      title: "Fix it",
+      url: null,
+    },
+    ask: { type: "merge", number: 362 },
+    ...extra,
+  });
+
+const props = {
+  selected: null,
+  showEnvironment: false,
+  botFor: () => undefined,
+  botName: () => null,
+  onOpen: () => {},
+};
+
+it("lists the ticket, the question and an unread dot, then says how many topics move on", async () => {
+  await using screen = await render(
+    <InboxList
+      {...props}
+      done={false}
+      othersCount={3}
+      entries={[
+        { environmentId, item: row("a", null) },
+        { environmentId, item: row("b", "2026-01-01T10:05:00.000Z") },
+      ]}
+    />,
+  );
+  await expect.element(screen.getByText("#362 · Fix it").first()).toBeInTheDocument();
+  await expect.element(screen.getByText("Merge PR #362?").first()).toBeInTheDocument();
+  expect(screen.container.querySelectorAll(".bg-info")).toHaveLength(1);
+  await expect
+    .element(screen.getByText("3 other topics are moving without you"))
+    .toBeInTheDocument();
+});
+
+it("says one other topic moves on, and nothing for zero", async () => {
+  await using one = await render(
+    <InboxList {...props} done={false} othersCount={1} entries={[]} />,
+  );
+  await expect.element(one.getByText("1 other topic is moving without you")).toBeInTheDocument();
+  await using none = await render(
+    <InboxList {...props} done={false} othersCount={0} entries={[]} />,
+  );
+  expect(none.container.textContent).not.toContain("moving without you");
+});
+
+it("shows the decision sentence and no dot in Done", async () => {
+  await using screen = await render(
+    <InboxList
+      {...props}
+      done
+      othersCount={5}
+      entries={[
+        {
+          environmentId,
+          item: row("c", null, { doneAt: "2026-01-01T11:00:00.000Z", outcome: "merged" }),
+        },
+      ]}
+    />,
+  );
+  await expect.element(screen.getByText("You merged PR #362")).toBeInTheDocument();
+  expect(screen.container.querySelectorAll(".bg-info")).toHaveLength(0);
+  expect(screen.container.textContent).not.toContain("moving without you");
+});
