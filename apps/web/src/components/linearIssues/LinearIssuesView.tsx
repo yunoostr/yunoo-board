@@ -4,6 +4,7 @@ import {
   filterLinearIssues,
   groupLinearIssues,
   linearDetailProject,
+  linearIssueRange,
   sortLinearIssues,
   type LinearDefaultViewKey,
   type LinearIssueFilterNode,
@@ -19,6 +20,7 @@ import {
   IssueTrackerKind,
   type LinearCustomView,
   type LinearIssue,
+  type LinearIssueChange,
   type LinearWorkspace,
 } from "@yunoo/contracts";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -32,6 +34,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { useProjects } from "~/state/entities";
 import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import {
+  useLinearIssueWrite,
   useLinearViewIssues,
   useLinearWorkspaceCopy,
   useLinearWorkspaces,
@@ -46,7 +49,15 @@ import { Button } from "../ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { Spinner } from "../ui/spinner";
+import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import {
+  LINEAR_ACTION_KEYS,
+  LinearIssueActionMenu,
+  LinearSelectionBar,
+  pointAnchor,
+  type LinearActionMenuState,
+} from "./LinearIssueActions";
 import { LinearIssueDisplayMenu, LinearIssueFilterBar } from "./LinearIssueFilterBar";
 import {
   LINEAR_PRIORITY_LEVEL,
@@ -81,6 +92,8 @@ const withoutSavedView = ({
   viewDisplay: _viewDisplay,
   ...rest
 }: LinearIssuePagePreferences): LinearIssuePagePreferences => rest;
+
+const NONE: ReadonlySet<string> = new Set();
 
 const workspaceKey = (entry: {
   readonly environmentId?: string | undefined;
@@ -228,6 +241,23 @@ function LinearWorkspaceIssues(props: {
   const listRef = useRef<LegendListRef | null>(null);
   /** The list's own box: Enter opens the focused issue only from inside it. */
   const listBoxRef = useRef<HTMLDivElement>(null);
+  /** The issue under the pointer, which the action keys change first. */
+  const hoveredRef = useRef<string | null>(null);
+  const { allowed, write } = useLinearIssueWrite(target);
+  const [menu, setMenu] = useState<LinearActionMenuState | null>(null);
+  // Checked issues, and issues changed here, belong to one view: another view starts afresh.
+  const viewKey = JSON.stringify([
+    preferences.view,
+    preferences.customViewId ?? null,
+    preferences.conditions,
+    text,
+  ]);
+  const [scope, setScope] = useState({ key: viewKey, checked: NONE, last: "", kept: NONE });
+  if (scope.key !== viewKey) setScope({ key: viewKey, checked: NONE, last: "", kept: NONE });
+  const current = scope.key === viewKey;
+  const checkedIds = current ? scope.checked : NONE;
+  /** Changed here and no longer in the view: shown until the view changes, as Linear does. */
+  const kept = current ? scope.kept : NONE;
 
   const view = LINEAR_DEFAULT_VIEWS.find((entry) => entry.key === preferences.view);
   const hidden = new Set(preferences.hiddenViews);
@@ -265,7 +295,7 @@ function LinearWorkspaceIssues(props: {
           subIssues: true,
         }
       : { ...linearViewDisplay(customView), ...preferences.viewDisplay };
-  const issues =
+  const matching =
     viewConditions === null
       ? []
       : filterLinearIssues(
@@ -279,6 +309,14 @@ function LinearWorkspaceIssues(props: {
           },
           now,
         );
+  const matched = new Set(matching.map((issue) => issue.id));
+  const issues =
+    kept.size === 0 || viewConditions === null
+      ? matching
+      : [
+          ...matching,
+          ...props.issues.filter((issue) => kept.has(issue.id) && !matched.has(issue.id)),
+        ];
   const groups = groupLinearIssues(
     sortLinearIssues(issues, display.ordering, display.reversed),
     display.grouping,
@@ -302,6 +340,39 @@ function LinearWorkspaceIssues(props: {
       ? undefined
       : props.issues.find((issue) => issue.id === props.selectedIssueId);
 
+  // Only what the list still shows stays checked.
+  const checked = order.filter((issue) => checkedIds.has(issue.id)).map((issue) => issue.id);
+
+  const check = (issue: LinearIssue, range: boolean) => {
+    const ids = range ? linearIssueRange(order, scope.last, issue.id) : [issue.id];
+    const on = range || !checkedIds.has(issue.id);
+    const next = new Set(checkedIds);
+    for (const id of ids) {
+      if (on) next.add(id);
+      else next.delete(id);
+    }
+    setScope({ ...scope, checked: next, last: issue.id });
+  };
+  const clearChecked = () => setScope({ ...scope, checked: NONE, last: "" });
+  /** The checked issues when the one acted on is among them, as in Linear; else that one. */
+  const actedOn = (issueId: string | null): ReadonlyArray<string> =>
+    checked.length > 0 && (issueId === null || checkedIds.has(issueId))
+      ? checked
+      : issueId === null
+        ? []
+        : [issueId];
+  const change = (issueIds: ReadonlyArray<string>, next: LinearIssueChange) => {
+    setScope((latest) => ({ ...latest, kept: new Set([...latest.kept, ...issueIds]) }));
+    void write(issueIds, next).then(({ error }) => {
+      if (error === null) return;
+      toastManager.add({
+        type: "error",
+        title: gt`Linear did not take the change`,
+        description: error || gt`The issues are back as they were.`,
+      });
+    });
+  };
+
   const open = (issue: LinearIssue) => {
     setFocusedId(issue.id);
     props.onSelect(issue.id);
@@ -322,13 +393,34 @@ function LinearWorkspaceIssues(props: {
     const inField = event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null;
     if (event.key === "Escape") {
       if (inField || document.querySelector("[role=dialog], [role=menu]") !== null) return;
-      if (selected !== undefined) props.onSelect(undefined);
+      if (checked.length > 0) clearChecked();
+      else if (selected !== undefined) props.onSelect(undefined);
       else if (focusedId !== null) setFocusedId(null);
       else return;
       event.preventDefault();
       return;
     }
     if (inField || event.repeat) return;
+    const field = LINEAR_ACTION_KEYS[event.key];
+    if (allowed && (field !== undefined || event.key === "x")) {
+      const id = hoveredRef.current ?? focusedId ?? selected?.id ?? null;
+      if (event.key === "x") {
+        const issue = order.find((entry) => entry.id === id);
+        if (issue === undefined) return;
+        event.preventDefault();
+        check(issue, false);
+        return;
+      }
+      const issueIds = actedOn(checked.length > 0 ? null : id);
+      if (field === undefined || issueIds.length === 0) return;
+      event.preventDefault();
+      const row =
+        id === null
+          ? null
+          : listBoxRef.current?.querySelector(`[data-issue-id="${CSS.escape(id)}"]`);
+      setMenu({ issueIds, field, anchor: row ?? listBoxRef.current ?? document.body });
+      return;
+    }
     if (event.key === "/") {
       event.preventDefault();
       searchRef.current?.querySelector("input")?.focus();
@@ -571,7 +663,7 @@ function LinearWorkspaceIssues(props: {
                 data={rows}
                 keyExtractor={(row) => row.key}
                 getItemType={(row) => row.kind}
-                extraData={{ focusedId, selectedId: selected?.id, records }}
+                extraData={{ focusedId, selectedId: selected?.id, records, checkedIds, allowed }}
                 renderItem={({ item: row }) =>
                   row.kind === "heading" ? (
                     <div role="listitem">
@@ -596,6 +688,22 @@ function LinearWorkspaceIssues(props: {
                       compact={selected !== undefined}
                       onOpen={() => open(row.issue)}
                       onFocus={() => setFocusedId(row.issue.id)}
+                      actions={allowed}
+                      checked={checkedIds.has(row.issue.id)}
+                      checking={checkedIds.size > 0}
+                      onCheck={(range) => check(row.issue, range)}
+                      onMenu={(anchor) =>
+                        setMenu({
+                          issueIds: actedOn(row.issue.id),
+                          field: null,
+                          anchor:
+                            anchor instanceof Element ? anchor : pointAnchor(anchor.x, anchor.y),
+                        })
+                      }
+                      onHover={(hovered) => {
+                        if (hovered) hoveredRef.current = row.issue.id;
+                        else if (hoveredRef.current === row.issue.id) hoveredRef.current = null;
+                      }}
                     />
                   )
                 }
@@ -604,6 +712,22 @@ function LinearWorkspaceIssues(props: {
                 className="min-h-0 flex-1 overflow-x-hidden overscroll-y-contain"
               />
             </div>
+          )}
+          {checked.length > 0 && allowed ? (
+            <LinearSelectionBar
+              count={checked.length}
+              onAction={(field, anchor) => setMenu({ issueIds: checked, field, anchor })}
+              onClear={clearChecked}
+            />
+          ) : null}
+          {menu === null ? null : (
+            <LinearIssueActionMenu
+              state={menu}
+              workspace={workspace}
+              issues={props.issues}
+              onClose={() => setMenu(null)}
+              onChange={change}
+            />
           )}
         </div>
         {props.selectedIssueId === undefined ? null : selected === undefined ? (

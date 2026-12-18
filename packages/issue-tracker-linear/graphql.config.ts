@@ -17,5 +17,7 @@ export default defineConfig({
     Duration: "effect/Schema#String",
     TimelessDate: "effect/Schema#String",
     TimelessDateOrDuration: "effect/Schema#String",
+    // The ids `issueBatchUpdate` takes.
+    UUID: "effect/Schema#String",
   },
 });

@@ -15,6 +15,8 @@ import {
   filterLinearIssues,
   groupLinearIssues,
   linearDetailProject,
+  linearIssueActionChoices,
+  linearIssueRange,
   linearStatusChoices,
   sortLinearIssues,
   type LinearIssueFilter,
@@ -277,5 +279,94 @@ describe("linearDetailProject", () => {
     expect(
       linearDetailProject({ accountId: "acc-3", teamKey: "ENG", projectIds, bindings }),
     ).toBeNull();
+  });
+});
+
+describe("linearIssueActionChoices", () => {
+  const team = (id: string) => ({ id, teamIds: [id] });
+  const project = (id: string, teamIds: ReadonlyArray<string>, sortOrder: number) => ({
+    id,
+    name: id,
+    icon: null,
+    color: "#000",
+    url: `https://linear.app/acme/project/${id}`,
+    statusId: "ps",
+    priority: 0,
+    leadId: null,
+    teamIds,
+    startDate: null,
+    targetDate: null,
+    progress: 0,
+    sortOrder,
+  });
+  const scoped: LinearWorkspace = {
+    ...workspace,
+    labels: [
+      ...workspace.labels,
+      {
+        id: "lbl_eng",
+        name: "Eng only",
+        color: "#0f0",
+        teamId: "eng",
+        parentId: null,
+        isGroup: false,
+      },
+      { id: "lbl_group", name: "Area", color: "#0f0", teamId: null, parentId: null, isGroup: true },
+    ],
+    users: [
+      ...workspace.users,
+      { id: "usr_gone", name: "Gone", displayName: "gone", avatarUrl: null, active: false },
+    ],
+    projects: [project("both", ["eng", "ops"], 2), project("eng_only", [team("eng").id], 1)],
+    milestones: [
+      { id: "ms_both", projectId: "both", name: "M1", targetDate: null, progress: 0, sortOrder: 0 },
+      {
+        id: "ms_eng",
+        projectId: "eng_only",
+        name: "M1",
+        targetDate: null,
+        progress: 0,
+        sortOrder: 0,
+      },
+    ],
+  };
+
+  it("offers one team's own statuses, labels and projects", () => {
+    const choices = linearIssueActionChoices(scoped, [issue({}), issue({})]);
+    expect(choices.states.map((choice) => choice.name)).toEqual([
+      "Triage",
+      "In Progress",
+      "Todo",
+      "Backlog",
+      "Done",
+    ]);
+    expect(choices.labels.map((label) => label.id)).toEqual(["lbl_api", "lbl_bug", "lbl_eng"]);
+    expect(choices.projects.map((entry) => entry.id)).toEqual(["eng_only", "both"]);
+    expect(choices.users.map((user) => user.id)).toEqual(["usr_bo", "usr_me"]);
+  });
+
+  it("offers across teams only what fits every issue, a shared status name once", () => {
+    const choices = linearIssueActionChoices(scoped, [issue({}), issue({ teamId: "ops" })]);
+    expect(choices.states.find((choice) => choice.name === "Todo")?.stateIds).toEqual([
+      "eng_todo",
+      "ops_todo",
+    ]);
+    expect(choices.labels.map((label) => label.id)).toEqual(["lbl_api", "lbl_bug"]);
+    expect(choices.projects.map((entry) => entry.id)).toEqual(["both"]);
+    expect(choices.milestones.map((entry) => entry.id)).toEqual(["ms_both"]);
+  });
+});
+
+describe("linearIssueRange", () => {
+  const order = [issue({}), issue({}), issue({}), issue({})];
+  const [first, second, third, fourth] = order.map((entry) => entry.id);
+
+  it("takes every issue between the two, either way", () => {
+    expect(linearIssueRange(order, second!, fourth!)).toEqual([second, third, fourth]);
+    expect(linearIssueRange(order, third!, first!)).toEqual([first, second, third]);
+  });
+
+  it("takes the one clicked when the first is gone from the list", () => {
+    expect(linearIssueRange(order, "iss_gone", third!)).toEqual([third]);
   });
 });

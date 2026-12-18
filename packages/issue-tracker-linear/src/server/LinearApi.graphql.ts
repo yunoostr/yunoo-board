@@ -792,6 +792,43 @@ export declare namespace YunooIssueUpdate {
   export type Result = typeof YunooIssueUpdate.result.Type
 }
 
+/** The result of a batch issue mutation, containing the updated issues and a success indicator. */
+export const IssueBatchPayload = Schema.Struct({
+  /** Whether the operation was successful. */
+  success: Schema.Boolean,
+  /** The issues that were updated. */
+  issues: Schema.Array(LinearWorkspaceIssue)
+})
+export interface IssueBatchPayload extends Schema.Struct.Type<typeof IssueBatchPayload.fields> {}
+
+/** `mutation YunooIssueBatchUpdate` */
+export const YunooIssueBatchUpdate = GraphQL.mutation("YunooIssueBatchUpdate", {
+  document: {
+    variables: [
+      { name: "ids", body: "[UUID!]!" },
+      { name: "input", body: "IssueUpdateInput!" }
+    ],
+    selections: [
+      { name: "issueBatchUpdate", body: ["(ids:$", "ids", " input:$", "input", "){success issues{...LinearWorkspaceIssue}}"] }
+    ],
+    fragments: [
+      { name: "LinearWorkspaceIssue", body: ["on Issue{id identifier number title url priority estimate sortOrder prioritySortOrder dueDate createdAt updatedAt startedAt completedAt canceledAt archivedAt labelIds team{id}state{id}assignee{id}creator{id}project{id}projectMilestone{id}cycle{id}parent{id}subscribers(first:1 filter:{isMe:{eq:true}}){nodes{id}}}"] }
+    ]
+  },
+  variables: {
+    ids: Schema.Array(Shared.UUID),
+    input: Shared.IssueUpdateInput
+  },
+  result: Schema.Struct({
+    /** Updates multiple issues at once. */
+    issueBatchUpdate: IssueBatchPayload
+  })
+})
+export declare namespace YunooIssueBatchUpdate {
+  export type Variables = typeof YunooIssueBatchUpdate.variables.Type
+  export type Result = typeof YunooIssueBatchUpdate.result.Type
+}
+
 /** The result of a comment mutation. */
 export const CommentPayload = Schema.Struct({
   /** Whether the operation was successful. */
@@ -1694,4 +1731,4 @@ export declare namespace YunooWorkspaceFavorites {
 }
 
 /** Every operation in LinearApi.graphql. */
-export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceSubscribedIssues, YunooWorkspaceViewIssues, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)
+export const LinearApiGraphQLGroup = GraphQLGroup.make(YunooViewer, YunooIssues, YunooIssue, YunooComments, YunooTeam, YunooIssueCreate, YunooIssueUpdate, YunooIssueBatchUpdate, YunooCommentCreate, YunooReactionCreate, YunooReactionDelete, YunooIssueReactions, YunooCommentReactions, YunooWorkspaceSubscribedIssues, YunooWorkspaceViewIssues, YunooWorkspaceIssues, YunooWorkspaceOrganization, YunooWorkspaceTeams, YunooWorkspaceStates, YunooWorkspaceLabels, YunooWorkspaceUsers, YunooWorkspaceProjectStatuses, YunooWorkspaceProjects, YunooWorkspaceMilestones, YunooWorkspaceCycles, YunooWorkspaceViews, YunooWorkspaceFavorites)

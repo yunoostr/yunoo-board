@@ -158,6 +158,11 @@ export class LinearApi extends Context.Service<
       identifier: string,
       input: IssueUpdateInput,
     ) => Effect.Effect<void, IssueTrackerError>;
+    /** One change to at most 50 issues, by id; Linear's answer as the workspace copy keeps it. */
+    readonly updateIssues: (
+      ids: ReadonlyArray<string>,
+      input: IssueUpdateInput,
+    ) => Effect.Effect<ReadonlyArray<LinearWorkspaceIssue>, IssueTrackerError>;
     readonly createComment: (input: CommentCreateInput) => Effect.Effect<void, IssueTrackerError>;
     readonly createReaction: (input: {
       readonly issueId?: string | undefined;
@@ -484,6 +489,15 @@ export const make = Effect.gen(function* () {
       Effect.flatMap(({ issueUpdate }) => applied("updateIssue", issueUpdate)),
     );
 
+  const updateIssues: LinearApi["Service"]["updateIssues"] = (ids, input) =>
+    call("updateIssues", (linear) => linear.YunooIssueBatchUpdate({ ids, input })).pipe(
+      Effect.flatMap(({ issueBatchUpdate }) =>
+        issueBatchUpdate.success
+          ? Effect.succeed(issueBatchUpdate.issues.map(toWorkspaceIssue))
+          : Effect.fail(fail("updateIssues", "failed", "Linear did not apply the change.")),
+      ),
+    );
+
   const createComment: LinearApi["Service"]["createComment"] = (input) =>
     call("createComment", (linear) => linear.YunooCommentCreate({ input })).pipe(
       Effect.flatMap(({ commentCreate }) => applied("createComment", commentCreate)),
@@ -715,6 +729,7 @@ export const make = Effect.gen(function* () {
     getTeam,
     createIssue,
     updateIssue,
+    updateIssues,
     createComment,
     createReaction,
     deleteReaction,

@@ -291,6 +291,32 @@ export type LinearViewIssuesInput = typeof LinearViewIssuesInput.Type;
 export const LinearViewIssues = Schema.Struct({ issueIds: Schema.Array(LinearId) });
 export type LinearViewIssues = typeof LinearViewIssues.Type;
 
+/**
+ * What one write changes on each issue it names; an absent field stays as it is. A status of
+ * another team stands for the issue team's status of the same name, else of the same type. A
+ * milestone also sets its project; another project clears the milestone.
+ */
+export const LinearIssueChange = Schema.Struct({
+  stateId: Schema.optional(LinearId),
+  assigneeId: Schema.optional(NullableId),
+  /** 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+  priority: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 4 }))),
+  projectId: Schema.optional(NullableId),
+  projectMilestoneId: Schema.optional(NullableId),
+  /** A label of another team than the issue's is left out for that issue. */
+  addedLabelIds: Schema.optional(Schema.Array(LinearId)),
+  removedLabelIds: Schema.optional(Schema.Array(LinearId)),
+});
+export type LinearIssueChange = typeof LinearIssueChange.Type;
+
+/** One change to one issue or to several at once, on one connected Linear account. */
+export const LinearUpdateIssuesInput = Schema.Struct({
+  accountId: Schema.optional(IssueTrackerAccountId),
+  issueIds: Schema.NonEmptyArray(LinearId).check(Schema.isMaxLength(500)),
+  change: LinearIssueChange,
+});
+export type LinearUpdateIssuesInput = typeof LinearUpdateIssuesInput.Type;
+
 /** A connected Linear account. `organization` is null until the server first reaches it. */
 export const LinearWorkspaceAccount = Schema.Struct({
   accountId: Schema.optional(IssueTrackerAccountId),
