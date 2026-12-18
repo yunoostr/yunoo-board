@@ -29,6 +29,7 @@ import { McpSchema } from "effect/ai";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as Inbox from "../inbox/Inbox.ts";
+import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -97,6 +98,7 @@ const harness = (
   const read: Array<string> = [];
   const inboxLayer = realInbox
     ? Inbox.layer.pipe(
+        Layer.provide(Layer.mock(IssueService.IssueService)({})),
         Layer.provideMerge(
           ProjectionStore.layer.pipe(
             Layer.provide(NodeCrypto.layerDigest),

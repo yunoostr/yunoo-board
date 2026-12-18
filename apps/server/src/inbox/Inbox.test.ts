@@ -4,6 +4,8 @@ import {
   EventId,
   type InboxItem,
   InboxItemId,
+  type IssueDetail,
+  IssueOperationError,
   IssueTrackerKind,
   MessageId,
   NodeId,
@@ -31,6 +33,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 
+import * as IssueService from "../issue/IssueService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -42,6 +45,72 @@ const layerStore = ProjectionStore.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
 const at = DateTime.makeUnsafe("2026-12-10T09:00:00Z");
+
+const issueDetail = (key: string, labels: ReadonlyArray<string>): IssueDetail => ({
+  tracker: IssueTrackerKind.make("linear"),
+  host: "linear.app",
+  scope: "acme",
+  key,
+  displayKey: key,
+  title: key,
+  url: `https://linear.app/acme/issue/${key}`,
+  author: null,
+  state: { category: "open", name: "Todo" },
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  closedAt: null,
+  assignees: [],
+  labels: labels.map((name) => ({ name, color: null })),
+  commentCount: 0,
+  projectId: ProjectId.make("project:inbox"),
+  projectTitle: "Inbox",
+  writable: true,
+  capabilities: {
+    create: true,
+    edit: true,
+    comment: true,
+    labels: true,
+    assignees: true,
+    reactions: false,
+    templates: false,
+    linkedPullRequests: false,
+    events: false,
+    search: true,
+  },
+  states: [],
+  viewerPermissions: { setState: true, comment: true, edit: true, labels: true, assignees: true },
+  viewer: null,
+  body: "",
+  comments: [],
+  commentsCursor: null,
+  events: [],
+  linkedPullRequests: [],
+});
+
+/** A tracker that knows the labels of the issues in `labels`, cannot read the others, and logs each read in `reads`. */
+const layerTracker = (
+  labels: Readonly<Record<string, ReadonlyArray<string>>> = {},
+  reads: Array<string> = [],
+) =>
+  Layer.mock(IssueService.IssueService)({
+    detail: (input) =>
+      Effect.suspend(() => {
+        reads.push(input.key);
+        const names = labels[input.key];
+        return names === undefined
+          ? Effect.fail(
+              new IssueOperationError({
+                operation: "detail",
+                detail: "The tracker is disconnected.",
+              }),
+            )
+          : Effect.succeed(issueDetail(input.key, names));
+      }),
+  });
+
+const layerInbox = (tracker = layerTracker()) =>
+  Inbox.layer.pipe(Layer.provide(tracker), Layer.provideMerge(layerStore));
+
 const providerInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
 
@@ -254,7 +323,7 @@ const seed = Effect.gen(function* () {
   return { question: ada, approval: bea, pr };
 });
 
-const boot = Effect.scoped(Layer.build(Inbox.layer)).pipe(
+const boot = Effect.scoped(Layer.build(Inbox.layer.pipe(Layer.provide(layerTracker())))).pipe(
   Effect.map((context) => Context.get(context, Inbox.Inbox)),
   Effect.tap((inbox) => inbox.rebuild),
 );
@@ -287,7 +356,7 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     const ready = items.find((item) => item.kind === "pr-ready");
     assert.strictEqual(ready?.pullRequest.number, 1);
     assert.strictEqual(ready?.pullRequest.headSha, "head-1");
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("lists a ready pull request only once no bot works on it in any linked thread", () =>
@@ -319,7 +388,7 @@ it.effect("lists a ready pull request only once no bot works on it in any linked
       ready.map((item) => [item.id, item.pullRequest.headSha]),
       [["pr-ready:github.com:acme/app:1", "head-1"]],
     );
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("keeps a pull request out while a linked thread without a bot awaits its checks", () =>
@@ -356,7 +425,7 @@ it.effect("keeps a pull request out while a linked thread without a bot awaits i
     const inbox = yield* Inbox.Inbox;
     yield* inbox.rebuild;
     assert.deepStrictEqual((yield* inbox.list).items, []);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("gives every decision its ask and keeps it once done", () =>
@@ -386,7 +455,7 @@ it.effect("gives every decision its ask and keeps it once done", () =>
       assert.strictEqual(done?.outcome, "answered");
       assert.deepStrictEqual(done?.ask, { type: "answer", recommended: { db: [0] } });
     }),
-  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  ).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("moves a question to Done with its outcome once it is answered in its thread", () =>
@@ -409,12 +478,15 @@ it.effect("moves a question to Done with its outcome once it is answered in its 
       yield* apply(answered);
       yield* inbox.handle(answered);
 
+      // Its bot goes on without the owner: the new count of others comes with the whole list.
       const [event] = yield* pull;
-      assert.strictEqual(event?.type === "upserted" && event.item.outcome, "answered");
-      assert.strictEqual(
-        event?.type === "upserted" && event.item.doneAt,
-        "2026-12-10T09:00:00.000Z",
-      );
+      assert.strictEqual(event?.type === "snapshot" && event.list.othersCount, 1);
+      const done =
+        event?.type === "snapshot"
+          ? event.list.items.find((item) => item.kind === "question")
+          : undefined;
+      assert.strictEqual(done?.outcome, "answered");
+      assert.strictEqual(done?.doneAt, "2026-12-10T09:00:00.000Z");
       const { items, badgeCount } = yield* inbox.list;
       assert.deepStrictEqual(kinds(items), ["approval", "pr-ready", "question"]);
       assert.deepStrictEqual(
@@ -426,7 +498,7 @@ it.effect("moves a question to Done with its outcome once it is answered in its 
       );
       assert.strictEqual(badgeCount, 2);
     }),
-  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  ).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("keeps a decision taken in the thread after a restart, with what was decided", () =>
@@ -649,7 +721,7 @@ it.effect("lists a finished bot task as an unread update that never counts in th
     const after = yield* inbox.list;
     assert.isTrue(after.items.every((item) => item.readAt !== null));
     assert.strictEqual(after.badgeCount, 0);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 const previewEvent = (threadId: ThreadId, tabId: string) => {
@@ -778,7 +850,7 @@ it.effect("retires the previews of an archived or deleted thread and skips deleg
     yield* inbox.handle(deleteEvent);
 
     assert.deepStrictEqual((yield* inbox.list).items, []);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("lists a ready preview of a bot thread until its tab closes", () =>
@@ -830,7 +902,7 @@ it.effect("lists a ready preview of a bot thread until its tab closes", () =>
 
     yield* inbox.handlePreview({ ...base, type: "closed" });
     assert.deepStrictEqual((yield* inbox.list).items, []);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("keeps read and done across a restart, and done items leave the badge", () =>
@@ -872,7 +944,7 @@ it.effect("leaves out a delegated thread's questions but keeps its approvals", (
     const { items } = yield* inbox.list;
     assert.deepStrictEqual(kinds(items), ["approval"]);
     assert.strictEqual(items[0]?.threadId, delegated.threadId);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("forgets the state of items that left while the server was down", () =>
@@ -932,7 +1004,7 @@ it.effect("follows thread events again after the event stream fails", () =>
       yield* Deferred.await(resumed);
       assert.strictEqual(yield* Ref.get(subscriptions), 2);
     }),
-  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  ).pipe(Effect.provide(layerInbox())),
 );
 
 const issueLink = (key: string, title: string): ThreadIssueLink => ({
@@ -1001,7 +1073,7 @@ it.effect("lists one item per ticket, then the next request of the ticket once d
     assert.strictEqual(done?.kind === "question" && done.outcome, "answered");
     assert.strictEqual(done?.title, "YB-12 · Inbox v2");
     assert.strictEqual(after.badgeCount, 2);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("lists a pull request linked to two threads once", () =>
@@ -1022,7 +1094,7 @@ it.effect("lists a pull request linked to two threads once", () =>
       [["pr-ready:github.com:acme/app:5", "#5 · Change 5"]],
     );
     assert.strictEqual(badgeCount, 1);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("keeps a held plan behind the more urgent request of its ticket", () =>
@@ -1053,7 +1125,7 @@ it.effect("keeps a held plan behind the more urgent request of its ticket", () =
     const { items, badgeCount } = yield* inbox.list;
     assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
     assert.strictEqual(badgeCount, 1);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("moves the read and done of a pull request from its thread ids to its own", () =>
@@ -1083,4 +1155,81 @@ it.effect("moves the read and done of a pull request from its thread ids to its 
       ["pr-ready:github.com:acme/app:1"],
     );
   }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect(
+  "leaves out a ready pull request its bot merges alone and counts it with the others",
+  () => {
+    const reads: Array<string> = [];
+    const tracker = layerTracker(
+      { "YB-20": ["risk:medium"], "YB-21": ["risk:high"], "YB-23": ["bug"] },
+      reads,
+    );
+    return Effect.gen(function* () {
+      const ready = [
+        ["medium", "YB-20", 20],
+        ["high", "YB-21", 21],
+        ["unreadable", "YB-22", 22],
+        ["unlabelled", "YB-23", 23],
+        ["no-issue", null, 24],
+      ] as const;
+      for (const [name, key, number] of ready) {
+        yield* createThread(
+          `risk-${name}`,
+          {
+            botId: BotId.make("bea"),
+            issues: key === null ? [] : [issueLink(key, `Risk ${name}`)],
+            pullRequests: [pullRequest(number, "passing")],
+          },
+          "interrupted",
+        );
+      }
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+
+      const list = yield* inbox.list;
+      assert.deepStrictEqual(
+        list.items.map((item) => item.kind === "pr-ready" && item.pullRequest.number).toSorted(),
+        [21, 22, 23, 24],
+      );
+      assert.strictEqual(list.badgeCount, 4);
+      assert.strictEqual(list.othersCount, 1);
+
+      // Read again with the pull request unchanged, the issue is not.
+      yield* inbox.refreshThread(ThreadId.make("thread:risk-medium"));
+      assert.deepStrictEqual(reads.toSorted(), ["YB-20", "YB-21", "YB-22", "YB-23"]);
+    }).pipe(Effect.provide(layerInbox(tracker)));
+  },
+);
+
+it.effect("counts the tickets a bot works on without the owner, until the bots stop", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const working = yield* createThread("working", { botId: BotId.make("ada") }, "running");
+      // A ticket with a question for the owner is not one of the others.
+      const asking = yield* createThread("asking", { botId: BotId.make("bea") }, "running");
+      yield* askQuestion(asking, "asking");
+      yield* createThread("idle", { botId: BotId.make("bea") }, "interrupted");
+      yield* createThread("no-bot", {}, "running");
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      assert.strictEqual((yield* inbox.list).othersCount, 1);
+      const pull = yield* Stream.toPull(inbox.events);
+      yield* pull;
+
+      const stopped = {
+        id: EventId.make("event:working:stopped"),
+        type: "run.updated" as const,
+        threadId: working.threadId,
+        occurredAt: at,
+        payload: firstRun(working.threadId, working.runId, "completed"),
+      };
+      yield* apply(stopped);
+      yield* inbox.handle(stopped);
+
+      const [event] = yield* pull;
+      assert.strictEqual(event?.type === "snapshot" && event.list.othersCount, 0);
+      assert.strictEqual((yield* inbox.list).othersCount, 0);
+    }),
+  ).pipe(Effect.provide(layerInbox())),
 );
