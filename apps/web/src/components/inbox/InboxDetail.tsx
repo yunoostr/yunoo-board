@@ -6,12 +6,13 @@ import ChatMarkdown from "../ChatMarkdown";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { InboxApprovalDetail } from "./InboxApprovalDetail";
-import { InboxBetweenBotsDetail, InboxBetweenBotsMessages } from "./InboxBetweenBotsDetail";
-import { InboxIssuePlan, InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
-import { useInboxAskText, useInboxReadyContext } from "./inboxAsk";
+import { InboxBetweenBotsDetail } from "./InboxBetweenBotsDetail";
+import { InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
+import { InboxDoneDetail } from "./InboxDoneDetail";
+import { useInboxAskText, useInboxDecisionText, useInboxReadyContext } from "./inboxAsk";
 import { InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
-import { inboxBouilleState, useInboxOutcomeLabel } from "./inboxKind";
+import { inboxBouilleState } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { useEnvironmentBots } from "~/state/bots";
 
@@ -45,63 +46,6 @@ function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem 
   );
 }
 
-/** What was decided, read only: the actions of a decision are gone once it is taken. */
-function InboxDecidedBody(props: {
-  readonly item: InboxItem;
-  readonly environmentId: EnvironmentId;
-}) {
-  const { item } = props;
-  const outcomeLabel = useInboxOutcomeLabel();
-  if (item.kind === "between-bots") {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium">
-          {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
-        </p>
-        <InboxBetweenBotsMessages item={item} environmentId={props.environmentId} />
-      </div>
-    );
-  }
-  if (item.kind === "issue-plan") {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-medium">
-          {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
-        </p>
-        <InboxIssuePlan item={item} />
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
-      <p className="font-medium">
-        {item.outcome === undefined ? <T>Done</T> : outcomeLabel(item.outcome)}
-      </p>
-      {item.kind === "question"
-        ? item.questions.map((question) => <p key={question.id}>{question.question}</p>)
-        : null}
-      {item.kind === "approval" && item.command !== null ? (
-        <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">
-          {item.command}
-        </pre>
-      ) : null}
-      {item.kind === "pr-ready" ? (
-        <a
-          href={item.pullRequest.url}
-          target="_blank"
-          rel="noreferrer"
-          className="text-info-foreground underline-offset-2 hover:underline"
-        >
-          {item.pullRequest.repository}#{item.pullRequest.number} {item.pullRequest.title}
-        </a>
-      ) : null}
-      {item.summary === "" || item.kind !== "approval" ? null : (
-        <p className="text-muted-foreground">{item.summary}</p>
-      )}
-    </div>
-  );
-}
-
 function InboxDetailBody(props: {
   item: InboxItem;
   environmentId: EnvironmentId;
@@ -111,7 +55,7 @@ function InboxDetailBody(props: {
 }) {
   const { item } = props;
   if (item.doneAt !== null) {
-    return <InboxDecidedBody item={item} environmentId={props.environmentId} />;
+    return <InboxDoneDetail item={item} environmentId={props.environmentId} />;
   }
   switch (item.kind) {
     case "question":
@@ -172,14 +116,19 @@ export function InboxDetail(props: {
   const { entries: botEntries } = useEnvironmentBots();
   const botById = (id: BotId) => findEnvironmentBot(botEntries, props.environmentId, id)?.bot;
   const ask = useInboxAskText(item, (id) => (id === null ? null : (botById(id)?.name ?? null)));
+  const decision = useInboxDecisionText(item, (id) =>
+    id === null ? null : (botById(id)?.name ?? null),
+  );
   const readyContext = useInboxReadyContext(item.kind === "pr-ready" ? item.pullRequest.number : 0);
   const context =
     item.kind === "pr-ready" && item.ask?.type === "merge"
       ? `${readyContext} [${item.pullRequest.repository}#${item.pullRequest.number}](${item.pullRequest.url})`
       : item.summary;
   // An item without an ask keeps its title as the heading and its summary as the context.
-  const heading = item.ask === undefined ? item.title : ask.question;
-  const showContext = context.trim() !== "" && context.trim() !== heading.trim();
+  const heading =
+    decision !== null ? `${decision}.` : item.ask === undefined ? item.title : ask.question;
+  const showContext =
+    item.doneAt === null && context.trim() !== "" && context.trim() !== heading.trim();
   const bots =
     item.ask?.type === "let-continue"
       ? [botById(item.ask.fromBotId), botById(item.ask.toBotId)]

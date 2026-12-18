@@ -11359,6 +11359,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "'이(가) 없습니다."],
   "889dc706634b035f": "폴더를 불러올 수 없습니다.",
   "5b1c5de444b1e917": "파일을 다운로드할 수 없습니다",
+  "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "이유",
   "7366f3d6b2488efc": "권한 모드",
   "084b62b9ed5d14fc": "에이전트가 이유를 밝히지 않았습니다.",
@@ -11397,6 +11398,15 @@
     ]
   ],
   "fc86ac14e1ee4b64": "봇이 메시지 없이 끝났습니다.",
+  "8392ba1f230c98b2": "A bot",
+  "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
+  "235a98637ea79b19": [["bot"], " finished"],
+  "3b1fc9cf7d8420be": [["bot"], " failed"],
+  "b18c5f40f9a9cab1": [["bot"], " was stopped"],
+  "d2c7f9c4700060e1": ["PR #", ["number"], " is merged"],
+  "f4841227d4d0886c": ["PR #", ["number"], " was closed"],
+  "fb3d26029f47d8d2": "The thread is closed",
+  "fa61940b264d8909": "You'll get a question here if it needs you.",
   "6e77c9a14fda8088": "계획에 답할 수 없습니다.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",

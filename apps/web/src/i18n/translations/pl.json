@@ -13057,6 +13057,7 @@
   "ba30c99f384b47e2": ["'", ["path"], "' nie istnieje."],
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
+  "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
   "084b62b9ed5d14fc": "Agent nie podał powodu.",
@@ -13095,6 +13096,15 @@
     ]
   ],
   "fc86ac14e1ee4b64": "Bot zakończył pracę bez wiadomości.",
+  "8392ba1f230c98b2": "A bot",
+  "bca4dabd316a3b18": [["bot"], " is working on ", ["ticket"]],
+  "235a98637ea79b19": [["bot"], " finished"],
+  "3b1fc9cf7d8420be": [["bot"], " failed"],
+  "b18c5f40f9a9cab1": [["bot"], " was stopped"],
+  "d2c7f9c4700060e1": ["PR #", ["number"], " is merged"],
+  "f4841227d4d0886c": ["PR #", ["number"], " was closed"],
+  "fb3d26029f47d8d2": "The thread is closed",
+  "fa61940b264d8909": "You'll get a question here if it needs you.",
   "6e77c9a14fda8088": "Nie udało się odpowiedzieć na plan.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",

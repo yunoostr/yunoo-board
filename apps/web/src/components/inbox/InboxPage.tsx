@@ -209,6 +209,14 @@ export function InboxPage() {
               answered={answeredElsewhere !== null}
               onSent={() => {
                 setSentRef(inboxItemRef(shown));
+                // The answered item leaves the list: the one that takes its place opens, or the
+                // last one when it was the last.
+                const sent = inboxItemRef(shown);
+                const rest = tabItems.filter((entry) => !isInboxItemRef(entry, sent));
+                const index = tabItems.findIndex((entry) => isInboxItemRef(entry, sent));
+                const next = rest[Math.min(index < 0 ? 0 : index, rest.length - 1)];
+                if (next === undefined) setSelectedRef(null);
+                else open(next);
                 setAnsweredElsewhere(null);
               }}
               onOpenThread={() =>
