@@ -22,5 +22,6 @@ export function decide(
     test_packages: string;
     test_web: boolean;
     test_server: boolean;
+    test_mobile: boolean;
   };
 };

@@ -1270,10 +1270,12 @@ if (context.update?.status === "pending") {
   process.exit(1);
 } else if (context.update === undefined) {
   const db = new DatabaseSync(paths.databasePath);
-  db.exec("PRAGMA busy_timeout = 5000;");
+  // A write blocks the event loop while it waits for the lock: keep each wait short and
+  // leave gaps, so SIGTERM's handler runs before the launcher escalates to SIGKILL.
+  db.exec("PRAGMA busy_timeout = 500;");
   db.exec("PRAGMA journal_mode = " + paths.journalMode + ";");
   const insert = db.prepare("INSERT INTO events (payload) VALUES (?)");
-  const writer = setInterval(() => insert.run("written while serving"), 1);
+  const writer = setInterval(() => insert.run("written while serving"), 10);
   const stop = () => {
     clearInterval(writer);
     insert.run("last write before stopping");

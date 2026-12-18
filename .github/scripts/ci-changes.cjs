@@ -81,7 +81,7 @@ const DESKTOP_LAUNCH = [
 // the single check:changed job, whose runtime grows with the number of changed files.
 const SHARD_THRESHOLD = 20;
 
-const OWN_TEST_JOB = new Set(["yunoo", "@yunoo/web", "@yunoo/monorepo"]);
+const OWN_TEST_JOB = new Set(["yunoo", "@yunoo/web", "@yunoo/mobile", "@yunoo/monorepo"]);
 
 function readWorkspace() {
   const patterns = [];
@@ -194,6 +194,7 @@ function decide(files, packages, full) {
       test_packages: everything ? "" : tested.map((pkg) => pkg.name).join(" "),
       test_web: has("@yunoo/web"),
       test_server: has("yunoo"),
+      test_mobile: has("@yunoo/mobile"),
     },
   };
 }

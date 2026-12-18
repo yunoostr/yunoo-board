@@ -5,6 +5,10 @@ runs:
   steps:
     - shell: bash
       run: |
+        # The jobs install Ubuntu packages only. One failing source fails all of `apt-get update`,
+        # as packages.microsoft.com did with a 403.
+        { sudo grep -rlZ 'packages\.microsoft\.com' /etc/apt/sources.list.d || true; } | xargs -0r sudo rm -f
+
         mirrors=(
           https://archive.ubuntu.com/ubuntu
           https://mirrors.edge.kernel.org/ubuntu

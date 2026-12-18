@@ -17,6 +17,8 @@ outputs:
     value: ${{ steps.detect.outputs.test_web }}
   test_server:
     value: ${{ steps.detect.outputs.test_server }}
+  test_mobile:
+    value: ${{ steps.detect.outputs.test_mobile }}
   tree:
     value: ${{ steps.detect.outputs.tree }}
   reuse:

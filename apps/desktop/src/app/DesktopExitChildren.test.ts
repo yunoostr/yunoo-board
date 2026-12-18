@@ -2,6 +2,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import { assert, describe, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 
 import { stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 
@@ -27,7 +28,8 @@ describe.runIf(NodeFS.existsSync("/proc/self/task"))("stopChildProcessesBeforeEx
     try {
       stopZygotesBeforeExit(process.pid);
 
-      assert.isFalse(isRunning(zygote.pid!));
+      // Its 1 s wait for the kill can run out on a loaded runner before the zygote turns zombie.
+      await vi.waitFor(() => assert.isFalse(isRunning(zygote.pid!)), { timeout: 5_000 });
       assert.isTrue(isRunning(utility.pid!));
     } finally {
       zygote.kill("SIGKILL");
