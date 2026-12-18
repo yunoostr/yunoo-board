@@ -13164,20 +13164,7 @@
     ],
     "."
   ],
-  "3987822f66b144cc": "Ten pull request jest już scalony.",
-  "769da2436855007c": "Ten pull request został zamknięty bez scalenia.",
-  "e43f8d9fb449f4f5": "Ten pull request znów jest szkicem.",
-  "ad6d17509555f6cf": [
-    "Ten pull request ma konflikty z ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "907d24066d62445d": "Jeden z checków nie przeszedł, więc ten pull request nie jest już gotowy do scalenia.",
-  "6c8c33f1048ef1bb": "Checki znów działają. Scalenie będzie możliwe, gdy przejdą.",
-  "1942a9c3522f9a74": "Nie możesz scalić tego pull requesta stąd.",
+  "389b2d527217bb9c": "This pull request changed. It comes back here once it is ready again.",
   "e6485aea7994eee9": [
     "Pull request #",
     {
@@ -13186,7 +13173,6 @@
     }
   ],
   "3ac8ed47fe50bd34": "Tytuł",
-  "63793e941ce016f1": "Checki",
   "e39a57514be028e9": "Recenzja",
   "2d92898eb1772bb9": "Brak recenzji",
   "c380cf74bf42acaf": [

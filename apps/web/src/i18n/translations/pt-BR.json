@@ -12152,20 +12152,7 @@
     ],
     "."
   ],
-  "3987822f66b144cc": "Esta pull request já foi mesclada.",
-  "769da2436855007c": "Esta pull request foi fechada sem ser mesclada.",
-  "e43f8d9fb449f4f5": "Esta pull request voltou a ser rascunho.",
-  "ad6d17509555f6cf": [
-    "Esta pull request tem conflitos com ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "907d24066d62445d": "Um check falhou, então esta pull request não está mais pronta para mesclar.",
-  "6c8c33f1048ef1bb": "Os checks estão rodando de novo. O merge abre quando passarem.",
-  "1942a9c3522f9a74": "Você não pode mesclar esta pull request daqui.",
+  "389b2d527217bb9c": "This pull request changed. It comes back here once it is ready again.",
   "e6485aea7994eee9": [
     "Pull request #",
     {
@@ -12174,7 +12161,6 @@
     }
   ],
   "3ac8ed47fe50bd34": "Título",
-  "63793e941ce016f1": "Checks",
   "e39a57514be028e9": "Revisão",
   "2d92898eb1772bb9": "Sem revisão",
   "c380cf74bf42acaf": [

@@ -12109,20 +12109,7 @@
     ],
     "."
   ],
-  "3987822f66b144cc": "Esta pull request ya está fusionada.",
-  "769da2436855007c": "Esta pull request se cerró sin fusionarse.",
-  "e43f8d9fb449f4f5": "Esta pull request volvió a borrador.",
-  "ad6d17509555f6cf": [
-    "Esta pull request tiene conflictos con ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "907d24066d62445d": "Un check falló, así que esta pull request ya no está lista para fusionar.",
-  "6c8c33f1048ef1bb": "Los checks se están ejecutando de nuevo. Podrás fusionar cuando pasen.",
-  "1942a9c3522f9a74": "No puedes fusionar esta pull request desde aquí.",
+  "389b2d527217bb9c": "This pull request changed. It comes back here once it is ready again.",
   "e6485aea7994eee9": [
     "Pull request #",
     {
@@ -12131,7 +12118,6 @@
     }
   ],
   "3ac8ed47fe50bd34": "Título",
-  "63793e941ce016f1": "Checks",
   "e39a57514be028e9": "Revisión",
   "2d92898eb1772bb9": "Sin revisión",
   "c380cf74bf42acaf": [
