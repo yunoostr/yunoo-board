@@ -17,6 +17,10 @@ outputs:
     value: ${{ steps.detect.outputs.test_web }}
   test_server:
     value: ${{ steps.detect.outputs.test_server }}
+  tree:
+    value: ${{ steps.detect.outputs.tree }}
+  reuse:
+    value: ${{ steps.detect.outputs.reuse }}
 runs:
   using: composite
   steps:
@@ -25,8 +29,15 @@ runs:
       env:
         EVENT_NAME: ${{ github.event_name }}
         BEFORE_SHA: ${{ github.event.before }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -uo pipefail
+
+        # The tree `check` records a full pass under, and a push to main looks for.
+        echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        if [[ "$EVENT_NAME" == push ]]; then
+          .github/scripts/ci-full-pass.sh | tee -a "$GITHUB_OUTPUT"
+        fi
 
         decide() {
           node .github/scripts/ci-changes.cjs "$@" | tee -a "$GITHUB_OUTPUT"
