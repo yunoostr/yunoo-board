@@ -9,6 +9,10 @@ on:
   push:
     branches:
       - main
+  # Every night, the full suite on main, never reusing a pull request's result: the
+  # backstop for what a push to main skips (`reuse`) and what a small PR does not run.
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Pushes to main (and manual runs) run the full suite below, which blocks
+  # Pushes to main, the nightly run and manual runs run the full suite below, which blocks
   # nothing. A pull request runs `check_changed` for a small change, or the same
   # jobs as main for one that touches 20 or more packages (`sharded`, decided by
   # .github/scripts/ci-changes.cjs). A pull request that touches the app's launch

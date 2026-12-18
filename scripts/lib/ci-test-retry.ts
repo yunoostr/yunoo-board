@@ -19,9 +19,9 @@ export const retriedTestWarning: Reporter = {
   },
 };
 
-// CI retries the server and web browser suites once, for flaky tests not fixed yet. A test that
+// GitHub Actions retries the server and web browser suites once, for flaky tests not fixed yet. A test that
 // fails twice still fails the run. Local runs never retry, so a flaky test shows up there.
-export const ciTestRetry = process.env.CI ? 1 : 0;
+export const ciTestRetry = process.env.GITHUB_ACTIONS ? 1 : 0;
 
 // The defaults Vitest picks on GitHub Actions, plus the warning above. Locally, Vitest's own pick.
 export const ciTestReporters: Pick<TestUserConfig, "reporters"> = process.env.GITHUB_ACTIONS

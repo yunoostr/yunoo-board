@@ -126,7 +126,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     testTimeout: 60_000,
     allowOnly: !process.env.CI,
-    // Flaky tests are fixed, not retried. CI retries the server and web browser suites once,
+    // Flaky tests are fixed, not retried. GitHub Actions retries the server and web browser suites once,
     // with a warning (scripts/lib/ci-test-retry.ts).
     retry: 0,
     fakeTimers: {
