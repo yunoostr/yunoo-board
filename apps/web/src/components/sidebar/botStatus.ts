@@ -35,11 +35,19 @@ export function botThreads(
 /**
  * The list's threads without the ones filed under a bot (its own, its workers, their subagents),
  * through the same `botThreads` the Bots section uses. Pinned ones stay.
+ * `bots` is null while the bot list has not arrived: the threads that name a bot are hidden already,
+ * so they never flash in the list; workers and subagents join once it is there.
  */
 export function withoutBotThreads<T extends BotThread>(
   shells: ReadonlyArray<T>,
-  bots: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly bot: Pick<Bot, "id"> }>,
+  bots: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly bot: Pick<Bot, "id">;
+  }> | null,
 ): ReadonlyArray<T> {
+  if (bots === null) {
+    return shells.filter((thread) => thread.source.botId === undefined || thread.pinnedAt != null);
+  }
   const hidden = new Set<BotThread>();
   for (const { environmentId, bot } of bots) {
     for (const thread of botThreads(shells, environmentId, bot.id)) hidden.add(thread);

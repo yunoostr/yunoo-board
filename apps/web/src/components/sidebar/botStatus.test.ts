@@ -430,4 +430,35 @@ describe("withoutBotThreads", () => {
     );
     expect(withoutBotThreads(shells, [])).toEqual(shells);
   });
+
+  const ids = (list: ReadonlyArray<{ id: string }>) => list.map((entry) => entry.id);
+
+  it("lists a pinned bot thread, and hides the subagent of a worker", () => {
+    const shells = [
+      thread("pinned", { source: { botId: arthur }, pinnedAt: "2026-12-10T10:00:00.000Z" }),
+      thread("mine", { source: { botId: arthur } }),
+      thread("worker", {
+        source: { spawnedBy: { threadId: "mine" } },
+        lineage: { relationshipToParent: "worker" },
+      }),
+      thread("sub", { lineage: { relationshipToParent: "subagent", parentThreadId: "worker" } }),
+    ];
+    const bots = [{ environmentId, bot: { id: arthur } }];
+    expect(ids(withoutBotThreads(shells, bots))).toEqual(["pinned"]);
+  });
+
+  it("keeps the threads of a bot that lives in another environment", () => {
+    const shells = [thread("mine", { source: { botId: arthur } })];
+    const bots = [{ environmentId: EnvironmentId.make("remote"), bot: { id: arthur } }];
+    expect(ids(withoutBotThreads(shells, bots))).toEqual(["mine"]);
+  });
+
+  it("hides the threads that name a bot while the bot list has not loaded, but not the pinned", () => {
+    const shells = [
+      thread("mine", { source: { botId: arthur } }),
+      thread("pinned", { source: { botId: arthur }, pinnedAt: "2026-12-10T10:00:00.000Z" }),
+      thread("plain"),
+    ];
+    expect(ids(withoutBotThreads(shells, null))).toEqual(["pinned", "plain"]);
+  });
 });
