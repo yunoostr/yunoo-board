@@ -18,6 +18,7 @@ import { useState } from "react";
 
 import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import { inboxDecision } from "~/state/inbox";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { Button } from "../ui/button";
@@ -145,6 +146,8 @@ export function InboxQuestionDetail(props: {
   onSent: () => void;
 }) {
   const { item } = props;
+  const gt = useGT();
+  const decision$ = inboxDecision(props.environmentId, item);
   const [edits, setEdits] = useState<Drafts>({});
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,13 +170,18 @@ export function InboxQuestionDetail(props: {
     if (answers === null || sending || !resumable) return;
     setSending(true);
     setError(null);
+    decision$.begin("answered");
     props.onSent();
     const result = await respond({
       environmentId: props.environmentId,
       input: { threadId: item.threadId, requestId: item.requestId, answers },
     });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
+    if (result._tag === "Failure") {
+      const message = isAtomCommandInterrupted(result)
+        ? null
+        : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? null);
+      decision$.rollback(gt`The answer was not sent`, message);
+      setError(message);
       setSending(false);
     }
   };

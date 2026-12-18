@@ -53,6 +53,27 @@ export const inboxItemRef = (entry: EnvironmentInboxItem): InboxItemRef => ({
 export const isInboxItemRef = (entry: EnvironmentInboxItem, ref: InboxItemRef | null) =>
   ref !== null && entry.environmentId === ref.environmentId && entry.item.id === ref.id;
 
+/** A decision sent and not yet published by the server: the item reads as done meanwhile. */
+export interface SentInboxDecision extends InboxItemRef {
+  readonly outcome: NonNullable<InboxItem["outcome"]>;
+  readonly doneAt: string;
+}
+
+/** Items just answered, as done; the server's own decision (same id, already done) wins. */
+export const withSentDecisions = (
+  environmentId: EnvironmentId,
+  items: ReadonlyArray<InboxItem>,
+  sent: ReadonlyArray<SentInboxDecision>,
+): ReadonlyArray<InboxItem> =>
+  sent.length === 0
+    ? items
+    : items.map((item) => {
+        const decision = sent.find((d) => d.environmentId === environmentId && d.id === item.id);
+        return decision === undefined || item.doneAt !== null
+          ? item
+          : { ...item, doneAt: decision.doneAt, outcome: decision.outcome };
+      });
+
 /** One string for an id of an environment, for filters and group keys that hold strings. */
 export const environmentKey = (environmentId: EnvironmentId, id: string) =>
   `${environmentId}/${id}`;

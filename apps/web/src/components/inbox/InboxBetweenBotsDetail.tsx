@@ -13,7 +13,7 @@ import {
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-import { inboxEnvironment } from "~/state/inbox";
+import { inboxEnvironment, inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
@@ -21,7 +21,7 @@ import { Textarea } from "../ui/textarea";
 import { InboxBotExchange } from "./InboxBotExchange";
 
 /** The whole exchange, oldest first, folded. */
-export function InboxBetweenBotsMessages(props: {
+function InboxBetweenBotsMessages(props: {
   item: InboxBetweenBotsItem;
   environmentId: EnvironmentId;
 }) {
@@ -37,6 +37,7 @@ export function InboxBetweenBotsDetail(props: {
   const gt = useGT();
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideBetweenBots, { reportFailure: false });
+  const decision$ = inboxDecision(environmentId, item);
   const [text, setText] = useState("");
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,12 +46,22 @@ export function InboxBetweenBotsDetail(props: {
     if (!canDecide || deciding) return;
     setDeciding(true);
     setError(null);
+    decision$.begin(
+      input.decision === "continue"
+        ? "continued"
+        : input.decision === "stop"
+          ? "stopped"
+          : "answered",
+    );
+    props.onSent();
     const result = await decide({ environmentId, input });
-    if (result._tag === "Success") return props.onSent();
+    if (result._tag === "Success") return;
     setDeciding(false);
-    if (isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The exchange couldn't be updated.`);
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    const message =
+      failure instanceof Error ? failure.message : gt`The exchange couldn't be updated.`;
+    decision$.rollback(gt`The answer was not sent`, message);
+    if (failure !== null) setError(message);
   };
 
   const disabled = !canDecide || deciding;

@@ -11,14 +11,14 @@ import {
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 
-import { inboxEnvironment } from "~/state/inbox";
+import { inboxEnvironment, inboxDecision } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
-export function InboxIssuePlan(props: { item: InboxIssuePlanItem }) {
+function InboxIssuePlan(props: { item: InboxIssuePlanItem }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
       <p className="text-xs font-medium text-muted-foreground">{props.item.identifier}</p>
@@ -36,6 +36,7 @@ export function InboxIssuePlanDetail(props: {
   const gt = useGT();
   const canDecide = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const decide = useAtomCommand(inboxEnvironment.decideIssuePlan, { reportFailure: false });
+  const decision$ = inboxDecision(environmentId, item);
   const [text, setText] = useState("");
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,12 +45,15 @@ export function InboxIssuePlanDetail(props: {
     if (!canDecide || deciding) return;
     setDeciding(true);
     setError(null);
+    decision$.begin(input.decision === "approve" ? "approved" : "changes-requested");
+    props.onSent();
     const result = await decide({ environmentId, input });
-    if (result._tag === "Success") return props.onSent();
+    if (result._tag === "Success") return;
     setDeciding(false);
-    if (isAtomCommandInterrupted(result)) return;
-    const failure = squashAtomCommandFailure(result);
-    setError(failure instanceof Error ? failure.message : gt`The plan couldn't be answered.`);
+    const failure = isAtomCommandInterrupted(result) ? null : squashAtomCommandFailure(result);
+    const message = failure instanceof Error ? failure.message : gt`The plan couldn't be answered.`;
+    decision$.rollback(gt`The answer was not sent`, message);
+    if (failure !== null) setError(message);
   };
 
   const disabled = !canDecide || deciding;
