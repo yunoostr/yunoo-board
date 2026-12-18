@@ -546,6 +546,10 @@ export const PullRequestSummary = Schema.Struct({
   /** Null when the host says the pull request is in no stack; absent when the read did not ask. */
   stack: Schema.optional(Schema.NullOr(PullRequestStackMembership)),
   headSha: Schema.optional(TrimmedNonEmptyString),
+  /** The commit of the newest visible approval; null when none or changes are requested. */
+  approvedHeadSha: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  /** Absent when the host does not report review threads or the read did not count them all. */
+  unresolvedReviewThreads: Schema.optional(NonNegativeInt),
   /** Absent means the read did not report auto-merge state, not that it is off. */
   autoMergeEnabled: Schema.optional(Schema.Boolean),
   autoMergeMethod: Schema.optional(PullRequestMergeMethod),

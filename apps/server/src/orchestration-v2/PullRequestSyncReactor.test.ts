@@ -19,7 +19,7 @@ import {
   type PullRequestSummary,
   type ThreadPullRequestKey,
   type ThreadPullRequestLink,
-  type ThreadPullRequestSnapshot,
+  ThreadPullRequestSnapshot,
 } from "@yunoo/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -29,6 +29,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
+import * as Schema from "effect/Schema";
 import { TestClock } from "effect/testing";
 
 import * as GitManager from "../git/GitManager.ts";
@@ -51,6 +52,8 @@ type ChecksReopenCommand = Extract<
   OrchestrationV2InternalCommand,
   { readonly type: "thread.pull-request-watch.checks-reopen" }
 >;
+
+const decodeSnapshot = Schema.decodeUnknownSync(ThreadPullRequestSnapshot);
 
 const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(1));
 
@@ -580,6 +583,59 @@ describe("PullRequestSyncReactor", () => {
           commands.map((command) => command.snapshot.mergeability),
           ["mergeable"],
         );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("follows the head, its approval and open review threads into the snapshot", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      // Saved before the review fields existed.
+      const saved = decodeSnapshot({
+        state: "open",
+        title: "Pull request",
+        headBranch: "feature",
+        baseBranch: "main",
+        isDraft: false,
+        updatedAt: NOW,
+        syncedAt: NOW,
+        closedAt: null,
+        mergedAt: null,
+      });
+      const review = { headSha: "head2", approvedHeadSha: "head2" };
+      const answers = yield* Ref.make<ReadonlyArray<Partial<PullRequestSummary>>>([
+        { ...review, unresolvedReviewThreads: 1 },
+        { ...review, unresolvedReviewThreads: 1 },
+        { ...review, unresolvedReviewThreads: 0 },
+      ]);
+      const fixture = yield* makeHarness({
+        snapshot: makeSnapshot([makeThread("one", { pullRequests: [makeLink(42, saved)] })]),
+        summary: (input) =>
+          Ref.modify(answers, ([next = {}, ...rest]) => [
+            makeSummary(input, { updatedAt: NOW, ...next }),
+            rest,
+          ]),
+      });
+
+      yield* Effect.gen(function* () {
+        const reactor = yield* startAndSweep(fixture);
+        const reviewOf = (command: SyncCommand) => ({
+          headSha: command.snapshot.headSha,
+          approvedHeadSha: command.snapshot.approvedHeadSha,
+          unresolvedReviewThreads: command.snapshot.unresolvedReviewThreads,
+        });
+        const first = yield* Ref.get(fixture.syncCommands);
+        assert.deepStrictEqual(first.map(reviewOf), [{ ...review, unresolvedReviewThreads: 1 }]);
+        yield* Ref.update(fixture.snapshots, (snapshot) => applySync(snapshot, first));
+
+        yield* sweepAgain(fixture, reactor);
+        assert.strictEqual((yield* Ref.get(fixture.syncCommands)).length, 1);
+
+        // Resolving the last thread moves neither the head nor updatedAt.
+        yield* sweepAgain(fixture, reactor);
+        assert.deepStrictEqual((yield* Ref.get(fixture.syncCommands)).slice(1).map(reviewOf), [
+          { ...review, unresolvedReviewThreads: 0 },
+        ]);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

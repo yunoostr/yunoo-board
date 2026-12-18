@@ -14,12 +14,13 @@ import {
   toPullRequestActivityPage,
   toPullRequestCore,
   toPullRequestRows,
+  toPullRequestSummary,
   toReviewerCandidates,
   toReviewThreadCommentsPage,
   toReviewThreadPage,
   toViewerPermissions,
 } from "./gitHubPullRequestJson.ts";
-import { PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
+import { PullRequestSummary, PullRequestWatchFingerprint } from "./pullRequestBatches.graphql.ts";
 import {
   PullRequestActivity,
   PullRequestCore,
@@ -1245,5 +1246,94 @@ describe("pull request watch fingerprints", () => {
     // GitHub's totalCount counts every timeline item, whatever itemTypes asks for.
     const queued = fingerprint({ ...base, timelineItems: 4 });
     expect(queued.status).toBe(before.status);
+  });
+});
+
+const decodeSummaryResult = Schema.decodeUnknownSync(PullRequestSummary.result);
+
+describe("pull request summary decoding", () => {
+  const review = (state: string, oid: string, submittedAt: string, isMinimized = false) => ({
+    state,
+    isMinimized,
+    author: { __typename: "Bot", login: "reviewer" },
+    submittedAt,
+    commit: { oid },
+  });
+  const summarize = (fields: Record<string, unknown>) =>
+    toPullRequestSummary(
+      decodeSummaryResult({
+        repository: {
+          pullRequest: {
+            number: 7,
+            title: "Read review threads",
+            url: "https://github.com/yunoostr/yunoo-board/pull/7",
+            state: "OPEN",
+            isDraft: false,
+            mergeable: "MERGEABLE",
+            reviewDecision: null,
+            additions: 1,
+            deletions: 0,
+            changedFiles: 1,
+            updatedAt: "2026-12-01T00:00:00Z",
+            mergedAt: null,
+            closedAt: null,
+            headRefName: "feat/threads",
+            headRefOid: "head2",
+            baseRefName: "main",
+            author: null,
+            latestReviews: { nodes: [] },
+            reviewThreads: { totalCount: 0, nodes: [] },
+            commits: { nodes: [] },
+            ...fields,
+          },
+        },
+      }).repository!.pullRequest!,
+    );
+
+  it("names the head commit and the commit the newest visible approval was given on", () => {
+    const onHead = summarize({
+      reviewDecision: "APPROVED",
+      latestReviews: {
+        nodes: [
+          review("APPROVED", "head1", "2026-12-01T10:00:00Z"),
+          review("APPROVED", "head2", "2026-12-01T12:00:00Z"),
+          review("APPROVED", "head3", "2026-12-01T13:00:00Z", true),
+          review("COMMENTED", "head2", "2026-12-01T14:00:00Z"),
+        ],
+      },
+    });
+    expect(onHead.headSha).toBe("head2");
+    expect(onHead.approvedHeadSha).toBe("head2");
+
+    const pushedSince = summarize({
+      headRefOid: "head3",
+      latestReviews: { nodes: [review("APPROVED", "head2", "2026-12-01T12:00:00Z")] },
+    });
+    expect(pushedSince.headSha).toBe("head3");
+    expect(pushedSince.approvedHeadSha).toBe("head2");
+  });
+
+  it("has no approved commit when there is no approval or changes are requested", () => {
+    expect(summarize({}).approvedHeadSha).toBeNull();
+    const blocked = summarize({
+      reviewDecision: "CHANGES_REQUESTED",
+      latestReviews: { nodes: [review("APPROVED", "head2", "2026-12-01T12:00:00Z")] },
+    });
+    expect(blocked.approvedHeadSha).toBeNull();
+  });
+
+  it("counts open review threads, and leaves the count out past the hundred it reads", () => {
+    const threads = (resolved: ReadonlyArray<boolean>, totalCount = resolved.length) => ({
+      reviewThreads: { totalCount, nodes: resolved.map((isResolved) => ({ isResolved })) },
+    });
+    expect(summarize(threads([true, false])).unresolvedReviewThreads).toBe(1);
+    expect(summarize(threads([true, true])).unresolvedReviewThreads).toBe(0);
+    const truncated = summarize(
+      threads(
+        Array.from({ length: 100 }, () => true),
+        101,
+      ),
+    );
+    expect(truncated).not.toHaveProperty("unresolvedReviewThreads");
   });
 });

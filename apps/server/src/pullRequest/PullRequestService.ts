@@ -2133,6 +2133,13 @@ export const make = Effect.gen(function* () {
       : { rebaseRequired: changeRequest.rebaseRequired }),
     ...(changeRequest.stack === undefined ? {} : { stack: changeRequest.stack }),
     ...(changeRequest.headSha?.trim() ? { headSha: changeRequest.headSha.trim() } : {}),
+    ...("approvedHeadSha" in changeRequest && changeRequest.approvedHeadSha !== undefined
+      ? { approvedHeadSha: changeRequest.approvedHeadSha?.trim() || null }
+      : {}),
+    ...("unresolvedReviewThreads" in changeRequest &&
+    changeRequest.unresolvedReviewThreads !== undefined
+      ? { unresolvedReviewThreads: changeRequest.unresolvedReviewThreads }
+      : {}),
     ...(changeRequest.autoMergeEnabled === undefined
       ? {}
       : { autoMergeEnabled: changeRequest.autoMergeEnabled }),
