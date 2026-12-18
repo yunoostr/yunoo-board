@@ -41,7 +41,7 @@ const environmentInboxAtom = Atom.make((get): EnvironmentInbox => {
   let answered = 0;
   for (const environmentId of connected) {
     const list = inboxEnvironment.list({ environmentId, input: {} });
-    const items = get(environmentQueryDataAtom(list));
+    const items = get(environmentQueryDataAtom(list))?.items ?? null;
     if (items !== null || get(list)._tag !== "Initial") answered += 1;
     if (items !== null) lists.push({ environmentId, items });
   }

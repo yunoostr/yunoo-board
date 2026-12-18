@@ -669,7 +669,7 @@ const make = Effect.gen(function* () {
 
   const list: Inbox["Service"]["list"] = Effect.sync(() => {
     const items = allItems();
-    return { items, badgeCount: inboxBadgeCount(items) };
+    return { items, badgeCount: inboxBadgeCount(items), othersCount: 0 };
   });
 
   const events: Inbox["Service"]["events"] = Stream.unwrap(
