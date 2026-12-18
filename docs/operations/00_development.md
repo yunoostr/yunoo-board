@@ -51,6 +51,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 ## Checks
 
+- A small PR does not run the server, web and mobile tests of dependent packages in CI; large PRs, main and the nightly run catch those.
 - `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, React Compiler coverage, and actionlint when a workflow changes).
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
@@ -63,10 +64,10 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 Every push and run notifies the account that triggered it, so keep CI quiet.
 
 - Open the PR as a draft. CI does not run on a draft. Mark it ready when `vp run check:changed` passes locally and the batch of changes is complete.
-- Push once per batch of fixes, not once per attempt. Update the branch only when GitHub reports a conflict or you are asked to (the coordinator updates it before merging).
+- Push once per batch of fixes, not once per attempt. Update the branch only when GitHub reports a conflict or you are asked to (the person merging updates it first).
 - Prove things locally first: tests, `actionlint`, `scripts/vps-sim/vps.sh up --base ubuntu|debian`, a fake `gh` on `PATH`.
 - Prove a failure with a green test that expects it (like `scripts/rehearse-desktop-update.ts --expect-refusal`), not an `exit 1` step.
-- Start a GitHub run only for what needs a GitHub runner (signing, Windows, arm64). Never start a run that is meant to be red. Do not re-run a red run until the cause is fixed and proven locally.
+- Start a GitHub run only for what needs a GitHub runner (signing, Windows, arm64). Never start a run that is meant to be red. Do not re-run a red run until the cause is fixed and proven locally. Never re-run a run created while the PR was a draft.
 - For a release, use "Re-run failed jobs", never "Re-run all jobs".
 
 ## Agent rules for dev servers and test data
