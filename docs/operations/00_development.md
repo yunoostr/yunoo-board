@@ -51,7 +51,7 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 
 ## Checks
 
-- `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, and React Compiler coverage).
+- `vp run check:changed` — CI's fast checks for your branch (format, lint, knip, i18n catalogs, affected typechecks, nearby tests, React Compiler coverage, and actionlint when a workflow changes).
 - Focused iteration: `vp test run <files>`, `vp lint <files>`, `vp run --filter <pkg> typecheck`, `vp run knip:check`, `vp run lint:mobile`.
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Run `node -e` snippets from the owning package; `effect` does not resolve from the repo root.
@@ -148,3 +148,7 @@ On Windows, build two versions with `YUNOO_DESKTOP_LOCAL_UPDATE_FEED=1`. Put the
 ### Testing an SSH environment with a dev app
 
 A dev desktop app's version is Electron's, so it asks the server for no release by that number. It runs the `yunoo` already installed on the server (`install.sh`), whatever its version, and downloads the latest published release only when there is none. Set `YUNOO_DEV_REMOTE_YUNOO_VERSION=<version>` to pin a published version, or `YUNOO_DEV_REMOTE_YUNOO_SERVER_ENTRY_PATH` to run a source checkout on a server that has Node. A packaged app always installs its own exact version.
+
+## Main alert
+
+`.github/workflows/main-alert.yml` watches CI, Release and VPS install. A failed run on `main` (or of Release on a `v*` tag) opens the issue "main is red", which mentions the owner, or comments on it when it is open. The issue closes when each workflow it names has a green run. Cancelled runs are ignored. The decision is `.github/scripts/main-alert.cjs`; `node --test .github/scripts/main-alert.test.cjs` checks it with JSON events and a fake `gh`.

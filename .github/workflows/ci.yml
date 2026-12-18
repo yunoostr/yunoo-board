@@ -122,6 +122,10 @@ jobs:
       - name: Check generated brand icons
         run: vp run icons:check
 
+      # Pinned and checksummed; `check:changed` runs it when a workflow changes.
+      - name: Lint the workflows
+        run: .github/scripts/actionlint.sh
+
       - name: Check
         run: vp check
 

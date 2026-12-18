@@ -2,7 +2,7 @@
 // Runs CI's fast checks for this branch's changes: format and lint of the
 // changed files, knip, generated GraphQL operations, i18n catalogs, brand icons, typecheck of the affected
 // packages and their dependents, the test files beside the changed files, and
-// the cross-file checks those miss (agent context budget, React Compiler
+// actionlint on changed workflows, the cross-file checks those miss (agent context budget, React Compiler
 // coverage of the changed client files).
 // A dependency change also gets the unused-patch install check below. CI still
 // runs the full test suites and the jobs listed in the summary.
@@ -626,6 +626,13 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
       file.endsWith("ic_launcher_foreground.png") ||
       file.endsWith("AppIcon.icon/icon.json"),
   );
+  // CI's Lint job runs actionlint, from a pinned release, on the workflows.
+  const runActionlint = files.some(
+    (file) =>
+      file.startsWith(".github/workflows/") ||
+      file === ".github/actionlint.yaml" ||
+      file === ".github/scripts/actionlint.sh",
+  );
   const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
   const typecheckWorkers = Math.min(concurrency, affected.length);
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
@@ -642,6 +649,9 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...graphql.map((dir) =>
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),
+    ...(runActionlint
+      ? [command("actionlint", ["exec", "bash", ".github/scripts/actionlint.sh"])]
+      : []),
     ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
     ...(runIcons ? [command("icons", ["run", "icons:check"])] : []),
     ...(affected.length > 0

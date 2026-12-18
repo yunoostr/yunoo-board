@@ -2,7 +2,8 @@ name: Update rehearsal
 
 # Builds a version N and N+1 of the desktop app, installs N, serves N+1 on a local feed and
 # checks that "Restart to update" brings the app back as N+1. Nothing is published.
-# The Linux and Windows jobs need no secret and run only when dispatched, from any branch.
+# Run it by hand: it never runs on a pull request. The Linux and Windows jobs need no secret and run
+# from any branch; macOS needs the release environment and runs from main only.
 on:
   workflow_dispatch:
     inputs:
@@ -20,17 +21,6 @@ on:
           - valid
           - wrong-sha512
         default: valid
-  pull_request:
-    paths:
-      - apps/desktop/src/updates/**
-      - apps/desktop/src/electron/ElectronUpdater.ts
-      - scripts/build-desktop-artifact.ts
-      - scripts/merge-*update-manifests.ts
-      - scripts/rehearse-desktop-update.ts
-      - scripts/mock-update-server.ts
-      - .github/workflows/release.yml
-      - .github/workflows/update-rehearsal.yml
-      - .github/actions/setup-desktop-build/**
 
 concurrency:
   group: update-rehearsal-${{ github.ref }}-${{ inputs.feed }}
@@ -44,17 +34,6 @@ env:
   REHEARSAL_TO: 0.0.2
 
 jobs:
-  # The release environment holds the Developer ID certificate and accepts only main and v* tags.
-  macos-needs-main:
-    name: macOS (skipped)
-    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - name: Explain the skip
-        run: |
-          echo "::notice::macOS rehearsal needs the release environment: run it from main."
-
   # Squirrel.Mac installs an update only when it is signed by the same Developer ID as the
   # running app, so the macOS rehearsal must sign both builds:
   # https://github.com/Squirrel/Squirrel.Mac#code-signing
@@ -169,7 +148,7 @@ jobs:
           set -euo pipefail
           leaked=$(compgen -e | grep -E '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)' || true)
           if [[ -n "$leaked" ]]; then
-            echo "::error::Signing variables leaked past the build steps: $(echo $leaked)"
+            echo "::error::Signing variables leaked past the build steps: ${leaked//$'\n'/ }"
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/update-rehearsal"
@@ -277,7 +256,7 @@ jobs:
         run: |
           wrong=$(printf wrong | openssl dgst -sha512 -binary | base64 -w0)
           sed -i -E "s|^( *sha512: ).*|\1$wrong|" "$RUNNER_TEMP/feed/latest-linux.yml"
-          echo "::warning::The feed serves a wrong sha512: this run must fail with the app still at $REHEARSAL_FROM."
+          echo "::warning::The feed serves a wrong sha512: the app must refuse it and stay at $REHEARSAL_FROM."
 
       - name: Start the update feed
         run: |
@@ -298,19 +277,27 @@ jobs:
       - name: Rehearse the AppImage update
         env:
           YUNOO_HOME: ${{ runner.temp }}/yunoo-home-appimage
+          FEED: ${{ inputs.feed }}
         run: |
           set -euo pipefail
           appimage="$HOME/Applications/$(basename "$RUNNER_TEMP"/release-n/*.AppImage)"
           mkdir -p "$HOME/Applications"
           cp "$RUNNER_TEMP"/release-n/*.AppImage "$appimage"
           chmod +x "$appimage"
-          xvfb-run -a node scripts/rehearse-desktop-update.ts --executable "$appimage" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal/appimage"
-          cmp "$appimage" "$RUNNER_TEMP"/feed/*.AppImage
-          echo "$appimage is now N+1's AppImage."
+          args=(--executable "$appimage" --expect-version "$REHEARSAL_TO" --artifacts-dir "$RUNNER_TEMP/update-rehearsal/appimage")
+          if [[ "$FEED" == wrong-sha512 ]]; then
+            args+=(--expect-checksum-refusal)
+          fi
+          xvfb-run -a node scripts/rehearse-desktop-update.ts "${args[@]}"
+          if [[ "$FEED" != wrong-sha512 ]]; then
+            cmp "$appimage" "$RUNNER_TEMP"/feed/*.AppImage
+            echo "$appimage is now N+1's AppImage."
+          fi
 
       # apt owns a .deb install: the app only announces N+1, then apt installs it as a user would.
       # The AppImage step's app may still run, so this one has its own ports and profile.
       - name: Rehearse the .deb update
+        if: inputs.feed != 'wrong-sha512'
         env:
           YUNOO_HOME: ${{ runner.temp }}/yunoo-home-deb
           XDG_CONFIG_HOME: ${{ runner.temp }}/xdg-config-deb
@@ -404,7 +391,7 @@ jobs:
         run: |
           wrong=$(printf wrong | openssl dgst -sha512 -binary | base64 -w0)
           sed -i -E "s|^( *sha512: ).*|\1$wrong|" "$RUNNER_TEMP/feed/latest.yml"
-          echo "::warning::The feed serves a wrong sha512: this run must fail with the app still at $REHEARSAL_FROM."
+          echo "::warning::The feed serves a wrong sha512: the app must refuse it and stay at $REHEARSAL_FROM."
 
       - name: Upload builds
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -472,6 +459,8 @@ jobs:
 
       # A process started in an earlier step may not outlive it on Windows, so the feed runs here.
       - name: Rehearse the update
+        env:
+          FEED: ${{ inputs.feed }}
         run: |
           $out = "$env:RUNNER_TEMP\update-rehearsal"
           New-Item -ItemType Directory -Force $out | Out-Null
@@ -484,13 +473,16 @@ jobs:
               try { Invoke-WebRequest "http://localhost:$env:YUNOO_DESKTOP_MOCK_UPDATE_SERVER_PORT/latest.yml" | Out-Null; $ready = $true; break } catch { Start-Sleep 1 }
             }
             if (-not $ready) { throw "The update feed did not start." }
-            node scripts/rehearse-desktop-update.ts --executable "$env:REHEARSAL_EXECUTABLE" --expect-version "$env:REHEARSAL_TO" --artifacts-dir $out
+            $rehearse = @('scripts/rehearse-desktop-update.ts', '--executable', $env:REHEARSAL_EXECUTABLE, '--expect-version', $env:REHEARSAL_TO, '--artifacts-dir', $out)
+            if ($env:FEED -eq 'wrong-sha512') { $rehearse += '--expect-checksum-refusal' }
+            node @rehearse
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Stop-Process -Id $feed.Id -ErrorAction SilentlyContinue
           }
 
       - name: Check the updated app
+        if: inputs.feed != 'wrong-sha512'
         run: |
           $failures = @()
           $version = (Get-Item $env:REHEARSAL_EXECUTABLE).VersionInfo.ProductVersion
