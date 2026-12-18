@@ -1025,35 +1025,62 @@ it.effect("lists a pull request linked to two threads once", () =>
   }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
-it.effect("keeps a held plan behind the more urgent request of its ticket", () =>
-  Effect.gen(function* () {
-    const planned = yield* createThread("planned", {
-      botId: BotId.make("ada"),
-      issues: [issueLink("YB-12", "Inbox v2")],
-    });
-    yield* askQuestion(planned, "planned-question");
-    const inbox = yield* Inbox.Inbox;
-    yield* inbox.rebuild;
-    yield* inbox.putHeld({
-      id: InboxItemId.make("issue-plan:issue:1:1"),
-      kind: "issue-plan",
-      threadId: planned.threadId,
-      botId: BotId.make("ada"),
-      projectId: ProjectId.make("project:inbox"),
-      title: "Inbox v2",
-      summary: "",
-      createdAt: "2026-12-10T08:00:00.000Z",
-      readAt: null,
-      doneAt: null,
-      issueId: YunooIssueId.make("issue:1"),
-      identifier: "YB-12",
-      plan: "",
-    });
+it.effect("keeps a held plan behind the more urgent request of its ticket, hidden until then", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const planned = yield* createThread("planned", {
+        botId: BotId.make("ada"),
+        issues: [issueLink("YB-12", "Inbox v2")],
+      });
+      yield* askQuestion(planned, "planned-question");
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      yield* inbox.putHeld({
+        id: InboxItemId.make("issue-plan:issue:1:1"),
+        kind: "issue-plan",
+        threadId: planned.threadId,
+        botId: BotId.make("ada"),
+        projectId: ProjectId.make("project:inbox"),
+        title: "Inbox v2",
+        summary: "",
+        createdAt: "2026-12-10T08:00:00.000Z",
+        readAt: null,
+        doneAt: null,
+        issueId: YunooIssueId.make("issue:1"),
+        identifier: "YB-12",
+        plan: "",
+      });
 
-    const { items, badgeCount } = yield* inbox.list;
-    assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
-    assert.strictEqual(badgeCount, 1);
-  }).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
+      const { items, badgeCount, hidden } = yield* inbox.list;
+      assert.deepStrictEqual(open(items), [["question", "YB-12 · Inbox v2"]]);
+      assert.strictEqual(badgeCount, 1);
+      // Waiting, not decided: the issue still offers the plan.
+      assert.deepStrictEqual(
+        hidden.map((item) => [item.id, item.title]),
+        [["issue-plan:issue:1:1", "YB-12 · Inbox v2"]],
+      );
+
+      const pull = yield* Stream.toPull(inbox.events);
+      const [snapshot] = yield* pull;
+      assert.strictEqual(snapshot?.type === "snapshot" && snapshot.list.hidden.length, 1);
+      const answered = {
+        id: EventId.make("event:planned-question:answered"),
+        type: "runtime-request.updated" as const,
+        threadId: planned.threadId,
+        occurredAt: at,
+        payload: request("planned-question", "user_input", "resolved"),
+      };
+      yield* apply(answered);
+      yield* inbox.handle(answered);
+
+      // The hidden requests changed: the whole list again, which every client reads.
+      const [event] = yield* pull;
+      const after = yield* inbox.list;
+      assert.deepStrictEqual(event, { type: "snapshot", list: after });
+      assert.deepStrictEqual(open(after.items), [["issue-plan", "YB-12 · Inbox v2"]]);
+      assert.deepStrictEqual(after.hidden, []);
+    }),
+  ).pipe(Effect.provide(Inbox.layer.pipe(Layer.provideMerge(layerStore)))),
 );
 
 it.effect("moves the read and done of a pull request from its thread ids to its own", () =>
