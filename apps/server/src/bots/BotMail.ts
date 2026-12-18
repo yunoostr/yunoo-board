@@ -91,6 +91,12 @@ const linkLines = (links: BotMessageLinks) => [
 ];
 
 const BETWEEN_BOTS_ITEM_PREFIX = "between-bots:";
+/**
+ * One item per time a chain is held: `between-bots:<chainId>+<oldest held message>`. A chain held
+ * again after a decision gets a new id, and the old form `between-bots:<exchange>:<message>` never
+ * matches. ponytail: the id moves if that oldest message is dropped for a deleted thread.
+ */
+const CYCLE_SEPARATOR = "+";
 const OWNER_MESSAGE_PREFIX = "owner:";
 const OWNER_DECISION_PREFIX = `${OWNER_MESSAGE_PREFIX}${BETWEEN_BOTS_ITEM_PREFIX}`;
 
@@ -453,14 +459,17 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError(storageError));
     const startedBy = runs.find((run) => run.id === runId)?.userMessageId ?? "";
     const wokenBy = botMailIdFromThreadMessage(startedBy);
-    // The owner's answer on a held exchange resumes the turn inside that exchange's chain.
+    // The owner's answer on a held chain resumes the turn inside that chain (an old item names an exchange).
     const decidedOn = startedBy.startsWith(OWNER_DECISION_PREFIX)
-      ? BotMessageId.make(startedBy.slice(OWNER_DECISION_PREFIX.length).split(":", 1)[0] ?? "")
-      : null;
-    if (wokenBy === null && decidedOn === null) return null;
+      ? (startedBy.slice(OWNER_DECISION_PREFIX.length).split(":", 1)[0] ?? "").split(
+          CYCLE_SEPARATOR,
+          1,
+        )[0]
+      : undefined;
+    if (wokenBy === null && decidedOn === undefined) return null;
     const [woken] = yield* sql<{ readonly id: string }>`
       SELECT chain_id AS "id" FROM bot_messages
-      WHERE ${wokenBy === null ? sql`exchange_id = ${decidedOn}` : sql`message_id = ${wokenBy}`}
+      WHERE ${wokenBy === null ? sql`chain_id = ${decidedOn} OR exchange_id = ${decidedOn}` : sql`message_id = ${wokenBy}`}
       LIMIT 1
     `.pipe(Effect.mapError(storageError));
     return woken === undefined ? null : ({ id: woken.id, depth: 0 } satisfies Chain);
@@ -530,12 +539,13 @@ const make = Effect.gen(function* () {
       }
     }
     const latest = messages.findLast((message) => message.status === "held");
-    if (latest === undefined) return null;
+    const first = messages.find((message) => message.status === "held");
+    if (latest === undefined || first === undefined) return null;
     const shell = yield* threads
       .getThreadShell(latest.fromThreadId)
       .pipe(Effect.mapError(storageError));
     if (shell === null) return null;
-    const item = heldInboxItem(chainId, latest, shell.projectId, messages);
+    const item = heldInboxItem(chainId, first, latest, shell.projectId, messages);
     const exchange = yield* readExchange(latest.exchangeId);
     const sentInExchange = messages.filter(
       (message) => message.exchangeId === latest.exchangeId && message.status !== "held",
@@ -550,11 +560,12 @@ const make = Effect.gen(function* () {
 
   const heldInboxItem = (
     chainId: string,
+    first: BotMessage,
     latest: BotMessage,
     projectId: InboxBetweenBotsItem["projectId"],
     messages: ReadonlyArray<BotMessage>,
   ): InboxBetweenBotsItem => ({
-    id: InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${chainId}`),
+    id: InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${chainId}${CYCLE_SEPARATOR}${first.id}`),
     kind: "between-bots",
     threadId: latest.fromThreadId,
     botId: latest.fromBotId,
@@ -573,9 +584,13 @@ const make = Effect.gen(function* () {
 
   const showHeld = (chainId: string) =>
     heldItem(chainId).pipe(
-      Effect.flatMap((item) => (item === null ? Effect.void : inbox.putHeld(item))),
+      Effect.flatMap((item) =>
+        item === null ? Effect.succeed(null) : inbox.putHeld(item).pipe(Effect.as(item.id)),
+      ),
       Effect.catchCause((cause) =>
-        Effect.logWarning("showing a held bot chain in the inbox failed", { chainId, cause }),
+        Effect.logWarning("showing a held bot chain in the inbox failed", { chainId, cause }).pipe(
+          Effect.as(null),
+        ),
       ),
     );
 
@@ -970,7 +985,7 @@ const make = Effect.gen(function* () {
       WHERE item_id LIKE 'between-bots:%:%'
     `.pipe(Effect.mapError(storageError));
     for (const { chainId } of held) {
-      yield* showHeld(chainId);
+      const itemId = yield* showHeld(chainId);
       const exchanges = yield* sql<{ readonly exchangeId: string }>`
         SELECT DISTINCT exchange_id AS "exchangeId" FROM bot_messages WHERE chain_id = ${chainId}
       `.pipe(Effect.mapError(storageError));
@@ -981,12 +996,7 @@ const make = Effect.gen(function* () {
             row.itemId.startsWith(`${BETWEEN_BOTS_ITEM_PREFIX}${exchangeId}:`),
           ),
       );
-      if (wasRead) {
-        yield* inbox.markRead({
-          ids: [InboxItemId.make(`${BETWEEN_BOTS_ITEM_PREFIX}${chainId}`)],
-          read: true,
-        });
-      }
+      if (wasRead && itemId !== null) yield* inbox.markRead({ ids: [itemId], read: true });
     }
     if (old.length > 0) {
       yield* sql`DELETE FROM inbox_item_states WHERE item_id LIKE 'between-bots:%:%'`.pipe(
