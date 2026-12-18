@@ -14,9 +14,13 @@ import {
   LINEAR_ME,
   filterLinearIssues,
   groupLinearIssues,
+  linearBoardStep,
   linearDetailProject,
+  linearGroupChange,
+  linearGroupValues,
   linearIssueActionChoices,
   linearIssueRange,
+  linearSortOrderBefore,
   linearStatusChoices,
   sortLinearIssues,
   type LinearIssueFilter,
@@ -238,6 +242,86 @@ describe("groupLinearIssues", () => {
       workspace,
     );
     expect(groups.map((group) => group.value)).toEqual([1, 3, 0]);
+  });
+});
+
+describe("board columns", () => {
+  const eng = new Set(["eng"]);
+
+  it("shows a team's empty statuses as columns, in workflow order, one per name", () => {
+    const doing = issue({ stateId: "eng_doing" });
+    const empty = linearGroupValues("status", workspace, eng);
+    const groups = groupLinearIssues([doing], "status", workspace, { empty, board: true });
+    expect(groups.map((group) => [group.key, group.issues.length])).toEqual([
+      ["triage:Triage", 0],
+      ["backlog:Backlog", 0],
+      ["unstarted:Todo", 0],
+      ["started:In Progress", 1],
+      ["completed:Done", 0],
+    ]);
+    // Only the teams given: another team's statuses join when one of its issues is listed.
+    expect(groups.map((group) => group.key)).not.toContain("started:Review");
+    const both = linearGroupValues("status", workspace, new Set(["eng", "ops"]));
+    expect(
+      groupLinearIssues([], "status", workspace, { empty: both }).map((group) => group.key),
+    ).toContain("started:Review");
+  });
+
+  it("offers every priority, active person and label, with a column for none", () => {
+    expect(
+      groupLinearIssues([], "priority", workspace, {
+        empty: linearGroupValues("priority", workspace, eng),
+      }).map((group) => group.value),
+    ).toEqual([1, 2, 3, 4, 0]);
+    expect(linearGroupValues("assignee", workspace, eng)).toEqual([null, "usr_me", "usr_bo"]);
+    expect(
+      groupLinearIssues([], "label", workspace, {
+        empty: linearGroupValues("label", workspace, eng),
+      }).map((group) => group.value),
+    ).toEqual(["lbl_api", "lbl_bug", null]);
+    expect(linearGroupValues("none", workspace, eng)).toEqual([]);
+  });
+
+  it("turns a drop on another column into the write of that field", () => {
+    expect(linearGroupChange("status", "eng_todo", "eng_done")).toEqual({ stateId: "eng_done" });
+    expect(linearGroupChange("assignee", null, "usr_bo")).toEqual({ assigneeId: "usr_bo" });
+    expect(linearGroupChange("assignee", "usr_bo", null)).toEqual({ assigneeId: null });
+    expect(linearGroupChange("priority", 0, 1)).toEqual({ priority: 1 });
+    expect(linearGroupChange("project", null, "prj")).toEqual({ projectId: "prj" });
+    expect(linearGroupChange("milestone", "ms", null)).toEqual({ projectMilestoneId: null });
+    // A label column gives way to the next, as Linear's board does.
+    expect(linearGroupChange("label", "lbl_bug", "lbl_api")).toEqual({
+      addedLabelIds: ["lbl_api"],
+      removedLabelIds: ["lbl_bug"],
+    });
+    expect(linearGroupChange("label", "lbl_bug", null)).toEqual({ removedLabelIds: ["lbl_bug"] });
+    expect(linearGroupChange("cycle", null, "cyc")).toBeNull();
+  });
+
+  it("places a card between its new neighbours in the manual order", () => {
+    const [a, b, c] = [issue({ sortOrder: 1 }), issue({ sortOrder: 2 }), issue({ sortOrder: 4 })];
+    const column = [a, b, c];
+    expect(linearSortOrderBefore(column, c.id, b.id)).toBe(1.5);
+    expect(linearSortOrderBefore(column, c.id, a.id)).toBe(0);
+    expect(linearSortOrderBefore(column, a.id, null)).toBe(5);
+    // From another column, into this one.
+    expect(linearSortOrderBefore(column, "iss_other", c.id)).toBe(3);
+    // Where it already sits: nothing to write.
+    expect(linearSortOrderBefore(column, b.id, c.id)).toBeNull();
+    expect(linearSortOrderBefore(column, c.id, null)).toBeNull();
+    // Listed from the highest order down.
+    const reversed = [c, b, a];
+    expect(linearSortOrderBefore(reversed, a.id, c.id, true)).toBe(5);
+  });
+
+  it("moves the focus up and down a column, and across to the nearest column with cards", () => {
+    const columns = [["a1", "a2", "a3"], [], ["c1"]];
+    expect(linearBoardStep(columns, null, "down")).toBe("a1");
+    expect(linearBoardStep(columns, "a1", "down")).toBe("a2");
+    expect(linearBoardStep(columns, "a1", "up")).toBe("a1");
+    expect(linearBoardStep(columns, "a3", "right")).toBe("c1");
+    expect(linearBoardStep(columns, "c1", "left")).toBe("a1");
+    expect(linearBoardStep(columns, "c1", "right")).toBe("c1");
   });
 });
 

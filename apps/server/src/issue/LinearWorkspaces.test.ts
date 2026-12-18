@@ -75,6 +75,7 @@ interface IssueUpdateVariables {
     readonly assigneeId?: string | null;
     readonly addedLabelIds?: ReadonlyArray<string>;
     readonly removedLabelIds?: ReadonlyArray<string>;
+    readonly sortOrder?: number;
   };
 }
 
@@ -321,6 +322,7 @@ function fakeLinear(count: number) {
             labelIds,
             ...(input.stateId === undefined ? {} : { state: { id: input.stateId } }),
             ...(input.priority === undefined ? {} : { priority: input.priority }),
+            ...(input.sortOrder === undefined ? {} : { sortOrder: input.sortOrder }),
           };
           issues.set(id, next);
           return [next];
@@ -959,8 +961,64 @@ describe("LinearWorkspaces", () => {
       expect(yield* refused({ projectId: "prj_nowhere" })).toContain("project is not");
       expect(yield* refused({ projectMilestoneId: "ms_nowhere" })).toContain("milestone is not");
       expect(yield* refused({ stateId: "st_nowhere" })).toContain("status is not");
+      // Refused by the server before Linear heard of it, which the client says apart.
+      expect(yield* refused({ stateId: "st_nowhere" })).toContain('"reason":"invalid"');
       expect(yield* Queue.poll(events)).toEqual(Option.none());
       expect(linear.state.writeCalls).toBe(0);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("moves an issue in the manual order, as a board drop does", () => {
+    const linear = fakeLinear(3);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const events = yield* subscribeReady();
+
+      yield* workspaces.updateIssues(null, ["iss_3"], { stateId: "st_done", sortOrder: 1.5 });
+
+      expect(upserted(yield* Queue.take(events))).toEqual([
+        expect.objectContaining({ id: "iss_3", stateId: "st_done", sortOrder: 1.5 }),
+      ]);
+      const writes = linear.requests.filter(
+        (request) => request.operation === "YunooIssueBatchUpdate",
+      );
+      expect(writes.map((request) => request.variables.input)).toEqual([
+        { stateId: "st_done", sortOrder: 1.5 },
+      ]);
+      // Where the issue already sits, nothing is sent.
+      yield* workspaces.updateIssues(null, ["iss_3"], { sortOrder: 1.5 });
+      expect(linear.state.writeCalls).toBe(1);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),
+    );
+  });
+
+  it.effect("lets a defect during the write through, the issues back as they were", () => {
+    const linear = fakeLinear(2);
+    return Effect.gen(function* () {
+      const workspaces = yield* LinearWorkspaces.LinearWorkspaces;
+      const events = yield* subscribeReady();
+      const gate = yield* hold(linear, "YunooIssueBatchUpdate");
+
+      const fiber = yield* workspaces
+        .updateIssues(null, ["iss_1"], { stateId: "st_done" })
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(gate.entered);
+      yield* Deferred.die(gate.release, new Error("boom"));
+      const exit = yield* Fiber.await(fiber);
+
+      expect(
+        Exit.isFailure(exit) && exit.cause.reasons.some((reason) => reason._tag === "Die"),
+      ).toBe(true);
+      expect(failureDetail(exit)).not.toContain("unchanged");
+      yield* Queue.take(events);
+      expect(upserted(yield* Queue.take(events))).toEqual([
+        expect.objectContaining({ id: "iss_1", stateId: "st_todo" }),
+      ]);
     }).pipe(
       Effect.scoped,
       Effect.provide(LinearWorkspaces.layer.pipe(Layer.provideMerge(linear.layer))),

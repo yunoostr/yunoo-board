@@ -299,12 +299,17 @@ export function LinearIssueFilterBar(props: {
 
 export function LinearIssueDisplayMenu(props: {
   readonly grouping: LinearIssueGrouping;
+  /** The board's rows; null on a list, which has none. */
+  readonly subGrouping: LinearIssueGrouping | null;
   readonly ordering: LinearIssueOrdering;
   readonly completed: LinearCompletedIssues;
+  readonly emptyGroups: boolean;
   readonly onChange: (patch: {
     readonly grouping?: LinearIssueGrouping;
+    readonly subGrouping?: LinearIssueGrouping;
     readonly ordering?: LinearIssueOrdering;
     readonly completed?: LinearCompletedIssues;
+    readonly emptyGroups?: boolean;
   }) => void;
 }) {
   const gt = useGT();
@@ -367,6 +372,18 @@ export function LinearIssueDisplayMenu(props: {
           props.onChange({ grouping }),
         )}
         <MenuSeparator />
+        {props.subGrouping === null ? null : (
+          <>
+            {section(
+              gt`Sub-grouping`,
+              props.subGrouping,
+              LINEAR_GROUPINGS,
+              groupings,
+              (subGrouping) => props.onChange({ subGrouping }),
+            )}
+            <MenuSeparator />
+          </>
+        )}
         {section(gt`Ordering`, props.ordering, LINEAR_ORDERINGS, orderings, (ordering) =>
           props.onChange({ ordering }),
         )}
@@ -378,6 +395,13 @@ export function LinearIssueDisplayMenu(props: {
           completed,
           (value) => props.onChange({ completed: value }),
         )}
+        <MenuSeparator />
+        <MenuCheckboxItem
+          checked={props.emptyGroups}
+          onCheckedChange={(emptyGroups) => props.onChange({ emptyGroups })}
+        >
+          <T>Show empty groups</T>
+        </MenuCheckboxItem>
       </MenuPopup>
     </Menu>
   );

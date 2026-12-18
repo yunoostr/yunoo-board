@@ -1,3 +1,4 @@
+import type { LinearIssueGroup } from "@yunoo/client-runtime/linear-issues";
 import type {
   LinearIssue,
   LinearWorkspace,
@@ -199,4 +200,75 @@ export function LinearIssueRow(props: {
       ) : null}
     </div>
   );
+}
+
+/** What a group of issues stands for, as its heading or its column shows it. */
+export function GroupHeading(props: {
+  readonly group: LinearIssueGroup;
+  readonly grouping: string;
+  readonly workspace: LinearWorkspace;
+  readonly records: LinearRecords;
+}) {
+  const gt = useGT();
+  const names = useYunooIssueLabels();
+  const { value } = props.group;
+  const id = String(value);
+  switch (props.grouping) {
+    case "status": {
+      const state = props.records.states.get(id);
+      return state === undefined ? (
+        <span>{id}</span>
+      ) : (
+        <>
+          <LinearStatusIcon type={state.type} color={state.color} />
+          {state.name}
+        </>
+      );
+    }
+    case "priority":
+      return (
+        <>
+          <LinearPriorityIcon priority={Number(value)} />
+          {names.priority[LINEAR_PRIORITY_LEVEL[Number(value)] ?? "none"]}
+        </>
+      );
+    case "assignee":
+      return (
+        <span>{value === null ? gt`No assignee` : (props.records.users.get(id)?.name ?? id)}</span>
+      );
+    case "project":
+      return (
+        <span>
+          {value === null ? gt`No project` : (props.records.projects.get(id)?.name ?? id)}
+        </span>
+      );
+    case "label":
+      return (
+        <span>{value === null ? gt`No label` : (props.records.labels.get(id)?.name ?? id)}</span>
+      );
+    case "milestone": {
+      const milestone = props.workspace.milestones.find((entry) => entry.id === id);
+      return (
+        <span>
+          {value === null
+            ? gt`No milestone`
+            : milestone === undefined
+              ? id
+              : `${props.records.projects.get(milestone.projectId)?.name ?? ""} › ${milestone.name}`}
+        </span>
+      );
+    }
+    case "cycle": {
+      const cycle = props.workspace.cycles.find((entry) => entry.id === id);
+      return (
+        <span>
+          {value === null
+            ? gt`No cycle`
+            : (cycle?.name ?? (cycle === undefined ? id : gt`Cycle ${{ number: cycle.number }}`))}
+        </span>
+      );
+    }
+    default:
+      return null;
+  }
 }

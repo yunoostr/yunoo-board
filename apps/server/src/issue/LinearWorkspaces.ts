@@ -204,6 +204,7 @@ interface IssueWrite {
   projectMilestoneId?: string | null;
   addedLabelIds?: ReadonlyArray<string>;
   removedLabelIds?: ReadonlyArray<string>;
+  sortOrder?: number;
 }
 
 /**
@@ -300,6 +301,9 @@ export function linearIssueWrite(
   const removed = (change.removedLabelIds ?? []).filter((id) => issue.labelIds.includes(id));
   if (added.length > 0) write.addedLabelIds = added;
   if (removed.length > 0) write.removedLabelIds = removed;
+  if (change.sortOrder !== undefined && change.sortOrder !== issue.sortOrder) {
+    write.sortOrder = change.sortOrder;
+  }
   return { write, skipped };
 }
 
@@ -330,6 +334,7 @@ const writeKey = (write: IssueWrite) =>
     write.projectMilestoneId,
     write.addedLabelIds?.join(","),
     write.removedLabelIds?.join(","),
+    write.sortOrder,
   ]
     .map(String)
     .join("|");
@@ -790,7 +795,7 @@ const make = Effect.gen(function* () {
           if (copy === null) return yield* notConnected();
           const invalid = invalidLinearChange(change, copy.workspace);
           if (invalid !== null) {
-            return yield* new LinearWorkspaceError({ reason: "failed", detail: invalid });
+            return yield* new LinearWorkspaceError({ reason: "invalid", detail: invalid });
           }
           const requested = [...new Set(issueIds)];
           const writes: Array<{ readonly before: LinearIssue; readonly write: IssueWrite }> = [];
@@ -800,7 +805,7 @@ const make = Effect.gen(function* () {
             const before = copy.issues.get(id);
             if (before === undefined) {
               return yield* new LinearWorkspaceError({
-                reason: "failed",
+                reason: "invalid",
                 detail: "An issue is no longer in the workspace; it may have been archived.",
               });
             }
@@ -826,9 +831,10 @@ const make = Effect.gen(function* () {
           const settle = Effect.gen(function* () {
             const landed = new Set(confirmed.map((issue) => issue.id));
             const refused = writes.flatMap(({ before }) => (landed.has(before.id) ? [] : [before]));
+            // Before subscribers hear of it, so the view answers they ask for next are read again.
+            if (confirmed.length > 0) outdateViewIssues(accountId);
             yield* showIssues(live, [...confirmed, ...refused]);
             if (confirmed.length === 0) return;
-            outdateViewIssues(accountId);
             const stored = yield* Ref.get(live.copy);
             if (stored === null) return;
             yield* storeCopy(accountKey(accountId), stored, {
@@ -868,6 +874,8 @@ const make = Effect.gen(function* () {
           ]).size;
           const changed = requested.length - unchanged;
           const error = failureOf(exit);
+          // A defect or an interruption is not Linear's answer: it goes on as it is.
+          if (Exit.isFailure(exit) && error === null) return yield* exit;
           if (error !== null) {
             return yield* new LinearWorkspaceError({
               ...error,
