@@ -1000,9 +1000,27 @@ export interface GitHubPullRequestSummary {
   readonly mergeability: PullRequestMergeability;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
+  readonly headSha: string;
+  readonly approvedHeadSha: string | null;
+  /** Absent when the pull request has more review threads than the read asks for. */
+  readonly unresolvedReviewThreads?: number;
+}
+
+/** The commit of the newest visible approval; none while changes are requested. */
+function approvedHeadShaOf(
+  pr: SummarizedPullRequest,
+  reviewDecision: PullRequestReviewDecision | null,
+): string | null {
+  if (reviewDecision === "changes-requested") return null;
+  const newest = nodesOf(pr.latestReviews)
+    .filter((review) => review.state === "APPROVED" && !review.isMinimized && review.commit)
+    .toSorted((left, right) => (right.submittedAt ?? "").localeCompare(left.submittedAt ?? ""))[0];
+  return newest?.commit?.oid ?? null;
 }
 
 export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullRequestSummary {
+  const reviewDecision = toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews));
+  const threads = nodesOf(pr.reviewThreads);
   return {
     number: pr.number,
     title: pr.title,
@@ -1018,10 +1036,15 @@ export function toPullRequestSummary(pr: SummarizedPullRequest): GitHubPullReque
     additions: pr.additions,
     deletions: pr.deletions,
     changedFiles: pr.changedFiles,
-    reviewDecision: toReviewDecisionWithReviews(pr.reviewDecision, nodesOf(pr.latestReviews)),
+    reviewDecision,
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
+    headSha: pr.headRefOid,
+    approvedHeadSha: approvedHeadShaOf(pr, reviewDecision),
+    ...(threads.length < pr.reviewThreads.totalCount
+      ? {}
+      : { unresolvedReviewThreads: threads.filter((thread) => !thread.isResolved).length }),
   };
 }
 

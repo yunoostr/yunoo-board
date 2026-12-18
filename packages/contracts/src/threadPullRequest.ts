@@ -56,6 +56,10 @@ export const ThreadPullRequestSnapshot = Schema.Struct({
   checksState: Schema.optional(Schema.NullOr(PullRequestChecksState)),
   mergeability: Schema.optional(PullRequestMergeability),
   rebaseRequired: Schema.optional(Schema.Boolean),
+  /** GitHub only; absent on other hosts and on snapshots saved before they were read. */
+  headSha: Schema.optional(TrimmedNonEmptyString),
+  approvedHeadSha: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
+  unresolvedReviewThreads: Schema.optional(NonNegativeInt),
 });
 export type ThreadPullRequestSnapshot = typeof ThreadPullRequestSnapshot.Type;
 

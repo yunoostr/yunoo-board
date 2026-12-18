@@ -19,6 +19,7 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
       mergedAt
       closedAt
       headRefName
+      headRefOid
       baseRefName
       author {
         login
@@ -34,6 +35,17 @@ query PullRequestSummary($owner: String!, $name: String!, $number: Int!, $stacks
           author {
             login
           }
+          submittedAt
+          commit {
+            oid
+          }
+        }
+      }
+      # A hundred is a bound, not a page: past it the count of open review threads is unknown.
+      reviewThreads(first: 100) {
+        totalCount
+        nodes {
+          isResolved
         }
       }
       commits(last: 1) {

@@ -33,6 +33,13 @@ export const Actor = Schema.Struct({
 })
 export interface Actor extends Schema.Struct.Type<typeof Actor.fields> {}
 
+/** Represents a Git commit. */
+export const LatestReviewsNodesCommitCommit = Schema.Struct({
+  /** The Git object ID */
+  oid: Shared.GitObjectID
+})
+export interface LatestReviewsNodesCommitCommit extends Schema.Struct.Type<typeof LatestReviewsNodesCommitCommit.fields> {}
+
 /** A review object for a given pull request. */
 export const LatestReviewsNodesPullRequestReview = Schema.Struct({
   /** Identifies the current state of the pull request review. */
@@ -40,7 +47,11 @@ export const LatestReviewsNodesPullRequestReview = Schema.Struct({
   /** Returns whether or not a comment has been minimized. */
   isMinimized: Schema.Boolean,
   /** The actor who authored the comment. */
-  author: Schema.NullOr(Actor)
+  author: Schema.NullOr(Actor),
+  /** Identifies when the Pull Request Review was submitted */
+  submittedAt: Schema.NullOr(Shared.DateTime),
+  /** Identifies the commit associated with this pull request review. */
+  commit: Schema.NullOr(LatestReviewsNodesCommitCommit)
 })
 export interface LatestReviewsNodesPullRequestReview extends Schema.Struct.Type<typeof LatestReviewsNodesPullRequestReview.fields> {}
 
@@ -50,6 +61,22 @@ export const LatestReviewsPullRequestReviewConnection = Schema.Struct({
   nodes: Schema.NullOr(Schema.Array(Schema.NullOr(LatestReviewsNodesPullRequestReview)))
 })
 export interface LatestReviewsPullRequestReviewConnection extends Schema.Struct.Type<typeof LatestReviewsPullRequestReviewConnection.fields> {}
+
+/** A threaded list of comments for a given pull request. */
+export const PullRequestReviewThread = Schema.Struct({
+  /** Whether this thread has been resolved */
+  isResolved: Schema.Boolean
+})
+export interface PullRequestReviewThread extends Schema.Struct.Type<typeof PullRequestReviewThread.fields> {}
+
+/** Review comment threads for a pull request review. */
+export const PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection = Schema.Struct({
+  /** Identifies the total count of items in the connection. */
+  totalCount: Shared.Int,
+  /** A list of nodes. */
+  nodes: Schema.NullOr(Schema.Array(Schema.NullOr(PullRequestReviewThread)))
+})
+export interface PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection extends Schema.Struct.Type<typeof PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection.fields> {}
 
 /** Represents the rollup for both the check runs and status for a commit. */
 export const PullRequestSummaryRepositoryPullRequestCommitsNodesCommitStatusCheckRollupStatusCheckRollup = Schema.Struct({
@@ -127,6 +154,8 @@ export const PullRequestSummaryRepositoryPullRequestPullRequest = Schema.Struct(
   closedAt: Schema.NullOr(Shared.DateTime),
   /** Identifies the name of the head Ref associated with the pull request, even if the ref has been deleted. */
   headRefName: Schema.String,
+  /** Identifies the oid of the head ref associated with the pull request, even if the ref has been deleted. */
+  headRefOid: Shared.GitObjectID,
   /** Identifies the name of the base Ref associated with the pull request, even if the ref has been deleted. */
   baseRefName: Schema.String,
   /** The actor who authored the comment. */
@@ -136,6 +165,8 @@ export const PullRequestSummaryRepositoryPullRequestPullRequest = Schema.Struct(
   ])),
   /** A list of latest reviews per user associated with the pull request that are not also pending review. */
   latestReviews: Schema.NullOr(LatestReviewsPullRequestReviewConnection),
+  /** The list of all review threads for this pull request. */
+  reviewThreads: PullRequestSummaryRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection,
   /** A list of commits present in this pull request's head branch not present in the base branch. */
   commits: PullRequestSummaryRepositoryPullRequestCommitsPullRequestCommitConnection,
   /** The stack this Pull Request belongs to, or null if it is not part of a stack */
@@ -162,7 +193,7 @@ export const PullRequestSummary = GraphQL.query("PullRequestSummary", {
       { name: "stacks", body: "Boolean!" }
     ],
     selections: [
-      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}}}commits(last:1){nodes{commit{statusCheckRollup{state}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
+      { name: "repository", body: ["(owner:$", "owner", " name:$", "name", "){pullRequest(number:$", "number", "){number title url state isDraft mergeable reviewDecision additions deletions changedFiles updatedAt mergedAt closedAt headRefName headRefOid baseRefName author{__typename login avatarUrl...on User{name}}latestReviews(first:20){nodes{state isMinimized author{__typename login}submittedAt commit{oid}}}reviewThreads(first:100){totalCount nodes{isResolved}}commits(last:1){nodes{commit{statusCheckRollup{state}}}}stack@include(if:$", "stacks", "){number size baseRefName}stackEntry@include(if:$", "stacks", "){position}}}"] }
     ],
     fragments: []
   },
@@ -303,11 +334,11 @@ export const ReviewsPullRequestReviewConnection = Schema.Struct({
 export interface ReviewsPullRequestReviewConnection extends Schema.Struct.Type<typeof ReviewsPullRequestReviewConnection.fields> {}
 
 /** Review comment threads for a pull request review. */
-export const PullRequestReviewThreadConnection = Schema.Struct({
+export const PullRequestWatchFingerprintRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection = Schema.Struct({
   /** Identifies the total count of items in the connection. */
   totalCount: Shared.Int
 })
-export interface PullRequestReviewThreadConnection extends Schema.Struct.Type<typeof PullRequestReviewThreadConnection.fields> {}
+export interface PullRequestWatchFingerprintRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection extends Schema.Struct.Type<typeof PullRequestWatchFingerprintRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection.fields> {}
 
 /** The connection type for PullRequestTimelineItems. */
 export const PullRequestTimelineItemsConnection = Schema.Struct({
@@ -384,7 +415,7 @@ export const PullRequestWatchFingerprintRepositoryPullRequestPullRequest = Schem
   /** A list of reviews associated with the pull request. */
   reviews: Schema.NullOr(ReviewsPullRequestReviewConnection),
   /** The list of all review threads for this pull request. */
-  reviewThreads: PullRequestReviewThreadConnection,
+  reviewThreads: PullRequestWatchFingerprintRepositoryPullRequestReviewThreadsPullRequestReviewThreadConnection,
   /** A list of events, comments, commits, etc. associated with the pull request. */
   mergeQueueRemovals: Schema.optionalKey(PullRequestTimelineItemsConnection),
   /** A list of commits present in this pull request's head branch not present in the base branch. */

@@ -135,6 +135,10 @@ export interface ProviderChangeRequestSummary {
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null | undefined;
   readonly headSha?: string | undefined;
+  /** The commit of the newest approval; absent where the host does not say. */
+  readonly approvedHeadSha?: string | null | undefined;
+  /** Absent where the host does not say, or the read could not count them all. */
+  readonly unresolvedReviewThreads?: number | undefined;
   /** Absent means the read did not report auto-merge state, not that it is off. */
   readonly autoMergeEnabled?: boolean | undefined;
   readonly autoMergeMethod?: PullRequestMergeMethod | undefined;
