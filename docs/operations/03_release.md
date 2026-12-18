@@ -47,9 +47,10 @@ When GitHub has no macOS runner for a release (the job fails with "not acquired"
        --token "$token" --name yunoo-mac-owner --labels yunoo-mac
      ./run.sh
    done
+   rm -rf _work
    ```
 
-   The first time, remove the permanent registration first: `./config.sh remove --token "$(gh api -X POST repos/yunoostr/yunoo-board/actions/runners/remove-token --jq .token)"`.
+   Deleting `_work` removes the checkouts the jobs leave behind. The first time, remove the permanent registration first: `./config.sh remove --token "$(gh api -X POST repos/yunoostr/yunoo-board/actions/runners/remove-token --jq .token)"`.
 
 5. Delete the variable: `gh variable delete YUNOO_MAC_RUNNER`. While it is set, every new release waits for the Mac.
 
@@ -59,7 +60,7 @@ Rules for this runner:
 
 - Only the `cli` and `desktop` jobs of `release.yml` ask for it. `ci.yml` and every other workflow never do, and `release.yml` has no `pull_request` trigger. Both jobs use the `release` environment, which only accepts `main` and `v*` tags, and the `release tags` ruleset lets only an administrator create, move or delete a `v*` tag. So the Mac never runs another branch's code with the signing secrets.
 - The runner is off outside a release, and the repository requires approval before a workflow from an outside contributor runs. A public repository's pull request can rewrite a workflow to ask for any label, so keep both.
-- Redirecting `HOME` keeps the jobs from leaving files in the owner's account, but it does not isolate them: a job runs with every right of the account that starts `run.sh`, and can read what that account can read. A first step removes signing material a killed job left behind, then points `HOME` and `TMPDIR` into `RUNNER_TEMP`, so Vite+ (Node.js, pnpm), rustup, the pnpm store, the keychain search list and electron-builder's own keychain stay out of the owner's home; the runner empties `RUNNER_TEMP` after each job. A last step, run even after a failure or a cancel, deletes every keychain under `RUNNER_TEMP` (the CLI's signing keychain and electron-builder's), the `.p12`, `.p8` and provisioning profile, and the checkout.
+- Redirecting `HOME` keeps the jobs from leaving files in the owner's account, but it does not isolate them: a job runs with every right of the account that starts `run.sh`, and can read what that account can read. A first step removes signing material a killed job left behind, then points `HOME` and `TMPDIR` into `RUNNER_TEMP`, so Vite+ (Node.js, pnpm), rustup, the pnpm store, the keychain search list and electron-builder's own keychain stay out of the owner's home; the runner empties `RUNNER_TEMP` after each job. The account never opens a session, so it has no login keychain: before signing, `.github/scripts/owner-mac-keychain.sh` creates a keychain under `RUNNER_TEMP`, makes it the job's default and search list, and imports Apple's Developer ID G2 intermediate, which GitHub's macOS image holds and without which `security find-identity -v` finds no valid Developer ID identity. A last step, run even after a failure or a cancel, deletes every keychain under `RUNNER_TEMP` (that one, the CLI's signing keychain and electron-builder's) and the `.p12`, `.p8` and provisioning profile. It leaves the checkout, whose local actions still run their post steps; `_work` goes after the last pass.
 - Tools: the jobs need `xcrun notarytool`, `stapler`, `swiftc` and `lipo`, which the Command Line Tools provide. If `xcode-select -p` points somewhere without them, add `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` to `~/actions-runner/.env`. Rosetta is not needed: the x64 app is cross-built and never run. Node.js and pnpm come from the setup actions, Rust from rustup, all under the job's `HOME`.
 - The build keys ([reusing builds](#reusing-builds)) do not depend on the runner, so a build made on the Mac is reused like any other.
 
