@@ -7,7 +7,6 @@ import { isElectron } from "~/env";
 import { removeLocalStorageItem } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentBots } from "~/state/bots";
-import { useProjects } from "~/state/entities";
 import { useEnvironments } from "~/state/environments";
 import { inboxEnvironment, useEnvironmentInbox } from "~/state/inbox";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -74,7 +73,6 @@ export function InboxPage() {
   const navigate = useNavigate();
   const { items, done, loaded, multipleEnvironments, othersCount } = useEnvironmentInbox();
   const { entries: botEntries } = useEnvironmentBots();
-  const projects = useProjects();
   const { environments } = useEnvironments();
   const connectedIds = new Set<EnvironmentId>();
   const disconnectedLabels: Array<string> = [];
@@ -95,11 +93,6 @@ export function InboxPage() {
     item.botId === null
       ? undefined
       : findEnvironmentBot(botEntries, environmentId, item.botId)?.bot;
-  const projectFor = ({ environmentId, item }: EnvironmentInboxItem) =>
-    projects.find(
-      (project) => project.environmentId === environmentId && project.id === item.projectId,
-    );
-  const projectTitleFor = (entry: EnvironmentInboxItem) => projectFor(entry)?.title ?? null;
   const tabItems = tab === "needs-you" ? items : done;
   const selected = selectedInboxItem(tabItems, selectedRef);
 
