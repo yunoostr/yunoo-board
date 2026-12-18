@@ -1,33 +1,32 @@
-import type { Bot } from "@yunoo/contracts";
+import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import { part, plural, useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import {
   type EnvironmentInboxItem,
-  type InboxGroup,
   type InboxItemRef,
   environmentKey,
   isInboxItemRef,
 } from "./inbox.logic";
-import {
-  INBOX_KIND_CLASS,
-  inboxBouilleState,
-  useInboxKindLabel,
-  useInboxOutcomeLabel,
-} from "./inboxKind";
+import { type InboxBotName, useInboxAskText, useInboxDecisionText } from "./inboxAsk";
+import { inboxBouilleState } from "./inboxKind";
 
 function InboxRow(props: {
   entry: EnvironmentInboxItem;
   bot: Bot | undefined;
-  projectTitle: string | null;
+  botName: InboxBotName;
+  done: boolean;
   showEnvironment: boolean;
   selected: boolean;
   onOpen: () => void;
 }) {
   const { environmentId, item } = props.entry;
-  const kindLabel = useInboxKindLabel();
-  const outcomeLabel = useInboxOutcomeLabel();
+  const ask = useInboxAskText(item, props.botName);
+  const decision = useInboxDecisionText(item, props.botName);
+  const unread = !props.done && item.readAt === null;
+  const ticket = item.ticket;
   return (
     <li>
       <button
@@ -36,10 +35,13 @@ function InboxRow(props: {
         aria-current={props.selected ? "true" : undefined}
         onClick={props.onOpen}
         className={cn(
-          "flex w-full cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+          "flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
           props.selected && "bg-accent",
         )}
       >
+        <span aria-hidden className="flex h-6 w-2 shrink-0 items-center justify-center">
+          {unread ? <span className="size-2 rounded-full bg-info" /> : null}
+        </span>
         <InboxItemAvatar
           environmentId={environmentId}
           bot={props.bot}
@@ -48,35 +50,24 @@ function InboxRow(props: {
           className="size-6"
         />
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span
-              className={cn(
-                "min-w-0 truncate",
-                item.readAt === null && item.doneAt === null
-                  ? "font-semibold"
-                  : "font-normal text-muted-foreground",
-              )}
-            >
-              {item.title}
+          <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {ticket === undefined || ticket.label === null
+                ? (ticket?.title ?? item.title)
+                : `${ticket.label} · ${ticket.title}`}
             </span>
-            <span className="shrink-0 text-xs text-muted-foreground">
+            <span className="shrink-0">
               <InboxAge createdAt={item.createdAt} />
             </span>
           </span>
-          {item.summary === "" ? null : (
-            <span className="block truncate text-muted-foreground">{item.summary}</span>
-          )}
-          <span className="flex items-center gap-2 text-xs">
-            <span className={cn("font-medium", INBOX_KIND_CLASS[item.kind])}>
-              {item.outcome === undefined ? kindLabel(item.kind) : outcomeLabel(item.outcome)}
-            </span>
-            {props.projectTitle === null ? null : (
-              <span className="min-w-0 truncate text-muted-foreground">{props.projectTitle}</span>
-            )}
-            {props.showEnvironment ? (
-              <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
-            ) : null}
+          <span className={cn("block", unread && "font-semibold")}>
+            {props.done ? (decision ?? ask.question) : ask.question}
           </span>
+          {props.showEnvironment ? (
+            <span className="flex items-center gap-2 text-xs">
+              <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
+            </span>
+          ) : null}
         </span>
       </button>
     </li>
@@ -84,39 +75,46 @@ function InboxRow(props: {
 }
 
 export function InboxList(props: {
-  groups: ReadonlyArray<InboxGroup>;
+  entries: ReadonlyArray<EnvironmentInboxItem>;
   selected: InboxItemRef | null;
+  /** True in "Done": decision sentences, no unread dot. */
+  done: boolean;
   /** True when the items come from more than one environment, so each says where it lives. */
   showEnvironment: boolean;
   botFor: (entry: EnvironmentInboxItem) => Bot | undefined;
-  projectTitleFor: (entry: EnvironmentInboxItem) => string | null;
+  botName: (environmentId: EnvironmentId, botId: Bot["id"] | null) => string | null;
+  /** Topics moving on without the owner: a line under the list, "For you" only. */
+  othersCount: number;
   onOpen: (entry: EnvironmentInboxItem) => void;
-  /** False for a single group listed as it comes, like Updates and Done. */
-  headings?: boolean;
 }) {
-  const headings = props.headings ?? true;
+  const gt = useGT();
   return (
-    <div className="flex flex-col gap-4 p-2">
-      {props.groups.map((group) => (
-        <section key={group.key} aria-label={headings ? group.label : undefined}>
-          {headings ? (
-            <h2 className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</h2>
-          ) : null}
-          <ul className="flex flex-col gap-px">
-            {group.items.map((entry) => (
-              <InboxRow
-                key={environmentKey(entry.environmentId, entry.item.id)}
-                entry={entry}
-                bot={props.botFor(entry)}
-                projectTitle={props.projectTitleFor(entry)}
-                showEnvironment={props.showEnvironment}
-                selected={isInboxItemRef(entry, props.selected)}
-                onOpen={() => props.onOpen(entry)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+    <div className="flex flex-col gap-2 p-2">
+      <ul className="flex flex-col gap-px">
+        {props.entries.map((entry) => (
+          <InboxRow
+            key={environmentKey(entry.environmentId, entry.item.id)}
+            entry={entry}
+            bot={props.botFor(entry)}
+            botName={(botId) => props.botName(entry.environmentId, botId)}
+            done={props.done}
+            showEnvironment={props.showEnvironment}
+            selected={isInboxItemRef(entry, props.selected)}
+            onOpen={() => props.onOpen(entry)}
+          />
+        ))}
+      </ul>
+      {props.done || props.othersCount === 0 ? null : (
+        <p className="px-2 pt-2 text-xs text-muted-foreground">
+          {gt`${plural(
+            { count: props.othersCount },
+            {
+              one: part`${{ count: props.othersCount }} other topic is moving without you`,
+              other: part`${{ count: props.othersCount }} other topics are moving without you`,
+            },
+          )}`}
+        </p>
+      )}
     </div>
   );
 }

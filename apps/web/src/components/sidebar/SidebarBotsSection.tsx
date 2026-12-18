@@ -29,6 +29,7 @@ import {
   useEnvironmentBots,
   useSaveBotLayout,
 } from "~/state/bots";
+import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
@@ -508,9 +509,36 @@ export function SidebarBotsSection(props: {
   const listCollapsed = useBotListStore((state) => state.listCollapsed);
   const toggleList = useBotListStore((state) => state.toggleList);
   const showEnvironment = hasSeveralEnvironments(entries);
+  const botThreadsInList = useClientSettings((s) => s.sidebarBotThreadsInListEnabled);
+  const showHeaderMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
+    const api = readLocalApi();
+    if (!api) return;
+    const clicked = await settlePromise(() =>
+      api.contextMenu.show(
+        [
+          {
+            id: "bot-threads-in-list",
+            label: gt`Bot threads in the list`,
+            checked: botThreadsInList,
+          },
+        ],
+        position,
+        source,
+      ),
+    );
+    if (clicked._tag === "Failure" || clicked.value !== "bot-threads-in-list") return;
+    void persistClientSettingsPatch({ sidebarBotThreadsInListEnabled: !botThreadsInList });
+  };
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
-      <div className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground">
+      <div
+        data-testid="sidebar-bots-header"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          void showHeaderMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+        }}
+        className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground"
+      >
         <h2 className="flex items-center gap-1">
           <button
             type="button"
@@ -534,9 +562,16 @@ export function SidebarBotsSection(props: {
             {gt`Bots`}
           </button>
         </h2>
-        <SidebarHeaderIconButton label={gt`New bot`} className="size-6" onClick={props.onCreateBot}>
-          <PlusIcon />
-        </SidebarHeaderIconButton>
+        {/* The "New bot" button keeps the native menu. */}
+        <span onContextMenu={(event) => event.stopPropagation()}>
+          <SidebarHeaderIconButton
+            label={gt`New bot`}
+            className="size-6"
+            onClick={props.onCreateBot}
+          >
+            <PlusIcon />
+          </SidebarHeaderIconButton>
+        </span>
       </div>
       {listCollapsed ? null : loaded && entries.length === 0 && draft === null ? (
         <div className="flex items-center gap-2 px-2 py-1.5">
