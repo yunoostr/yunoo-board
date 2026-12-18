@@ -40,6 +40,7 @@ jobs:
       make_latest: ${{ steps.version.outputs.make_latest }}
       markers: ${{ steps.reuse.outputs.markers }}
       reuse: ${{ steps.reuse.outputs.reuse }}
+      tested: ${{ steps.reuse.outputs.tested }}
     steps:
       - name: Resolve version
         id: version
@@ -145,7 +146,7 @@ jobs:
             apps/desktop/dist-electron
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Upload archive smoke test
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -153,7 +154,7 @@ jobs:
           name: smoke-cli-archive
           path: smoke/smoke-cli-archive.mjs
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # No darwin-x64: Node SEA does not run on macOS Intel (docs/operations/03_release.md).
   cli:
@@ -171,7 +172,7 @@ jobs:
       REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('cli-{0}', matrix.key)] }}
       BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('cli-{0}', matrix.key)] }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - key: linux-x64
@@ -378,6 +379,31 @@ jobs:
         if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
         run: node scripts/build-cli-archive.ts await-notarization --submission-file "$RUNNER_TEMP/cli-notary-submission"
 
+      # macOS smoke-tests its archive here rather than in the smoke job, so a release asks
+      # for one macOS runner instead of two. It runs from an empty directory with a minimal
+      # PATH, away from the checkout and the tools this job installed.
+      - name: Download archive smoke test
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: smoke-cli-archive
+          path: ${{ runner.temp }}/cli-smoke
+
+      # The archive runs with no signing material left: env -i hides the signing variables,
+      # and the certificate, the API key and the keychain holding them are deleted first.
+      - name: Smoke-test CLI archive
+        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' }}
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP"/AuthKey_*.p8
+          security delete-keychain "$RUNNER_TEMP/yunoo-signing.keychain-db" 2>/dev/null || true
+          archive="$(ls "$PWD"/release-cli/*)"
+          node="$(node -p process.execPath)"
+          cd "$RUNNER_TEMP/cli-smoke"
+          env -i HOME="$PWD" TMPDIR="$PWD" PATH=/usr/bin:/bin "$node" smoke-cli-archive.mjs --archive "$archive" --expect-version "$VERSION"
+
       - name: Download reused CLI archive
         if: env.REUSE_RUN
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -395,7 +421,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-      # Only a signed and notarized macOS build may be reused by a release.
+      # Only a signed and notarized macOS build may be reused by a release. The marker comes
+      # after the macOS smoke test above, so a reused macOS archive has passed it.
       - name: Write build marker
         if: matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_CLI_MAC_SIGN_IDENTITY
         id: marker
@@ -409,12 +436,17 @@ jobs:
           path: ${{ runner.temp }}/build-marker
           if-no-files-found: error
 
+  # darwin-arm64 is smoke-tested in its CLI job. A reused archive whose run already passed
+  # this test is not tested again, so it needs no Windows or arm64 runner either.
   smoke:
     name: Smoke ${{ matrix.key }}
     needs: [version, cli]
     if: github.repository == 'yunoostr/yunoo-board'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].skip && 'ubuntu-24.04' || matrix.runner }}
     timeout-minutes: 15
+    env:
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)[format('cli-{0}', matrix.key)].marker }}
     strategy:
       fail-fast: false
       matrix:
@@ -423,39 +455,53 @@ jobs:
             runner: ubuntu-24.04
           - key: linux-arm64
             runner: ubuntu-24.04-arm
-          - key: darwin-arm64
-            runner: macos-latest
           - key: win32-x64
             runner: windows-latest
           - key: win32-arm64
             runner: windows-11-arm
     steps:
       - name: Checkout package.json
+        if: ${{ !env.TESTED }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: /package.json
           sparse-checkout-cone-mode: false
 
       - name: Setup Node.js
+        if: ${{ !env.TESTED }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
 
       - name: Download archive smoke test
+        if: ${{ !env.TESTED }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: smoke-cli-archive
           path: smoke
 
       - name: Download CLI archive
+        if: ${{ !env.TESTED }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cli-${{ matrix.key }}
           path: release-cli
 
       - name: Smoke-test CLI archive
+        if: ${{ !env.TESTED }}
         shell: bash
         run: node smoke/smoke-cli-archive.mjs --archive release-cli/* --expect-version "${{ needs.version.outputs.version }}"
+
+      - name: Write test marker
+        shell: bash
+        run: echo "$TEST_MARKER" > test-marker
+
+      - name: Record test for reuse
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.TEST_MARKER }}
+          path: test-marker
+          if-no-files-found: error
 
   desktop:
     name: Desktop ${{ matrix.key }}
@@ -475,7 +521,7 @@ jobs:
       REUSE_RUN: ${{ fromJSON(needs.version.outputs.reuse)[format('desktop-{0}', matrix.key)] }}
       BUILD_MARKER: ${{ fromJSON(needs.version.outputs.markers)[format('desktop-{0}', matrix.key)] }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - key: mac-arm64
@@ -562,13 +608,6 @@ jobs:
           sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1
           if ! command -v magick >/dev/null 2>&1 && ! command -v convert >/dev/null 2>&1; then
             sudo apt-get install -y imagemagick
-          fi
-
-      - name: Ensure Rosetta for macOS x64 bytecode generation
-        if: ${{ !env.REUSE_RUN && matrix.platform == 'mac' && matrix.arch == 'x64' }}
-        run: |
-          if [[ "$(uname -m)" == "arm64" ]] && ! /usr/bin/arch -x86_64 /usr/bin/true; then
-            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
           fi
 
       # The WSL backend runs the same-arch Linux CLI archive inside the distro.
@@ -715,6 +754,40 @@ jobs:
             mv release/latest.yml "release/latest-win-${{ matrix.arch }}.yml"
           fi
 
+      # Opens the shipped app on an old database and waits for its thread, so a build whose
+      # embedded server cannot start or migrate is never released. mac-arm64 does it here
+      # rather than in the launch job, so a release asks for one macOS runner instead of two.
+      # The x64 app is not launched: the macOS runner is arm64.
+      # Its logs are uploaded, so the app runs with no signing material left: the certificate,
+      # API key and profile files are deleted, the variables "Configure macOS signing" exported
+      # are unset, and the check fails if one is still visible (names only, never values).
+      - name: Launch check
+        if: ${{ !env.REUSE_RUN && matrix.key == 'mac-arm64' }}
+        run: |
+          set -euo pipefail
+          rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/yunoo.provisionprofile"
+          unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER YUNOO_APPLE_TEAM_ID YUNOO_MACOS_PROVISIONING_PROFILE
+          leaked=$(compgen -e | grep -E '^(CSC_|APPLE_|YUNOO_APPLE_|YUNOO_MACOS_PROVISIONING)' || true)
+          if [[ -n "$leaked" ]]; then
+            echo "::error::Signing variables still visible to the launch check: ${leaked//$'\n'/ }"
+            exit 1
+          fi
+          mount="$RUNNER_TEMP/desktop-launch-dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
+          trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+          app=$(ls -d "$mount"/*.app)
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/desktop-launch-check" --executable "$app/Contents/MacOS/$executable"
+
+      - name: Upload launch check output
+        if: ${{ !cancelled() && !env.REUSE_RUN && matrix.key == 'mac-arm64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-check-${{ matrix.key }}
+          path: ${{ runner.temp }}/desktop-launch-check
+          if-no-files-found: ignore
+          overwrite: true
+
       - name: Download reused desktop app
         if: env.REUSE_RUN
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -771,10 +844,11 @@ jobs:
           name: verify-${{ matrix.key }}
           path: verify/*
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           compression-level: 1
 
-      # Only a signed and notarized macOS build may be reused by a release.
+      # Only a signed and notarized macOS build may be reused by a release. The marker comes
+      # after the macOS launch check above, so a reused mac-arm64 app has passed it.
       - name: Write build marker
         if: matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_DESKTOP_SIGNED == 'true'
         id: marker
@@ -788,25 +862,20 @@ jobs:
           path: ${{ runner.temp }}/build-marker
           if-no-files-found: error
 
-  # Opens the shipped app on an old database and waits for its thread, so a build whose
-  # embedded server cannot start or migrate is never released. The x64 dmg is not launched:
-  # the macOS runner is arm64.
+  # The Linux app's launch check (see "Launch check" in the desktop job, which runs mac-arm64's).
+  # A reused app whose run already passed it is not launched again.
   launch:
-    name: Launch ${{ matrix.key }}
+    name: Launch linux-x64
     needs: [version, desktop]
     if: github.repository == 'yunoostr/yunoo-board'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - key: mac-arm64
-            runner: macos-latest
-          - key: linux-x64
-            runner: ubuntu-24.04
+    env:
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)['desktop-linux-x64'].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)['desktop-linux-x64'].marker }}
     steps:
       - name: Checkout
+        if: ${{ !env.TESTED }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
@@ -816,55 +885,63 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Setup dependencies
+        if: ${{ !env.TESTED }}
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@yunoo/scripts...
           save-pnpm-store: false
 
       - name: Download desktop app
+        if: ${{ !env.TESTED }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: desktop-${{ matrix.key }}
+          name: desktop-linux-x64
           path: release
 
       - name: Install Linux launch libraries
-        if: runner.os == 'Linux'
+        if: ${{ !env.TESTED }}
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1
 
       - name: Launch check
+        if: ${{ !env.TESTED }}
         run: |
           set -euo pipefail
-          check=(node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/desktop-launch-check")
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            mount="$RUNNER_TEMP/desktop-launch-dmg"
-            hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
-            trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
-            app=$(ls -d "$mount"/*.app)
-            executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
-            "${check[@]}" --executable "$app/Contents/MacOS/$executable"
-          else
-            appimage="$PWD/$(ls release/*.AppImage)"
-            chmod +x "$appimage"
-            (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract >/dev/null)
-            xvfb-run -a "${check[@]}" --executable "$RUNNER_TEMP/squashfs-root/yunoo"
-          fi
+          appimage="$PWD/$(ls release/*.AppImage)"
+          chmod +x "$appimage"
+          (cd "$RUNNER_TEMP" && "$appimage" --appimage-extract >/dev/null)
+          xvfb-run -a node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/desktop-launch-check" \
+            --executable "$RUNNER_TEMP/squashfs-root/yunoo"
 
       - name: Upload launch check output
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !env.TESTED }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: launch-check-${{ matrix.key }}
+          name: launch-check-linux-x64
           path: ${{ runner.temp }}/desktop-launch-check
           if-no-files-found: ignore
 
+      - name: Write test marker
+        run: echo "$TEST_MARKER" > test-marker
+
+      - name: Record test for reuse
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.TEST_MARKER }}
+          path: test-marker
+          if-no-files-found: error
+
+  # A reused app whose run already passed this check is not verified again.
   verify:
     name: Verify ${{ matrix.key }}
     needs: [version, desktop]
     if: github.repository == 'yunoostr/yunoo-board'
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].skip && 'ubuntu-24.04' || matrix.runner }}
     timeout-minutes: 15
+    env:
+      TESTED: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].skip }}
+      TEST_MARKER: ${{ fromJSON(needs.version.outputs.tested)[format('desktop-{0}', matrix.key)].marker }}
     strategy:
       fail-fast: false
       matrix:
@@ -877,23 +954,27 @@ jobs:
             arch: arm64
     steps:
       - name: Checkout package.json
+        if: ${{ !env.TESTED }}
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: /package.json
           sparse-checkout-cone-mode: false
 
       - name: Setup Node.js
+        if: ${{ !env.TESTED }}
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
 
       - name: Download verification inputs
+        if: ${{ !env.TESTED }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: verify-${{ matrix.key }}
           path: verify
 
       - name: Verify packaged natives
+        if: ${{ !env.TESTED }}
         shell: bash
         run: |
           set -euo pipefail
@@ -906,6 +987,7 @@ jobs:
       # Node rather than pwsh: PowerShell on Windows ARM crashes intermittently
       # (https://github.com/dotnet/runtime/issues/131636).
       - name: Smoke-test resource monitor
+        if: ${{ !env.TESTED }}
         shell: bash
         env:
           EXPECTED_ARCH: ${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}
@@ -943,6 +1025,17 @@ jobs:
           }
           console.log(`Resource monitor sampled ${sample.scannedProcessCount} processes.`);
           EOF
+
+      - name: Write test marker
+        shell: bash
+        run: echo "$TEST_MARKER" > test-marker
+
+      - name: Record test for reuse
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.TEST_MARKER }}
+          path: test-marker
+          if-no-files-found: error
 
   release:
     name: Release

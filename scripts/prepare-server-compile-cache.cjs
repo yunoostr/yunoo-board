@@ -16,15 +16,9 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     return;
   }
   const targetArch = ["ia32", "x64", "armv7l", "arm64", "universal"][arch];
-  const runsWithRosetta =
-    electronPlatformName === "darwin" &&
-    process.platform === "darwin" &&
-    process.arch === "arm64" &&
-    targetArch === "x64";
-  if (
-    electronPlatformName !== process.platform ||
-    (targetArch !== process.arch && !runsWithRosetta)
-  ) {
+  // An x64 Mac app is skipped on an arm64 Mac too: under Rosetta the run took up to
+  // 150 s, and the app compiles the server on first launch without the cache.
+  if (electronPlatformName !== process.platform || targetArch !== process.arch) {
     console.log(
       `[server-compile-cache] Skipping unexecutable target ${electronPlatformName}/${targetArch}`,
     );

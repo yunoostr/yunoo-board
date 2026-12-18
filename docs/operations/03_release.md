@@ -11,7 +11,13 @@ Release workflow: `.github/workflows/release.yml`. The tag is the source of trut
 
 To rehearse without publishing, dispatch **Release** from `main` (the jobs that read the Apple secrets are refused on any other branch) with a `version` (for example `0.2.0-test.1`) and `publish=false`: it builds and smoke-tests everything and keeps the files as run artifacts. A tag of the same version on the same commit then copies those builds instead of making them again ([reusing builds](#reusing-builds)). With `publish=true` it creates the draft `v<version>` without a tag until it is published.
 
-Only a commit on `main` can be released: a publishing dispatch must run from `main`, and a pushed tag must point at a commit `main` contains. A version with a `-suffix` (`0.2.0-rc.1`) becomes a prerelease and is never marked as the latest release. Before the draft is created, the macOS arm64 app and the Linux x64 app are launched on the old-state smoke fixture until its thread shows, and the Windows x64 and arm64 apps have their native modules loaded and their resource monitor tested on Windows runners, without launching the app. The macOS x64 app is neither launched nor verified.
+Only a commit on `main` can be released: a publishing dispatch must run from `main`, and a pushed tag must point at a commit `main` contains. A version with a `-suffix` (`0.2.0-rc.1`) becomes a prerelease and is never marked as the latest release. Before the draft is created, the macOS arm64 app and the Linux x64 app are launched on the old-state smoke fixture until its thread shows, and the Windows x64 and arm64 apps have their native modules loaded and their resource monitor tested on Windows runners, without launching the app. The macOS x64 app is neither launched nor verified. Like the Windows apps, it also ships without the prepared server bytecode cache: making the cache means running the app, which the arm64 macOS runner can only do under Rosetta, too slowly to be reliable. An Intel Mac compiles the server on its first launch instead.
+
+To ask for as few macOS runners as possible, a release runs three macOS jobs: CLI darwin-arm64 smoke-tests its archive from an empty directory with a minimal `PATH`, Desktop mac-arm64 runs the launch check itself, and Desktop mac-x64. A target that fails does not cancel the others.
+
+### When a run fails
+
+Use **Re-run failed jobs**, never **Re-run all jobs** (`gh run rerun <id> --failed`). It reruns the jobs that failed and the ones waiting on them, and keeps everything that succeeded. **Re-run all jobs** builds everything again: [build reuse](#reusing-builds) never copies from the run itself. The bundle, the archive smoke test and the Windows verification inputs are kept for 7 days, so a failed job can be rerun within that week.
 
 ### Update rehearsal
 
@@ -26,7 +32,11 @@ Dispatch with `feed: wrong-sha512` to check the other side on Linux and Windows:
 
 ### Reusing builds
 
-A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs. The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The smoke, launch and verify jobs still test the copy, and the macOS smoke and launch checks still need a macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
+A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs. The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
+
+Each smoke, launch and verify job that passes uploads a `tested-<target>-<key>` artifact, whose key hashes the build's key and the text of that test job: changing a test job tests every copy again. A copied build whose run holds that artifact is not tested again: the job only records the marker again, on Ubuntu. Otherwise it tests the copy. The macOS arm64 CLI and app are tested in their build job before it records the build, so a copied one has already passed its test. A run that copies every build and test asks for no macOS runner.
+
+Those two macOS tests run after the build has signed and notarized, with no signing material left: the certificate, API key and provisioning profile files are deleted first, the CLI smoke test runs under `env -i` after its keychain is deleted, and the launch check unsets the signing variables and fails if any `CSC_`, `APPLE_`, `YUNOO_APPLE_` or `YUNOO_MACOS_PROVISIONING` variable is still visible, since its logs are uploaded.
 
 `.github/scripts/release-build-reuse.sh` computes one key per build from:
 
@@ -38,7 +48,7 @@ A Release run does not rebuild a CLI archive or a desktop app that an earlier ru
 
 So a `publish=false` dispatch followed by a tag of the same version on the same commit builds once. A change to shared code (server, web, lockfile, build scripts, `.github/actions`) or to the `bundle` job rebuilds everything. A change to the `desktop` job rebuilds the desktop apps only, and a change to one platform's native helper rebuilds that platform's app only. A step limited to one platform still lives in the job all its targets share, so changing it rebuilds every target of that job.
 
-A build is copied only from another run of `release.yml`, pushed or dispatched, whose commit is on `main`, and only while that run still holds the artifacts (the Windows verification inputs are kept for a day). A macOS build is offered for reuse only when it was signed and notarized. Each build that succeeds uploads a `build-<target>-<key>` artifact; to force a rebuild, delete those artifacts from the earlier run (`gh api -X DELETE repos/yunoostr/yunoo-board/actions/artifacts/<id>`).
+A build is copied only from another run of `release.yml`, pushed or dispatched, whose commit is on `main`, and only while that run still holds the artifacts (the Windows verification inputs are kept for 7 days). A macOS build is offered for reuse only when it was signed and notarized. Each build that succeeds uploads a `build-<target>-<key>` artifact; to force a rebuild, delete those artifacts from the earlier run (`gh api -X DELETE repos/yunoostr/yunoo-board/actions/artifacts/<id>`).
 
 ### Files in a release
 
