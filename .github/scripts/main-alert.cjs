@@ -1,78 +1,89 @@
-// Decides what main-alert.yml does with a finished run of CI, Release or VPS install: open the
-// "main is red" issue, add to it, or close it. Pure, so it is tested with JSON events.
-// The open issue's body ends with a marker naming the workflows that are red; the issue closes
-// when the last of them has a green run.
+// Decides what main-alert.yml does with the "main is red" issue: open, update or close it.
+// It reads state, not the event: the latest finished run of each watched workflow on main (Release:
+// on a v* tag) says which are red, so an older green run cannot close the issue and a lost event is
+// caught on the next pass. The issue body ends with a marker naming the workflows last seen red.
 const WATCHED = ["CI", "Release", "VPS install"];
 const TITLE = "main is red";
 const OWNER = "@yunoostr";
 const MARKER = /<!-- main-alert: ([^>]*) -->/;
+// A cancelled run says nothing about main. Anything else that did not succeed is red.
+const RED = new Set(["failure", "timed_out", "startup_failure"]);
 
-// main, or a v* tag for Release (a tag run reports the tag as head_branch). A pull request from a
-// fork's branch named main reports head_branch "main" too, so only push-like events count.
-function onMain(run) {
-  if (run.event === "pull_request" || run.event === "pull_request_target") return false;
-  if (run.head_branch === "main") return true;
-  return run.name === "Release" && run.event === "push" && /^v\d/.test(run.head_branch ?? "");
+// runs: the workflow's runs on main, newest first, as `gh run list --json` prints them.
+function latest(name, runs) {
+  return (
+    runs.find(
+      (run) =>
+        run.status === "completed" &&
+        run.conclusion !== "cancelled" &&
+        run.conclusion !== "skipped" &&
+        run.event !== "pull_request" &&
+        (name === "Release"
+          ? run.event === "push" && /^v\d/.test(run.headBranch ?? "")
+          : run.headBranch === "main"),
+    ) ?? null
+  );
 }
 
-function red(issue) {
+const marked = (issue) => {
   const found = MARKER.exec(issue?.body ?? "");
   return found ? found[1].split(",").filter(Boolean) : [];
-}
+};
+const withMarker = (text, workflows) => `${text}\n\n<!-- main-alert: ${workflows.join(",")} -->`;
+const describe = (name, run) => `${name} (${run.url})`;
 
-const bodyFor = (workflows, first) => `${first}\n\n<!-- main-alert: ${workflows.join(",")} -->`;
-
-// run: the workflow_run payload. issue: the open issue titled TITLE, or null.
-function decide(run, issue) {
-  if (!WATCHED.includes(run.name) || !onMain(run)) return { action: "none" };
-  const label = `${run.name} on \`${run.head_branch}\` (${run.head_sha.slice(0, 7)}): ${run.html_url}`;
-  const before = red(issue);
-  if (run.conclusion === "failure") {
-    const workflows = [...new Set([...before, run.name])];
-    if (!issue) {
-      return {
-        action: "open",
-        title: TITLE,
-        body: bodyFor(workflows, `${OWNER} ${label} failed.`),
-      };
+// runsByWorkflow: { [name]: runs, newest first }. issue: the open issue titled TITLE, or null.
+function decide(runsByWorkflow, issue) {
+  const red = [];
+  const links = [];
+  for (const name of WATCHED) {
+    const run = latest(name, runsByWorkflow[name] ?? []);
+    if (run && RED.has(run.conclusion)) {
+      red.push(name);
+      links.push(describe(name, run));
     }
-    // Same workflow still red: only the comment, the body already names it.
+  }
+  const before = marked(issue);
+  if (red.length === 0) {
+    return issue
+      ? {
+          action: "close",
+          number: issue.number,
+          comment: "Every watched workflow is green on main again.",
+        }
+      : { action: "none" };
+  }
+  if (!issue) {
     return {
-      action: "comment",
-      number: issue.number,
-      comment: `${label} failed.`,
-      body:
-        workflows.length === before.length
-          ? null
-          : bodyFor(workflows, issue.body.replace(MARKER, "").trimEnd()),
+      action: "open",
+      title: TITLE,
+      body: withMarker(`${OWNER} Red on main: ${links.join(", ")}.`, red),
     };
   }
-  // Cancelled, skipped and other outcomes say nothing about main.
-  if (run.conclusion !== "success" || !issue) return { action: "none" };
-  const workflows = before.filter((name) => name !== run.name);
-  if (workflows.length === 0) {
-    return {
-      action: "close",
-      number: issue.number,
-      comment: `${label} passed: main is green again.`,
-    };
+  // Comment only when the set of red workflows changes.
+  if (red.length === before.length && red.every((name) => before.includes(name))) {
+    return { action: "none" };
   }
+  const cleared = before.filter((name) => !red.includes(name));
   return {
     action: "update",
     number: issue.number,
-    comment: `${label} passed. Still red: ${workflows.join(", ")}.`,
-    body: bodyFor(workflows, issue.body.replace(MARKER, "").trimEnd()),
+    comment:
+      `Red on main: ${links.join(", ")}.` +
+      (cleared.length ? ` Green again: ${cleared.join(", ")}.` : ""),
+    body: withMarker(issue.body.replace(MARKER, "").trimEnd(), red),
   };
 }
 
-module.exports = { decide, TITLE };
+module.exports = { decide, latest, TITLE, WATCHED };
 
-// node main-alert.cjs <event.json> <issues.json>: prints the decision.
+// node main-alert.cjs <issues.json> <runs.json>: prints the decision.
+// issues.json: the open issues by github-actions. runs.json: { [workflow name]: runs }.
 if (require.main === module) {
   const fs = require("node:fs");
-  const [eventPath, issuesPath] = process.argv.slice(2);
-  const { workflow_run: run } = JSON.parse(fs.readFileSync(eventPath, "utf8"));
+  const [issuesPath, runsPath] = process.argv.slice(2);
   const issues = JSON.parse(fs.readFileSync(issuesPath, "utf8"));
+  const runs = JSON.parse(fs.readFileSync(runsPath, "utf8"));
   const issue = issues.find((candidate) => candidate.title === TITLE) ?? null;
-  process.stdout.write(JSON.stringify(decide(run, issue)));
+  process.stdout.write(JSON.stringify(decide(runs, issue)));
 }

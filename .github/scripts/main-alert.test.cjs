@@ -1,5 +1,5 @@
 // node --test .github/scripts/main-alert.test.cjs
-// The decisions are checked with JSON events, and main-alert.sh with a fake `gh` that logs its calls:
+// The decisions are checked with JSON runs, and main-alert.sh with a fake `gh` that logs its calls:
 // no GitHub run is needed.
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
@@ -10,87 +10,123 @@ const { test } = require("node:test");
 
 const { decide } = require("./main-alert.cjs");
 
-const run = (overrides) => ({
-  name: "CI",
-  conclusion: "failure",
-  head_branch: "main",
-  head_sha: "0123456789abcdef",
+const run = (conclusion, overrides = {}) => ({
+  conclusion,
+  status: "completed",
   event: "push",
-  html_url: "https://github.com/yunoostr/yunoo-board/actions/runs/1",
+  headBranch: "main",
+  url: "https://github.com/yunoostr/yunoo-board/actions/runs/1",
   ...overrides,
 });
+const green = { CI: [run("success")], Release: [], "VPS install": [run("success")] };
 const openIssue = (workflows) => ({
   number: 7,
   title: "main is red",
   body: `@yunoostr first\n\n<!-- main-alert: ${workflows.join(",")} -->`,
 });
 
-test("a failure on main opens the issue and mentions the owner", () => {
-  const decision = decide(run(), null);
+test("a red workflow opens the issue and mentions the owner", () => {
+  const decision = decide({ ...green, CI: [run("failure")] }, null);
   assert.equal(decision.action, "open");
   assert.match(decision.body, /^@yunoostr /);
   assert.match(decision.body, /<!-- main-alert: CI -->/);
 });
 
-test("a failure with the issue open comments, and records a second workflow", () => {
-  assert.deepEqual(decide(run(), openIssue(["CI"])).body, null);
-  const decision = decide(run({ name: "VPS install" }), openIssue(["CI"]));
-  assert.equal(decision.action, "comment");
-  assert.match(decision.body, /<!-- main-alert: CI,VPS install -->/);
-  assert.doesNotMatch(decision.comment, /@yunoostr/);
+test("timed_out and startup_failure are red, cancelled is not", () => {
+  assert.equal(decide({ ...green, CI: [run("timed_out")] }, null).action, "open");
+  assert.equal(decide({ ...green, CI: [run("startup_failure")] }, null).action, "open");
+  assert.equal(decide({ ...green, CI: [run("cancelled")] }, null).action, "none");
 });
 
-test("Release counts on a v tag, not on another branch", () => {
-  assert.equal(decide(run({ name: "Release", head_branch: "v1.2.3" }), null).action, "open");
+test("a cancelled run is skipped: the run before it decides", () => {
+  assert.equal(decide({ ...green, CI: [run("cancelled"), run("failure")] }, null).action, "open");
   assert.equal(
-    decide(run({ name: "Release", head_branch: "yunoostr/x", event: "workflow_dispatch" }), null)
-      .action,
+    decide({ ...green, CI: [run("cancelled"), run("success")] }, openIssue(["CI"])).action,
+    "close",
+  );
+});
+
+test("an older green run cannot close the issue", () => {
+  const state = { ...green, CI: [run("failure"), run("success")] };
+  assert.equal(decide(state, openIssue(["CI"])).action, "none");
+});
+
+test("a failure whose event was lost is caught on the next pass", () => {
+  // The event that woke this pass belongs to VPS install (green); CI went red unnoticed.
+  const state = { ...green, CI: [run("failure")] };
+  assert.equal(decide(state, null).action, "open");
+  assert.equal(decide(state, openIssue(["Release"])).action, "update");
+});
+
+test("it comments only when the set of red workflows changes", () => {
+  const both = { ...green, CI: [run("failure")], "VPS install": [run("failure")] };
+  assert.equal(decide(both, openIssue(["CI", "VPS install"])).action, "none");
+  const added = decide(both, openIssue(["CI"]));
+  assert.equal(added.action, "update");
+  assert.match(added.body, /<!-- main-alert: CI,VPS install -->/);
+  assert.doesNotMatch(added.comment, /@yunoostr/);
+  const cleared = decide({ ...green, CI: [run("failure")] }, openIssue(["CI", "VPS install"]));
+  assert.equal(cleared.action, "update");
+  assert.match(cleared.comment, /Green again: VPS install/);
+});
+
+test("the issue closes when nothing is red, and nothing happens without one", () => {
+  assert.equal(decide(green, openIssue(["CI"])).action, "close");
+  assert.equal(decide(green, null).action, "none");
+});
+
+test("Release counts on a v tag only; other workflows count on main only", () => {
+  const tag = { ...green, Release: [run("failure", { headBranch: "v1.2.3" })] };
+  assert.equal(decide(tag, null).action, "open");
+  const branch = {
+    ...green,
+    Release: [run("failure", { headBranch: "yunoostr/x", event: "workflow_dispatch" })],
+  };
+  assert.equal(decide(branch, null).action, "none");
+  assert.equal(
+    decide({ ...green, CI: [run("failure", { headBranch: "v1.2.3" })] }, null).action,
     "none",
   );
-  assert.equal(decide(run({ name: "CI", head_branch: "v1.2.3" }), null).action, "none");
+  assert.equal(
+    decide(
+      { ...green, CI: [run("failure", { headBranch: "yunoostr/x", event: "pull_request" })] },
+      null,
+    ).action,
+    "none",
+  );
 });
 
-test("branches, pull requests, cancelled runs and other workflows are ignored", () => {
-  assert.equal(decide(run({ head_branch: "yunoostr/yb-1" }), null).action, "none");
-  assert.equal(decide(run({ event: "pull_request" }), null).action, "none");
-  assert.equal(decide(run({ conclusion: "cancelled" }), openIssue(["CI"])).action, "none");
-  assert.equal(decide(run({ name: "Update rehearsal" }), null).action, "none");
-});
-
-test("a green run closes the issue only when no other workflow is red", () => {
-  const closed = decide(run({ conclusion: "success" }), openIssue(["CI"]));
-  assert.equal(closed.action, "close");
-  const kept = decide(run({ conclusion: "success" }), openIssue(["CI", "Release"]));
-  assert.equal(kept.action, "update");
-  assert.match(kept.body, /<!-- main-alert: Release -->/);
-  assert.equal(decide(run({ conclusion: "success" }), null).action, "none");
-});
-
-test("main-alert.sh calls gh once to open the issue for a failed run on main", () => {
+test("main-alert.sh finds the issue by author and title, and closes it when main is green", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "main-alert-"));
   try {
     const log = path.join(dir, "gh.log");
-    const event = path.join(dir, "event.json");
-    fs.writeFileSync(event, JSON.stringify({ workflow_run: run() }));
+    const issues = JSON.stringify([
+      { number: 3, title: "main is red but not exactly", body: "" },
+      openIssue(["CI"]),
+    ]);
     fs.writeFileSync(
       path.join(dir, "gh"),
-      `#!/usr/bin/env bash\necho "$*" >> "${log}"\n[[ "$2" == list ]] && echo '[]'\nexit 0\n`,
+      `#!/usr/bin/env bash
+echo "$*" >> "${log}"
+if [[ "$1 $2" == "run list" ]]; then echo '[${JSON.stringify(run("success"))}]'; fi
+if [[ "$1 $2" == "issue list" ]]; then echo '${issues}'; fi
+exit 0
+`,
       { mode: 0o755 },
     );
     const result = spawnSync(path.join(__dirname, "main-alert.sh"), {
-      env: {
-        ...process.env,
-        PATH: `${dir}:${process.env.PATH}`,
-        GITHUB_EVENT_PATH: event,
-        GITHUB_REPOSITORY: "o/r",
-      },
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: "o/r" },
       encoding: "utf8",
     });
     assert.equal(result.status, 0, result.stderr);
     const calls = fs.readFileSync(log, "utf8").trim().split("\n");
-    assert.equal(calls.length, 2);
-    assert.match(calls[0], /^issue list /);
-    assert.match(calls[1], /^issue create --repo o\/r --title main is red --body-file /);
+    assert.equal(calls.filter((call) => call.startsWith("run list ")).length, 3);
+    assert.ok(
+      calls.some(
+        (call) => call.startsWith("issue list ") && call.includes("--author app/github-actions"),
+      ),
+    );
+    assert.ok(calls.some((call) => call.startsWith("issue close 7 --repo o/r --comment ")));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

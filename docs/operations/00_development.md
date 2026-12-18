@@ -151,4 +151,4 @@ A dev desktop app's version is Electron's, so it asks the server for no release 
 
 ## Main alert
 
-`.github/workflows/main-alert.yml` watches CI, Release and VPS install. A failed run on `main` (or of Release on a `v*` tag) opens the issue "main is red", which mentions the owner, or comments on it when it is open. The issue closes when each workflow it names has a green run. Cancelled runs are ignored. The decision is `.github/scripts/main-alert.cjs`; `node --test .github/scripts/main-alert.test.cjs` checks it with JSON events and a fake `gh`.
+`.github/workflows/main-alert.yml` runs when CI, Release or VPS install finishes. It reads the latest finished run of each on `main` (Release: on a `v*` tag) and compares the red ones (failure, timeout, startup failure; never cancelled) with the issue "main is red". It opens the issue, mentioning the owner, comments when the set of red workflows changes, and closes it when none is red. The decision is `.github/scripts/main-alert.cjs`; `node --test .github/scripts/main-alert.test.cjs` checks it with JSON runs and a fake `gh`.

@@ -1,8 +1,9 @@
 name: Main alert
 
-# One issue says that main is red. A failed run of CI, Release or VPS install on main (or of
-# Release on a v* tag) opens it or adds a comment, and the last green run of each of them closes
-# it. Cancelled runs are ignored. The decision is .github/scripts/main-alert.cjs.
+# One issue says that main is red. Each time CI, Release or VPS install finishes, this reads the
+# latest finished run of each on main (Release: on a v* tag), and opens the issue, comments when the
+# set of red workflows changes, or closes it when none is red. A failure, timeout or startup failure
+# is red; a cancelled run is ignored. The decision is .github/scripts/main-alert.cjs.
 on:
   workflow_run:
     workflows: [CI, Release, VPS install]
@@ -10,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   issues: write
 
 # One run at a time, in order, so two failures never open two issues.
@@ -20,7 +22,7 @@ concurrency:
 jobs:
   alert:
     name: Alert
-    # Skip what the script would ignore, so a pull request run costs no runner.
+    # Skip what cannot change main's state, so a pull request run costs no runner.
     if: >-
       github.event.workflow_run.conclusion != 'cancelled' &&
       (github.event.workflow_run.head_branch == 'main' || startsWith(github.event.workflow_run.head_branch, 'v')) &&

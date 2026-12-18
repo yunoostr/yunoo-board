@@ -570,7 +570,9 @@ jobs:
         if: steps.needs.outputs.docs_only == 'true'
         env:
           FILES: ${{ steps.needs.outputs.files }}
-        run: vp fmt --check --no-error-on-unmatched-pattern $FILES
+        run: |
+          # shellcheck disable=SC2086 # FILES is a list of paths to split
+          vp fmt --check --no-error-on-unmatched-pattern $FILES
 
       - name: Setup Vite+
         if: steps.needs.outputs.docs_only != 'true'
