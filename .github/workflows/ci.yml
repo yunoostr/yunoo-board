@@ -2,7 +2,9 @@ name: CI
 
 on:
   pull_request:
-    # A draft runs only `check`, which fails; marking it ready runs everything.
+    # A draft runs no job, `check` included, so it sends no notification. A skipped
+    # `check` counts as passed, which is safe only because GitHub refuses to merge a
+    # draft, and marking it ready runs everything again on the same head.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
@@ -647,26 +649,20 @@ jobs:
   # The one status `main`'s ruleset requires. It is green only when every job
   # the pull request needed succeeded; a job counts as skipped only when
   # `changes` meant to skip it. A pull request ends up on exactly one path:
-  # `check_changed`, or `lint` and the jobs that mirror main's. A draft fails here
-  # rather than skipping: the ruleset counts a skipped check as passed. A pass on
-  # the full path records the tested tree, so the push to main that merges it
-  # reruns nothing (.github/scripts/ci-full-pass.sh).
+  # `check_changed`, or `lint` and the jobs that mirror main's. It skips only on a
+  # draft (see `on` above). A pass on the full path records the tested tree, so the
+  # push to main that merges it reruns nothing (.github/scripts/ci-full-pass.sh).
   check:
     name: check
     needs: [changes, check_changed, lint, build, test, test_web, test_server]
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: ${{ always() && github.event_name == 'pull_request' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Require every needed job
         env:
           NEEDS: ${{ toJSON(needs) }}
-          DRAFT: ${{ github.event.pull_request.draft }}
         run: |
-          if [[ "$DRAFT" == true ]]; then
-            echo "::error::draft: CI runs when the pull request is marked ready for review."
-            exit 1
-          fi
           required=(changes check_changed)
           if [[ "$(jq -r '.changes.outputs.sharded' <<< "$NEEDS")" == true ]]; then
             required=(changes lint build)
