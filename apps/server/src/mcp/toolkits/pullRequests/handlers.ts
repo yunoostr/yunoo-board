@@ -1,4 +1,5 @@
 import {
+  type BotId,
   CommandId,
   NonNegativeInt,
   type ProviderApprovalPushHooks,
@@ -26,11 +27,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
+import { listLinkedPullRequestThreads } from "../../../pullRequest/linkedThreads.ts";
 import * as PullRequestWatchService from "../../../pullRequest/PullRequestWatchService.ts";
 import { resolveTarget, type ResolvedTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as PullRequestReviewGuideService from "../../../pullRequest/PullRequestReviewGuideService.ts";
@@ -373,11 +377,16 @@ const pushHooksQuestion = (
   return `Push ${branch} and run this repository's ${named} (contents ${key})?`;
 };
 
+// GitHub's REST 422, checked live: "Review Can not approve your own pull request" (GitHubRest.test.ts).
+// ponytail: another host's refusal of a self-review is not recognized.
+const OWN_PULL_REQUEST_REFUSAL = /can ?not (approve|request changes on) your own pull request/i;
+
 const make = Effect.gen(function* () {
   const engine = yield* Orchestrator.OrchestratorV2;
   const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
   const watches = yield* PullRequestWatchService.PullRequestWatchService;
   const pullRequests = yield* PullRequestService.PullRequestService;
+  const sql = yield* SqlClient.SqlClient;
   const git = yield* GitManager.GitManager;
   const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -706,6 +715,86 @@ const make = Effect.gen(function* () {
     }
     return { thread, project, target, ref };
   });
+
+  /** True when at least one unarchived linked thread took it; one thread's refusal is its own. */
+  const dispatchBotVerdict = (
+    threads: ReadonlyArray<{ readonly id: ThreadId; readonly archivedAt: string | null }>,
+    botId: BotId,
+    target: ResolvedTarget,
+    approvedHeadSha: string | null,
+  ) =>
+    Effect.forEach(
+      threads.filter((linked) => linked.archivedAt === null),
+      (linked) =>
+        commandId("mcp-pr-bot-review", linked.id).pipe(
+          Effect.flatMap((id) =>
+            engine.dispatch({
+              type: "thread.pull-request.bot-review",
+              commandId: id,
+              threadId: linked.id,
+              host: target.host,
+              repository: target.repository,
+              number: target.number,
+              approvedHeadSha,
+              botId,
+            }),
+          ),
+          Effect.as(true),
+          Effect.catchCause((cause) =>
+            Effect.logWarning("recording a bot's review verdict on a thread failed", {
+              threadId: linked.id,
+              cause,
+            }).pipe(Effect.as(false)),
+          ),
+        ),
+    ).pipe(Effect.map((taken) => taken.includes(true)));
+
+  /**
+   * A bot's approval, or its request for changes, goes on every thread linked to the pull request,
+   * so the inbox reads it beside the GitHub review. False when no thread holds it, or when the
+   * bot approves a pull request it opened.
+   */
+  const recordBotVerdict = (
+    thread: OrchestrationV2ThreadShell,
+    botId: BotId,
+    target: ResolvedTarget,
+    approvedHeadSha: string | null,
+  ) =>
+    listLinkedPullRequestThreads(target).pipe(
+      Effect.provideService(SqlClient.SqlClient, sql),
+      Effect.flatMap(({ threads }) =>
+        // A bot does not approve its own pull request: one a thread of the same bot opened.
+        (approvedHeadSha === null
+          ? Effect.succeed(false)
+          : Effect.forEach(threads, (linked) =>
+              linked.id === thread.id ? Effect.succeed(thread) : engine.getThreadShell(linked.id),
+            ).pipe(
+              Effect.map((shells) =>
+                [thread, ...shells].some(
+                  (shell) =>
+                    shell?.botId === botId &&
+                    threadPullRequestsOf(shell).some(
+                      (link) =>
+                        link.source === "created" && threadPullRequestKeysEqual(link, target),
+                    ),
+                ),
+              ),
+            )
+        ).pipe(
+          Effect.flatMap((authored) =>
+            authored
+              ? Effect.succeed(false)
+              : dispatchBotVerdict(threads, botId, target, approvedHeadSha),
+          ),
+        ),
+      ),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("recording a bot's review verdict failed", {
+          threadId: thread.id,
+          cause,
+        }).pipe(Effect.as(false)),
+      ),
+    );
 
   const identityOf = (target: ResolvedTarget) => ({
     host: target.host,
@@ -1449,9 +1538,9 @@ const make = Effect.gen(function* () {
               "Approving needs expectedHeadSha: the headSha pull_request_read reported for the commits you reviewed.",
           });
         }
-        const { target, ref } = yield* locate(input);
+        const { thread, target, ref } = yield* locate(input);
         const comments = yield* reviewComments(ref, input.comments ?? []);
-        yield* pullRequests
+        const submitted = yield* pullRequests
           .submitReview({
             ...ref,
             verdict: input.verdict,
@@ -1461,8 +1550,26 @@ const make = Effect.gen(function* () {
               ? {}
               : { expectedHeadSha: input.expectedHeadSha }),
           })
-          .pipe(Effect.mapError(forgeFailure));
-        return identityOf(target);
+          .pipe(Effect.mapError(forgeFailure), Effect.result);
+        // Bots often review with their owner's account, whose own pull requests the host will not
+        // let it approve, so Yunoo keeps the verdict past that one refusal. Any other refusal (a
+        // revoked token, no access, a rate limit, the network, a moved head) keeps nothing.
+        const ownPullRequestRefusal =
+          Result.isFailure(submitted) && OWN_PULL_REQUEST_REFUSAL.test(submitted.failure.message);
+        const approvedHeadSha =
+          input.verdict === "approve" ? (input.expectedHeadSha ?? null) : null;
+        const recorded =
+          thread.botId === undefined ||
+          input.verdict === "comment" ||
+          !(Result.isSuccess(submitted) || ownPullRequestRefusal)
+            ? false
+            : yield* recordBotVerdict(thread, thread.botId, target, approvedHeadSha);
+        if (Result.isSuccess(submitted)) return identityOf(target);
+        if (!recorded || approvedHeadSha === null) return yield* submitted.failure;
+        return {
+          ...identityOf(target),
+          note: `The host refused the approval: ${submitted.failure.message} Yunoo recorded it for ${approvedHeadSha}, and it counts while that commit is the head.`,
+        };
       }),
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>

@@ -1488,6 +1488,7 @@ it.effect(
               Layer.mock(GitManager.GitManager)({}),
               Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
               Layer.mock(Orchestrator.OrchestratorV2)({}),
+              Sqlite.layerMemory,
               Layer.mock(ProjectionStore.ProjectionStoreV2)({
                 getThreadShell: (threadId) =>
                   Effect.succeed({
@@ -1605,6 +1606,7 @@ it.effect("admits an MCP request while the thread's forge lookup has not answere
             Layer.mock(GitManager.GitManager)({}),
             Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
             Layer.mock(Orchestrator.OrchestratorV2)({}),
+            Sqlite.layerMemory,
             Layer.mock(ProjectionStore.ProjectionStoreV2)({
               getThreadShell: () =>
                 Effect.succeed({ projectId: ProjectId.make("project-1") } as never),
