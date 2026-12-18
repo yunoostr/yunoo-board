@@ -1,9 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { isElectron } from "~/env";
+import { removeLocalStorageItem } from "~/hooks/useLocalStorage";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useEnvironmentBots } from "~/state/bots";
 import { useProjects } from "~/state/entities";
@@ -65,6 +66,9 @@ function DisconnectedEnvironments(props: { readonly labels: ReadonlyArray<string
   );
 }
 
+/** The filters and grouping of the old list: nothing reads this key any more. */
+const RETIRED_PREFERENCES_KEY = "yunoo:inbox-preferences";
+
 export function InboxPage() {
   const gt = useGT();
   const navigate = useNavigate();
@@ -80,6 +84,10 @@ export function InboxPage() {
       disconnectedLabels.push(environment.label);
     }
   }
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- one-time cleanup of a retired key on mount
+  useEffect(() => {
+    removeLocalStorageItem(RETIRED_PREFERENCES_KEY);
+  }, []);
   const markRead = useAtomCommand(inboxEnvironment.markRead);
   const [tab, setTab] = useState<InboxTab>("needs-you");
   const [selectedRef, setSelectedRef] = useState<InboxItemRef | null>(null);
