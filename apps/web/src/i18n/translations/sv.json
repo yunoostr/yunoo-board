@@ -11995,11 +11995,6 @@
     ]
   ],
   "fc86ac14e1ee4b64": "Boten blev klar utan meddelande.",
-  "37f93cf8a394f529": "Sök",
-  "f6f09c89fcf00afc": "Sök i inkorgen",
-  "8ed22a5756d5bf8d": "Typer",
-  "3fe9728594a7340c": "Rensa filter",
-  "83738c6520ef6dcb": "Gruppera efter",
   "6e77c9a14fda8088": "Planen kunde inte besvaras.",
   "7a94a39f57775c38": [
     "The bot's planning run on ",
@@ -12016,22 +12011,25 @@
   "999e98070ce01f91": "Godkänn plan",
   "438183bd7a40220c": "Begär ändringar",
   "2a86172ee9fe399f": "Godkänn återupptar botens uppgift: den flyttar ärendet till In Progress och sedan till In Review med sin pull request. Dina ändringar går till boten som en kommentar på ärendet, och den publicerar en ny plan.",
+  "57076452d1955429": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " other topic is moving without you"],
+        "other": [["count"], " other topics are moving without you"]
+      }
+    ]
+  ],
   "f4fd693ca1e25062": [["label"], " is disconnected. Its items are hidden until it reconnects."],
   "ac3d04e35a4eb28b": "Sökväg för inkorgen",
   "8373cd2c1243842a": "Flikar i inkorgen",
-  "d27babe12645fc24": [["count"], " hidden by filters"],
   "c4ebc24c7dd7c9e0": "Du är ikapp",
-  "52e09b6df32b7ff5": "Inga uppdateringar än",
   "679035db5ca7d333": "Inga beslut än",
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",
-  "7b2c979a06ea934e": "Slutförda uppgifter och färdiga förhandsvisningar visas här.",
   "05871c78886ca013": "Beslut du fattar visas här med vad du bestämde.",
   "3159c4f6f80940f4": "Inkorg",
-  "1b7c524fccf06537": "Behöver dig",
-  "6aae8ca25ebd3c77": "Uppdateringar",
-  "01e0499110394de2": "Markera alla som lästa",
-  "5f7acfd0947e872f": "Inget matchar de här filtren",
-  "3b94b77959469b0c": "Ändra sökningen eller filtren för att se mer.",
+  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Inga olösta kommentarer",
   "bcc9d5522b4692de": [
     [
@@ -12064,20 +12062,7 @@
     ],
     "."
   ],
-  "3987822f66b144cc": "Den här pull requesten är redan sammanslagen.",
-  "769da2436855007c": "Den här pull requesten stängdes utan att slås ihop.",
-  "e43f8d9fb449f4f5": "Den här pull requesten är ett utkast igen.",
-  "ad6d17509555f6cf": [
-    "Den här pull requesten är i konflikt med ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
-  "907d24066d62445d": "En check misslyckades, så den här pull requesten är inte längre redo att slås ihop.",
-  "6c8c33f1048ef1bb": "Checkarna körs igen. Sammanslagning blir möjlig när de går igenom.",
-  "1942a9c3522f9a74": "Du kan inte slå ihop den här pull requesten härifrån.",
+  "389b2d527217bb9c": "This pull request changed. It comes back here once it is ready again.",
   "e6485aea7994eee9": [
     "Pull request #",
     {
@@ -12086,7 +12071,6 @@
     }
   ],
   "3ac8ed47fe50bd34": "Titel",
-  "63793e941ce016f1": "Checkar",
   "e39a57514be028e9": "Granskning",
   "2d92898eb1772bb9": "Ingen granskning",
   "c380cf74bf42acaf": [
@@ -12146,12 +12130,6 @@
     ["number"],
     " and checks pass."
   ],
-  "45aab55042fe5c3e": "Planer att godkänna",
-  "a6787b198213fb0a": "Mellan bottar",
-  "cd5ecc149906cb2e": "Redo att slås ihop",
-  "688fefe633059e3b": "Godkännanden",
-  "16a1f53d1fcb55eb": "Uppgift klar",
-  "9ee8acda12a71375": "Förhandsvisning klar",
   "d60b6b409d88cae5": "Sammanfogad",
   "b18e3e588eda37c4": "Godkänd",
   "9c3dbc6f7042f4bc": "Nekad",
@@ -12402,6 +12380,7 @@
   "9642a23f3f492237": "Ingen Linear-arbetsyta är ansluten",
   "6d9addcf3d12a78b": "Lägg till din Linear-API-nyckel i Inställningar för att bläddra bland dess ärenden här.",
   "0d77317043269532": "Öppna Inställningar",
+  "3fe9728594a7340c": "Rensa filter",
   "b4672aa055ce9c5c": "Dölj vyn",
   "713ff72cfe723065": "Inga ärenden än",
   "0b0546510939d6a8": "Inga ärenden matchar",
@@ -18935,6 +18914,7 @@
   ],
   "a8c2b705bbb43a80": "Inga träffar hittades.",
   "9918143fb25b59c9": "Inställningsavsnitt",
+  "37f93cf8a394f529": "Sök",
   "776b57ff6b80a04d": "Sök i inställningar",
   "9576ed9e37ba8a78": "Rensa sökningen i inställningar",
   "df39fd80b3b9e7e7": "Sökresultat i inställningar",

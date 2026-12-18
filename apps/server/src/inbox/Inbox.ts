@@ -19,6 +19,7 @@ import {
   type PreviewEvent,
   ProviderRequestKind,
   ThreadId,
+  type ThreadPullRequestKey,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -34,9 +35,16 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PreviewManager from "../preview/Manager.ts";
+import { listLinkedPullRequestThreads } from "../pullRequest/linkedThreads.ts";
 import { forkParked } from "../serverActivation.ts";
+import {
+  threadPullRequestKeyOf,
+  threadPullRequestKeysEqual,
+  visibleThreadPullRequests,
+} from "../sourceControl/threadPullRequests.ts";
 import { recommendedFirst, withAsk } from "./inboxAsk.ts";
 import { itemTicket, publishedItems, threadTicket, ticketTitle } from "./inboxTickets.ts";
+import { pullRequestBlocker } from "./pullRequestReadiness.ts";
 
 type Marks = { readonly readAt: string | null; readonly doneAt: string | null };
 
@@ -66,12 +74,16 @@ interface Decision {
   readonly decidedAt: string;
 }
 
-/** What waits for the owner in one thread, before read and done are applied. */
+/**
+ * What waits for the owner in one thread, before read and done are applied. `busyPullRequests`
+ * holds the `threadPullRequestKeyOf` keys of pull requests a bot works on, in any thread.
+ */
 function buildThreadInboxItems(
   thread: OrchestrationV2AppThread,
   pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
   requestItems: ReadonlyArray<OrchestrationV2TurnItem>,
   finished: FinishedRun | null,
+  busyPullRequests: ReadonlySet<string>,
 ): ReadonlyArray<InboxItem> {
   if (thread.archivedAt !== null || thread.deletedAt !== null) return [];
   const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
@@ -142,10 +154,11 @@ function buildThreadInboxItems(
     if (
       link.source === "stack-dismissed" ||
       snapshot === null ||
-      snapshot.state !== "open" ||
-      snapshot.isDraft ||
-      snapshot.checksState !== "passing" ||
-      snapshot.mergeability === "conflicting"
+      pullRequestBlocker(
+        snapshot,
+        busyPullRequests.has(threadPullRequestKeyOf(link)),
+        link.botApprovedHeadSha,
+      ) !== null
     ) {
       continue;
     }
@@ -168,6 +181,7 @@ function buildThreadInboxItems(
         additions: snapshot.additions ?? null,
         deletions: snapshot.deletions ?? null,
         changedFiles: snapshot.changedFiles ?? null,
+        ...(snapshot.headSha === undefined ? {} : { headSha: snapshot.headSha }),
       },
     });
   }
@@ -177,10 +191,15 @@ function buildThreadInboxItems(
 const threadInboxItems = (...args: Parameters<typeof buildThreadInboxItems>) =>
   buildThreadInboxItems(...args).map(withAsk);
 
+/** A run started or ended: whether a bot works on the thread's pull requests changed. */
+const startsOrEndsRun = (event: OrchestrationV2DomainEvent) =>
+  event.type === "run.created" ||
+  (event.type === "run.updated" && !RUNNING.has(event.payload.status));
+
 const affectsInbox = (event: OrchestrationV2DomainEvent) =>
   event.type.startsWith("thread.") ||
   event.type === "runtime-request.updated" ||
-  (event.type === "run.updated" && event.payload.status === "completed") ||
+  startsOrEndsRun(event) ||
   (event.type === "turn-item.updated" &&
     (event.payload.type === "user_input_request" || event.payload.type === "approval_request"));
 
@@ -389,6 +408,67 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const linkedThreads = (key: ThreadPullRequestKey) =>
+    listLinkedPullRequestThreads(key).pipe(Effect.provideService(SqlClient.SqlClient, sql));
+
+  /** Whether the thread's latest run is under way, or its watch of the pull request awaits checks. */
+  const worksOn = Effect.fn("Inbox.worksOn")(function* (
+    threadId: ThreadId,
+    key: ThreadPullRequestKey,
+  ) {
+    const { thread, runs } = yield* projections.getThreadRecords(threadId, ["runs"], {
+      latestRunLimit: 1,
+    });
+    const status = runs.at(-1)?.status;
+    return (
+      (status !== undefined && RUNNING.has(status)) ||
+      visibleThreadPullRequests(thread.pullRequests ?? []).some(
+        (link) => threadPullRequestKeysEqual(link, key) && link.watch?.checksPending === true,
+      )
+    );
+  });
+
+  /**
+   * Keys of the thread's pull requests that pass every other ready rule but that someone works on:
+   * this thread or any other unarchived one linked to the same pull request, with a bot or not.
+   */
+  const readBusyPullRequests = Effect.fn("Inbox.readBusyPullRequests")(function* (
+    thread: OrchestrationV2AppThread,
+    running: boolean,
+  ) {
+    const busy = new Set<string>();
+    if (thread.archivedAt !== null || thread.deletedAt !== null) return busy;
+    for (const link of visibleThreadPullRequests(thread.pullRequests ?? [])) {
+      if (
+        link.snapshot === null ||
+        pullRequestBlocker(link.snapshot, false, link.botApprovedHeadSha) !== null
+      ) {
+        continue;
+      }
+      const key = threadPullRequestKeyOf(link);
+      if (running || link.watch?.checksPending === true) {
+        busy.add(key);
+        continue;
+      }
+      const { threads } = yield* linkedThreads(link);
+      // This thread too: `running` only knows a bot thread's run.
+      const ids = new Set([
+        thread.id,
+        ...threads.filter((other) => other.archivedAt === null).map((other) => other.id),
+      ]);
+      for (const id of ids) {
+        const working = yield* worksOn(id, link).pipe(
+          Effect.catchTags({ ProjectionStoreThreadNotFoundError: () => Effect.succeed(false) }),
+        );
+        if (working) {
+          busy.add(key);
+          break;
+        }
+      }
+    }
+    return busy;
+  });
+
   /** Which of the items the thread listed before were decided, and how. */
   const readDecisions = Effect.fn("Inbox.readDecisions")(function* (
     thread: OrchestrationV2AppThread,
@@ -443,11 +523,13 @@ const make = Effect.gen(function* () {
             });
       tickets.set(threadId, threadTicket(records.thread));
       const finished = yield* readFinishedRun(records.thread);
+      const busy = yield* readBusyPullRequests(records.thread, finished === "running");
       const found = threadInboxItems(
         records.thread,
         records.runtimeRequests,
         turnItems,
         finished === "running" ? null : finished,
+        busy,
       );
       const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
       const kept =
@@ -570,8 +652,38 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  const handle: Inbox["Service"]["handle"] = (event) =>
-    affectsInbox(event) ? refreshThread(event.threadId) : Effect.void;
+  /** The other unarchived threads linked to one of the thread's pull requests. */
+  const refreshLinkedThreads = (threadId: ThreadId) =>
+    projections.findThread(threadId).pipe(
+      Effect.flatMap((thread) =>
+        Effect.forEach(visibleThreadPullRequests(thread?.pullRequests ?? []), (link) =>
+          linkedThreads(link),
+        ),
+      ),
+      Effect.map(
+        (found) =>
+          new Set(
+            found.flatMap(({ threads }) =>
+              threads
+                .filter((other) => other.id !== threadId && other.archivedAt === null)
+                .map((other) => other.id),
+            ),
+          ),
+      ),
+      Effect.flatMap((others) => Effect.forEach(others, refreshThread, { discard: true })),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("refreshing the inbox of linked threads failed", { threadId, cause }),
+      ),
+    );
+
+  const handle: Inbox["Service"]["handle"] = (event) => {
+    if (!affectsInbox(event)) return Effect.void;
+    const refreshed = refreshThread(event.threadId);
+    // A pull request becomes ready once the last bot working on it stops, in whichever thread.
+    return startsOrEndsRun(event)
+      ? Effect.andThen(refreshed, refreshLinkedThreads(event.threadId))
+      : refreshed;
+  };
 
   const rebuild: Inbox["Service"]["rebuild"] = projections
     .getShellSnapshot({ location: "active" })

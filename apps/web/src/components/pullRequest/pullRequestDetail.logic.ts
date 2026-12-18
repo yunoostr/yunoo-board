@@ -1545,6 +1545,11 @@ export function isPullRequestNotFound(failure: unknown): boolean {
   return isPullRequestOperationError(failure) && failure.reason === "not-found";
 }
 
+/** The server's refusal when the head moved since the pull request was listed. */
+export function isPullRequestHeadMoved(failure: unknown): boolean {
+  return isPullRequestOperationError(failure) && failure.reason === "head-moved";
+}
+
 const OPERATION_PREFIX = /^(?:Pull request|Issue) operation \w+ failed:\s*/iu;
 
 const HOST_LABELS = sourceControlClients.definitions
