@@ -518,6 +518,37 @@ describe("GitHubRest", () => {
     }).pipe(Effect.provide(layer));
   });
 
+  it.effect("names GitHub's refusal of a review of one's own pull request", () => {
+    // The body GitHub sent on 2026-12-18 when an App approved a pull request it opened.
+    const { layer } = harness(() =>
+      json(
+        {
+          message: "Unprocessable Entity",
+          errors: ["Review Can not approve your own pull request"],
+          documentation_url:
+            "https://docs.github.com/rest/pulls/reviews#create-a-review-for-a-pull-request",
+          status: "422",
+        },
+        { status: 422 },
+      ),
+    );
+    return Effect.gen(function* () {
+      const api = yield* GitHubRest.GitHubRest;
+      const error = yield* Effect.flip(
+        api.rest({
+          host: "github.com",
+          operation: "submitReview",
+          method: "POST",
+          path: "repos/yunoostr/yunoo-board/pulls/235/reviews",
+          body: { event: "APPROVE" },
+        }),
+      );
+      expect(error.message).toBe(
+        "GitHub returned an error: Unprocessable Entity; Review Can not approve your own pull request",
+      );
+    }).pipe(Effect.provide(layer));
+  });
+
   it.effect("drops a refused token so the next request asks the source again", () => {
     const { layer, requests, invalidations } = harness((request) =>
       request.headers.authorization === "Bearer first"

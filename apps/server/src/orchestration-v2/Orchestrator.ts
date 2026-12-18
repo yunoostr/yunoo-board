@@ -721,6 +721,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.pull-request.watch":
     case "thread.pull-request-watch.sync":
     case "thread.pull-request-watch.checks-reopen":
+    case "thread.pull-request.bot-review":
     case "thread.pull-request.sync":
     case "thread.title.regeneration.complete":
     case "thread.workspace.move":
@@ -1038,6 +1039,10 @@ function legacyPullRequestLink(
         repositoryWebUrl: existing.repositoryWebUrl,
       }),
       ...(existing?.endedWatch && { endedWatch: existing.endedWatch }),
+      ...(existing?.botApprovedHeadSha !== undefined && {
+        botApprovedHeadSha: existing.botApprovedHeadSha,
+      }),
+      ...(existing?.botApprovedBy !== undefined && { botApprovedBy: existing.botApprovedBy }),
     },
     existing?.watch,
   );
@@ -4658,6 +4663,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.pull-request.watch"
           | "thread.pull-request-watch.sync"
           | "thread.pull-request-watch.checks-reopen"
+          | "thread.pull-request.bot-review"
           | "thread.pull-request.sync"
           | "thread.title.regeneration.complete"
           | "thread.runtime-mode.set"
@@ -5811,6 +5817,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ),
           };
         }
+        case "thread.pull-request.bot-review": {
+          const key = normalizeThreadPullRequestKey(command);
+          const linked = threadPullRequestsOf(thread);
+          const existing = linked.find(
+            (link) => link.source !== "stack-dismissed" && threadPullRequestKeysEqual(link, key),
+          );
+          const approved = command.approvedHeadSha ?? undefined;
+          if (
+            existing === undefined ||
+            (existing.botApprovedHeadSha === approved &&
+              (approved === undefined || existing.botApprovedBy === command.botId))
+          ) {
+            return thread;
+          }
+          const { botApprovedHeadSha: _sha, botApprovedBy: _bot, ...rest } = existing;
+          const next =
+            approved === undefined
+              ? rest
+              : { ...rest, botApprovedHeadSha: approved, botApprovedBy: command.botId };
+          return {
+            ...thread,
+            pullRequests: linked.map((link) => (link === existing ? next : link)),
+          };
+        }
         case "thread.pull-request.watch":
         case "thread.pull-request-watch.sync": {
           const key = normalizeThreadPullRequestKey(command);
@@ -6006,7 +6036,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     if (
       command.type === "thread.pull-request-link.sync" ||
-      command.type === "thread.pull-request-watch.sync"
+      command.type === "thread.pull-request-watch.sync" ||
+      command.type === "thread.pull-request.bot-review"
     ) {
       if (updatedThread === thread) return;
       const link = threadPullRequestsOf(updatedThread).find((candidate) =>
@@ -17398,6 +17429,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       }
       case "thread.pull-request-watch.checks-reopen":
+      case "thread.pull-request.bot-review":
         yield* dispatchThreadMutation(command, events, effects);
         break;
       case "thread.pull-request-watch.sync":
@@ -17834,6 +17866,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "thread.visit" ||
           // A read can answer a watch again before a push's reopen lands; nothing is left to clear.
           command.type === "thread.pull-request-watch.checks-reopen" ||
+          // A verdict the link already holds, or a pull request the thread does not link.
+          command.type === "thread.pull-request.bot-review" ||
           command.type === "thread.interrupt.unresponsive" ||
           command.type === "thread.stop" ||
           (command.type === "run.interrupt" && command.allowAlreadySettled === true) ||

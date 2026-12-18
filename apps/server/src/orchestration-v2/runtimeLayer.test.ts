@@ -7,7 +7,7 @@ import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import { PullRequestProviderError } from "@yunoo/source-control-core/server/PullRequestProvider";
-import { PullRequestUnavailableError, SourceControlProviderKind } from "@yunoo/contracts";
+import { BotId, PullRequestUnavailableError, SourceControlProviderKind } from "@yunoo/contracts";
 import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
 import { createOrchestrationV2TurnItemVisibility } from "@yunoo/shared/orchestrationV2Timeline";
 import * as McpProviderSessions from "@yunoo/provider-core/server/McpProviderSessions";
@@ -4213,6 +4213,88 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         watching: true,
       });
       assert.isTrue((yield* watchOf)?.checksPending);
+    }),
+  );
+
+  it.effect("keeps a bot's approval on the link across syncs until it is withdrawn", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const maintenance = yield* ProjectionReplay.ProjectionReplay;
+      const threadId = ThreadId.make("runtime-pull-request-bot-review");
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        createdBy: "user",
+        creationSource: "web",
+        commandId: CommandId.make("pr-bot-review-create"),
+        threadId,
+        projectId: ProjectId.make("pr-watch-project"),
+        title: "Bot review",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      });
+      const key = { host: "github.com", repository: "yunoostr/yunoo-board", number: 7 };
+      const approvedOf = Effect.map(
+        orchestrator.getThreadShell(threadId),
+        (thread) => thread?.pullRequests?.[0]?.botApprovedHeadSha,
+      );
+      const review = (name: string, approvedHeadSha: string | null, number = key.number) =>
+        orchestrator.dispatch({
+          type: "thread.pull-request.bot-review",
+          commandId: CommandId.make(`pr-bot-review-${name}`),
+          threadId,
+          ...key,
+          number,
+          approvedHeadSha,
+          botId: BotId.make("reviewer"),
+        });
+
+      // A pull request the thread does not link records nothing, and is no error.
+      yield* review("unlinked", "abc123", 8);
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request.link",
+        commandId: CommandId.make("pr-bot-review-link"),
+        threadId,
+        ...key,
+        url: "https://github.com/yunoostr/yunoo-board/pull/7",
+        source: "agent",
+      });
+      yield* review("approve", "abc123");
+      assert.equal(yield* approvedOf, "abc123");
+      assert.equal(
+        (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.botApprovedBy,
+        "reviewer",
+      );
+      yield* review("approve-again", "abc123");
+
+      yield* orchestrator.dispatch({
+        type: "thread.pull-request-link.sync",
+        commandId: CommandId.make("pr-bot-review-sync"),
+        threadId,
+        ...key,
+        snapshot: {
+          state: "open",
+          title: "Reviewed pull request",
+          headBranch: "feature",
+          baseBranch: "main",
+          isDraft: false,
+          updatedAt: null,
+          syncedAt: "2026-10-02T12:30:00.000Z",
+          headSha: "abc123",
+        },
+        stack: null,
+      });
+      assert.equal(yield* approvedOf, "abc123");
+      assert.isTrue((yield* maintenance.rebuild).valid);
+      assert.equal(yield* approvedOf, "abc123");
+
+      yield* review("changes", null);
+      assert.isUndefined(yield* approvedOf);
+      const cleared = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0];
+      assert.notProperty(cleared, "botApprovedHeadSha");
+      assert.notProperty(cleared, "botApprovedBy");
     }),
   );
 
