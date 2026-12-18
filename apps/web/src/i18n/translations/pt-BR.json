@@ -12066,30 +12066,23 @@
     ". Para desfazer uma regra, remova-a desse arquivo."
   ],
   "0c03020999ff6569": "Salvar e aprovar",
-  "25ece9889ea0425c": "Pergunta",
-  "c81abe4d648e4c27": "Repasse",
-  "8aa36bd095d8ae52": "Resposta",
   "e91bed9e1f04dca8": "Não foi possível atualizar a troca.",
-  "46d0c7b79e6ae43a": [
-    "Os bots abriram tarefas uns para os outros por correio e enviaram ",
-    ["count"],
-    " mensagens nesta cadeia. A próxima aguarda você."
-  ],
-  "bf744966f6dd8f47": [
-    ["first"],
-    " e ",
-    ["second"],
-    " enviaram ",
-    ["count"],
-    " mensagens sobre este assunto. A próxima aguarda você."
-  ],
   "2809aeaf6482b9b8": "Sua resposta",
   "afaca7ebf086af7e": "Responda você mesmo aos dois bots",
   "0e0ea3e847fe8a31": ["Continuar (", ["count"], " a mais)"],
   "1c222abac68ff49d": "Parar",
-  "243165df04a9ec90": "Não entregue",
   "693bac748d057c89": "Responder eu mesmo",
   "684220113af23efe": "Sua resposta vai para os dois bots e retoma as tarefas deles. Parar encerra a troca e todas as tarefas de bots que vieram dela, e avisa os dois bots.",
+  "4c1cbf09df577d5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message between ", ["names"]],
+        "other": [["count"], " messages between ", ["names"]]
+      }
+    ]
+  ],
   "fc86ac14e1ee4b64": "O bot terminou sem mensagem.",
   "37f93cf8a394f529": "Pesquisar",
   "f6f09c89fcf00afc": "Pesquisar na caixa de entrada",
