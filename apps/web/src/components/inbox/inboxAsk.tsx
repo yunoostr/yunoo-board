@@ -2,12 +2,11 @@ import { msg, useMessages, type M } from "gt-react";
 
 import type { BotId, InboxItem } from "@yunoo/contracts";
 
+import { optionTitle } from "./inbox.logic";
 import { useInboxOutcomeLabel } from "./inboxKind";
 
 /** The bot's name, or null when it is unknown. */
 export type InboxBotName = (botId: BotId | null) => string | null;
-
-const RECOMMENDED_SUFFIX = / \(Recommended\)$/;
 
 const itemNumber = (item: InboxItem) => (item.kind === "pr-ready" ? item.pullRequest.number : null);
 
@@ -24,11 +23,11 @@ export function inboxAskText(m: M, item: InboxItem, botName: InboxBotName) {
         first !== undefined &&
         recommended !== undefined &&
         questions.every((q) => q.id in recommended)
-          ? first.options[recommended[first.id] ?? -1]
+          ? first.options[recommended[first.id]?.[0] ?? -1]
           : undefined;
       return {
         question: first?.question ?? (item.summary || item.title),
-        primaryLabel: option?.label.replace(RECOMMENDED_SUFFIX, "") ?? null,
+        primaryLabel: option === undefined ? null : optionTitle(option.label),
       };
     }
     case "approve":
@@ -54,7 +53,7 @@ export function inboxAskText(m: M, item: InboxItem, botName: InboxBotName) {
     case "let-continue":
       return {
         question: m(
-          msg`Can ${{ to: bot(ask.toBotId) }} read ${{ from: bot(ask.fromBotId) }}'s message?`,
+          msg`Can ${{ to: bot(ask.toBotId) }} read the message sent by ${{ from: bot(ask.fromBotId) }}?`,
         ),
         primaryLabel: m(msg`Yes, let it continue`),
       };
@@ -74,11 +73,7 @@ export function inboxDecisionText(
   if (ask === undefined) return outcomeLabel(outcome);
   const bot = (id: BotId | null) => botName(id) ?? m(msg`a bot`);
   const pair =
-    ask.type === "let-continue"
-      ? { from: bot(ask.fromBotId), to: bot(ask.toBotId) }
-      : item.kind === "between-bots"
-        ? { from: bot(item.messages[0]?.fromBotId ?? null), to: bot(item.botId) }
-        : null;
+    ask.type === "let-continue" ? { from: bot(ask.fromBotId), to: bot(ask.toBotId) } : null;
   switch (outcome) {
     case "merged": {
       const number = ask.type === "merge" ? ask.number : itemNumber(item);
@@ -97,7 +92,7 @@ export function inboxDecisionText(
     case "continued":
       return pair === null
         ? outcomeLabel(outcome)
-        : m(msg`You let ${{ to: pair.to }} read ${{ from: pair.from }}'s message`);
+        : m(msg`You let ${{ to: pair.to }} read the message sent by ${{ from: pair.from }}`);
     case "stopped":
       return pair === null
         ? outcomeLabel(outcome)

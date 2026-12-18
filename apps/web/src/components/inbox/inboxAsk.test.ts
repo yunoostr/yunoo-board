@@ -3,6 +3,7 @@ import { mFallback } from "gt-react";
 
 import type { InboxItem } from "@yunoo/contracts";
 
+import frCatalog from "../../i18n/translations/fr.json";
 import { inboxAskText, inboxDecisionText } from "./inboxAsk";
 
 const names: Record<string, string> = { "bot-1": "Arthur", "bot-2": "Romane" };
@@ -47,11 +48,11 @@ describe("inboxAskText", () => {
     [ask({ type: "merge", number: 7 }), "Merge PR #7?", "Merge"],
     [
       ask({ type: "let-continue", fromBotId: "bot-1", toBotId: "bot-2" }),
-      "Can Romane read Arthur's message?",
+      "Can Romane read the message sent by Arthur?",
       "Yes, let it continue",
     ],
     [
-      make({ kind: "question", questions, ask: { type: "answer", recommended: { q1: 0 } } }),
+      make({ kind: "question", questions, ask: { type: "answer", recommended: { q1: [0] } } }),
       "Which one?",
       "A",
     ],
@@ -84,7 +85,7 @@ describe("inboxDecisionText", () => {
       "You approved the plan for YB-1",
     ],
     [ask({ type: "approve" }, { outcome: "denied" }), "You refused the command"],
-    [ask(cont, { outcome: "continued" }), "You let Romane read Arthur's message"],
+    [ask(cont, { outcome: "continued" }), "You let Romane read the message sent by Arthur"],
     [ask(cont, { outcome: "stopped" }), "You stopped Arthur and Romane"],
     [
       ask({ type: "approve-plan", identifier: "YB-1" }, { outcome: "changes-requested" }),
@@ -94,5 +95,40 @@ describe("inboxDecisionText", () => {
     [make({ kind: "approval" }), null],
   ])("%#", (item, text) => {
     expect(inboxDecisionText(mFallback, item, botName, label)).toBe(text);
+  });
+});
+
+describe("French catalog", () => {
+  type Node = string | ReadonlyArray<Node>;
+  // A catalog value is text with `["name"]` placeholders; render it with sample values.
+  const render = (node: Node, values: Record<string, string>): string =>
+    typeof node === "string"
+      ? node
+      : !Array.isArray(node)
+        ? ""
+        : node.length === 1 && typeof node[0] === "string"
+          ? (values[node[0]] ?? "")
+          : node.map((part) => render(part, values)).join("");
+  const sentences = Object.values(frCatalog)
+    .flatMap((value) => (typeof value === "string" || Array.isArray(value) ? [value as Node] : []))
+    .map((value) =>
+      render(value, {
+        bot: "Arthur",
+        to: "Romane",
+        from: "Arthur",
+        identifier: "YB-1",
+        number: "7",
+      }),
+    );
+
+  it.each([
+    "Laisser Arthur lancer cette commande ?",
+    "Romane peut lire le message envoyé par Arthur ?",
+    "Tu as laissé Romane lire le message envoyé par Arthur",
+    "Tu as mergé la PR #7",
+    "Tu as répondu à Arthur et Romane",
+    "Tu as demandé des changements au plan de YB-1",
+  ])("%s", (sentence) => {
+    expect(sentences).toContain(sentence);
   });
 });

@@ -12130,7 +12130,7 @@
   "38e2fdb2b5a886e6": "Plan again",
   "e9540e22ad17755c": ["Merge PR #", ["number"], "?"],
   "c16daa997ef15f38": "Merga",
-  "b6178eee20f6c3e2": ["Can ", ["to"], " read ", ["from"], "'s message?"],
+  "1f06ea7badad6844": ["Can ", ["to"], " read the message sent by ", ["from"], "?"],
   "2f6f3aad6dbbac9c": "Yes, let it continue",
   "69b63a6000142ba5": ["You merged PR #", ["number"]],
   "26a2d6823695d81e": ["You answered ", ["bot"]],
@@ -12138,7 +12138,7 @@
   "ae7ed64369b99125": ["You approved the plan for ", ["identifier"]],
   "f6a84a00e31b7501": ["You let ", ["bot"], " run the command"],
   "cf89a14042533823": "You refused the command",
-  "76234af0b211dad4": ["You let ", ["to"], " read ", ["from"], "'s message"],
+  "a3caac912400e2e8": ["You let ", ["to"], " read the message sent by ", ["from"]],
   "16732b1aa1f1ddf5": ["You stopped ", ["from"], " and ", ["to"]],
   "531268e44207bc72": ["You asked for changes to the plan for ", ["identifier"]],
   "93993cc1cd2f1ed1": [
