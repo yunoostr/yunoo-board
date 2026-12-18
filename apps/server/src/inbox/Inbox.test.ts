@@ -1111,3 +1111,72 @@ it.effect("moves the read and done of a pull request from its thread ids to its 
     );
   }).pipe(Effect.provide(layerStore)),
 );
+
+it.effect(
+  "keeps a question and an approval stopped by the owner in Done, after a restart too",
+  () =>
+    Effect.gen(function* () {
+      const { question, approval } = yield* seed;
+      const first = yield* boot;
+      for (const [thread, name, kind] of [
+        [question, "question", "user_input"],
+        [approval, "approval", "command"],
+      ] as const) {
+        // Stop is requested, then the run cancels what it still waits on.
+        yield* apply({
+          id: EventId.make(`event:stop:${name}`),
+          type: "turn-item.updated",
+          threadId: thread.threadId,
+          occurredAt: at,
+          payload: {
+            ...cardFields(thread.threadId, thread.runId, `stop:${name}`),
+            status: "completed" as const,
+            type: "run_interrupt_request",
+            message: "Stopped by user",
+          },
+        });
+        const cancelled = {
+          id: EventId.make(`event:cancel:${name}`),
+          type: "runtime-request.updated" as const,
+          threadId: thread.threadId,
+          occurredAt: at,
+          payload: request(name, kind, "cancelled"),
+        };
+        yield* apply(cancelled);
+        yield* first.handle(cancelled);
+      }
+      const outcomes = (inbox: Inbox.Inbox["Service"]) =>
+        inbox.list.pipe(
+          Effect.map(({ items }) =>
+            items
+              .filter((item) => item.doneAt !== null)
+              .map((item) => `${item.kind}:${item.outcome}`)
+              .toSorted(),
+          ),
+        );
+      const expected = ["approval:stopped", "question:stopped"];
+      assert.deepStrictEqual(yield* outcomes(first), expected);
+      assert.deepStrictEqual(yield* outcomes(yield* boot), expected);
+    }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("does not call a request cancelled without a Stop a decision", () =>
+  Effect.gen(function* () {
+    const { question } = yield* seed;
+    const inbox = yield* boot;
+    const cancelled = {
+      id: EventId.make("event:cancel:alone"),
+      type: "runtime-request.updated" as const,
+      threadId: question.threadId,
+      occurredAt: at,
+      payload: request("question", "user_input", "cancelled"),
+    };
+    yield* apply(cancelled);
+    yield* inbox.handle(cancelled);
+    const { items } = yield* inbox.list;
+    assert.deepStrictEqual(
+      items.filter((item) => item.kind === "question"),
+      [],
+    );
+  }).pipe(Effect.provide(layerStore)),
+);

@@ -9,7 +9,12 @@ import { InboxApprovalDetail } from "./InboxApprovalDetail";
 import { InboxBetweenBotsDetail } from "./InboxBetweenBotsDetail";
 import { InboxIssuePlanDetail } from "./InboxIssuePlanDetail";
 import { InboxDoneDetail } from "./InboxDoneDetail";
-import { useInboxAskText, useInboxDecisionText, useInboxReadyContext } from "./inboxAsk";
+import {
+  useInboxAskText,
+  useInboxDecisionText,
+  useInboxReadyContext,
+  useInboxReplyPlaceholder,
+} from "./inboxAsk";
 import { InboxItemAvatar } from "./InboxItemParts";
 import { InboxPullRequestDetail } from "./InboxPullRequestDetail";
 import { inboxBouilleState } from "./inboxKind";
@@ -51,6 +56,8 @@ function InboxDetailBody(props: {
   environmentId: EnvironmentId;
   bot: Bot | undefined;
   answered: boolean;
+  primaryLabel: string | null;
+  replyPlaceholder: string;
   onSent: () => void;
 }) {
   const { item } = props;
@@ -64,6 +71,8 @@ function InboxDetailBody(props: {
           item={item}
           environmentId={props.environmentId}
           answered={props.answered}
+          primaryLabel={props.primaryLabel}
+          replyPlaceholder={props.replyPlaceholder}
           onSent={props.onSent}
         />
       );
@@ -73,7 +82,12 @@ function InboxDetailBody(props: {
       return <InboxPreviewReadyBody item={item} />;
     case "pr-ready":
       return (
-        <InboxPullRequestDetail item={item} environmentId={props.environmentId} bot={props.bot} />
+        <InboxPullRequestDetail
+          item={item}
+          environmentId={props.environmentId}
+          bot={props.bot}
+          primaryLabel={props.primaryLabel}
+        />
       );
     case "approval":
       return (
@@ -81,6 +95,7 @@ function InboxDetailBody(props: {
           item={item}
           environmentId={props.environmentId}
           answered={props.answered}
+          primaryLabel={props.primaryLabel}
           onSent={props.onSent}
         />
       );
@@ -89,6 +104,8 @@ function InboxDetailBody(props: {
         <InboxIssuePlanDetail
           item={item}
           environmentId={props.environmentId}
+          primaryLabel={props.primaryLabel}
+          replyPlaceholder={props.replyPlaceholder}
           onSent={props.onSent}
         />
       );
@@ -97,6 +114,8 @@ function InboxDetailBody(props: {
         <InboxBetweenBotsDetail
           item={item}
           environmentId={props.environmentId}
+          primaryLabel={props.primaryLabel}
+          replyPlaceholder={props.replyPlaceholder}
           onSent={props.onSent}
         />
       );
@@ -115,10 +134,10 @@ export function InboxDetail(props: {
   const { item } = props;
   const { entries: botEntries } = useEnvironmentBots();
   const botById = (id: BotId) => findEnvironmentBot(botEntries, props.environmentId, id)?.bot;
-  const ask = useInboxAskText(item, (id) => (id === null ? null : (botById(id)?.name ?? null)));
-  const decision = useInboxDecisionText(item, (id) =>
-    id === null ? null : (botById(id)?.name ?? null),
-  );
+  const botName = (id: BotId | null) => (id === null ? null : (botById(id)?.name ?? null));
+  const ask = useInboxAskText(item, botName);
+  const decision = useInboxDecisionText(item, botName);
+  const replyPlaceholder = useInboxReplyPlaceholder(item, botName);
   const readyContext = useInboxReadyContext(item.kind === "pr-ready" ? item.pullRequest.number : 0);
   const context =
     item.kind === "pr-ready" && item.ask?.type === "merge"
@@ -190,6 +209,8 @@ export function InboxDetail(props: {
           environmentId={props.environmentId}
           bot={props.bot}
           answered={props.answered}
+          primaryLabel={ask.primaryLabel}
+          replyPlaceholder={replyPlaceholder}
           onSent={props.onSent}
         />
       </div>

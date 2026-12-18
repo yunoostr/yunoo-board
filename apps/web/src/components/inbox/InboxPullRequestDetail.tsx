@@ -42,9 +42,8 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
-import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
-import { useInboxShortcut } from "./useInboxShortcut";
+import { InboxActions } from "./InboxActions";
 
 function Row(props: { label: ReactNode; hint?: ReactNode; value: ReactNode }) {
   return (
@@ -64,6 +63,7 @@ export function InboxPullRequestDetail(props: {
   item: InboxPullRequestReadyItem;
   environmentId: EnvironmentId;
   bot: Bot | undefined;
+  primaryLabel: string | null;
 }) {
   const { item, environmentId } = props;
   const gt = useGT();
@@ -125,9 +125,6 @@ export function InboxPullRequestDetail(props: {
       : reviewDecisionPresentation(pullRequest.reviewDecision);
 
   const startMerge = () => setConfirming(true);
-  useInboxShortcut("m", () => {
-    if (canMerge) startMerge();
-  });
 
   const merge = async () => {
     setConfirming(false);
@@ -227,18 +224,23 @@ export function InboxPullRequestDetail(props: {
           </p>
         </section>
       )}
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="outline"
-          onClick={(event) => openPrLink(event, `${pullRequest.url}/files`)}
-        >
-          <T>Open diff</T>
-        </Button>
-        <Button disabled={!canMerge} onClick={startMerge}>
-          <PullRequestGlyph.merged aria-hidden />
-          {actionPending ? gt`Merging...` : gt({ context: "verb, merges a pull request" })`Merge`}
-        </Button>
-      </div>
+      <InboxActions
+        primary={
+          props.primaryLabel === null
+            ? null
+            : { label: actionPending ? gt`Merging...` : props.primaryLabel, onPress: startMerge }
+        }
+        extra={
+          <Button
+            variant="outline"
+            onClick={(event) => openPrLink(event, `${pullRequest.url}/files`)}
+          >
+            <T>Open diff</T>
+          </Button>
+        }
+        disabled={!canMerge}
+        error={null}
+      />
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogPopup>
           <AlertDialogHeader>

@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { InboxActions } from "./InboxActions";
 
 function Field(props: { label: string; children: React.ReactNode }) {
   return (
@@ -41,6 +42,7 @@ export function InboxApprovalDetail(props: {
   item: InboxApprovalItem;
   environmentId: EnvironmentId;
   answered: boolean;
+  primaryLabel: string | null;
   onSent: () => void;
 }) {
   const { item, environmentId } = props;
@@ -110,24 +112,21 @@ export function InboxApprovalDetail(props: {
           <T>No longer waiting</T>
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={disabled} onClick={() => void answer("accept")}>
-            <T>Approve</T>
-          </Button>
-          <Button variant="outline" disabled={disabled} onClick={() => void answer("decline")}>
-            <T>Deny</T>
-          </Button>
-          {item.projectRules === null ? null : (
-            <Button variant="outline" disabled={disabled} onClick={() => setConfirming(true)}>
-              <T>Always allow in this project</T>
-            </Button>
-          )}
-        </div>
-      )}
-      {error === null ? null : (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <InboxActions
+          primary={
+            props.primaryLabel === null
+              ? null
+              : { label: props.primaryLabel, onPress: () => void answer("accept") }
+          }
+          secondary={
+            item.projectRules === null
+              ? null
+              : { label: gt`Always allow in this project`, onPress: () => setConfirming(true) }
+          }
+          stop={{ label: gt`Deny`, onPress: () => void answer("decline") }}
+          disabled={disabled}
+          error={error}
+        />
       )}
       {item.projectRules === null ? null : (
         <AlertDialog open={confirming && !disabled} onOpenChange={setConfirming}>
