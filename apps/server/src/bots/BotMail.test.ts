@@ -1,9 +1,11 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   BOT_CHAIN_MESSAGE_LIMIT,
   type BotDetails,
   BotId,
   BotMessageId,
+  InboxItemId,
   type InboxBetweenBotsItem,
   type InboxOutcome,
   ProjectId,
@@ -27,6 +29,7 @@ import { McpSchema } from "effect/ai";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as Inbox from "../inbox/Inbox.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -76,6 +79,7 @@ const provider: ServerProvider = {
 /** A fake server around a real message store: threads, launches and replies are recorded. */
 const harness = (
   team: { readonly arthur: BotDetails; readonly camille: BotDetails } = { arthur, camille },
+  realInbox = false,
 ) => {
   const botOf = new Map<ThreadId, BotId>([[arthurThread, arthur.id]]);
   const lastAnswer = new Map<ThreadId, string>();
@@ -90,11 +94,26 @@ const harness = (
   const sends: Array<ThreadManagementService.ThreadManagementSendInput> = [];
   const held: Array<InboxBetweenBotsItem> = [];
   const decided: Array<{ id: string; outcome: InboxOutcome }> = [];
+  const read: Array<string> = [];
+  const inboxLayer = realInbox
+    ? Inbox.layer.pipe(
+        Layer.provideMerge(
+          ProjectionStore.layer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provideMerge(SqlitePersistence.layerMemory),
+          ),
+        ),
+      )
+    : Layer.merge(
+        Layer.mock(Inbox.Inbox)({
+          putHeld: (item) =>
+            Effect.sync(() => void (item.kind === "between-bots" && held.push(item))),
+          decideHeld: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
+          markRead: (input) => Effect.sync(() => void read.push(...input.ids)),
+        }),
+        SqlitePersistence.layerMemory,
+      );
   const services = Layer.mergeAll(
-    Layer.mock(Inbox.Inbox)({
-      putHeld: (item) => Effect.sync(() => void (item.kind === "between-bots" && held.push(item))),
-      decideHeld: (id, outcome) => Effect.sync(() => void decided.push({ id, outcome })),
-    }),
     Layer.mock(Bots.Bots)({
       list: Effect.succeed({ bots: [team.arthur, team.camille, lucas], broken: [] }),
       get: (id) =>
@@ -151,7 +170,7 @@ const harness = (
   const boot = Layer.build(BotMail.layer).pipe(
     Effect.map((context) => Context.get(context, BotMail.BotMail)),
   );
-  const layer = Layer.merge(services, SqlitePersistence.layerMemory);
+  const layer = Layer.merge(services, inboxLayer);
   return {
     botOf,
     turnMessage,
@@ -159,6 +178,7 @@ const harness = (
     sends,
     held,
     decided,
+    read,
     lastAnswer,
     latestRun,
     latestRunId,
@@ -791,5 +811,206 @@ it.effect("drops a held message whose sending thread is gone", () => {
     yield* (yield* test.boot).catchUp;
     assert.equal((yield* mail.get(last.message.id))?.status, "dropped");
     assert.lengthOf(test.held, 1);
+  }).pipe(Effect.provide(test.layer));
+});
+
+/** A ring of bot tasks at the chain limit, then one more question held from each of two tasks. */
+const heldInThreeExchanges = (mail: BotMail.BotMail["Service"]) =>
+  Effect.gen(function* () {
+    const sent = yield* ring(mail, BOT_CHAIN_MESSAGE_LIMIT + 1);
+    const asking = [sent.at(-3), sent.at(-4)].flatMap((result) =>
+      result?.message.toThreadId === null || result === undefined ? [] : [result.message],
+    );
+    const more: Array<BotMail.BotMailSendResult> = [];
+    for (const message of asking) {
+      yield* TestClock.adjust("1 minute");
+      more.push(
+        yield* mail.send({
+          ...handoff,
+          fromThreadId: message.toThreadId ?? arthurThread,
+          to: message.toBotId === camille.id ? "Lucas" : "Camille",
+          type: "question",
+          subject: "Another one",
+        }),
+      );
+    }
+    return [sent.at(-1), ...more].flatMap((result) =>
+      result === undefined ? [] : [result.message],
+    );
+  });
+
+it.effect("shows a chain held in three exchanges as one inbox item", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const held = yield* heldInThreeExchanges(mail);
+    assert.deepStrictEqual(
+      held.map((message) => message.status),
+      ["held", "held", "held"],
+    );
+    assert.lengthOf(new Set(held.map((message) => message.exchangeId)), 3);
+    assert.lengthOf(new Set(test.held.map((item) => item.id)), 1);
+    const item = test.held.at(-1);
+    assert.match(item?.id ?? "", /^between-bots:[^:]+$/);
+    assert.equal(item?.exchangeId, held[2]?.exchangeId);
+    assert.deepStrictEqual(
+      item?.messages.filter((message) => message.status === "held").map((message) => message.id),
+      held.map((message) => message.id),
+    );
+
+    // Another chain is another item.
+    yield* ring(mail, BOT_CHAIN_MESSAGE_LIMIT + 1);
+    assert.lengthOf(new Set(test.held.map((entry) => entry.id)), 2);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("continues every exchange of the chain and decides its item once", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const held = yield* heldInThreeExchanges(mail);
+    yield* mail.decide({
+      exchangeId: held[2]?.exchangeId ?? BotMessageId.make("x"),
+      decision: "continue",
+    });
+    for (const message of held) assert.equal((yield* mail.get(message.id))?.status, "delivered");
+    assert.deepStrictEqual(test.decided, [
+      { id: test.held.at(-1)?.id ?? "", outcome: "continued" },
+    ]);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("answers the bot of every held exchange of the chain", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const held = yield* heldInThreeExchanges(mail);
+    yield* mail.decide({
+      exchangeId: held[0]?.exchangeId ?? BotMessageId.make("x"),
+      decision: "answer",
+      text: "Use port 3000.",
+    });
+    const told = new Set(
+      test.sends.filter((send) => send.text.includes("port 3000")).map((send) => send.threadId),
+    );
+    for (const message of held) {
+      assert.isTrue(told.has(message.fromThreadId));
+    }
+    assert.deepStrictEqual(
+      test.decided.map((entry) => entry.outcome),
+      ["answered"],
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("stops the chain from its single item without delivering anything", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const held = yield* heldInThreeExchanges(mail);
+    yield* mail.decide({
+      exchangeId: held[1]?.exchangeId ?? BotMessageId.make("x"),
+      decision: "stop",
+    });
+    for (const message of held) assert.equal((yield* mail.get(message.id))?.status, "dropped");
+    assert.deepStrictEqual(
+      test.decided.map((entry) => entry.outcome),
+      ["stopped"],
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("replaces a read item of the old form by its chain's item, read", () => {
+  const test = harness();
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const held = yield* heldInThreeExchanges(mail);
+    const sql = yield* SqlClient.SqlClient;
+    const oldId = `between-bots:${held[1]?.exchangeId}:${held[1]?.id}`;
+    yield* sql`
+      INSERT INTO inbox_item_states (item_id, read_at, done_at)
+      VALUES (${oldId}, '2026-12-11T00:00:00.000Z', NULL)
+    `;
+    yield* (yield* test.boot).catchUp;
+    assert.deepStrictEqual(test.read, [test.held.at(-1)?.id ?? ""]);
+    assert.isEmpty(yield* sql`SELECT item_id FROM inbox_item_states WHERE item_id = ${oldId}`);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("gives a chain held again after a decision a new item, with both decisions kept", () => {
+  const test = harness({ arthur, camille }, true);
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const inbox = yield* Inbox.Inbox;
+    const waiting = () =>
+      inbox.list.pipe(
+        Effect.map(({ items }) =>
+          items.filter((item) => item.kind === "between-bots" && item.doneAt === null),
+        ),
+      );
+    // Eight messages are held at 5; "continue" lets four through, so the 9th is held again.
+    const { first, last, task } = yield* exchangeOf(mail, 5);
+    const [firstItem] = yield* waiting();
+    yield* inbox.markRead({ ids: [firstItem?.id ?? InboxItemId.make("x")], read: true });
+    yield* mail.decide({ exchangeId: first.id, decision: "continue" });
+    assert.isEmpty(yield* waiting());
+
+    const more = (from: ThreadId, to: string, inReplyTo: BotMessageId) =>
+      TestClock.adjust("1 minute").pipe(
+        Effect.andThen(
+          mail.send({ fromThreadId: from, to, type: "reply", subject: "Re", body: "…", inReplyTo }),
+        ),
+      );
+    const sixth = yield* more(task, "Arthur", last.message.id);
+    const seventh = yield* more(arthurThread, "Camille", sixth.message.id);
+    const eighth = yield* more(task, "Arthur", seventh.message.id);
+    const ninth = yield* more(arthurThread, "Camille", eighth.message.id);
+    assert.equal(ninth.message.status, "held");
+    const [secondItem] = yield* waiting();
+    assert.lengthOf(yield* waiting(), 1);
+    assert.notEqual(secondItem?.id, firstItem?.id);
+    assert.isNull(secondItem?.readAt);
+
+    const before = test.sends.length;
+    yield* mail.decide({ exchangeId: first.id, decision: "answer", text: "Use port 3000." });
+    const told = test.sends.slice(before);
+    assert.isNotEmpty(told);
+    assert.isTrue(told.every((send) => send.text.includes("Use port 3000.")));
+    assert.isEmpty(yield* waiting());
+    const done = (yield* inbox.list).items.filter((item) => item.kind === "between-bots");
+    assert.sameMembers(
+      done.map((item) => `${item.id}:${item.outcome}`),
+      [`${firstItem?.id}:continued`, `${secondItem?.id}:answered`],
+    );
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("marks a held item unread when a message joins it", () => {
+  const test = harness({ arthur, camille }, true);
+  return Effect.gen(function* () {
+    const mail = yield* test.boot;
+    const inbox = yield* Inbox.Inbox;
+    const one = () =>
+      inbox.list.pipe(
+        Effect.map(({ items }) => items.filter((item) => item.kind === "between-bots")),
+      );
+    const sent = yield* ring(mail, BOT_CHAIN_MESSAGE_LIMIT + 1);
+    const [item] = yield* one();
+    yield* inbox.markRead({ ids: [item?.id ?? InboxItemId.make("x")], read: true });
+    assert.isNotNull((yield* one())[0]?.readAt);
+    const asking = sent.at(-3)?.message;
+    yield* TestClock.adjust("1 minute");
+    const joined = yield* mail.send({
+      ...handoff,
+      fromThreadId: asking?.toThreadId ?? arthurThread,
+      to: asking?.toBotId === camille.id ? "Lucas" : "Camille",
+      type: "question",
+      subject: "Another one",
+    });
+    assert.equal(joined.message.status, "held");
+    const items = yield* one();
+    assert.lengthOf(items, 1);
+    assert.equal(items[0]?.id, item?.id);
+    assert.isNull(items[0]?.readAt);
   }).pipe(Effect.provide(test.layer));
 });

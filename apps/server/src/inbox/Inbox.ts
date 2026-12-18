@@ -594,9 +594,25 @@ const make = Effect.gen(function* () {
 
   const putHeld: Inbox["Service"]["putHeld"] = (item) =>
     lock.withPermits(1)(
-      Effect.suspend(() => {
+      Effect.gen(function* () {
+        const previous = held.get(item.id);
         held.set(item.id, item);
-        return publish({ type: "upserted", item: withMarks(item) });
+        // A message that joins a held item the owner already read is news again.
+        const mark = marks.get(item.id);
+        if (
+          previous?.kind === "between-bots" &&
+          item.kind === "between-bots" &&
+          previous.messages.length !== item.messages.length &&
+          mark?.readAt != null
+        ) {
+          yield* sql`UPDATE inbox_item_states SET read_at = NULL WHERE item_id = ${item.id}`.pipe(
+            Effect.tap(() => Effect.sync(() => marks.set(item.id, { ...mark, readAt: null }))),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("marking a held inbox item unread failed", { cause }),
+            ),
+          );
+        }
+        yield* publish({ type: "upserted", item: withMarks(item) });
       }),
     );
 
