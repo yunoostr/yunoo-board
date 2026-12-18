@@ -90,12 +90,14 @@ A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
 ~/.yunoo/bots/arthur/
-  bot.json     name, role, picture, model, permissions, projects, skills
+  bot.json     name, role, picture, model, permissions, projects, skills, mergesAlone
   SOUL.md      the instructions
   MEMORY.md    the index of the notes
   memory/      one file per note
   skills/      the bot's own skills
 ```
+
+`mergesAlone`, false unless set, lets the bot's ready pull requests on `risk:low` or `risk:medium` issues skip your [Inbox](./inbox.md). The app has no setting for it yet.
 
 Deleting a bot moves its folder to `.trash/` in the same place, so nothing is erased. A folder whose `bot.json` can't be read is listed as broken and the other bots still load.
 

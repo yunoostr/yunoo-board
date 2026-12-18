@@ -70,6 +70,7 @@ const bot = (instanceId: string, effort: string | null): Bot => ({
   effort,
   permissions: "auto-accept-edits",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
 });

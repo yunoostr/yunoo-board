@@ -11,6 +11,7 @@ import {
   type InboxOutcome,
   InboxStorageError,
   inboxBadgeCount,
+  isInboxUpdate,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
@@ -20,7 +21,9 @@ import {
   ProviderRequestKind,
   ThreadId,
   type ThreadPullRequestKey,
+  threadIssueKeyOf,
 } from "@yunoo/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,6 +35,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import * as Bots from "../bots/Bots.ts";
+import * as IssueService from "../issue/IssueService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PreviewManager from "../preview/Manager.ts";
@@ -47,6 +52,7 @@ import {
   hiddenItems,
   itemTicket,
   publishedItems,
+  ticketIssue,
   threadTicket,
   ticketTitle,
 } from "./inboxTickets.ts";
@@ -70,6 +76,31 @@ const clip = (text: string, limit: number) =>
   text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
 
 const RUNNING = new Set<string>(["preparing", "queued", "starting", "running", "waiting"]);
+
+/**
+ * An issue's risk is read again when its pull request changes, at most this often. A tracker that
+ * failed is not asked again before this either.
+ */
+const RISK_READ_INTERVAL_MS = 60 * 1000;
+/** A risk read is kept at most this long, so a label added later shows even on a quiet pull request. */
+const RISK_MAX_AGE_MS = 5 * 60 * 1000;
+const RISK_READ_TIMEOUT = "10 seconds";
+
+/**
+ * Whether the issue's labels let its bot merge a ready pull request alone: `risk:low` or
+ * `risk:medium`. No risk label counts as `risk:high`.
+ */
+const botMergesAlone = (labels: ReadonlyArray<{ readonly name: string }>) => {
+  const names = new Set(labels.map((label) => label.name.trim().toLowerCase()));
+  return !names.has("risk:high") && (names.has("risk:low") || names.has("risk:medium"));
+};
+
+interface RiskRead {
+  readonly botMergesAlone: boolean;
+  readonly readMillis: number;
+  /** The ready pull requests as they were when the risk was read. */
+  readonly pullRequests: string;
+}
 
 interface FinishedRun {
   readonly completedAt: string;
@@ -238,6 +269,8 @@ export class Inbox extends Context.Service<
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const issues = yield* IssueService.IssueService;
+  const bots = yield* Bots.Bots;
   const changes = yield* PubSub.unbounded<InboxEvent>();
   const lock = yield* Semaphore.make(1);
   const byThread = new Map<ThreadId, ReadonlyMap<InboxItemId, InboxItem>>();
@@ -357,6 +390,18 @@ const make = Effect.gen(function* () {
       ...previews.values(),
       ...held.values(),
     ].map(present);
+  /** Threads that move on without the owner: a bot at work, or a pull request its bot merges. */
+  const moving = new Set<ThreadId>();
+  /** Tickets with a thread moving on and nothing published for the owner. */
+  const countOthers = (items: ReadonlyArray<InboxItem>) => {
+    const forOwner = new Set(
+      items
+        .filter((item) => item.doneAt === null && !isInboxUpdate(item))
+        .map((item) => item.ticket?.key),
+    );
+    const keys = new Set([...moving].map((threadId) => tickets.get(threadId)?.key ?? threadId));
+    return [...keys].filter((key) => !forOwner.has(key)).length;
+  };
   /** What the inbox lists, and the open requests their ticket does not show. */
   const view = (): InboxList => {
     const all = [...liveItems(), ...decided.values()];
@@ -364,7 +409,7 @@ const make = Effect.gen(function* () {
     return {
       items,
       badgeCount: inboxBadgeCount(items),
-      othersCount: 0,
+      othersCount: countOthers(items),
       hidden: hiddenItems(all, items),
     };
   };
@@ -378,6 +423,7 @@ const make = Effect.gen(function* () {
   const initial = view();
   let shown = new Map(initial.items.map((item) => [item.id, item] as const));
   let hidden = initial.hidden;
+  let others = initial.othersCount;
   const sync = Effect.suspend(() => {
     const now = view();
     const next = new Map(now.items.map((item) => [item.id, item] as const));
@@ -387,21 +433,24 @@ const make = Effect.gen(function* () {
         const other = now.hidden[index];
         return other === undefined || (item !== other && !sameItem(item, other));
       });
-    const events: ReadonlyArray<InboxEvent> = hiddenChanged
-      ? [{ type: "snapshot", list: now }]
-      : [
-          ...[...shown.keys()]
-            .filter((id) => !next.has(id))
-            .map((id): InboxEvent => ({ type: "removed", id })),
-          ...[...next.values()]
-            .filter((item) => {
-              const previous = shown.get(item.id);
-              return previous === undefined || (previous !== item && !sameItem(previous, item));
-            })
-            .map((item): InboxEvent => ({ type: "upserted", item })),
-        ];
+    // A new count of others goes out the same way: clients older than the `others` event read it.
+    const events: ReadonlyArray<InboxEvent> =
+      hiddenChanged || now.othersCount !== others
+        ? [{ type: "snapshot", list: now }]
+        : [
+            ...[...shown.keys()]
+              .filter((id) => !next.has(id))
+              .map((id): InboxEvent => ({ type: "removed", id })),
+            ...[...next.values()]
+              .filter((item) => {
+                const previous = shown.get(item.id);
+                return previous === undefined || (previous !== item && !sameItem(previous, item));
+              })
+              .map((item): InboxEvent => ({ type: "upserted", item })),
+          ];
     shown = next;
     hidden = now.hidden;
+    others = now.othersCount;
     return Effect.forEach(events, publish, { discard: true });
   });
 
@@ -503,6 +552,90 @@ const make = Effect.gen(function* () {
     return busy;
   });
 
+  /** Each issue's latest risk read, by `threadIssueKeyOf`. */
+  const risks = new Map<string, RiskRead>();
+  /** When each tracker (kind and host) last failed a risk read. */
+  const trackerFailures = new Map<string, number>();
+
+  /**
+   * Whether the thread's bot may merge its ready pull request alone: the bot has the right, and
+   * the ticket's issue is labelled `risk:low` or `risk:medium`. Read outside the inbox lock, so a
+   * slow tracker does not hold the inbox. A failed read keeps the pull request for the owner, and
+   * the tracker is left alone for a while.
+   */
+  const readRisk = Effect.fn("Inbox.readRisk")(function* (threadId: ThreadId) {
+    const thread = yield* projections.findThread(threadId);
+    if (thread === null || thread.botId === undefined || thread.archivedAt !== null) return false;
+    const issue = ticketIssue(thread);
+    if (issue === undefined) return false;
+    const pullRequests = (thread.pullRequests ?? [])
+      .flatMap((link) =>
+        link.source === "stack-dismissed" ||
+        link.snapshot === null ||
+        pullRequestBlocker(link.snapshot, false, link.botApprovedHeadSha) !== null
+          ? []
+          : [`${link.url}@${link.snapshot.headSha ?? ""}@${link.snapshot.updatedAt ?? ""}`],
+      )
+      .toSorted()
+      .join(" ");
+    if (pullRequests === "") return false;
+    // Only a bot with the right merges alone; without it the pull request waits for the owner.
+    const allowed = yield* bots.get(thread.botId).pipe(
+      Effect.map((bot) => bot.mergesAlone),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("reading the bot of a ready pull request failed", {
+          threadId,
+          cause,
+        }).pipe(Effect.as(false)),
+      ),
+    );
+    if (!allowed) return false;
+    const key = threadIssueKeyOf(issue);
+    const known = risks.get(key);
+    const now = yield* Clock.currentTimeMillis;
+    if (
+      known !== undefined &&
+      now - known.readMillis < RISK_MAX_AGE_MS &&
+      (known.pullRequests === pullRequests || now - known.readMillis < RISK_READ_INTERVAL_MS)
+    ) {
+      return known.botMergesAlone;
+    }
+    const tracker = `${issue.tracker}\u0000${issue.host.trim().toLowerCase()}`;
+    const failedAt = trackerFailures.get(tracker);
+    if (failedAt !== undefined && now - failedAt < RISK_READ_INTERVAL_MS) {
+      risks.set(key, { botMergesAlone: false, readMillis: now, pullRequests });
+      return false;
+    }
+    const alone = yield* issues
+      .detail({
+        projectId: issue.projectId,
+        tracker: issue.tracker,
+        host: issue.host,
+        scope: issue.scope,
+        key: issue.key,
+        // A pull request that changed reads the labels again, past the tracker's cache.
+        refresh: known !== undefined,
+      })
+      .pipe(
+        Effect.timeout(RISK_READ_TIMEOUT),
+        Effect.map((detail) => botMergesAlone(detail.labels)),
+        Effect.tap(() => Effect.sync(() => trackerFailures.delete(tracker))),
+        Effect.catchCause((cause) =>
+          Effect.sync(() => trackerFailures.set(tracker, now)).pipe(
+            Effect.andThen(
+              Effect.logWarning("reading the risk of an issue failed; its pull request stays", {
+                issue: issue.displayKey,
+                cause,
+              }),
+            ),
+            Effect.as(false),
+          ),
+        ),
+      );
+    risks.set(key, { botMergesAlone: alone, readMillis: now, pullRequests });
+    return alone;
+  });
+
   /** Which of the items the thread listed before were decided, and how. */
   const readDecisions = Effect.fn("Inbox.readDecisions")(function* (
     thread: OrchestrationV2AppThread,
@@ -564,7 +697,12 @@ const make = Effect.gen(function* () {
   });
 
   const readThread = Effect.fn("Inbox.readThread")(
-    function* (threadId: ThreadId, before: ReadonlyMap<InboxItemId, InboxItem>) {
+    function* (
+      threadId: ThreadId,
+      before: ReadonlyMap<InboxItemId, InboxItem>,
+      /** Whether the thread's bot may merge its ready pull request alone, read before the lock. */
+      alone: boolean,
+    ) {
       const records = yield* projections.getThreadRecords(threadId, ["runtimeRequests"], {
         runtimeRequestStatuses: ["pending"],
       });
@@ -578,13 +716,16 @@ const make = Effect.gen(function* () {
       tickets.set(threadId, threadTicket(records.thread));
       const finished = yield* readFinishedRun(records.thread);
       const busy = yield* readBusyPullRequests(records.thread, finished === "running");
-      const found = threadInboxItems(
+      const built = threadInboxItems(
         records.thread,
         records.runtimeRequests,
         turnItems,
         finished === "running" ? null : finished,
         busy,
       );
+      // A pull request its bot may merge alone asks nothing of the owner.
+      const found = built.filter((item) => !alone || item.kind !== "pr-ready");
+      const mergesAlone = alone && found.length < built.length;
       const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
       const kept =
         finished === "running" && live
@@ -596,7 +737,7 @@ const make = Effect.gen(function* () {
         records.thread,
         [...before.values()].filter((item) => !listed.has(item.id)),
       );
-      return { items, decisions, live };
+      return { items, decisions, live, moving: finished === "running" || mergesAlone };
     },
     Effect.catchTags({
       ProjectionStoreThreadNotFoundError: () =>
@@ -604,6 +745,7 @@ const make = Effect.gen(function* () {
           items: [] as ReadonlyArray<InboxItem>,
           decisions: [] as ReadonlyArray<Decision>,
           live: false,
+          moving: false,
         }),
     }),
   );
@@ -637,12 +779,19 @@ const make = Effect.gen(function* () {
     );
 
   /** False when the thread could not be read; its items are left as they were. */
-  const refresh = (threadId: ThreadId) =>
+  const refreshLocked = (threadId: ThreadId, alone: boolean) =>
     lock
       .withPermits(1)(
         Effect.gen(function* () {
           const before = byThread.get(threadId) ?? new Map<InboxItemId, InboxItem>();
-          const { items, decisions, live } = yield* readThread(threadId, before);
+          const {
+            items,
+            decisions,
+            live,
+            moving: movesOn,
+          } = yield* readThread(threadId, before, alone);
+          if (movesOn) moving.add(threadId);
+          else moving.delete(threadId);
           if (!live) {
             const stale = [...previews.values()].filter((item) => item.threadId === threadId);
             for (const item of stale) previews.delete(item.id);
@@ -687,6 +836,18 @@ const make = Effect.gen(function* () {
           ),
         ),
       );
+
+  /** The risk is read first, without the lock; then the thread is read and published under it. */
+  const refresh = (threadId: ThreadId) =>
+    readRisk(threadId).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("reading the thread for its issue's risk failed", {
+          threadId,
+          cause,
+        }).pipe(Effect.as(false)),
+      ),
+      Effect.flatMap((alone) => refreshLocked(threadId, alone)),
+    );
 
   const refreshThread: Inbox["Service"]["refreshThread"] = (threadId) =>
     Effect.asVoid(refresh(threadId));
@@ -748,11 +909,13 @@ const make = Effect.gen(function* () {
             (shell) =>
               shell.pendingRuntimeRequest !== null ||
               (shell.botId !== undefined &&
-                ((shell.pullRequests?.length ?? 0) > 0 || shell.status === "completed")),
+                ((shell.pullRequests?.length ?? 0) > 0 ||
+                  shell.status === "completed" ||
+                  shell.activeRunId !== null)),
           )
           .map((shell) => shell.id);
-        // Threads already listed are read again too, so a build after a restart drops their stale items.
-        return Effect.forEach(new Set([...candidates, ...byThread.keys()]), refresh);
+        // Threads already listed or moving on are read again too, so a build drops what is stale.
+        return Effect.forEach(new Set([...candidates, ...byThread.keys(), ...moving]), refresh);
       }),
       Effect.flatMap((refreshed) => (refreshed.every(Boolean) ? forgetLeftovers : Effect.void)),
       Effect.catchCause((cause) => Effect.logWarning("building the inbox failed", { cause })),

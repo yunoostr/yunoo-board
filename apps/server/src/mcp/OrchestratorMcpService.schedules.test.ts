@@ -44,6 +44,7 @@ const bot = (id: string, name: string): BotDetails => ({
   effort: "high",
   permissions: "full-access",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-16T09:00:00.000Z",
   updatedAt: "2026-12-16T09:00:00.000Z",
   instructions: "",

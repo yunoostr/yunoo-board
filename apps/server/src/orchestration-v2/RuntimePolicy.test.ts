@@ -209,6 +209,7 @@ const arthur: Bots.BotTask = {
     effort: null,
     permissions: "auto-accept-edits",
     skills: ["tdd"],
+    mergesAlone: false,
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
     instructions: "Ship small pull requests.",

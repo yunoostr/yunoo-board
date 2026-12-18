@@ -54,6 +54,7 @@ const arthur: BotDetails = {
   effort: null,
   permissions: "auto-accept-edits",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-11T00:00:00.000Z",
   updatedAt: "2026-12-11T00:00:00.000Z",
   instructions: "",

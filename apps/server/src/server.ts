@@ -703,6 +703,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
           Layer.effectDiscard(Inbox.start).pipe(
             Layer.provideMerge(Inbox.layer),
             Layer.provide(ProjectionStoreV2.layer),
+            // The risk labels of a ready pull request's issue.
+            Layer.provide(layerIssueService),
           ),
         ),
         Layer.provide(RuntimeLayer.layerEventSink),

@@ -26,6 +26,7 @@ const bot = (id: string, createdAt: string, name = id): Bot => ({
   effort: null,
   permissions: "full-access",
   skills: [],
+  mergesAlone: false,
   createdAt: decodeIso(createdAt),
   updatedAt: decodeIso(createdAt),
 });

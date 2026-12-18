@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
@@ -122,6 +123,12 @@ export const Bot = Schema.Struct({
   effort: Schema.NullOr(TrimmedNonEmptyString),
   permissions: RuntimeMode,
   skills: Schema.Array(TrimmedNonEmptyString),
+  /**
+   * Whether the bot may merge its ready pull request alone when the ticket's issue is labelled
+   * `risk:low` or `risk:medium`; such a pull request then leaves the owner's inbox. Absent from
+   * older `bot.json` files, which read as false.
+   */
+  mergesAlone: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

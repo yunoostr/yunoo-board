@@ -29,6 +29,7 @@ import { McpSchema } from "effect/ai";
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as Inbox from "../inbox/Inbox.ts";
+import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -53,6 +54,7 @@ const bot = (id: string, name: string, role: string): BotDetails => ({
   effort: null,
   permissions: "auto-accept-edits",
   skills: [],
+  mergesAlone: false,
   createdAt: "2026-12-11T00:00:00.000Z",
   updatedAt: "2026-12-11T00:00:00.000Z",
   instructions: "",
@@ -97,6 +99,9 @@ const harness = (
   const read: Array<string> = [];
   const inboxLayer = realInbox
     ? Inbox.layer.pipe(
+        Layer.provide(
+          Layer.merge(Layer.mock(IssueService.IssueService)({}), Layer.mock(Bots.Bots)({})),
+        ),
         Layer.provideMerge(
           ProjectionStore.layer.pipe(
             Layer.provide(NodeCrypto.layerDigest),

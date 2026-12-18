@@ -11,11 +11,15 @@ import {
   visibleThreadPullRequests,
 } from "../sourceControl/threadPullRequests.ts";
 
+/** The thread's oldest linked issue: its ticket when it has one. */
+export const ticketIssue = (thread: Pick<OrchestrationV2AppThread, "issues">) =>
+  (thread.issues ?? []).toSorted((a, b) => a.linkedAt.localeCompare(b.linkedAt))[0];
+
 /** The thread's oldest linked issue, else its first open pull request, else the thread itself. */
 export function threadTicket(
   thread: Pick<OrchestrationV2AppThread, "id" | "title" | "issues" | "pullRequests">,
 ): InboxTicket {
-  const issue = (thread.issues ?? []).toSorted((a, b) => a.linkedAt.localeCompare(b.linkedAt))[0];
+  const issue = ticketIssue(thread);
   if (issue !== undefined) {
     return {
       source: "issue",
