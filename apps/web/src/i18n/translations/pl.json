@@ -13437,6 +13437,7 @@
       }
     ]
   ],
+  "d913adf9a9c0d235": ["Zaznacz najwyżej ", ["limit"], " zgłoszeń, aby zmienić je razem."],
   "b149fb469599d6d0": "Wyczyść zaznaczenie",
   "fb10ea5b37a38b6b": "Triaż",
   "add61d1394f2447b": "Backlog",
@@ -13470,8 +13471,8 @@
   "670186d5dbb101b8": ["Akcje dla ", ["identifier"]],
   "4b331c7885211add": "Linear niedostępny",
   "848add865dcd8f41": "Zaktualizuj serwer Yunoo tego środowiska, aby przeglądać przestrzeń roboczą Linear.",
-  "6c637da7a9119009": "Linear nie przyjął zmiany",
-  "c1b638f06cffefd8": "Zgłoszenia wróciły do poprzedniego stanu.",
+  "6045507a2ba285ba": "Linear nie przyjął wszystkich zmian",
+  "9796e0a01b746f2f": "Zgłoszenia, których Linear nie zmienił, wróciły do poprzedniego stanu.",
   "a9d88c71feeb3d4e": "Przypisane",
   "cd1f156619aadb23": "Utworzone",
   "565ea9e3a8ee8461": "Obserwowane",

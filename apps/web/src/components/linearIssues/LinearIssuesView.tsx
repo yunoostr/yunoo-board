@@ -18,6 +18,7 @@ import {
 } from "@yunoo/client-runtime/linear-views";
 import {
   IssueTrackerKind,
+  LINEAR_UPDATE_ISSUES_LIMIT,
   type LinearCustomView,
   type LinearIssue,
   type LinearIssueChange,
@@ -361,14 +362,26 @@ function LinearWorkspaceIssues(props: {
       : issueId === null
         ? []
         : [issueId];
+  /** Opens the actions, unless they would change more issues than one write may. */
+  const openMenu = (next: LinearActionMenuState) => {
+    if (next.issueIds.length <= LINEAR_UPDATE_ISSUES_LIMIT) {
+      setMenu(next);
+      return;
+    }
+    toastManager.add({
+      type: "warning",
+      title: gt`Select at most ${{ limit: LINEAR_UPDATE_ISSUES_LIMIT }} issues to change them together.`,
+    });
+  };
   const change = (issueIds: ReadonlyArray<string>, next: LinearIssueChange) => {
     setScope((latest) => ({ ...latest, kept: new Set([...latest.kept, ...issueIds]) }));
     void write(issueIds, next).then(({ error }) => {
       if (error === null) return;
+      // The server says how many issues changed, when some did.
       toastManager.add({
         type: "error",
-        title: gt`Linear did not take the change`,
-        description: error || gt`The issues are back as they were.`,
+        title: gt`Linear did not take every change`,
+        description: error || gt`The issues Linear did not change are back as they were.`,
       });
     });
   };
@@ -403,7 +416,11 @@ function LinearWorkspaceIssues(props: {
     if (inField || event.repeat) return;
     const field = LINEAR_ACTION_KEYS[event.key];
     if (allowed && (field !== undefined || event.key === "x")) {
-      const id = hoveredRef.current ?? focusedId ?? selected?.id ?? null;
+      // An issue the list no longer shows is not acted on.
+      const id =
+        [hoveredRef.current, focusedId, selected?.id].find(
+          (candidate) => candidate != null && order.some((issue) => issue.id === candidate),
+        ) ?? null;
       if (event.key === "x") {
         const issue = order.find((entry) => entry.id === id);
         if (issue === undefined) return;
@@ -418,7 +435,7 @@ function LinearWorkspaceIssues(props: {
         id === null
           ? null
           : listBoxRef.current?.querySelector(`[data-issue-id="${CSS.escape(id)}"]`);
-      setMenu({ issueIds, field, anchor: row ?? listBoxRef.current ?? document.body });
+      openMenu({ issueIds, field, anchor: row ?? listBoxRef.current ?? document.body });
       return;
     }
     if (event.key === "/") {
@@ -693,7 +710,7 @@ function LinearWorkspaceIssues(props: {
                       checking={checkedIds.size > 0}
                       onCheck={(range) => check(row.issue, range)}
                       onMenu={(anchor) =>
-                        setMenu({
+                        openMenu({
                           issueIds: actedOn(row.issue.id),
                           field: null,
                           anchor:

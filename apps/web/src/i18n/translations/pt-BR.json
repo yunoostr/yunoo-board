@@ -12419,6 +12419,7 @@
       }
     ]
   ],
+  "d913adf9a9c0d235": ["Selecione no máximo ", ["limit"], " issues para alterá-las juntas."],
   "b149fb469599d6d0": "Limpar seleção",
   "fb10ea5b37a38b6b": "Triagem",
   "add61d1394f2447b": "Backlog",
@@ -12452,8 +12453,8 @@
   "670186d5dbb101b8": ["Ações de ", ["identifier"]],
   "4b331c7885211add": "Linear indisponível",
   "848add865dcd8f41": "Atualize o servidor do Yunoo deste ambiente para navegar por um workspace do Linear.",
-  "6c637da7a9119009": "O Linear não aceitou a alteração",
-  "c1b638f06cffefd8": "As issues voltaram ao que eram.",
+  "6045507a2ba285ba": "O Linear não aceitou todas as alterações",
+  "9796e0a01b746f2f": "As issues que o Linear não alterou voltaram ao que eram.",
   "a9d88c71feeb3d4e": "Atribuídas",
   "cd1f156619aadb23": "Criadas",
   "565ea9e3a8ee8461": "Inscritas",

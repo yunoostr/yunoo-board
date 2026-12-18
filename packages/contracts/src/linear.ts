@@ -309,10 +309,13 @@ export const LinearIssueChange = Schema.Struct({
 });
 export type LinearIssueChange = typeof LinearIssueChange.Type;
 
+/** The most issues one write changes. */
+export const LINEAR_UPDATE_ISSUES_LIMIT = 500;
+
 /** One change to one issue or to several at once, on one connected Linear account. */
 export const LinearUpdateIssuesInput = Schema.Struct({
   accountId: Schema.optional(IssueTrackerAccountId),
-  issueIds: Schema.NonEmptyArray(LinearId).check(Schema.isMaxLength(500)),
+  issueIds: Schema.NonEmptyArray(LinearId).check(Schema.isMaxLength(LINEAR_UPDATE_ISSUES_LIMIT)),
   change: LinearIssueChange,
 });
 export type LinearUpdateIssuesInput = typeof LinearUpdateIssuesInput.Type;

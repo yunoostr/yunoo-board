@@ -105,6 +105,14 @@ const fake = vi.hoisted(() => ({
   viewIssuesAsked: [] as Array<string>,
   /** Every write asked for; each lands in `copy` at once, as the server's copy shows it. */
   writes: [] as Array<{ issueIds: ReadonlyArray<string>; change: LinearIssueChange }>,
+  /** What the server answers a write with: null once Linear took it. */
+  writeError: null as string | null,
+  toastAdd: vi.fn(),
+}));
+
+vi.mock(import("../ui/toast"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  toastManager: { ...(await importOriginal()).toastManager, add: fake.toastAdd },
 }));
 
 vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
@@ -130,7 +138,7 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
           ),
         };
       }
-      return Promise.resolve({ error: null });
+      return Promise.resolve({ error: fake.writeError });
     },
   }),
   useLinearViewIssues: (target: LinearWorkspaceTarget | null, viewId: string | null) => {
@@ -142,6 +150,7 @@ vi.mock(import("~/state/linearWorkspace"), async (importOriginal) => ({
 }));
 
 import { SidebarProvider } from "../ui/sidebar";
+import { LinearSelectionBar } from "./LinearIssueActions";
 import { LinearIssuesView } from "./LinearIssuesView";
 
 /** Renders the view over a ready copy, with `patch` laid over the fakes. */
@@ -157,6 +166,7 @@ const renderView = (
     copyStatus: "ready",
     copy: { workspace, issues, status: null },
     writes: [],
+    writeError: null,
     ...patch,
   });
   return render(
@@ -253,6 +263,32 @@ it("opens an issue's actions on a right click, each field in its own searchable 
   await page.getByRole("searchbox", { name: "Assign to…" }).fill("ad");
   await page.getByRole("menuitemradio", { name: "Ada" }).click();
   expect(fake.writes).toEqual([{ issueIds: ["iss_2"], change: { assigneeId: "usr_me" } }]);
+});
+
+it("says how many issues Linear did not change when a write fails", async () => {
+  fake.toastAdd.mockClear();
+  await using _screen = await renderView(() => undefined, {
+    writeError: "1 of 2 issues changed; the other 1 did not. Linear refused the request.",
+  });
+  await page.getByText("Write the release notes").hover();
+  await userEvent.keyboard("p");
+  await page.getByRole("menuitemradio", { name: "Urgent" }).click();
+  await expect.poll(() => fake.toastAdd.mock.calls.length).toBe(1);
+  expect(fake.toastAdd).toHaveBeenCalledWith({
+    type: "error",
+    title: "Linear did not take every change",
+    description: "1 of 2 issues changed; the other 1 did not. Linear refused the request.",
+  });
+});
+
+it("holds back the actions on more issues than one write may change", async () => {
+  await using _screen = await render(
+    <LinearSelectionBar count={501} onAction={() => undefined} onClear={() => undefined} />,
+  );
+  await expect
+    .element(page.getByText("Select at most 500 issues to change them together."))
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Status" })).toBeDisabled();
 });
 
 it("asks to update a server that cannot read a Linear workspace", async () => {

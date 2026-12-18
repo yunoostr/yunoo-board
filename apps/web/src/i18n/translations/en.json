@@ -12247,6 +12247,7 @@
       }
     ]
   ],
+  "d913adf9a9c0d235": ["Select at most ", ["limit"], " issues to change them together."],
   "b149fb469599d6d0": "Clear selection",
   "fb10ea5b37a38b6b": "Triage",
   "add61d1394f2447b": "Backlog",
@@ -12280,8 +12281,8 @@
   "670186d5dbb101b8": ["Actions for ", ["identifier"]],
   "4b331c7885211add": "Linear unavailable",
   "848add865dcd8f41": "Update this environment's Yunoo server to browse a Linear workspace.",
-  "6c637da7a9119009": "Linear did not take the change",
-  "c1b638f06cffefd8": "The issues are back as they were.",
+  "6045507a2ba285ba": "Linear did not take every change",
+  "9796e0a01b746f2f": "The issues Linear did not change are back as they were.",
   "a9d88c71feeb3d4e": "Assigned",
   "cd1f156619aadb23": "Created",
   "565ea9e3a8ee8461": "Subscribed",

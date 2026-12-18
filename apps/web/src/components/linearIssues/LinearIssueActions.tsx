@@ -4,7 +4,12 @@ import {
   linearIssueActionChoices,
   type LinearIssueActionChoices,
 } from "@yunoo/client-runtime/linear-issues";
-import type { LinearIssue, LinearIssueChange, LinearWorkspace } from "@yunoo/contracts";
+import {
+  LINEAR_UPDATE_ISSUES_LIMIT,
+  type LinearIssue,
+  type LinearIssueChange,
+  type LinearWorkspace,
+} from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 import { BoxIcon, CircleDashedIcon, TagIcon, UserRoundIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -296,7 +301,8 @@ function FieldChoices(props: {
                 key: entry.id,
                 name: entry.name,
                 icon: <BoxIcon style={{ color: entry.color }} />,
-                change: { projectId: entry.id, projectMilestoneId: null },
+                // The project an issue is in already changes nothing, its milestone included.
+                change: { projectId: entry.id },
               },
               ...choices.milestones
                 .filter((candidate) => candidate.projectId === entry.id)
@@ -352,6 +358,7 @@ export function LinearSelectionBar(props: {
   readonly onClear: () => void;
 }) {
   const gt = useGT();
+  const tooMany = props.count > LINEAR_UPDATE_ISSUES_LIMIT;
   const actions: ReadonlyArray<{ readonly field: LinearActionField; readonly name: string }> = [
     { field: "status", name: gt`Status` },
     { field: "assignee", name: gt`Assignee` },
@@ -379,11 +386,17 @@ export function LinearSelectionBar(props: {
           key={action.field}
           variant="outline"
           size="sm"
+          disabled={tooMany}
           onClick={(event) => props.onAction(action.field, event.currentTarget)}
         >
           {action.name}
         </Button>
       ))}
+      {tooMany ? (
+        <span className="text-sm text-muted-foreground">
+          {gt`Select at most ${{ limit: LINEAR_UPDATE_ISSUES_LIMIT }} issues to change them together.`}
+        </span>
+      ) : null}
       <Button
         variant="ghost"
         size="icon-sm"

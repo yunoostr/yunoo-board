@@ -12376,6 +12376,11 @@
       }
     ]
   ],
+  "d913adf9a9c0d235": [
+    "Selecciona como máximo ",
+    ["limit"],
+    " incidencias para cambiarlas a la vez."
+  ],
   "b149fb469599d6d0": "Borrar selección",
   "fb10ea5b37a38b6b": "Triaje",
   "add61d1394f2447b": "Backlog",
@@ -12409,8 +12414,8 @@
   "670186d5dbb101b8": ["Acciones de ", ["identifier"]],
   "4b331c7885211add": "Linear no disponible",
   "848add865dcd8f41": "Actualiza el servidor de Yunoo de este entorno para explorar un espacio de trabajo de Linear.",
-  "6c637da7a9119009": "Linear no aceptó el cambio",
-  "c1b638f06cffefd8": "Las incidencias han vuelto a como estaban.",
+  "6045507a2ba285ba": "Linear no aceptó todos los cambios",
+  "9796e0a01b746f2f": "Las incidencias que Linear no cambió han vuelto a como estaban.",
   "a9d88c71feeb3d4e": "Asignadas",
   "cd1f156619aadb23": "Creadas",
   "565ea9e3a8ee8461": "Suscritas",
