@@ -60,6 +60,16 @@ export function inboxAskText(m: M, item: InboxItem, botName: InboxBotName) {
   }
 }
 
+/** The hint of the Reply field: who the owner answers. */
+export function inboxReplyPlaceholder(m: M, item: InboxItem, botName: InboxBotName) {
+  const bot = (id: BotId | null) => botName(id) ?? m(msg`a bot`);
+  return item.ask?.type === "let-continue"
+    ? m(
+        msg`Your reply to ${{ from: bot(item.ask.fromBotId) }} and ${{ to: bot(item.ask.toBotId) }}`,
+      )
+    : m(msg`Your reply to ${{ bot: bot(item.botId) }}`);
+}
+
 /** The sentence of a decision already taken, or null for an open item. */
 export function inboxDecisionText(
   m: M,
@@ -107,6 +117,10 @@ export function inboxDecisionText(
 /** @public used by the list, the reading pane and Done in the next M2 issues */
 export function useInboxAskText(item: InboxItem, botName: InboxBotName) {
   return inboxAskText(useMessages(), item, botName);
+}
+
+export function useInboxReplyPlaceholder(item: InboxItem, botName: InboxBotName) {
+  return inboxReplyPlaceholder(useMessages(), item, botName);
 }
 
 /** @public The context sentence of a ready pull request. */

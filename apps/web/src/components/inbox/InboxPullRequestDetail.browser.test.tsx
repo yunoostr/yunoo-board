@@ -61,7 +61,12 @@ const item = (headSha: string) =>
   }) as never;
 const env = "env" as EnvironmentId;
 const panel = (headSha: string) => (
-  <InboxPullRequestDetail item={item(headSha)} environmentId={env} bot={undefined} />
+  <InboxPullRequestDetail
+    item={item(headSha)}
+    environmentId={env}
+    bot={undefined}
+    primaryLabel="Merge"
+  />
 );
 const detail = (overrides: Record<string, unknown> = {}) =>
   ({
