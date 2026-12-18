@@ -1,7 +1,7 @@
 import { InboxItem, type EnvironmentId } from "@yunoo/contracts";
 import { Schema } from "effect";
 import { userEvent } from "vite-plus/test/browser";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -37,7 +37,28 @@ const pr = (n: number, extra: object = {}) =>
     ...extra,
   });
 
-const store = vi.hoisted(() => ({ items: [] as Array<InboxItem>, done: [] as Array<InboxItem> }));
+const question = (id: string, createdAt: string) =>
+  decode({
+    id,
+    threadId: "t-ticket",
+    botId: null,
+    projectId: "p1",
+    title: "YB-12 · Inbox v2",
+    summary: "",
+    createdAt,
+    readAt: null,
+    doneAt: null,
+    kind: "question",
+    requestId: `request-${id}`,
+    questions: [],
+  });
+
+const store = vi.hoisted(() => ({
+  items: [] as Array<InboxItem>,
+  done: [] as Array<InboxItem>,
+  hidden: [] as Array<InboxItem>,
+  connected: false,
+}));
 
 // The real state keeps one entry per item between renders; so does the mock.
 const entries = new WeakMap<InboxItem, { environmentId: EnvironmentId; item: InboxItem }>();
@@ -56,6 +77,7 @@ vi.mock(import("~/state/inbox"), async (original) => ({
     loaded: true,
     multipleEnvironments: false,
     othersCount: 0,
+    hidden: store.hidden.map(entryOf),
   }),
 }));
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
@@ -79,16 +101,34 @@ vi.mock(import("~/state/entities"), async (original) => ({
 }));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
-  useEnvironments: vi.fn().mockReturnValue({ environments: [] }),
+  useEnvironments: vi.fn().mockImplementation(() => ({
+    environments: store.connected
+      ? [
+          {
+            environmentId,
+            label: "Mac",
+            connection: { phase: "connected" },
+            entry: { enabled: true },
+          },
+        ]
+      : [],
+  })),
 }));
 vi.mock(import("./InboxDetail"), async (original) => ({
   ...(await original()),
-  InboxDetail: (props: { item: { id: string } }) => <div data-testid="detail">{props.item.id}</div>,
+  InboxDetail: (props: { item: { id: string }; answered: boolean }) => (
+    <div data-testid="detail">
+      {props.item.id}
+      {props.answered ? " answered elsewhere" : ""}
+    </div>
+  ),
 }));
 
 import { InboxPage } from "./InboxPage";
 
 const seed = () => {
+  store.connected = false;
+  store.hidden = [];
   store.items = [pr(1), pr(2), pr(3)];
   store.done = [pr(4, { doneAt: "2026-01-02T10:00:00.000Z", outcome: "merged" })];
 };
@@ -121,4 +161,37 @@ it("walks the flat list with j and k and clears the dot of an opened item", asyn
   await userEvent.keyboard("k");
   await expect.element(screen.getByTestId("detail")).toHaveTextContent("i2");
   expect(dots(screen.container)).toBe(1);
+});
+
+describe("a request that leaves the list", () => {
+  const shown = question("q-shown", "2026-01-01T10:00:00.000Z");
+  const urgent = question("q-urgent", "2026-01-01T09:00:00.000Z");
+
+  it("hidden behind a more urgent one of its ticket, is not answered elsewhere", async () => {
+    store.connected = true;
+    store.done = [];
+    store.hidden = [];
+    store.items = [shown];
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-shown");
+    store.items = [urgent];
+    store.hidden = [shown];
+    await screen.rerender(<InboxPage />);
+    await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-urgent");
+    expect(screen.getByTestId("detail").element().textContent).not.toContain("answered");
+  });
+
+  it("gone from both lists, was answered elsewhere", async () => {
+    store.connected = true;
+    store.done = [];
+    store.hidden = [];
+    store.items = [shown];
+    await using screen = await render(<InboxPage />);
+    await expect.element(screen.getByTestId("detail")).toHaveTextContent("q-shown");
+    store.items = [];
+    await screen.rerender(<InboxPage />);
+    await expect
+      .element(screen.getByTestId("detail"))
+      .toHaveTextContent("q-shown answered elsewhere");
+  });
 });

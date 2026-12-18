@@ -1,7 +1,6 @@
 import type {
   Bot,
   EnvironmentId,
-  InboxIssuePlanItem,
   ProjectId,
   YunooIssue,
   YunooIssueActivity,
@@ -25,7 +24,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
-import type { EnvironmentInboxItem } from "../inbox/inbox.logic";
+import { waitingIssuePlan } from "../inbox/inbox.logic";
 import { InboxIssuePlanDetail } from "../inbox/InboxIssuePlanDetail";
 import { YunooIssueAssigneeMenu } from "./YunooIssueAssigneeMenu";
 import { YunooIssueBotWork } from "./YunooIssueBotWork";
@@ -391,12 +390,7 @@ export function YunooIssueDetail(props: DetailProps) {
     assignee?.type === "bot" ? bots.find((bot) => bot.id === assignee.botId) : undefined;
   const activity = useYunooIssueDetail(props.environmentId, issue.id).data?.activity ?? [];
   const task = activity.findLast((entry) => entry.change.field === "task")?.change;
-  const plan = useEnvironmentInbox().items.find(
-    (entry): entry is EnvironmentInboxItem & { readonly item: InboxIssuePlanItem } =>
-      entry.environmentId === props.environmentId &&
-      entry.item.kind === "issue-plan" &&
-      entry.item.issueId === issue.id,
-  )?.item;
+  const plan = waitingIssuePlan(useEnvironmentInbox(), props.environmentId, issue.id);
 
   return (
     <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto">
