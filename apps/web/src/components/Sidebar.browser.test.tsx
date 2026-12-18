@@ -89,13 +89,15 @@ vi.mock("../commandPaletteBus", () => ({
   openCommandPalette: vi.fn(),
   isCommandPaletteOpen: () => false,
 }));
-const botsState = vi.hoisted(() => ({ entries: [] as ReadonlyArray<unknown> }));
+const botsState = vi.hoisted(() => ({ entries: [] as ReadonlyArray<unknown>, loaded: true }));
 vi.mock(import("../state/bots"), async (original) => ({
   ...(await original()),
   useEnvironmentBots: () =>
-    ({ entries: botsState.entries, loaded: true, answered: [] }) as unknown as ReturnType<
-      Awaited<ReturnType<typeof original>>["useEnvironmentBots"]
-    >,
+    ({
+      entries: botsState.entries,
+      loaded: botsState.loaded,
+      answered: [],
+    }) as unknown as ReturnType<Awaited<ReturnType<typeof original>>["useEnvironmentBots"]>,
 }));
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
@@ -228,8 +230,7 @@ describe("sidebar numbered jumps", () => {
 });
 
 describe("sidebar bot threads in the list", () => {
-  it.each([true, false])("setting %s", async (enabled) => {
-    using stack = new DisposableStack();
+  async function setup(stack: AsyncDisposableStack, enabled: boolean, loaded = true) {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
@@ -243,25 +244,50 @@ describe("sidebar bot threads in the list", () => {
       source: { botId: BotId.make("arthur") },
     } as EnvironmentThreadShell;
     const plain = { ...threadShell(web.id, 1), title: "Plain work" };
-    botsState.entries = [
-      { environmentId: web.environmentId, bot: { id: BotId.make("arthur"), name: "Arthur" } },
-    ];
+    botsState.entries = loaded
+      ? [{ environmentId: web.environmentId, bot: { id: BotId.make("arthur"), name: "Arthur" } }]
+      : [];
+    botsState.loaded = loaded;
     stack.defer(() => {
       botsState.entries = [];
+      botsState.loaded = true;
     });
     vi.mocked(useProjects).mockReturnValue([web]);
     vi.mocked(useQuietThreadShells).mockReturnValue([botThread, plain]);
     vi.mocked(useThreadRouteTarget).mockReset();
     vi.mocked(SortableThreadRow).mockClear();
-    await using _screen = await render(
+    const screen = await render(
       <SidebarProvider>
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
+    stack.use(screen);
     await vi.waitFor(() => expect(vi.mocked(SortableThreadRow)).toHaveBeenCalled());
-    const listed = vi.mocked(SortableThreadRow).mock.calls.map(([props]) => props.thread.title);
-    expect(listed.includes("Plain work")).toBe(true);
-    expect(listed.includes("Bot work")).toBe(enabled);
+    return screen;
+  }
+  const listed = () => vi.mocked(SortableThreadRow).mock.calls.map(([props]) => props.thread.title);
+
+  it.each([true, false])("setting %s", async (enabled) => {
+    await using stack = new AsyncDisposableStack();
+    await setup(stack, enabled);
+    expect(listed().includes("Plain work")).toBe(true);
+    expect(listed().includes("Bot work")).toBe(enabled);
+  });
+
+  it("hides the bot's thread from the first frame, before the bot list has loaded", async () => {
+    await using stack = new AsyncDisposableStack();
+    await setup(stack, false, false);
+    expect(listed().includes("Plain work")).toBe(true);
+    expect(listed().includes("Bot work")).toBe(false);
+  });
+
+  it("still finds the hidden thread in the search", async () => {
+    await using stack = new AsyncDisposableStack();
+    const screen = await setup(stack, false);
+    expect(listed().includes("Bot work")).toBe(false);
+    await userEvent.type(screen.getByRole("combobox", { name: "Search threads" }), "Bot work");
+    await expect.element(screen.getByText("Bot work")).toBeInTheDocument();
+    expect(screen.container.textContent).not.toContain("Plain work");
   });
 });
 
