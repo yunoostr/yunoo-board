@@ -7,6 +7,7 @@ Yunoo is a GUI for coding agents: a Node WebSocket server wraps provider CLIs an
 - Install: `vp i` (wait while `.yunoo/setup-running` names a live PID).
 - Before you push: `vp run check:changed`. Do not run repo-wide checks; CI owns them.
 - Iterate with `vp test run <files>` and `vp run typecheck`. More in [development](docs/operations/00_development.md#checks).
+- CI runs notify the account that triggers them: draft PR, one push per batch, prove locally. [CI rules](docs/operations/00_development.md#agent-rules-for-ci-runs).
 - Dev servers, test data, sharing: [agent rules](docs/operations/00_development.md#agent-rules-for-dev-servers-and-test-data).
 
 ## Hard rules
