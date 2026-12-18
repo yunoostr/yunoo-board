@@ -58,6 +58,17 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - `packages/shared` exposes subpath exports and no barrel.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
 
+## Agent rules for CI runs
+
+Every push and run notifies the account that triggered it, so keep CI quiet.
+
+- Open the PR as a draft. CI does not run on a draft. Mark it ready when `vp run check:changed` passes locally and the batch of changes is complete.
+- Push once per batch of fixes, not once per attempt. Update the branch only when GitHub reports a conflict or you are asked to (the coordinator updates it before merging).
+- Prove things locally first: tests, `actionlint`, `scripts/vps-sim/vps.sh up --base ubuntu|debian`, a fake `gh` on `PATH`.
+- Prove a failure with a green test that expects it (like `scripts/rehearse-desktop-update.ts --expect-refusal`), not an `exit 1` step.
+- Start a GitHub run only for what needs a GitHub runner (signing, Windows, arm64). Never start a run that is meant to be red. Do not re-run a red run until the cause is fixed and proven locally.
+- For a release, use "Re-run failed jobs", never "Re-run all jobs".
+
 ## Agent rules for dev servers and test data
 
 - Start dev servers, Metro and builds from your own shell so they exit with your session. Do not detach them with `systemd-run`, `nohup`, `setsid` or `tmux` unless asked, and stop background tasks with your harness's own stop (`vp` does not forward SIGTERM to child Vite and server processes).
