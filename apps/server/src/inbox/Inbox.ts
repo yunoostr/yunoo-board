@@ -60,6 +60,8 @@ const encodeItemJson = Schema.encodeEffect(Schema.fromJsonString(InboxItem));
 const sameItem = Schema.toEquivalence(InboxItem);
 const itemId = (...parts: ReadonlyArray<string | number>) => InboxItemId.make(parts.join(":"));
 
+/** How soon after a Stop the cancel of an open request still counts as that Stop. */
+const STOP_WINDOW_MS = 60_000;
 const UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_DECIDED = 100;
 const RESULT_LIMIT = 2000;
@@ -507,19 +509,39 @@ const make = Effect.gen(function* () {
     gone: ReadonlyArray<InboxItem>,
   ) {
     const now = DateTime.formatIso(yield* DateTime.now);
-    const { runtimeRequests } = gone.some(
-      (item) => item.kind === "question" || item.kind === "approval",
-    )
+    const asked = gone.some((item) => item.kind === "question" || item.kind === "approval");
+    const { runtimeRequests } = asked
       ? yield* projections.getThreadRecords(thread.id, ["runtimeRequests"], {
-          runtimeRequestStatuses: ["resolved"],
+          runtimeRequestStatuses: ["resolved", "cancelled"],
         })
       : { runtimeRequests: [] };
+    // The owner's Stop cancels the open requests of the run right after it is requested.
+    const { turnItems: interrupts } = runtimeRequests.some(
+      (request) => request.status === "cancelled",
+    )
+      ? yield* projections.getThreadRecords(thread.id, ["turnItems"], {
+          turnItemTypes: ["run_interrupt_request"],
+        })
+      : { turnItems: [] };
+    const stoppedByOwner = (cancelledAt: DateTime.Utc) =>
+      interrupts.some((item) => {
+        const gap =
+          DateTime.toEpochMillis(cancelledAt) -
+          DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
+        // ponytail: a time window, not a link; a cancel within a minute of a Stop counts as the Stop.
+        return gap >= 0 && gap <= STOP_WINDOW_MS;
+      });
     return gone.flatMap((item): ReadonlyArray<Decision> => {
       if (item.kind === "question" || item.kind === "approval") {
         const request = runtimeRequests.find((candidate) => candidate.id === item.requestId);
         if (request === undefined) return [];
         const decidedAt =
           request.resolvedAt === null ? now : DateTime.formatIso(request.resolvedAt);
+        if (request.status === "cancelled") {
+          return request.resolvedAt !== null && stoppedByOwner(request.resolvedAt)
+            ? [{ id: item.id, outcome: "stopped", decidedAt }]
+            : [];
+        }
         if (item.kind === "question") return [{ id: item.id, outcome: "answered", decidedAt }];
         if (request.decision === undefined) return [];
         const denied = request.decision === "decline" || request.decision === "cancel";
