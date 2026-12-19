@@ -1,0 +1,4 @@
+# Orca reads this file from the main branch. See docs/operations/00_development.md#workspaces.
+scripts:
+  setup: bash scripts/workspace/setup.sh
+  archive: bash scripts/workspace/archive.sh
