@@ -102,7 +102,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   const guarded = (dirty && !created) || busy;
 
   usePreventRemove(guarded, ({ data }) => {
-    if (leaving.current) {
+    if (leaving.current || created) {
       navigation.dispatch(data.action);
       return;
     }
@@ -159,7 +159,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
         <SheetHeader
           title={gt`New bot`}
           onCancel={() => navigation.goBack()}
-          dismissDisabled={guarded}
+          dismissDisabled={busy}
           confirm={{
             label: gt`Create`,
             onPress: () => void submit(),
