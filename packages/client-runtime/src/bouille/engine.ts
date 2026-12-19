@@ -338,6 +338,8 @@ export function createBouilleEngine(env: BouilleEnv, rules: BouilleRules = {}) {
       if (!inst.visible) continue;
       if (pointerDirty || moving(inst, now)) needsFrame = true;
       if (breathing(inst)) wakeAt = Math.min(wakeAt, now + BREATH_STEP_MS);
+      // A bouille that cannot stir (small, no pointer) would wake the engine for nothing.
+      if (!awake(inst, now)) continue;
       if (canBlink(inst)) wakeAt = Math.min(wakeAt, inst.blinkAt);
       if (inst.state === "waiting") wakeAt = Math.min(wakeAt, inst.hopAt);
     }

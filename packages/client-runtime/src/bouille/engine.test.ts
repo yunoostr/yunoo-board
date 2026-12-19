@@ -17,6 +17,7 @@ function makeWorld() {
     reduced: false,
     hidden: false,
     frameCount: 0,
+    timerCount: 0,
     pointerListeners: new Set<(x: number, y: number) => void>(),
     visibility: new Map<BouilleNode["root"], (visible: boolean) => void>(),
     changes: new Set<() => void>(),
@@ -29,6 +30,7 @@ function makeWorld() {
     },
     cancelFrame: (id) => void frames.delete(id),
     setTimer: (run, ms) => {
+      world.timerCount++;
       timers.set(nextId, { at: now + ms, run });
       return nextId++;
     },
@@ -275,6 +277,23 @@ describe("on a phone", () => {
     expect(frames).toBeLessThanOrEqual(1);
     w.advance(120_000);
     expect(w.world.frameCount).toBe(frames);
+  });
+
+  it("schedules no frame and no timer for thirty small working or waiting bouilles", () => {
+    const w = makeWorld();
+    const engine = createBouilleEngine(w.env, PHONE);
+    for (let i = 0; i < 30; i++) {
+      const { node } = makeNode(0, i * 30, 24);
+      engine.track(node);
+      engine.update(node, { size: 24, state: i % 2 === 0 ? "working" : "waiting" });
+      w.world.visibility.get(node.root)?.(true);
+    }
+    // The working bouilles settle their downward look first.
+    w.advance(3000);
+    const { frameCount } = w.world;
+    w.advance(120_000);
+    expect(w.world.frameCount).toBe(frameCount);
+    expect(w.world.timerCount).toBe(0);
   });
 
   it("blinks an idle or error bouille rarely from 64 px, and never a done one", () => {

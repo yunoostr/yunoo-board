@@ -77,7 +77,10 @@ type BouilleProps = {
   /** Draws the picture without arming the engine: no breathing, blinking or hopping. */
   readonly still?: boolean;
   readonly imageUri?: string;
-  /** A list passes false for a row scrolled out of view; nothing is calculated for it. */
+  /**
+   * Whether the bouille is on screen; true by default. A list must pass the visibility of its
+   * rows (false once scrolled out of view), or every row it keeps mounted goes on animating.
+   */
   readonly visible?: boolean;
   /** A tap makes the bouille jump for joy. Meant for a large bouille, such as a bot's page. */
   readonly tappable?: boolean;
