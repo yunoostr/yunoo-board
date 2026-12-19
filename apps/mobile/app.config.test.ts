@@ -1,12 +1,19 @@
+import { getConfig } from "expo/config";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import easJson from "./eas.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () =>
     Object.fromEntries(
-      ["APP_VARIANT", "YUNOO_EXPO_OWNER", "YUNOO_EAS_PROJECT_ID", "YUNOO_APPLE_TEAM_ID"].flatMap(
-        (key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]]),
-      ),
+      [
+        "APP_VARIANT",
+        "YUNOO_EXPO_OWNER",
+        "YUNOO_EAS_PROJECT_ID",
+        "YUNOO_APPLE_TEAM_ID",
+        "YUNOO_IOS_SIGNED_BUILD",
+      ].flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]])),
     ),
 }));
 
@@ -50,4 +57,63 @@ it("takes the Expo and Apple account ids from the environment", async () => {
   expect(config.owner).toBe("acme");
   expect(config.ios?.appleTeamId).toBe("ABCDE12345");
   expect(config.extra?.eas.projectId).toBe("11111111-1111-4111-8111-111111111111");
+});
+
+it.each(["development", "preview", "production"])(
+  "stops a signed iOS build of APP_VARIANT=%j without an Apple Team ID",
+  async (variant) => {
+    vi.stubEnv("YUNOO_IOS_SIGNED_BUILD", "1");
+    await expect(loadConfig(variant)).rejects.toThrow("YUNOO_APPLE_TEAM_ID must be");
+  },
+);
+
+it.each(["ABCDE1234", "ABCDE123456", "ABCDE-1234"])(
+  "stops a signed iOS build with the malformed Apple Team ID %j",
+  async (teamId) => {
+    vi.stubEnv("YUNOO_IOS_SIGNED_BUILD", "1");
+    vi.stubEnv("YUNOO_APPLE_TEAM_ID", teamId);
+    await expect(loadConfig("development")).rejects.toThrow("YUNOO_APPLE_TEAM_ID must be");
+  },
+);
+
+it("builds a signed iOS config once the Apple Team ID is set", async () => {
+  vi.stubEnv("YUNOO_IOS_SIGNED_BUILD", "1");
+  vi.stubEnv("YUNOO_APPLE_TEAM_ID", " abcde12345 ");
+  const config = await loadConfig("development");
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
+});
+
+it("keeps simulator builds working without an Apple Team ID", async () => {
+  vi.stubEnv("YUNOO_IOS_SIGNED_BUILD", "0");
+  const config = await loadConfig("development");
+  expect(config.ios?.appleTeamId).toBeUndefined();
+});
+
+it("flags every device iOS profile in eas.json as a signed build", () => {
+  expect(easJson.build).toMatchObject({
+    development: { ios: { env: { YUNOO_IOS_SIGNED_BUILD: "1" } } },
+    "development-simulator": { ios: { simulator: true, env: { YUNOO_IOS_SIGNED_BUILD: "0" } } },
+    preview: { ios: { env: { YUNOO_IOS_SIGNED_BUILD: "1" } } },
+    "preview:dev": { ios: { env: { YUNOO_IOS_SIGNED_BUILD: "1" } } },
+    production: { ios: { env: { YUNOO_IOS_SIGNED_BUILD: "1" } } },
+    testflight: { extends: "production" },
+  });
+});
+
+it("declares the share and widget extensions to EAS once plugins have run", () => {
+  vi.stubEnv("APP_VARIANT", "development");
+  const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
+  const appGroup = { "com.apple.security.application-groups": ["group.dev.yunoo.app.dev"] };
+  expect(exp.extra?.eas.build.experimental.ios.appExtensions).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        bundleIdentifier: "dev.yunoo.app.dev.sharing",
+        entitlements: appGroup,
+      }),
+      expect.objectContaining({
+        bundleIdentifier: "dev.yunoo.app.dev.widgets",
+        entitlements: appGroup,
+      }),
+    ]),
+  );
 });
