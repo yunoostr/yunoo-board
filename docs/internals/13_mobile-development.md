@@ -14,6 +14,22 @@
   Metro bundles the pnpm copy—run `vp i` after editing a local module's TypeScript or changes will
   not appear on device.
 
+## Metro over Tailscale
+
+A dev build on a real phone loads its code from Metro on your Mac. To reach it outside your home
+Wi-Fi:
+
+1. Install Tailscale on the Mac and on the phone, and sign both in to the same tailnet.
+2. In `apps/mobile`, run `vp run dev:client:tailscale`. It reads the Mac's MagicDNS name from
+   `tailscale status --json` and starts Metro on `<mac>.<tailnet>.ts.net`. If Tailscale is not
+   connected it exits without starting Metro.
+3. The script needs the `tailscale` CLI: `brew install tailscale`, or the CLI bundled with the
+   Tailscale app (the script also tries `/Applications/Tailscale.app/Contents/MacOS/Tailscale`).
+   Without MagicDNS it falls back to the Mac's Tailscale IP.
+4. Open Yunoo Dev on the phone and choose the server Metro announces.
+
+Metro is reachable by every device on the tailnet, so only use it on a tailnet you trust.
+
 ## React Compiler
 
 Expo enables the compiler through `experiments.reactCompiler` in `app.config.ts` (not
