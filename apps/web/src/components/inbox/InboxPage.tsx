@@ -1,4 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
+import {
+  type EnvironmentInboxItem,
+  type InboxItemRef,
+  inboxItemRef,
+  isInboxItemRef,
+} from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
@@ -20,12 +26,8 @@ import { findEnvironmentBot } from "../bots/botAddress.logic";
 import { InboxDetail } from "./InboxDetail";
 import { InboxList } from "./InboxList";
 import {
-  type EnvironmentInboxItem,
-  type InboxItemRef,
   adjacentInboxItem,
   environmentKey,
-  inboxItemRef,
-  isInboxItemRef,
   isInboxItemWaiting,
   selectedInboxItem,
 } from "./inbox.logic";
