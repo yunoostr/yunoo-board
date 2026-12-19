@@ -197,78 +197,126 @@ it("keeps the add button disabled until the address and the code are filled", ()
   }
 });
 
-const YUNOO_QR =
-  "yunoo://pair?pairingUrl=" +
-  encodeURIComponent("https://atelier.tail8c2e.ts.net/pair#token=ABC123");
+const yunooQr = (pairingUrl: string) => `yunoo://pair?pairingUrl=${encodeURIComponent(pairingUrl)}`;
+const YUNOO_QR = yunooQr("https://atelier.tail8c2e.ts.net/pair#token=ABC123");
 
 function mountScanner() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.useFakeTimers();
   harness.cameraPermission = { granted: true, status: "granted" };
   harness.connectPress.mockReset();
   const container = document.createElement("div");
   const root = createRoot(container);
   act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
   const scan = (data: string) => act(() => harness.onScan!({ data }));
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+  const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === label);
   const unmount = () => {
     harness.cameraPermission = null;
     act(() => root.unmount());
+    vi.useRealTimers();
   };
-  return { container, scan, unmount };
+  return { container, scan, wait, button, unmount };
 }
 
-it("pairs at once on a yunoo QR and shows the host being contacted", () => {
-  const { container, scan, unmount } = mountScanner();
+it("shows the host with Cancel for 3 seconds before a yunoo QR sends anything", () => {
+  const { container, scan, wait, button, unmount } = mountScanner();
   try {
     harness.connectPress.mockReturnValue(new Promise(() => {}));
     scan(YUNOO_QR);
+    expect(container.textContent).toContain("Connecting to atelier.tail8c2e.ts.net…");
+    expect(button("Cancel")).toBeDefined();
+    wait(2900);
+    expect(harness.connectPress).not.toHaveBeenCalled();
+    wait(200);
     expect(harness.connectPress).toHaveBeenCalledTimes(1);
     expect(harness.connectPress.mock.calls[0]![0]).toContain("atelier.tail8c2e.ts.net");
-    expect(container.textContent).toContain("Connecting to atelier.tail8c2e.ts.net…");
-    expect(container.textContent).toContain("Cancel");
+    expect(button("Cancel")).toBeUndefined();
+  } finally {
+    unmount();
+  }
+});
+
+it("sends nothing when Cancel is pressed during the delay", () => {
+  const { container, scan, wait, button, unmount } = mountScanner();
+  try {
+    scan(YUNOO_QR);
+    wait(1000);
+    act(() => button("Cancel")!.click());
+    wait(5000);
+    expect(harness.connectPress).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("Connecting to");
+  } finally {
+    unmount();
+  }
+});
+
+it("only fills the fields for a yunoo QR to a host outside Tailscale", () => {
+  const { container, scan, wait, unmount } = mountScanner();
+  try {
+    scan(yunooQr("https://evil.example.com/pair#token=STOLEN"));
+    wait(5000);
+    expect(harness.connectPress).not.toHaveBeenCalled();
+    expect(
+      container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!.value,
+    ).toContain("evil.example.com");
   } finally {
     unmount();
   }
 });
 
 it("only fills the fields for any other QR", () => {
-  const { container, scan, unmount } = mountScanner();
+  const { container, scan, wait, unmount } = mountScanner();
   try {
-    scan("https://evil.example.com/pair#token=STOLEN");
+    scan("https://atelier.tail8c2e.ts.net/pair#token=ABC123");
+    wait(5000);
     expect(harness.connectPress).not.toHaveBeenCalled();
     expect(
       container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!.value,
-    ).toContain("evil.example.com");
+    ).toContain("atelier.tail8c2e.ts.net");
     expect(container.querySelector("[data-camera]")).toBeNull();
   } finally {
     unmount();
   }
 });
 
-it("sends once when the camera reports the same QR twice", () => {
-  const { scan, unmount } = mountScanner();
+it("sends once for a QR reported twice and not again before the first answer", async () => {
+  const { scan, wait, unmount } = mountScanner();
   try {
-    harness.connectPress.mockReturnValue(new Promise(() => {}));
+    let answer: (outcome: { ok: boolean; error: string | null }) => void = () => {};
+    harness.connectPress.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
     const onScan = harness.onScan!;
     act(() => {
       onScan({ data: YUNOO_QR });
       onScan({ data: YUNOO_QR });
     });
+    wait(3100);
     expect(harness.connectPress).toHaveBeenCalledTimes(1);
     scan(YUNOO_QR);
+    wait(3100);
     expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    await act(async () => answer({ ok: false, error: "Code expired" }));
   } finally {
     unmount();
   }
 });
 
 it("keeps the camera parked after a failed scan until a field is edited", async () => {
-  const { container, scan, unmount } = mountScanner();
+  const { container, scan, wait, unmount } = mountScanner();
   try {
     harness.connectPress.mockResolvedValue({ ok: false, error: "Code expired" });
-    await act(async () => harness.onScan!({ data: YUNOO_QR }));
+    scan(YUNOO_QR);
+    await act(async () => vi.advanceTimersByTime(3100));
     expect(harness.connectPress).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("Code expired");
     expect(container.querySelector("[data-camera]")).toBeNull();
+    wait(10000);
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
 
     const code = container.querySelector<HTMLInputElement>('input[aria-label="Pairing code"]')!;
     act(() => {
@@ -276,8 +324,6 @@ it("keeps the camera parked after a failed scan until a field is edited", async 
       code.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(container.querySelector("[data-camera]")).not.toBeNull();
-    scan(YUNOO_QR);
-    expect(harness.connectPress).toHaveBeenCalledTimes(2);
   } finally {
     unmount();
   }

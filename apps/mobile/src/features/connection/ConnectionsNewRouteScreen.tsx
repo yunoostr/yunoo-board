@@ -22,6 +22,7 @@ import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../com
 import {
   buildPairingUrl,
   extractPairingUrlFromQrPayload,
+  isTailscaleHost,
   isYunooPairingQrPayload,
   parsePairingUrl,
 } from "./pairing";
@@ -100,11 +101,13 @@ function PairingForm({
   const [cameraPermission] = useCameraPermissions({ request: true });
   const screenFocused = useIsFocused();
   const mountedRef = useRef(true);
+  const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- records unmount so a pairing that settles after this form is gone does not update or navigate
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (delayTimerRef.current !== null) clearTimeout(delayTimerRef.current);
     };
   }, []);
   const addressInputRef = useRef<TextInputInstance>(null);
@@ -119,12 +122,26 @@ function PairingForm({
   const attemptRef = useRef(0);
   // The camera stays parked after a scan, even a failed one, until the user edits a field or taps the frame.
   const [scanComplete, setScanComplete] = useState(false);
-  const [scannedHost, setScannedHost] = useState<string | null>(null);
+  // A scanned yunoo link waits `SCAN_PAIR_DELAY_MS` in plain sight before anything is sent.
+  const [scanTarget, setScanTarget] = useState<{
+    readonly host: string;
+    readonly cancellable: boolean;
+  } | null>(null);
 
   const connectDisabled =
     connecting || hostInput.trim().length === 0 || codeInput.trim().length === 0;
 
+  const cancelScanDelay = () => {
+    if (delayTimerRef.current === null) return;
+    clearTimeout(delayTimerRef.current);
+    delayTimerRef.current = null;
+    attemptRef.current += 1;
+    scanLockedRef.current = false;
+    setScanTarget(null);
+  };
+
   const clearError = () => {
+    cancelScanDelay();
     setSubmitError(null);
     setOwnAttempt(true);
     setScanComplete(false);
@@ -150,20 +167,9 @@ function PairingForm({
     if (scanLockedRef.current || submittingRef.current) return;
     scanLockedRef.current = true;
 
+    let pairingUrl: string;
     try {
-      const pairingUrl = extractPairingUrlFromQrPayload(data);
-      const { host, code } = parsePairingUrl(pairingUrl);
-      setHostInput(host);
-      setCodeInput(code);
-      setScanComplete(true);
-      scanLockedRef.current = false;
-      // Only the link the desktop shows pairs by itself; any other QR just fills the fields.
-      if (isYunooPairingQrPayload(data)) {
-        setScannedHost(host.replace(/^https?:\/\//, "").replace(/\/$/, ""));
-        void handleSubmit(pairingUrl);
-      } else {
-        setSubmitError(null);
-      }
+      pairingUrl = extractPairingUrlFromQrPayload(data);
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Dialog.alert(
@@ -175,32 +181,43 @@ function PairingForm({
       setTimeout(() => {
         scanLockedRef.current = false;
       }, 600);
+      return;
     }
-  };
 
-  const handleCancelConnect = () => {
-    attemptRef.current += 1;
-    submittingRef.current = false;
-    setIsSubmitting(false);
-    setScannedHost(null);
+    const { host, code } = parsePairingUrl(pairingUrl);
+    setHostInput(host);
+    setCodeInput(code);
+    setScanComplete(true);
     setSubmitError(null);
+    // Only the link the desktop shows, to a Tailscale host, pairs by itself; any other QR just fills the fields.
+    if (!isYunooPairingQrPayload(data) || !isTailscaleHost(host)) {
+      scanLockedRef.current = false;
+      return;
+    }
+    const attempt = (attemptRef.current += 1);
+    setScanTarget({ host: host.replace(/^https?:\/\//, "").replace(/\/$/, ""), cancellable: true });
+    delayTimerRef.current = setTimeout(() => {
+      delayTimerRef.current = null;
+      scanLockedRef.current = false;
+      if (attempt !== attemptRef.current || !mountedRef.current) return;
+      setScanTarget((target) => (target ? { ...target, cancellable: false } : target));
+      void handleSubmit(pairingUrl);
+    }, SCAN_PAIR_DELAY_MS);
   };
 
   const handleSubmit = async (scannedPairingUrl?: string) => {
     if (submittingRef.current) return;
     submittingRef.current = true;
-    const attempt = (attemptRef.current += 1);
     const pairingUrl = scannedPairingUrl ?? buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
     onChangeConnectionPairingUrl(pairingUrl);
     const outcome = await onConnectPress(pairingUrl, routeFor);
-    if (attempt !== attemptRef.current) return;
     submittingRef.current = false;
     if (!mountedRef.current) return;
     setIsSubmitting(false);
-    setScannedHost(null);
+    setScanTarget(null);
     setSubmitError(outcome.error);
     if (!navigation.isFocused()) return;
     void Haptics.notificationAsync(
@@ -247,9 +264,9 @@ function PairingForm({
               cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
             }
             denied={cameraDenied}
-            connectingHost={scannedHost}
+            target={scanTarget}
             parked={scanComplete}
-            onCancel={handleCancelConnect}
+            onCancel={cancelScanDelay}
             onResume={() => {
               clearError();
               setScanComplete(false);
@@ -339,6 +356,7 @@ function PairingForm({
   );
 }
 
+const SCAN_PAIR_DELAY_MS = 3000;
 const SCAN_FRAME_HEIGHT = 280;
 const SCAN_CORNER_SIZE = 56;
 
@@ -352,14 +370,14 @@ const CORNER_CLASS_NAMES = [
 function PairingScanner(props: {
   readonly cameraActive: boolean;
   readonly denied: boolean;
-  readonly connectingHost: string | null;
+  readonly target: { readonly host: string; readonly cancellable: boolean } | null;
   readonly parked: boolean;
   readonly onCancel: () => void;
   readonly onResume: () => void;
   readonly onScan: (result: { readonly data: string }) => void;
 }) {
   const gt = useGT();
-  const resumable = props.parked && !props.denied && props.connectingHost === null;
+  const resumable = props.parked && !props.denied && props.target === null;
   return (
     <View
       collapsable={false}
@@ -376,15 +394,17 @@ function PairingScanner(props: {
           style={StyleSheet.absoluteFill}
         />
       ) : null}
-      {props.connectingHost !== null ? (
+      {props.target !== null ? (
         <View collapsable={false} className="w-full items-center gap-4 px-12">
           <Text
             accessibilityLiveRegion="polite"
             className="text-center text-base leading-normal text-foreground"
           >
-            {gt`Connecting to ${{ host: props.connectingHost }}…`}
+            {gt`Connecting to ${{ host: props.target.host }}…`}
           </Text>
-          <Button label={gt`Cancel`} tone="secondary" fullWidth onPress={props.onCancel} />
+          {props.target.cancellable ? (
+            <Button label={gt`Cancel`} tone="secondary" fullWidth onPress={props.onCancel} />
+          ) : null}
         </View>
       ) : props.denied ? (
         <View collapsable={false} className="w-full items-center gap-4 px-12">
