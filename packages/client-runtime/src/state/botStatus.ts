@@ -1,4 +1,3 @@
-import { unansweredMessagesFrom } from "@yunoo/client-runtime/state/botMail";
 import {
   type Bot,
   type BotId,
@@ -8,11 +7,14 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 
-import type { SidebarThreadSummary } from "../../types";
-import { resolveThreadStatusPill } from "../Sidebar.logic";
+import { unansweredMessagesFrom } from "./botMail.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
+import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
-export type BotThread = SidebarThreadSummary;
-type BotThreadStatus = Parameters<typeof resolveThreadStatusPill>[0]["thread"];
+export type BotThread = EnvironmentThreadShell;
+type BotThreadStatus = ThreadStatusPillInput;
+
+const isBusy = (thread: BotThreadStatus) => resolveThreadStatusPillState(thread)?.pulse === true;
 
 /**
  * The bot's threads in this environment, settled ones included; archived and deleted ones are out.
@@ -158,11 +160,7 @@ export function botTasks(
 /** What a task shows when folded: its most urgent thread, a decision before work before itself. */
 export function taskStatusThread(task: BotTask): BotThread {
   const all = [task.thread, ...task.children];
-  return (
-    all.find(needsDecision) ??
-    all.find((thread) => resolveThreadStatusPill({ thread })?.pulse === true) ??
-    task.thread
-  );
+  return all.find(needsDecision) ?? all.find(isBusy) ?? task.thread;
 }
 
 /** The threads that count as the bot's tasks: subagents, workers, side chats and workflow steps do not. */
@@ -185,7 +183,7 @@ export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {
   for (const thread of threads) {
     if (needsDecision(thread)) {
       decisions += 1;
-    } else if (resolveThreadStatusPill({ thread })?.pulse === true) {
+    } else if (isBusy(thread)) {
       running += 1;
     }
   }
@@ -206,9 +204,7 @@ export function botsWaitedOn(
 
 /** A thread that is working, or waits for you, is not waiting on a bot: the bot may still be writing, or its answer can't matter until you decide. */
 export const isWaiting = (thread: BotThreadStatus, waitedOn: ReadonlyArray<string>) =>
-  waitedOn.length > 0 &&
-  !needsDecision(thread) &&
-  resolveThreadStatusPill({ thread })?.pulse !== true;
+  waitedOn.length > 0 && !needsDecision(thread) && !isBusy(thread);
 
 export type BotMood = "idle" | "working" | "waiting" | "done" | "error";
 
@@ -227,17 +223,19 @@ function freshRuns(threads: ReadonlyArray<BotThreadStatus>, now: number) {
 }
 
 /** What the bot's face shows. A bot waiting on another bot stays idle here; only the sidebar dot shows it. */
+// @effect-diagnostics-next-line globalDate:off - Render-time default for React callers, outside an Effect runtime.
 export function botMood(threads: ReadonlyArray<BotThreadStatus>, now = Date.now()): BotMood {
   const fresh = freshRuns(threads, now);
   if (fresh.some((run) => run.failed)) return "error";
   if (threads.some(needsDecision)) return "waiting";
-  if (threads.some((thread) => resolveThreadStatusPill({ thread })?.pulse === true)) {
+  if (threads.some(isBusy)) {
     return "working";
   }
   return fresh.length > 0 ? "done" : "idle";
 }
 
 /** When the next "done" or "error" lapses (epoch ms), or null when none is showing. */
+// @effect-diagnostics-next-line globalDate:off - Render-time default for React callers, outside an Effect runtime.
 export function botMoodExpiresAt(threads: ReadonlyArray<BotThreadStatus>, now = Date.now()) {
   const fresh = freshRuns(threads, now);
   return fresh.length === 0 ? null : Math.min(...fresh.map((run) => run.expiresAt));

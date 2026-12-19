@@ -21,7 +21,7 @@ import {
   summarizeBotThreads,
   taskStatusThread,
   withoutBotThreads,
-} from "./botStatus";
+} from "./botStatus.ts";
 
 const idle = {
   hasActionableProposedPlan: false,
@@ -183,6 +183,7 @@ describe("botMood", () => {
       status,
       requestedAt: null,
       startedAt: null,
+      // @effect-diagnostics-next-line globalDate:off
       completedAt: new Date(now - msAgo).toISOString(),
       assistantMessageId: null,
     },

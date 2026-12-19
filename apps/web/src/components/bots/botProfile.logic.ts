@@ -7,7 +7,7 @@ import {
 } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 
-import { summarizeBotThreads, type BotThread } from "../sidebar/botStatus";
+import { summarizeBotThreads, type BotThread } from "@yunoo/client-runtime/state/botStatus";
 
 const BOT_PROFILE_TABS = ["profile", "tasks", "automations", "memory", "activity"] as const;
 export type BotProfileTab = (typeof BOT_PROFILE_TABS)[number];

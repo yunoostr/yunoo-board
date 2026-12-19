@@ -51,7 +51,7 @@ import {
   needsDecision as threadNeedsDecision,
   summarizeBotThreads,
   taskStatusThread,
-} from "./botStatus";
+} from "@yunoo/client-runtime/state/botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { useBotMood } from "./useBotMood";
 

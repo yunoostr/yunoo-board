@@ -260,6 +260,10 @@
       "types": "./src/state/botMail.ts",
       "default": "./src/state/botMail.ts"
     },
+    "./state/botStatus": {
+      "types": "./src/state/botStatus.ts",
+      "default": "./src/state/botStatus.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"

@@ -1,20 +1,17 @@
 import type { EnvironmentServerConfig } from "@yunoo/client-runtime/connection";
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
-import {
-  resolveThreadConnectionStatus,
-  resolveThreadWorkingStartedAt,
-} from "@yunoo/client-runtime/state/models";
+import { resolveThreadWorkingStartedAt } from "@yunoo/client-runtime/state/models";
 import { isShownUnderParent } from "@yunoo/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
   type ThreadListSection,
 } from "@yunoo/client-runtime/state/thread-list";
 import {
-  hasUnseenCompletion,
   resolveThreadListStatus,
+  resolveThreadStatusPillState,
   type ThreadListStatusInput,
+  type ThreadStatusPillInput,
 } from "@yunoo/client-runtime/state/thread-status";
-import { backgroundWorkHoldsCompletion } from "@yunoo/shared/orchestrationV2PendingBackgroundWork";
 import { threadPullRequestSearchTerms } from "@yunoo/shared/threadPullRequests";
 import * as React from "react";
 import { msg } from "gt-react";
@@ -36,7 +33,6 @@ import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@yunoo/con
 import type { AsyncResult } from "effect/reactivity";
 import {
   effectiveSnoozed,
-  hasUnseenRunFailure,
   type ThreadSnoozeShell,
 } from "@yunoo/client-runtime/state/thread-settled";
 import {
@@ -50,7 +46,6 @@ import {
 } from "@yunoo/client-runtime/state/thread-sort";
 import type { SidebarThreadSummary, Thread } from "../types";
 import { normalizeSearchText } from "../lib/utils";
-import { isLatestRunSettled } from "../session-logic";
 import { THREAD_STATUS_TEXT } from "@yunoo/client-runtime/state/thread-activity-announcement";
 import { observeIntersection } from "../lib/observeIntersection";
 import { deadlineAfter, deadlineStore, type ClockStore } from "@yunoo/client-runtime/clock";
@@ -806,23 +801,6 @@ export interface ThreadStatusPill {
   pulse: boolean;
 }
 
-type ThreadStatusInput = Pick<
-  SidebarThreadSummary,
-  | "hasActionableProposedPlan"
-  | "hasPendingApprovals"
-  | "hasPendingUserInput"
-  | "pendingSubagentRequest"
-  | "interactionMode"
-  | "latestRun"
-  | "runtime"
-  | "connectionPhase"
-  | "remoteWorking"
-> & {
-  lastVisitedAt?: string | null | undefined;
-  pendingBackgroundTasks?: SidebarThreadSummary["pendingBackgroundTasks"] | undefined;
-  blockedOnThreadWait?: boolean | undefined;
-};
-
 // Read at event time: subscribing Sidebar to terminal or modifier state re-renders every row.
 export function threadShortcutContext(routeThreadRef: ScopedThreadRef | null) {
   return {
@@ -1205,113 +1183,65 @@ export function resolveWorkingStartedAt(
 }
 
 export function resolveThreadStatusPill(input: {
-  thread: ThreadStatusInput;
+  thread: ThreadStatusPillInput;
 }): ThreadStatusPill | null {
-  const { thread } = input;
-
-  if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
-    return {
-      label: msg("Pending Approval"),
-      colorClass: "text-amber-600 dark:text-amber-300/90",
-      dotClass: "bg-amber-500 dark:bg-amber-300/90",
-      pulse: false,
-    };
-  }
-
-  if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
-    return {
-      label: msg("Awaiting Input"),
-      colorClass: "text-indigo-600 dark:text-indigo-300/90",
-      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
-      pulse: false,
-    };
-  }
-
-  const connectionStatus = resolveThreadConnectionStatus(thread);
-  if (connectionStatus !== null) {
-    return {
-      label:
-        connectionStatus === "connecting"
-          ? msg("Connecting")
-          : connectionStatus === "reconnecting"
-            ? msg("Reconnecting")
-            : msg("Offline"),
-      colorClass: "text-sidebar-muted-foreground",
-      dotClass: "bg-sidebar-muted-foreground",
-      pulse: false,
-    };
-  }
-
-  if (
-    thread.remoteWorking ||
-    (thread.runtime?.status === "running" && thread.blockedOnThreadWait !== true) ||
-    thread.runtime?.status === "waiting"
-  ) {
-    return {
-      label: msg("Working"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-      pulse: true,
-    };
-  }
-
-  if (
-    thread.runtime?.status === "preparing" ||
-    thread.runtime?.status === "starting" ||
-    thread.runtime?.status === "queued"
-  ) {
-    return {
-      label: msg("Connecting"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-      pulse: true,
-    };
-  }
-
-  const waiting = {
-    label: msg("Waiting"),
+  const state = resolveThreadStatusPillState(input.thread);
+  if (state === null) return null;
+  const muted = {
     colorClass: "text-sidebar-muted-foreground",
     dotClass: "bg-sidebar-muted-foreground",
-    pulse: false,
   };
-  if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
-
-  // A failed run goes to the inbox even while background work holds the thread.
-  if (hasUnseenRunFailure(thread)) {
-    return {
-      label: msg("Failed"),
-      colorClass: "text-red-600 dark:text-red-300/90",
-      dotClass: "bg-red-500 dark:bg-red-300/90",
-      pulse: false,
-    };
-  }
-
-  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return waiting;
-
-  const hasPlanReadyPrompt =
-    !thread.hasPendingUserInput &&
-    thread.interactionMode === "plan" &&
-    isLatestRunSettled(thread.latestRun, thread.runtime) &&
-    thread.hasActionableProposedPlan;
-  if (hasPlanReadyPrompt) {
-    return {
-      label: msg("Plan Ready"),
-      colorClass: "text-violet-600 dark:text-violet-300/90",
-      dotClass: "bg-violet-500 dark:bg-violet-300/90",
-      pulse: false,
-    };
-  }
-
-  if (hasUnseenCompletion(thread)) {
-    return {
-      label: msg("Completed"),
-      colorClass: "text-emerald-600 dark:text-emerald-300/90",
-      dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
-      pulse: false,
-    };
-  }
-
-  return null;
+  const sky = {
+    colorClass: "text-sky-600 dark:text-sky-300/80",
+    dotClass: "bg-sky-500 dark:bg-sky-300/80",
+  };
+  const look = (() => {
+    switch (state.status) {
+      case "approval":
+        return {
+          label: msg("Pending Approval"),
+          colorClass: "text-amber-600 dark:text-amber-300/90",
+          dotClass: "bg-amber-500 dark:bg-amber-300/90",
+        };
+      case "input":
+        return {
+          label: msg("Awaiting Input"),
+          colorClass: "text-indigo-600 dark:text-indigo-300/90",
+          dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
+        };
+      case "connecting":
+        return { label: msg("Connecting"), ...muted };
+      case "reconnecting":
+        return { label: msg("Reconnecting"), ...muted };
+      case "offline":
+        return { label: msg("Offline"), ...muted };
+      case "working":
+        return { label: msg("Working"), ...sky };
+      case "starting":
+        return { label: msg("Connecting"), ...sky };
+      case "waiting":
+        return { label: msg("Waiting"), ...muted };
+      case "failed":
+        return {
+          label: msg("Failed"),
+          colorClass: "text-red-600 dark:text-red-300/90",
+          dotClass: "bg-red-500 dark:bg-red-300/90",
+        };
+      case "plan-ready":
+        return {
+          label: msg("Plan Ready"),
+          colorClass: "text-violet-600 dark:text-violet-300/90",
+          dotClass: "bg-violet-500 dark:bg-violet-300/90",
+        };
+      case "completed":
+        return {
+          label: msg("Completed"),
+          colorClass: "text-emerald-600 dark:text-emerald-300/90",
+          dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
+        };
+    }
+  })();
+  return { ...look, pulse: state.pulse };
 }
 
 export function getFallbackThreadIdAfterDelete<

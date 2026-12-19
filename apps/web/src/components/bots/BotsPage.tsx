@@ -11,7 +11,7 @@ import { cn } from "~/lib/utils";
 import { useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
-import { type BotMood, botThreads } from "../sidebar/botStatus";
+import { type BotMood, botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
 import { SidebarInset } from "../ui/sidebar";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";

@@ -26,7 +26,7 @@ import {
   rootBotThreads,
   summarizeBotThreads,
   type BotThread,
-} from "../sidebar/botStatus";
+} from "@yunoo/client-runtime/state/botStatus";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
