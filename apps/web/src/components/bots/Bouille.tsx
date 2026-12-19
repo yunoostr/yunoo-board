@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 
-import { type BouilleNode, bouilleEngine } from "./bouilleEngine";
+import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
+
+import { bouilleEngine, domNode } from "./bouilleEngine";
 import {
   ACCESSORY_SHAPES,
   BADGE_CIRCLE,
@@ -55,7 +57,7 @@ export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
   const eyeL = one("eye-l");
   const eyeR = one("eye-r");
   if (!body || !eyes || !eyeL || !eyeR) return null;
-  return {
+  return domNode({
     root: svg,
     body,
     eyes,
@@ -64,7 +66,7 @@ export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
     cheeks: all("cheek"),
     open: all("open"),
     joy: all("joy"),
-  };
+  });
 };
 
 /**
