@@ -13,7 +13,7 @@ import {
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { AppBar } from "../../components/ui/AppBar";
@@ -102,6 +102,13 @@ function PairingForm({
       mountedRef.current = false;
     };
   }, []);
+  const addressInputRef = useRef<TextInputInstance>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- focuses the address field once the sheet has presented, since iOS drops autoFocus during the presentation
+  useEffect(() => {
+    if (!focusAddress) return;
+    const timer = setTimeout(() => addressInputRef.current?.focus(), 400);
+    return () => clearTimeout(timer);
+  }, [focusAddress]);
   const [scannerLocked, setScannerLocked] = useState(false);
   // A good scan parks the camera so it can't re-read the code over later edits.
   const [scanComplete, setScanComplete] = useState(false);
@@ -187,8 +194,7 @@ function PairingForm({
     }
   };
 
-  const cameraDenied =
-    cameraPermission !== null && !cameraPermission.granted && !cameraPermission.canAskAgain;
+  const cameraDenied = cameraPermission?.status === "denied";
 
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
@@ -234,7 +240,7 @@ function PairingForm({
               <PairingInputRow
                 label={gt`Address`}
                 keyboardType="url"
-                autoFocus={focusAddress}
+                ref={addressInputRef}
                 placeholder="atelier.tail8c2e.ts.net"
                 value={hostInput}
                 onChangeText={handleHostChange}
@@ -298,7 +304,7 @@ function PairingForm({
   );
 }
 
-const SCAN_FRAME_HEIGHT = 320;
+const SCAN_FRAME_HEIGHT = 280;
 const SCAN_CORNER_SIZE = 56;
 
 const CORNER_CLASS_NAMES = [
@@ -329,13 +335,14 @@ function PairingScanner(props: {
         />
       ) : null}
       {props.denied ? (
-        <View collapsable={false} className="items-center gap-4 px-12">
+        <View collapsable={false} className="w-full items-center gap-4 px-12">
           <Text className="text-center text-base leading-normal text-foreground">
             <T>Yunoo can't access the camera.</T>
           </Text>
           <Button
             label={gt`Open Settings`}
             tone="secondary"
+            fullWidth
             onPress={() => void Linking.openSettings()}
           />
         </View>
@@ -345,7 +352,11 @@ function PairingScanner(props: {
             {CORNER_CLASS_NAMES.map((className) => (
               <View
                 key={className}
-                className={cn("absolute border-white", className)}
+                className={cn(
+                  "absolute",
+                  props.cameraActive ? "border-white" : "border-foreground",
+                  className,
+                )}
                 style={{ height: SCAN_CORNER_SIZE, width: SCAN_CORNER_SIZE }}
               />
             ))}

@@ -10,7 +10,7 @@ const { Children, harness } = vi.hoisted(() => ({
     pendingConnectionError: null as string | null,
     connectPress: vi.fn(),
     isFocused: true,
-    cameraPermission: null as { granted: boolean; canAskAgain: boolean } | null,
+    cameraPermission: null as { granted: boolean; status: string } | null,
     navigation: {
       canGoBack: () => true,
       goBack: vi.fn(),
@@ -150,7 +150,7 @@ it("splits a pasted pairing link and preserves the code during address edits", (
 
 it("shows the camera-denied message and keeps the address fields usable", () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  harness.cameraPermission = { granted: false, canAskAgain: false };
+  harness.cameraPermission = { granted: false, status: "denied" };
   const container = document.createElement("div");
   const root = createRoot(container);
 
