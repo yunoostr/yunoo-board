@@ -31,13 +31,13 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   deriveRevertTurnCountByUserMessageId,
   derivePhase,
-  isLatestRunSettled,
   selectMessageImageResources,
   type TimelineEntry,
   workEntryDisplayIndicatesToolFailure,
   workEntryIndicatesToolSuccess,
 } from "./session-logic";
 import { findRevertCheckpoint } from "@yunoo/client-runtime/state/thread-checkpoints";
+import { isLatestRunSettled } from "@yunoo/client-runtime/state/thread-status";
 import {
   makeStreamingTimelineFixture,
   makeStreamingWorkTimelineFixture,
