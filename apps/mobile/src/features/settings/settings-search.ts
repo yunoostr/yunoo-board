@@ -54,12 +54,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`hide`,
     msg({ context: "settings search keyword" })`row height`,
   ],
-  SettingsNavigation: [
-    msg({ context: "settings search keyword" })`tabs`,
-    msg({ context: "settings search keyword" })`tab order`,
-    msg({ context: "settings search keyword" })`reorder`,
-    msg({ context: "settings search keyword" })`hide tabs`,
-  ],
   SettingsKeyboard: [
     msg({ context: "settings search keyword" })`return key`,
     msg({ context: "settings search keyword" })`send message`,

@@ -1,9 +1,10 @@
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { AndroidHomeFabLayout } from "../../home/AndroidHomeFab";
 import { useAndroidFloatingTabs } from "../../settings/appearance/AppearancePreferencesProvider";
-import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
-import { useEnabledNavigationTabs } from "./navigation-tabs";
-import { NAVIGATION_TAB_ORDER } from "./navigation-tab-order";
+import { NAVIGATION_TAB_LABELS, WORKSPACE_TABS, navigationTabOf } from "./navigation-tab-order";
+import { InboxScreen } from "../../inbox/InboxScreen";
+import { MoreList } from "../../more/MoreList";
+import { SettingsScreen } from "../../settings/components/SettingsScreen";
 import { WorkspaceExtraTab } from "./WorkspaceExtraTab";
 import { useMemo, type ReactNode } from "react";
 import { View } from "react-native";
@@ -34,7 +35,7 @@ import { workspaceUsesColumns, type WorkspaceTab } from "./workspace-tabs-state"
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useHardwareBack } from "../../../lib/backHandler";
 
-const TABS: readonly WorkspaceTab[] = NAVIGATION_TAB_ORDER;
+const TABS: readonly WorkspaceTab[] = WORKSPACE_TABS;
 
 export function WorkspaceRootScreen() {
   return usePaneRole() === "sidebar" ? <AndroidWorkspaceSidebar /> : <WorkspaceRoot />;
@@ -42,6 +43,7 @@ export function WorkspaceRootScreen() {
 
 function WorkspaceRoot() {
   const gt = useGT();
+  const m = useMessages();
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const { layout, startNewTask, workspacePageWidth } = useAdaptiveWorkspaceLayout();
   const controls = useWorkspaceTabControls()!;
@@ -49,7 +51,6 @@ function WorkspaceRoot() {
   const searchResting = useWorkspaceTabsSelector(
     (state) => state.tabs[state.selectedTab].searchMode === "resting",
   );
-  const enabled = useEnabledNavigationTabs();
   const insets = useSafeAreaInsets();
   const { fabClearance, fabSize } = useAndroidControlSizing();
   const paneInsets = useMemo(
@@ -67,21 +68,31 @@ function WorkspaceRoot() {
   }, [controls, layout.usesSplitView, floatingTabsEnabled, insets.bottom, fabClearance, fabSize]);
   const selectTab = useSelectWorkspaceTab();
   // Tabs are panes of Home, not routes, so Back has nothing to pop and would leave the app.
-  // An open search keeps Back for itself.
-  useHardwareBack(
-    tab !== "threads" && enabled.includes("threads") && searchResting === true,
-    () => {
-      selectTab("threads");
-      return true;
-    },
-  );
+  // It goes from a page More opened back to More, and from any other tab to Bots. An open search
+  // keeps Back for itself.
+  useHardwareBack(tab !== "bots" && searchResting === true, () => {
+    selectTab(navigationTabOf(tab) === "more" && tab !== "more" ? "more" : "bots");
+    return true;
+  });
 
   const renderPane = (tab: WorkspaceTab) =>
-    tab === "threads" ? (
+    tab === "bots" ? (
       <HomeRouteScreen />
-    ) : tab === "usage" || tab === "workflows" ? (
+    ) : tab === "inbox" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
-        <WorkspaceExtraTab tab={tab} />
+        <SettingsScreen title={m(NAVIGATION_TAB_LABELS.inbox)} workspaceRoot>
+          <InboxScreen />
+        </SettingsScreen>
+      </WorkspacePageFrame>
+    ) : tab === "more" ? (
+      <WorkspacePageFrame width={workspacePageWidth ?? null}>
+        <SettingsScreen title={m(NAVIGATION_TAB_LABELS.more)} workspaceRoot>
+          <MoreList />
+        </SettingsScreen>
+      </WorkspacePageFrame>
+    ) : tab === "workflows" ? (
+      <WorkspacePageFrame width={workspacePageWidth ?? null}>
+        <WorkspaceExtraTab />
       </WorkspacePageFrame>
     ) : layout.usesSplitView ? (
       <>
@@ -122,31 +133,25 @@ function WorkspaceRoot() {
         {!layout.usesSplitView ? (
           <NativeStackScreenOptions options={{ headerShown: false }} />
         ) : null}
-        {enabled.length === 0 ? (
+        <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
           <SafeAreaInsetsContext value={paneInsets}>
-            {layout.usesSplitView ? <View className="flex-1 bg-screen" /> : <WorkspaceNoTabs />}
+            <WorkspaceTabPanes
+              tabs={TABS}
+              selected={tab}
+              renderTab={(tab) => (
+                <WorkspaceTabsContext value={paneContext}>
+                  <AndroidHomeFabLayout
+                    disabled={layout.usesSplitView}
+                    reserveSafeAreaBottom={!workspaceUsesColumns(tab)}
+                    onStartNewTask={startNewTask}
+                  >
+                    {renderPane(tab)}
+                  </AndroidHomeFabLayout>
+                </WorkspaceTabsContext>
+              )}
+            />
           </SafeAreaInsetsContext>
-        ) : (
-          <WorkspaceAppBarScope enabled={!layout.usesSplitView}>
-            <SafeAreaInsetsContext value={paneInsets}>
-              <WorkspaceTabPanes
-                tabs={TABS}
-                selected={tab}
-                renderTab={(tab) => (
-                  <WorkspaceTabsContext value={paneContext}>
-                    <AndroidHomeFabLayout
-                      disabled={layout.usesSplitView}
-                      reserveSafeAreaBottom={!workspaceUsesColumns(tab)}
-                      onStartNewTask={startNewTask}
-                    >
-                      {renderPane(tab)}
-                    </AndroidHomeFabLayout>
-                  </WorkspaceTabsContext>
-                )}
-              />
-            </SafeAreaInsetsContext>
-          </WorkspaceAppBarScope>
-        )}
+        </WorkspaceAppBarScope>
         {layout.usesSplitView ? null : floatingTabsEnabled ? (
           <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
         ) : (

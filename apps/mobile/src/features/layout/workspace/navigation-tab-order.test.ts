@@ -1,28 +1,38 @@
 import { describe, expect, it } from "vite-plus/test";
-import { effectiveHiddenNavigationTabs, visibleNavigationTabs } from "./navigation-tab-order";
+import { NAVIGATION_TAB_ORDER, navigationTabOf, WORKSPACE_TABS } from "./navigation-tab-order";
+import { slotWorkspaceTab, workspaceTabOf, workspaceUsesColumns } from "./workspace-tabs-state";
 
-describe("navigation tab order", () => {
-  it("keeps the other shared entry available when its remembered holder is hidden", () => {
-    const hidden = effectiveHiddenNavigationTabs(
-      ["usage", "pullRequests"],
-      "threads",
-      "pullRequests",
-    );
-    expect(visibleNavigationTabs(undefined, hidden)).toEqual(["threads", "issues"]);
-    const activeHidden = effectiveHiddenNavigationTabs(["issues"], "issues", "issues");
-    expect(visibleNavigationTabs(undefined, activeHidden)).toEqual([
-      "threads",
-      "pullRequests",
-      "usage",
+describe("navigation tabs", () => {
+  it("has three fixed tabs, and More holds every page it opens", () => {
+    expect(NAVIGATION_TAB_ORDER).toEqual(["bots", "inbox", "more"]);
+    expect(WORKSPACE_TABS.map(navigationTabOf)).toEqual([
+      "bots",
+      "inbox",
+      "more",
+      "more",
+      "more",
+      "more",
     ]);
-    expect(
-      visibleNavigationTabs(
-        undefined,
-        effectiveHiddenNavigationTabs(["issues", "pullRequests"], "threads", "issues"),
-      ),
-    ).toEqual(["threads", "usage"]);
-    expect(
-      visibleNavigationTabs(undefined, effectiveHiddenNavigationTabs([], "threads", "issues")),
-    ).toEqual(["threads", "issues", "usage"]);
+  });
+
+  it("keeps a slot on the page More opened, and on its own list otherwise", () => {
+    expect(slotWorkspaceTab("pullRequests", "more")).toBe("pullRequests");
+    expect(slotWorkspaceTab("bots", "more")).toBe("more");
+    expect(slotWorkspaceTab("pullRequests", "bots")).toBe("bots");
+  });
+
+  it("opens the tab a linked page belongs to", () => {
+    expect(workspaceTabOf("Thread")).toBe("bots");
+    expect(workspaceTabOf(undefined)).toBe("bots");
+    expect(navigationTabOf(workspaceTabOf("PullRequest"))).toBe("more");
+    expect(navigationTabOf(workspaceTabOf("Issue"))).toBe("more");
+  });
+
+  it("pairs only lists that open a page beside them with a detail column", () => {
+    expect(WORKSPACE_TABS.filter((tab) => workspaceUsesColumns(tab))).toEqual([
+      "bots",
+      "pullRequests",
+      "issues",
+    ]);
   });
 });

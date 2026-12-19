@@ -25,7 +25,7 @@ import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
 const SEARCH_LABELS = {
-  threads: msg("Search threads"),
+  bots: msg("Search threads"),
   pullRequests: msg("Search pull requests"),
   issues: msg("Search issues"),
   settings: msg("Search settings"),
@@ -58,7 +58,9 @@ export function WorkspaceToolbar(props: {
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
   const tab = workspace.state.tabs[selectedTab];
   const searchLabel = m(
-    SEARCH_LABELS[selectedTab === "usage" || selectedTab === "workflows" ? "threads" : selectedTab],
+    selectedTab === "pullRequests" || selectedTab === "issues" || selectedTab === "settings"
+      ? SEARCH_LABELS[selectedTab]
+      : SEARCH_LABELS.bots,
   );
   const { isTabActive: isListTabActive } = workspace;
   // A retained tab slot stays mounted while another is shown.
@@ -83,12 +85,12 @@ export function WorkspaceToolbar(props: {
   const searchHistory = useThreadSearchHistory(
     (query) => {
       enterSearch();
-      workspace.dispatch({ type: "query", query, tab: "threads" });
+      workspace.dispatch({ type: "query", query, tab: "bots" });
       searchRef.current?.setText(query);
       searchRef.current?.focus();
     },
     () => {
-      workspace.dispatch({ type: "query", query: "", tab: "threads" });
+      workspace.dispatch({ type: "query", query: "", tab: "bots" });
       searchRef.current?.setText("");
     },
   );
@@ -99,7 +101,7 @@ export function WorkspaceToolbar(props: {
     return true;
   };
   const cancelSearch = () => {
-    if (selectedTab === "threads") searchHistory.remember(tab.query);
+    if (selectedTab === "bots") searchHistory.remember(tab.query);
     workspace.cancelSearch(selectedTab);
   };
   const searchFocused = () =>
@@ -210,7 +212,7 @@ export function WorkspaceToolbar(props: {
                   onFocus: searchFocused,
                   onBlur: () => workspace.dispatch({ type: "expand", tab: selectedTab }),
                   onSearchButtonPress: () => {
-                    if (selectedTab === "threads") searchHistory.remember(tab.query);
+                    if (selectedTab === "bots") searchHistory.remember(tab.query);
                     searchRef.current?.blur();
                   },
                   onChangeText: ({ nativeEvent }) => {
@@ -238,7 +240,7 @@ export function WorkspaceToolbar(props: {
         <Toolbar placement="right">
           {searchButton}
           {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
-          {selectedTab === "threads" && searchHistory.menu
+          {selectedTab === "bots" && searchHistory.menu
             ? createNativeHeaderMenu(searchHistory.menu)
             : null}
           {nativeToolbarCompose ? composeButton : null}

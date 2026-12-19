@@ -1,25 +1,19 @@
 import { Atom } from "effect/reactivity";
-import {
-  NAVIGATION_TAB_ORDER,
-  navigationCustomizationAvailable,
-  resolveNavigationTabOrder,
-  type NavigationTab,
-} from "./navigation-tab-order";
+import { navigationTabOf, type NavigationTab, type WorkspaceTab } from "./navigation-tab-order";
 
-export function resolveWorkspaceTabOrder(saved: readonly unknown[] | undefined) {
-  return navigationCustomizationAvailable()
-    ? resolveNavigationTabOrder(saved)
-    : NAVIGATION_TAB_ORDER;
-}
-
-export type WorkspaceTab = NavigationTab;
+export type { WorkspaceTab };
 /** Lists with their own search: the searchable tabs and the Settings list. */
 export type WorkspaceSearchTab = WorkspaceTab | "settings";
 export type WorkspaceSearchMode = "resting" | "active" | "expanded";
 
-/** Settings, Chats, pull requests and issues pair a list with a detail column; the others are one page. */
+/** Settings, Bots, pull requests and issues pair a list with a detail column; the others are one page. */
 export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false) {
-  return settingsOpen || (tab !== "usage" && tab !== "workflows");
+  return settingsOpen || tab === "bots" || tab === "pullRequests" || tab === "issues";
+}
+
+/** Whether a workspace tab searches: the others have no search field to keep state for. */
+function searchesItsList(tab: WorkspaceSearchTab) {
+  return tab === "bots" || tab === "pullRequests" || tab === "issues" || tab === "settings";
 }
 
 export interface WorkspaceTabState {
@@ -35,12 +29,20 @@ export interface WorkspaceTabsState {
   readonly tabs: Readonly<Record<WorkspaceSearchTab, WorkspaceTabState>>;
 }
 
+/** What a retained slot of `tab` selects: the page it shows while selected, its own list otherwise. */
+export function slotWorkspaceTab(selected: WorkspaceTab, tab: NavigationTab): WorkspaceTab {
+  return navigationTabOf(selected) === tab ? selected : tab;
+}
+
 /**
- * The tab state as a slot for `tab` sees it: live, except that its own tab stays selected, so a
+ * The tab state as a slot for `tab` sees it: live, except that its own page stays selected, so a
  * retained iOS slot keeps rendering its own page after the user switches away.
  */
-export function pinnedWorkspaceTabsAtom(base: Atom.Atom<WorkspaceTabsState>, tab: WorkspaceTab) {
-  return Atom.make((get) => ({ ...get(base), selectedTab: tab }));
+export function pinnedWorkspaceTabsAtom(base: Atom.Atom<WorkspaceTabsState>, tab: NavigationTab) {
+  return Atom.make((get) => {
+    const state = get(base);
+    return { ...state, selectedTab: slotWorkspaceTab(state.selectedTab, tab) };
+  });
 }
 
 function emptyTab(): WorkspaceTabState {
@@ -50,21 +52,20 @@ function emptyTab(): WorkspaceTabState {
 /** The list a workspace page belongs to. */
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
   if (routeName === "Issue") return "issues";
-  return routeName === "PullRequest" ? "pullRequests" : "threads";
+  return routeName === "PullRequest" ? "pullRequests" : "bots";
 }
 
-export function initialWorkspaceTabsState(
-  selectedTab: WorkspaceTab = "threads",
-): WorkspaceTabsState {
+export function initialWorkspaceTabsState(selectedTab: WorkspaceTab = "bots"): WorkspaceTabsState {
   return {
     selectedTab,
     selectionRevision: 0,
     tabs: {
-      threads: emptyTab(),
+      bots: emptyTab(),
+      inbox: emptyTab(),
+      more: emptyTab(),
       pullRequests: emptyTab(),
       issues: emptyTab(),
       workflows: emptyTab(),
-      usage: emptyTab(),
       settings: emptyTab(),
     },
   };
@@ -91,7 +92,7 @@ export function workspaceTabsReducer(
           selectionRevision: state.selectionRevision + 1,
         };
   const tab = action.tab ?? state.selectedTab;
-  if (tab === "usage" || tab === "workflows") return state;
+  if (!searchesItsList(tab)) return state;
   const current = state.tabs[tab];
   let next: WorkspaceTabState;
   switch (action.type) {
@@ -166,16 +167,9 @@ export function workspaceToolbarHeight(mode: WorkspaceSearchMode): number {
     : WORKSPACE_TOOLBAR.height;
 }
 
-export const NATIVE_WORKSPACE_TAB_SLOTS = [
-  "first",
-  "second",
-  "third",
-  "fourth",
-  "settings",
-] as const;
+export const NATIVE_WORKSPACE_TAB_SLOTS = ["first", "second", "third"] as const;
 
-export function workspaceTabForNativeSlot(order: readonly WorkspaceTab[], slot: string) {
-  if (slot === "settings") return "settings";
+export function navigationTabForNativeSlot(order: readonly NavigationTab[], slot: string) {
   const index = NATIVE_WORKSPACE_TAB_SLOTS.findIndex((candidate) => candidate === slot);
   return order[index] ?? null;
 }

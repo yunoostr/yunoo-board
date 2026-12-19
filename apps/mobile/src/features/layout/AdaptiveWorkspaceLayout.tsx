@@ -78,7 +78,11 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
+import {
+  NAVIGATION_TAB_ORDER,
+  WORKSPACE_TABS,
+  navigationTabOf,
+} from "./workspace/navigation-tab-order";
 import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
@@ -301,6 +305,23 @@ function AdaptiveWorkspaceLayoutContent(
   const workspacePage =
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
+  const workspaceRouteName = props.workspaceRouteName;
+  // A link opens a chat, pull request or issue without going through a tab press: select the tab
+  // that holds it, Bots for a chat and More for the others.
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- follows the page a link opened, which the tab state cannot see
+  useEffect(() => {
+    if (!workspace) return;
+    if (
+      workspaceRouteName !== "Thread" &&
+      workspaceRouteName !== "PullRequest" &&
+      workspaceRouteName !== "Issue"
+    )
+      return;
+    const tab = workspaceTabOf(workspaceRouteName);
+    const current = WORKSPACE_TABS.find((candidate) => workspace.isTabActive(candidate));
+    if (current !== undefined && navigationTabOf(current) !== navigationTabOf(tab))
+      workspace.dispatch({ type: "select", tab });
+  }, [workspace, workspaceRouteName]);
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
   const [nativeInspectorWidthFraction, setNativeInspectorWidthFraction] = useState(0.4);
@@ -358,9 +379,8 @@ function AdaptiveWorkspaceLayoutContent(
     (nativeWorkspace || (!primarySidebarPinned && !workspacePage));
   const shouldRenderNavigationRail =
     Platform.OS === "android" && baseLayout.usesSplitView && !floatingTabsEnabled;
-  const enabledTabs = useEnabledNavigationTabs();
   const { scale, fabSize } = useAndroidControlSizing();
-  const floatingTabs = floatingTabsMetrics(enabledTabs.length + 1, scale, fabSize);
+  const floatingTabs = floatingTabsMetrics(NAVIGATION_TAB_ORDER.length, scale, fabSize);
   // The rail stays whether or not the sidebar shows; only the list pane comes and goes.
   const navigationRailWidth = shouldRenderNavigationRail ? ANDROID_WORKSPACE_RAIL_WIDTH : 0;
   const [hinge, setHinge] = useState<VerticalHinge | null>(null);
@@ -581,14 +601,14 @@ function AdaptiveWorkspaceLayoutContent(
         // Chats that is already selected opens on its list, like any selected tab pressed again.
         fromAnotherTab:
           Platform.OS === "ios" &&
-          (workspace?.isTabActive("threads") !== true ||
+          (workspace?.isTabActive("bots") !== true ||
             routes.some((route) => route.name === "Settings")),
         check: workspaceSelectionCheck,
         overlays,
         seedPullRequest: withKnownPullRequestSummary,
       },
     );
-    if (tab === "threads") {
+    if (tab === "bots") {
       const reopened = threadReopenedByTab(routes, next.routes, currentWorkspaceSelections());
       if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
     }
@@ -597,6 +617,8 @@ function AdaptiveWorkspaceLayoutContent(
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
     }
     dispatchRootStackReset(navigation, state, next);
+    // Settings opens from More, which the bar keeps selected while it is open.
+    if (tab === "settings") workspace?.dispatch({ type: "select", tab: "more" });
   };
   const handleOpenSettings = () => openWorkspaceTab("settings");
 
