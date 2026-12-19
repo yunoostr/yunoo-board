@@ -1,5 +1,12 @@
 import { completeBotLayout, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
-import type { Bot, BotGroupId, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
+import type {
+  Bot,
+  BotCreateInput,
+  BotGroupId,
+  BotId,
+  BotLayout,
+  EnvironmentId,
+} from "@yunoo/contracts";
 
 /** A connected environment New bot can offer, and whether this session may create a bot there. */
 export interface BotCreationOption {
@@ -25,15 +32,25 @@ export function resolveCreationEnvironmentId(
   );
 }
 
-/** The layout with a new bot last in its group, or last of the ungrouped for a null group. */
+/**
+ * The layout with a new bot last in its group, or last of the ungrouped for a null group. Every
+ * bot the layout already names stays where it is, whatever the list holds; a listed bot the
+ * layout does not know comes last among the ungrouped.
+ */
 export function layoutWithNewBot(
   bots: ReadonlyArray<Pick<Bot, "id">>,
   layout: BotLayout,
   botId: BotId,
   groupId: BotGroupId | null,
 ): BotLayout {
+  const known = new Set<BotId>([
+    ...bots.map((bot) => bot.id),
+    ...layout.ungrouped,
+    ...layout.groups.flatMap((group) => group.botIds),
+    botId,
+  ]);
   const complete = completeBotLayout(
-    [...bots.filter((bot) => bot.id !== botId), { id: botId }],
+    [...known].map((id) => ({ id })),
     layout,
   );
   const group = complete.groups.find((entry) => entry.id === groupId);
@@ -43,4 +60,119 @@ export function layoutWithNewBot(
     groupId,
     groupId === null ? complete.ungrouped.length : (group?.botIds.length ?? 0),
   );
+}
+
+export interface NewBotRequest {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly role: string;
+  readonly picture: NonNullable<BotCreateInput["picture"]>;
+  readonly group: { readonly id: BotGroupId; readonly name: string } | null;
+}
+
+export type NewBotOutcome =
+  | { readonly status: "created" }
+  /** The bot exists, but its group was not saved. */
+  | { readonly status: "unplaced"; readonly groupName: string }
+  | { readonly status: "failed"; readonly message: string | null };
+
+/** What an environment holds right now; null while the server has not sent it. */
+export interface EnvironmentBotsSnapshot {
+  readonly bots: ReadonlyArray<Pick<Bot, "id" | "name">> | null;
+  readonly layout: BotLayout | null;
+}
+
+/** A create that failed: its reply may have been lost after the server made the bot. */
+interface FailedCreate {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  /** The bots before the first try; null when the list had not arrived, so no copy can be told. */
+  readonly knownIds: ReadonlySet<BotId> | null;
+}
+
+/** What the creation remembers between two presses of Create. */
+export interface BotCreationMemory {
+  failed: FailedCreate | null;
+  running: Promise<NewBotOutcome> | null;
+}
+
+export const newBotCreationMemory = (): BotCreationMemory => ({ failed: null, running: null });
+
+export interface BotCreationDeps {
+  readonly create: (
+    environmentId: EnvironmentId,
+    input: BotCreateInput,
+  ) => Promise<
+    | { readonly status: "ok"; readonly id: BotId }
+    | { readonly status: "failed"; readonly message: string | null }
+  >;
+  /** The latest the environment sent, read when asked. */
+  readonly read: (environmentId: EnvironmentId) => EnvironmentBotsSnapshot;
+  readonly saveLayout: (environmentId: EnvironmentId, layout: BotLayout) => Promise<boolean>;
+}
+
+async function run(
+  deps: BotCreationDeps,
+  memory: BotCreationMemory,
+  request: NewBotRequest,
+): Promise<NewBotOutcome> {
+  const { environmentId, group, name } = request;
+  const before = deps.read(environmentId).bots;
+  const failed =
+    memory.failed?.environmentId === environmentId && memory.failed.name === name
+      ? memory.failed
+      : null;
+  // After a failed try the bot may exist anyway: a new one with this name is that try's.
+  let botId =
+    failed?.knownIds == null
+      ? null
+      : (deps
+          .read(environmentId)
+          .bots?.find((bot) => bot.name === name && !failed.knownIds?.has(bot.id))?.id ?? null);
+  if (botId === null) {
+    const created = await deps.create(environmentId, {
+      name,
+      role: request.role,
+      picture: request.picture,
+    });
+    if (created.status === "failed") {
+      memory.failed = {
+        environmentId,
+        name,
+        knownIds: failed ? failed.knownIds : before && new Set(before.map((bot) => bot.id)),
+      };
+      return { status: "failed", message: created.message };
+    }
+    botId = created.id;
+  }
+  memory.failed = null;
+  if (group === null) return { status: "created" };
+  // Read now, so a ranking made on the desktop in the meantime is not overwritten.
+  const latest = deps.read(environmentId);
+  if (latest.bots === null || latest.layout === null) {
+    return { status: "unplaced", groupName: group.name };
+  }
+  const saved = await deps.saveLayout(
+    environmentId,
+    layoutWithNewBot(latest.bots, latest.layout, botId, group.id),
+  );
+  return saved ? { status: "created" } : { status: "unplaced", groupName: group.name };
+}
+
+/**
+ * Creates the bot, then ranks it last in its group. A second call while one runs gets the same
+ * answer and creates nothing; a create that failed is checked against the environment's bots
+ * before it is tried again.
+ */
+export function createAndPlaceBot(
+  deps: BotCreationDeps,
+  memory: BotCreationMemory,
+  request: NewBotRequest,
+): Promise<NewBotOutcome> {
+  if (memory.running !== null) return memory.running;
+  const running = run(deps, memory, request).finally(() => {
+    memory.running = null;
+  });
+  memory.running = running;
+  return running;
 }

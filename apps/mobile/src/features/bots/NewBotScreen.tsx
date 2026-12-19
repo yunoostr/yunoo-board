@@ -8,7 +8,7 @@ import {
 } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, type TextInputInstance, View } from "react-native";
 
 import { Bouille } from "../../components/Bouille";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
@@ -88,6 +88,24 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
   // Two touches can arrive before the render that disables the button.
   const running = useRef(false);
   const leaving = useRef(false);
+  const roleInput = useRef<TextInputInstance>(null);
+  const colorNames: Record<(typeof YUNOO_COLORS)[number], string> = {
+    "#38a8f5": gt`Sky blue`,
+    "#3fb8a1": gt`Teal`,
+    "#f08a3c": gt`Orange`,
+    "#e05a9c": gt`Pink`,
+    "#8b5cf6": gt`Purple`,
+    "#6cbf5c": gt`Green`,
+    "#e5534b": gt`Red`,
+    "#e9e4da": gt`Cream`,
+  };
+  const accessoryNames: Record<YunooAccessory, string> = {
+    glasses: gt`Glasses`,
+    headphones: gt`Headphones`,
+    hardhat: gt`Hard hat`,
+    magnifier: gt`Magnifier`,
+    beret: gt`Beret`,
+  };
 
   const environmentId = resolveCreationEnvironmentId(
     options,
@@ -159,6 +177,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
         <SheetHeader
           title={gt`New bot`}
           onCancel={() => navigation.goBack()}
+          accessibilityLabel={created ? gt`Done` : undefined}
           dismissDisabled={busy}
           confirm={{
             label: gt`Create`,
@@ -187,6 +206,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             autoFocus
             accessibilityLabel={gt`Name`}
             returnKeyType="next"
+            onSubmitEditing={() => roleInput.current?.focus()}
             className="min-h-8 border-0 bg-transparent p-0 text-lg"
           />
         </View>
@@ -196,8 +216,10 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             value={role}
             onChangeText={setRole}
             maxLength={120}
+            ref={roleInput}
             accessibilityLabel={gt`Role`}
             returnKeyType="done"
+            onSubmitEditing={() => void submit()}
             className="min-h-8 border-0 bg-transparent p-0 text-lg"
           />
         </View>
@@ -209,8 +231,9 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             <Pressable
               key={value}
               accessibilityRole="radio"
-              accessibilityLabel={value}
+              accessibilityLabel={colorNames[value]}
               accessibilityState={{ checked: color === value }}
+              hitSlop={4}
               onPress={() => setColor(value)}
               className={cn(
                 "size-9 items-center justify-center rounded-full",
@@ -230,7 +253,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             <Pressable
               key={value}
               accessibilityRole="radio"
-              accessibilityLabel={value}
+              accessibilityLabel={accessoryNames[value]}
               accessibilityState={{ checked: accessory === value }}
               onPress={() => setAccessory(value)}
               className={cn(
