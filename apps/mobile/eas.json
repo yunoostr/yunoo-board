@@ -86,7 +86,10 @@
         "gradleCommand": ":app:bundleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease"
       },
       "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "1"
+        }
       }
     }
   },

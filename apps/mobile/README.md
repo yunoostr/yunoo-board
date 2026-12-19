@@ -142,7 +142,7 @@ YUNOO_APPLE_TEAM_ID=
 
 For EAS, create them in each EAS environment (`development`, `preview`, `production`) with plain text or sensitive visibility: `eas build` reads the config on your machine before it uploads, and secret variables are not readable there.
 
-Without `YUNOO_APPLE_TEAM_ID`, Xcode falls back to your Personal Team, which cannot sign App Groups. The `development`, `preview` and `preview:dev` profiles set `YUNOO_IOS_SIGNED_BUILD=1` for iOS, so `eas build` stops at once and names the missing variable. Simulator builds and `expo config` keep working without any of the three.
+Without `YUNOO_APPLE_TEAM_ID`, Xcode falls back to your Personal Team, which cannot sign App Groups. The `development`, `preview`, `preview:dev` and `production` profiles (and `testflight`, which extends `production`) set `YUNOO_IOS_SIGNED_BUILD=1` for iOS, so `eas build` stops at once unless `YUNOO_APPLE_TEAM_ID` holds a 10-character Team ID. Simulator builds and `expo config` keep working without any of the three.
 
 EAS provisions the share and widget extensions (`.sharing`, `.widgets`) from the `extra.eas.build.experimental.ios.appExtensions` entries that `expo-sharing` and `expo-widgets` add to the config.
 
