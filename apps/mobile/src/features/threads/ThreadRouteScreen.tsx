@@ -32,6 +32,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
+  type BotId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
@@ -47,7 +48,8 @@ import {
   resolveProjectScripts,
 } from "@yunoo/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { useConnectionsReady } from "../../state/workspace";
+import { useBot } from "../../state/bot-directory";
+import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
@@ -111,6 +113,8 @@ import { useSelectedThreadWorktree } from "../../state/use-selected-thread-workt
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@yunoo/client-runtime/state/thread-relationships";
+import { needsDecision } from "@yunoo/client-runtime/state/botStatus";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { resolveProjectDisplayTitle } from "@yunoo/client-runtime/state/project-grouping";
 import { type EnvironmentProject, SYNCING_SHOW_DELAY_MS } from "@yunoo/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@yunoo/client-runtime/state/thread-workflows";
@@ -142,6 +146,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -664,7 +669,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
 }
 
 function ThreadRouteHeader(
-  props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle"> & {
+  props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle" | "chat" | "title"> & {
+    readonly thread: EnvironmentThreadShell;
     readonly project: EnvironmentProject | null;
     readonly statusLabel: string | null;
     readonly statusAccent: boolean;
@@ -672,18 +678,67 @@ function ThreadRouteHeader(
     readonly originLabel: string | null;
   },
 ) {
+  const { botId } = props.thread.source;
+  return botId === undefined ? (
+    <ThreadRouteHeaderContent {...props} bot={null} />
+  ) : (
+    <BotThreadRouteHeader {...props} botId={botId} />
+  );
+}
+
+/** A thread whose bot is gone, or not yet sent by its environment, shows as a thread with no bot. */
+function BotThreadRouteHeader(
+  props: ComponentProps<typeof ThreadRouteHeader> & { readonly botId: BotId },
+) {
+  const { botId, ...headerProps } = props;
+  const entry = useBot(props.thread.environmentId, botId);
+  return (
+    <ThreadRouteHeaderContent
+      {...headerProps}
+      bot={entry === null ? null : { environmentId: props.thread.environmentId, entry }}
+    />
+  );
+}
+
+function ThreadRouteHeaderContent(
+  props: ComponentProps<typeof ThreadRouteHeader> & {
+    readonly bot: ThreadHeaderBot | null;
+  },
+) {
+  const gt = useGT();
   const projects = useProjects();
   const projectGroupingSettings = useMobileProjectGroupingSettings();
-  const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
-    props;
+  const linkedEnvironments = useWorkspaceEnvironments().filter(
+    (environment) => environment.isEnabled,
+  );
+  const {
+    thread,
+    project,
+    statusLabel,
+    statusAccent,
+    environmentLabel,
+    originLabel,
+    bot,
+    ...headerProps
+  } = props;
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
+  const taskLine = [thread.issues?.[0]?.displayKey, thread.title].filter(Boolean).join(" · ");
   const subtitle =
-    statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
+    statusLabel ??
+    (bot
+      ? needsDecision(thread)
+        ? gt`Waiting for your decision`
+        : taskLine
+      : [projectTitle, linkedEnvironments.length > 1 ? environmentLabel : null, originLabel]
+          .filter(Boolean)
+          .join(" · "));
   return (
     <ThreadHeader
       {...headerProps}
+      chat={{ bot }}
+      title={bot ? bot.entry.bot.name : thread.title}
       subtitle={subtitle}
       subtitleAccent={statusLabel !== null && statusAccent}
     />
@@ -1514,7 +1569,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
-              title={selectedThread.title}
+              thread={selectedThread}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}

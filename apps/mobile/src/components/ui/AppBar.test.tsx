@@ -79,3 +79,20 @@ it("turns swipe-back on again when a guarded form has nothing left to lose", () 
   render(false);
   expect(header.options).toMatchObject({ gestureEnabled: true, headerBackVisible: true });
 });
+
+it("draws a custom title in place of the title and subtitle text", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const appBarRoot = createRoot(document.createElement("div"));
+  root = appBarRoot;
+  const titleContent = <span>Arthur</span>;
+  act(() =>
+    appBarRoot.render(<AppBar title="Arthur" subtitle="COU-859" titleContent={titleContent} />),
+  );
+
+  const options = header.options as {
+    headerTitle?: () => ReactNode;
+    unstable_headerSubtitle?: string;
+  };
+  expect(options.headerTitle?.()).toBe(titleContent);
+  expect(options.unstable_headerSubtitle).toBeUndefined();
+});
