@@ -29,6 +29,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
@@ -271,6 +272,8 @@ export class Inbox extends Context.Service<
     readonly decideHeld: (id: InboxItemId, outcome: InboxOutcome) => Effect.Effect<void>;
     /** Every active thread that may hold an item. */
     readonly rebuild: Effect.Effect<void>;
+    /** Waits for the first build to end, after which the list holds what was there at start. */
+    readonly built: Effect.Effect<void>;
   }
 >()("yunoo/inbox/Inbox") {}
 
@@ -282,6 +285,7 @@ const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const changes = yield* PubSub.unbounded<InboxEvent>();
+  const firstBuild = yield* Deferred.make<void>();
   const lock = yield* Semaphore.make(1);
   const byThread = new Map<ThreadId, ReadonlyMap<InboxItemId, InboxItem>>();
   const marks = new Map<InboxItemId, Marks>();
@@ -1075,6 +1079,7 @@ const make = Effect.gen(function* () {
       }),
       Effect.flatMap((refreshed) => (refreshed.every(Boolean) ? forgetLeftovers : Effect.void)),
       Effect.catchCause((cause) => Effect.logWarning("building the inbox failed", { cause })),
+      Effect.ensuring(Deferred.succeed(firstBuild, undefined)),
     );
 
   const handlePreview: Inbox["Service"]["handlePreview"] = Effect.fn("Inbox.handlePreview")(
@@ -1243,6 +1248,7 @@ const make = Effect.gen(function* () {
     putHeld,
     decideHeld,
     rebuild,
+    built: Deferred.await(firstBuild),
   });
 });
 
