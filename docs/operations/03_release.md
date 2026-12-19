@@ -78,7 +78,7 @@ Dispatch with `feed: wrong-sha512` to check the other side on Linux and Windows:
 
 ### Reusing builds
 
-A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs. The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
+A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs, nor submit again a mobile build an earlier run already submitted ([the mobile job](#the-mobile-job)). The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
 
 Each smoke, launch and verify job that passes uploads a `tested-<target>-<key>` artifact, whose key hashes the build's key and the text of that test job: changing a test job tests every copy again. A copied build whose run holds that artifact is not tested again: the job only records the marker again, on Ubuntu. Otherwise it tests the copy. The macOS arm64 CLI and app are tested in their build job before it records the build, so a copied one has already passed its test (on the owner's Mac, which cannot launch an app, the app is built without that test and records no build marker, [so it is never copied](#no-macos-runner)). A run that copies every build and test asks for no macOS runner.
 
@@ -140,7 +140,30 @@ Delete the release on GitHub, then delete its tag: `git push origin :refs/tags/v
 
 ## Mobile
 
-The mobile app goes out through EAS (Expo Application Services), separately from the release workflow. The `testflight` profile in `apps/mobile/eas.json` builds the `preview` variant (Yunoo Preview, `dev.yunoo.app.preview`) for the stores, with the EAS `preview` environment's variables, and submits it to testers only: public App Store and Play Store releases are out of scope, and `dev.yunoo.app` stays free for them. The version comes from `apps/mobile/package.json`, which release jobs set through `scripts/update-release-package-versions.ts`; EAS increments the build number remotely (`appVersionSource: remote`).
+The mobile app goes out through EAS (Expo Application Services). The `testflight` profile in `apps/mobile/eas.json` builds the `preview` variant (Yunoo Preview, `dev.yunoo.app.preview`) for the stores, with the EAS `preview` environment's variables, and submits it to testers only: public App Store and Play Store releases are out of scope, and `dev.yunoo.app` stays free for them. The version comes from `apps/mobile/package.json`, which release jobs set through `scripts/update-release-package-versions.ts`. The mobile version is written at release time without the prerelease suffix, because the stores only take `X.Y.Z`: `0.9.0-beta.1` and `0.9.0` both ship as `0.9.0`. EAS increments the build number remotely (`appVersionSource: remote`).
+
+### The mobile job
+
+Every Release run, pushed or dispatched, runs a `mobile` job for `ios` and `android` on Ubuntu (the build itself runs on EAS). Each platform aligns the version, runs `eas build --profile testflight --platform <p> --non-interactive --wait`, then `eas submit --profile testflight --platform <p> --id <that build> --non-interactive`. The `release` job does not wait for it: a mobile failure shows in the run's summary, and the CLI and desktop draft is still created. `gh run rerun <id> --failed` then retries only the platform that failed.
+
+It runs in the `release` environment and reads these secrets (repository or `release` environment):
+
+| Secret                        | What it is                                                                             | Platform |
+| ----------------------------- | -------------------------------------------------------------------------------------- | -------- |
+| `EXPO_TOKEN`                  | Expo robot (or personal) access token                                                  | both     |
+| `YUNOO_EAS_PROJECT_ID`        | the EAS project ID, which `app.config.ts` must hold before EAS loads its variables     | both     |
+| `ASC_API_KEY`                 | App Store Connect API key (Team Key, App Manager), raw `.p8` contents                  | iOS      |
+| `ASC_API_KEY_ID`              | its Key ID                                                                             | iOS      |
+| `ASC_API_KEY_ISSUER_ID`       | its Issuer ID                                                                          | iOS      |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | the Play service account's JSON key, the one EAS holds as `GOOGLE_SERVICE_ACCOUNT_KEY` | Android  |
+
+Without `EXPO_TOKEN`, each platform logs a `::warning::`, writes "not built" in the summary and passes. With it, a platform missing one of its other secrets fails before anything is built. Before submitting, the job writes the keys to files under `RUNNER_TEMP` and fills `submit.testflight.ios` in its own checkout's `eas.json`: `ascAppId` from the EAS variable `YUNOO_ASC_APP_ID` (read with `eas env:exec`, masked in the log), and `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` as `$ASC_API_KEY_PATH`, `$ASC_API_KEY_ID`, `$ASC_API_KEY_ISSUER_ID`. For Android it points `GOOGLE_SERVICE_ACCOUNT_KEY` at the key file. None of this is committed. The iOS signing credentials must already be on EAS: the first `vp run eas:testflight:ios` from the owner's Mac creates them.
+
+Reuse follows [reusing builds](#reusing-builds): each platform has a `build-mobile-<platform>-<key>` marker, recorded once its build is submitted. A later run with the same key only records the marker again. The key hashes the full release version (with its suffix), the platform, the text of the `mobile` job, and every file of the commit except `.github/workflows/` and the native helpers the app does not build (`native/apple-speech` counts for iOS only). Each EAS build also carries its key as its message: when the build finished but the submit failed, a rerun submits that build instead of making another.
+
+A `publish=false` dispatch submits too: a rehearsal build reaches testers like a release one.
+
+### By hand
 
 From `apps/mobile`, logged in with `eas login`:
 
@@ -164,7 +187,7 @@ Who validates what:
 
 - **iOS:** Apple processes each build before it shows in TestFlight (minutes to hours). `ITSAppUsesNonExemptEncryption: false` in `app.config.ts` answers the export compliance question. Beta App Review applies only to external testers, so internal testers get every processed build.
 - **Android:** the internal track has no Google review. A build reaches testers once processing ends, through the opt-in link on **Testing › Internal testing › Testers**.
-- **Owner:** creates the apps and the keys, chooses the testers, and launches these commands until the release workflow runs them.
+- **Owner:** creates the apps and the keys, chooses the testers, and adds the secrets above. After that a release needs no step by hand: on iOS the only wait is Apple's processing, which can take a day or two for the first build.
 
 ## Critical release invariants
 
