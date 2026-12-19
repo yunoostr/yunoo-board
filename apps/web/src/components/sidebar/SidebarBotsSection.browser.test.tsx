@@ -21,6 +21,7 @@ const bot = (id: string, name: string) =>
   }) satisfies Bot;
 const arthur = bot("arthur", "Arthur");
 const camille = bot("camille", "Camille");
+const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
 
 const layoutState = vi.hoisted(() => ({
@@ -35,6 +36,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     entries: [
       { environmentId: ENV, bot: camille },
       { environmentId: ENV, bot: arthur },
+      { environmentId: ENV, bot: bob },
     ],
     loaded: true,
     answered: [ENV],
@@ -47,7 +49,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
       status: layoutState.status,
       layout: {
         ungrouped: [camille.id],
-        groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id] }],
+        groups: [{ id: GROUP, name: "Dev", botIds: [arthur.id, bob.id] }],
       },
     },
   ],
@@ -180,8 +182,23 @@ it("saves a drag once the saved layout has arrived", async () => {
   await vi.waitFor(() => expect(layoutState.save).toHaveBeenCalledTimes(1));
   const [environmentId, layout] = layoutState.save.mock.calls[0] ?? [];
   expect(environmentId).toBe(ENV);
-  expect(layout.groups[0].botIds).toEqual([camille.id, arthur.id]);
+  expect(layout.groups[0].botIds).toEqual([camille.id, arthur.id, bob.id]);
   expect(layout.ungrouped).toEqual([]);
+});
+
+it("keeps a dragged row inside the list, without a sideways offset", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = (id: string) => screen.container.querySelector(`[data-testid=sidebar-bot-${id}]`)!;
+  const { x, y } = pickUp(row("arthur"));
+  await vi.waitFor(() => expect(dragged(row("arthur"))).not.toBeNull());
+  document.dispatchEvent(pointer("pointermove", x + 120, y + 14));
+  await vi.waitFor(() => expect(dragged(row("arthur"))).toMatch(/^translate3d\(0px, 14px/));
+  document.dispatchEvent(pointer("pointerup", x + 120, y + 14));
 });
 
 it("keeps the bots in place until the saved layout has arrived", async () => {
