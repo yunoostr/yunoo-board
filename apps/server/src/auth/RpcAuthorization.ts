@@ -147,6 +147,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.botMailSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxList]: AuthOrchestrationReadScope,
   [WS_METHODS.inboxSubscribe]: AuthOrchestrationReadScope,
+  // A notification carries what the inbox shows, so a phone needs the inbox's own scope.
+  [WS_METHODS.pushRegister]: AuthOrchestrationReadScope,
+  [WS_METHODS.pushUnregister]: AuthOrchestrationReadScope,
+  [WS_METHODS.pushSetKinds]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesList]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.yunooIssuesGet]: AuthOrchestrationReadScope,

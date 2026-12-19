@@ -218,6 +218,7 @@ import * as ServerConfigModule from "./config.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as PushDevices from "./push/PushDevices.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -1690,6 +1691,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadManagement.ThreadManagementService)({}),
   Layer.mock(Bots.Bots)({}),
   Layer.mock(Inbox.Inbox)({}),
+  Layer.mock(PushDevices.PushDevices)({}),
   Layer.mock(BotMail.BotMail)({}),
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
