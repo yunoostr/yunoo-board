@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createBotEnvironmentAtoms } from "@yunoo/client-runtime/state/bots";
 import {
   type InboxBotName,
   type InboxDraft,
@@ -16,11 +15,11 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
+import { directoryBots } from "./bot-directory.logic";
+import { useBotDirectory } from "./bot-directory";
 import { environmentIdsAtom } from "./presentation";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
-
-const inboxBots = createBotEnvironmentAtoms(connectionAtomRuntime);
 
 const sentDecisionsAtom = Atom.make<ReadonlyArray<SentInboxDecision>>([]).pipe(
   Atom.keepAlive,
@@ -79,11 +78,9 @@ export function useInboxEnvironmentOffline(environmentId: EnvironmentId) {
 
 /** The names of the bots of one environment, as the question of an item words them. */
 export function useInboxBotName(environmentId: EnvironmentId): InboxBotName {
-  const bots = AsyncResult.getOrElse(
-    useAtomValue(inboxBots.list({ environmentId, input: {} })),
-    () => [],
-  );
-  return (botId) => (botId === null ? null : (bots.find((bot) => bot.id === botId)?.name ?? null));
+  const bots = directoryBots(useBotDirectory(environmentId));
+  return (botId) =>
+    botId === null ? null : (bots.find(({ bot }) => bot.id === botId)?.bot.name ?? null);
 }
 
 /** What the owner typed for an item whose send failed, and why, until it is sent again. */
