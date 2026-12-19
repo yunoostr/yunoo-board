@@ -37,7 +37,12 @@ type Outputs = {
 };
 
 // Runs the script from `cwd`, whose .github/workflows/release.yml it hashes, on this commit.
-const findReuse = (root: string, cwd: string, tested: string): Outputs => {
+const findReuse = (
+  root: string,
+  cwd: string,
+  tested: string,
+  missing = "^verify-win-arm64$",
+): Outputs => {
   const bin = NodePath.join(root, "bin");
   NodeFS.mkdirSync(bin, { recursive: true });
   NodeFS.writeFileSync(NodePath.join(bin, "gh"), fakeGh, { mode: 0o755 });
@@ -58,7 +63,7 @@ const findReuse = (root: string, cwd: string, tested: string): Outputs => {
         GITHUB_OUTPUT: output,
         GITHUB_STEP_SUMMARY: NodePath.join(root, "summary"),
         FAKE_LOG: NodePath.join(root, "gh.log"),
-        FAKE_MISSING: "^verify-win-arm64$",
+        FAKE_MISSING: missing,
         FAKE_TESTED: tested,
       },
     },
@@ -148,6 +153,12 @@ it.skipIf(bashMajor < 4)(
       expect(Object.keys(second.tested).filter((t) => second.tested[t]?.skip)).toEqual([
         "desktop-win-x64",
       ]);
+
+      // The owner's Mac skips the launch check and records no build marker for mac-arm64:
+      // that build is made again, while the other macOS apps are still copied.
+      const untested = findReuse(root, repoRoot, "^$", "^build-desktop-mac-arm64-");
+      expect(untested.reuse["desktop-mac-arm64"]).toBeUndefined();
+      expect(untested.reuse["desktop-mac-x64"]).toBe("100");
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }

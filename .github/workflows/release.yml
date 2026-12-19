@@ -826,7 +826,7 @@ jobs:
       # API key and profile files are deleted, the variables "Configure macOS signing" exported
       # are unset, and the check fails if one is still visible (names only, never values).
       - name: Launch check
-        if: ${{ !env.REUSE_RUN && matrix.key == 'mac-arm64' }}
+        if: ${{ !env.REUSE_RUN && matrix.key == 'mac-arm64' && runner.environment != 'self-hosted' }}
         run: |
           set -euo pipefail
           rm -f "$RUNNER_TEMP/yunoo-signing.p12" "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/yunoo.provisionprofile"
@@ -842,6 +842,14 @@ jobs:
           app=$(ls -d "$mount"/*.app)
           executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
           node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/desktop-launch-check" --executable "$app/Contents/MacOS/$executable"
+
+      # The owner's Mac has no graphical session, so no app can open a window there and the
+      # launch check always fails. That build is not recorded for reuse (see "Write build marker").
+      - name: Skip launch check on the owner's Mac
+        if: ${{ !env.REUSE_RUN && matrix.key == 'mac-arm64' && runner.environment == 'self-hosted' }}
+        run: |
+          echo "::warning::The mac-arm64 app was not launched: the owner's Mac has no graphical session. This build is not recorded for reuse, so a later run builds it again."
+          echo "⚠️ **mac-arm64: the app was not launch-tested** (the owner's Mac has no graphical session). The build is not recorded for reuse." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload launch check output
         if: ${{ !cancelled() && !env.REUSE_RUN && matrix.key == 'mac-arm64' }}
@@ -912,9 +920,10 @@ jobs:
           compression-level: 1
 
       # Only a signed and notarized macOS build may be reused by a release. The marker comes
-      # after the macOS launch check above, so a reused mac-arm64 app has passed it.
+      # after the macOS launch check above, so a reused mac-arm64 app has passed it: one built
+      # on the owner's Mac, where that check is skipped, records nothing.
       - name: Write build marker
-        if: matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_DESKTOP_SIGNED == 'true'
+        if: (matrix.platform != 'mac' || env.REUSE_RUN || env.YUNOO_DESKTOP_SIGNED == 'true') && !(matrix.key == 'mac-arm64' && runner.environment == 'self-hosted')
         id: marker
         run: echo "$BUILD_MARKER" > "$RUNNER_TEMP/build-marker"
 
