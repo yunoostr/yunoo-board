@@ -12,6 +12,7 @@ eas() {
   vp exec eas "$@"
 }
 
+# build:list returns the newest builds first, so first() picks the latest one with the marker.
 builds="$(eas build:list --platform "$PLATFORM" --build-profile testflight --limit 50 --json --non-interactive)"
 found="$(jq -r --arg m "$BUILD_MARKER" \
   'first(.[] | select(.message == $m and (.status | IN("NEW", "IN_QUEUE", "IN_PROGRESS", "FINISHED")))) | "\(.id) \(.status)"' \

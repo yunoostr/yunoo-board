@@ -97,21 +97,6 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: .github/scripts/release-build-reuse.sh
 
-      # Release mobile (release-mobile.yml) starts once this run succeeds and reads this file.
-      - name: Record version for Release mobile
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          PUBLISH: ${{ steps.version.outputs.publish }}
-        run: |
-          jq -n --arg version "$VERSION" --argjson publish "$PUBLISH" '{version: $version, publish: $publish}' > "$RUNNER_TEMP/release-version.json"
-
-      - name: Upload version for Release mobile
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-version
-          path: ${{ runner.temp }}/release-version.json
-          if-no-files-found: error
-
   bundle:
     name: Build JS bundle
     needs: [version]

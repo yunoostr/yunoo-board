@@ -178,7 +178,7 @@ it.skipIf(bashMajor < 4)(
   () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-reuse-"));
     try {
-      // Run 100 is an earlier Release mobile run, started by a Release run, whose Android
+      // Run 100 is an earlier Release mobile run, started by a published release, whose Android
       // build failed, so only iOS recorded its marker.
       const beta = findReuse(
         root,
@@ -187,7 +187,7 @@ it.skipIf(bashMajor < 4)(
         "^build-mobile-android-",
         "0.9.0-beta.1",
         mobileWorkflow,
-        "workflow_run",
+        "release",
       );
       expect(Object.keys(beta.markers).sort()).toEqual(["mobile-android", "mobile-ios"]);
       expect(beta.markers["mobile-ios"]).toMatch(/^build-mobile-ios-[0-9a-f]{64}$/);
@@ -199,7 +199,7 @@ it.skipIf(bashMajor < 4)(
       );
 
       // Both ship as store version 0.9.0, but the final release is another build.
-      const final = findReuse(root, repoRoot, "^$", "^$", "0.9.0", mobileWorkflow, "workflow_run");
+      const final = findReuse(root, repoRoot, "^$", "^$", "0.9.0", mobileWorkflow, "release");
       expect(final.markers["mobile-ios"]).not.toBe(beta.markers["mobile-ios"]);
       expect(final.markers["mobile-android"]).not.toBe(beta.markers["mobile-android"]);
 

@@ -66,7 +66,7 @@ find_run() {
   for run in $(gh api "$repo/actions/artifacts?name=$marker&per_page=20" --jq '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
     [[ $run != "$GITHUB_RUN_ID" ]] || continue
     IFS=$'\t' read -r path event sha < <(gh api "$repo/actions/runs/$run" --jq '[.path, .event, .head_sha] | @tsv') || continue
-    [[ $path == "$workflow" && ($event == push || $event == workflow_dispatch || $event == workflow_run) ]] || continue
+    [[ $path == "$workflow" && ($event == push || $event == workflow_dispatch || $event == release) ]] || continue
     main_contains "$sha" || continue
     for artifact in "$@"; do
       has_artifact "$run" "$artifact" || continue 2
