@@ -66,7 +66,15 @@ const environment = (
   bots: ReadonlyArray<Bot> | null,
   saved: BotLayout | null,
   offline = false,
-): DirectoryEnvironment => ({ environmentId, label: environmentId, bots, layout: saved, offline });
+  fromCache = false,
+): DirectoryEnvironment => ({
+  environmentId,
+  label: environmentId,
+  bots,
+  layout: saved,
+  offline,
+  fromCache,
+});
 
 const runtime = (status: "running" | "idle") => ({
   status,
@@ -211,8 +219,12 @@ describe("buildBotDirectory", () => {
 });
 
 describe("a bot of the directory", () => {
-  const only = (shells: ReadonlyArray<EnvironmentThreadShell>, offline = false) => {
-    const result = directory([environment(atelier, [arthur], null, offline)], shells);
+  const only = (
+    shells: ReadonlyArray<EnvironmentThreadShell>,
+    offline = false,
+    fromCache = false,
+  ) => {
+    const result = directory([environment(atelier, [arthur], null, offline, fromCache)], shells);
     const featured = result.featuredBot;
     if (featured === null) throw new Error("no featured bot");
     return featured;
@@ -325,6 +337,13 @@ describe("a bot of the directory", () => {
     expect(result.bot).toBe(arthur);
   });
 
+  it("says when it is shown from the cache, even with a connected environment", () => {
+    expect(only([]).fromCache).toBe(false);
+    const cached = only([], false, true);
+    expect(cached.fromCache).toBe(true);
+    expect(cached.offline).toBe(false);
+  });
+
   it("names its environment", () => {
     expect(only([]).environmentLabel).toBe(atelier);
   });
@@ -369,6 +388,18 @@ describe("threadsWithoutBot", () => {
     const shells = [thread({ id: "mine", bot: arthur }), thread({ id: "free" })];
     const waiting = [environment(atelier, null, null)];
     expect(threadsWithoutBot(shells, waiting, null).map((entry) => entry.id)).toEqual([
+      ThreadId.make("free"),
+    ]);
+  });
+
+  it("does not count an offline environment that never sent its bots as loaded", () => {
+    const shells = [
+      thread({ id: "mine", bot: arthur }),
+      thread({ id: "theirs", environmentId: portable, bot: camille }),
+      thread({ id: "free" }),
+    ];
+    const silent = [environment(atelier, [arthur], null), environment(portable, null, null, true)];
+    expect(threadsWithoutBot(shells, silent, null).map((entry) => entry.id)).toEqual([
       ThreadId.make("free"),
     ]);
   });

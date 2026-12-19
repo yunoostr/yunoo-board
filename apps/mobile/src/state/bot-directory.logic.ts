@@ -32,6 +32,8 @@ export interface DirectoryEnvironment {
   readonly layout: BotLayout | null;
   /** The environment does not answer: its bots show what they last were. */
   readonly offline: boolean;
+  /** The bots come from the cache of an earlier run: the server has not sent its list yet. */
+  readonly fromCache: boolean;
 }
 
 export interface DirectoryBot {
@@ -50,6 +52,8 @@ export interface DirectoryBot {
   /** The threads of the bot that wait for a decision; null when none does. */
   readonly waiting: { readonly count: number } | null;
   readonly offline: boolean;
+  /** Shown from the cache of an earlier run, even while the environment is connected. */
+  readonly fromCache: boolean;
 }
 
 export interface DirectoryGroup {
@@ -79,7 +83,7 @@ const lastKnown = (thread: BotThread): BotThread =>
   thread.connectionPhase === undefined ? thread : { ...thread, connectionPhase: undefined };
 
 export function directoryBot(
-  environment: Pick<DirectoryEnvironment, "environmentId" | "label" | "offline">,
+  environment: Pick<DirectoryEnvironment, "environmentId" | "label" | "offline" | "fromCache">,
   bot: Bot,
   shells: ReadonlyArray<BotThread>,
   now: number,
@@ -104,6 +108,7 @@ export function directoryBot(
     unread: threads.some(hasUnseenCompletion),
     waiting: decisions > 0 ? { count: decisions } : null,
     offline: environment.offline,
+    fromCache: environment.fromCache,
   };
 }
 
@@ -187,17 +192,15 @@ export function nextMoodExpiry(bots: ReadonlyArray<Pick<DirectoryBot, "moodExpir
 }
 
 /**
- * The listed threads that no bot owns, newest first. Until every answering environment has sent
- * its bots, the threads that name a bot stay hidden and workers are not yet filed under theirs.
+ * The listed threads that no bot owns, newest first. Until every environment has bots to show,
+ * live or cached, the threads that name a bot stay hidden and workers are not yet filed under theirs.
  */
 export function threadsWithoutBot(
   shells: ReadonlyArray<BotThread>,
-  environments: ReadonlyArray<Pick<DirectoryEnvironment, "environmentId" | "bots" | "offline">>,
+  environments: ReadonlyArray<Pick<DirectoryEnvironment, "environmentId" | "bots">>,
   selection: EnvironmentId | null,
 ): ReadonlyArray<BotThread> {
-  const loaded = environments.every(
-    (environment) => environment.bots !== null || environment.offline,
-  );
+  const loaded = environments.every((environment) => environment.bots !== null);
   const bots = loaded
     ? environments.flatMap(({ environmentId, bots }) =>
         (bots ?? []).map((bot) => ({ environmentId, bot })),

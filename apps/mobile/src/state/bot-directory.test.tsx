@@ -141,6 +141,7 @@ function setup(input: { readonly phase?: "connected" | "offline" } = {}) {
           featured: directory.featuredBot?.bot.name ?? null,
           mood: directory.featuredBot?.mood ?? null,
           offline: directory.featuredBot?.offline ?? null,
+          fromCache: directory.featuredBot?.fromCache ?? null,
           sections: directory.blocks.flatMap((block) =>
             block.ungrouped.map((entry) => entry.bot.name),
           ),
@@ -168,6 +169,7 @@ function setup(input: { readonly phase?: "connected" | "offline" } = {}) {
         featured: string | null;
         mood: string | null;
         offline: boolean | null;
+        fromCache: boolean | null;
         sections: ReadonlyArray<string>;
         one: string | null;
       },
@@ -246,7 +248,55 @@ describe("the bot directory hooks", () => {
       } satisfies BotCacheRecord),
     );
     await h.render();
-    expect(h.read()).toMatchObject({ featured: "arthur", offline: true });
+    expect(h.read()).toMatchObject({ featured: "arthur", offline: true, fromCache: true });
+  });
+
+  it("marks the saved bots as such while connected, until the server sends its list", async () => {
+    const h = start();
+    await h.set(
+      h.cached(atelier),
+      AsyncResult.success({
+        bots: [arthur],
+        layout: { ungrouped: [arthur.id], groups: [] },
+      } satisfies BotCacheRecord),
+    );
+    await h.render();
+    expect(h.read()).toMatchObject({ featured: "arthur", offline: false, fromCache: true });
+    await h.set(h.lists(atelier), AsyncResult.success([arthur]));
+    expect(h.read()).toMatchObject({ fromCache: false });
+  });
+
+  it("keeps the saved order until the live layout arrives", async () => {
+    const h = start();
+    await h.set(
+      h.cached(atelier),
+      AsyncResult.success({
+        bots: [arthur, romane],
+        layout: { ungrouped: [romane.id, arthur.id], groups: [] },
+      } satisfies BotCacheRecord),
+    );
+    await h.render();
+    await h.set(h.lists(atelier), AsyncResult.success([arthur, romane]));
+    expect(h.read()).toMatchObject({ featured: "romane", sections: ["arthur"] });
+    await h.set(
+      h.layouts(atelier),
+      AsyncResult.success({ ungrouped: [arthur.id, romane.id], groups: [] }),
+    );
+    expect(h.read()).toMatchObject({ featured: "arthur", sections: ["romane"] });
+  });
+
+  it("does not save over the saved layout when the list arrives before the layout", async () => {
+    const h = start();
+    const layout = { ungrouped: [romane.id, arthur.id], groups: [] };
+    await h.set(
+      h.cached(atelier),
+      AsyncResult.success({ bots: [arthur, romane], layout } satisfies BotCacheRecord),
+    );
+    await h.render();
+    await h.set(h.lists(atelier), AsyncResult.success([arthur, romane]));
+    await act(async () => Promise.resolve());
+    expect(fixture.saved.every((entry) => entry.record.layout !== null)).toBe(true);
+    expect(fixture.saved.at(-1)?.record.layout).toEqual(layout);
   });
 
   it("saves the bots as they arrive", async () => {
