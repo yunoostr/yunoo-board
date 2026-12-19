@@ -1,4 +1,6 @@
 import {
+  BotMessageId,
+  EnvironmentId,
   type InboxItem,
   InboxItemId,
   IsoDateTime,
@@ -6,10 +8,25 @@ import {
   RuntimeRequestId,
   ThreadId,
 } from "@yunoo/contracts";
+import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyInboxEvent, doneInboxItems, inboxUpdates, pendingInboxItems } from "./inbox.ts";
+import {
+  type InboxState,
+  applyInboxEvent,
+  createMergedInboxAtom,
+  doneInboxItems,
+  findInboxItem,
+  findInboxItemForThread,
+  inboxUpdates,
+  mergeEnvironmentInbox,
+  pendingInboxItems,
+  unpublishedDecisions,
+  withSentDecisions,
+} from "./inbox.ts";
 
 const itemId = Schema.decodeSync(InboxItemId);
 const threadId = Schema.decodeSync(ThreadId);
@@ -124,5 +141,202 @@ describe("applyInboxEvent", () => {
     expect(pendingInboxItems(all).map((entry) => entry.id)).toEqual(["old"]);
     expect(inboxUpdates(all).map((entry) => entry.id)).toEqual(["update"]);
     expect(doneInboxItems(all).map((entry) => entry.id)).toEqual(["late", "early"]);
+  });
+});
+
+const question = (id: string): InboxItem => item(id, "2026-12-10T09:00:00.000Z");
+const betweenBots = (id: string): InboxItem => ({
+  id: itemId(id),
+  threadId: threadId(`thread:${id}`),
+  botId: null,
+  projectId: projectId("project:one"),
+  title: id,
+  summary: "",
+  createdAt: isoDate("2026-12-10T09:00:00.000Z"),
+  readAt: null,
+  doneAt: null,
+  kind: "between-bots",
+  exchangeId: BotMessageId.make(id),
+  messages: [],
+});
+const mac = EnvironmentId.make("mac");
+const vps = EnvironmentId.make("vps");
+const ids = (entries: ReadonlyArray<{ readonly item: InboxItem }>) =>
+  entries.map((entry) => entry.item.id);
+
+describe("mergeEnvironmentInbox", () => {
+  const at = (item: InboxItem, createdAt: string, doneAt: string | null = null): InboxItem => ({
+    ...item,
+    createdAt: isoDate(createdAt),
+    doneAt: doneAt === null ? null : isoDate(doneAt),
+  });
+
+  it("mixes the environments newest first and keeps two items of the same id apart", () => {
+    const merged = mergeEnvironmentInbox([
+      { environmentId: mac, items: [at(question("same"), "2026-12-10T09:00:00.000Z")] },
+      {
+        environmentId: vps,
+        items: [
+          at(question("same"), "2026-12-10T10:00:00.000Z"),
+          at(betweenBots("old"), "2026-12-10T08:00:00.000Z"),
+        ],
+      },
+    ]);
+    expect(merged.items.map((entry) => [entry.environmentId, entry.item.id])).toEqual([
+      [vps, "same"],
+      [mac, "same"],
+      [vps, "old"],
+    ]);
+    expect(merged.multipleEnvironments).toBe(true);
+  });
+
+  it("puts the decisions taken apart, the latest first", () => {
+    const merged = mergeEnvironmentInbox([
+      {
+        environmentId: mac,
+        items: [at(question("a"), "2026-12-10T09:00:00.000Z", "2026-12-11T09:00:00.000Z")],
+      },
+      {
+        environmentId: vps,
+        items: [at(question("b"), "2026-12-09T09:00:00.000Z", "2026-12-12T09:00:00.000Z")],
+      },
+    ]);
+    expect(merged.items).toEqual([]);
+    expect(ids(merged.done)).toEqual(["b", "a"]);
+  });
+
+  it("names no environment while the items come from one", () => {
+    const merged = mergeEnvironmentInbox([
+      { environmentId: mac, items: [question("q1")] },
+      { environmentId: vps, items: [] },
+    ]);
+    expect(merged.multipleEnvironments).toBe(false);
+  });
+});
+
+describe("withSentDecisions", () => {
+  const sent = [
+    {
+      environmentId: mac,
+      id: itemId("a"),
+      outcome: "answered" as const,
+      doneAt: "2026-12-18T10:00:00.000Z",
+    },
+  ];
+  it("shows a sent item as done with its outcome, and no other", () => {
+    const [a, b] = withSentDecisions(mac, [question("a"), question("b")], sent);
+    expect(a).toMatchObject({ doneAt: "2026-12-18T10:00:00.000Z", outcome: "answered" });
+    expect(b?.doneAt).toBeNull();
+  });
+  it("keeps the server's own decision and other environments untouched", () => {
+    const decided = {
+      ...question("a"),
+      doneAt: isoDate("2026-12-18T10:00:05.000Z"),
+      outcome: "approved" as const,
+    };
+    expect(withSentDecisions(mac, [decided], sent)[0]).toBe(decided);
+    const other = question("a");
+    expect(withSentDecisions(EnvironmentId.make("pc"), [other], sent)[0]).toBe(other);
+  });
+});
+
+describe("unpublishedDecisions", () => {
+  const sent = [
+    {
+      environmentId: mac,
+      id: itemId("a"),
+      outcome: "answered" as const,
+      doneAt: "2026-12-18T10:00:00.000Z",
+    },
+  ];
+  it("keeps a decision while its item is still open on the server", () => {
+    expect(unpublishedDecisions([{ environmentId: mac, items: [question("a")] }], sent)).toEqual(
+      sent,
+    );
+  });
+  it("drops it once the server holds the item as done, or no longer holds it", () => {
+    const decided = { ...question("a"), doneAt: isoDate("2026-12-18T10:00:05.000Z") };
+    expect(unpublishedDecisions([{ environmentId: mac, items: [decided] }], sent)).toEqual([]);
+    expect(unpublishedDecisions([{ environmentId: mac, items: [] }], sent)).toEqual([]);
+  });
+  it("keeps it while its environment has no list", () => {
+    expect(unpublishedDecisions([], sent)).toEqual(sent);
+  });
+});
+
+describe("createMergedInboxAtom", () => {
+  const stateOf = (...items: ReadonlyArray<InboxItem>): InboxState => ({
+    items,
+    othersCount: 1,
+    hidden: [],
+  });
+  const merged = (
+    lists: Record<string, AsyncResult.AsyncResult<InboxState, unknown>>,
+    environmentIds: ReadonlyArray<EnvironmentId> = Object.keys(lists).map((id) =>
+      EnvironmentId.make(id),
+    ),
+  ) => {
+    const atom = createMergedInboxAtom({
+      environmentIdsAtom: Atom.make(environmentIds),
+      listAtom: (environmentId) => Atom.make(lists[environmentId] ?? AsyncResult.initial()),
+    });
+    return AtomRegistry.make().get(atom);
+  };
+
+  it("merges the environments and adds up the badge and the others count", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("a"), betweenBots("b"))),
+      vps: AsyncResult.success(
+        stateOf(question("c"), item("d", "2026-12-09T09:00:00.000Z", "2026-12-09T10:00:00.000Z")),
+      ),
+    });
+    expect(inbox.items.map((entry) => [entry.environmentId, entry.item.id])).toEqual([
+      [mac, "a"],
+      [mac, "b"],
+      [vps, "c"],
+    ]);
+    expect(ids(inbox.done)).toEqual(["d"]);
+    expect(inbox.badgeCount).toBe(3);
+    expect(inbox.othersCount).toBe(2);
+  });
+
+  it("keeps the items of a machine that dropped, from the last list it sent", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("a"))),
+      vps: AsyncResult.failure(Cause.fail("connection lost"), {
+        previousSuccess: Option.some(AsyncResult.success(stateOf(question("c")))),
+      }),
+    });
+    expect(ids(inbox.items)).toEqual(["a", "c"]);
+    expect(inbox.badgeCount).toBe(2);
+    expect(inbox.offlineEnvironmentIds).toEqual([vps]);
+  });
+
+  it("flags no environment while none failed", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("a"))),
+      vps: AsyncResult.initial(),
+    });
+    expect(inbox.offlineEnvironmentIds).toEqual([]);
+  });
+
+  it("has nothing from a machine that never answered", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("a"))),
+      vps: AsyncResult.initial(),
+    });
+    expect(ids(inbox.items)).toEqual(["a"]);
+    expect(inbox.badgeCount).toBe(1);
+  });
+
+  it("finds an item by environment, and the decision waiting on a thread", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("same"))),
+      vps: AsyncResult.success(stateOf(question("same"))),
+    });
+    expect(findInboxItem(inbox, vps, itemId("same"))?.environmentId).toBe(vps);
+    expect(findInboxItem(inbox, vps, itemId("other"))).toBeNull();
+    expect(findInboxItemForThread(inbox, vps, threadId("thread:same"))?.environmentId).toBe(vps);
+    expect(findInboxItemForThread(inbox, vps, threadId("thread:none"))).toBeNull();
   });
 });
