@@ -62,6 +62,8 @@ function DecisionButton(props: {
 
 function ReplyField(props: {
   readonly reply: InboxDecisionReply;
+  /** The owner just asked to reply; a field restored after a failure waits for a touch. */
+  readonly autoFocus: boolean;
   readonly disabled: boolean;
   readonly layout: InboxDecisionLayout;
   readonly onCancel: () => void;
@@ -77,7 +79,7 @@ function ReplyField(props: {
   return (
     <View className="gap-3">
       <AppTextInput
-        autoFocus
+        autoFocus={props.autoFocus}
         multiline
         accessibilityLabel={props.reply.placeholder}
         placeholder={props.reply.placeholder}
@@ -133,7 +135,9 @@ export function InboxDecisionView(props: {
 }) {
   const gt = useGT();
   const styles = useMarkdownPreviewStyles();
-  const [replying, setReplying] = useState((props.reply?.restored ?? "") !== "");
+  const [replying, setReplying] = useState<"restored" | "opened" | null>(
+    (props.reply?.restored ?? "") !== "" ? "restored" : null,
+  );
   const stack = props.layout === "stack";
   const disabled = props.disabled || props.notice !== null;
   const reply = props.reply;
@@ -153,12 +157,13 @@ export function InboxDecisionView(props: {
           onLinkPress={props.onOpenLink}
         />
       )}
-      {replying && reply ? (
+      {replying !== null && reply ? (
         <ReplyField
           reply={reply}
+          autoFocus={replying === "opened"}
           disabled={disabled}
           layout={props.layout}
-          onCancel={() => setReplying(false)}
+          onCancel={() => setReplying(null)}
         />
       ) : (
         <View className={cn("gap-2 pt-1", stack ? "flex-col" : "flex-row flex-wrap items-center")}>
@@ -186,7 +191,7 @@ export function InboxDecisionView(props: {
               tone="outline"
               fullWidth={stack}
               disabled={disabled}
-              onPress={() => setReplying(true)}
+              onPress={() => setReplying("opened")}
             />
           ) : null}
           {props.stop ? (
