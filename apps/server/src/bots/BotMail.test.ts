@@ -35,6 +35,7 @@ import { BotMailToolkit } from "../mcp/toolkits/botMail/tools.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as BotMail from "./BotMail.ts";
 import * as Bots from "./Bots.ts";
@@ -100,7 +101,12 @@ const harness = (
   const inboxLayer = realInbox
     ? Inbox.layer.pipe(
         Layer.provide(
-          Layer.merge(Layer.mock(IssueService.IssueService)({}), Layer.mock(Bots.Bots)({})),
+          Layer.mergeAll(
+            Layer.mock(IssueService.IssueService)({}),
+            Layer.mock(Bots.Bots)({}),
+            Layer.mock(PullRequestService.PullRequestService)({}),
+            Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+          ),
         ),
         Layer.provideMerge(
           ProjectionStore.layer.pipe(

@@ -68,11 +68,18 @@ Open **Settings → Bots** and pick the bot. With several environments, the list
 | **Instructions** | Who the bot is and how it works. Saved to `SOUL.md` and given to the bot at the start of every task.                                |
 | **Model**        | A Claude, Codex or OhMyPi model and an effort level for the bot's new tasks. Left empty, a task uses the model it was started with. |
 | **Permissions**  | How much the bot may do without asking. This is a regular [permission mode](./permission-modes.md); new bots get **Full access**.   |
+| **Merge alone**  | Off by default. Lets the bot merge its `risk:low` and `risk:medium` pull requests. See [Merging alone](#merging-alone).             |
 | **Projects**     | The projects the bot works on. A bot only sees the issues of its own projects, and a project is added when the bot gets work in it. |
 | **Skills**       | What the bot knows how to do.                                                                                                       |
 | **Memory**       | Shows the folder where the bot keeps its notes. See [Memory](#memory).                                                              |
 
 A bot's tasks run in a worktree of their own, never in your project's main checkout.
+
+### Merging alone
+
+With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-merges its pull request once it is [ready to merge](./inbox.md) and its ticket's issue is labelled `risk:low` or `risk:medium`, then says so in its thread. A pull request it fails to merge comes to your Inbox with the reason.
+
+Only you can turn it on, from this page. A bot in a sandboxed permission mode can't write its own `bot.json`. A bot in **Full access** can write any file you can, `bot.json` included, but it could already merge with your credentials.
 
 ### Skills
 

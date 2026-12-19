@@ -175,6 +175,8 @@ export const BotUpdateInput = Schema.Struct({
   effort: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
   permissions: Schema.optionalKey(RuntimeMode),
   skills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
+  /** Only through `bots.update`, which takes `settings:write`: no agent token carries it. */
+  mergesAlone: Schema.optionalKey(Schema.Boolean),
   // Applied to the list as the server holds it, so two quick clicks never overwrite each other.
   addProjects: Schema.optionalKey(Schema.Array(ProjectId)),
   removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),

@@ -12167,6 +12167,7 @@
     ["number"],
     " and checks pass."
   ],
+  "4a3f7a0a38d6a84b": ["The bot could not merge PR #", ["number"], " alone: ", ["reason"]],
   "d60b6b409d88cae5": "Fusionada",
   "b18e3e588eda37c4": "Aprobada",
   "9c3dbc6f7042f4bc": "Denegada",
@@ -15426,6 +15427,8 @@
   "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
+  "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
+  "1a3a23c6c25d266c": "Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.",
   "c62bdb086fa144a4": "Memory folder",
   "7c755515d2f3b923": "One file per topic and date, linked from MEMORY.md.",
   "7a239ad2f0a2f18c": [["path"], " holds one file per topic and date. MEMORY.md links each file."],

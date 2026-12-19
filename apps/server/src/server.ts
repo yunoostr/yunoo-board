@@ -705,6 +705,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
             Layer.provide(ProjectionStoreV2.layer),
             // The risk labels of a ready pull request's issue.
             Layer.provide(layerIssueService),
+            // Merges the ready pull requests a bot may merge alone.
+            Layer.provide(layerPullRequestService),
           ),
         ),
         Layer.provide(RuntimeLayer.layerEventSink),

@@ -138,7 +138,10 @@ export function InboxDetail(props: {
   const ask = useInboxAskText(item, botName);
   const decision = useInboxDecisionText(item, botName);
   const replyPlaceholder = useInboxReplyPlaceholder(item, botName);
-  const readyContext = useInboxReadyContext(item.kind === "pr-ready" ? item.pullRequest.number : 0);
+  const readyContext = useInboxReadyContext(
+    item.kind === "pr-ready" ? item.pullRequest.number : 0,
+    item.kind === "pr-ready" ? item.pullRequest.mergeFailure : undefined,
+  );
   const context =
     item.kind === "pr-ready" && item.ask?.type === "merge"
       ? `${readyContext} [${item.pullRequest.repository}#${item.pullRequest.number}](${item.pullRequest.url})`

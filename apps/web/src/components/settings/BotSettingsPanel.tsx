@@ -56,6 +56,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
@@ -372,6 +373,27 @@ function BotPermissionsRow(props: { bot: Bot; save: BotSave }) {
   );
 }
 
+function BotMergesAloneRow(props: { bot: Bot; save: BotSave }) {
+  const gt = useGT();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <SettingsRow
+      title={gt`Merge risk:low and risk:medium pull requests alone`}
+      description={gt`Once ready to merge, the bot squash-merges them and tells you in its thread. They no longer ask you.`}
+      status={<BotFieldError message={error} />}
+      control={
+        <Switch
+          checked={props.bot.mergesAlone}
+          onCheckedChange={async (checked) =>
+            setError(await props.save({ mergesAlone: Boolean(checked) }))
+          }
+          aria-label={gt`Merge risk:low and risk:medium pull requests alone`}
+        />
+      }
+    />
+  );
+}
+
 /** The name of the machine a bot lives on, or null when that machine is this one. */
 function useRemoteEnvironmentLabel(environmentId: EnvironmentId): string | null {
   const isLocal = useAtomValue(localEnvironmentIdAtom) === environmentId;
@@ -601,6 +623,7 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
       <SettingsSection id="bot-work" title={gt`Work`}>
         <BotModelRow environmentId={environmentId} bot={bot} save={save} />
         <BotPermissionsRow bot={bot} save={save} />
+        <BotMergesAloneRow bot={bot} save={save} />
         <BotProjectsRow environmentId={environmentId} bot={bot} save={save} />
         <BotSkillsRow environmentId={environmentId} bot={bot} save={save} />
       </SettingsSection>

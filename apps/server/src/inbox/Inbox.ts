@@ -1,8 +1,10 @@
 import {
+  CommandId,
   type InboxBetweenBotsItem,
   type InboxEvent,
   type InboxIssuePlanItem,
   InboxItem,
+  type InboxPullRequestReadyItem,
   InboxItemId,
   type InboxList,
   type InboxTicket,
@@ -17,6 +19,7 @@ import {
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
   isDelegatedAppThread,
+  MessageId,
   type PreviewEvent,
   ProviderRequestKind,
   ThreadId,
@@ -27,6 +30,7 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FiberSet from "effect/FiberSet";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schedule from "effect/Schedule";
@@ -39,8 +43,10 @@ import * as Bots from "../bots/Bots.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import { listLinkedPullRequestThreads } from "../pullRequest/linkedThreads.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import {
   threadPullRequestKeyOf,
@@ -85,6 +91,7 @@ const RISK_READ_INTERVAL_MS = 60 * 1000;
 /** A risk read is kept at most this long, so a label added later shows even on a quiet pull request. */
 const RISK_MAX_AGE_MS = 5 * 60 * 1000;
 const RISK_READ_TIMEOUT = "10 seconds";
+const MERGE_TIMEOUT = "2 minutes";
 
 /**
  * Whether the issue's labels let its bot merge a ready pull request alone: `risk:low` or
@@ -271,6 +278,8 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const issues = yield* IssueService.IssueService;
   const bots = yield* Bots.Bots;
+  const pullRequests = yield* PullRequestService.PullRequestService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
   const changes = yield* PubSub.unbounded<InboxEvent>();
   const lock = yield* Semaphore.make(1);
   const byThread = new Map<ThreadId, ReadonlyMap<InboxItemId, InboxItem>>();
@@ -636,6 +645,77 @@ const make = Effect.gen(function* () {
     return alone;
   });
 
+  /** Why a bot could not merge its pull request alone, by item id, with the head it tried. */
+  const mergeFailures = new Map<
+    InboxItemId,
+    { readonly headSha: string; readonly reason: string }
+  >();
+  /** `<item id>@<head>` of each merge started, so a head is merged once while its snapshot catches up. */
+  const merging = new Set<string>();
+  const merges = yield* FiberSet.make<void>();
+
+  /**
+   * Squash-merges a ready pull request its bot may merge alone, pinned to the head the ready rule
+   * was checked on, then tells the bot in its thread. A failure puts the pull request back in the
+   * owner's inbox with the host's reason. Forked: the host may be slow, and the inbox goes on.
+   */
+  const mergeAlone = Effect.fn("Inbox.mergeAlone")(function* (
+    threadId: ThreadId,
+    item: InboxPullRequestReadyItem,
+  ) {
+    const { pullRequest } = item;
+    const headSha = pullRequest.headSha;
+    const key = `${item.id}@${headSha}`;
+    if (headSha === undefined || merging.has(key)) return;
+    merging.add(key);
+    const merge = Effect.gen(function* () {
+      const failure = yield* pullRequests
+        .runAction({
+          projectId: item.projectId,
+          host: pullRequest.host,
+          repository: pullRequest.repository,
+          number: pullRequest.number,
+          action: "merge",
+          mergeMethod: "squash",
+          expectedHeadSha: headSha,
+        })
+        .pipe(
+          Effect.timeout(MERGE_TIMEOUT),
+          Effect.as(null),
+          Effect.catchTags({
+            PullRequestOperationError: (error) => Effect.succeed(error.detail),
+            PullRequestUnavailableError: (error) =>
+              Effect.succeed(error.requirement ?? `The host is unavailable (${error.reason}).`),
+            TimeoutError: () => Effect.succeed("The host did not answer in time."),
+          }),
+        );
+      if (failure !== null) {
+        yield* Effect.logWarning("a bot could not merge its pull request alone", {
+          url: pullRequest.url,
+          reason: failure,
+        });
+        mergeFailures.set(item.id, { headSha, reason: failure });
+        return yield* refreshThread(threadId);
+      }
+      yield* threads.sendToThread({
+        projectId: item.projectId,
+        commandId: CommandId.make(`inbox-merged:${key}`),
+        threadId,
+        messageId: MessageId.make(`inbox-merged:${key}`),
+        text: `Yunoo squash-merged your pull request #${pullRequest.number} (${pullRequest.url}) at ${headSha}, alone: it passed the ready rule, its issue is labelled risk:low or risk:medium, and you may merge those alone. Say so in this thread in one line, then finish what the ticket still needs.`,
+        attachments: [],
+        mode: "auto",
+        createdBy: "system",
+        creationSource: "server",
+      });
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("merging a pull request alone failed", { url: pullRequest.url, cause }),
+      ),
+    );
+    yield* merge.pipe(FiberSet.run(merges));
+  });
+
   /** Which of the items the thread listed before were decided, and how. */
   const readDecisions = Effect.fn("Inbox.readDecisions")(function* (
     thread: OrchestrationV2AppThread,
@@ -723,9 +803,21 @@ const make = Effect.gen(function* () {
         finished === "running" ? null : finished,
         busy,
       );
-      // A pull request its bot may merge alone asks nothing of the owner.
-      const found = built.filter((item) => !alone || item.kind !== "pr-ready");
-      const mergesAlone = alone && found.length < built.length;
+      // A pull request its bot may merge alone asks nothing of the owner, unless that merge
+      // failed on this head: then it waits for the owner with the reason.
+      const toMerge: Array<InboxPullRequestReadyItem> = [];
+      const found = built.flatMap((item): ReadonlyArray<InboxItem> => {
+        if (!alone || item.kind !== "pr-ready" || item.pullRequest.headSha === undefined) {
+          return [item];
+        }
+        const failure = mergeFailures.get(item.id);
+        if (failure?.headSha !== item.pullRequest.headSha) {
+          toMerge.push(item);
+          return [];
+        }
+        return [{ ...item, pullRequest: { ...item.pullRequest, mergeFailure: failure.reason } }];
+      });
+      const mergesAlone = toMerge.length > 0;
       const live = records.thread.archivedAt === null && records.thread.deletedAt === null;
       const kept =
         finished === "running" && live
@@ -737,7 +829,7 @@ const make = Effect.gen(function* () {
         records.thread,
         [...before.values()].filter((item) => !listed.has(item.id)),
       );
-      return { items, decisions, live, moving: finished === "running" || mergesAlone };
+      return { items, decisions, live, moving: finished === "running" || mergesAlone, toMerge };
     },
     Effect.catchTags({
       ProjectionStoreThreadNotFoundError: () =>
@@ -746,6 +838,7 @@ const make = Effect.gen(function* () {
           decisions: [] as ReadonlyArray<Decision>,
           live: false,
           moving: false,
+          toMerge: [] as ReadonlyArray<InboxPullRequestReadyItem>,
         }),
     }),
   );
@@ -789,7 +882,9 @@ const make = Effect.gen(function* () {
             decisions,
             live,
             moving: movesOn,
+            toMerge,
           } = yield* readThread(threadId, before, alone);
+          for (const item of toMerge) yield* mergeAlone(threadId, item);
           if (movesOn) moving.add(threadId);
           else moving.delete(threadId);
           if (!live) {
