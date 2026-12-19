@@ -62,7 +62,8 @@ const sameEnvironments = (
       entry.label === other.label &&
       entry.bots === other.bots &&
       entry.layout === other.layout &&
-      entry.offline === other.offline
+      entry.offline === other.offline &&
+      entry.fromCache === other.fromCache
     );
   });
 
@@ -71,8 +72,9 @@ const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment>
   [...get(environmentPresentations.presentationsAtom)].flatMap(([environmentId, presentation]) => {
     if (!presentation.entry.enabled) return [];
     const live = get(liveBotsAtom(environmentId));
+    // Until the server has sent the list and the layout, the saved ones stand in, so the order holds.
     const cached =
-      live.bots === null
+      live.bots === null || live.layout === null
         ? AsyncResult.getOrElse(get(cachedBotsAtom(environmentId)), () => null)
         : null;
     return [
@@ -82,12 +84,34 @@ const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment>
         bots: live.bots ?? cached?.bots ?? null,
         layout: live.layout ?? cached?.layout ?? null,
         offline: presentation.connection.phase !== "connected",
+        fromCache: live.bots === null && cached !== null,
       },
     ];
   }),
 ).pipe(
   Atom.withEquality<ReadonlyArray<DirectoryEnvironment>>(sameEnvironments),
   Atom.withLabel("mobile-bot-environments"),
+);
+
+/**
+ * What to save for an environment: the live list with the live layout, or with the saved one
+ * while the layout has not arrived, so an earlier order is not lost. Null until the list is here
+ * and the saved record has loaded.
+ */
+const botRecordToSaveAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): BotCacheRecord | null => {
+    const { bots, layout } = get(liveBotsAtom(environmentId));
+    if (bots === null) return null;
+    if (layout !== null) return { bots, layout };
+    const saved = get(cachedBotsAtom(environmentId));
+    return saved._tag === "Initial"
+      ? null
+      : { bots, layout: AsyncResult.getOrElse(saved, () => null)?.layout ?? null };
+  }).pipe(
+    Atom.withEquality<BotCacheRecord | null>(
+      (a, b) => a === b || (a !== null && b !== null && a.bots === b.bots && a.layout === b.layout),
+    ),
+  ),
 );
 
 const botEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
@@ -102,11 +126,9 @@ const botEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> =>
 const botCacheWriterAtom = Atom.make((get) => {
   for (const environmentId of get(botEnvironmentIdsAtom)) {
     get.subscribe(
-      liveBotsAtom(environmentId),
-      ({ bots, layout }) => {
-        if (bots === null) return;
-        const record: BotCacheRecord = { bots, layout };
-        void Runtime.runtime.runPromise(saveBotCache(environmentId, record));
+      botRecordToSaveAtom(environmentId),
+      (record) => {
+        if (record !== null) void Runtime.runtime.runPromise(saveBotCache(environmentId, record));
       },
       { immediate: true },
     );
