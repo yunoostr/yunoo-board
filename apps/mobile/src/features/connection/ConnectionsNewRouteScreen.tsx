@@ -376,7 +376,17 @@ function PairingScanner(props: {
           style={StyleSheet.absoluteFill}
         />
       ) : null}
-      {props.denied ? (
+      {props.connectingHost !== null ? (
+        <View collapsable={false} className="w-full items-center gap-4 px-12">
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-center text-base leading-normal text-foreground"
+          >
+            {gt`Connecting to ${{ host: props.connectingHost }}…`}
+          </Text>
+          <Button label={gt`Cancel`} tone="secondary" fullWidth onPress={props.onCancel} />
+        </View>
+      ) : props.denied ? (
         <View collapsable={false} className="w-full items-center gap-4 px-12">
           <Text className="text-center text-base leading-normal text-foreground">
             <T>Yunoo can't access the camera.</T>
@@ -387,16 +397,6 @@ function PairingScanner(props: {
             fullWidth
             onPress={() => void Linking.openSettings()}
           />
-        </View>
-      ) : props.connectingHost !== null ? (
-        <View collapsable={false} className="w-full items-center gap-4 px-12">
-          <Text
-            accessibilityLiveRegion="polite"
-            className="text-center text-base leading-normal text-foreground"
-          >
-            {gt`Connecting to ${{ host: props.connectingHost }}…`}
-          </Text>
-          <Button label={gt`Cancel`} tone="secondary" fullWidth onPress={props.onCancel} />
         </View>
       ) : (
         <>
