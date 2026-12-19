@@ -13,13 +13,18 @@ import {
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View, type TextInputInstance } from "react-native";
+import { Linking, Pressable, StyleSheet, View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cn } from "../../lib/cn";
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
 import { AppText as Text, AppTextInput, type AppTextInputProps } from "../../components/ui/AppText";
-import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  buildPairingUrl,
+  extractPairingUrlFromQrPayload,
+  isYunooPairingQrPayload,
+  parsePairingUrl,
+} from "./pairing";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
@@ -109,9 +114,12 @@ function PairingForm({
     const timer = setTimeout(() => addressInputRef.current?.focus(), 400);
     return () => clearTimeout(timer);
   }, [focusAddress]);
-  const [scannerLocked, setScannerLocked] = useState(false);
-  // A good scan parks the camera so it can't re-read the code over later edits.
+  const scanLockedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const attemptRef = useRef(0);
+  // The camera stays parked after a scan, even a failed one, until the user edits a field or taps the frame.
   const [scanComplete, setScanComplete] = useState(false);
+  const [scannedHost, setScannedHost] = useState<string | null>(null);
 
   const connectDisabled =
     connecting || hostInput.trim().length === 0 || codeInput.trim().length === 0;
@@ -119,6 +127,7 @@ function PairingForm({
   const clearError = () => {
     setSubmitError(null);
     setOwnAttempt(true);
+    setScanComplete(false);
   };
 
   const handleHostChange = (value: string) => {
@@ -138,11 +147,8 @@ function PairingForm({
   };
 
   const handleQrScan = ({ data }: { readonly data: string }) => {
-    if (scannerLocked) {
-      return;
-    }
-
-    setScannerLocked(true);
+    if (scanLockedRef.current || submittingRef.current) return;
+    scanLockedRef.current = true;
 
     try {
       const pairingUrl = extractPairingUrlFromQrPayload(data);
@@ -150,8 +156,14 @@ function PairingForm({
       setHostInput(host);
       setCodeInput(code);
       setScanComplete(true);
-      setScannerLocked(false);
-      void handleSubmit(pairingUrl);
+      scanLockedRef.current = false;
+      // Only the link the desktop shows pairs by itself; any other QR just fills the fields.
+      if (isYunooPairingQrPayload(data)) {
+        setScannedHost(host.replace(/^https?:\/\//, "").replace(/\/$/, ""));
+        void handleSubmit(pairingUrl);
+      } else {
+        setSubmitError(null);
+      }
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       Dialog.alert(
@@ -161,22 +173,35 @@ function PairingForm({
           : gt`Scanned QR code was not recognized.`,
       );
       setTimeout(() => {
-        setScannerLocked(false);
+        scanLockedRef.current = false;
       }, 600);
     }
   };
 
+  const handleCancelConnect = () => {
+    attemptRef.current += 1;
+    submittingRef.current = false;
+    setIsSubmitting(false);
+    setScannedHost(null);
+    setSubmitError(null);
+  };
+
   const handleSubmit = async (scannedPairingUrl?: string) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    const attempt = (attemptRef.current += 1);
     const pairingUrl = scannedPairingUrl ?? buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
     setSubmitError(null);
     setIsSubmitting(true);
     onChangeConnectionPairingUrl(pairingUrl);
     const outcome = await onConnectPress(pairingUrl, routeFor);
+    if (attempt !== attemptRef.current) return;
+    submittingRef.current = false;
     if (!mountedRef.current) return;
     setIsSubmitting(false);
+    setScannedHost(null);
     setSubmitError(outcome.error);
-    if (!outcome.ok) setScanComplete(false);
     if (!navigation.isFocused()) return;
     void Haptics.notificationAsync(
       outcome.ok
@@ -218,8 +243,17 @@ function PairingForm({
       >
         <View collapsable={false} className="gap-5">
           <PairingScanner
-            cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
+            cameraActive={
+              cameraPermission?.granted === true && screenFocused && !scanComplete && !connecting
+            }
             denied={cameraDenied}
+            connectingHost={scannedHost}
+            parked={scanComplete}
+            onCancel={handleCancelConnect}
+            onResume={() => {
+              clearError();
+              setScanComplete(false);
+            }}
             onScan={handleQrScan}
           />
           <Text className="px-2 text-center text-base leading-normal text-foreground-muted">
@@ -259,6 +293,7 @@ function PairingForm({
             </View>
             {pairingConnectionError || linked ? (
               <Text
+                accessibilityRole={pairingConnectionError ? "alert" : undefined}
                 accessibilityLiveRegion="polite"
                 className={cn(
                   "px-1 text-sm leading-normal",
@@ -317,9 +352,14 @@ const CORNER_CLASS_NAMES = [
 function PairingScanner(props: {
   readonly cameraActive: boolean;
   readonly denied: boolean;
+  readonly connectingHost: string | null;
+  readonly parked: boolean;
+  readonly onCancel: () => void;
+  readonly onResume: () => void;
   readonly onScan: (result: { readonly data: string }) => void;
 }) {
   const gt = useGT();
+  const resumable = props.parked && !props.denied && props.connectingHost === null;
   return (
     <View
       collapsable={false}
@@ -329,6 +369,8 @@ function PairingScanner(props: {
       {props.cameraActive ? (
         <CameraView
           active
+          accessible
+          accessibilityLabel={gt`Camera to scan the pairing QR code. You can also type the address and pairing code below.`}
           barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
           onBarcodeScanned={props.onScan}
           style={StyleSheet.absoluteFill}
@@ -345,6 +387,16 @@ function PairingScanner(props: {
             fullWidth
             onPress={() => void Linking.openSettings()}
           />
+        </View>
+      ) : props.connectingHost !== null ? (
+        <View collapsable={false} className="w-full items-center gap-4 px-12">
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-center text-base leading-normal text-foreground"
+          >
+            {gt`Connecting to ${{ host: props.connectingHost }}…`}
+          </Text>
+          <Button label={gt`Cancel`} tone="secondary" fullWidth onPress={props.onCancel} />
         </View>
       ) : (
         <>
@@ -370,6 +422,15 @@ function PairingScanner(props: {
               weight="light"
             />
           )}
+          {resumable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={gt`Scan again`}
+              accessibilityHint={gt`You can also type the address and pairing code below.`}
+              onPress={props.onResume}
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
         </>
       )}
     </View>

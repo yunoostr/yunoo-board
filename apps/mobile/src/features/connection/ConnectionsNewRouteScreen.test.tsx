@@ -11,6 +11,7 @@ const { Children, harness } = vi.hoisted(() => ({
     connectPress: vi.fn(),
     isFocused: true,
     cameraPermission: null as { granted: boolean; status: string } | null,
+    onScan: null as ((result: { data: string }) => void) | null,
     navigation: {
       canGoBack: () => true,
       goBack: vi.fn(),
@@ -37,7 +38,10 @@ vi.mock("@react-navigation/native", () => ({
 }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
 vi.mock("expo-camera", () => ({
-  CameraView: () => null,
+  CameraView: ({ onBarcodeScanned }: { onBarcodeScanned: (result: { data: string }) => void }) => {
+    harness.onScan = onBarcodeScanned;
+    return <i data-camera />;
+  },
   useCameraPermissions: () => [harness.cameraPermission, vi.fn()],
 }));
 vi.mock("expo-haptics", () => ({
@@ -190,5 +194,91 @@ it("keeps the add button disabled until the address and the code are filled", ()
     expect(add().disabled).toBe(false);
   } finally {
     act(() => root.unmount());
+  }
+});
+
+const YUNOO_QR =
+  "yunoo://pair?pairingUrl=" +
+  encodeURIComponent("https://atelier.tail8c2e.ts.net/pair#token=ABC123");
+
+function mountScanner() {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  harness.cameraPermission = { granted: true, status: "granted" };
+  harness.connectPress.mockReset();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+  const scan = (data: string) => act(() => harness.onScan!({ data }));
+  const unmount = () => {
+    harness.cameraPermission = null;
+    act(() => root.unmount());
+  };
+  return { container, scan, unmount };
+}
+
+it("pairs at once on a yunoo QR and shows the host being contacted", () => {
+  const { container, scan, unmount } = mountScanner();
+  try {
+    harness.connectPress.mockReturnValue(new Promise(() => {}));
+    scan(YUNOO_QR);
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    expect(harness.connectPress.mock.calls[0]![0]).toContain("atelier.tail8c2e.ts.net");
+    expect(container.textContent).toContain("Connecting to atelier.tail8c2e.ts.net…");
+    expect(container.textContent).toContain("Cancel");
+  } finally {
+    unmount();
+  }
+});
+
+it("only fills the fields for any other QR", () => {
+  const { container, scan, unmount } = mountScanner();
+  try {
+    scan("https://evil.example.com/pair#token=STOLEN");
+    expect(harness.connectPress).not.toHaveBeenCalled();
+    expect(
+      container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!.value,
+    ).toContain("evil.example.com");
+    expect(container.querySelector("[data-camera]")).toBeNull();
+  } finally {
+    unmount();
+  }
+});
+
+it("sends once when the camera reports the same QR twice", () => {
+  const { scan, unmount } = mountScanner();
+  try {
+    harness.connectPress.mockReturnValue(new Promise(() => {}));
+    const onScan = harness.onScan!;
+    act(() => {
+      onScan({ data: YUNOO_QR });
+      onScan({ data: YUNOO_QR });
+    });
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    scan(YUNOO_QR);
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+  } finally {
+    unmount();
+  }
+});
+
+it("keeps the camera parked after a failed scan until a field is edited", async () => {
+  const { container, scan, unmount } = mountScanner();
+  try {
+    harness.connectPress.mockResolvedValue({ ok: false, error: "Code expired" });
+    await act(async () => harness.onScan!({ data: YUNOO_QR }));
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Code expired");
+    expect(container.querySelector("[data-camera]")).toBeNull();
+
+    const code = container.querySelector<HTMLInputElement>('input[aria-label="Pairing code"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(code, "NEW");
+      code.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelector("[data-camera]")).not.toBeNull();
+    scan(YUNOO_QR);
+    expect(harness.connectPress).toHaveBeenCalledTimes(2);
+  } finally {
+    unmount();
   }
 });

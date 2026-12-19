@@ -9776,6 +9776,9 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `yunoo auth pairing create`, and enter it here."
   ],
+  "45c7917c42279b72": "Camera to scan the pairing QR code. You can also type the address and pairing code below.",
+  "0bdf573b0b5d1bb7": ["Connecting to ", ["host"], "…"],
+  "b0c6481a9ca6eacb": "You can also type the address and pairing code below.",
   "3d26ae1ff934e749": "Or enter the address",
   "dd89814254278fc4": "Your phone and the machine must be on the same Tailscale network. Away from home, it works the same.",
   "7f948ba8a811e152": "Yunoo can't access the camera.",

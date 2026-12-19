@@ -75,6 +75,19 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   }
 }
 
+/** True for the `yunoo:` link the desktop shows, the only QR that pairs without a tap. */
+export function isYunooPairingQrPayload(payload: string): boolean {
+  try {
+    const url = new URL(payload.trim());
+    return (
+      url.protocol === "yunoo:" &&
+      (url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim().length ?? 0) > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function extractPairingUrlFromQrPayload(payload: string): string {
   const trimmed = payload.trim();
   if (!trimmed) {
