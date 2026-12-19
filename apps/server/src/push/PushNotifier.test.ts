@@ -11,8 +11,12 @@ import {
   RuntimeRequestId,
   ThreadId,
 } from "@yunoo/contracts";
+import * as NodeUtil from "node:util";
+
 import { assert, describe, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
@@ -58,7 +62,11 @@ type ExpoReply = { readonly status: number; readonly json?: object } | "offline"
 
 /** Expo's push service, faked: it records each request and answers with `reply`. */
 const makeExpo = () => {
-  const requests: Array<{ readonly url: string; readonly body: string }> = [];
+  const requests: Array<{
+    readonly url: string;
+    readonly body: string;
+    readonly authorization: string | undefined;
+  }> = [];
   const replies: Array<ExpoReply> = [];
   let ticket = 0;
   let receiptErrors: Record<string, string> = {};
@@ -88,7 +96,7 @@ const makeExpo = () => {
     Effect.suspend(() => {
       const body =
         request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "";
-      requests.push({ url: request.url, body });
+      requests.push({ url: request.url, body, authorization: request.headers.authorization });
       const reply = replies.shift() ?? defaultReply(request.url, body);
       return reply === "offline"
         ? Effect.fail(
@@ -110,6 +118,7 @@ const makeExpo = () => {
   return {
     client,
     replies,
+    authorizations: () => requests.map((request) => request.authorization),
     sends: () =>
       requests
         .filter((request) => request.url === PushNotifier.EXPO_SEND_URL)
@@ -125,36 +134,40 @@ const makeExpo = () => {
 };
 
 /** The inbox, faked: its list is what the test sets, and every change publishes a snapshot. */
-const makeInbox = Effect.gen(function* () {
-  const changes = yield* PubSub.unbounded<InboxEvent>();
-  let items: ReadonlyArray<InboxItem> = [];
-  const view = () => ({ items, badgeCount: inboxBadgeCount(items), othersCount: 0, hidden: [] });
-  const service = Inbox.Inbox.of({
-    list: Effect.sync(view),
-    events: Stream.unwrap(
-      PubSub.subscribe(changes).pipe(
-        Effect.map((subscription) => {
-          const first: InboxEvent = { type: "snapshot", list: view() };
-          return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
-        }),
+const makeInbox = (options: { readonly building?: boolean } = {}) =>
+  Effect.gen(function* () {
+    const changes = yield* PubSub.unbounded<InboxEvent>();
+    const built = yield* Deferred.make<void>();
+    if (options.building !== true) yield* Deferred.succeed(built, undefined);
+    let items: ReadonlyArray<InboxItem> = [];
+    const view = () => ({ items, badgeCount: inboxBadgeCount(items), othersCount: 0, hidden: [] });
+    const service = Inbox.Inbox.of({
+      list: Effect.sync(view),
+      events: Stream.unwrap(
+        PubSub.subscribe(changes).pipe(
+          Effect.map((subscription) => {
+            const first: InboxEvent = { type: "snapshot", list: view() };
+            return Stream.make(first).pipe(Stream.concat(Stream.fromSubscription(subscription)));
+          }),
+        ),
       ),
-    ),
-    markRead: () => Effect.void,
-    markDone: () => Effect.void,
-    refreshThread: () => Effect.void,
-    handle: () => Effect.void,
-    handlePreview: () => Effect.void,
-    putHeld: () => Effect.void,
-    decideHeld: () => Effect.void,
-    rebuild: Effect.void,
+      markRead: () => Effect.void,
+      markDone: () => Effect.void,
+      refreshThread: () => Effect.void,
+      handle: () => Effect.void,
+      handlePreview: () => Effect.void,
+      putHeld: () => Effect.void,
+      decideHeld: () => Effect.void,
+      rebuild: Effect.void,
+      built: Deferred.await(built),
+    });
+    const set = (next: ReadonlyArray<InboxItem>) =>
+      Effect.suspend(() => {
+        items = next;
+        return PubSub.publish(changes, { type: "snapshot", list: view() });
+      }).pipe(Effect.andThen(settle));
+    return { service, set, built };
   });
-  const set = (next: ReadonlyArray<InboxItem>) =>
-    Effect.suspend(() => {
-      items = next;
-      return PubSub.publish(changes, { type: "snapshot", list: view() });
-    }).pipe(Effect.andThen(settle));
-  return { service, set };
-});
 
 /** Lets the notifier's fibers and the database catch up. */
 const settle = Effect.forEach(Array.from({ length: 50 }), () => Effect.yieldNow, {
@@ -266,7 +279,7 @@ describe("PushNotifier", () => {
   it.effect("tells only the phones that want the kind, once per item, without its text", () =>
     Effect.gen(function* () {
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       yield* registerPhone("decisions-fr", { locale: "fr", kinds: ["decision"] });
       yield* registerPhone("pull-requests", { kinds: ["pull-request-ready"] });
       yield* startNotifier(expo, inbox.service);
@@ -307,23 +320,104 @@ describe("PushNotifier", () => {
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse(NOW));
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox({ building: true });
       yield* registerPhone("phone", { kinds: ["decision", "pull-request-ready"] });
       const before = "2026-12-19T11:00:00.000Z";
-      yield* inbox.set([question("old", before)]);
       yield* startNotifier(expo, inbox.service);
 
-      // The rebuild after a restart lists them again.
+      // The first build after a restart lists them again, in several steps.
+      yield* inbox.set([question("old", before)]);
       yield* inbox.set([question("old", before), pullRequestReady("old-ready", before)]);
+      yield* Deferred.succeed(inbox.built, undefined);
+      yield* settle;
+      // Another service puts back a decision it held before the restart.
+      yield* inbox.set([
+        question("old", before),
+        pullRequestReady("old-ready", before),
+        question("held", before),
+      ]);
 
       assert.deepStrictEqual(expo.sends(), []);
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("sends a pull request that becomes ready after the start, whatever its date", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("phone", { kinds: ["pull-request-ready"] });
+      yield* startNotifier(expo, inbox.service);
+
+      // Its last activity predates the start; its checks passed after.
+      yield* inbox.set([pullRequestReady("checks-passed", "2026-12-18T09:00:00.000Z")]);
+
+      assert.deepStrictEqual(
+        expo.sends().map((batch) => batch.map((message) => message.data?.itemId)),
+        [["item:checks-passed"]],
+      );
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("sends the Expo access token when one is set", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("phone", { kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service).pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { YUNOO_EXPO_ACCESS_TOKEN: "expo-secret" } }),
+          ),
+        ),
+      );
+
+      yield* inbox.set([question("asked")]);
+
+      assert.deepStrictEqual(expo.authorizations(), ["Bearer expo-secret"]);
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("logs a failed send without the phone's token or the access token", () =>
+    Effect.gen(function* () {
+      const logs: Array<string> = [];
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("phone-secret-token", { kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Logger.layer([
+              Logger.make((entry) => logs.push(NodeUtil.inspect(entry, { depth: null }))),
+            ]),
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { YUNOO_EXPO_ACCESS_TOKEN: "expo-secret" } }),
+            ),
+          ),
+        ),
+      );
+
+      expo.replies.push("offline");
+      yield* inbox.set([question("offline")]);
+      expo.replies.push({ status: 502 }, { status: 502 }, { status: 502 }, { status: 502 });
+      yield* inbox.set([question("offline"), question("busy")]);
+      for (const delay of ["1 second", "2 seconds", "4 seconds"] as const) {
+        yield* TestClock.adjust(delay);
+        yield* settle;
+      }
+
+      const output = logs.join("\n");
+      assert.include(output, "TransportError");
+      assert.include(output, "502");
+      assert.notInclude(output, "phone-secret-token");
+      assert.notInclude(output, "expo-secret");
     }).pipe(Effect.provide(storeLayer)),
   );
 
   it.effect("sends the badge alone when a decision is taken", () =>
     Effect.gen(function* () {
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       yield* registerPhone("decisions", { kinds: ["decision"] });
       yield* registerPhone("pull-requests", { kinds: ["pull-request-ready"] });
       yield* startNotifier(expo, inbox.service);
@@ -343,7 +437,7 @@ describe("PushNotifier", () => {
   it.effect("sends to Expo in batches of 100", () =>
     Effect.gen(function* () {
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       for (let index = 0; index < 150; index++) {
         yield* registerPhone(`phone-${index}`, { kinds: ["decision"] });
       }
@@ -362,7 +456,7 @@ describe("PushNotifier", () => {
     Effect.gen(function* () {
       const logs: Array<string> = [];
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       yield* registerPhone("phone", { kinds: ["decision"] });
       yield* startNotifier(expo, inbox.service).pipe(
         Effect.provide(Logger.layer([Logger.make(({ message }) => logs.push(String(message)))])),
@@ -392,7 +486,7 @@ describe("PushNotifier", () => {
     Effect.gen(function* () {
       const logs: Array<string> = [];
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       yield* registerPhone("phone", { kinds: ["decision"] });
       yield* startNotifier(expo, inbox.service).pipe(
         Effect.provide(Logger.layer([Logger.make(({ message }) => logs.push(String(message)))])),
@@ -411,7 +505,7 @@ describe("PushNotifier", () => {
   it.effect("drops a token Expo no longer knows, from the ticket or the later receipt", () =>
     Effect.gen(function* () {
       const expo = makeExpo();
-      const inbox = yield* makeInbox;
+      const inbox = yield* makeInbox();
       yield* registerPhone("gone-at-once", { kinds: ["decision"] });
       yield* registerPhone("gone-later", { kinds: ["decision"] });
       yield* registerPhone("kept", { kinds: ["decision"] });
