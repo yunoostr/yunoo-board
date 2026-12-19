@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from "react";
 
-import { type BotThread, botMood, botMoodExpiresAt } from "./botStatus";
+import { type BotThread, botMood, botMoodExpiresAt } from "@yunoo/client-runtime/state/botStatus";
 
 // The tick keys the compiler's cache: a zero-argument Date.now() would be read once and kept.
 const readClock = (_tick: number) => Date.now();

@@ -1,4 +1,11 @@
-import { resolveThreadConnectionStatus, type EnvironmentThreadShell } from "./models.ts";
+import { backgroundWorkHoldsCompletion } from "@yunoo/shared/orchestrationV2PendingBackgroundWork";
+
+import {
+  resolveThreadConnectionStatus,
+  type EnvironmentThreadShell,
+  type ThreadRunSummary,
+  type ThreadRuntimeSummary,
+} from "./models.ts";
 import { hasUnseenRunFailure } from "./threadSettled.ts";
 
 export type ThreadListStatus =
@@ -104,4 +111,106 @@ export function shouldRecedeThreadListRow(input: {
     return !input.isUnread && !input.isWoke;
   }
   return false;
+}
+
+export function isLatestRunSettled(
+  latestRun: Pick<ThreadRunSummary, "runId" | "startedAt" | "completedAt" | "status"> | null,
+  runtime: Pick<ThreadRuntimeSummary, "status" | "activeRunId"> | null,
+): boolean {
+  if (latestRun === null) return false;
+  if (
+    latestRun.status === "preparing" ||
+    latestRun.status === "queued" ||
+    latestRun.status === "starting" ||
+    latestRun.status === "running" ||
+    latestRun.status === "waiting"
+  )
+    return false;
+  return runtime?.activeRunId !== latestRun.runId;
+}
+
+export type ThreadStatusPillInput = Pick<
+  EnvironmentThreadShell,
+  | "hasActionableProposedPlan"
+  | "hasPendingApprovals"
+  | "hasPendingUserInput"
+  | "pendingSubagentRequest"
+  | "interactionMode"
+  | "latestRun"
+  | "runtime"
+  | "connectionPhase"
+  | "remoteWorking"
+> & {
+  lastVisitedAt?: string | null | undefined;
+  pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
+  blockedOnThreadWait?: boolean | undefined;
+};
+
+/** `starting` is a run being set up (shown as connecting, but busy); `connecting` is the link to the environment. */
+export type ThreadStatusPillStatus =
+  | "approval"
+  | "input"
+  | "connecting"
+  | "reconnecting"
+  | "offline"
+  | "working"
+  | "starting"
+  | "waiting"
+  | "failed"
+  | "plan-ready"
+  | "completed";
+
+export interface ThreadStatusPillState {
+  readonly status: ThreadStatusPillStatus;
+  /** The thread is busy: working, or a run is starting. */
+  readonly pulse: boolean;
+}
+
+const pill = (status: ThreadStatusPillStatus, pulse = false): ThreadStatusPillState => ({
+  status,
+  pulse,
+});
+
+/** The status pill a thread row shows, without its words or colours; null when it shows none. */
+export function resolveThreadStatusPillState(
+  thread: ThreadStatusPillInput,
+): ThreadStatusPillState | null {
+  if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
+    return pill("approval");
+  }
+  if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
+    return pill("input");
+  }
+  const connectionStatus = resolveThreadConnectionStatus(thread);
+  if (connectionStatus !== null) return pill(connectionStatus);
+  if (
+    thread.remoteWorking ||
+    (thread.runtime?.status === "running" && thread.blockedOnThreadWait !== true) ||
+    thread.runtime?.status === "waiting"
+  ) {
+    return pill("working", true);
+  }
+  if (
+    thread.runtime?.status === "preparing" ||
+    thread.runtime?.status === "starting" ||
+    thread.runtime?.status === "queued"
+  ) {
+    return pill("starting", true);
+  }
+  if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) {
+    return pill("waiting");
+  }
+  // A failed run goes to the inbox even while background work holds the thread.
+  if (hasUnseenRunFailure(thread)) return pill("failed");
+  if (backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks ?? [])) return pill("waiting");
+  if (
+    !thread.hasPendingUserInput &&
+    thread.interactionMode === "plan" &&
+    isLatestRunSettled(thread.latestRun, thread.runtime) &&
+    thread.hasActionableProposedPlan
+  ) {
+    return pill("plan-ready");
+  }
+  if (hasUnseenCompletion(thread)) return pill("completed");
+  return null;
 }

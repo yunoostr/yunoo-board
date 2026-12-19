@@ -2,7 +2,7 @@ import { RunId } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../../test/render";
-import type { BotThread } from "./botStatus";
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "./useBotMood";
 
 const START = "2026-12-10T10:00:00.000Z";
