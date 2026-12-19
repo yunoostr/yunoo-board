@@ -18,6 +18,13 @@ const expoOwner = repoEnv.YUNOO_EXPO_OWNER?.trim() || undefined;
 const easProjectId = repoEnv.YUNOO_EAS_PROJECT_ID?.trim() || undefined;
 const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim() || undefined;
 
+// eas.json sets YUNOO_IOS_SIGNED_BUILD on device profiles, so the check runs before EAS uploads anything.
+if (repoEnv.YUNOO_IOS_SIGNED_BUILD === "1" && !appleTeamId) {
+  throw new Error(
+    "YUNOO_APPLE_TEAM_ID is required for signed iOS builds: without it Xcode falls back to a Personal Team, which cannot sign App Groups. Set it in the EAS environment of this profile, or in the root .env.local.",
+  );
+}
+
 const personalTeamBundleIdentifier = repoEnv.YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 

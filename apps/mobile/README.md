@@ -133,7 +133,18 @@ for local builds, and as EAS environment variables for cloud builds. Each one th
 | `YUNOO_EAS_PROJECT_ID` | `extra.eas.projectId` | `eas init`, or the project page on expo.dev |
 | `YUNOO_APPLE_TEAM_ID`  | `ios.appleTeamId`     | Apple Developer account, Membership details |
 
-Without `YUNOO_APPLE_TEAM_ID`, Xcode falls back to your Personal Team, which cannot sign App Groups.
+```bash
+# Root .env.local
+YUNOO_EXPO_OWNER=
+YUNOO_EAS_PROJECT_ID=
+YUNOO_APPLE_TEAM_ID=
+```
+
+For EAS, create them in each EAS environment (`development`, `preview`, `production`) with plain text or sensitive visibility: `eas build` reads the config on your machine before it uploads, and secret variables are not readable there.
+
+Without `YUNOO_APPLE_TEAM_ID`, Xcode falls back to your Personal Team, which cannot sign App Groups. The `development`, `preview` and `preview:dev` profiles set `YUNOO_IOS_SIGNED_BUILD=1` for iOS, so `eas build` stops at once and names the missing variable. Simulator builds and `expo config` keep working without any of the three.
+
+EAS provisions the share and widget extensions (`.sharing`, `.widgets`) from the `extra.eas.build.experimental.ios.appExtensions` entries that `expo-sharing` and `expo-widgets` add to the config.
 
 Three more places hold ids that only you can fill in:
 
