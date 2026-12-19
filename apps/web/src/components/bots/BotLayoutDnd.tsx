@@ -7,10 +7,15 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { BotId, type BotLayout } from "@yunoo/contracts";
 import type { ReactNode } from "react";
+
+// The lists are vertical and sit in a scroller: a row dragged sideways or past its end would be
+// clipped by the scroller and grow its scrollbars.
+const DRAG_MODIFIERS = [restrictToVerticalAxis, restrictToFirstScrollableAncestor];
 
 /** The container of the bots that belong to no group. */
 export const UNGROUPED = "ungrouped";
@@ -46,7 +51,12 @@ export function BotLayoutDnd(props: {
     );
   };
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={DRAG_MODIFIERS}
+      onDragEnd={handleDragEnd}
+    >
       {props.children}
     </DndContext>
   );
