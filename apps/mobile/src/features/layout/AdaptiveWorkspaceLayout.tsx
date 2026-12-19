@@ -142,6 +142,7 @@ import {
   type WorkspaceTab,
 } from "./workspace/workspace-tabs-state";
 import { workspaceRoutesOf } from "./workspace-overlay-routes";
+import { isSettingsRoute } from "../settings/settings-navigation";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 
@@ -306,20 +307,20 @@ function AdaptiveWorkspaceLayoutContent(
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
   const workspaceRouteName = props.workspaceRouteName;
-  // A link opens a chat, pull request or issue without going through a tab press: select the tab
+  // A link opens a chat, pull request, issue or Settings page without a tab press: select the tab
   // that holds it, Bots for a chat and More for the others.
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- follows the page a link opened, which the tab state cannot see
   useEffect(() => {
-    if (!workspace) return;
-    if (
-      workspaceRouteName !== "Thread" &&
-      workspaceRouteName !== "PullRequest" &&
-      workspaceRouteName !== "Issue"
-    )
-      return;
-    const tab = workspaceTabOf(workspaceRouteName);
+    if (!workspace || workspaceRouteName === undefined) return;
+    const tab: WorkspaceTab | null = isSettingsRoute(workspaceRouteName)
+      ? "more"
+      : workspaceRouteName === "Thread" ||
+          workspaceRouteName === "PullRequest" ||
+          workspaceRouteName === "Issue"
+        ? workspaceTabOf(workspaceRouteName)
+        : null;
     const current = WORKSPACE_TABS.find((candidate) => workspace.isTabActive(candidate));
-    if (current !== undefined && navigationTabOf(current) !== navigationTabOf(tab))
+    if (tab && current !== undefined && navigationTabOf(current) !== navigationTabOf(tab))
       workspace.dispatch({ type: "select", tab });
   }, [workspace, workspaceRouteName]);
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
