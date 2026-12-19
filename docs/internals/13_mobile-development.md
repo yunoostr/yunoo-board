@@ -23,7 +23,12 @@ Wi-Fi:
 2. In `apps/mobile`, run `vp run dev:client:tailscale`. It reads the Mac's MagicDNS name from
    `tailscale status --json` and starts Metro on `<mac>.<tailnet>.ts.net`. If Tailscale is not
    connected it exits without starting Metro.
-3. Open Yunoo Dev on the phone and choose the server Metro announces.
+3. The script needs the `tailscale` CLI: `brew install tailscale`, or the CLI bundled with the
+   Tailscale app (the script also tries `/Applications/Tailscale.app/Contents/MacOS/Tailscale`).
+   Without MagicDNS it falls back to the Mac's Tailscale IP.
+4. Open Yunoo Dev on the phone and choose the server Metro announces.
+
+Metro is reachable by every device on the tailnet, so only use it on a tailnet you trust.
 
 ## React Compiler
 
