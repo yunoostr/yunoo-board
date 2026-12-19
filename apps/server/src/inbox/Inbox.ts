@@ -49,6 +49,7 @@ import { listLinkedPullRequestThreads } from "../pullRequest/linkedThreads.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import {
+  normalizeThreadPullRequestKey,
   threadPullRequestKeyOf,
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
@@ -645,6 +646,56 @@ const make = Effect.gen(function* () {
     return alone;
   });
 
+  /**
+   * Why the bot must not merge this pull request alone, read again right before the merge: the
+   * thread must still have opened it, the bot still have the right, the issue still be labelled
+   * `risk:low` or `risk:medium` past any cache, and the pull request be in the project's own
+   * repository, since the merge acts on a number. Null when it may merge.
+   */
+  const mergeRefusal = Effect.fn("Inbox.mergeRefusal")(
+    function* (threadId: ThreadId, item: InboxPullRequestReadyItem) {
+      const thread = yield* projections.findThread(threadId);
+      const link = visibleThreadPullRequests(thread?.pullRequests ?? []).find((candidate) =>
+        threadPullRequestKeysEqual(candidate, item.pullRequest),
+      );
+      if (thread === null || thread.botId === undefined || link?.source !== "created") {
+        return "This thread did not open the pull request.";
+      }
+      if (!(yield* bots.get(thread.botId)).mergesAlone) return "The bot may no longer merge alone.";
+      const issue = ticketIssue(thread);
+      if (issue === undefined) return "The ticket has no issue with a risk label.";
+      const detail = yield* issues
+        .detail({
+          projectId: issue.projectId,
+          tracker: issue.tracker,
+          host: issue.host,
+          scope: issue.scope,
+          key: issue.key,
+          refresh: true,
+        })
+        .pipe(Effect.timeout(RISK_READ_TIMEOUT));
+      if (!botMergesAlone(detail.labels)) {
+        return "Its issue is no longer labelled risk:low or risk:medium.";
+      }
+      const project = yield* pullRequests.addressedProject(item.projectId);
+      const key = normalizeThreadPullRequestKey(link);
+      if (
+        project?.repositoryIdentity?.canonicalKey.toLowerCase() !== `${key.host}/${key.repository}`
+      ) {
+        return "The pull request is not in this project's repository.";
+      }
+      return null;
+    },
+    (effect, threadId) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("checking a merge alone failed", { threadId, cause }).pipe(
+            Effect.as("Yunoo could not check that the bot may merge it alone."),
+          ),
+        ),
+      ),
+  );
+
   /** Why a bot could not merge its pull request alone, by item id, with the head it tried. */
   const mergeFailures = new Map<
     InboxItemId,
@@ -669,26 +720,29 @@ const make = Effect.gen(function* () {
     if (headSha === undefined || merging.has(key)) return;
     merging.add(key);
     const merge = Effect.gen(function* () {
-      const failure = yield* pullRequests
-        .runAction({
-          projectId: item.projectId,
-          host: pullRequest.host,
-          repository: pullRequest.repository,
-          number: pullRequest.number,
-          action: "merge",
-          mergeMethod: "squash",
-          expectedHeadSha: headSha,
-        })
-        .pipe(
-          Effect.timeout(MERGE_TIMEOUT),
-          Effect.as(null),
-          Effect.catchTags({
-            PullRequestOperationError: (error) => Effect.succeed(error.detail),
-            PullRequestUnavailableError: (error) =>
-              Effect.succeed(error.requirement ?? `The host is unavailable (${error.reason}).`),
-            TimeoutError: () => Effect.succeed("The host did not answer in time."),
-          }),
-        );
+      const refusal = yield* mergeRefusal(threadId, item);
+      const failure =
+        refusal ??
+        (yield* pullRequests
+          .runAction({
+            projectId: item.projectId,
+            host: pullRequest.host,
+            repository: pullRequest.repository,
+            number: pullRequest.number,
+            action: "merge",
+            mergeMethod: "squash",
+            expectedHeadSha: headSha,
+          })
+          .pipe(
+            Effect.timeout(MERGE_TIMEOUT),
+            Effect.as(null),
+            Effect.catchTags({
+              PullRequestOperationError: (error) => Effect.succeed(error.detail),
+              PullRequestUnavailableError: (error) =>
+                Effect.succeed(error.requirement ?? `The host is unavailable (${error.reason}).`),
+              TimeoutError: () => Effect.succeed("The host did not answer in time."),
+            }),
+          ));
       if (failure !== null) {
         yield* Effect.logWarning("a bot could not merge its pull request alone", {
           url: pullRequest.url,
@@ -806,8 +860,15 @@ const make = Effect.gen(function* () {
       // A pull request its bot may merge alone asks nothing of the owner, unless that merge
       // failed on this head: then it waits for the owner with the reason.
       const toMerge: Array<InboxPullRequestReadyItem> = [];
+      const opened = visibleThreadPullRequests(records.thread.pullRequests ?? []).filter(
+        (link) => link.source === "created",
+      );
       const found = built.flatMap((item): ReadonlyArray<InboxItem> => {
         if (!alone || item.kind !== "pr-ready" || item.pullRequest.headSha === undefined) {
+          return [item];
+        }
+        // Only the pull request this thread opened: a link an agent added may be another ticket's.
+        if (!opened.some((link) => threadPullRequestKeysEqual(link, item.pullRequest))) {
           return [item];
         }
         const failure = mergeFailures.get(item.id);

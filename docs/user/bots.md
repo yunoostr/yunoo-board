@@ -77,9 +77,17 @@ A bot's tasks run in a worktree of their own, never in your project's main check
 
 ### Merging alone
 
-With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-merges its pull request once it is [ready to merge](./inbox.md) and its ticket's issue is labelled `risk:low` or `risk:medium`, then says so in its thread. A pull request it fails to merge comes to your Inbox with the reason.
+With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-merges a pull request its own thread opened, in the project's repository, once it is [ready to merge](./inbox.md) and its ticket's issue is labelled `risk:low` or `risk:medium`. Right before the merge, Yunoo reads the issue's labels again from the tracker. The bot then says so in its thread. A pull request an agent linked to the thread, and one the bot fails to merge, come to your Inbox, the second with the reason.
 
-Only you can turn it on, from this page. A bot in a sandboxed permission mode can't write its own `bot.json`. A bot in **Full access** can write any file you can, `bot.json` included, but it could already merge with your credentials.
+Only you can turn it on, from this page: no tool of the bot changes it. Whether the bot can write its own `bot.json` depends on its permission mode:
+
+| Mode                                  | Can the bot write its `bot.json`?                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Supervised**, **Auto-accept edits** | Only if you approve that write. Claude and Codex ask before writing outside the thread's folders, and OhMyPi asks before every action.                      |
+| **Auto**                              | Not blocked for sure. On Claude and Codex a model decides whether a write outside the worktree goes through. OhMyPi has no Auto and asks, as in Supervised. |
+| **Full access**                       | Yes. Claude, Codex and OhMyPi run without a sandbox, as you, so the bot can write any file you can. It could already merge with your credentials, though.   |
+
+The issue's labels have a similar limit. The bot's tools can't change the labels of an existing issue, but they can file an issue with labels (`create_issue`, Yunoo issues) and link or unlink the issues of its thread. A bot could unlink its issue and link one it filed as `risk:low`, which then is the ticket's issue. A bot in Full access can also change labels with your tracker's command line.
 
 ### Skills
 
