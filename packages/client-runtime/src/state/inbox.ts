@@ -168,22 +168,30 @@ export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   readonly othersCount: number;
   /** The decisions waiting, as the badge counts them: summed over the environments. */
   readonly badgeCount: number;
+  /**
+   * Environments whose subscription failed: their items are the last list they sent, possibly
+   * stale. They still count in the badge, since those decisions still wait on the owner.
+   */
+  readonly offlineEnvironmentIds: ReadonlyArray<EnvironmentId>;
 }
 
 /**
  * The inbox of every environment as one page. An environment that dropped keeps the last list it
  * sent; one that never answered has none.
  */
-export function createMergedInboxAtom(input: {
+export function createMergedInboxAtom<E>(input: {
   readonly environmentIdsAtom: Atom.Atom<ReadonlyArray<EnvironmentId>>;
   readonly listAtom: (
     environmentId: EnvironmentId,
-  ) => Atom.Atom<AsyncResult.AsyncResult<InboxState, unknown>>;
+  ) => Atom.Atom<AsyncResult.AsyncResult<InboxState, E>>;
 }): Atom.Atom<MergedInbox> {
   return Atom.make((get): MergedInbox => {
     const lists: Array<{ readonly environmentId: EnvironmentId; readonly state: InboxState }> = [];
+    const offlineEnvironmentIds: Array<EnvironmentId> = [];
     for (const environmentId of get(input.environmentIdsAtom)) {
-      const state = AsyncResult.getOrElse(get(input.listAtom(environmentId)), () => null);
+      const result = get(input.listAtom(environmentId));
+      if (AsyncResult.isFailure(result)) offlineEnvironmentIds.push(environmentId);
+      const state = AsyncResult.getOrElse(result, () => null);
       if (state !== null) lists.push({ environmentId, state });
     }
     return {
@@ -192,6 +200,7 @@ export function createMergedInboxAtom(input: {
       ),
       othersCount: lists.reduce((sum, { state }) => sum + state.othersCount, 0),
       badgeCount: lists.reduce((sum, { state }) => sum + inboxBadgeCount(state.items), 0),
+      offlineEnvironmentIds,
     };
   }).pipe(Atom.withLabel("merged-inbox"));
 }

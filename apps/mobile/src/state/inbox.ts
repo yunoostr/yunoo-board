@@ -19,8 +19,9 @@ const inboxAtom = createMergedInboxAtom({
 
 /** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
 export function useInbox() {
-  const { items, updates, done, othersCount, badgeCount } = useAtomValue(inboxAtom);
-  return { pending: items, updates, done, othersCount, badgeCount };
+  const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds } =
+    useAtomValue(inboxAtom);
+  return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds };
 }
 
 export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id"]) {

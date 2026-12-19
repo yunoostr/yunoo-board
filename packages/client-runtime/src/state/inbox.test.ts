@@ -309,6 +309,15 @@ describe("createMergedInboxAtom", () => {
     });
     expect(ids(inbox.items)).toEqual(["a", "c"]);
     expect(inbox.badgeCount).toBe(2);
+    expect(inbox.offlineEnvironmentIds).toEqual([vps]);
+  });
+
+  it("flags no environment while none failed", () => {
+    const inbox = merged({
+      mac: AsyncResult.success(stateOf(question("a"))),
+      vps: AsyncResult.initial(),
+    });
+    expect(inbox.offlineEnvironmentIds).toEqual([]);
   });
 
   it("has nothing from a machine that never answered", () => {
