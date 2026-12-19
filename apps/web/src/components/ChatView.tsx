@@ -200,10 +200,10 @@ import {
   deriveActiveWorkStartedAt,
   deriveCanInterruptRunningThread,
   findLatestTaskList,
-  isLatestRunSettled,
   type TimelineEntry,
 } from "../session-logic";
 import { findRevertCheckpoint } from "@yunoo/client-runtime/state/thread-checkpoints";
+import { isLatestRunSettled } from "@yunoo/client-runtime/state/thread-status";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
