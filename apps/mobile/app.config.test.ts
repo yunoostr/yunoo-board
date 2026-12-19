@@ -100,6 +100,22 @@ it("flags every device iOS profile in eas.json as a signed build", () => {
   });
 });
 
+it("builds the preview app for the stores under the testflight profile", async () => {
+  const { testflight } = easJson.build;
+  expect(testflight).toMatchObject({ distribution: "store", environment: "preview" });
+  const config = await loadConfig(testflight.env.APP_VARIANT);
+  expect(config.name).toBe("Yunoo Preview");
+  expect(config.ios?.bundleIdentifier).toBe("dev.yunoo.app.preview");
+  expect(config.android?.package).toBe("dev.yunoo.app.preview");
+});
+
+it("keeps store account ids and keys out of the submit profiles", () => {
+  expect(easJson.submit.testflight).toEqual({
+    android: { track: "internal", serviceAccountKeyPath: "$GOOGLE_SERVICE_ACCOUNT_KEY" },
+  });
+  expect(JSON.stringify(easJson.submit)).not.toMatch(/ascAppId|appleTeamId|ascApiKey/u);
+});
+
 it("declares the share and widget extensions to EAS once plugins have run", () => {
   vi.stubEnv("APP_VARIANT", "development");
   const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });

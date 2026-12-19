@@ -68,7 +68,12 @@
       }
     },
     "testflight": {
-      "extends": "production"
+      "extends": "production",
+      "env": {
+        "APP_VARIANT": "preview"
+      },
+      "environment": "preview",
+      "distribution": "store"
     },
     "production": {
       "corepack": true,
@@ -92,7 +97,10 @@
   },
   "submit": {
     "testflight": {
-      "extends": "production"
+      "android": {
+        "track": "internal",
+        "serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY"
+      }
     },
     "production": {
       "android": {

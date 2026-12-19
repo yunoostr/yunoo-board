@@ -138,6 +138,34 @@ Before publishing the first release, and whenever signing changes, on the draft'
 
 Delete the release on GitHub, then delete its tag: `git push origin :refs/tags/vX.Y.Z`. Cut a new version rather than reusing the number.
 
+## Mobile
+
+The mobile app goes out through EAS (Expo Application Services), separately from the release workflow. The `testflight` profile in `apps/mobile/eas.json` builds the `preview` variant (Yunoo Preview, `dev.yunoo.app.preview`) for the stores, with the EAS `preview` environment's variables, and submits it to testers only: public App Store and Play Store releases are out of scope, and `dev.yunoo.app` stays free for them. The version comes from `apps/mobile/package.json`, which release jobs set through `scripts/update-release-package-versions.ts`; EAS increments the build number remotely (`appVersionSource: remote`).
+
+From `apps/mobile`, logged in with `eas login`:
+
+| Command                         | Builds                          | Sends it to                    |
+| ------------------------------- | ------------------------------- | ------------------------------ |
+| `vp run eas:testflight:ios`     | the iOS app (`.ipa`)            | TestFlight                     |
+| `vp run eas:testflight:android` | the Android app bundle (`.aab`) | the Google Play internal track |
+| `vp run eas:testflight`         | both                            | both                           |
+
+Each command runs `eas build --profile testflight --auto-submit`, which submits with the `testflight` submit profile once the build finishes.
+
+What the owner sets up first, in Expo, App Store Connect and the Play Console:
+
+- `YUNOO_APPLE_TEAM_ID` in the EAS `preview` environment. `app.config.ts` stops a signed iOS build without it.
+- Google Play: the app exists in the Play Console and its first `.aab` was uploaded by hand to the internal track, because Google refuses an API upload for an app that never had a release.
+- `GOOGLE_SERVICE_ACCOUNT_KEY`: the Play service account's JSON key. It is a secret file variable in EAS, and the submit profile reads its path as `serviceAccountKeyPath: "$GOOGLE_SERVICE_ACCOUNT_KEY"`. `eas submit` resolves that path on the machine that runs it, and EAS never sends a secret variable's value to your Mac, so a local run needs the variable set to the key file in the shell: `GOOGLE_SERVICE_ACCOUNT_KEY=/path/to/key.json vp run eas:testflight:android`. Without it the Android submit profile fails validation (`"serviceAccountKeyPath" is not allowed to be empty`) before anything is built.
+- App Store Connect: the app's Apple ID (`ascAppId`) is not in the repository, and eas-cli (28.5) cannot read it from a variable: `@expo/eas-json` only expands `$VAR` in `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` and `serviceAccountKeyPath`, then requires `ascAppId` to be digits. A local run is interactive: after the Apple login, eas-cli finds the App Store Connect app by its bundle identifier, or creates it with an internal TestFlight group, and takes the Team ID from that session. A run with `--non-interactive` needs `ascAppId`: the release job reads it from the EAS variable `YUNOO_ASC_APP_ID` and writes it into its own checkout's `eas.json` right before `eas submit`, never into a commit.
+- In CI there is no Apple login: Apple authentication uses an App Store Connect API key, given to the submit profile as `ascApiKeyPath`, `ascApiKeyId` and `ascApiKeyIssuerId`, which `@expo/eas-json` expands from variables.
+
+Who validates what:
+
+- **iOS:** Apple processes each build before it shows in TestFlight (minutes to hours). `ITSAppUsesNonExemptEncryption: false` in `app.config.ts` answers the export compliance question. Beta App Review applies only to external testers, so internal testers get every processed build.
+- **Android:** the internal track has no Google review. A build reaches testers once processing ends, through the opt-in link on **Testing › Internal testing › Testers**.
+- **Owner:** creates the apps and the keys, chooses the testers, and launches these commands until the release workflow runs them.
+
 ## Critical release invariants
 
 - **Standalone CLI archives & Node pin:** `engines.node` in root `package.json` must stay exact (Node SEA builds reject mismatches). There is no macOS x64 CLI archive (SEA is unsupported there; x64 desktop uses Electron).
