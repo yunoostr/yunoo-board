@@ -48,3 +48,7 @@ The Inbox reads every connected [environment](./remote-access.md): this computer
 - When the list holds items from more than one environment, each item shows the name of its environment. With one, nothing changes on screen.
 - What you do goes to the item's own environment: an answer, an approval, a merge or a plan decision reaches the server where the bot runs.
 - When an environment disconnects, its items leave the list and the badge, and a line at the top says "... is disconnected. Its items are hidden until it reconnects." They come back when it does.
+
+## Push notifications
+
+A phone with the Yunoo app registered on an environment gets a notification when a decision or a ready pull request reaches that environment's Inbox, with the badge of its count. The notification only says what kind of item it is; the text of the question or the pull request stays on your machines. The server sends through Expo's push service, so it needs Internet access; without it, the Inbox works the same and the server logs that the notification was dropped. If the Expo project has "enhanced security for push notifications" turned on, set its access token in `YUNOO_EXPO_ACCESS_TOKEN` in the server's environment.

@@ -4,6 +4,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import { TestClock } from "effect/testing";
 
 import * as AuthSessions from "../persistence/AuthSessions.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -207,5 +208,38 @@ describe("PushDevices", () => {
       yield* push.remove(ExpoPushToken.make(tokenA));
       assert.deepStrictEqual(yield* push.listFor("decision"), []);
     }).pipe(Effect.provide(testLayer)),
+  );
+
+  it.effect("keeps a session's latest tokens up to the limit, dropping the oldest", () =>
+    withSessions(
+      Effect.gen(function* () {
+        const push = yield* PushDevices.PushDevices;
+        const tokenOf = (index: number) =>
+          `ExponentPushToken[phone-${String(index).padStart(2, "0")}]`;
+        yield* push.register(phoneB, {
+          token: tokenB,
+          platform: "android",
+          locale: "en",
+          kinds: ["decision"],
+        });
+        for (let index = 0; index <= PushDevices.MAX_TOKENS_PER_SESSION; index++) {
+          yield* TestClock.adjust("1 second");
+          yield* push.register(phoneA, {
+            token: tokenOf(index),
+            platform: "ios",
+            locale: "fr",
+            kinds: ["decision"],
+          });
+        }
+
+        const tokens = (yield* tokensOf).map((row) => row.token);
+        assert.deepStrictEqual(tokens, [
+          tokenB,
+          ...Array.from({ length: PushDevices.MAX_TOKENS_PER_SESSION }, (_, index) =>
+            tokenOf(index + 1),
+          ),
+        ]);
+      }),
+    ).pipe(Effect.provide(testLayer)),
   );
 });

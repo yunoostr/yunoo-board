@@ -29,6 +29,9 @@ const PushDevice = Schema.Struct({
 });
 export type PushDevice = typeof PushDevice.Type;
 
+/** One paired session is one phone; reinstalls give it new tokens, so the oldest go. */
+export const MAX_TOKENS_PER_SESSION = 10;
+
 /**
  * The phones this server notifies. Each token belongs to the paired session that registered it,
  * and only that session can change or forget it; revoking the session drops its tokens.
@@ -36,7 +39,10 @@ export type PushDevice = typeof PushDevice.Type;
 export class PushDevices extends Context.Service<
   PushDevices,
   {
-    /** Inserts or replaces the token's row; the calling session takes it over. */
+    /**
+     * Inserts or replaces the token's row; the calling session takes it over. A session keeps its
+     * `MAX_TOKENS_PER_SESSION` latest tokens.
+     */
     readonly register: (
       sessionId: AuthSessionId,
       input: PushRegisterInput,
@@ -92,7 +98,7 @@ const make = Effect.gen(function* () {
     register: Effect.fn("PushDevices.register")(function* (sessionId, input) {
       const token = yield* decodeToken(input.token);
       const now = yield* nowIso;
-      yield* sql`
+      const insert = sql`
         INSERT INTO push_devices (
           token, session_id, platform, locale, kinds_json, created_at, updated_at
         ) VALUES (
@@ -105,7 +111,18 @@ const make = Effect.gen(function* () {
           locale = excluded.locale,
           kinds_json = excluded.kinds_json,
           updated_at = excluded.updated_at
-      `.pipe(Effect.mapError(writeFailed));
+      `;
+      const dropOldest = sql`
+        DELETE FROM push_devices WHERE token IN (
+          SELECT token FROM push_devices
+          WHERE session_id = ${sessionId} AND token != ${token}
+          ORDER BY updated_at DESC
+          LIMIT -1 OFFSET ${MAX_TOKENS_PER_SESSION - 1}
+        )
+      `;
+      yield* sql
+        .withTransaction(insert.pipe(Effect.andThen(dropOldest)))
+        .pipe(Effect.mapError(writeFailed));
     }),
     unregister: Effect.fn("PushDevices.unregister")(function* (sessionId, input) {
       const token = yield* decodeToken(input.token);
