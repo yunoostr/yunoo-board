@@ -1,4 +1,7 @@
+import { BOUILLE_ACCESSORIES, BOUILLE_STATES } from "@yunoo/client-runtime/bouille/drawing";
+import { YUNOO_COLORS } from "@yunoo/contracts";
 import { NativeAppBarExample } from "./NativeAppBarExample";
+import { Bouille } from "../../components/Bouille";
 import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
 import { useNavigation } from "@react-navigation/native";
@@ -28,6 +31,8 @@ import { SliderRow } from "../../components/ui/SliderRow";
 import * as Dialog from "../../components/ui/Dialog";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
+
+const BOUILLE_SIZES = [24, 40, 96] as const;
 
 const CHOICES = [
   { value: "overview", label: "Overview" },
@@ -94,6 +99,7 @@ export function ComponentCatalogScreen() {
             { value: "controls", label: "Controls" },
             { value: "forms", label: "Forms" },
             { value: "feedback", label: "Feedback" },
+            { value: "bouilles", label: "Bouilles" },
           ]}
           selected={page}
           onSelect={setPage}
@@ -269,6 +275,48 @@ export function ComponentCatalogScreen() {
                 onPress={() => setSheet(true)}
               />
             </View>
+          </View>
+        ) : null}
+        {page === "bouilles" ? (
+          <View className="gap-6">
+            {BOUILLE_SIZES.map((size) => (
+              <View key={size} className="gap-3">
+                <AppText className="text-lg font-yunoo-semibold">{`${size} px`}</AppText>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {YUNOO_COLORS.map((color) => (
+                    <Bouille
+                      key={color}
+                      color={color}
+                      accessory="glasses"
+                      state="idle"
+                      size={size}
+                    />
+                  ))}
+                </View>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {BOUILLE_ACCESSORIES.map((accessory) => (
+                    <Bouille
+                      key={accessory}
+                      color={YUNOO_COLORS[0]}
+                      accessory={accessory}
+                      state="idle"
+                      size={size}
+                    />
+                  ))}
+                </View>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {BOUILLE_STATES.map((state) => (
+                    <Bouille
+                      key={state}
+                      color={YUNOO_COLORS[0]}
+                      accessory="headphones"
+                      state={state}
+                      size={size}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
       </ScreenScrollView>

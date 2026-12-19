@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./bouille/drawing": {
+      "types": "./src/bouille/drawing.ts",
+      "default": "./src/bouille/drawing.ts"
+    },
     "./read-aloud": "./src/readAloud.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
