@@ -132,6 +132,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as PushDevices from "./push/PushDevices.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -723,6 +724,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
+  PushDevices.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
   Layer.provideMerge(layerOrchestrationApplication),

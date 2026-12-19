@@ -69,6 +69,7 @@ export * from "./usage.ts";
 export * from "./scheduledTask.ts";
 export * from "./bots.ts";
 export * from "./inbox.ts";
+export * from "./push.ts";
 export * from "./issues.ts";
 export * from "./linear.ts";
 export * from "./milestones.ts";

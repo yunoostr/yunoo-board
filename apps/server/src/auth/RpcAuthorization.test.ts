@@ -30,6 +30,7 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import type * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcTest from "effect/rpc/RpcTest";
 
 import {
@@ -186,6 +187,53 @@ it.effect("allows issue reads but requires a source-control grant before comment
     );
     yield* writer[WS_METHODS.issuesComment](comment);
     expect(comments).toEqual(["Repro attached."]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("lets only a session that may read the inbox register a phone to notify", () =>
+  Effect.gen(function* () {
+    const tested = [
+      WS_METHODS.pushRegister,
+      WS_METHODS.pushSetKinds,
+      WS_METHODS.pushUnregister,
+    ] as const;
+    const group = WsRpcGroup.omit(
+      ...[...WsRpcGroup.requests.keys()].filter(
+        (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof tested)[number]> =>
+          !(tested as ReadonlyArray<string>).includes(tag),
+      ),
+    );
+    const handled: string[] = [];
+    const handle = (method: (typeof tested)[number]) => () =>
+      Effect.sync(() => void handled.push(method));
+    const handlers = Layer.mergeAll(
+      group.toLayerHandler(WS_METHODS.pushRegister, handle(WS_METHODS.pushRegister)),
+      group.toLayerHandler(WS_METHODS.pushSetKinds, handle(WS_METHODS.pushSetKinds)),
+      group.toLayerHandler(WS_METHODS.pushUnregister, handle(WS_METHODS.pushUnregister)),
+    );
+    const token = "ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]";
+    const requests = (client: RpcClient.FromGroup<typeof group>) => [
+      client[WS_METHODS.pushRegister]({ token, platform: "ios", locale: "fr", kinds: [] }),
+      client[WS_METHODS.pushSetKinds]({ token, kinds: ["decision"] }),
+      client[WS_METHODS.pushUnregister]({ token }),
+    ];
+
+    const accessOnly = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthAccessWriteScope]))),
+    );
+    for (const denied of requests(accessOnly)) {
+      expect(yield* denied.pipe(Effect.flip)).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthOrchestrationReadScope,
+      });
+    }
+    expect(handled).toEqual([]);
+
+    const reader = yield* RpcTest.makeClient(group).pipe(
+      Effect.provide(Layer.merge(handlers, RpcAuthorization.layer([AuthOrchestrationReadScope]))),
+    );
+    yield* Effect.all(requests(reader));
+    expect(handled).toEqual([...tested]);
   }).pipe(Effect.scoped),
 );
 

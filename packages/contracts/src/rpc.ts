@@ -497,6 +497,13 @@ import {
   InboxStorageError,
 } from "./inbox.ts";
 import {
+  PushRegisterInput,
+  PushSetKindsInput,
+  PushStorageError,
+  PushTokenInvalidError,
+  PushUnregisterInput,
+} from "./push.ts";
+import {
   YunooIssue,
   YunooIssueComment,
   YunooIssueCommentInput,
@@ -752,6 +759,9 @@ export const WS_METHODS = {
   inboxSubscribe: "inbox.subscribe",
   inboxMarkRead: "inbox.markRead",
   inboxMarkDone: "inbox.markDone",
+  pushRegister: "push.register",
+  pushUnregister: "push.unregister",
+  pushSetKinds: "push.setKinds",
   yunooIssuesList: "yunooIssues.list",
   yunooIssuesSubscribe: "yunooIssues.subscribe",
   yunooIssuesGet: "yunooIssues.get",
@@ -2824,6 +2834,29 @@ const WsInboxMarkDoneRpc = Rpc.make(WS_METHODS.inboxMarkDone, {
   error: InboxRpcError,
 });
 
+const PushRpcError = Schema.Union([
+  PushTokenInvalidError,
+  PushStorageError,
+  EnvironmentAuthorizationError,
+]);
+
+/** Saves the calling session's phone to notify; the same token again replaces its row. */
+const WsPushRegisterRpc = Rpc.make(WS_METHODS.pushRegister, {
+  payload: PushRegisterInput,
+  error: PushRpcError,
+});
+
+/** Forgets a token of the calling session; another session's token is left alone. */
+const WsPushUnregisterRpc = Rpc.make(WS_METHODS.pushUnregister, {
+  payload: PushUnregisterInput,
+  error: PushRpcError,
+});
+
+const WsPushSetKindsRpc = Rpc.make(WS_METHODS.pushSetKinds, {
+  payload: PushSetKindsInput,
+  error: PushRpcError,
+});
+
 const YunooIssueRpcError = Schema.Union([YunooIssueError, EnvironmentAuthorizationError]);
 
 const WsYunooIssuesListRpc = Rpc.make(WS_METHODS.yunooIssuesList, {
@@ -3052,6 +3085,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsInboxSubscribeRpc,
   WsInboxMarkReadRpc,
   WsInboxMarkDoneRpc,
+  WsPushRegisterRpc,
+  WsPushUnregisterRpc,
+  WsPushSetKindsRpc,
   WsYunooIssuesListRpc,
   WsYunooIssuesSubscribeRpc,
   WsYunooIssuesGetRpc,
