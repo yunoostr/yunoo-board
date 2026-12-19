@@ -1,0 +1,464 @@
+import { useAtomValue } from "@effect/atom-react";
+import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
+import {
+  type EnvironmentInboxItem,
+  type InboxBotName,
+  type InboxDraft,
+  type SentInboxDecision,
+  inboxAskText,
+  inboxReadyContext,
+  inboxReplyPlaceholder,
+  recommendedUserInputDrafts,
+} from "@yunoo/client-runtime/state/inbox";
+import {
+  buildPendingUserInputAnswers,
+  setPendingUserInputCustomAnswer,
+} from "@yunoo/client-runtime/state/pending-user-input";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@yunoo/client-runtime/state/runtime";
+import {
+  AuthOrchestrationOperateScope,
+  type EnvironmentId,
+  type InboxApprovalItem,
+  type InboxBetweenBotsItem,
+  type InboxIssuePlanItem,
+  type InboxPullRequestReadyItem,
+  type InboxQuestionItem,
+  type ProviderApprovalDecision,
+} from "@yunoo/contracts";
+import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
+import { AsyncResult } from "effect/reactivity";
+import { useGT, useMessages } from "gt-react-native";
+import { useState } from "react";
+
+import * as Dialog from "../../components/ui/Dialog";
+import { useOpenPullRequest } from "../../native/useOpenPullRequest";
+import { useEnvironmentServerConfig } from "../../state/entities";
+import {
+  inboxDecision,
+  inboxEnvironment,
+  useInboxBotName,
+  useInboxEnvironmentOffline,
+} from "../../state/inbox";
+import { mobilePreferencesAtom } from "../../state/preferences";
+import { useEnvironmentPresentation } from "../../state/presentation";
+import { composerPullRequests } from "../../state/pull-requests";
+import { useEnvironmentScopeDenied } from "../../state/session";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { resolveMergeMethod } from "../pull-requests/pullRequestActions";
+import {
+  type InboxDecisionAction,
+  type InboxDecisionLayout,
+  type InboxDecisionReply,
+  InboxDecisionView,
+} from "./InboxDecisionView";
+
+// The server wants a text to plan again; a failed run has no change to ask for.
+const PLAN_AGAIN = "Plan again.";
+
+interface Decision {
+  readonly primary: InboxDecisionAction | null;
+  readonly secondary?: InboxDecisionAction | null;
+  readonly stop?: InboxDecisionAction | null;
+  readonly reply?: Pick<InboxDecisionReply, "onSend"> | null;
+  /** Why the owner cannot answer here, whatever the machine does. */
+  readonly blocked?: string | null;
+}
+
+type Send = <A, E>(
+  outcome: SentInboxDecision["outcome"],
+  draft: InboxDraft | undefined,
+  run: () => Promise<AtomCommandResult<A, E>>,
+) => Promise<boolean>;
+
+function useQuestionDecision(
+  environmentId: EnvironmentId,
+  item: InboxQuestionItem,
+  primaryLabel: string | null,
+  send: Send,
+): Decision {
+  const gt = useGT();
+  const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
+  const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
+  const recommended = recommendedUserInputDrafts(
+    item.questions,
+    item.ask?.type === "answer" ? item.ask.recommended : undefined,
+  );
+  const recommendedAnswers = buildPendingUserInputAnswers(item.questions, recommended);
+  const [first] = item.questions;
+  const answer = (answers: NonNullable<typeof recommendedAnswers>, text?: string) =>
+    send("answered", text === undefined ? undefined : { text }, () =>
+      respond({
+        environmentId,
+        input: { threadId: item.threadId, requestId: item.requestId, answers },
+      }),
+    );
+  return {
+    primary:
+      recommendedAnswers === null || primaryLabel === null
+        ? null
+        : { label: primaryLabel, onPress: () => void answer(recommendedAnswers) },
+    // The text answers the first question; the others keep what is recommended.
+    reply:
+      first === undefined || first.allowCustomAnswer === false
+        ? null
+        : {
+            onSend: (text) => {
+              const answers = buildPendingUserInputAnswers(item.questions, {
+                ...recommended,
+                [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
+              });
+              return answers === null ? Promise.resolve(false) : answer(answers, text);
+            },
+          },
+    stop: {
+      label: gt`Stop`,
+      onPress: () =>
+        void send("stopped", undefined, () =>
+          interrupt({ environmentId, input: { threadId: item.threadId } }),
+        ),
+    },
+    blocked:
+      item.responseCapability === "not_resumable"
+        ? gt`This question can no longer be answered here. Open the thread to continue.`
+        : null,
+  };
+}
+
+function useApprovalDecision(
+  environmentId: EnvironmentId,
+  item: InboxApprovalItem,
+  primaryLabel: string | null,
+  send: Send,
+): Decision {
+  const gt = useGT();
+  const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const answer = (decision: ProviderApprovalDecision) =>
+    send(
+      decision === "accept" || decision === "acceptAlways" ? "approved" : "denied",
+      undefined,
+      () =>
+        respond({
+          environmentId,
+          input: { threadId: item.threadId, requestId: item.requestId, decision },
+        }),
+    );
+  const rules = item.projectRules;
+  return {
+    primary:
+      primaryLabel === null ? null : { label: primaryLabel, onPress: () => void answer("accept") },
+    secondary:
+      rules === null
+        ? null
+        : {
+            label: gt`Always allow in this project`,
+            onPress: () =>
+              Dialog.confirm({
+                title: gt`Always allow in this project?`,
+                message: `${gt`This approves the request and saves the rules below to Claude Code's local settings for this project. What they match will no longer ask in any thread of this project.`}\n\n${rules.rules.join("\n")}\n\n${gt`Saved in ${{ file: rules.file }}. To take a rule back, remove it from that file.`}`,
+                confirmText: gt`Save and approve`,
+                onConfirm: () => void answer("acceptAlways"),
+              }),
+          },
+    stop: { label: gt`Deny`, onPress: () => void answer("decline") },
+  };
+}
+
+function usePullRequestDecision(
+  environmentId: EnvironmentId,
+  item: InboxPullRequestReadyItem,
+  primaryLabel: string | null,
+  send: Send,
+): Decision {
+  const runAction = useAtomCommand(composerPullRequests.runAction, { reportFailure: false });
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const serverSettings = useEnvironmentServerConfig(environmentId)?.settings;
+  const { pullRequest } = item;
+  const projectDefault = serverSettings
+    ? resolveProjectSettings(serverSettings, item.projectId).settings.pullRequestMergeMethod
+    : null;
+  const lastUsed = AsyncResult.isSuccess(preferences)
+    ? preferences.value.pullRequestMergeMethod
+    : undefined;
+  return {
+    primary:
+      primaryLabel === null
+        ? null
+        : {
+            label: primaryLabel,
+            onPress: () =>
+              void send("merged", undefined, () =>
+                runAction({
+                  environmentId,
+                  input: {
+                    projectId: item.projectId,
+                    host: pullRequest.host,
+                    repository: pullRequest.repository,
+                    number: pullRequest.number,
+                    action: "merge",
+                    // The head the ready rule was checked on: a merge refuses one that moved.
+                    ...(pullRequest.headSha === undefined
+                      ? {}
+                      : { expectedHeadSha: pullRequest.headSha }),
+                    resolveMergeMethod: (detail) =>
+                      resolveMergeMethod(detail, null, projectDefault, lastUsed) ?? "merge",
+                  },
+                }),
+              ),
+          },
+  };
+}
+
+function useBetweenBotsDecision(
+  environmentId: EnvironmentId,
+  item: InboxBetweenBotsItem,
+  primaryLabel: string | null,
+  send: Send,
+): Decision {
+  const gt = useGT();
+  const decide = useAtomCommand(inboxEnvironment.decideBetweenBots, { reportFailure: false });
+  const { exchangeId } = item;
+  return {
+    primary:
+      primaryLabel === null
+        ? null
+        : {
+            label: primaryLabel,
+            onPress: () =>
+              void send("continued", undefined, () =>
+                decide({ environmentId, input: { exchangeId, decision: "continue" } }),
+              ),
+          },
+    reply: {
+      onSend: (text) =>
+        send("answered", { text }, () =>
+          decide({ environmentId, input: { exchangeId, decision: "answer", text } }),
+        ),
+    },
+    stop: {
+      label: gt({ context: "verb, ends an exchange between two bots" })`Stop`,
+      onPress: () =>
+        void send("stopped", undefined, () =>
+          decide({ environmentId, input: { exchangeId, decision: "stop" } }),
+        ),
+    },
+  };
+}
+
+function useIssuePlanDecision(
+  environmentId: EnvironmentId,
+  item: InboxIssuePlanItem,
+  primaryLabel: string | null,
+  send: Send,
+): Decision {
+  const decide = useAtomCommand(inboxEnvironment.decideIssuePlan, { reportFailure: false });
+  const failed = item.failed === true;
+  const requestChanges = (text: string) =>
+    send("changes-requested", { text }, () =>
+      decide({ environmentId, input: { id: item.issueId, decision: "request-changes", text } }),
+    );
+  return {
+    primary:
+      primaryLabel === null
+        ? null
+        : {
+            label: primaryLabel,
+            onPress: () =>
+              void (failed
+                ? requestChanges(PLAN_AGAIN)
+                : send("approved", undefined, () =>
+                    decide({ environmentId, input: { id: item.issueId, decision: "approve" } }),
+                  )),
+          },
+    reply: { onSend: requestChanges },
+  };
+}
+
+/** What every kind shares: the words, the send with its optimistic "done", and the state around it. */
+function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBotName | undefined) {
+  const { environmentId, item } = entry;
+  const gt = useGT();
+  const m = useMessages();
+  const environmentBotName = useInboxBotName(environmentId);
+  const botName = botNameOverride ?? environmentBotName;
+  const openLink = useOpenPullRequest({
+    context: { environmentId: String(environmentId), projectId: String(item.projectId) },
+  });
+  const { presentation } = useEnvironmentPresentation(environmentId);
+  const machineAway =
+    useInboxEnvironmentOffline(environmentId) ||
+    (presentation !== null && presentation.connection.phase !== "connected");
+  const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const decision$ = inboxDecision(environmentId, item);
+  const failed = decision$.failed();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState(failed?.error ?? null);
+
+  const send: Send = async (outcome, draft, run) => {
+    if (sending) return false;
+    setSending(true);
+    setError(null);
+    decision$.begin(outcome, draft);
+    const result = await run();
+    setSending(false);
+    if (result._tag === "Success") return true;
+    const message = isAtomCommandInterrupted(result)
+      ? null
+      : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`The answer was not sent`);
+    decision$.rollback(message);
+    setError(message);
+    return false;
+  };
+
+  const ask = inboxAskText(item, botName, m);
+  const machine = presentation?.entry.target.label ?? environmentId;
+  const context =
+    item.kind === "pr-ready" && item.ask?.type === "merge"
+      ? `${inboxReadyContext(item.pullRequest.number, item.pullRequest.mergeFailure, m)} [PR #${item.pullRequest.number}](${item.pullRequest.url})`
+      : item.summary;
+  return {
+    ask,
+    context: context.trim() === "" || context.trim() === ask.question.trim() ? null : context,
+    placeholder: inboxReplyPlaceholder(item, botName, m),
+    restored: failed?.draft?.text,
+    send,
+    openLink,
+    error,
+    disabled: sending || denied,
+    notice: machineAway ? gt`${{ machine }} is offline.` : null,
+  };
+}
+
+type Frame = ReturnType<typeof useDecisionFrame>;
+
+function DecisionBody(props: {
+  readonly frame: Frame;
+  readonly decision: Decision;
+  readonly layout: InboxDecisionLayout;
+}) {
+  const { frame, decision } = props;
+  return (
+    <InboxDecisionView
+      layout={props.layout}
+      question={frame.ask.question}
+      context={frame.context}
+      onOpenLink={(href) => void frame.openLink(href)}
+      primary={decision.primary}
+      secondary={decision.secondary ?? null}
+      stop={decision.stop ?? null}
+      reply={
+        decision.reply
+          ? {
+              placeholder: frame.placeholder,
+              restored: frame.restored,
+              onSend: decision.reply.onSend,
+            }
+          : null
+      }
+      disabled={frame.disabled}
+      notice={decision.blocked ?? frame.notice}
+      error={frame.error}
+    />
+  );
+}
+
+interface KindProps<I> {
+  readonly entry: EnvironmentInboxItem;
+  readonly item: I;
+  readonly layout: InboxDecisionLayout;
+  readonly botName: InboxBotName | undefined;
+}
+
+function QuestionDecision({ entry, item, layout, botName }: KindProps<InboxQuestionItem>) {
+  const frame = useDecisionFrame(entry, botName);
+  const decision = useQuestionDecision(
+    entry.environmentId,
+    item,
+    frame.ask.primaryLabel,
+    frame.send,
+  );
+  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+}
+
+function ApprovalDecision({ entry, item, layout, botName }: KindProps<InboxApprovalItem>) {
+  const frame = useDecisionFrame(entry, botName);
+  const decision = useApprovalDecision(
+    entry.environmentId,
+    item,
+    frame.ask.primaryLabel,
+    frame.send,
+  );
+  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+}
+
+function PullRequestDecision({
+  entry,
+  item,
+  layout,
+  botName,
+}: KindProps<InboxPullRequestReadyItem>) {
+  const frame = useDecisionFrame(entry, botName);
+  const decision = usePullRequestDecision(
+    entry.environmentId,
+    item,
+    frame.ask.primaryLabel,
+    frame.send,
+  );
+  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+}
+
+function BetweenBotsDecision({ entry, item, layout, botName }: KindProps<InboxBetweenBotsItem>) {
+  const frame = useDecisionFrame(entry, botName);
+  const decision = useBetweenBotsDecision(
+    entry.environmentId,
+    item,
+    frame.ask.primaryLabel,
+    frame.send,
+  );
+  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+}
+
+function IssuePlanDecision({ entry, item, layout, botName }: KindProps<InboxIssuePlanItem>) {
+  const frame = useDecisionFrame(entry, botName);
+  const decision = useIssuePlanDecision(
+    entry.environmentId,
+    item,
+    frame.ask.primaryLabel,
+    frame.send,
+  );
+  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+}
+
+/**
+ * The decision an item waits for, with the buttons and commands of the desktop. Nothing for an
+ * update, or for a decision already taken.
+ */
+export function InboxDecision(props: {
+  readonly entry: EnvironmentInboxItem;
+  readonly layout: InboxDecisionLayout;
+  /** The names of the bots, when the caller already holds them; else those of the environment. */
+  readonly botName?: InboxBotName;
+}) {
+  const { entry, layout, botName } = props;
+  const { item } = entry;
+  if (item.doneAt !== null) return null;
+  switch (item.kind) {
+    case "question":
+      return <QuestionDecision entry={entry} item={item} layout={layout} botName={botName} />;
+    case "approval":
+      return <ApprovalDecision entry={entry} item={item} layout={layout} botName={botName} />;
+    case "pr-ready":
+      return <PullRequestDecision entry={entry} item={item} layout={layout} botName={botName} />;
+    case "between-bots":
+      return <BetweenBotsDecision entry={entry} item={item} layout={layout} botName={botName} />;
+    case "issue-plan":
+      return <IssuePlanDecision entry={entry} item={item} layout={layout} botName={botName} />;
+    case "task-done":
+    case "preview-ready":
+      return null;
+  }
+}

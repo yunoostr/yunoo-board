@@ -1,7 +1,9 @@
 import {
+  type BotId,
   type EnvironmentId,
   type InboxEvent,
   type InboxItem,
+  type InboxQuestionItem,
   type ThreadId,
   inboxBadgeCount,
   isInboxUpdate,
@@ -9,6 +11,8 @@ import {
 } from "@yunoo/contracts";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { mFallback, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { PendingUserInputDraftAnswer } from "./pendingUserInput.ts";
@@ -113,6 +117,108 @@ export const inboxItemRef = (entry: EnvironmentInboxItem): InboxItemRef => ({
 
 export const isInboxItemRef = (entry: EnvironmentInboxItem, ref: InboxItemRef | null) =>
   ref !== null && entry.environmentId === ref.environmentId && entry.item.id === ref.id;
+
+const RECOMMENDED_MARK = /\s*\(recommended\)/i;
+
+export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(label);
+
+/** The label without the "(Recommended)" mark the agent appends. */
+export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();
+
+/** The bot's name, or null when it is unknown. */
+export type InboxBotName = (botId: BotId | null) => string | null;
+
+/** The question an item asks and the label of its recommended answer, null when it has none. */
+export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M = mFallback) {
+  const bot = (id: BotId | null) => botName(id) ?? resolve(msg`a bot`);
+  const ask = item.ask;
+  if (ask === undefined) return { question: item.summary || item.title, primaryLabel: null };
+  switch (ask.type) {
+    case "answer": {
+      const questions = item.kind === "question" ? item.questions : [];
+      const recommended = ask.recommended;
+      const first = questions[0];
+      const option =
+        first !== undefined &&
+        recommended !== undefined &&
+        questions.every((q) => q.id in recommended)
+          ? first.options[recommended[first.id]?.[0] ?? -1]
+          : undefined;
+      return {
+        question: first?.question ?? (item.summary || item.title),
+        primaryLabel: option === undefined ? null : optionTitle(option.label),
+      };
+    }
+    case "approve":
+      return {
+        question: resolve(msg`Let ${{ bot: bot(item.botId) }} run this command?`),
+        primaryLabel: resolve(msg`Allow`),
+      };
+    case "approve-plan":
+      return {
+        question: resolve(msg`Approve the plan for ${{ identifier: ask.identifier }}?`),
+        primaryLabel: resolve(msg`Approve plan`),
+      };
+    case "retry-plan":
+      return {
+        question: resolve(msg`Plan ${{ identifier: ask.identifier }} again?`),
+        primaryLabel: resolve(msg`Plan again`),
+      };
+    case "merge":
+      return {
+        question: resolve(msg`Merge PR #${{ number: ask.number }}?`),
+        primaryLabel: resolve(msg`Merge`),
+      };
+    case "let-continue":
+      return {
+        question: resolve(
+          msg`Can ${{ to: bot(ask.toBotId) }} read the message sent by ${{ from: bot(ask.fromBotId) }}?`,
+        ),
+        primaryLabel: resolve(msg`Yes, let it continue`),
+      };
+  }
+}
+
+/** The hint of the Reply field: who the owner answers. */
+export function inboxReplyPlaceholder(
+  item: InboxItem,
+  botName: InboxBotName,
+  resolve: M = mFallback,
+) {
+  const bot = (id: BotId | null) => botName(id) ?? resolve(msg`a bot`);
+  return item.ask?.type === "let-continue"
+    ? resolve(
+        msg`Your reply to ${{ from: bot(item.ask.fromBotId) }} and ${{ to: bot(item.ask.toBotId) }}`,
+      )
+    : resolve(msg`Your reply to ${{ bot: bot(item.botId) }}`);
+}
+
+/** The context sentence of a ready pull request: why the owner is asked, or why its bot could not merge alone. */
+export function inboxReadyContext(
+  number: number,
+  mergeFailure: string | undefined,
+  resolve: M = mFallback,
+) {
+  return mergeFailure === undefined
+    ? resolve(msg`Review is approved on the last commit of PR #${{ number }} and checks pass.`)
+    : resolve(msg`The bot could not merge PR #${{ number }} alone: ${{ reason: mergeFailure }}`);
+}
+
+/** The option each question recommends, as picks; a question without a recommendation is left out. */
+export function recommendedUserInputDrafts(
+  questions: InboxQuestionItem["questions"],
+  recommended: Readonly<Record<string, ReadonlyArray<number>>> | undefined,
+): Record<string, PendingUserInputDraftAnswer> {
+  const drafts: Record<string, PendingUserInputDraftAnswer> = {};
+  for (const question of questions) {
+    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
+      const option = question.options[index];
+      return option === undefined ? [] : [option.value ?? option.label];
+    });
+    if (picked.length > 0) drafts[question.id] = { selectedOptionValues: picked };
+  }
+  return drafts;
+}
 
 /** What the owner typed for an item: kept while the send is in flight, restored if it fails. */
 export interface InboxDraft {

@@ -63,10 +63,3 @@ export function adjacentInboxItem(
   const index = ordered.findIndex((entry) => isInboxItemRef(entry, current));
   return ordered[Math.min(Math.max(index + step, 0), ordered.length - 1)] ?? null;
 }
-
-const RECOMMENDED_MARK = /\s*\(recommended\)/i;
-
-export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(label);
-
-/** The label without the "(Recommended)" mark the agent appends. */
-export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();

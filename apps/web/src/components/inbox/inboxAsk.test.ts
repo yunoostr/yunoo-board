@@ -4,7 +4,8 @@ import { mFallback } from "gt-react";
 import type { InboxItem } from "@yunoo/contracts";
 
 import frCatalog from "../../i18n/translations/fr.json";
-import { inboxAskText, inboxDecisionText } from "./inboxAsk";
+import { inboxAskText } from "@yunoo/client-runtime/state/inbox";
+import { inboxDecisionText } from "./inboxAsk";
 
 const names: Record<string, string> = { "bot-1": "Arthur", "bot-2": "Romane" };
 const botName = (id: string | null) => (id === null ? null : (names[id] ?? null));
@@ -60,12 +61,12 @@ describe("inboxAskText", () => {
     [make({ kind: "question" }), "Summary", null],
     [make({ kind: "question", summary: "" }), "Title", null],
   ])("%#", (item, question, primaryLabel) => {
-    expect(inboxAskText(mFallback, item, botName)).toEqual({ question, primaryLabel });
+    expect(inboxAskText(item, botName, mFallback)).toEqual({ question, primaryLabel });
   });
 
   it("names an unknown bot", () => {
     expect(
-      inboxAskText(mFallback, ask({ type: "approve" }, { botId: "x" }), botName).question,
+      inboxAskText(ask({ type: "approve" }, { botId: "x" }), botName, mFallback).question,
     ).toBe("Let a bot run this command?");
   });
 });

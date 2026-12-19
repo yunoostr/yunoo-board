@@ -6,6 +6,7 @@ import {
 import { YUNOO_COLORS } from "@yunoo/contracts";
 import { NativeAppBarExample } from "./NativeAppBarExample";
 import { Bouille } from "../../components/Bouille";
+import { InboxDecisionCatalog } from "./InboxDecisionCatalog";
 import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
 import { useNavigation } from "@react-navigation/native";
@@ -121,6 +122,7 @@ export function ComponentCatalogScreen() {
             { value: "forms", label: "Forms" },
             { value: "feedback", label: "Feedback" },
             { value: "bouilles", label: "Bouilles" },
+            { value: "inbox", label: "Inbox" },
           ]}
           selected={page}
           onSelect={setPage}
@@ -298,6 +300,7 @@ export function ComponentCatalogScreen() {
             </View>
           </View>
         ) : null}
+        {page === "inbox" ? <InboxDecisionCatalog /> : null}
         {page === "bouilles" ? (
           <View className="gap-6">
             <View className="gap-3">
