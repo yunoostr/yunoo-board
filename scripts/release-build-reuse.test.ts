@@ -42,6 +42,7 @@ const findReuse = (
   cwd: string,
   tested: string,
   missing = "^verify-win-arm64$",
+  version = "1.2.3",
 ): Outputs => {
   const bin = NodePath.join(root, "bin");
   NodeFS.mkdirSync(bin, { recursive: true });
@@ -57,7 +58,7 @@ const findReuse = (
         ...process.env,
         GIT_DIR: gitDir,
         PATH: `${bin}${NodePath.delimiter}${process.env.PATH ?? ""}`,
-        VERSION: "1.2.3",
+        VERSION: version,
         GITHUB_REPOSITORY: "yunoostr/yunoo-board",
         GITHUB_RUN_ID: "200",
         GITHUB_OUTPUT: output,
@@ -109,6 +110,8 @@ it.skipIf(bashMajor < 4)(
         "desktop-mac-x64",
         "desktop-win-arm64",
         "desktop-win-x64",
+        "mobile-android",
+        "mobile-ios",
       ]);
       // win-arm64 lost its verification inputs, so it is built again even though it was tested.
       expect(first.reuse).toEqual(
@@ -159,6 +162,32 @@ it.skipIf(bashMajor < 4)(
       const untested = findReuse(root, repoRoot, "^$", "^build-desktop-mac-arm64-");
       expect(untested.reuse["desktop-mac-arm64"]).toBeUndefined();
       expect(untested.reuse["desktop-mac-x64"]).toBe("100");
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it.skipIf(bashMajor < 4)(
+  "keys each mobile platform on the full release version and reuses only what was submitted",
+  () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-reuse-"));
+    try {
+      // The Android build of the earlier run failed, so only iOS recorded its marker.
+      const beta = findReuse(root, repoRoot, "^$", "^build-mobile-android-", "0.9.0-beta.1");
+      expect(beta.markers["mobile-ios"]).toMatch(/^build-mobile-ios-[0-9a-f]{64}$/);
+      expect(beta.markers["mobile-android"]).toMatch(/^build-mobile-android-[0-9a-f]{64}$/);
+      expect(beta.reuse["mobile-ios"]).toBe("100");
+      expect(beta.reuse["mobile-android"]).toBeUndefined();
+      expect(Object.keys(beta.tested).filter((target) => target.startsWith("mobile-"))).toEqual([]);
+      expect(NodeFS.readFileSync(NodePath.join(root, "summary"), "utf8")).toContain(
+        "| mobile-ios | already submitted by [run 100]",
+      );
+
+      // Both ship as store version 0.9.0, but the final release is another build.
+      const final = findReuse(root, repoRoot, "^$", "^verify-win-arm64$", "0.9.0");
+      expect(final.markers["mobile-ios"]).not.toBe(beta.markers["mobile-ios"]);
+      expect(final.markers["mobile-android"]).not.toBe(beta.markers["mobile-android"]);
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
