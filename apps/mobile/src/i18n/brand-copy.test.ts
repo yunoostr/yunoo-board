@@ -37,4 +37,14 @@ describe("brand copy", () => {
       "T3: Open in T3 Code",
     ]);
   });
+
+  it("flags a lowercase yunoo in a message", () => {
+    expect(brandCopyViolations(["Open yunoo on this device"])).toEqual([
+      "lowercase yunoo: Open yunoo on this device",
+    ]);
+  });
+
+  it("tolerates a yunoo command in backticks", () => {
+    expect(brandCopyViolations(["Run `yunoo pair` on the machine"])).toEqual([]);
+  });
 });
