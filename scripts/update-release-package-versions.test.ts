@@ -9,7 +9,9 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { fromJsonStringPretty } from "@yunoo/shared/schemaJson";
 
 import {
+  mobilePackageFile,
   releasePackageFiles,
+  updateMobileAppVersion,
   updateReleasePackageVersions,
 } from "./update-release-package-versions.ts";
 
@@ -26,7 +28,7 @@ const writePackageJsonFixtures = Effect.fn("writePackageJsonFixtures")(function*
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
 
-  for (const relativePath of releasePackageFiles) {
+  for (const relativePath of [...releasePackageFiles, mobilePackageFile]) {
     const filePath = path.join(rootDir, relativePath);
     yield* fs.makeDirectory(path.dirname(filePath), { recursive: true });
     yield* fs.writeFileString(
@@ -40,12 +42,12 @@ const writePackageJsonFixtures = Effect.fn("writePackageJsonFixtures")(function*
   }
 });
 
-const readReleaseVersions = Effect.fn("readReleaseVersions")(function* (rootDir: string) {
+const readVersions = Effect.fn("readVersions")(function* (rootDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const versions = new Map<string, string>();
 
-  for (const relativePath of releasePackageFiles) {
+  for (const relativePath of [...releasePackageFiles, mobilePackageFile]) {
     const filePath = path.join(rootDir, relativePath);
     const packageJson = yield* fs.readFileString(filePath).pipe(Effect.flatMap(decodePackageJson));
     versions.set(relativePath, String(packageJson.version));
@@ -65,13 +67,40 @@ it.layer(ScriptTestLayer)("update-release-package-versions", (it) => {
       yield* writePackageJsonFixtures(baseDir, "0.0.1");
 
       const result = yield* updateReleasePackageVersions("1.2.3", { rootDir: baseDir });
-      const versions = yield* readReleaseVersions(baseDir);
+      const versions = yield* readVersions(baseDir);
 
       assert.deepStrictEqual(result, { changed: true });
-      assert.deepStrictEqual(
-        Array.from(versions.entries()),
-        releasePackageFiles.map((relativePath) => [relativePath, "1.2.3"]),
-      );
+      assert.deepStrictEqual(Array.from(versions.entries()), [
+        ...releasePackageFiles.map((relativePath) => [relativePath, "1.2.3"]),
+        [mobilePackageFile, "0.0.1"],
+      ]);
+    }),
+  );
+
+  it.effect.each([
+    ["0.9.0", "0.9.0"],
+    ["0.9.0-beta.1", "0.9.0"],
+    ["0.9.0+build.7", "0.9.0"],
+  ] as const)("release %s writes mobile version %s", ([releaseVersion, mobileVersion]) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({
+        prefix: "update-release-package-versions-",
+      });
+
+      yield* writePackageJsonFixtures(baseDir, "0.0.1");
+
+      const result = yield* updateMobileAppVersion(releaseVersion, { rootDir: baseDir });
+      const versions = yield* readVersions(baseDir);
+
+      assert.deepStrictEqual(result, { changed: true });
+      assert.deepStrictEqual(Array.from(versions.entries()), [
+        ...releasePackageFiles.map((relativePath) => [relativePath, "0.0.1"]),
+        [mobilePackageFile, mobileVersion],
+      ]);
+      assert.deepStrictEqual(yield* updateMobileAppVersion(releaseVersion, { rootDir: baseDir }), {
+        changed: false,
+      });
     }),
   );
 });

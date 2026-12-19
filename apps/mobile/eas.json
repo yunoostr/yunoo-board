@@ -68,10 +68,7 @@
       }
     },
     "testflight": {
-      "extends": "production",
-      "env": {
-        "YUNOO_MOBILE_VERSION": "3.0.0"
-      }
+      "extends": "production"
     },
     "production": {
       "corepack": true,
