@@ -78,7 +78,7 @@ Dispatch with `feed: wrong-sha512` to check the other side on Linux and Windows:
 
 ### Reusing builds
 
-A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs, nor submit again a mobile build an earlier run already submitted ([the mobile job](#the-mobile-job)). The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
+A Release run does not rebuild a CLI archive or a desktop app that an earlier run already built from the same inputs, nor does Release mobile submit again a mobile build an earlier run already submitted ([the mobile job](#the-mobile-job)). The job downloads that run's artifact, uploads it again under the usual name and stops; it runs on Ubuntu, so a reused macOS build waits for no macOS runner. The summary of the **Version** job lists each build and the run it was copied from.
 
 Each smoke, launch and verify job that passes uploads a `tested-<target>-<key>` artifact, whose key hashes the build's key and the text of that test job: changing a test job tests every copy again. A copied build whose run holds that artifact is not tested again: the job only records the marker again, on Ubuntu. Otherwise it tests the copy. The macOS arm64 CLI and app are tested in their build job before it records the build, so a copied one has already passed its test (on the owner's Mac, which cannot launch an app, the app is built without that test and records no build marker, [so it is never copied](#no-macos-runner)). A run that copies every build and test asks for no macOS runner.
 
@@ -144,7 +144,11 @@ The mobile app goes out through EAS (Expo Application Services). The `testflight
 
 ### The mobile job
 
-Every Release run, pushed or dispatched, runs a `mobile` job for `ios` and `android` on Ubuntu (the build itself runs on EAS). Each platform aligns the version, runs `eas build --profile testflight --platform <p> --non-interactive --wait`, then `eas submit --profile testflight --platform <p> --id <that build> --non-interactive`. The `release` job does not wait for it: a mobile failure shows in the run's summary, and the CLI and desktop draft is still created. `gh run rerun <id> --failed` then retries only the platform that failed.
+`.github/workflows/release-mobile.yml` (**Release mobile**) starts when a **Release** run completes, and goes on only when that run succeeded, so a release whose smoke, launch or verify job failed sends nothing to testers. Rerunning a failed Release job never waits for EAS, and a successful attempt starts Release mobile then. It has its own concurrency group per release commit, and `main-alert.yml` does not watch it, so a mobile failure opens no main alert.
+
+Its **Version** job reads the `release-version` artifact the Release run's **Version** job uploads (the version and whether it publishes). A rehearsal (`publish=false`, such as `0.2.0-test.1`) builds and submits nothing: the summary says so. Otherwise a `mobile` job runs for `ios` and `android` on Ubuntu (the build itself runs on EAS), from the Release run's commit. Each platform aligns the version, runs `eas build --profile testflight --platform <p> --non-interactive --wait`, then `eas submit --profile testflight --platform <p> --id <that build> --non-interactive`. eas-cli is a devDependency of `apps/mobile`, pinned in `pnpm-lock.yaml`. `gh run rerun <id> --failed` retries only the platform that failed.
+
+To run the mobile release of a version alone, dispatch it from that version's tag: `gh workflow run release-mobile.yml --ref v0.9.0 -f version=0.9.0`. A dispatch always submits.
 
 It runs in the `release` environment and reads these secrets (repository or `release` environment):
 
@@ -157,11 +161,30 @@ It runs in the `release` environment and reads these secrets (repository or `rel
 | `ASC_API_KEY_ISSUER_ID`       | its Issuer ID                                                                          | iOS      |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | the Play service account's JSON key, the one EAS holds as `GOOGLE_SERVICE_ACCOUNT_KEY` | Android  |
 
-Without `EXPO_TOKEN`, each platform logs a `::warning::`, writes "not built" in the summary and passes. With it, a platform missing one of its other secrets fails before anything is built. Before submitting, the job writes the keys to files under `RUNNER_TEMP` and fills `submit.testflight.ios` in its own checkout's `eas.json`: `ascAppId` from the EAS variable `YUNOO_ASC_APP_ID` (read with `eas env:exec`, masked in the log), and `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` as `$ASC_API_KEY_PATH`, `$ASC_API_KEY_ID`, `$ASC_API_KEY_ISSUER_ID`. For Android it points `GOOGLE_SERVICE_ACCOUNT_KEY` at the key file. None of this is committed. The iOS signing credentials must already be on EAS: the first `vp run eas:testflight:ios` from the owner's Mac creates them.
+And these variables of the EAS `preview` environment, which eas-cli loads on the runner (`sensitive` ones included, `secret` ones never):
 
-Reuse follows [reusing builds](#reusing-builds): each platform has a `build-mobile-<platform>-<key>` marker, recorded once its build is submitted. A later run with the same key only records the marker again. The key hashes the full release version (with its suffix), the platform, the text of the `mobile` job, and every file of the commit except `.github/workflows/` and the native helpers the app does not build (`native/apple-speech` counts for iOS only). Each EAS build also carries its key as its message: when the build finished but the submit failed, a rerun submits that build instead of making another.
+| EAS variable                 | Visibility | Used for                                                                  |
+| ---------------------------- | ---------- | ------------------------------------------------------------------------- |
+| `YUNOO_EXPO_OWNER`           | sensitive  | `owner` in the app config; it must match the project's account            |
+| `YUNOO_EAS_PROJECT_ID`       | sensitive  | the project ID, also given as the GitHub secret above                     |
+| `YUNOO_APPLE_TEAM_ID`        | sensitive  | the signed iOS build check in `app.config.ts`                             |
+| `YUNOO_ASC_APP_ID`           | sensitive  | `ascAppId`, read with `eas env:exec` before the iOS submit                |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | secret     | builds on EAS only; the runner uses `GOOGLE_SERVICE_ACCOUNT_JSON` instead |
 
-A `publish=false` dispatch submits too: a rehearsal build reaches testers like a release one.
+Without `EXPO_TOKEN`, each platform logs a `::warning::`, writes "not built" in the summary and passes. With it, a platform missing one of its other secrets fails before anything is built. Before submitting, the job writes the keys to files under `RUNNER_TEMP` and fills `submit.testflight.ios` in its own checkout's `eas.json`: `ascAppId` from `YUNOO_ASC_APP_ID` (masked in the log), and `ascApiKeyPath`, `ascApiKeyId`, `ascApiKeyIssuerId` as `$ASC_API_KEY_PATH`, `$ASC_API_KEY_ID`, `$ASC_API_KEY_ISSUER_ID`. For Android it points `GOOGLE_SERVICE_ACCOUNT_KEY` at the key file. None of this is committed.
+
+Reuse follows [reusing builds](#reusing-builds), with `WORKFLOW=.github/workflows/release-mobile.yml`: each platform has a `build-mobile-<platform>-<key>` marker, recorded once its build is submitted, and a later run with the same key only records it again. The key hashes the full release version (with its suffix: `0.9.0-beta.1` and `0.9.0` are two builds), the platform, the text of the `mobile` job, and every file of the commit except `.github/workflows/` and the native helpers the app does not build (`native/apple-speech` counts for iOS only). Each EAS build also carries its key as its message, and `.github/scripts/release-mobile-build.sh` looks for one before building: a finished build is submitted as is (a rerun after a failed submit), and a build still queued or running (from a cancelled or concurrent run) is waited for. Only otherwise does it start a build.
+
+Public logs: the repository is public, and so are its Actions logs. eas-cli prints build URLs, which contain the Expo account name. This is known and accepted; the App Store Connect app ID is masked, and no key is printed.
+
+What the first real run must confirm, since none of it can be tried without the secrets:
+
+- iOS builds and submits without `GOOGLE_SERVICE_ACCOUNT_KEY` set: `@expo/eas-json` expands only the submitted platform's profile.
+- `eas env:exec preview` returns `YUNOO_ASC_APP_ID`, a `sensitive` variable, to the runner.
+- The iOS signing credentials already exist on EAS: `--non-interactive` cannot create them. The first `vp run eas:testflight:ios` from the owner's Mac does.
+- Google accepted a first `.aab` uploaded by hand to the internal track; the API refuses an app that never had a release.
+
+### By hand
 
 ### By hand
 

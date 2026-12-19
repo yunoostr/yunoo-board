@@ -12,6 +12,8 @@ packages:
 allowBuilds:
   bufferutil: false
   core-js: false
+  # eas-cli's optional DTrace probes (through bunyan); the CLI runs without them.
+  dtrace-provider: false
   # No install script since Electron 44; ensure:electron runs install.js.
   # Keep the key: pnpm fails installs that still record a removed `true`.
   electron: false
@@ -22,6 +24,8 @@ allowBuilds:
   node-pty: true
   # Ships N-API prebuilds; its install script only rebuilds from source.
   objc-js: false
+  # eas-cli dependency; its postinstall only warns about protobufjs versions.
+  protobufjs: false
   "react-native-enriched-markdown@file:apps/mobile/deps/react-native-enriched-markdown-1.2.0-yunoo.1.tgz": true
   sharp: true
   utf-8-validate: false

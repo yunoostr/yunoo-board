@@ -19,7 +19,7 @@ set -euo pipefail
 echo "$2" >> "$FAKE_LOG"
 holds() { [[ ! $1 =~ $FAKE_MISSING ]] && { [[ $1 != tested-* ]] || [[ $1 =~ $FAKE_TESTED ]]; }; }
 case $2 in
-  */actions/runs/100) json='{"path":".github/workflows/release.yml","event":"push","head_sha":"abc"}' ;;
+  */actions/runs/100) json='{"path":"'"$FAKE_WORKFLOW"'","event":"'"$FAKE_EVENT"'","head_sha":"abc"}' ;;
   */compare/abc...main) json='{"status":"ahead"}' ;;
   *'artifacts?name='*)
     name=\${2#*name=}
@@ -43,6 +43,8 @@ const findReuse = (
   tested: string,
   missing = "^verify-win-arm64$",
   version = "1.2.3",
+  workflowPath = ".github/workflows/release.yml",
+  event = "push",
 ): Outputs => {
   const bin = NodePath.join(root, "bin");
   NodeFS.mkdirSync(bin, { recursive: true });
@@ -66,6 +68,9 @@ const findReuse = (
         FAKE_LOG: NodePath.join(root, "gh.log"),
         FAKE_MISSING: missing,
         FAKE_TESTED: tested,
+        FAKE_WORKFLOW: workflowPath,
+        FAKE_EVENT: event,
+        WORKFLOW: workflowPath,
       },
     },
   );
@@ -110,8 +115,6 @@ it.skipIf(bashMajor < 4)(
         "desktop-mac-x64",
         "desktop-win-arm64",
         "desktop-win-x64",
-        "mobile-android",
-        "mobile-ios",
       ]);
       // win-arm64 lost its verification inputs, so it is built again even though it was tested.
       expect(first.reuse).toEqual(
@@ -168,26 +171,41 @@ it.skipIf(bashMajor < 4)(
   },
 );
 
+const mobileWorkflow = ".github/workflows/release-mobile.yml";
+
 it.skipIf(bashMajor < 4)(
   "keys each mobile platform on the full release version and reuses only what was submitted",
   () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-release-reuse-"));
     try {
-      // The Android build of the earlier run failed, so only iOS recorded its marker.
-      const beta = findReuse(root, repoRoot, "^$", "^build-mobile-android-", "0.9.0-beta.1");
+      // Run 100 is an earlier Release mobile run, started by a Release run, whose Android
+      // build failed, so only iOS recorded its marker.
+      const beta = findReuse(
+        root,
+        repoRoot,
+        "^$",
+        "^build-mobile-android-",
+        "0.9.0-beta.1",
+        mobileWorkflow,
+        "workflow_run",
+      );
+      expect(Object.keys(beta.markers).sort()).toEqual(["mobile-android", "mobile-ios"]);
       expect(beta.markers["mobile-ios"]).toMatch(/^build-mobile-ios-[0-9a-f]{64}$/);
       expect(beta.markers["mobile-android"]).toMatch(/^build-mobile-android-[0-9a-f]{64}$/);
-      expect(beta.reuse["mobile-ios"]).toBe("100");
-      expect(beta.reuse["mobile-android"]).toBeUndefined();
-      expect(Object.keys(beta.tested).filter((target) => target.startsWith("mobile-"))).toEqual([]);
+      expect(beta.reuse).toEqual({ "mobile-ios": "100" });
+      expect(beta.tested).toEqual({});
       expect(NodeFS.readFileSync(NodePath.join(root, "summary"), "utf8")).toContain(
         "| mobile-ios | already submitted by [run 100]",
       );
 
       // Both ship as store version 0.9.0, but the final release is another build.
-      const final = findReuse(root, repoRoot, "^$", "^verify-win-arm64$", "0.9.0");
+      const final = findReuse(root, repoRoot, "^$", "^$", "0.9.0", mobileWorkflow, "workflow_run");
       expect(final.markers["mobile-ios"]).not.toBe(beta.markers["mobile-ios"]);
       expect(final.markers["mobile-android"]).not.toBe(beta.markers["mobile-android"]);
+
+      // A run a pull request started is never reused.
+      const other = findReuse(root, repoRoot, "^$", "^$", "0.9.0", mobileWorkflow, "pull_request");
+      expect(other.reuse).toEqual({});
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }

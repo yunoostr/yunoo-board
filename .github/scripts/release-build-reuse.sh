@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Finds the release builds an earlier Release run already made from the same inputs,
-# so this run copies their artifacts instead of building them again.
+# Finds the release builds an earlier run of the same workflow already made from the same
+# inputs, so this run copies their artifacts instead of building them again. WORKFLOW is
+# release.yml (CLI and desktop) or release-mobile.yml (mobile).
 # Writes three JSON objects keyed by target (cli-linux-x64, desktop-mac-arm64...) to
 # $GITHUB_OUTPUT: `markers`, the artifact name a successful build records its key
 # under, `reuse`, the run to copy each reusable build from, and `tested`, for each build
@@ -13,7 +14,7 @@
 set -euo pipefail
 
 : "${VERSION:?}" "${GITHUB_REPOSITORY:?}" "${GITHUB_RUN_ID:?}" "${GITHUB_OUTPUT:?}"
-workflow=.github/workflows/release.yml
+workflow="${WORKFLOW:-.github/workflows/release.yml}"
 repo="repos/$GITHUB_REPOSITORY"
 desktop_only_natives="apple-speech|browser-secret|kde-snap-shot|hyprland-snap-shot"
 
@@ -57,7 +58,7 @@ main_contains() {
   status="$(gh api "$repo/compare/$1...main" --jq .status 2>/dev/null)" && [[ $status == ahead || $status == identical ]]
 }
 
-# Newest other Release run, on a commit of main, that recorded the marker and still
+# Newest other run of the workflow, on a commit of main, that recorded the marker and still
 # holds every artifact named after it. Any API error means no reuse.
 find_run() {
   local marker="$1" run path event sha artifact
@@ -65,7 +66,7 @@ find_run() {
   for run in $(gh api "$repo/actions/artifacts?name=$marker&per_page=20" --jq '.artifacts[] | select(.expired | not) | .workflow_run.id'); do
     [[ $run != "$GITHUB_RUN_ID" ]] || continue
     IFS=$'\t' read -r path event sha < <(gh api "$repo/actions/runs/$run" --jq '[.path, .event, .head_sha] | @tsv') || continue
-    [[ $path == "$workflow" && ($event == push || $event == workflow_dispatch) ]] || continue
+    [[ $path == "$workflow" && ($event == push || $event == workflow_dispatch || $event == workflow_run) ]] || continue
     main_contains "$sha" || continue
     for artifact in "$@"; do
       has_artifact "$run" "$artifact" || continue 2
