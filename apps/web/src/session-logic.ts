@@ -199,8 +199,6 @@ export function workEntryIndicatesToolNeutralStatus(entry: WorkLogEntry): boolea
   );
 }
 
-export { isLatestRunSettled } from "@yunoo/client-runtime/state/thread-status";
-
 export function deriveActiveWorkStartedAt(
   latestRun: Pick<
     ThreadRunSummary,
