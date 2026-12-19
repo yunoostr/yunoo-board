@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText, AppTextInput } from "../../components/ui/AppText";
@@ -72,9 +72,15 @@ function ReplyField(props: {
   const [text, setText] = useState(props.reply.restored ?? "");
   const trimmed = text.trim();
   const stack = props.layout === "stack";
+  // A ref, not state: a second press before the next render must not send again.
+  const sending = useRef(false);
   const send = async () => {
-    if (trimmed === "" || props.disabled) return;
-    if (await props.reply.onSend(trimmed)) setText("");
+    if (trimmed === "" || props.disabled || sending.current) return;
+    sending.current = true;
+    const sent = await props.reply.onSend(trimmed).finally(() => {
+      sending.current = false;
+    });
+    if (sent) setText("");
   };
   return (
     <View className="gap-3">
@@ -206,7 +212,13 @@ export function InboxDecisionView(props: {
         </View>
       )}
       {props.notice === null ? null : (
-        <AppText className="text-sm text-foreground-muted">{props.notice}</AppText>
+        <AppText
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          className="text-sm text-foreground-muted"
+        >
+          {props.notice}
+        </AppText>
       )}
       {props.error === null ? null : (
         <AppText

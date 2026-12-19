@@ -1,8 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   type InboxBotName,
-  type InboxDraft,
-  type SentInboxDecision,
   createInboxEnvironmentAtoms,
   createMergedInboxAtom,
   findInboxItem,
@@ -15,16 +13,11 @@ import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
-import { directoryBots } from "./bot-directory.logic";
-import { useBotDirectory } from "./bot-directory";
+import { botEnvironment } from "./bots";
+import { inboxDecision as decisionStore, sentDecisionsAtom } from "./inbox-decision";
 import { environmentIdsAtom } from "./presentation";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
-
-const sentDecisionsAtom = Atom.make<ReadonlyArray<SentInboxDecision>>([]).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("mobile-inbox-sent-decisions"),
-);
 
 /** What one environment's server holds. */
 const serverListAtom = (environmentId: EnvironmentId) =>
@@ -78,18 +71,12 @@ export function useInboxEnvironmentOffline(environmentId: EnvironmentId) {
 
 /** The names of the bots of one environment, as the question of an item words them. */
 export function useInboxBotName(environmentId: EnvironmentId): InboxBotName {
-  const bots = directoryBots(useBotDirectory(environmentId));
-  return (botId) =>
-    botId === null ? null : (bots.find(({ bot }) => bot.id === botId)?.bot.name ?? null);
+  const bots = AsyncResult.getOrElse(
+    useAtomValue(botEnvironment.list({ environmentId, input: {} })),
+    () => [],
+  );
+  return (botId) => (botId === null ? null : (bots.find((bot) => bot.id === botId)?.name ?? null));
 }
-
-/** What the owner typed for an item whose send failed, and why, until it is sent again. */
-interface FailedSend {
-  readonly draft: InboxDraft | undefined;
-  readonly error: string | null;
-}
-const failedSends = new Map<string, FailedSend>();
-const failureKey = (environmentId: EnvironmentId, id: string) => `${environmentId}/${id}`;
 
 let pruning = false;
 /** Once the server publishes a decision it replaces the provisional one: forget the latter. */
@@ -103,35 +90,6 @@ function pruneSentDecisionsWhenPublished() {
   });
 }
 
-/**
- * Answering an item sends it to "Done" at once, before the server replies. `begin` keeps what
- * was typed; `rollback` brings the item back and keeps the draft and the error for `failed`.
- * A decision the server published wins over the provisional one.
- */
-export function inboxDecision(environmentId: EnvironmentId, item: InboxItem) {
-  const key = failureKey(environmentId, item.id);
-  const drop = () => {
-    const sent = appAtomRegistry.get(sentDecisionsAtom);
-    const decision = sent.find((d) => d.environmentId === environmentId && d.id === item.id);
-    appAtomRegistry.set(
-      sentDecisionsAtom,
-      sent.filter((d) => d !== decision),
-    );
-    return decision;
-  };
-  return {
-    begin: (outcome: SentInboxDecision["outcome"], draft?: InboxDraft) => {
-      pruneSentDecisionsWhenPublished();
-      failedSends.delete(key);
-      appAtomRegistry.set(sentDecisionsAtom, [
-        ...appAtomRegistry.get(sentDecisionsAtom),
-        { environmentId, id: item.id, outcome, doneAt: new Date().toISOString(), draft },
-      ]);
-    },
-    rollback: (error: string | null) => {
-      failedSends.set(key, { draft: drop()?.draft, error });
-    },
-    /** The draft and error of the last failed send, until the next attempt. */
-    failed: (): FailedSend | undefined => failedSends.get(key),
-  };
-}
+/** See `inboxDecision` in `inbox-decision.ts`; the first answer also starts the pruning. */
+export const inboxDecision = (environmentId: EnvironmentId, item: InboxItem) =>
+  decisionStore(environmentId, item, pruneSentDecisionsWhenPublished);

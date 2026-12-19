@@ -80,6 +80,7 @@ function useQuestionDecision(
   item: InboxQuestionItem,
   primaryLabel: string | null,
   send: Send,
+  fail: (message: string) => void,
 ): Decision {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
@@ -112,7 +113,9 @@ function useQuestionDecision(
                 ...recommended,
                 [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
               });
-              return answers === null ? Promise.resolve(false) : answer(answers, text);
+              if (answers !== null) return answer(answers, text);
+              fail(gt`Answer the other questions too.`);
+              return Promise.resolve(false);
             },
           },
     stop: {
@@ -292,19 +295,24 @@ function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBot
   const machineAway =
     useInboxEnvironmentOffline(environmentId) ||
     (presentation !== null && presentation.connection.phase !== "connected");
-  const denied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  // Merging a pull request needs the source-control scope, which the server checks.
+  const deniedOperate = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
+  const denied = deniedOperate && item.kind !== "pr-ready";
   const decision$ = inboxDecision(environmentId, item);
   const failed = decision$.failed();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(failed?.error ?? null);
 
+  // The store refuses a second answer for this item until the first settles, which a press
+  // before the next render would otherwise slip past.
   const send: Send = async (outcome, draft, run) => {
-    if (sending) return false;
+    if (!decision$.begin(outcome, draft)) return false;
     setSending(true);
     setError(null);
-    decision$.begin(outcome, draft);
-    const result = await run();
-    setSending(false);
+    const result = await run().finally(() => {
+      setSending(false);
+      decision$.settle();
+    });
     if (result._tag === "Success") return true;
     const message = isAtomCommandInterrupted(result)
       ? null
@@ -329,7 +337,12 @@ function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBot
     openLink,
     error,
     disabled: sending || denied,
-    notice: machineAway ? gt`${{ machine }} is offline.` : null,
+    fail: setError,
+    notice: machineAway
+      ? gt`${{ machine }} is offline.`
+      : denied
+        ? gt`You are not allowed to answer on ${{ machine }}.`
+        : null,
   };
 }
 
@@ -380,6 +393,7 @@ function QuestionDecision({ entry, item, layout, botName }: KindProps<InboxQuest
     item,
     frame.ask.primaryLabel,
     frame.send,
+    frame.fail,
   );
   return <DecisionBody frame={frame} decision={decision} layout={layout} />;
 }
