@@ -153,6 +153,8 @@ export const InboxPullRequestReadyItem = Schema.Struct({
     changedFiles: Schema.NullOr(NonNegativeInt),
     /** The commit the ready rule was checked on; merging from the inbox sends it as `expectedHeadSha`. */
     headSha: Schema.optionalKey(TrimmedNonEmptyString),
+    /** Why its bot could not merge it alone at `headSha`, in the host's words; it waits for the owner. */
+    mergeFailure: Schema.optionalKey(TrimmedNonEmptyString),
   }),
 });
 export type InboxPullRequestReadyItem = typeof InboxPullRequestReadyItem.Type;

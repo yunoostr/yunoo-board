@@ -68,11 +68,26 @@ Open **Settings → Bots** and pick the bot. With several environments, the list
 | **Instructions** | Who the bot is and how it works. Saved to `SOUL.md` and given to the bot at the start of every task.                                |
 | **Model**        | A Claude, Codex or OhMyPi model and an effort level for the bot's new tasks. Left empty, a task uses the model it was started with. |
 | **Permissions**  | How much the bot may do without asking. This is a regular [permission mode](./permission-modes.md); new bots get **Full access**.   |
+| **Merge alone**  | Off by default. Lets the bot merge its `risk:low` and `risk:medium` pull requests. See [Merging alone](#merging-alone).             |
 | **Projects**     | The projects the bot works on. A bot only sees the issues of its own projects, and a project is added when the bot gets work in it. |
 | **Skills**       | What the bot knows how to do.                                                                                                       |
 | **Memory**       | Shows the folder where the bot keeps its notes. See [Memory](#memory).                                                              |
 
 A bot's tasks run in a worktree of their own, never in your project's main checkout.
+
+### Merging alone
+
+With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-merges a pull request its own thread opened, in the project's repository, once it is [ready to merge](./inbox.md) and its ticket's issue is labelled `risk:low` or `risk:medium`. Right before the merge, Yunoo reads the issue's labels again from the tracker. The bot then says so in its thread. A pull request an agent linked to the thread, and one the bot fails to merge, come to your Inbox, the second with the reason.
+
+Only you can turn it on, from this page: no tool of the bot changes it. Whether the bot can write its own `bot.json` depends on its permission mode:
+
+| Mode                                  | Can the bot write its `bot.json`?                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Supervised**, **Auto-accept edits** | Only if you approve that write. Claude and Codex ask before writing outside the thread's folders, and OhMyPi asks before every action.                      |
+| **Auto**                              | Not blocked for sure. On Claude and Codex a model decides whether a write outside the worktree goes through. OhMyPi has no Auto and asks, as in Supervised. |
+| **Full access**                       | Yes. Claude, Codex and OhMyPi run without a sandbox, as you, so the bot can write any file you can. It could already merge with your credentials, though.   |
+
+The issue's labels have a similar limit. The bot's tools can't change the labels of an existing issue, but they can file an issue with labels (`create_issue`, Yunoo issues) and link or unlink the issues of its thread. A bot could unlink its issue and link one it filed as `risk:low`, which then is the ticket's issue. A bot in Full access can also change labels with your tracker's command line.
 
 ### Skills
 

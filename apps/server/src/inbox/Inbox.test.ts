@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   BotId,
   EventId,
+  type InboxEvent,
   type InboxItem,
   InboxItemId,
   type IssueDetail,
@@ -13,6 +14,8 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   ProjectId,
+  type PullRequestActionInput,
+  PullRequestOperationError,
   ProviderInstanceId,
   RunId,
   RuntimeRequestId,
@@ -39,6 +42,8 @@ import * as IssueService from "../issue/IssueService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
 import * as Inbox from "./Inbox.ts";
 
@@ -93,12 +98,15 @@ const issueDetail = (key: string, labels: ReadonlyArray<string>): IssueDetail =>
 const layerTracker = (
   labels: Readonly<Record<string, ReadonlyArray<string>>> = {},
   reads: Array<string> = [],
+  /** Labels changed on the tracker that only a read past the cache sees. */
+  relabelled: Readonly<Record<string, ReadonlyArray<string>>> = {},
 ) =>
   Layer.mock(IssueService.IssueService)({
     detail: (input) =>
       Effect.suspend(() => {
         reads.push(input.key);
-        const names = labels[input.key];
+        const names =
+          (input.refresh === true ? relabelled[input.key] : undefined) ?? labels[input.key];
         return names === undefined
           ? Effect.fail(
               new IssueOperationError({
@@ -132,8 +140,66 @@ const layerBots = (mergingAlone: ReadonlyArray<string> = []) =>
       }),
   });
 
-const layerInbox = (tracker = layerTracker(), bots = layerBots()) =>
-  Inbox.layer.pipe(Layer.provide(Layer.merge(tracker, bots)), Layer.provideMerge(layerStore));
+/** What the fake host merged and what the bots were told. */
+interface MergeLog {
+  readonly merges: Array<PullRequestActionInput>;
+  readonly told: Array<string>;
+  /** Done once a bot was told of a merge. */
+  readonly toldOnce: Deferred.Deferred<void>;
+}
+
+const mergeLog = (): MergeLog => ({ merges: [], told: [], toldOnce: Deferred.makeUnsafe() });
+
+/**
+ * A host that merges every pull request but those in `refusals`, which it refuses with their
+ * reason. Nothing reaches a real host.
+ */
+const layerMerges = (log: MergeLog = mergeLog(), refusals: Readonly<Record<number, string>> = {}) =>
+  Layer.merge(
+    Layer.mock(PullRequestService.PullRequestService)({
+      // The inbox project's checkout is acme/app on GitHub.
+      addressedProject: (projectId) =>
+        Effect.succeed({
+          id: projectId,
+          title: "Inbox",
+          workspaceRoot: "/workspace/app",
+          defaultModelSelection: null,
+          scripts: [],
+          repositoryIdentity: {
+            canonicalKey: "github.com/acme/app",
+            locator: {
+              source: "git-remote",
+              remoteName: "origin",
+              remoteUrl: "git@github.com:acme/app.git",
+            },
+          },
+          createdAt: "2026-12-01T00:00:00.000Z",
+          updatedAt: "2026-12-01T00:00:00.000Z",
+        }),
+      runAction: (input) =>
+        Effect.suspend(() => {
+          log.merges.push(input);
+          const detail = refusals[input.number];
+          return detail === undefined
+            ? Effect.undefined
+            : Effect.fail(new PullRequestOperationError({ operation: "runAction", detail }));
+        }),
+    }),
+    Layer.mock(ThreadManagementService.ThreadManagementService)({
+      // The inbox does not read what sending returns.
+      sendToThread: (input) =>
+        Effect.sync(() => log.told.push(input.text)).pipe(
+          Effect.andThen(Deferred.succeed(log.toldOnce, undefined)),
+          Effect.andThen(Effect.die("unread")),
+        ),
+    }),
+  );
+
+const layerInbox = (tracker = layerTracker(), bots = layerBots(), merges = layerMerges()) =>
+  Inbox.layer.pipe(
+    Layer.provide(Layer.mergeAll(tracker, bots, merges)),
+    Layer.provideMerge(layerStore),
+  );
 
 const providerInstanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
@@ -348,7 +414,9 @@ const seed = Effect.gen(function* () {
 });
 
 const boot = Effect.scoped(
-  Layer.build(Inbox.layer.pipe(Layer.provide(Layer.merge(layerTracker(), layerBots())))),
+  Layer.build(
+    Inbox.layer.pipe(Layer.provide(Layer.mergeAll(layerTracker(), layerBots(), layerMerges()))),
+  ),
 ).pipe(
   Effect.map((context) => Context.get(context, Inbox.Inbox)),
   Effect.tap((inbox) => inbox.rebuild),
@@ -1214,6 +1282,7 @@ it.effect(
   "leaves out a ready pull request its bot merges alone and counts it with the others",
   () => {
     const reads: Array<string> = [];
+    const log = mergeLog();
     const tracker = layerTracker(
       { "YB-20": ["risk:medium"], "YB-21": ["risk:high"], "YB-23": ["bug"] },
       reads,
@@ -1257,10 +1326,12 @@ it.effect(
       assert.strictEqual(list.badgeCount, 4);
       assert.strictEqual(list.othersCount, 1);
 
-      // Read again with the pull request unchanged, the issue is not.
+      // Read again with the pull request unchanged, the issue is not; YB-20 is read once more,
+      // past the cache, right before its merge.
       yield* inbox.refreshThread(ThreadId.make("thread:risk-medium"));
-      assert.deepStrictEqual(reads.toSorted(), ["YB-20", "YB-21", "YB-22", "YB-23"]);
-    }).pipe(Effect.provide(layerInbox(tracker, layerBots(["bea"]))));
+      yield* Deferred.await(log.toldOnce);
+      assert.deepStrictEqual(reads.toSorted(), ["YB-20", "YB-20", "YB-21", "YB-22", "YB-23"]);
+    }).pipe(Effect.provide(layerInbox(tracker, layerBots(["bea"]), layerMerges(log))));
   },
 );
 
@@ -1364,6 +1435,7 @@ it.effect("reads the risk without holding the inbox", () => {
 
 it.effect("keeps a risk:low pull request for the owner unless its bot may merge alone", () => {
   const reads: Array<string> = [];
+  const log = mergeLog();
   return Effect.gen(function* () {
     // ada has no right to merge alone, as every bot today; bea has it.
     yield* createThread(
@@ -1383,12 +1455,184 @@ it.effect("keeps a risk:low pull request for the owner unless its bot may merge 
     assert.deepStrictEqual(readyNumbers(list.items), [60]);
     assert.strictEqual(list.othersCount, 1);
     // Without the right, the tracker is not even asked.
-    assert.deepStrictEqual(reads, ["YB-61"]);
+    // Then once more, past the cache, right before its merge.
+    yield* Deferred.await(log.toldOnce);
+    assert.deepStrictEqual(reads, ["YB-61", "YB-61"]);
   }).pipe(
     Effect.provide(
       layerInbox(
         layerTracker({ "YB-60": ["risk:low"], "YB-61": ["risk:low"] }, reads),
         layerBots(["bea"]),
+        layerMerges(log),
+      ),
+    ),
+  );
+});
+
+/** Whether the event lists a pull request its bot failed to merge. */
+const failedMerge = (event: InboxEvent) =>
+  (event.type === "snapshot"
+    ? event.list.items
+    : event.type === "upserted"
+      ? [event.item]
+      : []
+  ).some((item) => item.kind === "pr-ready" && item.pullRequest.mergeFailure !== undefined);
+
+it.effect(
+  "merges alone only a risk:low or risk:medium pull request of a bot with the right",
+  () => {
+    const log = mergeLog();
+    return Effect.gen(function* () {
+      // ada has no right to merge alone; bea has it.
+      yield* createThread(
+        "merge-ada",
+        {
+          botId: BotId.make("ada"),
+          issues: [issueLink("YB-70", "Low for ada")],
+          pullRequests: [pullRequest(70, "passing")],
+        },
+        "interrupted",
+      );
+      yield* readyForIssue("merge-low", "YB-71", 71);
+      yield* readyForIssue("merge-high", "YB-72", 72);
+      yield* readyForIssue("merge-unlabelled", "YB-73", 73);
+      const inbox = yield* Inbox.Inbox;
+      yield* inbox.rebuild;
+      yield* Deferred.await(log.toldOnce);
+
+      assert.deepStrictEqual(log.merges, [
+        {
+          projectId: ProjectId.make("project:inbox"),
+          host: "github.com",
+          repository: "acme/app",
+          number: 71,
+          action: "merge",
+          mergeMethod: "squash",
+          expectedHeadSha: "head-71",
+        },
+      ]);
+      assert.include(log.told[0], "#71");
+      assert.deepStrictEqual(readyNumbers((yield* inbox.list).items), [70, 72, 73]);
+
+      // Read again while its snapshot still says open, the merged head is not merged twice.
+      yield* inbox.rebuild;
+      // A second merge would be forked by now; one turn lets it reach the host.
+      yield* Effect.yieldNow;
+      assert.strictEqual(log.merges.length, 1);
+    }).pipe(
+      Effect.provide(
+        layerInbox(
+          layerTracker({
+            "YB-70": ["risk:low"],
+            "YB-71": ["risk:low"],
+            "YB-72": ["risk:high"],
+            "YB-73": [],
+          }),
+          layerBots(["bea"]),
+          layerMerges(log),
+        ),
+      ),
+    );
+  },
+);
+
+it.effect("puts a pull request its bot failed to merge back in the inbox with the reason", () => {
+  const log = mergeLog();
+  return Effect.gen(function* () {
+    yield* readyForIssue("merge-conflict", "YB-80", 80);
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    yield* inbox.events.pipe(Stream.filter(failedMerge), Stream.runHead);
+    const list = yield* inbox.list;
+
+    const [item] = list.items;
+    assert.strictEqual(item?.kind === "pr-ready" && item.pullRequest.mergeFailure, "Conflict.");
+    assert.strictEqual(list.badgeCount, 1);
+    assert.strictEqual(list.othersCount, 0);
+    assert.deepStrictEqual(log.told, []);
+
+    // The same head is not tried again.
+    yield* inbox.rebuild;
+    // A second merge would be forked by now; one turn lets it reach the host.
+    yield* Effect.yieldNow;
+    assert.strictEqual(log.merges.length, 1);
+  }).pipe(
+    Effect.provide(
+      layerInbox(
+        layerTracker({ "YB-80": ["risk:medium"] }),
+        layerBots(["bea"]),
+        layerMerges(log, { 80: "Conflict." }),
+      ),
+    ),
+  );
+});
+
+/** A thread of bot bea on the issue `key` with `link` ready. */
+const readyLink = (name: string, key: string, link: ThreadPullRequestLink) =>
+  createThread(
+    name,
+    { botId: BotId.make("bea"), issues: [issueLink(key, name)], pullRequests: [link] },
+    "interrupted",
+  );
+
+it.effect("merges alone only a pull request its thread opened in the project's repository", () => {
+  const log = mergeLog();
+  return Effect.gen(function* () {
+    // Linked by an agent: it may be the pull request of another ticket.
+    yield* readyLink("agent-linked", "YB-90", { ...pullRequest(90, "passing"), source: "agent" });
+    // Opened in another repository: merging its number here would merge another pull request.
+    yield* readyLink("other-repo", "YB-91", {
+      ...pullRequest(91, "passing"),
+      repository: "acme/lib",
+      url: "https://github.com/acme/lib/pull/91",
+    });
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    yield* inbox.events.pipe(Stream.filter(failedMerge), Stream.runHead);
+
+    const list = yield* inbox.list;
+    assert.deepStrictEqual(readyNumbers(list.items), [90, 91]);
+    const failures = Object.fromEntries(
+      list.items.flatMap((item) =>
+        item.kind === "pr-ready" ? [[item.pullRequest.number, item.pullRequest.mergeFailure]] : [],
+      ),
+    );
+    assert.deepStrictEqual(failures, {
+      90: undefined,
+      91: "The pull request is not in this project's repository.",
+    });
+    assert.deepStrictEqual(log.merges, []);
+  }).pipe(
+    Effect.provide(
+      layerInbox(
+        layerTracker({ "YB-90": ["risk:low"], "YB-91": ["risk:low"] }),
+        layerBots(["bea"]),
+        layerMerges(log),
+      ),
+    ),
+  );
+});
+
+it.effect("does not merge a pull request whose issue turned risk:high just before", () => {
+  const log = mergeLog();
+  return Effect.gen(function* () {
+    yield* readyForIssue("turned-high", "YB-95", 95);
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+    yield* inbox.events.pipe(Stream.filter(failedMerge), Stream.runHead);
+
+    const [item] = (yield* inbox.list).items;
+    assert.strictEqual(
+      item?.kind === "pr-ready" && item.pullRequest.mergeFailure,
+      "Its issue is no longer labelled risk:low or risk:medium.",
+    );
+    assert.deepStrictEqual(log.merges, []);
+  }).pipe(
+    Effect.provide(
+      layerInbox(
+        layerTracker({ "YB-95": ["risk:low"] }, [], { "YB-95": ["risk:high"] }),
+        layerBots(["bea"]),
+        layerMerges(log),
       ),
     ),
   );

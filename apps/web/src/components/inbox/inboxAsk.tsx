@@ -124,9 +124,11 @@ export function useInboxReplyPlaceholder(item: InboxItem, botName: InboxBotName)
 }
 
 /** @public The context sentence of a ready pull request. */
-export function useInboxReadyContext(number: number) {
+export function useInboxReadyContext(number: number, mergeFailure?: string) {
   const m = useMessages();
-  return m(msg`Review is approved on the last commit of PR #${{ number }} and checks pass.`);
+  return mergeFailure === undefined
+    ? m(msg`Review is approved on the last commit of PR #${{ number }} and checks pass.`)
+    : m(msg`The bot could not merge PR #${{ number }} alone: ${{ reason: mergeFailure }}`);
 }
 
 /** @public used by Done in the next M2 issues */

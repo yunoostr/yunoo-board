@@ -137,3 +137,17 @@ it("shows the ticket line, the question as title and the pull request link in th
   await userEvent.click(screen.getByRole("button", { name: /#362 · Fix the login page/ }));
   expect(onOpenThread).toHaveBeenCalledOnce();
 });
+
+it("says why the bot could not merge a pull request alone", async () => {
+  await using screen = await renderDetail({
+    ...item,
+    pullRequest: {
+      ...item.pullRequest,
+      headSha: "abc123",
+      mergeFailure: "The head is now def456, not abc123. Review the new commits first.",
+    },
+  });
+  await expect
+    .element(screen.getByText(/The bot could not merge PR #362 alone: The head is now def456/))
+    .toBeInTheDocument();
+});
