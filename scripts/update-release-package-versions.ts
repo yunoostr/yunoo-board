@@ -59,64 +59,91 @@ const PackageJsonPrettyJson = fromJsonStringPretty(PackageJsonSchema);
 const decodePackageJson = Schema.decodeUnknownEffect(PackageJsonPrettyJson);
 const encodePackageJson = Schema.encodeEffect(PackageJsonPrettyJson);
 
+const writeManifestVersion = Effect.fn("writeManifestVersion")(function* (
+  filePath: string,
+  version: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const packageJsonText = yield* fs.readFileString(filePath).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ReleasePackageManifestError({
+          operation: "read",
+          filePath,
+          cause,
+        }),
+    ),
+  );
+  const packageJson = yield* decodePackageJson(packageJsonText).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ReleasePackageManifestError({
+          operation: "decode",
+          filePath,
+          cause,
+        }),
+    ),
+  );
+  if (packageJson.version === version) {
+    return false;
+  }
+
+  const packageJsonString = yield* encodePackageJson({ ...packageJson, version }).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ReleasePackageManifestError({
+          operation: "encode",
+          filePath,
+          cause,
+        }),
+    ),
+  );
+  yield* fs.writeFileString(filePath, `${packageJsonString}\n`).pipe(
+    Effect.mapError(
+      (cause) =>
+        new ReleasePackageManifestError({
+          operation: "write",
+          filePath,
+          cause,
+        }),
+    ),
+  );
+  return true;
+});
+
 export const updateReleasePackageVersions = Effect.fn("updateReleasePackageVersions")(function* (
   version: string,
   options: UpdateReleasePackageVersionsOptions = {},
 ) {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const rootDir = path.resolve(options.rootDir ?? process.cwd());
   let changed = false;
 
   for (const relativePath of releasePackageFiles) {
-    const filePath = path.join(rootDir, relativePath);
-    const packageJsonText = yield* fs.readFileString(filePath).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ReleasePackageManifestError({
-            operation: "read",
-            filePath,
-            cause,
-          }),
-      ),
-    );
-    const packageJson = yield* decodePackageJson(packageJsonText).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ReleasePackageManifestError({
-            operation: "decode",
-            filePath,
-            cause,
-          }),
-      ),
-    );
-    if (packageJson.version === version) {
-      continue;
+    if (yield* writeManifestVersion(path.join(rootDir, relativePath), version)) {
+      changed = true;
     }
-
-    const packageJsonString = yield* encodePackageJson({ ...packageJson, version }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ReleasePackageManifestError({
-            operation: "encode",
-            filePath,
-            cause,
-          }),
-      ),
-    );
-    yield* fs.writeFileString(filePath, `${packageJsonString}\n`).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ReleasePackageManifestError({
-            operation: "write",
-            filePath,
-            cause,
-          }),
-      ),
-    );
-    changed = true;
   }
 
+  return { changed };
+});
+
+export const mobilePackageFile = "apps/mobile/package.json";
+
+/** App Store and Play Store versions are plain `X.Y.Z`, so the prerelease and build suffixes go. */
+export const toMobileStoreVersion = (version: string): string => version.split(/[-+]/, 1)[0]!;
+
+// Kept apart from releasePackageFiles: desktop packaging restores those files and tags read them.
+export const updateMobileAppVersion = Effect.fn("updateMobileAppVersion")(function* (
+  version: string,
+  options: UpdateReleasePackageVersionsOptions = {},
+) {
+  const path = yield* Path.Path;
+  const rootDir = path.resolve(options.rootDir ?? process.cwd());
+  const changed = yield* writeManifestVersion(
+    path.join(rootDir, mobilePackageFile),
+    toMobileStoreVersion(version),
+  );
   return { changed };
 });
 
@@ -145,7 +172,9 @@ export const updateReleasePackageVersionsCommand = Command.make(
   "update-release-package-versions",
   {
     version: Argument.String("version").pipe(
-      Argument.withDescription("Release version to write into each releasable package.json."),
+      Argument.withDescription(
+        "Release version to write into each releasable package.json and the mobile app.",
+      ),
     ),
     root: Flag.String("root").pipe(
       Flag.withDescription("Workspace root used to resolve the release package manifests."),
@@ -157,9 +186,11 @@ export const updateReleasePackageVersionsCommand = Command.make(
     ),
   },
   ({ version, root, githubOutput }) =>
-    updateReleasePackageVersions(version, {
-      rootDir: Option.getOrUndefined(root),
-    }).pipe(
+    Effect.all([
+      updateReleasePackageVersions(version, { rootDir: Option.getOrUndefined(root) }),
+      updateMobileAppVersion(version, { rootDir: Option.getOrUndefined(root) }),
+    ]).pipe(
+      Effect.map(([packages, mobile]) => ({ changed: packages.changed || mobile.changed })),
       Effect.tap(({ changed }) =>
         changed
           ? Effect.void

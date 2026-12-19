@@ -3,6 +3,7 @@ import type { ExpoConfig } from "expo/config";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { CHANNEL_ICONS } from "../../scripts/lib/channel-icons.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { version } from "./package.json";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -213,7 +214,8 @@ const config: ExpoConfig = {
   slug: "yunoo",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.YUNOO_MOBILE_VERSION ?? "2.5.0",
+  // Release jobs write it into package.json through scripts/update-release-package-versions.ts.
+  version,
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",
