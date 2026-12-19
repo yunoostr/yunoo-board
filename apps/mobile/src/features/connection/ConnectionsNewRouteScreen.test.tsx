@@ -10,6 +10,7 @@ const { Children, harness } = vi.hoisted(() => ({
     pendingConnectionError: null as string | null,
     connectPress: vi.fn(),
     isFocused: true,
+    cameraPermission: null as { granted: boolean; canAskAgain: boolean } | null,
     navigation: {
       canGoBack: () => true,
       goBack: vi.fn(),
@@ -27,13 +28,6 @@ vi.mock("react-native", () => ({
   Linking: { openSettings: vi.fn() },
   StyleSheet: { absoluteFill: {} },
 }));
-vi.mock("react-native-svg", () => ({
-  default: Children,
-  Defs: Children,
-  RadialGradient: Children,
-  Rect: () => null,
-  Stop: () => null,
-}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@react-navigation/native", () => ({
   StackActions: { replace: vi.fn() },
@@ -44,7 +38,7 @@ vi.mock("@react-navigation/native", () => ({
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
 vi.mock("expo-camera", () => ({
   CameraView: () => null,
-  useCameraPermissions: () => [null, vi.fn()],
+  useCameraPermissions: () => [harness.cameraPermission, vi.fn()],
 }));
 vi.mock("expo-haptics", () => ({
   notificationAsync: harness.haptics,
@@ -71,30 +65,23 @@ vi.mock("../../components/ui/AppText", () => ({
     />
   ),
 }));
-vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: () => null }));
-vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
-vi.mock("../../lib/useUniwindTheme", () => ({ useUniwindTheme: () => ({}) }));
-vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
-  useAppearancePreferences: () => ({ themeAppearance: "dark" }),
-}));
-vi.mock("../settings/components/SettingsScreen", () => ({
-  SettingsScreen: ({
-    children,
-    actions,
+vi.mock("../../components/ui/Button", () => ({
+  Button: ({
+    label,
+    disabled,
+    onPress,
   }: {
-    children?: ReactNode;
-    actions?: ReadonlyArray<{ disabled?: boolean; onPress?: () => void }>;
+    label: string;
+    disabled?: boolean;
+    onPress: () => void;
   }) => (
-    <>
-      <button
-        aria-label="submit"
-        disabled={actions?.[0]?.disabled}
-        onClick={actions?.[0]?.onPress}
-      />
-      {children}
-    </>
+    <button disabled={disabled} onClick={onPress}>
+      {label}
+    </button>
   ),
 }));
+vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
+vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../settings/settings-navigation", () => ({
   leaveSettingsPage: harness.leaveSettingsPage,
   openSettings: vi.fn(),
@@ -134,7 +121,7 @@ it("splits a pasted pairing link and preserves the code during address edits", (
   try {
     act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
     const address = container.querySelector<HTMLInputElement>('input[aria-label="Address"]')!;
-    const code = container.querySelector<HTMLInputElement>('input[aria-label="Code"]')!;
+    const code = container.querySelector<HTMLInputElement>('input[aria-label="Pairing code"]')!;
     const enter = (input: HTMLInputElement, value: string) => {
       act(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
@@ -156,6 +143,51 @@ it("splits a pasted pairing link and preserves the code during address edits", (
       expect(address.value).toBe(value);
       expect(code.value).toBe("replacement-code");
     }
+  } finally {
+    act(() => root.unmount());
+  }
+});
+
+it("shows the camera-denied message and keeps the address fields usable", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  harness.cameraPermission = { granted: false, canAskAgain: false };
+  const container = document.createElement("div");
+  const root = createRoot(container);
+
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    expect(container.textContent).toContain("Yunoo can't access the camera.");
+    expect(container.textContent).toContain("Open Settings");
+    expect(container.querySelector('input[aria-label="Address"]')).not.toBeNull();
+  } finally {
+    harness.cameraPermission = null;
+    act(() => root.unmount());
+  }
+});
+
+it("keeps the add button disabled until the address and the code are filled", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+
+  try {
+    act(() => root.render(<ConnectionsNewRouteScreen route={{ params: undefined }} />));
+    const add = () =>
+      [...container.querySelectorAll("button")].find((b) => b.textContent === "Add environment")!;
+    const enter = (label: string, value: string) =>
+      act(() => {
+        const input = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          input,
+          value,
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    expect(add().disabled).toBe(true);
+    enter("Address", "atelier.tail8c2e.ts.net");
+    expect(add().disabled).toBe(true);
+    enter("Pairing code", "ABC123");
+    expect(add().disabled).toBe(false);
   } finally {
     act(() => root.unmount());
   }
