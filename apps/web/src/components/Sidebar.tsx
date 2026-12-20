@@ -287,7 +287,7 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
-import { withoutBotThreads } from "./sidebar/botStatus";
+import { withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {

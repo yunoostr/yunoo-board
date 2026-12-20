@@ -155,6 +155,7 @@ import Migration0142 from "./Migrations/142_DropLegacyImports.ts";
 import Migration0143 from "./Migrations/143_DropCloudRelayLeftovers.ts";
 import Migration0144 from "./Migrations/144_ScheduledTaskBotId.ts";
 import Migration0145 from "./Migrations/145_LinearWorkspaces.ts";
+import Migration0146 from "./Migrations/146_PushDevices.ts";
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -303,6 +304,7 @@ const migrationEntries = [
   [143, "DropCloudRelayLeftovers", Migration0143],
   [144, "ScheduledTaskBotId", Migration0144],
   [145, "LinearWorkspaces", Migration0145],
+  [146, "PushDevices", Migration0146],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

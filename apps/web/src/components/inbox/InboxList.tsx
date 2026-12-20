@@ -1,16 +1,17 @@
+import {
+  type EnvironmentInboxItem,
+  type InboxBotName,
+  type InboxItemRef,
+  isInboxItemRef,
+} from "@yunoo/client-runtime/state/inbox";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
-import {
-  type EnvironmentInboxItem,
-  type InboxItemRef,
-  environmentKey,
-  isInboxItemRef,
-} from "./inbox.logic";
-import { type InboxBotName, useInboxAskText, useInboxDecisionText } from "./inboxAsk";
+import { environmentKey } from "./inbox.logic";
+import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
 import { inboxBouilleState } from "./inboxKind";
 
 function InboxRow(props: {

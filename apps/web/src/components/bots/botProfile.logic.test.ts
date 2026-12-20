@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { BotId, BotMessageId, ThreadId, type BotMessage } from "@yunoo/contracts";
 
-import type { BotThread } from "../sidebar/botStatus";
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   botActivityFeed,
   botMailState,

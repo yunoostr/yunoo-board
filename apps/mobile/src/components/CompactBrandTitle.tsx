@@ -53,6 +53,14 @@ export function CompactBrandTitle(
       ]}
     >
       <YunooWordmark height={Math.round(22 * scale)} />
+      <Text
+        allowFontScaling={props.allowFontScaling}
+        maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
+        className="font-yunoo-bold text-foreground"
+        style={{ fontSize: 20 * scale, letterSpacing: -0.4 * scale }}
+      >
+        Yunoo
+      </Text>
       {showStage ? (
         <View
           className="rounded-full bg-subtle px-1.5 py-0.5"

@@ -132,6 +132,8 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as PushDevices from "./push/PushDevices.ts";
+import * as PushNotifier from "./push/PushNotifier.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -700,8 +702,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       Layer.effectDiscard(BotMail.start).pipe(
         Layer.provideMerge(BotMail.layer),
         Layer.provideMerge(
-          Layer.effectDiscard(Inbox.start).pipe(
+          Layer.effectDiscard(Effect.andThen(Inbox.start, PushNotifier.start)).pipe(
             Layer.provideMerge(Inbox.layer),
+            Layer.provide(PushDevices.layer),
             Layer.provide(ProjectionStoreV2.layer),
             // The risk labels of a ready pull request's issue.
             Layer.provide(layerIssueService),
@@ -723,6 +726,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
+  PushDevices.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
   Layer.provideMerge(layerOrchestrationApplication),

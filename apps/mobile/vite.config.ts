@@ -4,6 +4,8 @@ import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
 const reactTests = [
+  "src/features/inbox/ThreadInboxDecision.test.tsx",
+  "src/state/thread-inbox-decision.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
@@ -45,6 +47,7 @@ const reactTests = [
   "src/native/V5StackHeader.ios.test.tsx",
   "src/native/createV5StackNavigator.ios.test.tsx",
   "src/native/useRetryingImageSource.test.tsx",
+  "src/state/bot-directory.test.tsx",
   "src/state/queries.debounce.test.tsx",
   "src/state/use-vcs-action-state.test.tsx",
   "src/features/terminal/useTerminalExitNavigation.test.tsx",
@@ -53,6 +56,7 @@ const reactTests = [
   "src/features/threads/useThreadListV2.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
   "src/features/connection/ConnectionsNewRouteScreen.test.tsx",
+  "src/features/welcome/WorkspaceHomeScreen.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
   "src/widgets/SubscriptionUsageCoordinator.test.tsx",

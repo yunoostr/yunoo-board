@@ -155,6 +155,7 @@ import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
+import * as PushDevices from "./push/PushDevices.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
@@ -1944,6 +1945,7 @@ export const layerWsRpc = (
       const bots = yield* Bots.Bots;
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
+      const pushDevices = yield* PushDevices.PushDevices;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const workflows = yield* Workflows.Workflows;
@@ -3157,6 +3159,9 @@ export const layerWsRpc = (
         [WS_METHODS.inboxSubscribe]: (_input) => inbox.events,
         [WS_METHODS.inboxMarkRead]: (input) => inbox.markRead(input),
         [WS_METHODS.inboxMarkDone]: (input) => inbox.markDone(input),
+        [WS_METHODS.pushRegister]: (input) => pushDevices.register(currentSessionId, input),
+        [WS_METHODS.pushUnregister]: (input) => pushDevices.unregister(currentSessionId, input),
+        [WS_METHODS.pushSetKinds]: (input) => pushDevices.setKinds(currentSessionId, input),
         [WS_METHODS.yunooIssuesList]: (input) =>
           yunooIssues.list(input, OWNER).pipe(Effect.map((issues) => ({ issues }))),
         [WS_METHODS.yunooIssuesSubscribe]: (_input) => yunooIssues.events,

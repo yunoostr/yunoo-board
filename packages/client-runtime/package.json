@@ -3,6 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./bouille/drawing": {
+      "types": "./src/bouille/drawing.ts",
+      "default": "./src/bouille/drawing.ts"
+    },
+    "./bouille/engine": {
+      "types": "./src/bouille/engine.ts",
+      "default": "./src/bouille/engine.ts"
+    },
     "./read-aloud": "./src/readAloud.ts",
     "./navigation-entries": {
       "types": "./src/navigationEntries.ts",
@@ -260,6 +268,10 @@
       "types": "./src/state/botMail.ts",
       "default": "./src/state/botMail.ts"
     },
+    "./state/botStatus": {
+      "types": "./src/state/botStatus.ts",
+      "default": "./src/state/botStatus.ts"
+    },
     "./state/bots": {
       "types": "./src/state/bots.ts",
       "default": "./src/state/bots.ts"
@@ -267,6 +279,10 @@
     "./state/inbox": {
       "types": "./src/state/inbox.ts",
       "default": "./src/state/inbox.ts"
+    },
+    "./state/push": {
+      "types": "./src/state/push.ts",
+      "default": "./src/state/push.ts"
     },
     "./state/yunooIssues": {
       "types": "./src/state/yunooIssues.ts",

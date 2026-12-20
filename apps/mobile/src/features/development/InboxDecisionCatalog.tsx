@@ -1,0 +1,197 @@
+import { type EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
+import { EnvironmentId, InboxItem } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
+import { View } from "react-native";
+
+import { AppText } from "../../components/ui/AppText";
+import { InboxDecision } from "../inbox/InboxDecision";
+import { InboxDecisionView } from "../inbox/InboxDecisionView";
+
+const environmentId = EnvironmentId.make("catalog-environment");
+const BOT_NAMES: Record<string, string> = { arthur: "Arthur", romane: "Romane" };
+const botName = (botId: string | null) => (botId === null ? null : (BOT_NAMES[botId] ?? null));
+
+const base = {
+  threadId: "catalog-thread",
+  botId: "romane",
+  projectId: "catalog-project",
+  title: "Date picker",
+  createdAt: "2026-12-19T10:48:00.000Z",
+  readAt: null,
+  doneAt: null,
+};
+
+const decode = Schema.decodeSync(InboxItem);
+const entry = (item: InboxItem): EnvironmentInboxItem => ({ environmentId, item });
+
+const question = entry(
+  decode({
+    ...base,
+    id: "catalog-question",
+    kind: "question",
+    requestId: "catalog-request",
+    responseCapability: "live",
+    summary: "Romane needs a choice before she continues the migration.",
+    questions: [
+      {
+        id: "q1",
+        header: "Migration",
+        question: "Which way do I run the migration?",
+        options: [
+          {
+            label: "Before the deploy (Recommended)",
+            description: "Locks the table for a minute.",
+          },
+          { label: "After the deploy", description: "The old code keeps reading the old column." },
+        ],
+      },
+    ],
+    ask: { type: "answer", recommended: { q1: [0] } },
+  }),
+);
+
+const approval = entry(
+  decode({
+    ...base,
+    id: "catalog-approval",
+    kind: "approval",
+    requestId: "catalog-approval-request",
+    requestKind: "command",
+    command: "pnpm run db:migrate",
+    reason: "Applies the migration to the local database.",
+    worktreePath: null,
+    runtimeMode: "approval-required",
+    options: [{ decision: "accept", label: "Allow" }],
+    projectRules: { rules: ["Bash(pnpm run db:migrate:*)"], file: ".claude/settings.local.json" },
+    summary: "pnpm run db:migrate",
+    ask: { type: "approve" },
+  }),
+);
+
+const pullRequestReady = entry(
+  decode({
+    ...base,
+    id: "catalog-pull-request",
+    kind: "pr-ready",
+    summary: "",
+    ticket: {
+      source: "issue",
+      key: "COU-859",
+      label: "COU-859",
+      title: "Date picker",
+      url: null,
+    },
+    pullRequest: {
+      url: "https://github.com/acme/app/pull/362",
+      host: "github.com",
+      repository: "acme/app",
+      number: 362,
+      title: "Add the date picker",
+      headBranch: "arthur/date-picker",
+      baseBranch: "main",
+      reviewDecision: "approved",
+      additions: 214,
+      deletions: 31,
+      changedFiles: 9,
+      headSha: "9f3c2d1",
+    },
+    ask: { type: "merge", number: 362 },
+  }),
+);
+
+const betweenBots = entry(
+  decode({
+    ...base,
+    id: "catalog-between-bots",
+    kind: "between-bots",
+    exchangeId: "catalog-exchange",
+    messages: [],
+    summary: "Arthur and Romane reached their message limit on the date picker review.",
+    ask: { type: "let-continue", fromBotId: "arthur", toBotId: "romane" },
+  }),
+);
+
+const issuePlan = entry(
+  decode({
+    ...base,
+    id: "catalog-issue-plan",
+    kind: "issue-plan",
+    issueId: "catalog-issue",
+    identifier: "COU-859",
+    plan: "1. Add the picker.\n2. Wire it to the form.",
+    summary: "Romane posted her plan for COU-859.",
+    ask: { type: "approve-plan", identifier: "COU-859" },
+  }),
+);
+
+function Fiche(props: { readonly title: string; readonly children: React.ReactNode }) {
+  return (
+    <View className="gap-3">
+      <AppText className="px-1 text-lg font-yunoo-semibold">{props.title}</AppText>
+      <View className="rounded-3xl border border-border-subtle bg-card py-5">{props.children}</View>
+    </View>
+  );
+}
+
+const noop = () => undefined;
+
+/** The decision block of every kind of item, in the layouts and states the app shows it. */
+export function InboxDecisionCatalog() {
+  return (
+    <View className="gap-6">
+      <Fiche title="Question">
+        <InboxDecision entry={question} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Approval">
+        <InboxDecision entry={approval} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Pull request ready">
+        <InboxDecision entry={pullRequestReady} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Between bots">
+        <InboxDecision entry={betweenBots} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Issue plan">
+        <InboxDecision entry={issuePlan} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Row layout, as in a chat">
+        <InboxDecision entry={pullRequestReady} layout="row" botName={botName} />
+      </Fiche>
+      <Fiche title="Machine offline">
+        <InboxDecisionView
+          layout="stack"
+          question="Merge PR #362?"
+          context={null}
+          onOpenLink={noop}
+          primary={{ label: "Merge", onPress: noop }}
+          reply={{
+            placeholder: "Your reply to Romane",
+            restored: undefined,
+            onSend: async () => true,
+          }}
+          stop={{ label: "Stop", onPress: noop }}
+          disabled={false}
+          notice="portable is offline."
+          error={null}
+        />
+      </Fiche>
+      <Fiche title="Failed send">
+        <InboxDecisionView
+          layout="stack"
+          question="Merge PR #362?"
+          context={null}
+          onOpenLink={noop}
+          primary={{ label: "Merge", onPress: noop }}
+          reply={{
+            placeholder: "Your reply to Romane",
+            restored: "Wait for Léa's review",
+            onSend: async () => false,
+          }}
+          disabled={false}
+          notice={null}
+          error="The answer was not sent"
+        />
+      </Fiche>
+    </View>
+  );
+}

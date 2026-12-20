@@ -1,8 +1,16 @@
+import {
+  BOUILLE_ACCESSORIES,
+  BOUILLE_STATES,
+  type BouilleState,
+} from "@yunoo/client-runtime/bouille/drawing";
+import { YUNOO_COLORS } from "@yunoo/contracts";
 import { NativeAppBarExample } from "./NativeAppBarExample";
+import { Bouille } from "../../components/Bouille";
+import { InboxDecisionCatalog } from "./InboxDecisionCatalog";
 import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
 import { useNavigation } from "@react-navigation/native";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,6 +37,10 @@ import * as Dialog from "../../components/ui/Dialog";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
 
+const BOUILLE_SIZES = [24, 40, 96] as const;
+const BOUILLE_STATE_OPTIONS = BOUILLE_STATES.map((value) => ({ value, label: value }));
+const BOUILLE_PLAY_MS = 6000;
+
 const CHOICES = [
   { value: "overview", label: "Overview" },
   { value: "activity", label: "Activity" },
@@ -46,8 +58,23 @@ export function ComponentCatalogScreen() {
   const [search, setSearch] = useState("");
   const [sheet, setSheet] = useState(false);
   const [notice, setNotice] = useState(true);
+  const [bouilleState, setBouilleState] = useState<BouilleState>("idle");
+  const [bouillePlaying, setBouillePlaying] = useState(false);
   const searchRef = useRef<TextInputInstance>(null);
   const announceAction = () => setNotice(true);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- an interval is an external clock
+  useEffect(() => {
+    if (!bouillePlaying) return;
+    const timer = setInterval(
+      () =>
+        setBouilleState((current) => {
+          const next = BOUILLE_STATES.indexOf(current) + 1;
+          return BOUILLE_STATES[next % BOUILLE_STATES.length]!;
+        }),
+      BOUILLE_PLAY_MS,
+    );
+    return () => clearInterval(timer);
+  }, [bouillePlaying]);
   const confirm = () => {
     Dialog.confirm({
       title: "Discard changes?",
@@ -94,6 +121,8 @@ export function ComponentCatalogScreen() {
             { value: "controls", label: "Controls" },
             { value: "forms", label: "Forms" },
             { value: "feedback", label: "Feedback" },
+            { value: "bouilles", label: "Bouilles" },
+            { value: "inbox", label: "Inbox" },
           ]}
           selected={page}
           onSelect={setPage}
@@ -269,6 +298,78 @@ export function ComponentCatalogScreen() {
                 onPress={() => setSheet(true)}
               />
             </View>
+          </View>
+        ) : null}
+        {page === "inbox" ? <InboxDecisionCatalog /> : null}
+        {page === "bouilles" ? (
+          <View className="gap-6">
+            <View className="gap-3">
+              <AppText className="text-lg font-yunoo-semibold">{`Animation: ${bouilleState}`}</AppText>
+              <SegmentedControl
+                options={BOUILLE_STATE_OPTIONS}
+                selected={bouilleState}
+                onSelect={setBouilleState}
+                size="compact"
+              />
+              <ListToggleRow
+                label="Play every state"
+                value={bouillePlaying}
+                onValueChange={setBouillePlaying}
+              />
+              <View className="flex-row items-end gap-6">
+                {BOUILLE_SIZES.map((size) => (
+                  <Bouille
+                    key={size}
+                    color={YUNOO_COLORS[0]}
+                    accessory="headphones"
+                    state={bouilleState}
+                    size={size}
+                    tappable={size === 96}
+                  />
+                ))}
+              </View>
+            </View>
+            {BOUILLE_SIZES.map((size) => (
+              <View key={size} className="gap-3">
+                <AppText className="text-lg font-yunoo-semibold">{`${size} px`}</AppText>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {YUNOO_COLORS.map((color) => (
+                    <Bouille
+                      key={color}
+                      color={color}
+                      accessory="glasses"
+                      state="idle"
+                      size={size}
+                      still
+                    />
+                  ))}
+                </View>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {BOUILLE_ACCESSORIES.map((accessory) => (
+                    <Bouille
+                      key={accessory}
+                      color={YUNOO_COLORS[0]}
+                      accessory={accessory}
+                      state="idle"
+                      size={size}
+                      still
+                    />
+                  ))}
+                </View>
+                <View className="flex-row flex-wrap items-end gap-3">
+                  {BOUILLE_STATES.map((state) => (
+                    <Bouille
+                      key={state}
+                      color={YUNOO_COLORS[0]}
+                      accessory="headphones"
+                      state={state}
+                      size={size}
+                      still
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
       </ScreenScrollView>

@@ -78,6 +78,29 @@ Every push and run notifies the account that triggered it, so keep CI quiet.
 - Put extra `git worktree add` checkouts next to the current worktree, not in `/tmp`, and remove them when done.
 - Kill a port owner only after confirming `/proc/<pid>/cwd` is your worktree.
 
+## Workspaces
+
+[`orca.yaml`](../../orca.yaml) gives each Orca workspace (a linked worktree) two hooks. Orca reads the file from the main checkout and runs each hook with bash, from the workspace, with `ORCA_ROOT_PATH` (main checkout), `ORCA_WORKTREE_PATH` (workspace) and `ORCA_WORKSPACE_NAME` set. The hooks run the main checkout's copy of the scripts, `$ORCA_ROOT_PATH/scripts/workspace/*.sh`, so a workspace branched before the scripts existed is still set up and archived, and the scripts find the workspace through `ORCA_WORKTREE_PATH`.
+
+- **Setup** ([`scripts/workspace/setup.sh`](../../scripts/workspace/setup.sh)) runs in a terminal tab after Orca creates a workspace, when the repo's setup policy allows it (`orca worktree create --setup run` forces it). It runs `scripts/setup-worktree.ts` (`vp i --frozen-lockfile` against the shared pnpm store, the `.yunoo/setup-*` markers, the `.env` link), then copies the main checkout's other `.env*` files that git ignores and the workspace lacks. Typecheck and tests need nothing else. A rerun skips the install while `.yunoo/setup-done` is newer than `pnpm-lock.yaml`, and still restores the `.env` link.
+- **Archive** ([`scripts/workspace/archive.sh`](../../scripts/workspace/archive.sh)) runs before Orca removes a workspace. The app runs it; the CLI only with `orca worktree rm --run-hooks`. Orca stops it after 120 s, and a failed archive blocks the removal unless `--allow-failed-archive-hook` is passed. It refuses to run on the main checkout. It is destructive by design:
+  - It stops **every** process whose working directory is in the workspace, by PID: Metro, dev servers, an emulator started there, and the shells of the workspace's terminal tabs. Only the processes that called it, and the rest of its own pipeline (`| tee`), are spared.
+  - It deletes **everything git ignores** in the workspace: `node_modules`, `dist`, caches, prebuilt `ios/` and `android/`, `.expo`, ignored nested repositories, ignored local files such as notes or `.claude/settings.local.json`, and `.env` files, edited or not. Tracked files and untracked files that git does not ignore stay. Because deleting `node_modules` can take over 120 s, the ignored entries are renamed into `../.<workspace>.archived.XXXXXX` and deleted in the background; a folder left there by a cut run goes on the next archive.
+  - It removes the compose projects that have a container running from the workspace, when all their containers do (containers, networks, volumes; never images), the simulators and AVD named as below, and the Xcode build folders whose `info.plist` points into the workspace: default DerivedData and the `yunoo-native-client-*` folders of `mobile:install` in `$TMPDIR`.
+  - It prints a `Left:` line for anything it cannot tie to the workspace, and the space freed.
+
+Run either by hand from the workspace: `scripts/workspace/setup.sh`, `scripts/workspace/archive.sh`. Start with `scripts/workspace/archive.sh --dry-run`, which lists what would go and changes nothing, and archive only a workspace you are about to delete.
+
+Name what you create for one workspace after its folder name (`basename` of the workspace path; setup prints the names):
+
+| Resource        | Name                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| iOS simulator   | `yunoo-ws-<workspace>` or `yunoo-ws-<workspace> <model>`, e.g. `yunoo-ws-yb-377-workspace iPhone 17 Pro` |
+| Android AVD     | `yunoo-ws-<workspace>`, keeping only `A-Z a-z 0-9 . _ -`                                                 |
+| Compose project | Any name, started from the workspace, so its containers record it as their working directory             |
+
+The shared `yunoo-mobile` AVD and other simulators are never removed, nor a compose project with a container elsewhere, Docker images, `~/.gradle`, the pnpm store or Metro's `$TMPDIR/metro-cache`, which every workspace shares.
+
 ## Before calling frontend work done
 
 Most defects here are a change that works on the tested path and is missing elsewhere. Check each entry and say which applied:
@@ -163,4 +186,4 @@ A dev desktop app's version is Electron's, so it asks the server for no release 
 
 ## Main alert
 
-`.github/workflows/main-alert.yml` runs when CI, Release or VPS install finishes. It reads the latest finished run of each on `main` (Release: on a `v*` tag) and compares the red ones (failure, timeout, startup failure; never cancelled) with the issue "main is red". It opens the issue, mentioning the owner, comments when the set of red workflows changes, and closes it when none is red. The decision is `.github/scripts/main-alert.cjs`; `node --test .github/scripts/main-alert.test.cjs` checks it with JSON runs and a fake `gh`.
+`.github/workflows/main-alert.yml` runs when CI, Release or VPS install finishes. It reads the latest finished run of each on `main` (Release: on a `v*` tag) and compares the red ones (failure, timeout, startup failure; never cancelled) with the issue "main is red". It opens the issue, mentioning the owner, comments when the set of red workflows changes, and closes it when none is red. The decision is `.github/scripts/main-alert.cjs`; `node --test .github/scripts/main-alert.test.cjs` checks it with JSON runs and a fake `gh`. It does not watch **Release mobile**, whose failures show only in its own runs ([mobile job](03_release.md#the-mobile-job)).

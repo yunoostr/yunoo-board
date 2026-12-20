@@ -143,6 +143,7 @@ try {
   ]) {
     assertPackageVersion(NodePath.resolve(tempRoot, relativePath), "9.9.9-smoke.0");
   }
+  assertPackageVersion(NodePath.resolve(tempRoot, "apps/mobile/package.json"), "9.9.9");
 
   Effect.runSync(Console.log("Release smoke checks passed."));
 } finally {

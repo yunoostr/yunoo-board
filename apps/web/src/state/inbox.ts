@@ -1,16 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createInboxEnvironmentAtoms } from "@yunoo/client-runtime/state/inbox";
-import { type EnvironmentId, type InboxItem, inboxBadgeCount } from "@yunoo/contracts";
-import { Atom } from "effect/reactivity";
-
 import {
   type EnvironmentInboxItem,
   type InboxDraft,
   type SentInboxDecision,
+  createInboxEnvironmentAtoms,
   mergeEnvironmentInbox,
   unpublishedDecisions,
   withSentDecisions,
-} from "../components/inbox/inbox.logic";
+} from "@yunoo/client-runtime/state/inbox";
+import { type EnvironmentId, type InboxItem, inboxBadgeCount } from "@yunoo/contracts";
+import { Atom } from "effect/reactivity";
+
 import { toastManager } from "../components/ui/toast";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

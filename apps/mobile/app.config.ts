@@ -3,6 +3,7 @@ import type { ExpoConfig } from "expo/config";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { CHANNEL_ICONS } from "../../scripts/lib/channel-icons.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { version } from "./package.json";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -16,7 +17,17 @@ const isIosPersonalTeamBuild = repoEnv.YUNOO_IOS_PERSONAL_TEAM === "1";
 
 const expoOwner = repoEnv.YUNOO_EXPO_OWNER?.trim() || undefined;
 const easProjectId = repoEnv.YUNOO_EAS_PROJECT_ID?.trim() || undefined;
-const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim() || undefined;
+const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim().toUpperCase() || undefined;
+
+// Same rule as scripts/build-desktop-artifact.ts.
+const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
+
+// eas.json sets YUNOO_IOS_SIGNED_BUILD on device profiles, so the check runs before EAS uploads anything.
+if (repoEnv.YUNOO_IOS_SIGNED_BUILD === "1" && !APPLE_TEAM_ID_PATTERN.test(appleTeamId ?? "")) {
+  throw new Error(
+    `YUNOO_APPLE_TEAM_ID must be an Apple Developer Team ID of 10 characters, uppercase letters and digits only, for signed iOS builds (got ${appleTeamId?.length ?? 0} characters): without it Xcode falls back to a Personal Team, which cannot sign App Groups. Set it in the EAS environment of this profile, or in the root .env.local.`,
+  );
+}
 
 const personalTeamBundleIdentifier = repoEnv.YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID?.trim();
 const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
@@ -203,7 +214,8 @@ const config: ExpoConfig = {
   slug: "yunoo",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  version: repoEnv.YUNOO_MOBILE_VERSION ?? "2.5.0",
+  // Release jobs write it into package.json through scripts/update-release-package-versions.ts.
+  version,
   orientation: "portrait",
   icon: variant.assets.appIcon,
   userInterfaceStyle: "automatic",

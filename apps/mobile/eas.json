@@ -10,17 +10,27 @@
         "APP_VARIANT": "development",
         "NODE_OPTIONS": "--max-old-space-size=4096"
       },
+      "environment": "development",
       "developmentClient": true,
       "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
       "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "1"
+        }
       }
     },
     "development-simulator": {
       "extends": "development",
       "ios": {
         "simulator": true,
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "0"
+        }
       }
     },
     "preview": {
@@ -32,7 +42,10 @@
       "environment": "preview",
       "distribution": "internal",
       "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "1"
+        }
       }
     },
     "preview:dev": {
@@ -48,14 +61,19 @@
         "buildType": "apk"
       },
       "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "1"
+        }
       }
     },
     "testflight": {
       "extends": "production",
       "env": {
-        "YUNOO_MOBILE_VERSION": "3.0.0"
-      }
+        "APP_VARIANT": "preview"
+      },
+      "environment": "preview",
+      "distribution": "store"
     },
     "production": {
       "corepack": true,
@@ -70,13 +88,19 @@
         "gradleCommand": ":app:bundleRelease -x lintVitalAnalyzeRelease -x lintVitalRelease"
       },
       "ios": {
-        "image": "macos-tahoe-26.6-xcode-27.1"
+        "image": "macos-tahoe-26.6-xcode-27.1",
+        "env": {
+          "YUNOO_IOS_SIGNED_BUILD": "1"
+        }
       }
     }
   },
   "submit": {
     "testflight": {
-      "extends": "production"
+      "android": {
+        "track": "internal",
+        "serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY"
+      }
     },
     "production": {
       "android": {

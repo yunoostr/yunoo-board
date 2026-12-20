@@ -1,7 +1,7 @@
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
 import { useVisibleThreadShells } from "~/state/entities";
-import { botThreads } from "../sidebar/botStatus";
+import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
 import { Bouille, type BouilleState } from "./Bouille";

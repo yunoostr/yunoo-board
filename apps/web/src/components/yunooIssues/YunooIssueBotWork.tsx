@@ -7,7 +7,7 @@ import { useVisibleThreadShells } from "~/state/entities";
 import { RelativeTime } from "../RelativeTime";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { botThreads } from "../sidebar/botStatus";
+import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
 import { safePullRequestUrl } from "./yunooIssues.logic";
 

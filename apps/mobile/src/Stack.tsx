@@ -22,7 +22,7 @@ import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-na
 import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
 import { WorkspaceConnectionStatusProvider } from "./features/home/WorkspaceConnectionTitle";
-import { WorkspaceRootScreen } from "./features/layout/workspace/WorkspaceRootScreen";
+import { WorkspaceHomeScreen } from "./features/welcome/WorkspaceHomeScreen";
 import {
   recordHomeFocus,
   recordHomeTransitionEnd,
@@ -81,6 +81,7 @@ import {
 import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
+import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -548,7 +549,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         }
       : {}),
     Home: createNativeStackScreen({
-      screen: WorkspaceRootScreen,
+      screen: WorkspaceHomeScreen,
       linking: "",
       listeners: ({ navigation }) => ({
         transitionStart: ({ data }) => recordHomeTransitionStart(data.closing),
@@ -835,7 +836,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
     ConnectionsNew: createNativeStackScreen({
       screen: ConnectionsNewRouteScreen,
       linking: "connections/new",
-      options: sheetRoute({ detent: 0.55, maxDetent: 0.7 }),
+      options: sheetRoute({ detent: "full", android: "fullScreen" }),
+    }),
+    NewBot: createNativeStackScreen({
+      screen: NewBotScreen,
+      linking: "bots/new",
+      options: sheetRoute({ detent: "full", android: "fullScreen" }),
     }),
     NotFound: createNativeStackScreen({
       screen: NotFoundScreen,
