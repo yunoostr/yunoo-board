@@ -6,6 +6,7 @@ import {
   EnvironmentId,
   IsoDateTime,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -372,6 +373,24 @@ describe("orderWithoutBotThreads", () => {
       at("pinned", "2026-11-01T10:00:00.000Z", { pinnedAt: decodeIso("2026-12-02T10:00:00.000Z") }),
     ]);
     expect(threads.map((thread) => thread.title)).toEqual(["pinned", "new", "old"]);
+  });
+
+  it("orders by the time a row shows, so settling a thread does not move it", () => {
+    const said = (id: string, messageAt: string) => {
+      const base = at(id, "2026-12-20T11:00:00.000Z");
+      return {
+        ...base,
+        source: {
+          ...base.source,
+          latestVisibleMessage: { updatedAt: DateTime.makeUnsafe(messageAt) } as never,
+        },
+      };
+    };
+    const { threads } = order([
+      said("quiet", "2026-12-01T10:00:00.000Z"),
+      said("recent", "2026-12-19T10:00:00.000Z"),
+    ]);
+    expect(threads.map((thread) => thread.title)).toEqual(["recent", "quiet"]);
   });
 
   it("lists settled threads up to the limit and counts the rest for Show more", () => {

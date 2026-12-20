@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   deriveThreadListShelves,
@@ -88,6 +89,12 @@ const NO_SECTION: WithoutBotSection = {
   filteredProject: null,
 };
 
+/** When a thread last moved as its row says it: its last message, else the thread itself. */
+export function threadActivityAt(thread: BotThread): string {
+  const message = thread.source.latestVisibleMessage;
+  return message === null ? thread.updatedAt : DateTime.formatIso(message.updatedAt);
+}
+
 /** The items of the projects the list is narrowed to (`environment:project` keys); null keeps all. */
 export function inProjects<T extends { environmentId: EnvironmentId; projectId: ProjectId }>(
   items: ReadonlyArray<T>,
@@ -150,7 +157,7 @@ export function orderWithoutBotThreads(input: {
     ...parts.activeThreads,
     ...shelves.visibleSnoozedThreads,
     ...shelves.visibleSettledThreads,
-  ].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  ].sort((left, right) => threadActivityAt(right).localeCompare(threadActivityAt(left)));
   return {
     threads: [...parts.pinnedThreads, ...newest],
     listedSettledThreads: shelves.listedSettledThreads,

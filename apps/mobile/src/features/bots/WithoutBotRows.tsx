@@ -2,7 +2,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { botMood, needsDecision, type BotMood } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
-import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -42,7 +41,7 @@ import {
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { threadHasUnseenCompletion, resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { EnvironmentBadge } from "./BotRows";
-import { formatBotTime } from "./bots-list.logic";
+import { formatBotTime, threadActivityAt } from "./bots-list.logic";
 import { useWithoutBotRowActions, useWithoutBotRowSelection } from "./useWithoutBotRows";
 
 const FACE_SIZE = 40;
@@ -328,8 +327,7 @@ export function WithoutBotThreadRow(props: {
     environments.settlementEnvironmentIds.has(thread.environmentId) &&
     thread.settledOverride === "settled";
   const message = thread.source.latestVisibleMessage;
-  const at = message === null ? thread.updatedAt : DateTime.formatIso(message.updatedAt);
-  const time = useTimeText(at, now);
+  const time = useTimeText(threadActivityAt(thread), now);
   const mood = botMood([thread], now);
   const woke = !snoozed && !settled && resolveThreadListV2WokeAt(thread, { now: nowIso }) !== null;
   const unread = threadHasUnseenCompletion(thread) || woke;
@@ -505,15 +503,17 @@ export function WithoutBotHeader(props: {
   readonly onPress: () => void;
 }) {
   const gt = useGT();
-  const title = props.collapsed
-    ? gt`Threads without a bot · ${plural(
-        { count: props.count },
-        {
-          one: part`${{ count: props.count }} thread`,
-          other: part`${{ count: props.count }} threads`,
-        },
-      )}`
-    : gt`Threads without a bot`;
+  const title = props.searching
+    ? gt({ context: "heading above the threads a search found, a bot's included" })`Threads`
+    : props.collapsed
+      ? gt`Threads without a bot · ${plural(
+          { count: props.count },
+          {
+            one: part`${{ count: props.count }} thread`,
+            other: part`${{ count: props.count }} threads`,
+          },
+        )}`
+      : gt`Threads without a bot`;
   return (
     <Pressable
       accessibilityRole={props.searching ? "header" : "button"}
