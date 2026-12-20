@@ -98,7 +98,13 @@ function EnvironmentRow(props: {
           </Text>
           <View className="flex-row items-center gap-1.5">
             <ConnectionStatusDot
-              state={status === "connecting" ? "connecting" : environment.connectionState}
+              state={
+                status === "connecting"
+                  ? "connecting"
+                  : unreachable
+                    ? "error"
+                    : environment.connectionState
+              }
               pulse={status === "connecting"}
               size={8}
             />
