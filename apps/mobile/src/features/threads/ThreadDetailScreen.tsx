@@ -263,6 +263,10 @@ export interface ThreadDetailScreenProps {
     readonly editorRef: React.RefObject<ComposerEditorHandle | null>;
     readonly sendBlockedReason: string | null;
     readonly interactionLocked: boolean;
+    /** Stands where "Ask anything" would. */
+    readonly placeholder?: string;
+    /** Takes the toolbar slot of the model control: the draft's model is not chosen here. */
+    readonly toolbarControl?: React.ReactNode;
   };
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
   readonly canOperateThread: boolean;
@@ -2143,12 +2147,14 @@ function ThreadDetailBody(
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}
+                        toolbarControl={props.draftMode?.toolbarControl}
                         placeholder={
-                          props.activePendingApproval
+                          props.draftMode?.placeholder ??
+                          (props.activePendingApproval
                             ? props.activePendingApproval.supportsFeedback
                               ? gt`Send feedback to decline this request`
                               : gt`Send a message to decline and redirect the agent`
-                            : gt`Ask anything`
+                            : gt`Ask anything`)
                         }
                         contentMaxWidth={contentMaxWidth}
                         draftControls={props.draftMode?.controls(draftViewportHeight)}

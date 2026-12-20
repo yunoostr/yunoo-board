@@ -10618,6 +10618,8 @@
   "923f23c203c37117": "Tâches",
   "7029d57eeac98d5e": [["name"], " n’a pas encore de tâche."],
   "84b4c39968a9a040": "Voir les tâches plus anciennes",
+  "008a6f8430141787": [["name"], " n’a aucun projet sur ", ["machine"], "."],
+  "397ac18da198ca7e": [["machine"], " n’a aucun modèle disponible."],
   "603ab89187c5371d": [["machine"], " ne répond pas."],
   "514f2f7cffe6eb2f": "Cet environnement est désactivé.",
   "bccdf22bdb40394c": "Ce bot n’existe plus.",
@@ -10648,6 +10650,10 @@
       }
     ]
   ],
+  "355c1fda8a1cc178": "Impossible de mettre la tâche en file d’attente",
+  "5ed58f4bd714f5b2": "La tâche n’a pas pu être enregistrée dans la boîte d’envoi.",
+  "55c1f1fbda09abfe": ["Projet : ", ["project"]],
+  "28eccb381ad7a6fc": ["Nouvelle tâche pour ", ["name"], "…"],
   "b508164f8a738e08": "Aucun bot à afficher pour le moment.",
   "04ec3abe9a3aecbc": "Pas encore de bot.",
   "bc01799c74ac417d": "Créez-en un ici ou sur le desktop.",
@@ -12301,12 +12307,9 @@
     ["owner"],
     " ou retirez-le du brouillon."
   ],
-  "355c1fda8a1cc178": "Impossible de mettre la tâche en file d’attente",
-  "5ed58f4bd714f5b2": "La tâche n’a pas pu être enregistrée dans la boîte d’envoi.",
   "e5a6480346fec1d3": "Choisissez une branche de base avant de créer un worktree.",
   "b36dbdd5a03a16ad": "Attendez la fin de l’import du contenu partagé.",
   "e6c73e602ae27cbf": "Ouvre le sélecteur de projet",
-  "55c1f1fbda09abfe": ["Projet : ", ["project"]],
   "38b8880647a409b9": "Passe à un nouveau worktree",
   "7c5f3c52380bc996": "Passe au checkout actuel",
   "53d01f19a9e8e793": "Choisit les dépôts que contient le nouveau worktree",

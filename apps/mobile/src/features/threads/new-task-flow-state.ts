@@ -24,6 +24,11 @@ export function newTaskFlowKey(route: {
   return draft ? `${route.key}:${draftRouteIdentity(draft)}` : undefined;
 }
 
+/** The flow of a bot's page: it lives as long as that page is on the stack. */
+export function botTaskFlowKey(routeKey: string): string {
+  return `bot:${routeKey}`;
+}
+
 export interface NewTaskFlowState {
   readonly environmentId: EnvironmentId | null;
   readonly projectKey: string | null;
@@ -156,10 +161,11 @@ interface NavigationRoutes {
   }>;
 }
 
-/** Flow keys of the draft routes on the stack. */
+/** Flow keys of the draft routes and bot pages on the stack. */
 export function liveNewTaskFlowKeys(state: NavigationRoutes): ReadonlySet<string> {
   return new Set(
     state.routes.flatMap((route) => {
+      if (route.name === "Bot") return [botTaskFlowKey(route.key)];
       const flowKey = isDraftThreadRoute(route) ? newTaskFlowKey(route) : undefined;
       return flowKey === undefined ? [] : [flowKey];
     }),

@@ -11,6 +11,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import React, { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type {
+  BotId,
   EnvironmentId,
   ModelSelection,
   ProviderOptionSelection,
@@ -250,6 +251,8 @@ export function NewTaskFlowProvider(
     /** Identifies the draft route this flow serves; a new key starts a fresh flow. */
     flowKey?: string;
     routeDraftId?: string;
+    /** Drafts this flow creates go to this bot. */
+    botId?: BotId;
   }>,
 ) {
   const projects = useProjects();
@@ -610,7 +613,7 @@ export function NewTaskFlowProvider(
       retargetNewTaskDraft(current, target, options);
       return current;
     }
-    return createNewTaskDraft(target);
+    return createNewTaskDraft(target, props.botId);
   };
 
   const setProject = (project: EnvironmentProject) => {
@@ -829,6 +832,10 @@ export function NewTaskFlowProvider(
     }
     const workspaceSelection = resolveWorkspaceSelection(draft.workspaceSelection);
     const mode = workspaceSelection.mode;
+    const botId =
+      draft.project?.environmentId === selectedProject.environmentId
+        ? draft.project.botId
+        : undefined;
     return {
       environmentId: selectedProject.environmentId,
       threadId: ThreadId.make(metadata.threadId),
@@ -848,6 +855,7 @@ export function NewTaskFlowProvider(
         projectId: selectedProject.id,
         projectTitle: selectedProject.title,
         projectCwd: selectedProject.workspaceRoot,
+        ...(botId === undefined ? {} : { botId }),
         workspaceMode: mode,
         ...(mode === "worktree" && workspaceSelection?.pullRequestReference
           ? { pullRequestReference: workspaceSelection.pullRequestReference }

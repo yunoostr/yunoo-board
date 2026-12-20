@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { msg } from "gt-react-native";
 import { m } from "../i18n/messages";
 import {
+  BotId as BotIdSchema,
   EnvironmentId as EnvironmentIdSchema,
   ModelSelection as ModelSelectionSchema,
   ComposerContextId,
@@ -14,6 +15,7 @@ import {
   ProviderInteractionMode as ProviderInteractionModeSchema,
   ProviderOptionSelection as ProviderOptionSelectionSchema,
   RuntimeMode as RuntimeModeSchema,
+  type BotId,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -501,6 +503,8 @@ export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
+  /** The bot the task goes to, as on the web's draft thread. */
+  readonly botId?: BotId;
 }
 
 export interface ComposerDraftContent {
@@ -553,6 +557,7 @@ const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
+  botId: Schema.optional(BotIdSchema),
 });
 
 // Recovery can exceed send limits; keep payloads reloadable and let send guards request trimming.
@@ -2103,15 +2108,19 @@ export function removeComposerDraftsForEnvironment(
   );
 }
 
-export function createNewTaskDraft(project: {
-  readonly environmentId: EnvironmentId;
-  readonly projectId: ProjectId;
-}): string {
+export function createNewTaskDraft(
+  project: {
+    readonly environmentId: EnvironmentId;
+    readonly projectId: ProjectId;
+  },
+  botId?: BotId,
+): string {
   const draftKey = newTaskDraftKey(newDraftId());
   const stamp: ComposerDraftProject = {
     environmentId: project.environmentId,
     projectId: project.projectId,
     createdAt: new Date().toISOString(),
+    ...(botId === undefined ? {} : { botId }),
   };
   updateComposerDrafts((current) => ({
     ...current,
@@ -2158,6 +2167,10 @@ export function retargetNewTaskDraft(
           environmentId: project.environmentId,
           projectId: project.projectId,
           createdAt: stamp?.createdAt ?? new Date().toISOString(),
+          // A bot belongs to one environment: a move to another machine leaves it behind.
+          ...(stamp?.botId === undefined || stamp.environmentId !== project.environmentId
+            ? {}
+            : { botId: stamp.botId }),
         },
       },
     };
@@ -2192,6 +2205,26 @@ export function findNewTaskDraftKeys(
       (right.project?.createdAt ?? "").localeCompare(left.project?.createdAt ?? ""),
     )
     .map(([key]) => key);
+}
+
+/** The unsent task already started for this bot, if any: its page resumes it. */
+export function findBotTaskDraftKey(
+  drafts: Readonly<Record<string, ComposerDraft>>,
+  bot: { readonly environmentId: EnvironmentId; readonly botId: BotId },
+): string | null {
+  return (
+    Object.entries(drafts)
+      .filter(
+        ([key, draft]) =>
+          isNewTaskDraftKey(key) &&
+          draft.project?.environmentId === bot.environmentId &&
+          draft.project.botId === bot.botId,
+      )
+      .sort(([, left], [, right]) =>
+        (right.project?.createdAt ?? "").localeCompare(left.project?.createdAt ?? ""),
+      )
+      .map(([key]) => key)[0] ?? null
+  );
 }
 
 export async function clearComposerDraftsEnvironment(environmentId: EnvironmentId): Promise<void> {

@@ -96,6 +96,17 @@ it.effect("runs a bot on its model, effort id, permissions and a new worktree", 
   }),
 );
 
+it.effect("keeps a supervised bot supervised whatever mode the client asks for", () =>
+  Effect.gen(function* () {
+    const launch = yield* botLaunch(
+      { ...bot("codex", null), permissions: "approval-required" },
+      input,
+      providers,
+    );
+    assert.equal(launch.runtimeMode, "approval-required");
+  }),
+);
+
 it.effect("runs a bot on an OhMyPi model with its Thinking level, under the task's ceiling", () =>
   Effect.gen(function* () {
     const launch = yield* botLaunch(
