@@ -3,17 +3,25 @@ import { botMood, needsDecision, type BotMood } from "@yunoo/client-runtime/stat
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
 import * as DateTime from "effect/DateTime";
-import { part, plural, useGT } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import type { EnvironmentThreadSearchMatch } from "@yunoo/client-runtime/state/thread-search";
 
+import { BotFace } from "../../components/BotFace";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useProjects } from "../../state/entities";
+import {
+  resolveThreadPrBadgeAction,
+  type ThreadPrPresentation,
+} from "../../state/thread-pr-presentation";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
+import { useThreadPr } from "../../state/use-thread-pr";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
@@ -21,6 +29,10 @@ import {
   type ThreadRowPermissions,
 } from "../../state/thread-row-permissions";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
+import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
+import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
@@ -41,20 +53,32 @@ const DOT_CLASS: Partial<Record<BotMood, string>> = {
   error: "bg-red-500",
 };
 
-/** The round face of a thread: a speech bubble, with the state of the thread as a dot on it. */
-function ThreadFace(props: { readonly mood: BotMood | null }) {
+/**
+ * The round face of a thread: a speech bubble, or the face of its bot, with the state of the
+ * thread as a dot on it.
+ */
+function ThreadFace(props: { readonly mood: BotMood | null; readonly bot?: DirectoryBot | null }) {
   const dot = props.mood === null ? undefined : DOT_CLASS[props.mood];
   return (
     <View
-      className="items-center justify-center rounded-full bg-subtle"
+      className={cn("items-center justify-center rounded-full", !props.bot && "bg-subtle")}
       style={{ width: FACE_SIZE, height: FACE_SIZE }}
     >
-      <SymbolView
-        name="bubble.left"
-        size={20}
-        tintColorClassName="accent-foreground-muted"
-        type="monochrome"
-      />
+      {props.bot ? (
+        <BotFace
+          environmentId={props.bot.environmentId}
+          bot={props.bot.bot}
+          mood={props.mood ?? "idle"}
+          size={FACE_SIZE}
+        />
+      ) : (
+        <SymbolView
+          name="bubble.left"
+          size={20}
+          tintColorClassName="accent-foreground-muted"
+          type="monochrome"
+        />
+      )}
       {dot === undefined ? null : (
         <View
           className={cn(
@@ -64,6 +88,53 @@ function ThreadFace(props: { readonly mood: BotMood | null }) {
         />
       )}
     </View>
+  );
+}
+
+/** The linked pull request as a small badge that opens its page, as on the thread list's rows. */
+function PullRequestBadge(props: {
+  readonly pr: ThreadPrPresentation;
+  readonly onPress: () => void;
+}) {
+  const m = useMessages();
+  const { pr } = props;
+  return (
+    <Pressable
+      // Padding cancelled by negative margin grows the touch target without moving the badge.
+      className="-m-2.5 shrink-0 flex-row items-center gap-1 p-2.5"
+      accessibilityRole="button"
+      accessibilityLabel={resolveThreadPrBadgeAction(pr, m).accessibilityLabel}
+      onPress={props.onPress}
+      // Handle long-press so opening the row menu cannot also open the PR on release.
+      onLongPress={() => undefined}
+      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView
+        name={
+          pr.kind === "stack"
+            ? PullRequestGlyph.stack
+            : pr.state === null
+              ? PullRequestGlyph.pullRequest
+              : pullRequestStatus({ state: pr.state, isDraft: pr.isDraft }).icon
+        }
+        size={12}
+        tintColorClassName={
+          pr.state === null || pr.isDraft
+            ? "accent-foreground-muted"
+            : pr.state === "open"
+              ? "accent-adaptive-emerald-600-400"
+              : pr.state === "closed"
+                ? "accent-adaptive-rose-600-400"
+                : "accent-adaptive-violet-600-400"
+        }
+      />
+      <Text
+        accessibilityLabel={pr.accessibilityLabel}
+        className={cn("font-mono text-xs", pr.textClassName)}
+      >
+        {pr.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -86,8 +157,12 @@ function MessengerRow(props: {
   readonly face: ReactNode;
   readonly title: string;
   readonly environmentBadge: ReactNode;
+  /** The linked pull request, after the title. */
+  readonly pullRequest?: ReactNode;
   readonly detail: ReactNode;
   readonly time: string;
+  /** The thread open next to the list, on a wide screen. */
+  readonly selected?: boolean;
   readonly unread: boolean;
   readonly decision: boolean;
   readonly dimmed: boolean;
@@ -104,7 +179,8 @@ function MessengerRow(props: {
       accessibilityLabel={props.input.accessibilityLabel}
       accessibilityHint={props.input.accessibilityHint}
       className={cn(
-        "flex-row items-center gap-3 bg-screen px-5 py-2.5 active:opacity-70",
+        "flex-row items-center gap-3 px-5 py-2.5 active:opacity-70",
+        props.selected ? "bg-thread-selected" : "bg-screen",
         props.dimmed && "opacity-55",
       )}
       onPress={props.input.onPress}
@@ -134,12 +210,25 @@ function MessengerRow(props: {
       {props.face}
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-2">
-          <Text numberOfLines={1} className="shrink text-lg font-yunoo-bold text-foreground">
+          <Text
+            numberOfLines={1}
+            className={cn(
+              "shrink text-lg font-yunoo-bold",
+              props.selected ? "text-thread-selected-foreground" : "text-foreground",
+            )}
+          >
             {props.title}
           </Text>
           {props.environmentBadge}
+          {props.pullRequest}
         </View>
-        <Text numberOfLines={1} className="text-[15px] text-foreground-muted">
+        <Text
+          numberOfLines={1}
+          className={cn(
+            "text-[15px]",
+            props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted",
+          )}
+        >
           {props.detail}
         </Text>
       </View>
@@ -205,8 +294,15 @@ export function WithoutBotThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly now: number;
   readonly showEnvironment: boolean;
+  /** The thread open next to the list (a wide screen), whose row is highlighted. */
+  readonly selected: boolean;
+  /** Set on a search result: the bot whose face the thread shows. */
+  readonly bot: DirectoryBot | null;
+  /** Set on a thread a search found by its messages: the excerpt, and the message to open. */
+  readonly match: EnvironmentThreadSearchMatch | null;
+  readonly searchQuery: string;
 }) {
-  const { thread, now } = props;
+  const { thread, now, match } = props;
   const actions = useWithoutBotRowActions();
   const selection = useWithoutBotRowSelection();
   const rowLayout = useThreadRowLayout();
@@ -241,6 +337,13 @@ export function WithoutBotThreadRow(props: {
   const environmentLabel = props.showEnvironment
     ? (labels.get(thread.environmentId) ?? null)
     : null;
+  const pr = useThreadPr(thread);
+  const openThread = (opened: EnvironmentThreadShell) => {
+    if (match?.messageId) {
+      requestThreadMessageJump(scopedThreadKey(opened.environmentId, opened.id), match.messageId);
+    }
+    actions.openThread(opened);
+  };
   return (
     <ThreadListV2Row
       thread={thread}
@@ -263,7 +366,9 @@ export function WithoutBotThreadRow(props: {
       multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
       onStartMultiSelect={selection.start}
       onToggleMultiSelect={selection.toggle}
-      onSelectThread={actions.openThread}
+      selected={props.selected}
+      hideArrange
+      onSelectThread={openThread}
       onOpenThreadPullRequests={actions.openThreadPullRequests}
       onDeleteThread={actions.confirmDeleteThread}
       onNewThreadOnBranch={actions.newThreadOnBranch}
@@ -297,19 +402,39 @@ export function WithoutBotThreadRow(props: {
       renderBody={(input) => (
         <MessengerRow
           input={input}
-          face={<ThreadFace mood={mood === "idle" || mood === "done" ? null : mood} />}
+          face={
+            <ThreadFace mood={mood === "idle" || mood === "done" ? null : mood} bot={props.bot} />
+          }
           title={thread.title}
+          selected={props.selected}
           environmentBadge={
             environmentLabel === null ? null : (
               <EnvironmentBadge environmentId={thread.environmentId} label={environmentLabel} />
             )
           }
+          pullRequest={
+            pr === null ? null : (
+              <PullRequestBadge
+                pr={pr}
+                onPress={() => actions.openThreadPullRequests(thread, pr)}
+              />
+            )
+          }
           detail={
-            <ThreadDetail
-              mood={mood}
-              project={project?.title ?? null}
-              message={message?.text.trim().replace(/\s+/g, " ") ?? ""}
-            />
+            match ? (
+              <ThreadSearchMatchExcerpt
+                match={match}
+                query={props.searchQuery}
+                selected={props.selected}
+                compact
+              />
+            ) : (
+              <ThreadDetail
+                mood={mood}
+                project={project?.title ?? null}
+                message={message?.text.trim().replace(/\s+/g, " ") ?? ""}
+              />
+            )
           }
           time={time}
           unread={unread}

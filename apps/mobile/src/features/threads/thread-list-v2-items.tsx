@@ -1149,6 +1149,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly triageOnly: boolean;
   readonly canMoveThreads: boolean;
   readonly reorderSupported?: boolean;
+  /** A list that has no arrangement of its own leaves "Arrange threads…" out of the menu. */
+  readonly hideArrange?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1436,7 +1438,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     () =>
       props.reorderSupported === true
         ? [
-            { id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" },
+            ...(props.hideArrange === true
+              ? []
+              : [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]),
             {
               id: "move-up",
               title: gt`Move up`,
@@ -1450,10 +1454,17 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               attributes: { disabled: props.canMoveDown !== true },
             } satisfies MenuAction,
           ]
-        : props.pinningSupported
+        : props.pinningSupported && props.hideArrange !== true
           ? [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]
           : [],
-    [gt, props.canMoveDown, props.canMoveUp, props.pinningSupported, props.reorderSupported],
+    [
+      gt,
+      props.canMoveDown,
+      props.canMoveUp,
+      props.hideArrange,
+      props.pinningSupported,
+      props.reorderSupported,
+    ],
   );
   const pinMenuItems = useMemo<MenuAction[]>(
     () =>

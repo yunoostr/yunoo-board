@@ -1,16 +1,29 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
-import { createContext, use, useMemo, useRef } from "react";
+import {
+  resolveOlderSettledScopes,
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
+} from "@yunoo/client-runtime/state/thread-list";
+import type { EnvironmentId } from "@yunoo/contracts";
+import { createContext, use, useMemo, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
+import { useNowMinuteMs } from "../../lib/clock";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { uuidv4 } from "../../lib/uuid";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useThreadsWithoutBot } from "../../state/bot-directory";
 import { useProjects } from "../../state/entities";
+import {
+  showMoreOlderSettled,
+  useOlderSettledShelf,
+  useOlderSettledShelfGrowth,
+} from "../../state/olderSettledShelf";
+import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { environmentThreadShells } from "../../state/threads";
 import {
   type PendingNewTask,
@@ -21,24 +34,37 @@ import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
 import { useSwipeableScrollGate } from "../home/thread-swipe-actions";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
-import type { WithoutBotSection } from "./bots-list.logic";
+import { inProjects, orderWithoutBotThreads, type WithoutBotSection } from "./bots-list.logic";
+import type { BotsProjectFilter } from "./useBotsProjectFilter";
 
 type ThreadRoute = ReactNavigation.RootParamList["Thread"];
 type ThreadActions = ReturnType<typeof useThreadListActions>;
 
-/** The threads without a bot and the tasks waiting to be sent, of the chosen environment. */
+/**
+ * The threads without a bot and the tasks waiting to be sent, of the chosen environment and
+ * project, in the order of a messenger: pinned first, then the newest. `showMore` loads the
+ * older settled threads a page at a time.
+ */
 export function useWithoutBotSection(
   selection: EnvironmentId | null,
   collapsed: boolean,
-  /** The `environment:project` keys to keep; null keeps every project. */
-  projectKeys: ReadonlySet<string> | null,
-): WithoutBotSection {
+  filter: BotsProjectFilter,
+  searching: boolean,
+) {
   const listed = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  const environments = useAtomValue(threadListEnvironmentsAtom);
+  const queuedThreadKeys = useQueuedThreadKeys();
+  const nowIso = new Date(useNowMinuteMs()).toISOString();
+  const { projectKeys, projectRefs } = filter;
   // A task being sent is listed as working from the start, as in the old list.
-  const inProjects = (item: { environmentId: EnvironmentId; projectId: ProjectId }) =>
-    projectKeys === null || projectKeys.has(scopedProjectKey(item.environmentId, item.projectId));
-  const threads = useThreadsWithoutBot(selection, useLaunchingThreads(listed)).filter(inProjects);
-  const allPending = usePendingNewTasks();
+  const threads = inProjects(
+    useThreadsWithoutBot(selection, useLaunchingThreads(listed)),
+    projectKeys,
+  );
+  const pending = inProjects(
+    usePendingNewTasks().filter((task) => selection === null || task.environmentId === selection),
+    projectKeys,
+  );
   const projects = useProjects();
   const titles = useMemo(
     () =>
@@ -50,16 +76,59 @@ export function useWithoutBotSection(
       ),
     [projects],
   );
-  const pending = allPending.filter(
-    (task) => selection === null || task.environmentId === selection,
+  const scopes = useMemo(
+    () =>
+      resolveOlderSettledScopes({
+        environmentIds:
+          selection === null ? [...environments.settlementEnvironmentIds] : [selection],
+        projectRefs,
+      }),
+    [selection, environments.settlementEnvironmentIds, projectRefs],
   );
-  return {
+  const scopeKey = `${selection ?? "all"}:${filter.selectedKey ?? "all"}`;
+  const [shown, setShown] = useState({ scopeKey, limit: THREAD_LIST_SETTLED_INITIAL_COUNT });
+  const settledLimit =
+    shown.scopeKey === scopeKey ? shown.limit : THREAD_LIST_SETTLED_INITIAL_COUNT;
+  // A search lists only matches, so the shelf would page forever; loaded pages stay.
+  const shelf = useOlderSettledShelf({
+    scopes,
+    expanded: true,
+    visibleCount: searching ? 0 : settledLimit,
+  });
+  const ordered = orderWithoutBotThreads({
     threads,
+    now: nowIso,
+    settlementEnvironmentIds: environments.settlementEnvironmentIds,
+    snoozeEnvironmentIds: environments.snoozeEnvironmentIds,
+    queuedThreadKeys,
+    settledLimit,
+    isListedSettled: shelf.isListed,
+    unloadedSettledCount: shelf.unloadedCount(
+      threads.filter((thread) =>
+        scopes.some(
+          (scope) =>
+            scope.environmentId === thread.environmentId &&
+            (scope.projectIds === null || scope.projectIds.includes(thread.projectId)),
+        ),
+      ),
+    ),
+  });
+  useOlderSettledShelfGrowth(shelf, ordered.listedSettledThreads);
+  const showMore = () =>
+    showMoreOlderSettled(shelf, () =>
+      setShown({ scopeKey, limit: settledLimit + THREAD_LIST_SETTLED_PAGE_COUNT }),
+    );
+  const section: WithoutBotSection = {
+    threads: ordered.threads,
     pending,
     collapsed,
     projectTitle: (environmentId, projectId) =>
       titles.get(scopedProjectKey(environmentId, projectId)) ?? null,
+    hiddenSettledCount: ordered.hiddenSettledCount,
+    olderState: shelf.loading ? "loading" : shelf.failed ? "failed" : null,
+    filteredProject: filter.title,
   };
+  return { section, showMore };
 }
 
 /** What a row of the section does, shared by its rows so each swipe closes the one before. */

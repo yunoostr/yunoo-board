@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
 import { useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
@@ -15,20 +15,31 @@ import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useNowMinuteMs } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useActiveNewTask } from "../../state/active-new-task";
 import { useBotDirectory } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { environmentThreadShells } from "../../state/threads";
+import { FabTopContext } from "../home/FabScrollContext";
+import {
+  holdLaunchSplashForHomeRows,
+  settleLaunchSplashHomeRows,
+} from "../home/home-launch-splash";
 import { ThreadListFilters } from "../home/ThreadListFilters";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { ThreadListV2ShowMoreRow } from "../threads/thread-list-v2-items";
+import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
 import { EnvironmentDisconnectedBanners } from "./EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
 import { buildBotsListItems, type BotsListItem, WITHOUT_BOT_COLLAPSE_KEY } from "./bots-list.logic";
 import type { BotsProjectFilter } from "./useBotsProjectFilter";
+import { useBotsSearch } from "./useBotsSearch";
 import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
 import {
   useWithoutBotRows,
@@ -92,13 +103,34 @@ export function BotsScreen(props: {
     if (!searching) restingOffset.current = event.nativeEvent.contentOffset.y;
   };
   const rows = useWithoutBotRows({ onOpenThread: props.onOpenThread, onScroll: rememberOffset });
-  const section = useWithoutBotSection(
+  const { section, showMore } = useWithoutBotSection(
     selection,
     collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
-    props.projectFilter.projectKeys,
+    props.projectFilter,
+    searching,
   );
-
-  const items = buildBotsListItems(directory, collapsed, section, props.searchQuery);
+  const search = useBotsSearch({
+    query: props.searchQuery,
+    selection,
+    filter: props.projectFilter,
+    directory,
+  });
+  const items = buildBotsListItems(directory, collapsed, section, search);
+  // The thread open next to the list, on a wide screen, as the old list highlighted it.
+  const primaryColumn = use(NativePrimaryColumnContext);
+  const activeNewTask = useActiveNewTask();
+  const sidebarRowThreadKey = useSidebarRowThreadKey(primaryColumn?.selectedThreadKey ?? null);
+  const selectedThreadKey = activeNewTask ? null : sidebarRowThreadKey;
+  const fabTop = use(FabTopContext);
+  // A hidden list gets no layout, so it never reports its rows as laid out.
+  const hasRowsToLayOut =
+    props.visible &&
+    items.some((item) => item.type === "bot" || item.type === "featured" || item.type === "thread");
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are laid out or this list unmounts; a layout effect runs before the splash hides in this commit
+  useLayoutEffect(
+    () => (hasRowsToLayOut ? holdLaunchSplashForHomeRows() : undefined),
+    [hasRowsToLayOut],
+  );
   const visibleThreads = items.flatMap((item) => (item.type === "thread" ? [item.thread] : []));
   const { onHasSelectableThreadsChange } = props;
   const hasVisibleThreads = visibleThreads.length > 0;
@@ -122,7 +154,7 @@ export function BotsScreen(props: {
       ? Math.max(insets.bottom, 24, workspace?.bottomClearance ?? 0)
       : floatingTabsEnabled && workspace
         ? workspace.bottomClearance
-        : Math.max(insets.bottom, 16),
+        : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
 
   const opener = (entry: DirectoryBot) => () =>
@@ -177,13 +209,47 @@ export function BotsScreen(props: {
             thread={item.thread}
             now={nowMs}
             showEnvironment={directory.showEnvironment}
+            selected={
+              scopedThreadKey(item.thread.environmentId, item.thread.id) === selectedThreadKey
+            }
+            bot={item.bot}
+            match={item.match}
+            searchQuery={search?.query ?? ""}
+          />
+        );
+      case "show-more":
+        return (
+          <ThreadListV2ShowMoreRow
+            hiddenCount={item.hiddenCount}
+            {...(item.state === null ? {} : { state: item.state })}
+            onPress={showMore}
+          />
+        );
+      case "no-threads":
+        return (
+          <EmptyState
+            variant="plain"
+            title={gt`No threads in ${{ name: item.project }}`}
+            detail={gt`Choose another project or create a new task.`}
           />
         );
       case "pending":
         return <WithoutBotPendingRow task={item.task} now={nowMs} />;
       case "no-results": {
         const query = item.query;
-        return (
+        return item.status === "searching" ? (
+          <EmptyState
+            variant="plain"
+            title={gt`Searching thread messages…`}
+            detail={gt`Looking for "${{ query }}" in messages.`}
+          />
+        ) : item.status === "failed" ? (
+          <EmptyState
+            variant="plain"
+            title={gt`Search failed`}
+            detail={gt`Couldn't search messages for "${{ query }}". Change the search to try again.`}
+          />
+        ) : (
           <AppText className="px-8 py-8 text-center text-base text-foreground-muted">
             {gt`No results for “${{ query }}”`}
           </AppText>
@@ -232,9 +298,12 @@ export function BotsScreen(props: {
                       showEnvironment: directory.showEnvironment,
                       shells,
                       section,
+                      search,
+                      selectedThreadKey,
                       threadSelection: threadSelection.rows,
                     }}
                     onViewableItemsChanged={onViewableItemsChanged}
+                    onLoad={settleLaunchSplashHomeRows}
                     estimatedItemSize={72}
                     drawDistance={1_000}
                     getItemType={(item) => item.type}

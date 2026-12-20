@@ -33,6 +33,9 @@ export function useBotsProjectFilter(environmentId: EnvironmentId | null) {
     choices,
     selectedKey: scope?.key ?? null,
     setProjectKey: setSelectedProjectKey,
+    /** What the list is narrowed to, named for an empty list; null for every project. */
+    title: scope?.title ?? null,
+    projectRefs: scope?.projectRefs ?? null,
     /** The `environment:project` keys the list is narrowed to, or null for every project. */
     projectKeys:
       scope === null
