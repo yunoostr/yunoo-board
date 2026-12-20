@@ -64,7 +64,9 @@ Android, which compiles the native code of every ABI.
   three targets (app, `.sharing`, `.widgets`) only in an interactive run. With an App Store Connect
   API key in `EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID`
   and `EXPO_APPLE_TEAM_TYPE`, that run needs no Apple login: it only asks to reuse the distribution
-  certificate and to pick the devices, once per target.
+  certificate and to pick the devices, once per target. Keep the `.p8` key out of the repository
+  (never in `apps/mobile` or `.env.local`), for example in a `chmod 700` folder such as
+  `~/.config/yunoo-secrets/`, and point `EXPO_ASC_API_KEY_PATH` at it.
 - **An API key does not link App Groups.** EAS registers the bundle IDs and turns on the App Groups
   capability, but only an Apple ID session creates `group.dev.yunoo.app.dev` and ticks it on each
   bundle ID. Without it the build fails in Xcode with "Provisioning profile ... doesn't support the
@@ -72,7 +74,8 @@ Android, which compiles the native code of every ABI.
   then Configure on each of the three App IDs), then rebuild with
   `--non-interactive --refresh-ad-hoc-provisioning-profile` and the same API key variables.
 - **A new phone needs new profiles.** After `eas device:create`, rebuild with
-  `--refresh-ad-hoc-provisioning-profile` so the profiles include its UDID.
+  `--non-interactive --refresh-ad-hoc-provisioning-profile` and the same API key variables, so the
+  profiles include its UDID. eas-cli 28.5 rejects the refresh flag in an interactive run.
 - **Android needs nothing on your side.** EAS creates the keystore on the first build, also with
   `--non-interactive`.
 
