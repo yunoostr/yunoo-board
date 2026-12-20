@@ -1,11 +1,11 @@
 import { resolveLocaleSelection } from "@yunoo/client-runtime/locales";
-import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import { runAtomCommand, serverFeatureStatus } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId, PushLocale } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { getNativeLocales } from "gt-react-native";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { DEFAULT_LOCALE, savedLanguage, SUPPORTED_LOCALES } from "../../i18n/locales";
 import { createDebugLogger } from "../../lib/debugLog";
@@ -91,17 +91,24 @@ const registration = createPushRegistration({
       appAtomRegistry,
       pushEnvironment.register,
       { environmentId, input },
-      { reportFailure: false },
+      // A server that predates the method answers with a defect the app has no use to shout about.
+      { reportFailure: false, reportDefect: false },
     );
-    pushDebug.log("push.register", { environmentId, ok: result._tag === "Success" });
-    return result._tag === "Success";
+    const outcome =
+      result._tag === "Success"
+        ? "registered"
+        : serverFeatureStatus(result) === "unsupported"
+          ? "unsupported"
+          : "failed";
+    pushDebug.log("push.register", { environmentId, outcome });
+    return outcome;
   },
   unregister: async (environmentId, token) => {
     await runAtomCommand(
       appAtomRegistry,
       pushEnvironment.unregister,
       { environmentId, input: { token } },
-      { reportFailure: false },
+      { reportFailure: false, reportDefect: false },
     );
   },
 });
@@ -114,8 +121,14 @@ export function installPushRegistration(): () => void {
     (target) => void registration.update(target),
     { immediate: true },
   );
+  // A machine that stayed connected while the app was away announces nothing, so a failed
+  // registration is tried again on return.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") void registration.update(appAtomRegistry.get(targetAtom));
+  });
   return () => {
     unsubscribe();
+    appState.remove();
     registration.dispose();
   };
 }

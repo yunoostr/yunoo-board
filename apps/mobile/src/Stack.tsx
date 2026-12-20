@@ -88,6 +88,7 @@ import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
 import { NewChatSheet } from "./features/bots/NewChatSheet";
 import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
+import { PushNotificationOpener } from "./features/push/PushNotificationOpener";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -497,6 +498,8 @@ function RootStackLayout(props: {
               >
                 {props.children}
                 <HardwareKeyboardCommandOverlay />
+                {/* iOS keeps its tabs inside the navigator, where its own opener sits. */}
+                {Platform.OS === "android" ? <PushNotificationOpener /> : null}
               </AdaptiveWorkspaceLayout>
             </AndroidWorkspaceTabsProvider>
           </WorkspaceConnectionStatusProvider>

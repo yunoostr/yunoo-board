@@ -1,5 +1,5 @@
 import { EnvironmentId, type PushRegisterInput } from "@yunoo/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createPushRegistration,
@@ -18,6 +18,10 @@ function setup(options?: {
   readonly holdUnregister?: Promise<void>;
   /** The first registration waits for this before it settles. */
   readonly holdFirstRegister?: Promise<void>;
+  /** Servers that do not know push registration. */
+  readonly oldServers?: ReadonlyArray<EnvironmentId>;
+  /** Follows `Date.now`, so fake timers move it. */
+  readonly timers?: boolean;
 }) {
   let clock = 1_000_000;
   let token = options?.token === undefined ? TOKEN : options.token;
@@ -32,6 +36,8 @@ function setup(options?: {
   const registered: Array<{ environmentId: EnvironmentId; input: PushRegisterInput }> = [];
   const unregistered: Array<{ environmentId: EnvironmentId; token: string }> = [];
   const getToken = vi.fn(async () => token);
+  let registerCalls = 0;
+  const oldServers = new Set<EnvironmentId>(options?.oldServers);
   let firstRegister = options?.holdFirstRegister;
   const registration = createPushRegistration({
     platform: "ios",
@@ -41,28 +47,36 @@ function setup(options?: {
       return () => tokenListeners.delete(listener);
     },
     register: async (environmentId, input) => {
+      registerCalls += 1;
       const held = firstRegister;
       firstRegister = undefined;
       await held;
+      if (oldServers.has(environmentId)) return "unsupported";
       if (failures > 0) {
         failures -= 1;
-        return false;
+        return "failed";
       }
       registered.push({ environmentId, input });
-      return true;
+      return "registered";
     },
     unregister: async (environmentId, unregisteredToken) => {
       await options?.holdUnregister;
       unregistered.push({ environmentId, token: unregisteredToken });
     },
-    now: () => clock,
+    now: options?.timers ? undefined : () => clock,
   });
   return {
     registered,
     unregistered,
     getToken,
     unregister: registration.unregister,
+    dispose: registration.dispose,
     getTokenCalls: () => getToken.mock.calls.length,
+    registerCalls: () => registerCalls,
+    updateServer: (id: EnvironmentId, old: boolean) => {
+      if (old) oldServers.add(id);
+      else oldServers.delete(id);
+    },
     isRegistered: registration.isRegistered,
     failNext: (count: number) => {
       failures = count;
@@ -300,6 +314,153 @@ describe("push registration", () => {
     await update({ granted: false });
     await unregister(LAPTOP);
     expect(unregistered).toEqual([]);
+  });
+});
+
+describe("push registration with a server that predates it", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("leaves that server alone and registers the others", async () => {
+    vi.useFakeTimers();
+    const { update, registered, registerCalls, isRegistered } = setup({
+      oldServers: [LAPTOP],
+      timers: true,
+    });
+    await update({});
+    expect(registered.map((entry) => entry.environmentId)).toEqual([WORKSHOP]);
+    expect(registerCalls()).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+    await update({});
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(registerCalls()).toBe(2);
+    expect(isRegistered()).toBe(true);
+  });
+
+  it("is not registered when no server knows it", async () => {
+    const { update, isRegistered } = setup({ oldServers: [WORKSHOP, LAPTOP] });
+    await update({});
+    expect(isRegistered()).toBe(false);
+  });
+
+  it("asks again once it reconnects, as an updated server would be", async () => {
+    const { update, registered, registerCalls, updateServer } = setup({ oldServers: [LAPTOP] });
+    await update({});
+    expect(registerCalls()).toBe(2);
+    updateServer(LAPTOP, false);
+    await update({});
+    expect(registerCalls()).toBe(2);
+    await update({ environmentIds: [WORKSHOP] });
+    await update({});
+    expect(registered.map((entry) => entry.environmentId)).toEqual([WORKSHOP, LAPTOP]);
+  });
+});
+
+describe("push registration after a failure", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const environments = (registered: ReadonlyArray<{ readonly environmentId: EnvironmentId }>) =>
+    registered.map((entry) => entry.environmentId);
+
+  it("registers again by itself once the rest is over, with no other change", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 1, timers: true });
+    await update({});
+    expect(environments(registered)).toEqual([LAPTOP]);
+    await vi.advanceTimersByTimeAsync(44_000);
+    expect(environments(registered)).toEqual([LAPTOP]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(environments(registered)).toEqual([LAPTOP, WORKSHOP]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("asks for the token again once the rest is over", async () => {
+    vi.useFakeTimers();
+    const { update, getTokenCalls } = setup({ token: null, timers: true });
+    await update({});
+    expect(getTokenCalls()).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(getTokenCalls()).toBe(2);
+  });
+
+  it("keeps one timer for several rests and tries again until it works", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 4, timers: true });
+    await update({});
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(environments(registered)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(environments(registered)).toEqual([WORKSHOP, LAPTOP]);
+  });
+
+  it("rests a machine that keeps refusing 45 seconds, then 2 minutes, then 5 minutes", async () => {
+    vi.useFakeTimers();
+    const { update, registerCalls, registered } = setup({ failures: 4, timers: true });
+    const calls = (afterMs: number) => vi.advanceTimersByTimeAsync(afterMs).then(registerCalls);
+    await update({ environmentIds: [WORKSHOP] });
+    expect(registerCalls()).toBe(1);
+    expect(await calls(44_000)).toBe(1);
+    expect(await calls(1_000)).toBe(2);
+    expect(await calls(119_000)).toBe(2);
+    expect(await calls(1_000)).toBe(3);
+    expect(await calls(299_000)).toBe(3);
+    expect(await calls(1_000)).toBe(4);
+    // The last rest repeats.
+    expect(await calls(299_000)).toBe(4);
+    expect(await calls(1_000)).toBe(5);
+    expect(registered).toHaveLength(1);
+  });
+
+  it("starts again at 45 seconds after a success", async () => {
+    vi.useFakeTimers();
+    const { update, registerCalls, failNext } = setup({ failures: 2, timers: true });
+    const calls = (afterMs: number) => vi.advanceTimersByTimeAsync(afterMs).then(registerCalls);
+    await update({ environmentIds: [WORKSHOP] });
+    expect(await calls(45_000)).toBe(2);
+    expect(await calls(120_000)).toBe(3);
+    failNext(1);
+    await update({ environmentIds: [WORKSHOP], locale: "en" });
+    expect(registerCalls()).toBe(4);
+    expect(await calls(44_000)).toBe(4);
+    expect(await calls(1_000)).toBe(5);
+  });
+
+  it("rests a missing token 45 seconds, then 2 minutes, then 5 minutes", async () => {
+    vi.useFakeTimers();
+    const { update, getTokenCalls } = setup({ token: null, timers: true });
+    const calls = (afterMs: number) => vi.advanceTimersByTimeAsync(afterMs).then(getTokenCalls);
+    await update({});
+    expect(getTokenCalls()).toBe(1);
+    expect(await calls(45_000)).toBe(2);
+    expect(await calls(119_000)).toBe(2);
+    expect(await calls(1_000)).toBe(3);
+    expect(await calls(299_000)).toBe(3);
+    expect(await calls(1_000)).toBe(4);
+  });
+
+  it("does not come back for an environment the target no longer asks for", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 2, timers: true });
+    await update({});
+    await update({ environmentIds: [] });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(registered).toEqual([]);
+  });
+
+  it("cancels the timer when disposed", async () => {
+    vi.useFakeTimers();
+    const { update, registered, dispose } = setup({ failures: 2, timers: true });
+    await update({});
+    dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(registered).toEqual([]);
   });
 });
 
