@@ -3,7 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
+  botTaskFlowKey,
   INITIAL_NEW_TASK_FLOW_STATE,
+  liveNewTaskFlowKeys,
   newChatFlowKey,
   newTaskFlowKey,
   newTaskFlowStateAtom,
@@ -142,5 +144,41 @@ describe("stampedEnvironmentProjectsLoading", () => {
 
     pruneNewTaskFlowStates({ routes: [{ key: "home", name: "Home" }] });
     expect(readNewTaskFlowState(flow)).toBe(INITIAL_NEW_TASK_FLOW_STATE);
+  });
+});
+
+describe("bot page flows", () => {
+  const botRoute = (botId: string, environmentId = "env") => ({
+    key: "route-bot",
+    name: "Bot",
+    params: { environmentId, botId },
+  });
+
+  it("gives two bots on the same route, or one bot on two machines, their own flow", () => {
+    const keys = [
+      botTaskFlowKey("route-bot", { environmentId: "env", botId: "a" }),
+      botTaskFlowKey("route-bot", { environmentId: "env", botId: "b" }),
+      botTaskFlowKey("route-bot", { environmentId: "other", botId: "a" }),
+    ];
+    expect(new Set(keys).size).toBe(3);
+  });
+
+  it("drops the flow of the bot a route no longer shows, and keeps the one it shows", () => {
+    const flowA = botTaskFlowKey("route-bot", { environmentId: "env", botId: "a" });
+    const flowB = botTaskFlowKey("route-bot", { environmentId: "env", botId: "b" });
+    expect([...liveNewTaskFlowKeys({ routes: [botRoute("a")] })]).toEqual([flowA]);
+    updateNewTaskFlowState(flowA, { projectKey: "env:project-a" });
+    updateNewTaskFlowState(flowB, { projectKey: "env:project-b" });
+
+    pruneNewTaskFlowStates({ routes: [{ key: "home", name: "Home" }, botRoute("b")] });
+
+    expect(readNewTaskFlowState(flowA)).toBe(INITIAL_NEW_TASK_FLOW_STATE);
+    expect(readNewTaskFlowState(flowB).projectKey).toBe("env:project-b");
+  });
+
+  it("has no flow for a bot route without its bot", () => {
+    expect(
+      liveNewTaskFlowKeys({ routes: [{ key: "route-bot", name: "Bot", params: {} }] }).size,
+    ).toBe(0);
   });
 });

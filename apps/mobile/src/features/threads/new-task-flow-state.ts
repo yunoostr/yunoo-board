@@ -24,9 +24,22 @@ export function newTaskFlowKey(route: {
   return draft ? `${route.key}:${draftRouteIdentity(draft)}` : undefined;
 }
 
-/** The flow of a bot's page: it lives as long as that page is on the stack. */
-export function botTaskFlowKey(routeKey: string): string {
-  return `bot:${routeKey}`;
+/**
+ * The flow of a bot's page: it lives as long as that page is on the stack. A split window swaps
+ * the bot on one route, so the bot is part of the key.
+ */
+export function botTaskFlowKey(
+  routeKey: string,
+  bot: { readonly environmentId: string; readonly botId: string },
+): string {
+  return `bot:${routeKey}:${bot.environmentId}:${bot.botId}`;
+}
+
+function botOfRoute(params: object | undefined) {
+  const { environmentId, botId } = (params ?? {}) as Partial<Record<string, unknown>>;
+  return typeof environmentId === "string" && typeof botId === "string"
+    ? { environmentId, botId }
+    : undefined;
 }
 
 /** The flow of a "New chat" sheet: its project and agent picks, kept while the sheet is on the stack. */
@@ -175,7 +188,10 @@ interface NavigationRoutes {
 export function liveNewTaskFlowKeys(state: NavigationRoutes): ReadonlySet<string> {
   return new Set(
     state.routes.flatMap((route) => {
-      if (route.name === "Bot") return [botTaskFlowKey(route.key)];
+      if (route.name === "Bot") {
+        const bot = botOfRoute(route.params);
+        return bot === undefined ? [] : [botTaskFlowKey(route.key, bot)];
+      }
       if (route.name === "NewChat") return [newChatFlowKey(route.key)];
       const flowKey = isDraftThreadRoute(route) ? newTaskFlowKey(route) : undefined;
       return flowKey === undefined ? [] : [flowKey];

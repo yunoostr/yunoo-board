@@ -357,7 +357,13 @@ function BotPage(props: {
     );
   }
   return (
-    <NewTaskFlowProvider flowKey={botTaskFlowKey(route.key)} botId={entry.bot.id}>
+    <NewTaskFlowProvider
+      flowKey={botTaskFlowKey(route.key, {
+        environmentId: String(entry.environmentId),
+        botId: String(entry.bot.id),
+      })}
+      botId={entry.bot.id}
+    >
       <ThreadScreenHost>
         <BotTaskComposer
           entry={entry}
@@ -406,6 +412,7 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
   if (lookup.status === "found") {
     return (
       <BotPage
+        key={`${environmentId}:${route.params.botId}`}
         entry={lookup.entry}
         header={header}
         focusComposer={route.params.focusComposer === true}

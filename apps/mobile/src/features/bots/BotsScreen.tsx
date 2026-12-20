@@ -151,18 +151,22 @@ export function BotsScreen(props: {
     closeOpenSwipe: rows.closeOpenSwipe,
   });
   const jumpTargets = items.filter((item) => item.type === "thread" || item.type === "pending");
-  useJumpShortcuts(jumpTargets, (target) => {
-    if (target.type === "pending") rows.actions.openPendingTask(target.task);
-    else {
-      if (target.match?.messageId) {
-        requestThreadMessageJump(
-          scopedThreadKey(target.thread.environmentId, target.thread.id),
-          target.match.messageId,
-        );
+  useJumpShortcuts(
+    jumpTargets,
+    (target) => {
+      if (target.type === "pending") rows.actions.openPendingTask(target.task);
+      else {
+        if (target.match?.messageId) {
+          requestThreadMessageJump(
+            scopedThreadKey(target.thread.environmentId, target.thread.id),
+            target.match.messageId,
+          );
+        }
+        rows.actions.openThread(target.thread);
       }
-      rows.actions.openThread(target.thread);
-    }
-  });
+    },
+    props.visible,
+  );
   const { bindContainer, maintainVisibleContentPosition } = useListScrollAnchor(
     items,
     props.visible && !searching && !threadSelection.selectionMode,

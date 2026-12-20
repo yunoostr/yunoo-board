@@ -126,6 +126,7 @@ vi.mock("../../state/use-worktree-repository-choices", () => ({
 }));
 
 import { NewTaskFlowProvider, useNewTaskFlow } from "./new-task-flow-provider";
+import { botTaskFlowKey } from "./new-task-flow-state";
 
 function project(environment: string, id: string): EnvironmentProject {
   return {
@@ -269,11 +270,16 @@ function setup() {
     get current() {
       return current;
     },
-    async render(active: boolean, pickOnMount?: EnvironmentProject, routeDraftId?: string) {
+    async render(
+      active: boolean,
+      pickOnMount?: EnvironmentProject,
+      routeDraftId?: string,
+      flowKey = "test-flow",
+    ) {
       await act(async () =>
         root.render(
           <RegistryContext.Provider value={registry}>
-            <NewTaskFlowProvider active={active} flowKey="test-flow" routeDraftId={routeDraftId}>
+            <NewTaskFlowProvider active={active} flowKey={flowKey} routeDraftId={routeDraftId}>
               <Probe pickOnMount={pickOnMount} />
             </NewTaskFlowProvider>
           </RegistryContext.Provider>,
@@ -483,4 +489,22 @@ it("saves the effort chosen in the picker over the previously remembered effort"
     ...selection,
     options,
   });
+});
+
+it("keeps each bot's composer apart when a split window swaps the bot on one route", async () => {
+  using screen = setup();
+  const flowOf = (botId: string) => botTaskFlowKey("route", { environmentId: "one", botId });
+  await screen.render(true, undefined, undefined, flowOf("a"));
+  const draftOfA = screen.current.draftKey;
+  await act(async () => screen.current.setProject(screen.projects[2]!));
+  mocks.writeText(screen.current.draftKey, "draft for bot a");
+
+  await screen.render(true, undefined, undefined, flowOf("b"));
+  expect(screen.current.draftKey).not.toBe(draftOfA);
+  expect(screen.current.selectedProject).toEqual(screen.projects[0]);
+  expect(screen.snapshot(screen.current.draftKey).text).toBe("");
+
+  await screen.render(true, undefined, undefined, flowOf("a"));
+  expect(screen.current.selectedProject).toEqual(screen.projects[2]);
+  expect(screen.snapshot(screen.current.draftKey).text).toBe("draft for bot a");
 });

@@ -29,13 +29,14 @@ let registrationVersion = 0;
 export function useHardwareKeyboardCommand(
   command: HardwareKeyboardCommand | ReadonlyArray<HardwareKeyboardCommand>,
   handler: CommandHandler,
+  enabled = true,
 ): void {
   // A retained tab stays mounted while another is shown; the newest handler wins, so a hidden tab
   // must not register.
   const tabActive = use(NativeWorkspaceTabActivityContext)?.active ?? true;
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- registers the handler in the module-level hardware keyboard command registry
   useEffect(() => {
-    if (!tabActive) return;
+    if (!tabActive || !enabled) return;
     const commands = typeof command === "string" ? [command] : command;
     for (const command of commands) {
       const commandHandlers = handlers.get(command) ?? new Set<CommandHandler>();
@@ -53,7 +54,7 @@ export function useHardwareKeyboardCommand(
       registrationVersion += 1;
       registrationListeners.forEach((listener) => listener());
     };
-  }, [command, handler, tabActive]);
+  }, [command, handler, tabActive, enabled]);
 }
 
 export function getRegisteredHardwareKeyboardCommands(): ReadonlySet<HardwareKeyboardCommand> {

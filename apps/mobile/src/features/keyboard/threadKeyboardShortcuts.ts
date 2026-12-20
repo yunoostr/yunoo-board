@@ -39,12 +39,17 @@ export function threadJumpTarget(
 export function useJumpShortcuts<Target>(
   targets: ReadonlyArray<Target>,
   onJump: (target: Target) => void,
+  enabled = true,
 ) {
-  useHardwareKeyboardCommand(THREAD_JUMP_KEYBINDING_COMMANDS, (command) => {
-    const target = jumpTarget(targets, command);
-    if (target !== null) onJump(target);
-    return true;
-  });
+  useHardwareKeyboardCommand(
+    THREAD_JUMP_KEYBINDING_COMMANDS,
+    (command) => {
+      const target = jumpTarget(targets, command);
+      if (target !== null) onJump(target);
+      return true;
+    },
+    enabled,
+  );
 }
 
 export function useThreadJumpShortcuts(
