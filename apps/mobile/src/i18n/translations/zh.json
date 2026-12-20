@@ -10073,6 +10073,7 @@
   "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
   "ecfe4299ab3f4328": "This item no longer exists.",
   "bcd6321f662ceab5": "Back to the inbox",
+  "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
   "d7fd5405856262ab": "Inbox",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],

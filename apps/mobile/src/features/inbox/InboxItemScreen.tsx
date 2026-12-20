@@ -1,6 +1,12 @@
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { inboxAskText, inboxDecisionText } from "@yunoo/client-runtime/state/inbox";
-import { EnvironmentId, InboxItemId, type InboxItem, isInboxUpdate } from "@yunoo/contracts";
+import {
+  type EnvironmentId,
+  type InboxItem,
+  type InboxItemId,
+  isInboxUpdate,
+} from "@yunoo/contracts";
+import { Option } from "effect";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef } from "react";
 import { Pressable, View } from "react-native";
@@ -16,7 +22,9 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { inboxEnvironment, useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
+import { useEnvironmentPresentation } from "../../state/presentation";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { InboxBotExchange } from "./InboxBotExchange";
@@ -24,11 +32,11 @@ import { InboxDecision } from "./InboxDecision";
 import { InboxFaces } from "./InboxRow";
 import { formatInboxTime } from "./inbox-time";
 import { inboxTicketLine } from "./inbox-ticket";
-
-export type InboxItemParams = {
-  readonly environmentId: string;
-  readonly itemId: string;
-};
+import {
+  type InboxItemParams,
+  missingInboxItemView,
+  parseInboxItemParams,
+} from "./inbox-item-route";
 
 const PAGE_PADDING = "px-5";
 
@@ -158,6 +166,24 @@ function Missing() {
   );
 }
 
+function MachineOffline(props: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const { presentation } = useEnvironmentPresentation(props.environmentId);
+  const retry = useRetryEnvironment();
+  const machine =
+    presentation?.entry.target.label ?? gt({ context: "fallback environment name" })`Environment`;
+  return (
+    <View className="flex-1 items-center justify-center gap-5 px-8">
+      <Text textRole="title" className="text-center font-yunoo-bold">
+        {gt`${{ machine }} is offline. Try again when it answers.`}
+      </Text>
+      <View className="items-center">
+        <Button tone="primary" label={gt`Retry`} onPress={() => void retry(props.environmentId)} />
+      </View>
+    </View>
+  );
+}
+
 function InboxItemPage(props: { readonly environmentId: EnvironmentId; readonly item: InboxItem }) {
   const { environmentId, item } = props;
   const insets = useSafeAreaInsets();
@@ -194,13 +220,14 @@ function InboxItemPage(props: { readonly environmentId: EnvironmentId; readonly 
   );
 }
 
-/** The page of one inbox item: what is asked, the decision, and the way to its chat. */
-export function InboxItemScreen({ route }: StaticScreenProps<InboxItemParams>) {
+function InboxItemRoute(props: {
+  readonly environmentId: EnvironmentId;
+  readonly itemId: InboxItemId;
+}) {
+  const { environmentId, itemId } = props;
   const gt = useGT();
   const navigation = useNavigation();
-  const environmentId = EnvironmentId.make(route.params.environmentId);
-  const itemId = InboxItemId.make(route.params.itemId);
-  const { loaded } = useInbox();
+  const { loaded, offlineEnvironmentIds } = useInbox();
   const entry = useInboxItem(environmentId, itemId);
   const markRead = useAtomCommand(inboxEnvironment.markRead, { reportFailure: false });
   const marked = useRef<string | null>(null);
@@ -211,6 +238,10 @@ export function InboxItemScreen({ route }: StaticScreenProps<InboxItemParams>) {
     marked.current = itemId;
     void markRead({ environmentId, input: { ids: [itemId], read: true } });
   }, [unread, itemId, environmentId, markRead]);
+  const missing = missingInboxItemView({
+    loaded,
+    offline: offlineEnvironmentIds.includes(environmentId),
+  });
 
   return (
     <View className="flex-1 bg-screen">
@@ -220,13 +251,32 @@ export function InboxItemScreen({ route }: StaticScreenProps<InboxItemParams>) {
       />
       {entry !== null ? (
         <InboxItemPage environmentId={environmentId} item={entry.item} />
-      ) : loaded ? (
+      ) : missing === "offline" ? (
+        <MachineOffline environmentId={environmentId} />
+      ) : missing === "gone" ? (
         <Missing />
       ) : (
         <View className="flex-1 items-center justify-center">
           <AppActivityIndicator />
         </View>
       )}
+    </View>
+  );
+}
+
+/** The page of one inbox item: what is asked, the decision, and the way to its chat. */
+export function InboxItemScreen({ route }: StaticScreenProps<InboxItemParams>) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  const ids = parseInboxItemParams(route.params);
+  if (Option.isSome(ids)) return <InboxItemRoute {...ids.value} />;
+  return (
+    <View className="flex-1 bg-screen">
+      <AppBar title="" onBack={() => navigation.goBack()} />
+      <NativeStackScreenOptions
+        options={{ headerBackTitle: gt`Inbox`, headerBackButtonDisplayMode: "default" }}
+      />
+      <Missing />
     </View>
   );
 }
