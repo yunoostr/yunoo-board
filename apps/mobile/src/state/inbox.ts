@@ -58,8 +58,15 @@ export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id
 }
 
 /** The decision of a thread still waiting on the owner. */
-export function useInboxItemForThread(environmentId: EnvironmentId, threadId: ThreadId) {
-  return findInboxItemForThread(useAtomValue(inboxAtom), environmentId, threadId);
+export function useInboxItemForThread(
+  environmentId: EnvironmentId | null,
+  threadId: ThreadId | null,
+) {
+  return useAtomValue(inboxAtom, (inbox) =>
+    environmentId === null || threadId === null
+      ? null
+      : findInboxItemForThread(inbox, environmentId, threadId),
+  );
 }
 
 /** True when the machine dropped: its items are the last list it sent, and nothing reaches it. */

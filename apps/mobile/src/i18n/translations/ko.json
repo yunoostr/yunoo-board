@@ -10233,6 +10233,8 @@
   "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
+  "c9c000c7afae13bd": "답변했습니다.",
+  "9bd09744be886094": ["답변했습니다: ", ["answer"]],
   "6a66deb361123960": "댓글 게시 중",
   "75a44bdd14d5f8f2": "댓글 달기",
   "77a81425efc4d055": "댓글 공개 범위",
