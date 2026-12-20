@@ -75,6 +75,30 @@ export type ThreadGitControlsProps = ThreadGitMenuProps & {
   readonly onRunProjectScript: (script: ProjectScript) => Promise<void>;
 };
 
+/** The thread and the pull requests linked to it; none for a draft or an unsupported server. */
+export function useThreadLinkedPullRequests(
+  props: Pick<ThreadGitMenuProps, "environmentId" | "threadId" | "hasThread">,
+) {
+  const resolvedEnvironmentId = props.environmentId
+    ? EnvironmentId.make(String(props.environmentId))
+    : null;
+  const threadRef =
+    props.hasThread !== false && resolvedEnvironmentId !== null && String(props.threadId).length > 0
+      ? { environmentId: resolvedEnvironmentId, threadId: ThreadId.make(String(props.threadId)) }
+      : null;
+  const thread = useThreadShell(threadRef);
+  const runtime = useRemoteEnvironmentRuntime(resolvedEnvironmentId);
+  const supportsPullRequestLinks = (runtime?.serverConfig ?? null) !== null;
+  const reconciledPullRequests = useReconciledThreadPullRequests(
+    thread?.environmentId ?? null,
+    thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
+  );
+  return {
+    thread,
+    linkedPullRequests: supportsPullRequestLinks ? reconciledPullRequests : NO_LINKED_PULL_REQUESTS,
+  };
+}
+
 function useThreadGitControlModel(props: ThreadGitMenuProps) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -86,20 +110,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
     AuthSourceControlWriteScope,
   );
   const threadId = props.threadId;
-  const threadRef =
-    props.hasThread !== false && resolvedEnvironmentId !== null && String(threadId).length > 0
-      ? { environmentId: resolvedEnvironmentId, threadId: ThreadId.make(String(threadId)) }
-      : null;
-  const thread = useThreadShell(threadRef);
-  const runtime = useRemoteEnvironmentRuntime(resolvedEnvironmentId);
-  const supportsPullRequestLinks = (runtime?.serverConfig ?? null) !== null;
-  const reconciledPullRequests = useReconciledThreadPullRequests(
-    thread?.environmentId ?? null,
-    thread?.pullRequests ?? NO_LINKED_PULL_REQUESTS,
-  );
-  const linkedPullRequests = supportsPullRequestLinks
-    ? reconciledPullRequests
-    : NO_LINKED_PULL_REQUESTS;
+  const { thread, linkedPullRequests } = useThreadLinkedPullRequests(props);
   const openPullRequest = useOpenPullRequest({ context: thread ?? undefined });
   const { gitStatus, gitOperationLabel, onPull, onRunAction } = props;
 
