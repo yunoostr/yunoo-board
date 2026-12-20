@@ -9970,6 +9970,7 @@
       }
     ]
   ],
+  "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "75795b67cc7969ba": [
     [
       "count",
@@ -10030,6 +10031,23 @@
   "5e4ba6ce03a0548c": "그룹",
   "0ca627f8e754f475": "그룹 없음",
   "f2c62e9b748d6e95": "모델, 지침, 스킬은 기본 설정입니다. 데스크톱에서 변경할 수 있습니다.",
+  "088ac7f7d239222e": "Decision waiting",
+  "eba24f09bb77b51a": "Working",
+  "60292cd6ffd23039": "Your turn",
+  "d94a28afba3aa723": "Error",
+  "50708cc78831cecd": "Draft",
+  "68123866aa78d2ed": [
+    "Threads without a bot · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "03a6f3a81c26d48c": "Threads without a bot",
   "b95d1b796e53bf8f": "브라우저 닫기",
   "08155183d8929aa3": "뒤로",
   "31e04598b19a2d2d": "주소",
@@ -10279,6 +10297,7 @@
       ]
     }
   ],
+  "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": [["name"], " 강제 중지"],
   "f046283284b14165": "환경 설정을 엽니다",
   "c690eb4cecfe1ee0": "모든 환경의 스레드 표시",

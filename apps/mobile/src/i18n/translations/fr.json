@@ -10633,6 +10633,7 @@
       }
     ]
   ],
+  "62168a27a854f9b3": ["Aucun résultat pour “", ["query"], "”"],
   "75795b67cc7969ba": [
     [
       "count",
@@ -10693,6 +10694,23 @@
   "5e4ba6ce03a0548c": "Groupe",
   "0ca627f8e754f475": "Sans groupe",
   "f2c62e9b748d6e95": "Modèle, instructions et skills : les réglages par défaut. Vous les changez depuis le desktop.",
+  "088ac7f7d239222e": "Décision en attente",
+  "eba24f09bb77b51a": "En cours",
+  "60292cd6ffd23039": "À vous",
+  "d94a28afba3aa723": "Erreur",
+  "50708cc78831cecd": "Brouillon",
+  "68123866aa78d2ed": [
+    "Fils sans bot · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "03a6f3a81c26d48c": "Fils sans bot",
   "b95d1b796e53bf8f": "Fermer le navigateur",
   "08155183d8929aa3": "Précédent",
   "31e04598b19a2d2d": "Adresse",
@@ -10945,6 +10963,7 @@
       ]
     }
   ],
+  "018519580335ba61": "Rechercher des bots et des fils",
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
   "f046283284b14165": "Ouvre les paramètres de l’environnement",
   "c690eb4cecfe1ee0": "Afficher les fils de tous les environnements",
