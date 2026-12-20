@@ -16,15 +16,23 @@ function setup(options?: {
   readonly token?: string | null;
   readonly failures?: number;
   readonly holdUnregister?: Promise<void>;
+  /** The first registration waits for this before it settles. */
+  readonly holdFirstRegister?: Promise<void>;
 }) {
   let clock = 1_000_000;
   let token = options?.token === undefined ? TOKEN : options.token;
   let failures = options?.failures ?? 0;
-  let latest: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
+  let latest: PushRegistrationTarget = {
+    granted: false,
+    environmentIds: [],
+    locale: "en",
+    kinds: ["decision", "pull-request-ready"],
+  };
   const tokenListeners = new Set<() => void>();
   const registered: Array<{ environmentId: EnvironmentId; input: PushRegisterInput }> = [];
   const unregistered: Array<{ environmentId: EnvironmentId; token: string }> = [];
   const getToken = vi.fn(async () => token);
+  let firstRegister = options?.holdFirstRegister;
   const registration = createPushRegistration({
     platform: "ios",
     getToken,
@@ -33,6 +41,9 @@ function setup(options?: {
       return () => tokenListeners.delete(listener);
     },
     register: async (environmentId, input) => {
+      const held = firstRegister;
+      firstRegister = undefined;
+      await held;
       if (failures > 0) {
         failures -= 1;
         return false;
@@ -52,12 +63,26 @@ function setup(options?: {
     getToken,
     unregister: registration.unregister,
     getTokenCalls: () => getToken.mock.calls.length,
+    isRegistered: registration.isRegistered,
+    failNext: (count: number) => {
+      failures = count;
+    },
+    /** Expo stops answering: the token already in hand stays, a new request gets nothing. */
+    expoUnreachable: () => {
+      token = null;
+    },
     advance: (ms: number) => {
       clock += ms;
     },
     /** Settles once the registrations the target calls for have been tried. */
     update: (next: Partial<PushRegistrationTarget>) => {
-      latest = { granted: true, environmentIds: [WORKSHOP, LAPTOP], locale: "fr", ...next };
+      latest = {
+        granted: true,
+        environmentIds: [WORKSHOP, LAPTOP],
+        locale: "fr",
+        kinds: ["decision", "pull-request-ready"],
+        ...next,
+      };
       return registration.update(latest);
     },
     rotateToken: (next: string) => {
@@ -88,6 +113,79 @@ describe("push registration", () => {
       { environmentId: WORKSHOP, input },
       { environmentId: LAPTOP, input },
     ]);
+  });
+
+  it("registers with the kinds the phone's owner kept on", async () => {
+    const { update, registered } = setup();
+    await update({ environmentIds: [WORKSHOP], kinds: ["decision"] });
+    await update({ environmentIds: [WORKSHOP, LAPTOP], kinds: ["decision"] });
+    expect(registered.map((entry) => entry.input.kinds)).toEqual([["decision"], ["decision"]]);
+  });
+
+  it("registers again with the new kinds on every environment that held the old ones", async () => {
+    const { update, registered, isRegistered } = setup();
+    await update({});
+    await update({ kinds: ["decision"] });
+    expect(registered.slice(2).map((entry) => [entry.environmentId, entry.input.kinds])).toEqual([
+      [WORKSHOP, ["decision"]],
+      [LAPTOP, ["decision"]],
+    ]);
+    expect(isRegistered()).toBe(true);
+  });
+
+  it("registers the kinds switched while the first registration is in flight", async () => {
+    let release = () => {};
+    const { update, registered, isRegistered } = setup({
+      holdFirstRegister: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    const first = update({ environmentIds: [WORKSHOP] });
+    // Waits for the token and the first registration, which carries the old kinds.
+    await vi.waitFor(() => expect(registered).toHaveLength(0));
+    const second = update({ environmentIds: [WORKSHOP], kinds: ["decision"] });
+    release();
+    await Promise.all([first, second]);
+    expect(registered.map((entry) => entry.input.kinds)).toEqual([KINDS, ["decision"]]);
+    expect(isRegistered()).toBe(true);
+  });
+
+  it("keeps registering new kinds with the token in hand when Expo stops answering", async () => {
+    const { update, registered, expoUnreachable, isRegistered } = setup();
+    await update({});
+    expoUnreachable();
+    await update({ kinds: ["pull-request-ready"] });
+    expect(registered.slice(2).map((entry) => entry.input.kinds)).toEqual([
+      ["pull-request-ready"],
+      ["pull-request-ready"],
+    ]);
+    expect(isRegistered()).toBe(true);
+  });
+
+  it("is not registered when Expo gave no token, then registers the latest kinds", async () => {
+    const { update, registered, isRegistered, getToken, advance } = setup({ token: null });
+    await update({ kinds: ["decision"] });
+    expect(registered).toEqual([]);
+    expect(isRegistered()).toBe(false);
+    getToken.mockResolvedValue(TOKEN);
+    advance(60_000);
+    await update({ kinds: ["decision"] });
+    expect(registered.map((entry) => entry.input.kinds)).toEqual([["decision"], ["decision"]]);
+    expect(isRegistered()).toBe(true);
+  });
+
+  it("is not registered where the new kinds were refused, and puts the old ones back where they were accepted", async () => {
+    const { update, registered, isRegistered, failNext } = setup();
+    await update({});
+    failNext(1);
+    await update({ kinds: ["decision"] });
+    expect(registered.slice(2).map((entry) => entry.environmentId)).toEqual([LAPTOP]);
+    expect(isRegistered()).toBe(false);
+    await update({});
+    expect(registered.slice(3).map((entry) => [entry.environmentId, entry.input.kinds])).toEqual([
+      [LAPTOP, KINDS],
+    ]);
+    expect(isRegistered()).toBe(true);
   });
 
   it("registers a newly paired environment alone", async () => {

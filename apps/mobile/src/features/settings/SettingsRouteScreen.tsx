@@ -208,6 +208,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
         page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
+        page("SettingsNotifications", "bell.badge", gt`Notifications`),
         page("SettingsVoice", "mic", gt`Voice`),
       ],
     },
