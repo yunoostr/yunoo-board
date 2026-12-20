@@ -1,5 +1,7 @@
 import {
   AuthSessionId,
+  BotId,
+  BotNotFoundError,
   EnvironmentId,
   type InboxEvent,
   type InboxItem,
@@ -26,6 +28,7 @@ import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 
+import * as Bots from "../bots/Bots.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import * as AuthSessions from "../persistence/AuthSessions.ts";
@@ -254,11 +257,19 @@ const storeLayer = Layer.mergeAll(PushDevices.layer, AuthSessions.layer).pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
 );
 
+const fakeBots: Pick<Bots.Bots["Service"], "get"> = {
+  get: (id) =>
+    id === BotId.make("ada")
+      ? Effect.succeed({ name: "Ada" } as Effect.Success<ReturnType<Bots.Bots["Service"]["get"]>>)
+      : Effect.fail(new BotNotFoundError({ id })),
+};
+
 /** Starts the notifier at the test clock's time, on the faked inbox and Expo. */
 const startNotifier = (expo: ReturnType<typeof makeExpo>, inbox: Inbox.Inbox["Service"]) =>
   PushNotifier.start.pipe(
     Effect.provideService(HttpClient.HttpClient, expo.client),
     Effect.provideService(Inbox.Inbox, inbox),
+    Effect.provideService(Bots.Bots, fakeBots as Bots.Bots["Service"]),
     Effect.provideService(ServerEnvironment.ServerEnvironment, {
       getEnvironmentId: Effect.succeed(environmentId),
       getDescriptor: Effect.die("unused"),
@@ -311,6 +322,31 @@ describe("PushNotifier", () => {
             data: { environmentId, itemId: ready.id, threadId: ready.threadId },
           },
         ],
+      ]);
+      assert.notInclude(JSON.stringify(expo.sends()), "Secret");
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("names the bot in a decision's title, in the phone's language", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("en", { kinds: ["decision"] });
+      yield* registerPhone("fr", { locale: "fr", kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service);
+
+      const asked = { ...question("asked"), botId: BotId.make("ada") };
+      const noBot = question("no-bot");
+      const missing = { ...question("missing"), botId: BotId.make("gone") };
+      yield* inbox.set([asked]);
+      yield* inbox.set([asked, noBot]);
+      yield* inbox.set([asked, noBot, missing]);
+
+      const titles = expo.sends().map((batch) => batch.map((message) => message.title));
+      assert.deepStrictEqual(titles, [
+        ["Ada is waiting for your decision", "Ada attend votre décision"],
+        ["A decision is waiting for you", "Une décision t'attend"],
+        ["A decision is waiting for you", "Une décision t'attend"],
       ]);
       assert.notInclude(JSON.stringify(expo.sends()), "Secret");
     }).pipe(Effect.provide(storeLayer)),
