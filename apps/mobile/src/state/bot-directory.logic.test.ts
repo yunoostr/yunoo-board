@@ -67,12 +67,14 @@ const environment = (
   saved: BotLayout | null,
   offline = false,
   fromCache = false,
+  away = offline,
 ): DirectoryEnvironment => ({
   environmentId,
   label: environmentId,
   bots,
   layout: saved,
   offline,
+  away,
   fromCache,
 });
 
@@ -215,6 +217,15 @@ describe("buildBotDirectory", () => {
         atelier,
       ).loading,
     ).toBe(false);
+  });
+
+  it("loads while a machine is still being reached, and goes silent only once it is away", () => {
+    const reached = directory([environment(atelier, null, null, true, false, false)]);
+    expect(reached.silent).toEqual([]);
+    expect(reached.loading).toBe(true);
+    const away = directory([environment(atelier, null, null, true)]);
+    expect(away.silent).toEqual([atelier]);
+    expect(away.loading).toBe(false);
   });
 
   it("names the machines that stay silent when none has a bot to show", () => {

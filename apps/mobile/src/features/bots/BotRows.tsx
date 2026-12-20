@@ -112,6 +112,8 @@ function useBotRowLabel(input: {
   readonly showEnvironment: boolean;
   readonly canOpen: boolean;
   readonly roleFallback: boolean;
+  /** Said right after the name. */
+  readonly description?: string;
 }) {
   const gt = useGT();
   const { entry } = input;
@@ -120,6 +122,7 @@ function useBotRowLabel(input: {
   const decisions = entry.waiting?.count ?? 0;
   const parts = [
     entry.bot.name,
+    input.description ?? "",
     input.showEnvironment ? entry.environmentLabel : "",
     lead?.text ?? "",
     botLineMessage(entry, lead, input.roleFallback),
@@ -239,6 +242,7 @@ export function FeaturedBotCard(props: {
     showEnvironment: false,
     canOpen: props.onPress !== null,
     roleFallback: false,
+    description: role ? gt`Main bot, ${{ role }}` : gt`Main bot`,
   });
   return (
     <Pressable

@@ -64,6 +64,7 @@ const environment = (
   bots,
   layout: saved,
   offline: false,
+  away: false,
   fromCache: false,
 });
 
@@ -149,20 +150,22 @@ describe("buildBotsListItems", () => {
   });
 
   it("says nothing answers instead of inviting to create a bot when every machine is offline", () => {
-    const offline = { ...environment(atelier, null, null), offline: true };
+    const offline = { ...environment(atelier, null, null), offline: true, away: true };
     expect(items([offline])).toEqual(["silent"]);
     expect(items([offline, environment(portable, [], null)])).toEqual(["empty"]);
+    const reached = { ...environment(atelier, null, null), offline: true };
+    expect(items([reached])).toEqual(["loading"]);
   });
 });
 
 describe("botLine", () => {
-  it("leads with the state, and says offline over any state", () => {
-    expect(botLine({ mood: "working", offline: false })).toBe("working");
-    expect(botLine({ mood: "waiting", offline: false })).toBe("waiting");
-    expect(botLine({ mood: "error", offline: false })).toBe("error");
-    expect(botLine({ mood: "idle", offline: false })).toBe("rest");
-    expect(botLine({ mood: "done", offline: false })).toBe("rest");
-    expect(botLine({ mood: "working", offline: true })).toBe("offline");
+  it("leads with the state, and says offline over any state once the machine is away", () => {
+    expect(botLine({ mood: "working", away: false })).toBe("working");
+    expect(botLine({ mood: "waiting", away: false })).toBe("waiting");
+    expect(botLine({ mood: "error", away: false })).toBe("error");
+    expect(botLine({ mood: "idle", away: false })).toBe("rest");
+    expect(botLine({ mood: "done", away: false })).toBe("rest");
+    expect(botLine({ mood: "working", away: true })).toBe("offline");
   });
 
   it("stops the face when the bot is offline or shown from the cache", () => {

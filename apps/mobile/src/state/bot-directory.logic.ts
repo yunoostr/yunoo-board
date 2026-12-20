@@ -30,8 +30,10 @@ export interface DirectoryEnvironment {
   readonly bots: ReadonlyArray<Bot> | null;
   /** Null until a layout arrived: the bots then keep the order they were made in. */
   readonly layout: BotLayout | null;
-  /** The environment does not answer: its bots show what they last were. */
+  /** The environment is not connected: its bots show what they last were. */
   readonly offline: boolean;
+  /** The machine is away (`isEnvironmentAway`), not just still being reached: `offline` is wider. */
+  readonly away: boolean;
   /** The bots come from the cache of an earlier run: the server has not sent its list yet. */
   readonly fromCache: boolean;
 }
@@ -53,7 +55,10 @@ export interface DirectoryBot {
   readonly unread: boolean;
   /** The threads of the bot that wait for a decision; null when none does. */
   readonly waiting: { readonly count: number } | null;
+  /** Not connected: the row is faded and its face still. */
   readonly offline: boolean;
+  /** The machine is away, which is what the row says; a machine still being reached is not. */
+  readonly away: boolean;
   /** Shown from the cache of an earlier run, even while the environment is connected. */
   readonly fromCache: boolean;
 }
@@ -81,7 +86,7 @@ export interface BotDirectory {
   /** A shown environment that answers has no list yet, from the server or the cache. */
   readonly loading: boolean;
   /**
-   * The names of the shown machines when every one is offline and has no bots to show, so the
+   * The names of the shown machines when every one is away and has no bots to show, so the
    * list is empty because nothing answers; empty otherwise.
    */
   readonly silent: ReadonlyArray<string>;
@@ -92,7 +97,10 @@ const lastKnown = (thread: BotThread): BotThread =>
   thread.connectionPhase === undefined ? thread : { ...thread, connectionPhase: undefined };
 
 export function directoryBot(
-  environment: Pick<DirectoryEnvironment, "environmentId" | "label" | "offline" | "fromCache">,
+  environment: Pick<
+    DirectoryEnvironment,
+    "environmentId" | "label" | "offline" | "away" | "fromCache"
+  >,
   bot: Bot,
   shells: ReadonlyArray<BotThread>,
   now: number,
@@ -122,6 +130,7 @@ export function directoryBot(
     unread: threads.some(hasUnseenCompletion),
     waiting: decisions > 0 ? { count: decisions } : null,
     offline: environment.offline,
+    away: environment.away,
     fromCache: environment.fromCache,
   };
 }
@@ -187,10 +196,10 @@ export function buildBotDirectory(input: {
           })),
     featuredBot,
     showEnvironment: input.environments.length > 1,
-    loading: shown.some((environment) => environment.bots === null && !environment.offline),
+    loading: shown.some((environment) => environment.bots === null && !environment.away),
     silent:
       shown.length > 0 &&
-      shown.every((environment) => environment.offline && (environment.bots ?? []).length === 0)
+      shown.every((environment) => environment.away && (environment.bots ?? []).length === 0)
         ? shown.map((environment) => environment.label)
         : [],
   };

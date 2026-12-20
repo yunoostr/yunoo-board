@@ -71,8 +71,8 @@ export function buildBotsListItems(
 export type BotLine = "working" | "waiting" | "error" | "offline" | "rest";
 
 /** What leads the second line of a row; a resting bot, or one that just finished, shows nothing. */
-export function botLine(bot: Pick<DirectoryBot, "mood" | "offline">): BotLine {
-  if (bot.offline) return "offline";
+export function botLine(bot: Pick<DirectoryBot, "mood" | "away">): BotLine {
+  if (bot.away) return "offline";
   switch (bot.mood) {
     case "working":
     case "waiting":
