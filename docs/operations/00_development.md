@@ -80,28 +80,26 @@ Every push and run notifies the account that triggered it, so keep CI quiet.
 
 ## Workspaces
 
-[`orca.yaml`](../../orca.yaml) gives each Orca workspace (a linked worktree) two hooks. Orca reads the file from the main checkout, so it takes effect once it is on `main`. Both run with bash, from the workspace, with `ORCA_ROOT_PATH` (main checkout), `ORCA_WORKTREE_PATH` (workspace) and `ORCA_WORKSPACE_NAME` set.
+[`orca.yaml`](../../orca.yaml) gives each Orca workspace (a linked worktree) two hooks. Orca reads the file from the main checkout and runs each hook with bash, from the workspace, with `ORCA_ROOT_PATH` (main checkout), `ORCA_WORKTREE_PATH` (workspace) and `ORCA_WORKSPACE_NAME` set. The hooks run the main checkout's copy of the scripts, `$ORCA_ROOT_PATH/scripts/workspace/*.sh`, so a workspace branched before the scripts existed is still set up and archived, and the scripts find the workspace through `ORCA_WORKTREE_PATH`.
 
-- **Setup** ([`scripts/workspace/setup.sh`](../../scripts/workspace/setup.sh)) runs in a terminal tab after Orca creates a workspace, when the repo's setup policy allows it (`orca worktree create --setup run` forces it). It runs `scripts/setup-worktree.ts` (`vp i --frozen-lockfile` against the shared pnpm store, the `.yunoo/setup-*` markers, the `.env` link), then copies the main checkout's other `.env*` files that git ignores and the workspace lacks. Typecheck and tests need nothing else. A rerun skips the install while `.yunoo/setup-done` is newer than `pnpm-lock.yaml`.
-- **Archive** ([`scripts/workspace/archive.sh`](../../scripts/workspace/archive.sh)) runs before Orca removes a workspace. The app runs it; the CLI only with `orca worktree rm --run-hooks`. Orca stops it after 120 s, and a failed archive blocks the removal unless `--allow-failed-archive-hook` is passed. It refuses to run on the main checkout. In order, it:
-  - stops the processes whose working directory is in the workspace (Metro, dev servers, an emulator started there), by PID, never by name;
-  - removes the workspace's compose project (containers, networks, volumes), simulators and AVD, named as below;
-  - removes the Xcode build folders whose `info.plist` points into the workspace: default DerivedData and the `yunoo-native-client-*` folders of `mobile:install` in `$TMPDIR`;
-  - moves everything git ignores (`node_modules`, `dist`, caches, prebuilt `ios/` and `android/`, `.expo`, the copied `.env` files) into `../.<workspace>.archived.*`, deleted in the background, because deleting `node_modules` alone can take over 120 s. Tracked and untracked work stays.
+- **Setup** ([`scripts/workspace/setup.sh`](../../scripts/workspace/setup.sh)) runs in a terminal tab after Orca creates a workspace, when the repo's setup policy allows it (`orca worktree create --setup run` forces it). It runs `scripts/setup-worktree.ts` (`vp i --frozen-lockfile` against the shared pnpm store, the `.yunoo/setup-*` markers, the `.env` link), then copies the main checkout's other `.env*` files that git ignores and the workspace lacks. Typecheck and tests need nothing else. A rerun skips the install while `.yunoo/setup-done` is newer than `pnpm-lock.yaml`, and still restores the `.env` link.
+- **Archive** ([`scripts/workspace/archive.sh`](../../scripts/workspace/archive.sh)) runs before Orca removes a workspace. The app runs it; the CLI only with `orca worktree rm --run-hooks`. Orca stops it after 120 s, and a failed archive blocks the removal unless `--allow-failed-archive-hook` is passed. It refuses to run on the main checkout. It is destructive by design:
+  - It stops **every** process whose working directory is in the workspace, by PID: Metro, dev servers, an emulator started there, and the shells of the workspace's terminal tabs. Only the processes that called it, and the rest of its own pipeline (`| tee`), are spared.
+  - It deletes **everything git ignores** in the workspace: `node_modules`, `dist`, caches, prebuilt `ios/` and `android/`, `.expo`, ignored nested repositories, ignored local files such as notes or `.claude/settings.local.json`, and `.env` files, edited or not. Tracked files and untracked files that git does not ignore stay. Because deleting `node_modules` can take over 120 s, the ignored entries are renamed into `../.<workspace>.archived.XXXXXX` and deleted in the background; a folder left there by a cut run goes on the next archive.
+  - It removes the compose projects that have a container running from the workspace, when all their containers do (containers, networks, volumes; never images), the simulators and AVD named as below, and the Xcode build folders whose `info.plist` points into the workspace: default DerivedData and the `yunoo-native-client-*` folders of `mobile:install` in `$TMPDIR`.
+  - It prints a `Left:` line for anything it cannot tie to the workspace, and the space freed.
 
-  It prints a `Left:` line for anything it cannot tie to the workspace, and the space freed.
+Run either by hand from the workspace: `scripts/workspace/setup.sh`, `scripts/workspace/archive.sh`. Start with `scripts/workspace/archive.sh --dry-run`, which lists what would go and changes nothing, and archive only a workspace you are about to delete.
 
-Run either by hand from a workspace: `scripts/workspace/setup.sh`, `scripts/workspace/archive.sh`. Archive only a workspace you are about to delete.
+Name what you create for one workspace after its folder name (`basename` of the workspace path; setup prints the names):
 
-Name what you create for one workspace after its folder name (`basename` of the workspace path, printed at the end of setup), so archive can find it:
+| Resource        | Name                                                                                                     |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| iOS simulator   | `yunoo-ws-<workspace>` or `yunoo-ws-<workspace> <model>`, e.g. `yunoo-ws-yb-377-workspace iPhone 17 Pro` |
+| Android AVD     | `yunoo-ws-<workspace>`, keeping only `A-Z a-z 0-9 . _ -`                                                 |
+| Compose project | Any name, started from the workspace, so its containers record it as their working directory             |
 
-| Resource        | Name                                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| iOS simulator   | `<workspace>` or `<workspace> <model>`, e.g. `yb-377-workspace iPhone 17 Pro`                               |
-| Android AVD     | `<workspace>`, keeping only `A-Z a-z 0-9 . _ -`                                                             |
-| Compose project | `<workspace>` in lowercase, keeping only `a-z 0-9 _ -` (compose's default when run from the workspace root) |
-
-The shared `yunoo-mobile` AVD and other simulators are never removed, nor Docker images, `~/.gradle`, the pnpm store or Metro's `$TMPDIR/metro-cache`, which every workspace shares.
+The shared `yunoo-mobile` AVD and other simulators are never removed, nor a compose project with a container elsewhere, Docker images, `~/.gradle`, the pnpm store or Metro's `$TMPDIR/metro-cache`, which every workspace shares.
 
 ## Before calling frontend work done
 

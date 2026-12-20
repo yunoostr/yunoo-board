@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Makes an Orca workspace of this repo ready to code. Orca runs it from orca.yaml
-# when it creates a workspace; run it by hand with `scripts/workspace/setup.sh`.
-# Safe to rerun: pnpm skips an install that is already up to date, and local
-# files that already exist are left alone.
+# Makes an Orca workspace of this repo ready to code. Orca runs the main
+# checkout's copy (see orca.yaml) with ORCA_WORKTREE_PATH set; by hand, run
+# scripts/workspace/setup.sh from the workspace. Safe to rerun: the install is
+# skipped while it is current, and local files that already exist stay.
 set -euo pipefail
 
-workspace=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
+workspace=$(cd "${ORCA_WORKTREE_PATH:-$(git rev-parse --show-toplevel)}" && pwd -P)
 cd "$workspace"
 root=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)
 
@@ -14,6 +14,10 @@ root=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)
 # A lockfile older than the last successful setup means the install is current.
 if [ .yunoo/setup-done -nt pnpm-lock.yaml ] && [ -d node_modules ]; then
   echo "Dependencies are up to date; skipping the install."
+  # The .env link setup-worktree.ts makes: only ever replaces a link, never a file.
+  if [ -f "$root/.env" ] && [ ! -L "$root/.env" ] && { [ -L .env ] || [ ! -e .env ]; }; then
+    ln -sfn "$root/.env" .env
+  fi
 else
   YUNOO_PROJECT_ROOT="$root" node scripts/setup-worktree.ts
 fi
@@ -36,8 +40,8 @@ name=$(basename "$workspace")
 cat <<EOF
 
 Workspace ready: $workspace
-Name what you create for this workspace after it, so archive.sh can remove it:
-  iOS simulator:   "$name" or "$name <model>"
-  Android AVD:     "$(printf '%s' "$name" | tr -cd 'A-Za-z0-9._-')"
-  compose project: "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')" (the default when compose runs from the workspace root)
+Name what you create for this workspace like this, so archive.sh can remove it:
+  iOS simulator:   "yunoo-ws-$name" or "yunoo-ws-$name <model>"
+  Android AVD:     "$(printf 'yunoo-ws-%s' "$name" | tr -cd 'A-Za-z0-9._-')"
+  compose project: started from the workspace (compose names it "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')" from its root)
 EOF
