@@ -12393,7 +12393,8 @@
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
-  "195408eb265c7db4": "Fermer les fichiers",
+  "f3a2a928169c154f": "Diffs",
+  "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Mettre l’audio en pause",
@@ -12719,6 +12720,10 @@
       }
     ]
   ],
+  "56b502e83d60d605": "Aperçu de l’appareil",
+  "4aade0e144617518": "Navigateur",
+  "a30cf22729b62ba6": "File d’attente",
+  "da9f94b14e21abcb": [["count"], " en attente"],
   "5661986afecc9e5e": "Réorientation · en attente de lecture",
   "270bc6ec122a3a2f": "Réorientation en attente : l’agent la lira une fois la commande en cours terminée",
   "f79d0bbc0cdc88f6": "Réorientation",

@@ -146,6 +146,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
@@ -1586,6 +1587,7 @@ function ThreadRouteContent(
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
+              reply={lastReadableReply(composer.selectedThreadFeed)}
             />
           )
         }

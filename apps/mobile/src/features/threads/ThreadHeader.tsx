@@ -1,3 +1,4 @@
+import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import type { ComponentProps } from "react";
 import { useWindowDimensions } from "react-native";
@@ -13,7 +14,8 @@ import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 
 import { AppBar } from "../../components/ui/AppBar";
-import type { AppBarAction, AppBarMenu } from "../../components/ui/AppBar.types";
+import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import { findAppBarMenuItem } from "../../components/ui/menuActionItems";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -25,10 +27,14 @@ import { useThreadPaneWidth } from "./thread-pane-width";
 import {
   threadTerminalMenu,
   useThreadGitMenuDefinition,
+  useThreadLinkedPullRequests,
   type ThreadGitControlsProps,
 } from "./ThreadGitControls";
+import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import type { ThreadReply } from "./thread-read-aloud";
+import { useThreadToolItems } from "./useThreadToolItems";
 
-// Measured on iPhone: the back button with its margin, then each tool with the bar's spacing.
+// Measured on iPhone: the back button with its margin, then the "more" button with the bar's spacing.
 const BAR_BACK_WIDTH = 88;
 const BAR_BUTTON_WIDTH = 58;
 
@@ -47,6 +53,8 @@ export function ThreadHeader(props: {
   readonly onOpenFilesInspector: () => void;
   readonly hasSubagents?: boolean;
   readonly onOpenAgentsInspector?: () => void;
+  /** The latest reply the chat can read aloud; a draft has none. */
+  readonly reply?: ThreadReply | null;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -63,53 +71,96 @@ export function ThreadHeader(props: {
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, { reportFailure: false });
   const filesVisible = props.inspectorMode === "files" && panes.auxiliaryPaneVisible;
   const agentsVisible = props.inspectorMode === "agents" && panes.auxiliaryPaneVisible;
-  const actions: AppBarAction[] = [];
-  if (props.hasSubagents && props.onOpenAgentsInspector) {
-    actions.push({
-      accessibilityLabel: gt`Agents`,
-      icon: "person.2",
-      selected: agentsVisible,
-      separateBackground: false,
-      onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
+  const navigation = useNavigation();
+  const { linkedPullRequests } = useThreadLinkedPullRequests(props.gitControls);
+  const tools = useThreadToolItems({
+    environmentId,
+    threadId: String(props.gitControls.threadId),
+    draft: props.draft === true,
+    reply: props.reply ?? null,
+  });
+  const openDevin = async () => {
+    if (!props.cwd || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    const result = await openInEditor({
+      environmentId,
+      input: { cwd: props.cwd, editor: "devin" },
     });
-  }
-  if (props.hasThreadCwd) {
-    actions.push({
-      accessibilityLabel: filesVisible ? gt`Close files` : gt`Open files`,
-      icon: "folder",
-      selected: filesVisible,
-      disabled: !props.gitControls.canOpenFiles,
-      separateBackground: false,
-      onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
-    });
-  }
-  if (props.cwd && serverConfig?.availableEditors.includes("devin")) {
-    actions.push({
-      accessibilityLabel: gt`Open in ${{ editor: "Devin" }}`,
-      icon: "desktopcomputer",
-      subtitle: serverConfig.environment.label,
-      overflowOnly: true,
-      disabled: !canOperate,
-      onPress: async () => {
-        if (!props.cwd || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
-          return;
-        const result = await openInEditor({
-          environmentId,
-          input: { cwd: props.cwd, editor: "devin" },
-        });
-        if (AsyncResult.isFailure(result)) {
-          Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, String(Cause.squash(result.cause)));
+    if (AsyncResult.isFailure(result)) {
+      Dialog.alert(gt`Open in ${{ editor: "Devin" }}`, String(Cause.squash(result.cause)));
+    }
+  };
+  const diffs = gitMenu ? findAppBarMenuItem(gitMenu.items, "git-review") : undefined;
+  const items: ReadonlyArray<AppBarMenuItem | null> = [
+    diffs ? { ...diffs, title: gt`Diffs` } : null,
+    props.hasThreadCwd
+      ? {
+          id: "tool-files",
+          title: gt`Files`,
+          icon: "folder",
+          selected: filesVisible,
+          disabled: !props.gitControls.canOpenFiles,
+          onPress: filesVisible ? toggleAuxiliaryPane : props.onOpenFilesInspector,
         }
-      },
-    });
-  }
-  const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
-  // What the bar leaves the title; a bar with many tools leaves little, and the name is cut.
+      : null,
+    terminalMenu
+      ? {
+          id: "tool-terminal",
+          title: terminalMenu.title,
+          icon: "terminal",
+          items: terminalMenu.items,
+        }
+      : null,
+    linkedPullRequests.length > 0
+      ? {
+          id: "tool-pull-requests",
+          title: gt`Pull requests`,
+          icon: PullRequestGlyph.pullRequest,
+          onPress: () =>
+            navigation.navigate("ThreadPullRequests", {
+              environmentId: String(environmentId),
+              threadId: String(props.gitControls.threadId),
+            }),
+        }
+      : null,
+    gitMenu
+      ? {
+          id: "tool-git",
+          title: gt`Git`,
+          icon: "point.topleft.down.curvedto.point.bottomright.up",
+          items: gitMenu.items.filter((item) => item.id !== "git-review"),
+        }
+      : null,
+    tools.devicePreview,
+    tools.browser,
+    tools.readAloud,
+    props.hasSubagents && props.onOpenAgentsInspector
+      ? {
+          id: "tool-agents",
+          title: gt`Agents`,
+          icon: "person.2",
+          selected: agentsVisible,
+          onPress: agentsVisible ? toggleAuxiliaryPane : props.onOpenAgentsInspector,
+        }
+      : null,
+    tools.queue,
+    props.cwd && serverConfig?.availableEditors.includes("devin")
+      ? {
+          id: "tool-devin",
+          title: gt`Open in ${{ editor: "Devin" }}`,
+          icon: "desktopcomputer",
+          subtitle: serverConfig.environment.label,
+          disabled: !canOperate,
+          onPress: () => void openDevin(),
+        }
+      : null,
+  ];
+  const toolItems = items.filter((item): item is AppBarMenuItem => item !== null);
+  const menus: AppBarMenu[] =
+    toolItems.length === 0 ? [] : [{ title: gt`More actions`, icon: "ellipsis", items: toolItems }];
+  // What the bar leaves the title; the name is cut where the "more" button begins.
   const titleWidth = Math.max(
     0,
-    (paneWidth ?? windowWidth) -
-      BAR_BACK_WIDTH -
-      BAR_BUTTON_WIDTH * (actions.length + menus.length),
+    (paneWidth ?? windowWidth) - BAR_BACK_WIDTH - BAR_BUTTON_WIDTH * menus.length,
   );
 
   return (
@@ -138,7 +189,6 @@ export function ThreadHeader(props: {
             }
           : undefined
       }
-      actions={actions}
       menus={menus}
       hideBottomBorder
     />

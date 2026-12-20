@@ -12273,7 +12273,8 @@
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "a87c05459518cd4a": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller ta bort det först.",
   "7fa8a4d836b4d075": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
-  "195408eb265c7db4": "Stäng filer",
+  "f3a2a928169c154f": "Diffs",
+  "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Ljud · ", ["size"]],
   "b25c8e5689b78802": "Ljud",
   "86fd51626c947328": "Pausa ljudet",
@@ -12591,6 +12592,10 @@
       }
     ]
   ],
+  "56b502e83d60d605": "Device preview",
+  "4aade0e144617518": "Browser",
+  "a30cf22729b62ba6": "Queue",
+  "da9f94b14e21abcb": [["count"], " queued"],
   "5661986afecc9e5e": "Omstyrning · väntar på att läsas",
   "270bc6ec122a3a2f": "Styr om väntar på att agenten läser den när det pågående kommandot är klart",
   "f79d0bbc0cdc88f6": "Styr om",
