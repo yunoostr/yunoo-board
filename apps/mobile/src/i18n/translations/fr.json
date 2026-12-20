@@ -10898,6 +10898,8 @@
   "a7dbfb885ab76268": ["Vous n’êtes pas autorisé à répondre sur ", ["machine"], "."],
   "3c1b66a2c683daa3": "Envoyer",
   "9a726dafca1759f6": "Répondre",
+  "c9c000c7afae13bd": "Vous avez répondu.",
+  "9bd09744be886094": ["Vous avez répondu : ", ["answer"]],
   "6a66deb361123960": "Publication du commentaire",
   "75a44bdd14d5f8f2": "Commenter",
   "77a81425efc4d055": "Visibilité du commentaire",

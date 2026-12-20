@@ -10289,6 +10289,8 @@
   "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
+  "c9c000c7afae13bd": "回答しました。",
+  "9bd09744be886094": ["回答しました: ", ["answer"]],
   "6a66deb361123960": "コメントを投稿しています",
   "75a44bdd14d5f8f2": "コメント",
   "77a81425efc4d055": "コメントの公開範囲",

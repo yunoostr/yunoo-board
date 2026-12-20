@@ -21,6 +21,7 @@ import {
 } from "@yunoo/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
   type EnvironmentId,
   type InboxApprovalItem,
   type InboxBetweenBotsItem,
@@ -68,6 +69,13 @@ interface Decision {
   /** Why the owner cannot answer here, whatever the machine does. */
   readonly blocked?: string | null;
 }
+
+/** What the owner answered, once the server took it. */
+export interface SentAnswer {
+  readonly outcome: SentInboxDecision["outcome"];
+  readonly text: string | undefined;
+}
+type OnSent = (answer: SentAnswer) => void;
 
 type Send = <A, E>(
   outcome: SentInboxDecision["outcome"],
@@ -282,7 +290,11 @@ function useIssuePlanDecision(
 }
 
 /** What every kind shares: the words, the send with its optimistic "done", and the state around it. */
-function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBotName | undefined) {
+function useDecisionFrame(
+  entry: EnvironmentInboxItem,
+  botNameOverride: InboxBotName | undefined,
+  onSent: OnSent | undefined,
+) {
   const { environmentId, item } = entry;
   const gt = useGT();
   const m = useMessages();
@@ -295,9 +307,9 @@ function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBot
   const machineAway =
     useInboxEnvironmentOffline(environmentId) ||
     (presentation !== null && presentation.connection.phase !== "connected");
-  // Merging a pull request needs the source-control scope, which the server checks.
   const deniedOperate = useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
-  const denied = deniedOperate && item.kind !== "pr-ready";
+  const deniedSourceControl = useEnvironmentScopeDenied(environmentId, AuthSourceControlWriteScope);
+  const denied = item.kind === "pr-ready" ? deniedSourceControl : deniedOperate;
   const decision$ = inboxDecision(environmentId, item);
   const failed = decision$.failed();
   const [sending, setSending] = useState(false);
@@ -309,17 +321,32 @@ function useDecisionFrame(entry: EnvironmentInboxItem, botNameOverride: InboxBot
     if (!decision$.begin(outcome, draft)) return false;
     setSending(true);
     setError(null);
-    const result = await run().finally(() => {
+    const abandon = (message: string | null) => {
+      decision$.rollback(message);
+      setError(message);
+      return false;
+    };
+    const settle = () => {
       setSending(false);
       decision$.settle();
-    });
-    if (result._tag === "Success") return true;
-    const message = isAtomCommandInterrupted(result)
-      ? null
-      : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`The answer was not sent`);
-    decision$.rollback(message);
-    setError(message);
-    return false;
+    };
+    let result: AtomCommandResult<unknown, unknown>;
+    try {
+      result = await run();
+    } catch (cause) {
+      settle();
+      return abandon(thrownErrorMessage(cause, m) ?? gt`The answer was not sent`);
+    }
+    settle();
+    if (result._tag === "Success") {
+      onSent?.({ outcome, text: draft?.text });
+      return true;
+    }
+    return abandon(
+      isAtomCommandInterrupted(result)
+        ? null
+        : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`The answer was not sent`),
+    );
   };
 
   const ask = inboxAskText(item, botName, m);
@@ -384,10 +411,11 @@ interface KindProps<I> {
   readonly item: I;
   readonly layout: InboxDecisionLayout;
   readonly botName: InboxBotName | undefined;
+  readonly onSent: OnSent | undefined;
 }
 
-function QuestionDecision({ entry, item, layout, botName }: KindProps<InboxQuestionItem>) {
-  const frame = useDecisionFrame(entry, botName);
+function QuestionDecision({ entry, item, layout, botName, onSent }: KindProps<InboxQuestionItem>) {
+  const frame = useDecisionFrame(entry, botName, onSent);
   const decision = useQuestionDecision(
     entry.environmentId,
     item,
@@ -398,8 +426,8 @@ function QuestionDecision({ entry, item, layout, botName }: KindProps<InboxQuest
   return <DecisionBody frame={frame} decision={decision} layout={layout} />;
 }
 
-function ApprovalDecision({ entry, item, layout, botName }: KindProps<InboxApprovalItem>) {
-  const frame = useDecisionFrame(entry, botName);
+function ApprovalDecision({ entry, item, layout, botName, onSent }: KindProps<InboxApprovalItem>) {
+  const frame = useDecisionFrame(entry, botName, onSent);
   const decision = useApprovalDecision(
     entry.environmentId,
     item,
@@ -414,8 +442,9 @@ function PullRequestDecision({
   item,
   layout,
   botName,
+  onSent,
 }: KindProps<InboxPullRequestReadyItem>) {
-  const frame = useDecisionFrame(entry, botName);
+  const frame = useDecisionFrame(entry, botName, onSent);
   const decision = usePullRequestDecision(
     entry.environmentId,
     item,
@@ -425,8 +454,14 @@ function PullRequestDecision({
   return <DecisionBody frame={frame} decision={decision} layout={layout} />;
 }
 
-function BetweenBotsDecision({ entry, item, layout, botName }: KindProps<InboxBetweenBotsItem>) {
-  const frame = useDecisionFrame(entry, botName);
+function BetweenBotsDecision({
+  entry,
+  item,
+  layout,
+  botName,
+  onSent,
+}: KindProps<InboxBetweenBotsItem>) {
+  const frame = useDecisionFrame(entry, botName, onSent);
   const decision = useBetweenBotsDecision(
     entry.environmentId,
     item,
@@ -436,8 +471,14 @@ function BetweenBotsDecision({ entry, item, layout, botName }: KindProps<InboxBe
   return <DecisionBody frame={frame} decision={decision} layout={layout} />;
 }
 
-function IssuePlanDecision({ entry, item, layout, botName }: KindProps<InboxIssuePlanItem>) {
-  const frame = useDecisionFrame(entry, botName);
+function IssuePlanDecision({
+  entry,
+  item,
+  layout,
+  botName,
+  onSent,
+}: KindProps<InboxIssuePlanItem>) {
+  const frame = useDecisionFrame(entry, botName, onSent);
   const decision = useIssuePlanDecision(
     entry.environmentId,
     item,
@@ -456,21 +497,63 @@ export function InboxDecision(props: {
   readonly layout: InboxDecisionLayout;
   /** The names of the bots, when the caller already holds them; else those of the environment. */
   readonly botName?: InboxBotName;
+  /** Called once an answer is sent; the item then reads as done and this block renders nothing. */
+  readonly onSent?: OnSent;
 }) {
-  const { entry, layout, botName } = props;
+  const { entry, layout, botName, onSent } = props;
   const { item } = entry;
   if (item.doneAt !== null) return null;
   switch (item.kind) {
     case "question":
-      return <QuestionDecision entry={entry} item={item} layout={layout} botName={botName} />;
+      return (
+        <QuestionDecision
+          entry={entry}
+          item={item}
+          layout={layout}
+          botName={botName}
+          onSent={onSent}
+        />
+      );
     case "approval":
-      return <ApprovalDecision entry={entry} item={item} layout={layout} botName={botName} />;
+      return (
+        <ApprovalDecision
+          entry={entry}
+          item={item}
+          layout={layout}
+          botName={botName}
+          onSent={onSent}
+        />
+      );
     case "pr-ready":
-      return <PullRequestDecision entry={entry} item={item} layout={layout} botName={botName} />;
+      return (
+        <PullRequestDecision
+          entry={entry}
+          item={item}
+          layout={layout}
+          botName={botName}
+          onSent={onSent}
+        />
+      );
     case "between-bots":
-      return <BetweenBotsDecision entry={entry} item={item} layout={layout} botName={botName} />;
+      return (
+        <BetweenBotsDecision
+          entry={entry}
+          item={item}
+          layout={layout}
+          botName={botName}
+          onSent={onSent}
+        />
+      );
     case "issue-plan":
-      return <IssuePlanDecision entry={entry} item={item} layout={layout} botName={botName} />;
+      return (
+        <IssuePlanDecision
+          entry={entry}
+          item={item}
+          layout={layout}
+          botName={botName}
+          onSent={onSent}
+        />
+      );
     case "task-done":
     case "preview-ready":
       return null;

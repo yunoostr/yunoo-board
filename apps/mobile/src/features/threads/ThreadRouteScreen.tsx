@@ -104,6 +104,8 @@ import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
+import { useThreadInboxDecision } from "../../state/thread-inbox-decision";
+import { ThreadInboxDecision } from "../inbox/ThreadInboxDecision";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useMissingWorkspace } from "./useThreadWorkspace";
@@ -730,6 +732,19 @@ function ThreadRouteContent(
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
+  // The decision block at the end of the feed stands for the card of the request it covers.
+  const inboxDecision = useThreadInboxDecision(
+    selectedThread?.environmentId ?? null,
+    selectedThread?.id ?? null,
+  );
+  const pendingApprovals = requests.activePendingApprovals.filter(
+    (approval) => !inboxDecision.covered.includes(approval.requestId),
+  );
+  const pendingUserInput =
+    requests.activePendingUserInput !== null &&
+    inboxDecision.covered.includes(requests.activePendingUserInput.requestId)
+      ? null
+      : requests.activePendingUserInput;
   useThreadStatusAnnouncements({
     threadKey:
       selectedThread === null || isProviderNativeSubagentThread(selectedThread.source)
@@ -740,8 +755,8 @@ function ThreadRouteContent(
       props.inspectorPresentation !== undefined && "onMaximize" in props.inspectorPresentation
         ? (selectedThread?.title ?? null)
         : null,
-    approvalRequestId: requests.activePendingApproval?.requestId ?? null,
-    userInputRequestId: requests.activePendingUserInput?.requestId ?? null,
+    approvalRequestId: pendingApprovals[0]?.requestId ?? null,
+    userInputRequestId: pendingUserInput?.requestId ?? null,
     shellRequestId: selectedThread?.source.pendingRuntimeRequest?.id ?? null,
     shellPendingUserInput: selectedThread?.hasPendingUserInput === true,
     working: composer.activeWorkStartedAt !== null || composer.isCompacting,
@@ -1552,13 +1567,14 @@ function ThreadRouteContent(
               }
             : null
         }
-        activePendingApproval={requests.activePendingApproval}
-        activePendingApprovals={requests.activePendingApprovals}
+        activePendingApproval={pendingApprovals[0] ?? null}
+        activePendingApprovals={pendingApprovals}
         respondingApprovalId={requests.respondingApprovalId}
-        activePendingUserInput={requests.activePendingUserInput}
+        activePendingUserInput={pendingUserInput}
         activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
+        inboxDecision={<ThreadInboxDecision decision={inboxDecision} />}
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
