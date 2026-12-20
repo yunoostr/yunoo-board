@@ -27,6 +27,7 @@ import { useAppearancePreferences } from "../../settings/appearance/AppearancePr
 import { useSoftKeyboardShowing } from "../../keyboard/useSoftKeyboardShowing";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
+import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import {
   INBOX_BADGE_COLOR,
@@ -78,7 +79,6 @@ function nativeColor(value: string) {
 }
 
 export function AndroidWorkspaceNavigation(props: {
-  readonly onNewThread: () => void;
   readonly rail?: boolean;
   readonly floating?: boolean;
   readonly fillWidth?: boolean;
@@ -88,6 +88,7 @@ export function AndroidWorkspaceNavigation(props: {
   readonly onOverlayChange?: (overlay: boolean) => void;
 }) {
   const workspace = useWorkspaceTabs()!;
+  const compose = useWorkspaceCompose();
   const gt = useGT();
   const m = useMessages();
   const root = useAndroidWorkspaceRoot();
@@ -174,7 +175,7 @@ export function AndroidWorkspaceNavigation(props: {
         }}
         onNewThread={() => {
           Keyboard.dismiss();
-          props.onNewThread();
+          compose?.onPress();
         }}
         onOverlayChange={(event) => props.onOverlayChange?.(event.nativeEvent.overlay)}
         style={
@@ -194,7 +195,6 @@ export function AndroidWorkspaceNavigation(props: {
 
 export function FloatingWorkspaceTabs(props: {
   readonly fillWidth?: boolean;
-  readonly onNewThread: () => void;
   readonly paneWidth?: number;
   readonly onSelect?: () => void;
 }) {

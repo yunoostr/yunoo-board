@@ -10055,6 +10055,7 @@
   "5ed58f4bd714f5b2": "タスクを送信トレイに保存できませんでした。",
   "55c1f1fbda09abfe": ["プロジェクト: ", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
+  "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
   "bc01799c74ac417d": "Create one here or on the desktop.",
@@ -10119,6 +10120,30 @@
   "5e4ba6ce03a0548c": "グループ",
   "0ca627f8e754f475": "グループなし",
   "f2c62e9b748d6e95": "モデル、指示、スキルはデフォルト設定です。変更はデスクトップから行えます。",
+  "a0bf4bef606042fa": [["machine"], " に接続中です。"],
+  "4af445824b34cb5e": "新しいチャットを閉じる",
+  "863dfb9980315e7c": "ボットと",
+  "7c3bf162baeac199": "ボットなし",
+  "ba30007427030d21": "なし",
+  "76b93e1b30d08cb9": "スレッドを開く",
+  "088ac7f7d239222e": "Decision waiting",
+  "eba24f09bb77b51a": "Working",
+  "60292cd6ffd23039": "Your turn",
+  "d94a28afba3aa723": "Error",
+  "50708cc78831cecd": "Draft",
+  "6eb22db7025a3eb8": "スレッド",
+  "68123866aa78d2ed": [
+    "Threads without a bot · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "03a6f3a81c26d48c": "Threads without a bot",
   "b95d1b796e53bf8f": "ブラウザーを閉じる",
   "08155183d8929aa3": "戻る",
   "31e04598b19a2d2d": "アドレス",
@@ -10366,7 +10391,10 @@
       ]
     }
   ],
+  "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": [["name"], " を強制停止"],
+  "52df2c66071357de": "Filter threads by project",
+  "e0b74d6b4e32d3af": "Reset thread filters",
   "f046283284b14165": "環境の設定を開きます",
   "c690eb4cecfe1ee0": "すべての環境のスレッドを表示",
   "95777969dc4e701b": "すべてのプロジェクトのスレッドを表示",

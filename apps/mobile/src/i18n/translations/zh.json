@@ -9753,6 +9753,7 @@
   "5ed58f4bd714f5b2": "无法将任务保存到发件箱。",
   "55c1f1fbda09abfe": ["项目：", ["project"]],
   "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
+  "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
   "bc01799c74ac417d": "Create one here or on the desktop.",
@@ -9817,6 +9818,30 @@
   "5e4ba6ce03a0548c": "分组",
   "0ca627f8e754f475": "无分组",
   "f2c62e9b748d6e95": "模型、指令和技能：使用默认设置。你可以在桌面端修改。",
+  "a0bf4bef606042fa": [["machine"], " 正在连接。"],
+  "4af445824b34cb5e": "关闭新聊天",
+  "863dfb9980315e7c": "与机器人",
+  "7c3bf162baeac199": "无机器人",
+  "ba30007427030d21": "无",
+  "76b93e1b30d08cb9": "打开线程",
+  "088ac7f7d239222e": "Decision waiting",
+  "eba24f09bb77b51a": "Working",
+  "60292cd6ffd23039": "Your turn",
+  "d94a28afba3aa723": "Error",
+  "50708cc78831cecd": "Draft",
+  "6eb22db7025a3eb8": "线程",
+  "68123866aa78d2ed": [
+    "Threads without a bot · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "03a6f3a81c26d48c": "Threads without a bot",
   "b95d1b796e53bf8f": "关闭浏览器",
   "08155183d8929aa3": "后退",
   "31e04598b19a2d2d": "地址",
@@ -10061,7 +10086,10 @@
       ]
     }
   ],
+  "018519580335ba61": "Search bots and threads",
   "da26d922c7e1895b": ["强制停止 ", ["name"]],
+  "52df2c66071357de": "Filter threads by project",
+  "e0b74d6b4e32d3af": "Reset thread filters",
   "f046283284b14165": "打开环境设置",
   "c690eb4cecfe1ee0": "显示所有环境的会话",
   "95777969dc4e701b": "显示所有项目的会话",

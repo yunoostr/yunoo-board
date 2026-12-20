@@ -21,11 +21,11 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
-import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { newChatInHeader, useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
 const SEARCH_LABELS = {
-  bots: msg("Search threads"),
+  bots: msg("Search bots and threads"),
   pullRequests: msg("Search pull requests"),
   issues: msg("Search issues"),
   settings: msg("Search settings"),
@@ -57,8 +57,6 @@ export function WorkspaceToolbar(props: {
   // The Settings list takes the selected tab's place, so search follows it.
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
   const tab = workspace.state.tabs[selectedTab];
-  // The Bots list has nothing to search until the threads without a bot return.
-  const hidesSearch = selectedTab === "bots";
   const searchLabel = m(
     selectedTab === "pullRequests" || selectedTab === "issues" || selectedTab === "settings"
       ? SEARCH_LABELS[selectedTab]
@@ -97,7 +95,7 @@ export function WorkspaceToolbar(props: {
     },
   );
   const focusSearch = () => {
-    if (hidesSearch || !isTabActive(selectedTab)) return false;
+    if (!isTabActive(selectedTab)) return false;
     if (duoSearch || !NATIVE_LIQUID_GLASS_SUPPORTED) enterSearch();
     searchRef.current?.focus();
     return true;
@@ -154,33 +152,40 @@ export function WorkspaceToolbar(props: {
     <Toolbar.Button
       identifier="workspace-compose"
       accessibilityLabel={compose?.label}
-      icon="square.and.pencil"
+      icon={compose?.icon ?? "square.and.pencil"}
       onPress={compose?.onPress}
       separateBackground
     />
   );
+  const chatInHeader =
+    compose !== null &&
+    newChatInHeader({
+      kind: compose.kind,
+      deviceType,
+      usesSplitView: layout.usesSplitView,
+      sidebarTabs,
+    });
   const headerComposeButton =
     compose !== null &&
     !isDuoDevice(deviceType) &&
     !(deviceType === "pad" && layout.usesSplitView) &&
     sidebarTabs !== "picker" &&
-    !floatingTabs ? (
+    (chatInHeader || !floatingTabs) ? (
       <Toolbar.Button
         accessibilityLabel={compose.label}
-        icon="square.and.pencil"
+        icon={compose.icon}
         onPress={compose.onPress}
       />
     ) : null;
-  const searchButton =
-    foldedSearch && !hidesSearch ? (
-      <Toolbar.Button
-        identifier="workspace-search"
-        accessibilityLabel={searchVisible ? gt`Close search` : searchLabel}
-        icon={searchVisible ? "xmark" : "magnifyingglass"}
-        onPress={searchVisible ? () => searchRef.current?.cancelSearch() : focusSearch}
-        separateBackground
-      />
-    ) : null;
+  const searchButton = foldedSearch ? (
+    <Toolbar.Button
+      identifier="workspace-search"
+      accessibilityLabel={searchVisible ? gt`Close search` : searchLabel}
+      icon={searchVisible ? "xmark" : "magnifyingglass"}
+      onPress={searchVisible ? () => searchRef.current?.cancelSearch() : focusSearch}
+      separateBackground
+    />
+  ) : null;
   return (
     <>
       <NativeStackScreenOptions
@@ -190,7 +195,6 @@ export function WorkspaceToolbar(props: {
           // Without Liquid Glass, Settings keeps its search field out instead of a search button,
           // which would take the header's trailing items from the scope filter.
           headerSearchBarOptions:
-            !hidesSearch &&
             (NATIVE_LIQUID_GLASS_SUPPORTED ||
               tab.searchMode !== "resting" ||
               workspace.settingsOpen) &&
@@ -216,6 +220,7 @@ export function WorkspaceToolbar(props: {
                   onFocus: searchFocused,
                   onBlur: () => workspace.dispatch({ type: "expand", tab: selectedTab }),
                   onSearchButtonPress: () => {
+                    if (selectedTab === "bots") searchHistory.remember(tab.query);
                     searchRef.current?.blur();
                   },
                   onChangeText: ({ nativeEvent }) => {
@@ -243,9 +248,12 @@ export function WorkspaceToolbar(props: {
         <Toolbar placement="right">
           {searchButton}
           {nativeToolbarCompose && foldedSearch ? <Toolbar.Spacer width={8} /> : null}
+          {selectedTab === "bots" && searchHistory.menu
+            ? createNativeHeaderMenu(searchHistory.menu)
+            : null}
           {nativeToolbarCompose ? composeButton : null}
           {headerComposeButton}
-          {NATIVE_LIQUID_GLASS_SUPPORTED || hidesSearch ? null : (
+          {NATIVE_LIQUID_GLASS_SUPPORTED ? null : (
             <Toolbar.Button
               accessibilityLabel={searchLabel}
               icon="magnifyingglass"

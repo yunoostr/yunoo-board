@@ -85,6 +85,8 @@ import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewR
 import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
+import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
+import { NewChatSheet } from "./features/bots/NewChatSheet";
 import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
 import { PushNotificationOpener } from "./features/push/PushNotificationOpener";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
@@ -880,6 +882,14 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: NewBotScreen,
       linking: "bots/new",
       options: sheetRoute({ detent: "full", android: "fullScreen" }),
+    }),
+    NewChat: createNativeStackScreen({
+      screen: NewChatSheet,
+      options: sheetRoute({ detent: 0.85, androidFit: true }),
+    }),
+    NewChatAgent: createNativeStackScreen({
+      screen: NewChatAgentScreen,
+      options: THREAD_SETTINGS_ROUTE,
     }),
     NotFound: createNativeStackScreen({
       screen: NotFoundScreen,

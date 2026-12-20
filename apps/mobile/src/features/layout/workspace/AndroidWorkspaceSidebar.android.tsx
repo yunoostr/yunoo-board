@@ -1,3 +1,5 @@
+import { useGT } from "gt-react-native";
+import { startNewChat } from "../../bots/start-new-chat";
 import { useAndroidFloatingTabs } from "../../settings/appearance/AppearancePreferencesProvider";
 import { WORKSPACE_TABS } from "./navigation-tab-order";
 import { workspaceUsesColumns } from "./workspace-tabs-state";
@@ -26,6 +28,7 @@ import { WorkspaceAppBarScope } from "../../../components/ui/WorkspaceAppBar.and
 
 /** The Home route in the sidebar column: the selected tab's list. */
 export function AndroidWorkspaceSidebar() {
+  const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
   const controls = useWorkspaceTabControls()!;
   const selectedTab = useWorkspaceTabsSelector((state) => state.selectedTab)!;
@@ -42,7 +45,12 @@ export function AndroidWorkspaceSidebar() {
     : 16;
   const context = { ...controls, bottomClearance };
   return (
-    <AndroidHomeFabLayout sidebar disabled={coveredByPage} onStartNewTask={startNewTask}>
+    <AndroidHomeFabLayout
+      sidebar
+      disabled={coveredByPage}
+      onStartNewTask={selectedTab === "bots" ? startNewChat : startNewTask}
+      {...(selectedTab === "bots" ? { label: gt`New chat` } : {})}
+    >
       <WorkspaceAppBarScope>
         <WorkspaceTabPanes
           tabs={WORKSPACE_TABS}

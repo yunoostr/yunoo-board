@@ -163,6 +163,7 @@ vi.mock("../AdaptiveWorkspaceLayout", () => ({
   }),
 }));
 vi.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
+vi.mock("../../bots/start-new-chat", () => ({ startNewChat: () => undefined }));
 vi.mock("../adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ openWorkspaceTab: mocks.openWorkspaceTab }),
 }));
