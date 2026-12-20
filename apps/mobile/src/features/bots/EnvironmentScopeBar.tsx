@@ -1,4 +1,3 @@
-import { useAtomMount } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
@@ -6,7 +5,6 @@ import { Pressable, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
-import { environmentConnectionTracksAtom } from "../../state/environment-unreachable";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { connectionTally, showsEnvironmentScope } from "./environment-scope.logic";
 
@@ -14,7 +12,6 @@ import { connectionTally, showsEnvironmentScope } from "./environment-scope.logi
 export function EnvironmentScopeBar() {
   const gt = useGT();
   const navigation = useNavigation();
-  useAtomMount(environmentConnectionTracksAtom);
   const { environments, environmentId } = useEnvironmentScope();
   const tally = connectionTally(environments);
   if (!showsEnvironmentScope(tally)) return null;

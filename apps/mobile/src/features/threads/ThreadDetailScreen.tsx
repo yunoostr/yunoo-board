@@ -209,6 +209,8 @@ import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
+import { EnvironmentOfflineComposerBar } from "./EnvironmentOfflineComposerBar";
+import { useDisconnectedEnvironments } from "../connection/useDisconnectedEnvironments";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
   FLOATING_WORKING_CONTROL_COVERAGE,
@@ -634,6 +636,10 @@ function ThreadDetailBody(
   if (sendingWithKeyboard && !isKeyboardVisible) setSendingWithKeyboard(false);
   const hasSidebarTabBar = useSidebarWorkspaceTabs() === "picker";
   const composerBottomInset = useComposerBottomInset();
+  const machineOffline =
+    useDisconnectedEnvironments([
+      { environmentId: props.environmentId, connectionState: props.connectionStateLabel },
+    ]).length > 0;
   const composerKeyboardOffset = composerBottomInset;
   const contentPresentationKind = props.contentPresentation.kind;
   const interruptThreadTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -2108,6 +2114,13 @@ function ThreadDetailBody(
                         }
                       />
                     </View>
+                  ) : machineOffline && !props.draftMode ? (
+                    <EnvironmentOfflineComposerBar
+                      environmentId={props.environmentId}
+                      label={props.environmentLabel}
+                      contentMaxWidth={contentMaxWidth}
+                      bottomInset={composerBottomInset}
+                    />
                   ) : (
                     <>
                       {!props.draftMode &&
