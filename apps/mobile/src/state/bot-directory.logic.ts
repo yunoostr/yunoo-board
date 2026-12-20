@@ -30,8 +30,10 @@ export interface DirectoryEnvironment {
   readonly bots: ReadonlyArray<Bot> | null;
   /** Null until a layout arrived: the bots then keep the order they were made in. */
   readonly layout: BotLayout | null;
-  /** The environment does not answer: its bots show what they last were. */
+  /** The environment is not connected: its bots show what they last were. */
   readonly offline: boolean;
+  /** The machine is away (`isEnvironmentAway`), not just still being reached: `offline` is wider. */
+  readonly away: boolean;
   /** The bots come from the cache of an earlier run: the server has not sent its list yet. */
   readonly fromCache: boolean;
 }
@@ -48,10 +50,15 @@ export interface DirectoryBot {
     readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
     readonly at: string;
   } | null;
+  /** When any thread of the bot last moved; what the list shows while no message preview exists. */
+  readonly activityAt: string | null;
   readonly unread: boolean;
   /** The threads of the bot that wait for a decision; null when none does. */
   readonly waiting: { readonly count: number } | null;
+  /** Not connected: the row is faded and its face still. */
   readonly offline: boolean;
+  /** The machine is away, which is what the row says; a machine still being reached is not. */
+  readonly away: boolean;
   /** Shown from the cache of an earlier run, even while the environment is connected. */
   readonly fromCache: boolean;
 }
@@ -76,6 +83,13 @@ export interface BotDirectory {
   readonly featuredBot: DirectoryBot | null;
   /** Several environments are connected, so each bot names its own. */
   readonly showEnvironment: boolean;
+  /** A shown environment that answers has no list yet, from the server or the cache. */
+  readonly loading: boolean;
+  /**
+   * The names of the shown machines when every one is away and has no bots to show, so the
+   * list is empty because nothing answers; empty otherwise.
+   */
+  readonly silent: ReadonlyArray<string>;
 }
 
 /** A thread of a disconnected environment keeps the state it was last seen in. */
@@ -83,7 +97,10 @@ const lastKnown = (thread: BotThread): BotThread =>
   thread.connectionPhase === undefined ? thread : { ...thread, connectionPhase: undefined };
 
 export function directoryBot(
-  environment: Pick<DirectoryEnvironment, "environmentId" | "label" | "offline" | "fromCache">,
+  environment: Pick<
+    DirectoryEnvironment,
+    "environmentId" | "label" | "offline" | "away" | "fromCache"
+  >,
   bot: Bot,
   shells: ReadonlyArray<BotThread>,
   now: number,
@@ -97,6 +114,10 @@ export function directoryBot(
     const at = DateTime.formatIso(message.updatedAt);
     if (latest === null || at > latest.at) latest = { text: message.text, role: message.role, at };
   }
+  let activityAt: string | null = null;
+  for (const thread of threads) {
+    if (activityAt === null || thread.updatedAt > activityAt) activityAt = thread.updatedAt;
+  }
   const decisions = threads.filter(needsDecision).length;
   return {
     environmentId: environment.environmentId,
@@ -105,9 +126,11 @@ export function directoryBot(
     mood: botMood(threads, now),
     moodExpiresAt: botMoodExpiresAt(threads, now),
     latestMessage: latest,
+    activityAt,
     unread: threads.some(hasUnseenCompletion),
     waiting: decisions > 0 ? { count: decisions } : null,
     offline: environment.offline,
+    away: environment.away,
     fromCache: environment.fromCache,
   };
 }
@@ -154,11 +177,10 @@ export function buildBotDirectory(input: {
   readonly selection: EnvironmentId | null;
   readonly now: number;
 }): BotDirectory {
-  const blocks = input.environments
-    .filter(
-      (environment) => input.selection === null || environment.environmentId === input.selection,
-    )
-    .map((environment) => directoryBlock(environment, input.shells, input.now));
+  const shown = input.environments.filter(
+    (environment) => input.selection === null || environment.environmentId === input.selection,
+  );
+  const blocks = shown.map((environment) => directoryBlock(environment, input.shells, input.now));
   const featuredBot = blocks.flatMap(blockBots)[0] ?? null;
   return {
     blocks:
@@ -174,6 +196,12 @@ export function buildBotDirectory(input: {
           })),
     featuredBot,
     showEnvironment: input.environments.length > 1,
+    loading: shown.some((environment) => environment.bots === null && !environment.away),
+    silent:
+      shown.length > 0 &&
+      shown.every((environment) => environment.away && (environment.bots ?? []).length === 0)
+        ? shown.map((environment) => environment.label)
+        : [],
   };
 }
 

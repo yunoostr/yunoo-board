@@ -13,6 +13,7 @@ import * as RpcSession from "../rpc/session.ts";
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
+    readonly retryMaxDelayMs?: number;
   };
 
 export function layerWithOptions(options: ConnectionLayerOptions) {
@@ -25,7 +26,9 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       ),
     ),
   );
-  const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
+  const layerRegistry = EnvironmentRegistry.layerWithOptions(
+    options.retryMaxDelayMs === undefined ? {} : { retryMaxDelayMs: options.retryMaxDelayMs },
+  ).pipe(Layer.provide(layerDriver));
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
   const layerConnectionServices = Layer.mergeAll(
     layerRegistry,

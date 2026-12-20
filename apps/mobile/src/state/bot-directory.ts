@@ -1,5 +1,6 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { type BotTask, botTasks } from "@yunoo/client-runtime/state/botStatus";
+import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import type { Bot, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect, useReducer } from "react";
@@ -63,6 +64,7 @@ const sameEnvironments = (
       entry.bots === other.bots &&
       entry.layout === other.layout &&
       entry.offline === other.offline &&
+      entry.away === other.away &&
       entry.fromCache === other.fromCache
     );
   });
@@ -84,6 +86,7 @@ const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment>
         bots: live.bots ?? cached?.bots ?? null,
         layout: live.layout ?? cached?.layout ?? null,
         offline: presentation.connection.phase !== "connected",
+        away: isEnvironmentAway(presentation.connection.phase),
         fromCache: live.bots === null && cached !== null,
       },
     ];

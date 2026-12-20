@@ -5,7 +5,6 @@ import type { EnvironmentId, SidebarProjectGroupingMode } from "@yunoo/contracts
 import { m, type MessageResolver } from "../../i18n/messages";
 
 export {
-  findHomeProjectScope,
   homeProjectIconFallbacksByKey,
   resolveHomeProjectFilterScope,
   sortHomeProjectScopes,
