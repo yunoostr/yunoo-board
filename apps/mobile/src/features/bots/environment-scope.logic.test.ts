@@ -44,15 +44,20 @@ describe("trackConnections", () => {
   it("stamps the moment an answering environment stops", () => {
     const up = step(new Map(), "connected", 1);
     const down = step(up, "reconnecting", 50);
-    expect(down.get(atelier)).toEqual({ connected: false, since: 50 });
-    expect(step(down, "reconnecting", 90).get(atelier)).toEqual({ connected: false, since: 50 });
+    expect(down.get(atelier)).toEqual({ connected: false, since: 50, seenAt: 50 });
+    expect(step(down, "reconnecting", 90).get(atelier)).toEqual({
+      connected: false,
+      since: 50,
+      seenAt: 50,
+    });
     expect(step(down, "connected", 99).get(atelier)).toEqual({ connected: true });
   });
 
-  it("does not invent a time for one that never answered", () => {
+  it("does not invent a drop time for one that never answered, only when it was first seen", () => {
     expect(step(new Map(), "reconnecting", 50).get(atelier)).toEqual({
       connected: false,
       since: null,
+      seenAt: 50,
     });
   });
 });

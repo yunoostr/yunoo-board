@@ -10640,18 +10640,22 @@
       }
     ]
   ],
-  "75795b67cc7969ba": [
+  "b508164f8a738e08": "Aucun bot à afficher pour le moment.",
+  "04ec3abe9a3aecbc": "Pas encore de bot.",
+  "bc01799c74ac417d": "Créez-en un ici ou sur le desktop.",
+  "ba2ece50478f0142": [["label"], " est déconnecté"],
+  "d37b0cfafc62f711": "Ses bots gardent leur dernier état.",
+  "8d971a40841a1a54": [
     [
       "count",
       "plural",
       {
-        "one": ["Aucun bot à afficher : ", ["machine"], " ne répond pas."],
-        "other": ["Aucun bot à afficher : ", ["machines"], " ne répondent pas."]
+        "one": [["count"], " environnement est déconnecté"],
+        "other": [["count"], " environnements sont déconnectés"]
       }
     ]
   ],
-  "04ec3abe9a3aecbc": "Pas encore de bot.",
-  "bc01799c74ac417d": "Créez-en un ici ou sur le desktop.",
+  "cc35582da9b82774": "Leurs bots gardent leur dernier état.",
   "67a01ff21833a31c": [["count"], " connectés"],
   "3e67f95ce22b3343": [["connected"], " sur ", ["total"]],
   "f9d2d88b0a7c8f4e": ["Environnement : ", ["name"]],
@@ -12095,6 +12099,7 @@
   ],
   "cd33167e7c49cac0": "Cette action nécessite un fil enregistré.",
   "bd011a70a5d3a000": "Pull impossible",
+  "1e77e28afb19ccc5": [["label"], " est hors ligne. Vous pourrez écrire quand il répondra."],
   "47d48991411b7be7": "Garder la session actuelle",
   "c3b53d05717c10dd": "Gestion de versions",
   "f857fb59247dda45": "Déplacer ce fil vers une autre machine ?",

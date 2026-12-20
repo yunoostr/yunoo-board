@@ -46,6 +46,7 @@ import { RootStack, rootPathnameFromState } from "./Stack";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { DEFAULT_LOCALE } from "./i18n/locales";
 import { appAtomRegistry } from "./state/atom-registry";
+import { environmentConnectionTracksAtom } from "./state/environment-unreachable";
 import { environmentCatalog } from "./connection/catalog";
 import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
 import { environmentThreadShells, foregroundReturnsAtom, threadEnvironment } from "./state/threads";
@@ -212,6 +213,8 @@ const appServiceDisposers = [
   // the first screen read lets the handshakes, several round trips on a slow network, overlap the
   // first render instead of following it.
   appAtomRegistry.mount(environmentCatalog.catalogValueAtom),
+  // Times each machine's drop from the start, not from the first time a screen reads it.
+  appAtomRegistry.mount(environmentConnectionTracksAtom),
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
