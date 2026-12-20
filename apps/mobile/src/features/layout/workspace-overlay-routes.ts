@@ -7,6 +7,7 @@ const LISTED_OVERLAY_ROUTES: ReadonlySet<string> = new Set([
   "PullRequestInlineComment",
   "Connections",
   "ConnectionsNew",
+  "EnvironmentScope",
   "GitBranches",
   "GitCommit",
   "GitConfirm",

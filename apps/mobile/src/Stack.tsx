@@ -80,6 +80,7 @@ import {
 } from "./features/threads/ThreadRouteScreen";
 import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
+import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
@@ -213,6 +214,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   ThreadFiles: msg("Files"),
   WorkflowRun: msg({ context: "noun, page title for one workflow run" })`Run`,
   Connections: msg("Environments"),
+  EnvironmentScope: msg("Environments"),
   ConnectionsNew: msg("Add Environment"),
 };
 
@@ -832,6 +834,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: ConnectionsRouteScreen,
       linking: "connections",
       options: sheetRoute({ detent: 0.55, maxDetent: 0.7, android: "card" }),
+    }),
+    EnvironmentScope: createNativeStackScreen({
+      screen: EnvironmentScopeSheet,
+      options: sheetRoute({ detent: 0.62, androidFit: true }),
     }),
     ConnectionsNew: createNativeStackScreen({
       screen: ConnectionsNewRouteScreen,
