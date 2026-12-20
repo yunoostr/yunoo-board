@@ -8,3 +8,6 @@ export const issueListFiltersAtom = Atom.make<IssueListFilters>({
   labels: [],
   assignee: null,
 }).pipe(Atom.keepAlive, Atom.withLabel("mobile:issues:list-filters"));
+
+/** The listing the Issues screen opens on; the More list counts the same one. */
+export const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;

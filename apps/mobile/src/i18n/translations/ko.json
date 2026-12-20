@@ -10300,8 +10300,20 @@
   "94085cbbb38a0351": "창 넓히기",
   "d80ba0b64baf79e6": "창 좁히기",
   "8451b629b604f32b": ["너비 ", ["width"], "포인트"],
+  "47fdecb0b3a1d5c5": [["count"], "+"],
   "b97b184f2abb71e2": "Automations",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 활성"]
+      }
+    ]
+  ],
   "87528c382f69afd7": "Archives",
+  "a8183b4c369bcec9": [["linked"], "개 중 ", ["connected"], "개"],
+  "1c6faaa57a854e32": ["버전 ", ["version"]],
   "f5e7433b460e2114": "프로젝트가 추가되지 않았습니다",
   "3b89afbe41e33667": "폴더 경로",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],
