@@ -10490,6 +10490,26 @@
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
   "26a8e439cedbce61": "Läser in arkivet...",
+  "67a01ff21833a31c": [["count"], " connected"],
+  "3e67f95ce22b3343": [["connected"], " of ", ["total"]],
+  "f9d2d88b0a7c8f4e": ["Environment: ", ["name"]],
+  "694962f75b8049a7": [
+    "Connected · ",
+    ["machine"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot"],
+        "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "32dc30389e9c027a": ["Connected · ", ["machine"]],
+  "eeba70de14aa52f4": ["Unreachable for ", ["elapsed"]],
+  "5883004554464d02": "Stäng miljöer",
+  "ef2e8b43bbaf9404": "All of them go through Tailscale. You only choose an environment when you create a chat or a bot.",
   "1ffca963a91d8502": "Himmelsblå",
   "6fbe0780b2d1dc2e": "Turkos",
   "2df2a81364669977": "Orange",
@@ -10581,7 +10601,6 @@
   "3d26ae1ff934e749": "Or enter the address",
   "dd89814254278fc4": "Your phone and the machine must be on the same Tailscale network. Away from home, it works the same.",
   "7f948ba8a811e152": "Yunoo can't access the camera.",
-  "5883004554464d02": "Stäng miljöer",
   "3f48a92617b7e6ce": "Fästa",
   "f505b62311ba6476": "Andra miljöer",
   "83a931e05f64c696": ["Länka flera datorer till ", ["environment"], "…"],
@@ -10773,7 +10792,6 @@
     }
   ],
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
-  "c4664e872a13bbbb": "Filtrera trådar efter miljö",
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
   "f046283284b14165": "Öppnar miljöinställningar",

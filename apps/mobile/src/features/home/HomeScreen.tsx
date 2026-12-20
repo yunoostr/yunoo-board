@@ -123,6 +123,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { EnvironmentScopeBar } from "../bots/EnvironmentScopeBar";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
@@ -939,10 +940,10 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListHeader = (
     <>
       {listHeader}
+      <EnvironmentScopeBar />
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}
-          environments={props.environments}
           projects={pickableProjectGroups(
             sortHomeProjectScopes({
               scopes: projectScopes,
@@ -954,9 +955,7 @@ export function HomeScreen(props: HomeScreenProps) {
             key: scope.key,
             label: scope.title,
           }))}
-          selectedEnvironmentId={props.selectedEnvironmentId}
           selectedProjectKey={props.selectedProjectKey}
-          onEnvironmentChange={props.onEnvironmentChange}
           onProjectChange={props.onProjectChange}
           selectionActive={selectionMode}
           onToggleSelectionMode={
