@@ -10869,8 +10869,21 @@
   "94085cbbb38a0351": "Gör panelen bredare",
   "d80ba0b64baf79e6": "Gör panelen smalare",
   "8451b629b604f32b": [["width"], " punkter bred"],
+  "47fdecb0b3a1d5c5": [["count"], "+"],
   "b97b184f2abb71e2": "Automations",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiv"],
+        "other": [["count"], " aktiva"]
+      }
+    ]
+  ],
   "87528c382f69afd7": "Archives",
+  "a8183b4c369bcec9": [["connected"], " av ", ["linked"]],
+  "1c6faaa57a854e32": ["version ", ["version"]],
   "f5e7433b460e2114": "Projektet lades inte till",
   "3b89afbe41e33667": "Sökväg till mappen",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

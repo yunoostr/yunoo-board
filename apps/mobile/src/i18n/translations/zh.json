@@ -10054,8 +10054,20 @@
   "94085cbbb38a0351": "加宽窗格",
   "d80ba0b64baf79e6": "缩窄窗格",
   "8451b629b604f32b": ["宽 ", ["width"], " 点"],
+  "47fdecb0b3a1d5c5": [["count"], "+"],
   "b97b184f2abb71e2": "Automations",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个已启用"]
+      }
+    ]
+  ],
   "87528c382f69afd7": "Archives",
+  "a8183b4c369bcec9": [["connected"], " / ", ["linked"]],
+  "1c6faaa57a854e32": ["版本 ", ["version"]],
   "f5e7433b460e2114": "项目未添加",
   "3b89afbe41e33667": "文件夹路径",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

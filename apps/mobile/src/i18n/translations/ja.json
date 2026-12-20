@@ -10359,8 +10359,20 @@
   "94085cbbb38a0351": "ペインを広げる",
   "d80ba0b64baf79e6": "ペインを狭める",
   "8451b629b604f32b": ["幅 ", ["width"], " ポイント"],
+  "47fdecb0b3a1d5c5": [["count"], "+"],
   "b97b184f2abb71e2": "Automations",
+  "1b860f77fd99f982": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件有効"]
+      }
+    ]
+  ],
   "87528c382f69afd7": "Archives",
+  "a8183b4c369bcec9": [["linked"], " 台中 ", ["connected"], " 台"],
+  "1c6faaa57a854e32": ["バージョン ", ["version"]],
   "f5e7433b460e2114": "プロジェクトは追加されませんでした",
   "3b89afbe41e33667": "フォルダーのパス",
   "d9d9a3d7a0cf8739": ["PR #", ["number"]],

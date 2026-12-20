@@ -55,12 +55,15 @@ import {
 import { isSelectedIssueRow, issueParamsKey } from "./issueParams";
 import { IssueListRow } from "./IssueListRow";
 import type { PullRequestFilterMenu } from "../pull-requests/PullRequestListFilters";
-import { issueListFiltersAtom, issueSearchQuery } from "./issueListFilters";
+import {
+  DEFAULT_ISSUE_LIST_INPUT,
+  issueListFiltersAtom,
+  issueSearchQuery,
+} from "./issueListFilters";
 import { issueViewMatches } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 
-const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
   open: msg({ context: "issue state" })`Open`,
   closed: msg({ context: "issue state" })`Closed`,
