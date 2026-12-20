@@ -12,6 +12,7 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { PushPermissionRow } from "../push/PushPermissionRow";
 import { InboxRow } from "./InboxRow";
 
 type InboxList = "for-you" | "done";
@@ -60,6 +61,7 @@ export function InboxScreen() {
       >
         {gt`Inbox`}
       </Text>
+      <PushPermissionRow />
       <SegmentedControl
         options={[
           {
