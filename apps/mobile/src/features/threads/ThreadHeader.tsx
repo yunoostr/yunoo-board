@@ -1,5 +1,6 @@
 import { useGT, useMessages } from "gt-react-native";
 import type { ComponentProps } from "react";
+import { useWindowDimensions } from "react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope, EnvironmentId } from "@yunoo/contracts";
 import * as Cause from "effect/Cause";
@@ -20,6 +21,7 @@ import {
 import type { ThreadInspectorMode } from "./thread-inspector-navigation";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
 import { ThreadHeaderTitle } from "./ThreadHeaderTitle";
+import { useThreadPaneWidth } from "./thread-pane-width";
 import {
   threadTerminalMenu,
   useThreadGitMenuDefinition,
@@ -29,6 +31,8 @@ import {
 // Measured on iPhone: the back button with its margin, then each tool with the bar's spacing.
 const BAR_BACK_WIDTH = 88;
 const BAR_BUTTON_WIDTH = 58;
+// A small phone keeps room for a name and a face under the buttons; the bar clips what overflows.
+const MIN_TITLE_WIDTH = 112;
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -48,6 +52,8 @@ export function ThreadHeader(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const paneWidth = useThreadPaneWidth();
+  const { width: windowWidth } = useWindowDimensions();
   const goBack = useWorkspaceBackNavigation();
   const { toggleAuxiliaryPane } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
@@ -100,6 +106,11 @@ export function ThreadHeader(props: {
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
+  const toolbarButtons = actions.filter((action) => !action.overflowOnly).length + menus.length;
+  const titleWidth = Math.max(
+    MIN_TITLE_WIDTH,
+    (paneWidth ?? windowWidth) - BAR_BACK_WIDTH - BAR_BUTTON_WIDTH * toolbarButtons,
+  );
 
   return (
     <AppBar
@@ -113,7 +124,7 @@ export function ThreadHeader(props: {
             title={props.title}
             subtitle={props.subtitle}
             subtitleAccent={props.subtitleAccent}
-            reservedWidth={BAR_BACK_WIDTH + BAR_BUTTON_WIDTH * (actions.length + menus.length)}
+            width={titleWidth}
           />
         ) : undefined
       }

@@ -96,3 +96,14 @@ it("draws a custom title in place of the title and subtitle text", () => {
   expect(options.headerTitle?.()).toBe(titleContent);
   expect(options.unstable_headerSubtitle).toBeUndefined();
 });
+
+it("goes back to the native title when the custom one is dropped", () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const appBarRoot = createRoot(document.createElement("div"));
+  root = appBarRoot;
+  act(() => appBarRoot.render(<AppBar title="Arthur" titleContent={<span>Arthur</span>} />));
+  expect(typeof (header.options as { headerTitle?: unknown }).headerTitle).toBe("function");
+
+  act(() => appBarRoot.render(<AppBar title="Arthur" />));
+  expect((header.options as { headerTitle?: unknown }).headerTitle).toBeUndefined();
+});

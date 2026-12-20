@@ -1,5 +1,5 @@
 import type { EnvironmentId } from "@yunoo/contracts";
-import { Platform, Pressable, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 
 import { Bouille } from "../../components/Bouille";
 import { AppText } from "../../components/ui/AppText";
@@ -8,6 +8,8 @@ import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useAssetUrlState } from "../../state/assets";
 
 const FACE_SIZE = 32;
+// Two lines have to fit the bar at the largest text size, which the system sets above this.
+const MAX_FONT_SCALE = 1.2;
 
 function BotFace(props: { readonly environmentId: EnvironmentId; readonly entry: DirectoryBot }) {
   const { bot, mood } = props.entry;
@@ -81,21 +83,26 @@ export function ThreadHeaderTitle(props: {
   readonly subtitleAccent?: boolean;
   /** The bot's page, once there is one: the face and the name open it. */
   readonly onOpenBot?: () => void;
-  /** What the bar's own buttons take. The iOS bar clips a title that runs under them. */
-  readonly reservedWidth: number;
+  /** The room the bar leaves the title. The iOS bar clips a title that runs under its buttons. */
+  readonly width: number;
 }) {
-  const { width } = useWindowDimensions();
   // The iOS bar sizes a custom title from its content and ignores maxWidth, so the width is fixed.
-  const fixedWidth = Platform.OS === "ios" ? Math.max(0, width - props.reservedWidth) : undefined;
+  const fixedWidth = Platform.OS === "ios" ? props.width : undefined;
   const content = (
     <View className="flex-row items-center justify-center gap-2" style={{ width: fixedWidth }}>
       {props.bot ? <BotFace {...props.bot} /> : <ThreadBubble />}
       <View className="shrink items-center">
-        <AppText numberOfLines={1} className="text-base font-yunoo-semibold">
+        <AppText
+          accessibilityRole="header"
+          maxFontSizeMultiplier={MAX_FONT_SCALE}
+          numberOfLines={1}
+          className="text-base font-yunoo-semibold"
+        >
           {props.title}
         </AppText>
         {props.subtitle ? (
           <AppText
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             numberOfLines={1}
             className={
               props.subtitleAccent ? "text-xs text-primary-text" : "text-xs text-foreground-muted"

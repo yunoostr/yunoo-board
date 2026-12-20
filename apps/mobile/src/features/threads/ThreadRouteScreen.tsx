@@ -146,6 +146,7 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
 import {
@@ -724,16 +725,18 @@ function ThreadRouteHeaderContent(
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
-  const taskLine = [thread.issues?.[0]?.displayKey, thread.title].filter(Boolean).join(" · ");
-  const subtitle =
-    statusLabel ??
-    (bot
-      ? needsDecision(thread)
-        ? gt`Waiting for your decision`
-        : taskLine
-      : [projectTitle, linkedEnvironments.length > 1 ? environmentLabel : null, originLabel]
-          .filter(Boolean)
-          .join(" · "));
+  const subtitle = threadHeaderSubtitle({
+    statusLabel,
+    hasBot: bot !== null,
+    needsDecision: Boolean(needsDecision(thread)),
+    waitingLabel: gt`Waiting for your decision`,
+    issueKey: thread.issues?.[0]?.displayKey,
+    threadTitle: thread.title,
+    projectTitle,
+    environmentLabel,
+    showEnvironment: linkedEnvironments.length > 1,
+    originLabel,
+  });
   return (
     <ThreadHeader
       {...headerProps}
