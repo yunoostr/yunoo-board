@@ -2624,8 +2624,14 @@ export const OrchestrationV2PendingRuntimeRequestSummary = Schema.Struct({
 export type OrchestrationV2PendingRuntimeRequestSummary =
   typeof OrchestrationV2PendingRuntimeRequestSummary.Type;
 
+/**
+ * The newest finished user or assistant message a thread shows, for thread rows. `text` is a
+ * preview, not the body: plain text on one line, cut near 140 characters. Thread detail keeps
+ * full bodies. Null when the thread has no such message, and always null from older servers.
+ */
 export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
   id: MessageId,
+  /** `assistant` is the bot, `user` is you or an agent writing as you. */
   role: OrchestrationV2ConversationMessage.fields.role,
   text: Schema.String,
   updatedAt: Schema.DateTimeUtc,

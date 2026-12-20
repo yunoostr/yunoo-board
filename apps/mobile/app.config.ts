@@ -335,6 +335,18 @@ const config: ExpoConfig = {
     ],
     "expo-secure-store",
     "expo-sqlite",
+    [
+      "expo-notifications",
+      {
+        icon: "./assets/notification-icon.png",
+        color: variant.assets.androidAdaptiveBackgroundColor,
+        defaultChannel: "decisions",
+        // Development builds sign with the sandbox APNs environment, every other one with production.
+        mode: APP_VARIANT === "development" ? "development" : "production",
+        // A Personal Team cannot sign the push capability.
+        enableRemoteNotifications: !isIosPersonalTeamBuild,
+      },
+    ],
     ...(isIosPersonalTeamBuild
       ? [sharingPlugin]
       : ["./plugins/withShareExtensionDisplayName.cjs", sharingPlugin]),
