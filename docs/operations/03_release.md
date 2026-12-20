@@ -199,7 +199,13 @@ What the first real run must confirm, since none of it can be tried without the 
 - The iOS signing credentials already exist on EAS: `--non-interactive` cannot create them. The first `vp run eas:testflight:ios` from the owner's Mac does.
 - Google accepted a first `.aab` uploaded by hand to the internal track; the API refuses an app that never had a release.
 
-Known limits of push notifications (the Firebase and APNs keys serve them; the config reads `GOOGLE_SERVICES_JSON`, a file variable in EAS, into `android.googleServicesFile`, and without it nothing changes):
+Android push setup (`GOOGLE_SERVICES_JSON`):
+
+- The variable is a file variable in each EAS environment that builds Android: `development`, `preview` and `production` (the profiles in `apps/mobile/eas.json`; `testflight` uses `preview`). Create it in each one: `eas env:create --environment <name> --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret`.
+- Before downloading `google-services.json`, the Firebase project must have the three Android apps `dev.yunoo.app.dev`, `dev.yunoo.app.preview` and `dev.yunoo.app`. Otherwise Gradle fails with `No matching client found for package name`.
+- `app.config.ts` reads the variable into `android.googleServicesFile`. Without it nothing changes, except that an Android build of the `production` profile on EAS stops with an error naming the variable.
+
+Known limits of push notifications:
 
 - A decision already pending when the server restarts is never notified.
 - An exchange between bots whose last message predates the start is not notified either.
