@@ -24,10 +24,16 @@ const BOUILLES: ReadonlyArray<{ readonly color: string; readonly accessory: Yuno
 const HEADER_HIDDEN = { headerShown: false } as const;
 
 function Step(props: { readonly number: number; readonly children: ReactNode }) {
+  const gt = useGT();
   return (
-    <View className="flex-row items-start gap-4">
+    <View accessible className="flex-row items-start gap-4">
       <View className="size-7 items-center justify-center rounded-full bg-subtle">
-        <Text className="text-sm font-yunoo-bold text-foreground">{props.number}</Text>
+        <Text
+          accessibilityLabel={gt`Step ${{ number: props.number }}`}
+          className="text-sm font-yunoo-bold text-foreground"
+        >
+          {props.number}
+        </Text>
       </View>
       <Text className="min-w-0 flex-1 text-lg leading-snug text-foreground">{props.children}</Text>
     </View>
@@ -108,7 +114,6 @@ export function WelcomeScreen() {
             />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt`Enter an address`}
               className="min-h-11 items-center justify-center px-4 active:opacity-70"
               onPress={() => navigation.navigate("ConnectionsNew", { focus: "address" })}
             >
