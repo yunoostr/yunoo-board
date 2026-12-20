@@ -86,6 +86,7 @@ import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets"
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
+import { PushNotificationOpener } from "./features/push/PushNotificationOpener";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -488,6 +489,7 @@ function RootStackLayout(props: {
               >
                 {props.children}
                 <HardwareKeyboardCommandOverlay />
+                <PushNotificationOpener />
               </AdaptiveWorkspaceLayout>
             </AndroidWorkspaceTabsProvider>
           </WorkspaceConnectionStatusProvider>

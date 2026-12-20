@@ -1,6 +1,8 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import { PushBadgeSync } from "./features/push/PushBadgeSync";
+import { installPushNotifications } from "./features/push/pushNotificationRuntime";
 import { installPushRegistration } from "./features/push/pushRegistrationRuntime";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
@@ -230,6 +232,7 @@ const appServiceDisposers = [
   installPermissionUpdateNotice(),
   installThreadOutboxDelivery(),
   installPushRegistration(),
+  installPushNotifications(),
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAppShortcuts(linkToAppPath),
@@ -317,6 +320,7 @@ function AppContent() {
       <SplashScreenCoordinator />
       <QuickActionsLanguage />
       <SubscriptionUsageCoordinator />
+      <PushBadgeSync />
       <GestureHandlerRootView
         className="flex-1"
         onTouchStartCapture={perfProbe?.touchStart}

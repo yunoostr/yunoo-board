@@ -1,0 +1,58 @@
+import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
+import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connection";
+import { EnvironmentId, InboxItemId, ThreadId, type InboxItem } from "@yunoo/contracts";
+import { Schema } from "effect";
+
+/** What `PushNotifier` puts in a notification's `data`. */
+const NotificationData = Schema.Struct({
+  environmentId: EnvironmentId,
+  itemId: InboxItemId,
+  threadId: ThreadId,
+});
+export type NotificationTarget = typeof NotificationData.Type;
+
+/** None for a notification that does not come from an inbox item. */
+export const decodeNotificationTarget = Schema.decodeUnknownOption(NotificationData);
+
+export type NotificationDestination = "wait" | "item" | "thread" | "inbox";
+
+/**
+ * Where a tap on a notification leads: the item's page; its chat when the item is done or its
+ * machine's list no longer holds it; the Inbox tab when the environment is no longer linked. A
+ * machine that does not answer cannot tell, so the item's page shows that instead of a guess.
+ */
+export function notificationDestination(input: {
+  readonly connectionsReady: boolean;
+  /** Null when the environment is not in the catalog. */
+  readonly environment: { readonly enabled: boolean } | null;
+  readonly phase: EnvironmentConnectionPhase | null;
+  readonly listLoaded: boolean;
+  readonly item: Pick<InboxItem, "doneAt"> | null;
+}): NotificationDestination {
+  if (!input.connectionsReady) return "wait";
+  if (input.environment === null || !input.environment.enabled) return "inbox";
+  if (input.item !== null) return input.item.doneAt === null ? "item" : "thread";
+  if (input.phase !== null && isEnvironmentAway(input.phase)) return "item";
+  return input.listLoaded ? "thread" : "wait";
+}
+
+/** True the first time an id is seen: the system hands the same tap over again on each launch. */
+export function firstTimeSeen(): (id: string) => boolean {
+  const seen = new Set<string>();
+  return (id) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  };
+}
+
+/** The app is open on the inbox, which already updates live: an inbox item makes no banner. */
+export function foregroundBehavior(target: NotificationTarget | null) {
+  const show = target === null;
+  return {
+    shouldShowBanner: show,
+    shouldShowList: show,
+    shouldPlaySound: show,
+    shouldSetBadge: false,
+  };
+}

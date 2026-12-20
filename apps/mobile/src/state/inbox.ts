@@ -96,6 +96,16 @@ export function useInboxBadgeCount() {
   return useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount);
 }
 
+/** The badge count for the app icon: null until every environment has answered or been found away. */
+export function useInboxIconBadge() {
+  return useAtomValue(inboxAtom, ({ badgeCount, loaded }) => (loaded ? badgeCount : null));
+}
+
+/** True once the environment sent its list. */
+export function useInboxEnvironmentLoaded(environmentId: EnvironmentId) {
+  return AsyncResult.isSuccess(useAtomValue(serverListAtom(environmentId)));
+}
+
 export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id"]) {
   return findInboxItem(useAtomValue(inboxAtom), environmentId, itemId);
 }
