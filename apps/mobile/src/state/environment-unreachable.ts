@@ -6,6 +6,9 @@ import { Atom } from "effect/reactivity";
 import { type ConnectionTrack, trackConnections } from "./environment-unreachable.logic";
 import { environmentPresentations } from "./presentation";
 
+/** A machine that never answered has been silent since at least this moment. */
+export const connectionTrackingStartedAt = Date.now();
+
 const NO_TRACKS: ReadonlyMap<EnvironmentId, ConnectionTrack> = new Map();
 
 /** Remembers, while mounted, when each environment stopped answering. Nothing is saved across runs. */

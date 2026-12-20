@@ -10503,6 +10503,19 @@
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
   "26a8e439cedbce61": "Läser in arkivet...",
+  "ba2ece50478f0142": [["label"], " is disconnected"],
+  "d37b0cfafc62f711": "Its bots keep their last state.",
+  "8d971a40841a1a54": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environment is disconnected"],
+        "other": [["count"], " environments are disconnected"]
+      }
+    ]
+  ],
+  "cc35582da9b82774": "Their bots keep their last state.",
   "67a01ff21833a31c": [["count"], " connected"],
   "3e67f95ce22b3343": [["connected"], " of ", ["total"]],
   "f9d2d88b0a7c8f4e": ["Environment: ", ["name"]],
@@ -11930,6 +11943,7 @@
   ],
   "cd33167e7c49cac0": "Åtgärden kräver en sparad tråd.",
   "bd011a70a5d3a000": "Kunde inte pulla",
+  "1e77e28afb19ccc5": [["label"], " is offline. You will be able to write when it answers."],
   "47d48991411b7be7": "Behåll den aktuella sessionen",
   "c3b53d05717c10dd": "Versionshantering",
   "f857fb59247dda45": "Flytta den här tråden till en annan maskin?",

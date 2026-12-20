@@ -123,6 +123,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
+import { EnvironmentDisconnectedBanners } from "../bots/EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "../bots/EnvironmentScopeBar";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { deriveHomeEmptyState } from "./home-empty-state";
@@ -941,6 +942,7 @@ export function HomeScreen(props: HomeScreenProps) {
     <>
       {listHeader}
       <EnvironmentScopeBar />
+      <EnvironmentDisconnectedBanners />
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}

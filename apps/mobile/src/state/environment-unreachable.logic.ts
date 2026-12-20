@@ -1,6 +1,8 @@
 import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connection";
 import type { EnvironmentId } from "@yunoo/contracts";
 
+import { MOBILE_LONG_BACKGROUND_AFTER_MS } from "../connection/app-state-wakeups";
+
 /** `since` is null for a machine that has not answered once since the app opened. */
 export type ConnectionTrack =
   | { readonly connected: true }
@@ -19,4 +21,25 @@ export function trackConnections(
     else next.set(environmentId, before.connected ? { connected: false, since: now } : before);
   }
   return next;
+}
+
+/**
+ * How long a machine may stay silent before the app calls it disconnected: the length of a long
+ * background, by which time the automatic reconnection has run and failed.
+ */
+export const RECONNECT_GRACE_MS = MOBILE_LONG_BACKGROUND_AFTER_MS;
+
+/**
+ * Whether a machine still does not answer after the silent reconnection. `trackingStartedAt`
+ * stands in for the drop of a machine that never answered since the app opened.
+ */
+export function environmentDisconnected(
+  phase: EnvironmentConnectionPhase,
+  track: ConnectionTrack | undefined,
+  nowMs: number,
+  trackingStartedAt: number,
+): boolean {
+  if (phase === "connected" || phase === "unsupported") return false;
+  if (track === undefined || track.connected) return false;
+  return nowMs - (track.since ?? trackingStartedAt) >= RECONNECT_GRACE_MS;
 }
