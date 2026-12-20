@@ -10,21 +10,23 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useBot } from "../../state/bot-directory";
 import { useInboxBotName } from "../../state/inbox";
 import { formatInboxTime } from "./inbox-time";
+import { inboxTicketLine } from "./inbox-ticket";
 
 const FACE_SIZE = 36;
-// The second face of an exchange between bots covers this much of the first.
-const FACE_OVERLAP = 12;
+// The second face of an exchange between bots covers a third of the first.
+const overlapOf = (size: number) => size / 3;
 
 function InboxFace(props: {
   readonly environmentId: EnvironmentId;
   readonly botId: NonNullable<InboxItem["botId"]>;
   readonly done: boolean;
+  readonly size: number;
 }) {
   const entry = useBot(props.environmentId, props.botId);
   return entry === null ? (
     <View
       className="rounded-full bg-subtle"
-      style={{ width: FACE_SIZE, height: FACE_SIZE }}
+      style={{ width: props.size, height: props.size }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     />
@@ -33,40 +35,42 @@ function InboxFace(props: {
       environmentId={props.environmentId}
       bot={entry.bot}
       mood={props.done ? "done" : "waiting"}
-      size={FACE_SIZE}
+      size={props.size}
     />
   );
 }
 
 /** The bots an item is about: one face, two overlapping for an exchange between bots, a bubble for none. */
-function InboxFaces(props: {
+export function InboxFaces(props: {
   readonly environmentId: EnvironmentId;
   readonly item: InboxItem;
   readonly done: boolean;
+  readonly size?: number;
 }) {
-  const { item, environmentId, done } = props;
+  const { item, environmentId, done, size = FACE_SIZE } = props;
+  const overlap = overlapOf(size);
   const botIds =
     item.ask?.type === "let-continue"
       ? [item.ask.fromBotId, item.ask.toBotId]
       : item.botId === null
         ? []
         : [item.botId];
-  const width = FACE_SIZE + (botIds.length > 1 ? FACE_SIZE - FACE_OVERLAP : 0);
+  const width = size + (botIds.length > 1 ? size - overlap : 0);
   return (
     <View
       className="flex-row items-center"
-      style={{ width, height: FACE_SIZE }}
+      style={{ width, height: size }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
       {botIds.length === 0 ? (
         <View
           className="items-center justify-center rounded-full bg-subtle"
-          style={{ width: FACE_SIZE, height: FACE_SIZE }}
+          style={{ width: size, height: size }}
         >
           <SymbolView
             name="bubble.left"
-            size={18}
+            size={size / 2}
             tintColorClassName="accent-icon-muted"
             type="monochrome"
           />
@@ -75,9 +79,9 @@ function InboxFaces(props: {
         botIds.map((botId, index) => (
           <View
             key={botId}
-            style={index === 0 ? undefined : { marginLeft: -FACE_OVERLAP, zIndex: index }}
+            style={index === 0 ? undefined : { marginLeft: -overlap, zIndex: index }}
           >
-            <InboxFace environmentId={environmentId} botId={botId} done={done} />
+            <InboxFace environmentId={environmentId} botId={botId} done={done} size={size} />
           </View>
         ))
       )}
@@ -100,11 +104,7 @@ export function InboxRow(props: {
   const question = inboxAskText(item, botName, m).question;
   const text = (done ? inboxDecisionText(item, botName, m) : null) ?? question;
   const unread = !done && item.readAt === null;
-  const { ticket } = item;
-  const ticketLine =
-    ticket === undefined || ticket.label === null
-      ? (ticket?.title ?? item.title)
-      : `${ticket.label} · ${ticket.title}`;
+  const ticketLine = inboxTicketLine(item);
   return (
     <Pressable
       accessibilityRole="button"
