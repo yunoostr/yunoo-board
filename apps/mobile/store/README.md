@@ -1,0 +1,54 @@
+# App Store captures
+
+The six iPhone captures of the App Store listing, in English and French, at 1320×2868 (iPhone 6.9").
+Each one is a real screen of the app, in the dark theme, with made-up data.
+
+- `raw/<lang>/`: the simulator captures.
+- `final/<lang>/`: the captures to upload to App Store Connect.
+- `template.html`: the layout. `render.mjs` holds the titles, the colours and where the bot faces go.
+
+## Render the finals
+
+```sh
+node apps/mobile/store/render.mjs        # both languages; or: render.mjs en
+```
+
+It reads `raw/<lang>/*.png` and writes `final/<lang>/*.png` with headless Chromium (`playwright-core`
+from `scripts`). The bot faces are drawn from the app's own drawing
+(`packages/client-runtime/src/bouille/drawing.ts`), in the bot colours of `packages/contracts/src/bots.ts`.
+`render.mjs` imports those two `.ts` files directly, through Node's type stripping: run it with the
+repo's Node (`engines` in the root `package.json`). Keep the faces off the screen's content: they
+stick out of the phone's edges.
+To change a title, edit `titles` in `render.mjs` and render again: the raw captures stay as they are.
+
+## Take the raw captures again
+
+Needs Xcode with an iPhone 6.9" simulator (iPhone 17 Pro Max), booted.
+
+1. Stage the demo data. It runs two real servers, `macbook` and `vps`, whose bots and questions are
+   played by the fake Claude CLI of `.agents/skills/launch-video` (text in `stage-copy.mjs`). Keep it
+   running, and keep its folder outside this checkout:
+
+   ```sh
+   node apps/mobile/store/stage.mjs /tmp/store-stage-en --lang en
+   ```
+
+2. Start Metro in showcase mode (production branding, no dev menu), from `apps/mobile`:
+
+   ```sh
+   vp run showcase
+   ```
+
+3. Walk the app and take the six captures. This reinstalls the dev client (`vp run mobile:install`),
+   sets the simulator's language, dark mode and the 9:41 status bar, pairs both machines and uses
+   `agent-device` to reach each screen:
+
+   ```sh
+   node apps/mobile/store/capture.mjs /tmp/store-stage-en --udid <simulator> --metro 8081
+   ```
+
+4. Stop `stage.mjs`, repeat with `--lang fr`, then render. Reset the status bar with
+   `xcrun simctl status_bar <simulator> clear`.
+
+Look at every final before uploading: the title reads, nothing is cut, no face hides the screen.
+Message times in the app are the Mac's clock when the data was staged.

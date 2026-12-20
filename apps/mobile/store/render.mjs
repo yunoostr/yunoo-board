@@ -1,0 +1,233 @@
+// Composes the App Store captures: a pastel background, the title, the raw simulator capture in a
+// phone, and bot faces drawn from the app's own drawing (packages/client-runtime/src/bouille).
+// Usage: node apps/mobile/store/render.mjs [en|fr ...]   (default: both)
+// Reads raw/<lang>/<capture>.png and writes final/<lang>/<capture>.png at 1320×2868.
+import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+
+import {
+  ACCESSORY_SHAPES,
+  BADGE_CIRCLE,
+  BADGE_RING,
+  BADGE_SYMBOLS,
+  BADGES,
+  BODY,
+  CHEEK,
+  CHEEK_OPACITY,
+  CHEEKS,
+  CLOSED_EYE_STROKE,
+  closedEyePath,
+  EYE_OPEN,
+  EYE_SHAPES,
+  EYES,
+  INK,
+} from "../../../packages/client-runtime/src/bouille/drawing.ts";
+import { YUNOO_COLORS } from "../../../packages/contracts/src/bots.ts";
+
+const HERE = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
+const REPO = NodePath.resolve(HERE, "../../..");
+const requireFrom = (pkg) => NodeModule.createRequire(NodePath.join(REPO, pkg, "package.json"));
+const { chromium } = requireFrom("scripts")("playwright-core");
+const { PNG } = requireFrom("scripts")("pngjs");
+const INTER = NodePath.join(
+  NodePath.dirname(requireFrom("apps/web").resolve("@fontsource-variable/inter")),
+  "files/inter-latin-wght-normal.woff2",
+);
+const PASTILLE = NodeFS.readFileSync(
+  NodePath.join(REPO, "apps/web/src/assets/yunoo-mark-small.svg"),
+  "utf8",
+);
+const WIDTH = 1320;
+const HEIGHT = 2868;
+
+const [BLUE, TEAL, ORANGE, PINK, VIOLET, GREEN, , CREAM] = YUNOO_COLORS;
+
+const kebab = (key) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const attrs = (props) =>
+  Object.entries(props)
+    .map(([key, value]) => `${kebab(key)}="${value}"`)
+    .join(" ");
+const shapes = (list) => list.map((shape) => `<${shape.tag} ${attrs(shape.props)}/>`).join("");
+
+/** A bot face as SVG: `state` is idle, working, waiting or done, as in the app. */
+function bouille({ color, accessory, state }) {
+  const eye = EYE_SHAPES[state];
+  const eyes = EYES.map(({ x }) =>
+    state === "done"
+      ? `<path d="${closedEyePath(x)}" fill="none" ${attrs(CLOSED_EYE_STROKE)}/>`
+      : `<g transform="translate(${x} ${55 + eye.lift}) scale(1 ${eye.scaleY})"><ellipse rx="${EYE_OPEN.rx}" ry="${EYE_OPEN.ry}" fill="${INK}"/><circle ${attrs(EYE_OPEN.glint)} fill="#fff"/></g>`,
+  ).join("");
+  const cheeks = CHEEKS.map(
+    (cheek) => `<ellipse ${attrs(cheek)} fill="${CHEEK}" opacity="${CHEEK_OPACITY}"/>`,
+  ).join("");
+  const badge =
+    state === "idle"
+      ? ""
+      : `<circle ${attrs(BADGE_CIRCLE)} fill="${BADGES[state]}" ${attrs(BADGE_RING)}/>${shapes(BADGE_SYMBOLS[state])}`;
+  return `<path d="${BODY}" fill="${color}"/>${eyes}${cheeks}${shapes(ACCESSORY_SHAPES[accessory])}${badge}`;
+}
+
+/** The bot colour mixed with white, for backgrounds. */
+const pastel = (hex, amount) =>
+  `#${[1, 3, 5]
+    .map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
+    .map((v) => Math.round(v + (255 - v) * amount))
+    .map((v) => v.toString(16).padStart(2, "0"))
+    .join("")}`;
+
+const blob = (color, style) =>
+  `<svg class="deco" style="${style}" viewBox="0 0 100 100"><path d="${BODY}" fill="${color}"/></svg>`;
+const disc = (color, style) =>
+  `<div class="deco" style="border-radius:50%;background:${color};${style}"></div>`;
+
+const MILO = { color: BLUE, accessory: "headphones" };
+const JUNO = { color: PINK, accessory: "glasses" };
+const KIKI = { color: VIOLET, accessory: "magnifier" };
+const OTTO = { color: TEAL, accessory: "hardhat" };
+const LOU = { color: ORANGE, accessory: "beret" };
+const PIP = { color: GREEN, accessory: "hardhat" };
+const NOVA = { color: CREAM, accessory: "glasses" };
+
+// Faces stick out of the phone's edges, never over the screen's content.
+// Each is [bot, state, size, left, top, rotation].
+const CAPTURES = [
+  {
+    name: "01-bots",
+    color: BLUE,
+    logo: true,
+    titles: { en: "Your coding bots, in your pocket.", fr: "Vos bots de code, dans votre poche." },
+    deco: (c) => blob(pastel(c, 0.6), "width:1815px;left:-250px;bottom:-330px"),
+    faces: [
+      [MILO, "working", 440, -230, 1350, -14],
+      [JUNO, "waiting", 220, 1080, 1600, 12],
+      [OTTO, "done", 230, 1090, 2250, -8],
+      [LOU, "idle", 300, -120, 2350, 10],
+    ],
+  },
+  {
+    name: "02-decision",
+    color: PINK,
+    titles: { en: "Say yes, and it merges.", fr: "Un oui, et ça merge." },
+    deco: (c) => disc(pastel(c, 0.55), "left:-220px;top:1100px;width:1760px;height:1760px"),
+    faces: [
+      [JUNO, "waiting", 500, -270, 1450, 12],
+      [OTTO, "done", 220, 1095, 2150, -10],
+    ],
+  },
+  {
+    name: "03-working",
+    color: TEAL,
+    titles: { en: "Watch them work, live.", fr: "Regardez-les travailler." },
+    deco: (c) =>
+      disc(pastel(c, 0.5), "left:-30%;right:-30%;bottom:-770px;height:1815px;border-radius:50%"),
+    faces: [
+      [MILO, "working", 500, -270, 1450, 10],
+      [NOVA, "working", 220, 1098, 1700, 14],
+    ],
+  },
+  {
+    name: "04-inbox",
+    color: ORANGE,
+    titles: {
+      en: "All their questions in one place.",
+      fr: "Toutes leurs questions au même endroit.",
+    },
+    deco: (c) =>
+      blob(pastel(c, 0.55), "width:1100px;right:-385px;top:825px;transform:rotate(20deg)") +
+      blob(pastel(c, 0.4), "width:880px;left:-385px;bottom:-165px;transform:rotate(-15deg)"),
+    faces: [
+      [KIKI, "waiting", 480, -255, 2150, -8],
+      [PIP, "waiting", 240, 1088, 2250, 16],
+    ],
+  },
+  {
+    name: "05-environments",
+    color: VIOLET,
+    titles: {
+      en: "Your Mac and your VPS, one screen.",
+      fr: "Votre Mac et votre VPS, un seul écran.",
+    },
+    deco: (c) =>
+      [
+        [-165, 935, 660],
+        [880, 770, 605],
+        [220, 2090, 495],
+        [1045, 2200, 385],
+      ]
+        .map(([x, y, s]) =>
+          disc(pastel(c, 0.55), `left:${x}px;top:${y}px;width:${s}px;height:${s}px`),
+        )
+        .join(""),
+    faces: [
+      [OTTO, "idle", 300, 200, 690, -12],
+      [NOVA, "idle", 300, 820, 690, 12],
+    ],
+  },
+  {
+    name: "06-add-environment",
+    color: GREEN,
+    titles: {
+      en: "Scan a QR code, and you're connected.",
+      fr: "Un QR à scanner, et c'est branché.",
+    },
+    deco: (c) =>
+      `<div class="deco" style="left:-20%;right:-20%;top:1320px;bottom:-220px;border-radius:660px 660px 0 0;background:${pastel(c, 0.5)}"></div>`,
+    faces: [
+      [LOU, "done", 280, 1030, 1070, -10],
+      [MILO, "idle", 300, -90, 2300, -12],
+    ],
+  },
+];
+
+function slideHtml(capture, lang) {
+  const raw = NodePath.join(HERE, "raw", lang, `${capture.name}.png`);
+  const screen = `data:image/png;base64,${NodeFS.readFileSync(raw).toString("base64")}`;
+  const logo = capture.logo ? `<div class="logo">${PASTILLE}Yunoo</div>` : "";
+  const faces = capture.faces
+    .map(
+      ([bot, state, size, left, top, rotation]) =>
+        `<svg class="bouille" viewBox="0 0 100 100" overflow="visible" style="width:${size}px;left:${left}px;top:${top}px;transform:rotate(${rotation}deg)">${bouille({ ...bot, state })}</svg>`,
+    )
+    .join("");
+  return `${capture.deco(capture.color)}<div class="top">${logo}<h1>${capture.titles[lang]}</h1></div><div class="phone"><img src="${screen}"></div>${faces}`;
+}
+
+const langs = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["en", "fr"];
+const template = NodeFS.readFileSync(NodePath.join(HERE, "template.html"), "utf8").replace(
+  "{{INTER}}",
+  `data:font/woff2;base64,${NodeFS.readFileSync(INTER).toString("base64")}`,
+);
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
+  await page.setContent(template);
+  for (const lang of langs) {
+    const out = NodePath.join(HERE, "final", lang);
+    NodeFS.mkdirSync(out, { recursive: true });
+    for (const capture of CAPTURES) {
+      if (!NodeFS.existsSync(NodePath.join(HERE, "raw", lang, `${capture.name}.png`))) {
+        console.warn(`skipped ${lang}/${capture.name}: no raw capture`);
+        continue;
+      }
+      await page.evaluate(
+        ([html, background]) => {
+          const slide = document.getElementById("slide");
+          slide.innerHTML = html;
+          slide.style.background = background;
+        },
+        [slideHtml(capture, lang), pastel(capture.color, 0.82)],
+      );
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+      const png = await page.screenshot({ clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
+      // App Store Connect wants 8-bit RGB without alpha, as scripts/mobile-showcase.ts writes them.
+      const rgb = PNG.sync.write(PNG.sync.read(png), { colorType: 2, inputHasAlpha: true });
+      NodeFS.writeFileSync(NodePath.join(out, `${capture.name}.png`), rgb);
+      console.log(`final/${lang}/${capture.name}.png`);
+    }
+  }
+} finally {
+  await browser.close();
+}

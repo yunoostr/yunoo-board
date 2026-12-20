@@ -99,6 +99,13 @@ const send = (message) => {
   log("out", message);
   process.stdout.write(`${JSON.stringify(message)}\n`);
 };
+// Control requests the CLI sends to the SDK host (yunoo), answered by a control_response.
+const hostReplies = new Map();
+const askHost = (request) => {
+  const requestId = uuid();
+  send({ type: "control_request", request_id: requestId, request });
+  return new Promise((resolve) => hostReplies.set(requestId, resolve));
+};
 const usage = {
   input_tokens: 1,
   cache_creation_input_tokens: 0,
@@ -353,6 +360,21 @@ async function playTurn(prompt) {
         if (step.as)
           local[step.as] = step.pick ? (new RegExp(step.pick).exec(text)?.[0] ?? text) : text;
       }
+      // `ask` puts AskUserQuestion to the owner through the SDK's permission callback, as the
+      // real CLI does, and holds the turn until the app answers.
+      if (step.ask) {
+        const id = `toolu_${uuid().replaceAll("-", "").slice(0, 24)}`;
+        const input = { questions: step.ask };
+        toolUse({ type: "tool_use", id, name: "AskUserQuestion", input });
+        const reply = await askHost({
+          subtype: "can_use_tool",
+          tool_name: "AskUserQuestion",
+          input,
+          permission_suggestions: [],
+          tool_use_id: id,
+        });
+        answer(id, JSON.stringify(reply?.response?.updatedInput?.answers ?? {}));
+      }
       // Real edits, so checkpoints and diffs show them. Paths are relative to the session's cwd.
       if (step.edit || step.write) {
         const id = `toolu_${uuid().replaceAll("-", "").slice(0, 24)}`;
@@ -470,6 +492,12 @@ input.on("line", (line) => {
     return;
   }
   log("in", message);
+  if (message.type === "control_response") {
+    const requestId = message.response?.request_id;
+    hostReplies.get(requestId)?.(message.response);
+    hostReplies.delete(requestId);
+    return;
+  }
   if (message.type === "control_request") {
     let response;
     try {
