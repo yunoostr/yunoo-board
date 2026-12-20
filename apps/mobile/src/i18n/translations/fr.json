@@ -10605,7 +10605,23 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
+  "3c2d6f3b86ba92fd": "Fermer les projets",
+  "e13121c85b52f04a": "Projet inconnu",
+  "9a7160012020a576": "Mémoire",
+  "d7c3e46e73d6216f": "Fermer la mémoire",
+  "09df60936e4f06dc": "Ce bot n’a pas encore de mémoire.",
   "df4c0c75da49309b": "Hier",
+  "2d8b347557076f3f": "En cours",
+  "911a5cb009ad2491": "Décision attendue",
+  "174b9ed2a744c635": "Erreur",
+  "2ba093a49fb670fa": "Terminée",
+  "923f23c203c37117": "Tâches",
+  "7029d57eeac98d5e": [["name"], " n’a pas encore de tâche."],
+  "84b4c39968a9a040": "Voir les tâches plus anciennes",
+  "603ab89187c5371d": [["machine"], " ne répond pas."],
+  "514f2f7cffe6eb2f": "Cet environnement est désactivé.",
+  "bccdf22bdb40394c": "Ce bot n’existe plus.",
+  "c1ef6dae6cc4e0de": "Retour aux bots",
   "953b120adf50fab4": "Non lu",
   "536d09451397baba": [
     [
@@ -10617,7 +10633,6 @@
       }
     ]
   ],
-  "5be2e6c048ef8bb4": "Aucune tâche à ouvrir pour l’instant",
   "291503f4ec183012": ["Bot principal, ", ["role"]],
   "e8d151295d16ea20": "Bot principal",
   "ff9632ed4f0422be": ["Bot principal · ", ["role"]],

@@ -20,6 +20,7 @@ import {
   buildBotDirectory,
   directoryBots,
   nextMoodExpiry,
+  resolveBotLookup,
   threadsWithoutBot,
   type DirectoryEnvironment,
 } from "./bot-directory.logic";
@@ -450,5 +451,59 @@ describe("threadsWithoutBot", () => {
     expect(threadsWithoutBot(shells, silent, null).map((entry) => entry.id)).toEqual([
       ThreadId.make("free"),
     ]);
+  });
+});
+
+describe("resolveBotLookup", () => {
+  const lookup = (
+    overrides: Partial<Parameters<typeof resolveBotLookup>[0]> & {
+      readonly bots?: ReadonlyArray<Bot> | null;
+      readonly away?: boolean;
+    },
+  ) =>
+    resolveBotLookup({
+      environment:
+        "environment" in overrides
+          ? overrides.environment
+          : {
+              ...environment(
+                atelier,
+                overrides.bots === undefined ? [arthur] : overrides.bots,
+                null,
+              ),
+              away: overrides.away ?? false,
+            },
+      disabled: false,
+      ready: true,
+      botId: arthur.id,
+      shells: [],
+      now: NOW,
+      ...overrides,
+    });
+
+  it("finds the bot", () => {
+    expect(lookup({}).status).toBe("found");
+  });
+
+  it("says the machine does not answer when it is away and has no saved list", () => {
+    expect(lookup({ bots: null, away: true })).toEqual({ status: "unreachable", label: "atelier" });
+  });
+
+  it("keeps loading while a reachable machine has not sent its list", () => {
+    expect(lookup({ bots: null }).status).toBe("loading");
+  });
+
+  it("keeps loading while the catalog has not loaded, even for an unknown bot or machine", () => {
+    expect(lookup({ ready: false, bots: [romane] }).status).toBe("loading");
+    expect(lookup({ ready: false, environment: undefined }).status).toBe("loading");
+  });
+
+  it("says the bot is gone once everything has loaded", () => {
+    expect(lookup({ bots: [romane] }).status).toBe("missing");
+    expect(lookup({ environment: undefined }).status).toBe("missing");
+  });
+
+  it("says the environment is disabled", () => {
+    expect(lookup({ environment: undefined, disabled: true }).status).toBe("disabled");
   });
 });

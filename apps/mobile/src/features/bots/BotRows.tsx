@@ -110,7 +110,6 @@ function useBotRowLabel(input: {
   readonly entry: DirectoryBot;
   readonly now: number;
   readonly showEnvironment: boolean;
-  readonly canOpen: boolean;
   readonly roleFallback: boolean;
   /** Said right after the name. */
   readonly description?: string;
@@ -137,7 +136,6 @@ function useBotRowLabel(input: {
           },
         )}`
       : "",
-    input.canOpen ? "" : gt`No task to open yet`,
   ];
   return parts.filter((text) => text !== "").join(", ");
 }
@@ -170,8 +168,7 @@ export function BotRow(props: {
   readonly showEnvironment: boolean;
   readonly visible: boolean;
   readonly now: number;
-  /** Null while the bot has no task to open: the row then shows no press feedback. */
-  readonly onPress: (() => void) | null;
+  readonly onPress: () => void;
 }) {
   const { entry } = props;
   const stale = botFaceIsStale(entry);
@@ -179,21 +176,18 @@ export function BotRow(props: {
     entry,
     now: props.now,
     showEnvironment: props.showEnvironment,
-    canOpen: props.onPress !== null,
     roleFallback: true,
   });
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: props.onPress === null }}
-      disabled={props.onPress === null}
       className={cn(
         "flex-row items-center gap-3 px-5 py-2.5",
-        props.onPress !== null && "active:opacity-70",
+        "active:opacity-70",
         entry.offline && "opacity-55",
       )}
-      onPress={props.onPress ?? undefined}
+      onPress={props.onPress}
     >
       <View className={cn(stale && "opacity-50")}>
         <BotFace
@@ -229,8 +223,7 @@ export function FeaturedBotCard(props: {
   readonly entry: DirectoryBot;
   readonly visible: boolean;
   readonly now: number;
-  /** Null while the bot has no task to open: the card then shows no press feedback. */
-  readonly onPress: (() => void) | null;
+  readonly onPress: () => void;
 }) {
   const gt = useGT();
   const { entry } = props;
@@ -240,7 +233,6 @@ export function FeaturedBotCard(props: {
     entry,
     now: props.now,
     showEnvironment: false,
-    canOpen: props.onPress !== null,
     roleFallback: false,
     description: role ? gt`Main bot, ${{ role }}` : gt`Main bot`,
   });
@@ -248,14 +240,12 @@ export function FeaturedBotCard(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: props.onPress === null }}
-      disabled={props.onPress === null}
       className={cn(
         "mx-4 mb-4 flex-row items-center gap-4 rounded-3xl bg-subtle p-4",
-        props.onPress !== null && "active:opacity-70",
+        "active:opacity-70",
         entry.offline && "opacity-55",
       )}
-      onPress={props.onPress ?? undefined}
+      onPress={props.onPress}
     >
       <View className={cn(stale && "opacity-50")}>
         <BotFace
