@@ -9,13 +9,18 @@ import {
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import { presentThreadShell, type EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { ProjectId, ThreadId } from "@yunoo/contracts";
+
 import { buildBotDirectory, type DirectoryEnvironment } from "../../state/bot-directory.logic";
+import { makeRawThreadShell } from "../../test-fixtures";
 import {
   botFaceIsStale,
   botLine,
   buildBotsListItems,
   formatBotTime,
   groupCollapseKey,
+  type WithoutBotSection,
 } from "./bots-list.logic";
 
 const atelier = EnvironmentId.make("atelier");
@@ -155,6 +160,115 @@ describe("buildBotsListItems", () => {
     expect(items([offline, environment(portable, [], null)])).toEqual(["empty"]);
     const reached = { ...environment(atelier, null, null), offline: true };
     expect(items([reached])).toEqual(["loading"]);
+  });
+});
+
+const plainThread = (id: string, title: string, projectId: string): EnvironmentThreadShell => ({
+  ...presentThreadShell(atelier, makeRawThreadShell({ id: ThreadId.make(id) })),
+  title,
+  projectId: ProjectId.make(projectId),
+});
+
+describe("buildBotsListItems with threads without a bot", () => {
+  const reviewer: Bot = { ...bot("lea"), role: "Relit les PR" };
+  const dev = environment(atelier, [hugo, reviewer], layout([hugo, reviewer], {}));
+  const directory = buildBotDirectory({
+    environments: [dev],
+    shells: [],
+    selection: null,
+    now: 0,
+  });
+  const gradle = plainThread("t1", "Corriger le build Android", "boutique");
+  const ci = plainThread("t2", "Pourquoi la CI est lente", "api");
+  const section = (collapsed = false): WithoutBotSection => ({
+    threads: [gradle, ci],
+    pending: [],
+    collapsed,
+    projectTitle: (_environmentId, projectId) => (projectId === "boutique" ? "Boutique" : "API"),
+  });
+  const labels = (query = "", collapsed = false) =>
+    buildBotsListItems(directory, new Set(), section(collapsed), query).map((item) =>
+      item.type === "bot" || item.type === "featured"
+        ? `${item.type}:${item.bot.bot.name}`
+        : item.type === "thread"
+          ? `thread:${item.thread.title}`
+          : item.type === "threads-header"
+            ? `header:${item.count}${item.collapsed ? ":collapsed" : ""}${item.searching ? ":searching" : ""}`
+            : item.type,
+    );
+
+  it("ends the list with a heading and one row per thread, in the order given", () => {
+    expect(labels()).toEqual([
+      "featured:hugo",
+      "bot:lea",
+      "header:2",
+      "thread:Corriger le build Android",
+      "thread:Pourquoi la CI est lente",
+    ]);
+  });
+
+  it("keeps the heading of a folded section and drops its rows", () => {
+    expect(labels("", true)).toEqual(["featured:hugo", "bot:lea", "header:2:collapsed"]);
+  });
+
+  it("has no heading when no thread is left without a bot", () => {
+    expect(
+      buildBotsListItems(directory, new Set(), { ...section(), threads: [] }).map(
+        (item) => item.type,
+      ),
+    ).toEqual(["featured", "bot"]);
+  });
+
+  it("still lists the threads when there is no bot to show", () => {
+    const none = buildBotDirectory({
+      environments: [environment(atelier, [], null)],
+      shells: [],
+      selection: null,
+      now: 0,
+    });
+    expect(buildBotsListItems(directory, new Set()).length).toBe(2);
+    expect(buildBotsListItems(none, new Set(), section()).map((item) => item.type)).toEqual([
+      "empty",
+      "threads-header",
+      "thread",
+      "thread",
+    ]);
+  });
+
+  it("finds a bot by its role and a thread by its project, bots first", () => {
+    expect(labels("relit")).toEqual(["bot:lea"]);
+    expect(labels("boutique")).toEqual(["header:1:searching", "thread:Corriger le build Android"]);
+    expect(labels("a")).toEqual([
+      "bot:lea",
+      "header:2:searching",
+      "thread:Corriger le build Android",
+      "thread:Pourquoi la CI est lente",
+    ]);
+  });
+
+  it("matches without caring for case or accents and needs every word", () => {
+    expect(labels("CORRIGER build")).toEqual([
+      "header:1:searching",
+      "thread:Corriger le build Android",
+    ]);
+    expect(labels("Pourquoi la CI est lente boutique")).toEqual(["no-results"]);
+    expect(labels("córrigér")).toEqual(["header:1:searching", "thread:Corriger le build Android"]);
+  });
+
+  it("lists the matches of a search whatever the folded state", () => {
+    expect(labels("ci", true)).toEqual(["header:1:searching", "thread:Pourquoi la CI est lente"]);
+  });
+
+  it("says nothing matches, with the query as typed", () => {
+    expect(
+      buildBotsListItems(directory, new Set(), section(), "  zzz ").map((item) =>
+        item.type === "no-results" ? item.query : item.type,
+      ),
+    ).toEqual(["zzz"]);
+  });
+
+  it("goes back to the whole list when the query is blank", () => {
+    expect(labels("   ")).toEqual(labels(""));
   });
 });
 

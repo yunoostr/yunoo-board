@@ -91,26 +91,30 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
             }
       }
       menus={
-        connectionState.hasConnections && props.filter !== undefined
-          ? [
-              {
-                title: gt`Filter threads`,
-                icon: workspaceListFilterIcon(props.filter.customized),
-                items: [
-                  ...props.filter.items,
-                  ...(searchHistory.menu
-                    ? [
-                        {
-                          id: "search-history",
-                          title: searchHistory.menu.title,
-                          items: searchHistory.menu.items,
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            ]
-          : undefined
+        !connectionState.hasConnections
+          ? undefined
+          : props.filter !== undefined
+            ? [
+                {
+                  title: gt`Filter threads`,
+                  icon: workspaceListFilterIcon(props.filter.customized),
+                  items: [
+                    ...props.filter.items,
+                    ...(searchHistory.menu
+                      ? [
+                          {
+                            id: "search-history",
+                            title: searchHistory.menu.title,
+                            items: searchHistory.menu.items,
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              ]
+            : searchHistory.menu
+              ? [searchHistory.menu]
+              : undefined
       }
     />
   );

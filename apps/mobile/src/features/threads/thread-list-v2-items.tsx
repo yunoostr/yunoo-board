@@ -36,7 +36,15 @@ import { threadChipCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
-import { memo, useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   Platform,
   Pressable,
@@ -771,6 +779,15 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
   },
 ];
 
+/** What a custom row face needs to stay a row of the list: its press and what a screen reader says. */
+export interface ThreadRowBodyInput {
+  readonly accessibilityLabel: string;
+  readonly accessibilityHint: string;
+  /** Set while threads are being selected: the press then toggles this row. */
+  readonly selection: { readonly checked: boolean } | null;
+  readonly onPress: () => void;
+}
+
 export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props: {
   readonly pendingTask: PendingNewTask;
   readonly selected?: boolean;
@@ -789,6 +806,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly onSwipeableClose: (methods: SwipeableMethods) => void;
   readonly activationKey?: string;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
+  /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
+  readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
 }) {
   const { pendingTask, onSelectPendingTask, onDeletePendingTask } = props;
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -1016,7 +1035,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
         simultaneousWith={props.simultaneousSwipeGesture}
         threadTitle={pendingTask.title}
       >
-        {() => (
+        {(close) => (
           <Menu
             actions={(isDraft ? DRAFT_TASK_MENU_ACTIONS : PENDING_TASK_MENU_ACTIONS).map(
               (action) => ({
@@ -1027,33 +1046,47 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
             onPressAction={handleMenuAction}
             shouldOpenOnLongPress
           >
-            <RowPressable
-              accessibilityHint={
-                isDraft
+            {props.renderBody ? (
+              props.renderBody({
+                accessibilityLabel: pendingTask.title,
+                accessibilityHint: isDraft
                   ? gt`Opens the draft in the new task composer. Swipe left to discard.`
-                  : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
-              }
-              accessibilityLabel={pendingTask.title}
-              accessibilityRole="button"
-              accessibilityState={{ selected: props.selected ?? false }}
-              key={pendingTask.key}
-              className={rowAppearance.className}
-              interactionClassName={rowAppearance.interactionClassName}
-              interactionOpacity={rowAppearance.interactionOpacity}
-              onPress={() => onSelectPendingTask(pendingTask)}
-              style={rowAppearance.cardStyle}
-            >
-              {sidebarPane ? (
-                rowContent
-              ) : (
-                <View>
-                  <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
-                  {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-                    <View className="ml-5 h-px bg-border-subtle" />
-                  ) : null}
-                </View>
-              )}
-            </RowPressable>
+                  : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`,
+                selection: null,
+                onPress: () => {
+                  close();
+                  onSelectPendingTask(pendingTask);
+                },
+              })
+            ) : (
+              <RowPressable
+                accessibilityHint={
+                  isDraft
+                    ? gt`Opens the draft in the new task composer. Swipe left to discard.`
+                    : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
+                }
+                accessibilityLabel={pendingTask.title}
+                accessibilityRole="button"
+                accessibilityState={{ selected: props.selected ?? false }}
+                key={pendingTask.key}
+                className={rowAppearance.className}
+                interactionClassName={rowAppearance.interactionClassName}
+                interactionOpacity={rowAppearance.interactionOpacity}
+                onPress={() => onSelectPendingTask(pendingTask)}
+                style={rowAppearance.cardStyle}
+              >
+                {sidebarPane ? (
+                  rowContent
+                ) : (
+                  <View>
+                    <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
+                    {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
+                      <View className="ml-5 h-px bg-border-subtle" />
+                    ) : null}
+                  </View>
+                )}
+              </RowPressable>
+            )}
           </Menu>
         )}
       </ThreadSwipeable>
@@ -1130,6 +1163,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
   /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
   readonly preview?: boolean;
+  /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
+  readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -2064,7 +2099,18 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : rowAppearance.style;
 
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
+    props.renderBody ? (
+      props.renderBody({
+        accessibilityLabel: rowAccessibilityLabel,
+        accessibilityHint: selectionMode ? selectionHint : swipeAccessibilityHint,
+        selection: selectionMode ? { checked: multiSelected } : null,
+        onPress: () => {
+          close();
+          if (selectionMode) onToggleMultiSelect?.(thread);
+          else selectThread();
+        },
+      })
+    ) : variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}

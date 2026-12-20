@@ -38,28 +38,31 @@ export interface HomeListFilterMenuProject {
 
 export function buildHomeListFilterMenuItems(
   props: {
-    readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
+    /** Left out, the menu has no environment section. */
+    readonly environments?: ReadonlyArray<HomeListFilterMenuEnvironment>;
     readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
-    readonly selectedEnvironmentId: EnvironmentId | null;
+    readonly selectedEnvironmentId?: EnvironmentId | null;
     readonly selectedProjectKey: string | null;
-    readonly onEnvironmentChange: (environmentId: EnvironmentId | null) => void;
+    readonly onEnvironmentChange?: (environmentId: EnvironmentId | null) => void;
     readonly onProjectChange: (projectKey: string | null) => void;
     readonly onSelectThreads?: () => void;
   },
   resolve: MessageResolver = m,
 ): AppBarMenuItem[] {
-  const items: AppBarMenuItem[] = [
-    ...(props.onSelectThreads
-      ? [
-          {
-            id: "select-threads",
-            title: resolve(msg("Select threads")),
-            icon: "checkmark.circle",
-            onPress: props.onSelectThreads,
-          },
-        ]
-      : []),
-    {
+  const items: AppBarMenuItem[] = props.onSelectThreads
+    ? [
+        {
+          id: "select-threads",
+          title: resolve(msg("Select threads")),
+          icon: "checkmark.circle",
+          onPress: props.onSelectThreads,
+        },
+      ]
+    : [];
+
+  const { environments, onEnvironmentChange, selectedEnvironmentId = null } = props;
+  if (environments !== undefined && onEnvironmentChange !== undefined) {
+    items.push({
       id: "environment",
       title: resolve(msg({ context: "filter menu heading" })`Environment`),
       items: [
@@ -67,18 +70,18 @@ export function buildHomeListFilterMenuItems(
           id: "all-environments",
           title: resolve(msg("All environments")),
           subtitle: resolve(msg("Show threads from every environment")),
-          selected: props.selectedEnvironmentId === null,
-          onPress: () => props.onEnvironmentChange(null),
+          selected: selectedEnvironmentId === null,
+          onPress: () => onEnvironmentChange(null),
         },
-        ...props.environments.map((environment) => ({
+        ...environments.map((environment) => ({
           id: `environment:${environment.environmentId}`,
           title: environment.label,
-          selected: props.selectedEnvironmentId === environment.environmentId,
-          onPress: () => props.onEnvironmentChange(environment.environmentId),
+          selected: selectedEnvironmentId === environment.environmentId,
+          onPress: () => onEnvironmentChange(environment.environmentId),
         })),
       ],
-    },
-  ];
+    });
+  }
 
   if (props.projects.length > 0) {
     items.push({
