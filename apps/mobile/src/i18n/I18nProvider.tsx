@@ -1,4 +1,4 @@
-import { resolveLocaleSelection, SYSTEM_LANGUAGE } from "@yunoo/client-runtime/locales";
+import { resolveLocaleSelection } from "@yunoo/client-runtime/locales";
 import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
 import { getNativeLocales, GTProvider, initializeGT, useLocale } from "gt-react-native";
@@ -7,7 +7,7 @@ import { View } from "react-native";
 
 import { mobilePreferencesAtom } from "../state/preferences";
 import { FormattingLocaleContext } from "./formattingLocale";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales";
+import { DEFAULT_LOCALE, savedLanguage, SUPPORTED_LOCALES } from "./locales";
 
 // Committed catalogs, so forks and offline installs never reach GT's CDN. English is the source.
 // Required on demand: Metro runs every statically imported module at startup, and only one
@@ -33,22 +33,36 @@ initializeGT({
 
 export function useLanguagePreference(): string {
   const preferences = useAtomValue(mobilePreferencesAtom);
-  return AsyncResult.isSuccess(preferences)
-    ? (preferences.value.language ?? SYSTEM_LANGUAGE)
-    : SYSTEM_LANGUAGE;
+  return savedLanguage(AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined);
 }
 
-/** Translates the app into the saved language; "system" follows the device. Mounted once in App. */
+const EMPTY_SCREEN = <View className="flex-1 bg-screen" />;
+
+/**
+ * Translates the app into the saved language; "system" follows the device. Mounted once in App.
+ * Shows nothing until the preferences are read, so a language picked in Settings never flashes
+ * the device language first.
+ */
 export function I18nProvider(props: { readonly children: ReactNode }) {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences)) return EMPTY_SCREEN;
+  return (
+    <LocalizedApp language={savedLanguage(preferences.value.language)}>
+      {props.children}
+    </LocalizedApp>
+  );
+}
+
+function LocalizedApp(props: { readonly language: string; readonly children: ReactNode }) {
   const { catalogLocale, formattingLocale } = resolveLocaleSelection(
-    useLanguagePreference(),
+    props.language,
     // The device languages, not GT's getLocale(): that answers with the language on screen.
     getNativeLocales(),
     SUPPORTED_LOCALES,
     DEFAULT_LOCALE,
   );
   return (
-    <GTProvider locale={catalogLocale} fallback={<View className="flex-1 bg-screen" />}>
+    <GTProvider locale={catalogLocale} fallback={EMPTY_SCREEN}>
       <DisplayedLocale catalogLocale={catalogLocale} formattingLocale={formattingLocale}>
         {props.children}
       </DisplayedLocale>

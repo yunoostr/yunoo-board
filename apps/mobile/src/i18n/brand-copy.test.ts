@@ -9,18 +9,23 @@ const FORBIDDEN = [
   { name: "lowercase yunoo", pattern: /\byunoo\b/ },
 ];
 
-// A fixed-width element whose whole content is a command, such as `<Text>yunoo pair</Text>`.
-const COMMAND_ELEMENT = /^yunoo( [\w-]+)+$/;
+// A fixed-width element whose whole content is a yunoo command, such as `<Text>yunoo pair</Text>`.
+const COMMAND_ELEMENT = /^yunoo (pair|serve|doctor|auth|project|trace)( [a-z-]+)*( --[\w-]+)*$/;
 
-function isCommandElement(value: object): boolean {
-  return (
-    "t" in value && "c" in value && typeof value.c === "string" && COMMAND_ELEMENT.test(value.c)
-  );
+function commandElementRest(value: object): string | undefined {
+  return "t" in value &&
+    "c" in value &&
+    typeof value.c === "string" &&
+    COMMAND_ELEMENT.test(value.c)
+    ? value.c.slice("yunoo".length)
+    : undefined;
 }
 
 function strings(value: object | string | number | undefined): ReadonlyArray<string> {
   if (typeof value === "string") return [value];
-  if (typeof value !== "object" || isCommandElement(value)) return [];
+  if (typeof value !== "object") return [];
+  const rest = commandElementRest(value);
+  if (rest !== undefined) return [rest];
   return Object.values(value).flatMap(strings);
 }
 
@@ -38,7 +43,22 @@ export function brandCopyViolations(source: ReadonlyArray<string>): ReadonlyArra
 
 describe("brand copy", () => {
   it("tolerates a yunoo command that is the whole content of an element", () => {
-    expect(strings({ a: ["Run ", { t: "Text", i: 1, c: "yunoo pair" }] })).toEqual(["Run "]);
+    expect(strings({ a: ["Run ", { t: "Text", i: 1, c: "yunoo pair" }] })).toEqual([
+      "Run ",
+      " pair",
+    ]);
+  });
+
+  it("still reads T3 in a command element", () => {
+    expect(
+      brandCopyViolations(strings({ a: [{ t: "Text", i: 1, c: "yunoo pair --T3" }] })),
+    ).toEqual(["T3:  pair --T3"]);
+  });
+
+  it("only tolerates a real yunoo subcommand", () => {
+    expect(brandCopyViolations(strings({ a: [{ t: "Text", i: 1, c: "yunoo is great" }] }))).toEqual(
+      ["lowercase yunoo: yunoo is great"],
+    );
   });
 
   it("still reads a lowercase yunoo inside an element with other text", () => {
