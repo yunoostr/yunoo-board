@@ -51,6 +51,7 @@ import {
   Text as RNText,
   useWindowDimensions,
   View,
+  type AccessibilityActionEvent,
   type TextLayoutEvent,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -92,6 +93,7 @@ import {
   type ThreadPrPresentation,
 } from "../../state/thread-pr-presentation";
 import { useThreadPr } from "../../state/use-thread-pr";
+import { type ThreadRowBodyInput, threadRowBodyInput } from "./thread-row-body-input";
 import { useSwipeRowDormant } from "../home/swipe-row-activation";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
@@ -1149,6 +1151,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly triageOnly: boolean;
   readonly canMoveThreads: boolean;
   readonly reorderSupported?: boolean;
+  /** A list that has no arrangement of its own leaves "Arrange threads…" out of the menu. */
+  readonly hideArrange?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1165,8 +1169,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly preview?: boolean;
   /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
-  /** What a screen reader says for the row, in place of the thread list's own. */
-  readonly accessibilityLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1440,7 +1442,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     () =>
       props.reorderSupported === true
         ? [
-            { id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" },
+            ...(props.hideArrange === true
+              ? []
+              : [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]),
             {
               id: "move-up",
               title: gt`Move up`,
@@ -1454,10 +1458,17 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               attributes: { disabled: props.canMoveDown !== true },
             } satisfies MenuAction,
           ]
-        : props.pinningSupported
+        : props.pinningSupported && props.hideArrange !== true
           ? [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]
           : [],
-    [gt, props.canMoveDown, props.canMoveUp, props.pinningSupported, props.reorderSupported],
+    [
+      gt,
+      props.canMoveDown,
+      props.canMoveUp,
+      props.hideArrange,
+      props.pinningSupported,
+      props.reorderSupported,
+    ],
   );
   const pinMenuItems = useMemo<MenuAction[]>(
     () =>
@@ -2092,6 +2103,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   );
 
   const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
+  const handleRowAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+    if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
+    if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
+    if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
+      showThreadHostPressureNote(hostPressure);
+    }
+  };
   const rowBackgroundClassName = rowAppearance.className;
   const cardStyle =
     multiSelected && !selected
@@ -2104,16 +2123,24 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
 
   const rowContent = (close: () => void) =>
     props.renderBody ? (
-      props.renderBody({
-        accessibilityLabel: rowAccessibilityLabel,
-        accessibilityHint: selectionMode ? selectionHint : swipeAccessibilityHint,
-        selection: selectionMode ? { checked: multiSelected } : null,
-        onPress: () => {
-          close();
-          if (selectionMode) onToggleMultiSelect?.(thread);
-          else selectThread();
-        },
-      })
+      props.renderBody(
+        threadRowBodyInput({
+          accessibilityLabel: rowAccessibilityLabel,
+          selectionHint,
+          swipeHint: swipeAccessibilityHint,
+          selectionMode,
+          multiSelected,
+          selected,
+          // Nothing of the row is drawn here, so every action stays, with or without a badge.
+          accessibilityActions: rowAccessibilityActions,
+          onAccessibilityAction: handleRowAccessibilityAction,
+          onPress: () => {
+            close();
+            if (selectionMode) onToggleMultiSelect?.(thread);
+            else selectThread();
+          },
+        }),
+      )
     ) : variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
@@ -2127,18 +2154,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         accessibilityRole={selectionMode ? "checkbox" : "button"}
         accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
         accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
-        onAccessibilityAction={
-          selectionMode
-            ? undefined
-            : (event) => {
-                if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
-                if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
-                if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
-                if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
-                  showThreadHostPressureNote(hostPressure);
-                }
-              }
-        }
+        onAccessibilityAction={selectionMode ? undefined : handleRowAccessibilityAction}
         onPress={() => {
           close();
           if (selectionMode) onToggleMultiSelect?.(thread);

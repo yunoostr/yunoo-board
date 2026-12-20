@@ -274,13 +274,21 @@ export function threadsWithoutBot(
         (bots ?? []).map((bot) => ({ environmentId, bot })),
       )
     : null;
-  return withoutBotThreads(shells, bots)
-    .filter(
-      (thread) =>
-        (selection === null || thread.environmentId === selection) &&
-        thread.archivedAt === null &&
-        thread.deletedAt === null &&
-        isListedThreadLineage(thread.lineage),
-    )
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  return [...listedThreads(withoutBotThreads(shells, bots), selection)].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt),
+  );
+}
+
+/** The threads a list may show: of the chosen environment, neither archived nor deleted nor a subagent's. */
+export function listedThreads<T extends BotThread>(
+  shells: ReadonlyArray<T>,
+  selection: EnvironmentId | null,
+): ReadonlyArray<T> {
+  return shells.filter(
+    (thread) =>
+      (selection === null || thread.environmentId === selection) &&
+      thread.archivedAt === null &&
+      thread.deletedAt === null &&
+      isListedThreadLineage(thread.lineage),
+  );
 }

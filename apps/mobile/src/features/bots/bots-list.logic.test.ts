@@ -6,13 +6,18 @@ import {
   EnvironmentId,
   IsoDateTime,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { presentThreadShell, type EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import { ProjectId, ThreadId } from "@yunoo/contracts";
 
-import { buildBotDirectory, type DirectoryEnvironment } from "../../state/bot-directory.logic";
+import {
+  buildBotDirectory,
+  directoryBots,
+  type DirectoryEnvironment,
+} from "../../state/bot-directory.logic";
 import { makeRawThreadShell } from "../../test-fixtures";
 import {
   botFaceIsStale,
@@ -20,6 +25,9 @@ import {
   buildBotsListItems,
   formatBotTime,
   groupCollapseKey,
+  inProjects,
+  orderWithoutBotThreads,
+  type BotsSearch,
   type WithoutBotSection,
 } from "./bots-list.logic";
 
@@ -180,14 +188,32 @@ describe("buildBotsListItems with threads without a bot", () => {
   });
   const gradle = plainThread("t1", "Corriger le build Android", "boutique");
   const ci = plainThread("t2", "Pourquoi la CI est lente", "api");
+  const buried = plainThread("t3", "Ranger les tests de la CI", "api");
   const section = (collapsed = false): WithoutBotSection => ({
     threads: [gradle, ci],
     pending: [],
     collapsed,
     projectTitle: (_environmentId, projectId) => (projectId === "boutique" ? "Boutique" : "API"),
+    hiddenSettledCount: 0,
+    olderState: null,
+    filteredProject: null,
+  });
+  // The search of the hook ranks every thread; here a thread matches when its title has the query.
+  const searchOf = (query: string, status: BotsSearch["status"] = "done"): BotsSearch => ({
+    query,
+    status,
+    results: [gradle, ci, buried]
+      .filter((thread) => thread.title.toLowerCase().includes(query.trim().toLowerCase()))
+      .map((thread) => ({ thread, match: null })),
+    botOf: (thread) => (thread === buried ? directoryBots(directory)[0]! : null),
   });
   const labels = (query = "", collapsed = false) =>
-    buildBotsListItems(directory, new Set(), section(collapsed), query).map((item) =>
+    buildBotsListItems(
+      directory,
+      new Set(),
+      section(collapsed),
+      query === "" ? null : searchOf(query),
+    ).map((item) =>
       item.type === "bot" || item.type === "featured"
         ? `${item.type}:${item.bot.bot.name}`
         : item.type === "thread"
@@ -235,40 +261,153 @@ describe("buildBotsListItems with threads without a bot", () => {
     ]);
   });
 
-  it("finds a bot by its role and a thread by its project, bots first", () => {
+  it("finds a bot by its role, then every thread the search found, a bot's included", () => {
     expect(labels("relit")).toEqual(["bot:lea"]);
-    expect(labels("boutique")).toEqual(["header:1:searching", "thread:Corriger le build Android"]);
-    expect(labels("a")).toEqual([
-      "bot:lea",
+    expect(labels("ci")).toEqual([
       "header:2:searching",
-      "thread:Corriger le build Android",
       "thread:Pourquoi la CI est lente",
+      "thread:Ranger les tests de la CI",
     ]);
   });
 
-  it("matches without caring for case or accents and needs every word", () => {
-    expect(labels("CORRIGER build")).toEqual([
-      "header:1:searching",
-      "thread:Corriger le build Android",
-    ]);
-    expect(labels("Pourquoi la CI est lente boutique")).toEqual(["no-results"]);
-    expect(labels("córrigér")).toEqual(["header:1:searching", "thread:Corriger le build Android"]);
+  it("gives a thread of a bot its face and a thread found by its messages its excerpt", () => {
+    const found = {
+      ...searchOf("ci"),
+      results: [{ thread: buried, match: { messageId: "m1" } as never }],
+    };
+    const [, thread] = buildBotsListItems(directory, new Set(), section(), found);
+    expect(thread).toMatchObject({ type: "thread", bot: { bot: { name: "hugo" } } });
+    expect(thread).toMatchObject({ match: { messageId: "m1" } });
+  });
+
+  it("matches the bots without caring for case or accents and needs every word", () => {
+    expect(labels("RELIT les")).toEqual(["bot:lea"]);
+    expect(labels("rélit")).toEqual(["bot:lea"]);
+    expect(labels("relit zzz")).toEqual(["no-results"]);
   });
 
   it("lists the matches of a search whatever the folded state", () => {
-    expect(labels("ci", true)).toEqual(["header:1:searching", "thread:Pourquoi la CI est lente"]);
+    expect(labels("ci", true)).toContain("thread:Pourquoi la CI est lente");
   });
 
-  it("says nothing matches, with the query as typed", () => {
+  it("says nothing matches, with the query as typed, or that it is still looking", () => {
+    const state = (status: BotsSearch["status"]) =>
+      buildBotsListItems(directory, new Set(), section(), {
+        ...searchOf("  zzz ", status),
+      }).map((item) => (item.type === "no-results" ? [item.query, item.status] : item.type));
+    expect(state("done")).toEqual([["zzz", "done"]]);
+    expect(state("searching")).toEqual([["zzz", "searching"]]);
+    expect(state("failed")).toEqual([["zzz", "failed"]]);
+  });
+
+  it("lists the tasks waiting to be sent that match, by title or project", () => {
+    const task = {
+      key: "p1",
+      title: "Ecrire la doc",
+      projectId: ProjectId.make("api"),
+      environmentId: atelier,
+    } as never;
+    const found = buildBotsListItems(
+      directory,
+      new Set(),
+      { ...section(), pending: [task] },
+      searchOf("doc"),
+    );
+    expect(found.map((item) => item.type)).toEqual(["threads-header", "pending"]);
+  });
+
+  it("says no thread is in a project the list is narrowed to, instead of dropping the section", () => {
+    const emptied = { ...section(), threads: [], filteredProject: "Boutique" };
     expect(
-      buildBotsListItems(directory, new Set(), section(), "  zzz ").map((item) =>
-        item.type === "no-results" ? item.query : item.type,
+      buildBotsListItems(directory, new Set(), emptied).map((item) =>
+        item.type === "no-threads" ? item.project : item.type,
       ),
-    ).toEqual(["zzz"]);
+    ).toEqual(["featured", "bot", "Boutique"]);
+  });
+
+  it("ends the section with Show more while older settled threads are left", () => {
+    const more = { ...section(), hiddenSettledCount: 12, olderState: "failed" as const };
+    const rows = buildBotsListItems(directory, new Set(), more);
+    expect(rows.at(-1)).toMatchObject({ type: "show-more", hiddenCount: 12, state: "failed" });
+    expect(rows.find((item) => item.type === "threads-header")).toMatchObject({ count: 14 });
   });
 
   it("goes back to the whole list when the query is blank", () => {
     expect(labels("   ")).toEqual(labels(""));
+  });
+});
+
+describe("inProjects", () => {
+  const task = (projectId: string) => ({
+    environmentId: atelier,
+    projectId: ProjectId.make(projectId),
+  });
+
+  it("narrows threads and tasks waiting to be sent to the chosen project alike", () => {
+    const items = [task("boutique"), task("api")];
+    expect(inProjects(items, new Set(["atelier:api"]))).toEqual([items[1]]);
+    expect(inProjects(items, null)).toBe(items);
+  });
+});
+
+describe("orderWithoutBotThreads", () => {
+  const at = (id: string, updatedAt: string, patch: Partial<EnvironmentThreadShell> = {}) => ({
+    ...plainThread(id, id, "api"),
+    updatedAt,
+    ...patch,
+  });
+  const order = (threads: ReadonlyArray<EnvironmentThreadShell>, settledLimit = 10) =>
+    orderWithoutBotThreads({
+      threads,
+      now: "2026-12-20T12:00:00.000Z",
+      settlementEnvironmentIds: new Set([atelier]),
+      snoozeEnvironmentIds: new Set([atelier]),
+      queuedThreadKeys: new Set(),
+      settledLimit,
+    });
+
+  it("puts the pinned threads first, then the newest on top", () => {
+    const { threads } = order([
+      at("old", "2026-12-01T10:00:00.000Z"),
+      at("new", "2026-12-19T10:00:00.000Z"),
+      at("pinned", "2026-11-01T10:00:00.000Z", { pinnedAt: decodeIso("2026-12-02T10:00:00.000Z") }),
+    ]);
+    expect(threads.map((thread) => thread.title)).toEqual(["pinned", "new", "old"]);
+  });
+
+  it("orders by the time a row shows, so settling a thread does not move it", () => {
+    const said = (id: string, messageAt: string) => {
+      const base = at(id, "2026-12-20T11:00:00.000Z");
+      return {
+        ...base,
+        source: {
+          ...base.source,
+          latestVisibleMessage: { updatedAt: DateTime.makeUnsafe(messageAt) } as never,
+        },
+      };
+    };
+    const { threads } = order([
+      said("quiet", "2026-12-01T10:00:00.000Z"),
+      said("recent", "2026-12-19T10:00:00.000Z"),
+    ]);
+    expect(threads.map((thread) => thread.title)).toEqual(["recent", "quiet"]);
+  });
+
+  it("lists settled threads up to the limit and counts the rest for Show more", () => {
+    const settled = (id: string, day: number) =>
+      at(id, `2026-12-${String(day).padStart(2, "0")}T10:00:00.000Z`, {
+        settledOverride: "settled",
+      });
+    const all = [
+      settled("s1", 1),
+      settled("s2", 2),
+      settled("s3", 3),
+      at("live", "2026-11-01T10:00:00.000Z"),
+    ];
+    const first = order(all, 2);
+    expect(first.threads.map((thread) => thread.title)).toEqual(["s3", "s2", "live"]);
+    expect(first.hiddenSettledCount).toBe(1);
+    expect(order(all, 3).hiddenSettledCount).toBe(0);
   });
 });
 

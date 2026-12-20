@@ -1,4 +1,10 @@
+import * as DateTime from "effect/DateTime";
 import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import {
+  deriveThreadListShelves,
+  partitionThreadList,
+} from "@yunoo/client-runtime/state/thread-list";
+import type { EnvironmentThreadSearchMatch } from "@yunoo/client-runtime/state/thread-search";
 import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
 
 import {
@@ -6,6 +12,7 @@ import {
   type DirectoryBot,
   directoryBots,
 } from "../../state/bot-directory.logic";
+import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 
 export type BotsListItem =
@@ -31,19 +38,45 @@ export type BotsListItem =
       /** A search lists the matches whatever was folded, so the heading has nothing to fold. */
       readonly searching: boolean;
     }
-  | { readonly type: "thread"; readonly key: string; readonly thread: BotThread }
+  | {
+      readonly type: "thread";
+      readonly key: string;
+      readonly thread: BotThread;
+      /** The bot the thread belongs to; a search shows its face, the list has none to show. */
+      readonly bot: DirectoryBot | null;
+      /** Set on a thread a search listed for its messages: the excerpt, and the message to open. */
+      readonly match: EnvironmentThreadSearchMatch | null;
+    }
   | { readonly type: "pending"; readonly key: string; readonly task: PendingNewTask }
-  | { readonly type: "no-results"; readonly key: string; readonly query: string };
+  | {
+      readonly type: "show-more";
+      readonly key: string;
+      readonly hiddenCount: number;
+      readonly state: "loading" | "failed" | null;
+    }
+  | { readonly type: "no-threads"; readonly key: string; readonly project: string }
+  | {
+      readonly type: "no-results";
+      readonly key: string;
+      readonly query: string;
+      readonly status: BotsSearch["status"];
+    };
 
 /** What the folded state of the threads without a bot is saved under, next to the groups'. */
 export const WITHOUT_BOT_COLLAPSE_KEY = "threads-without-bot";
 
 /** The threads no bot owns, and the tasks still waiting to be sent, as the bottom section. */
 export interface WithoutBotSection {
+  /** Pinned first, then the newest; settled ones only as far as "Show more" has gone. */
   readonly threads: ReadonlyArray<BotThread>;
   readonly pending: ReadonlyArray<PendingNewTask>;
   readonly collapsed: boolean;
   readonly projectTitle: (environmentId: EnvironmentId, projectId: ProjectId) => string | null;
+  /** Settled threads beyond the ones listed, which "Show more" loads. */
+  readonly hiddenSettledCount: number;
+  readonly olderState: "loading" | "failed" | null;
+  /** The title of the project the list is narrowed to, or null for every project. */
+  readonly filteredProject: string | null;
 }
 
 const NO_SECTION: WithoutBotSection = {
@@ -51,7 +84,86 @@ const NO_SECTION: WithoutBotSection = {
   pending: [],
   collapsed: false,
   projectTitle: () => null,
+  hiddenSettledCount: 0,
+  olderState: null,
+  filteredProject: null,
 };
+
+/** When a thread last moved as its row says it: its last message, else the thread itself. */
+export function threadActivityAt(thread: BotThread): string {
+  const message = thread.source.latestVisibleMessage;
+  return message === null ? thread.updatedAt : DateTime.formatIso(message.updatedAt);
+}
+
+/** The items of the projects the list is narrowed to (`environment:project` keys); null keeps all. */
+export function inProjects<T extends { environmentId: EnvironmentId; projectId: ProjectId }>(
+  items: ReadonlyArray<T>,
+  projectKeys: ReadonlySet<string> | null,
+): ReadonlyArray<T> {
+  return projectKeys === null
+    ? items
+    : items.filter((item) => projectKeys.has(scopedProjectKey(item.environmentId, item.projectId)));
+}
+
+/** What the header's search found: the threads, bot threads included, best match first. */
+export interface BotsSearch {
+  readonly query: string;
+  /** The server is still reading messages, or failed to. */
+  readonly status: "searching" | "failed" | "done";
+  readonly results: ReadonlyArray<{
+    readonly thread: BotThread;
+    readonly match: EnvironmentThreadSearchMatch | null;
+  }>;
+  /** The bot of a thread, by scoped thread key; a thread without a bot has none. */
+  readonly botOf: (thread: BotThread) => DirectoryBot | null;
+}
+
+/**
+ * The threads without a bot as a messenger lists them: pinned first, then the newest on top
+ * whatever their state. Settled ones come in pages, so none is out of reach: `hiddenSettledCount`
+ * is what "Show more" still holds.
+ */
+export function orderWithoutBotThreads(input: {
+  readonly threads: ReadonlyArray<BotThread>;
+  readonly now: string;
+  readonly settlementEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly snoozeEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly queuedThreadKeys: ReadonlySet<string>;
+  readonly settledLimit: number;
+  readonly isListedSettled?: (thread: BotThread) => boolean;
+  readonly unloadedSettledCount?: number;
+}) {
+  const parts = partitionThreadList({
+    threads: input.threads,
+    now: input.now,
+    settlementEnvironmentIds: input.settlementEnvironmentIds,
+    snoozeEnvironmentIds: input.snoozeEnvironmentIds,
+    queuedThreadKeys: input.queuedThreadKeys,
+  });
+  const shelves = deriveThreadListShelves({
+    workingThreads: [],
+    snoozedThreads: parts.snoozedThreads,
+    settledThreads: parts.settledThreads,
+    workingShelfExpanded: true,
+    snoozedShelfExpanded: true,
+    settledShelfExpanded: true,
+    workingRouteThreadKey: null,
+    parkedRouteThreadKey: null,
+    settledLimit: input.settledLimit,
+    isListedSettled: input.isListedSettled,
+    unloadedSettledCount: input.unloadedSettledCount,
+  });
+  const newest = [
+    ...parts.activeThreads,
+    ...shelves.visibleSnoozedThreads,
+    ...shelves.visibleSettledThreads,
+  ].sort((left, right) => threadActivityAt(right).localeCompare(threadActivityAt(left)));
+  return {
+    threads: [...parts.pinnedThreads, ...newest],
+    listedSettledThreads: shelves.listedSettledThreads,
+    hiddenSettledCount: shelves.hiddenSettledCount,
+  };
+}
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
@@ -107,64 +219,100 @@ function browseItems(
   return items;
 }
 
-function sectionItems(
-  threads: ReadonlyArray<BotThread>,
-  pending: ReadonlyArray<PendingNewTask>,
-  collapsed: boolean,
-  searching: boolean,
-): Array<BotsListItem> {
-  if (threads.length + pending.length === 0) return [];
+const threadItem = (
+  thread: BotThread,
+  bot: DirectoryBot | null = null,
+  match: EnvironmentThreadSearchMatch | null = null,
+): BotsListItem => ({
+  type: "thread",
+  key: `thread:${thread.environmentId}:${thread.id}`,
+  thread,
+  bot,
+  match,
+});
+
+function sectionItems(input: {
+  readonly threads: ReadonlyArray<BotsListItem>;
+  readonly pending: ReadonlyArray<PendingNewTask>;
+  readonly hiddenSettledCount: number;
+  readonly olderState: "loading" | "failed" | null;
+  readonly collapsed: boolean;
+  readonly searching: boolean;
+}): Array<BotsListItem> {
+  const count = input.threads.length + input.pending.length + input.hiddenSettledCount;
+  if (count === 0) return [];
+  const collapsed = input.collapsed && !input.searching;
   const items: Array<BotsListItem> = [
-    {
-      type: "threads-header",
-      key: "threads-header",
-      count: threads.length + pending.length,
-      collapsed: collapsed && !searching,
-      searching,
-    },
+    { type: "threads-header", key: "threads-header", count, collapsed, searching: input.searching },
   ];
-  if (collapsed && !searching) return items;
-  for (const task of pending) items.push({ type: "pending", key: `pending:${task.key}`, task });
-  for (const thread of threads) {
-    items.push({ type: "thread", key: `thread:${thread.environmentId}:${thread.id}`, thread });
+  if (collapsed) return items;
+  for (const task of input.pending) {
+    items.push({ type: "pending", key: `pending:${task.key}`, task });
+  }
+  items.push(...input.threads);
+  if (input.hiddenSettledCount > 0) {
+    items.push({
+      type: "show-more",
+      key: "show-more",
+      hiddenCount: input.hiddenSettledCount,
+      state: input.olderState,
+    });
   }
   return items;
 }
 
 /**
  * The rows of the Bots tab: the featured bot, each environment's bots and groups, then the threads
- * without a bot. With a query: the bots that match by name or role, then the threads by title or
- * project; the groups and the folded state do not apply.
+ * without a bot. With a search: the bots that match by name or role, then every thread it found,
+ * those of a bot included; the groups and the folded state do not apply.
  */
 export function buildBotsListItems(
   directory: BotDirectory,
   collapsedGroups: ReadonlySet<string>,
   without: WithoutBotSection = NO_SECTION,
-  query = "",
+  search: BotsSearch | null = null,
 ): ReadonlyArray<BotsListItem> {
-  const terms = searchTerms(query);
-  if (terms.length === 0) {
+  const terms = search === null ? [] : searchTerms(search.query);
+  if (search === null || terms.length === 0) {
+    const threads = without.threads.map((thread) => threadItem(thread));
+    const section = sectionItems({ ...without, threads, searching: false });
     return [
       ...browseItems(directory, collapsedGroups),
-      ...sectionItems(without.threads, without.pending, without.collapsed, false),
+      ...(section.length === 0 && without.filteredProject !== null
+        ? [{ type: "no-threads" as const, key: "no-threads", project: without.filteredProject }]
+        : section),
     ];
   }
   const bots = directoryBots(directory).filter((entry) =>
     matches(terms, [entry.bot.name, entry.bot.role]),
   );
-  const threads = without.threads.filter((thread) =>
-    matches(terms, [thread.title, without.projectTitle(thread.environmentId, thread.projectId)]),
+  const threads = search.results.map(({ thread, match }) =>
+    threadItem(thread, search.botOf(thread), match),
   );
   const pending = without.pending.filter((task) =>
     matches(terms, [task.title, without.projectTitle(task.environmentId, task.projectId)]),
   );
   const items: Array<BotsListItem> = [
     ...bots.map((bot): BotsListItem => ({ type: "bot", key: botKey(bot), bot })),
-    ...sectionItems(threads, pending, false, true),
+    ...sectionItems({
+      threads,
+      pending,
+      hiddenSettledCount: 0,
+      olderState: null,
+      collapsed: false,
+      searching: true,
+    }),
   ];
   return items.length > 0
     ? items
-    : [{ type: "no-results", key: "no-results", query: query.trim() }];
+    : [
+        {
+          type: "no-results",
+          key: "no-results",
+          query: search.query.trim(),
+          status: search.status,
+        },
+      ];
 }
 
 export type BotLine = "working" | "waiting" | "error" | "offline" | "rest";
