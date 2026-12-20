@@ -34,6 +34,11 @@ export const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 const BATCH_SIZE = 100;
 /** Expo writes receipts once APNs and FCM answer; it advises reading them after 15 minutes. */
 export const RECEIPT_DELAY = "15 minutes";
+/**
+ * A question reaches the inbox a few milliseconds before its card, without its text: a decision
+ * with no headline waits this long for it, then goes without.
+ */
+export const HEADLINE_WAIT = "3 seconds";
 const ANDROID_CHANNEL = "decisions";
 /** Needed only when the Expo project turns on "enhanced security for push notifications". */
 const EXPO_ACCESS_TOKEN = Config.Redacted("YUNOO_EXPO_ACCESS_TOKEN").pipe(Config.option);
@@ -309,15 +314,43 @@ export const start = Effect.gen(function* () {
     item.doneAt === null &&
     (kind === "pull-request-ready" || Date.parse(item.createdAt) >= startedAt);
 
+  const hasHeadline = (item: InboxItem) => bodyOf(item, new Map(), "en") !== "";
+  /** New decisions held for their headline, each sent once: by the change that brings it or at the wait's end. */
+  const awaiting = new Set<InboxItemId>();
+
+  const sendAwaited = Effect.fn("PushNotifier.sendAwaited")(
+    function* (id: InboxItemId) {
+      yield* Effect.sleep(HEADLINE_WAIT);
+      if (!awaiting.delete(id)) return;
+      const list = yield* inbox.list;
+      const item = list.items.find((candidate) => candidate.id === id);
+      const kind = item === undefined ? null : pushKindOf(item);
+      if (item === undefined || kind === null || item.doneAt !== null) return;
+      yield* deliver(yield* notify(item, kind, list.badgeCount));
+    },
+    Effect.catchCause((cause) => Effect.logWarning("push: notifying the phones failed", { cause })),
+  );
+
   const onChange = Effect.gen(function* () {
     const list = yield* inbox.list;
     const baseline = badge === null;
+    const held: Array<InboxItemId> = [];
     const fresh = list.items.flatMap((item) => {
+      const kind = pushKindOf(item);
+      if (awaiting.has(item.id)) {
+        if (kind === null || item.doneAt !== null || !hasHeadline(item)) return [];
+        awaiting.delete(item.id);
+        return [{ item, kind }];
+      }
       if (seen.has(item.id)) return [];
       seen.add(item.id);
-      const kind = pushKindOf(item);
-      return !baseline && kind !== null && isNew(item, kind) ? [{ item, kind }] : [];
+      if (baseline || kind === null || !isNew(item, kind)) return [];
+      if (hasHeadline(item)) return [{ item, kind }];
+      awaiting.add(item.id);
+      held.push(item.id);
+      return [];
     });
+    for (const id of held) yield* FiberSet.run(background, sendAwaited(id));
     const dropped = badge !== null && list.badgeCount < badge;
     badge = list.badgeCount;
     const messages =
