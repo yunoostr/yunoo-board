@@ -67,12 +67,14 @@ const environment = (
   saved: BotLayout | null,
   offline = false,
   fromCache = false,
+  away = offline,
 ): DirectoryEnvironment => ({
   environmentId,
   label: environmentId,
   bots,
   layout: saved,
   offline,
+  away,
   fromCache,
 });
 
@@ -204,6 +206,42 @@ describe("buildBotDirectory", () => {
     expect(directory([environment(atelier, [arthur], null)]).showEnvironment).toBe(false);
   });
 
+  it("is loading while a connected environment has no list yet", () => {
+    expect(directory([environment(atelier, null, null)]).loading).toBe(true);
+    expect(directory([environment(atelier, [], null)]).loading).toBe(false);
+    expect(directory([environment(atelier, null, null, true)]).loading).toBe(false);
+    expect(
+      directory(
+        [environment(atelier, [arthur], null), environment(portable, null, null)],
+        [],
+        atelier,
+      ).loading,
+    ).toBe(false);
+  });
+
+  it("loads while a machine is still being reached, and goes silent only once it is away", () => {
+    const reached = directory([environment(atelier, null, null, true, false, false)]);
+    expect(reached.silent).toEqual([]);
+    expect(reached.loading).toBe(true);
+    const away = directory([environment(atelier, null, null, true)]);
+    expect(away.silent).toEqual([atelier]);
+    expect(away.loading).toBe(false);
+  });
+
+  it("names the machines that stay silent when none has a bot to show", () => {
+    const silent = (environments: ReadonlyArray<DirectoryEnvironment>) =>
+      directory(environments).silent;
+    expect(silent([environment(atelier, null, null, true)])).toEqual([atelier]);
+    expect(
+      silent([environment(atelier, null, null, true), environment(portable, [], null, true)]),
+    ).toEqual([atelier, portable]);
+    expect(silent([environment(atelier, [arthur], null, true)])).toEqual([]);
+    expect(
+      silent([environment(atelier, null, null, true), environment(portable, [], null)]),
+    ).toEqual([]);
+    expect(silent([])).toEqual([]);
+  });
+
   it("skips an empty first block when featuring", () => {
     const result = directory([
       environment(atelier, [], null),
@@ -265,6 +303,16 @@ describe("a bot of the directory", () => {
       at: "2026-12-19T09:30:00.000Z",
     });
     expect(only([thread({ id: "t3", bot: arthur })]).latestMessage).toBeNull();
+  });
+
+  it("dates its activity by the thread that moved last, message or not", () => {
+    const result = only([
+      thread({ id: "t1", bot: arthur, updatedAt: "2026-12-19T08:00:00.000Z" }),
+      thread({ id: "t2", bot: arthur, updatedAt: "2026-12-19T09:10:00.000Z" }),
+      thread({ id: "other", bot: romane, updatedAt: "2026-12-19T09:45:00.000Z" }),
+    ]);
+    expect(result.activityAt).toBe("2026-12-19T09:10:00.000Z");
+    expect(only([]).activityAt).toBeNull();
   });
 
   it("is unread when a run ended after the last visit", () => {

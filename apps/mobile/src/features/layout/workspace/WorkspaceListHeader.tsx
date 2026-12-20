@@ -13,12 +13,17 @@ import {
 } from "./WorkspaceListHeader.types";
 
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
-  return props.sidebar ? <SidebarColumnHeader {...props} sidebar={props.sidebar} /> : null;
+  const { sidebar, search, filter } = props;
+  return sidebar && search && filter ? (
+    <SidebarColumnHeader {...props} sidebar={sidebar} search={search} filter={filter} />
+  ) : null;
 }
 
 function SidebarColumnHeader(
   props: WorkspaceListHeaderProps & {
     readonly sidebar: NonNullable<WorkspaceListHeaderProps["sidebar"]>;
+    readonly search: NonNullable<WorkspaceListHeaderProps["search"]>;
+    readonly filter: NonNullable<WorkspaceListHeaderProps["filter"]>;
   },
 ) {
   const gt = useGT();

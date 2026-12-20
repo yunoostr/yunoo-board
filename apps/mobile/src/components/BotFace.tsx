@@ -5,14 +5,20 @@ import { View } from "react-native";
 import { useAssetUrlState } from "../state/assets";
 import { Bouille } from "./Bouille";
 
-/** A bot's face at rest: its bouille, or its photo, or an empty disc while the photo loads. */
+/**
+ * A bot's face: its bouille, or its photo, or an empty disc while the photo loads. At rest unless
+ * `still` is false; a list passes `visible` per row so a row scrolled away stops animating.
+ */
 export function BotFace(props: {
   readonly environmentId: EnvironmentId;
   readonly bot: Bot;
   readonly mood: BotMood;
   readonly size: number;
+  readonly still?: boolean;
+  readonly visible?: boolean;
 }) {
-  const { bot, mood, size } = props;
+  const { bot, mood, size, still = true, visible } = props;
+  const motion = { still, ...(visible === undefined ? {} : { visible }) };
   const { picture } = bot;
   const photo = useAssetUrlState(
     props.environmentId,
@@ -21,7 +27,13 @@ export function BotFace(props: {
   );
   if (picture.kind === "yunoo") {
     return (
-      <Bouille color={picture.color} accessory={picture.accessory} state={mood} size={size} still />
+      <Bouille
+        color={picture.color}
+        accessory={picture.accessory}
+        state={mood}
+        size={size}
+        {...motion}
+      />
     );
   }
   return photo._tag === "Success" ? (
@@ -31,7 +43,7 @@ export function BotFace(props: {
       state={mood}
       size={size}
       imageUri={photo.url}
-      still
+      {...motion}
     />
   ) : (
     <View

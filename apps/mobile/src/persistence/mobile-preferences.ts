@@ -181,6 +181,8 @@ export interface Preferences {
   readonly threadListSnoozedShelfExpanded?: boolean;
   readonly threadListWorkingShelfExpanded?: boolean;
   readonly threadListCollapsedProjectFolders?: readonly string[];
+  /** The Bots tab's collapsed groups, as `<environment id>:<group id>`. */
+  readonly botGroupsCollapsed?: readonly string[];
   readonly threadListFilters?: ThreadListFilters;
   readonly threadSearchHistory?: ReadonlyArray<string>;
   readonly pullRequestListFilters?: PullRequestListPreferences;
@@ -278,6 +280,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     threadListSnoozedShelfExpanded?: boolean;
     threadListWorkingShelfExpanded?: boolean;
     threadListCollapsedProjectFolders?: readonly string[];
+    botGroupsCollapsed?: readonly string[];
     threadListFilters?: ThreadListFilters;
     threadSearchHistory?: ReadonlyArray<string>;
     pullRequestListFilters?: PullRequestListPreferences;
@@ -461,6 +464,15 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     preferences.threadListCollapsedProjectFolders = [
       ...new Set(
         parsed.threadListCollapsedProjectFolders.filter(
+          (key): key is string => typeof key === "string" && key.length > 0,
+        ),
+      ),
+    ];
+  }
+  if (Array.isArray(parsed.botGroupsCollapsed)) {
+    preferences.botGroupsCollapsed = [
+      ...new Set(
+        parsed.botGroupsCollapsed.filter(
           (key): key is string => typeof key === "string" && key.length > 0,
         ),
       ),

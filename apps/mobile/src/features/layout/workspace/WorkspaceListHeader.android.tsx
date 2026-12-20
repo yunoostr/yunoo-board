@@ -24,7 +24,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   const listFocused = homeFocused && (workspace === null || threadsSelected === true);
   const connectionState = useWorkspaceConnectionState();
   const { search, sidebar } = props;
-  const onSearchQueryChange = search.onChangeText;
+  const onSearchQueryChange = (query: string) => search?.onChangeText(query);
   const searchInputRef = useRef<TextInputInstance>(null);
   const searchHistory = useThreadSearchHistory(
     (query) => {
@@ -34,8 +34,9 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
     () => onSearchQueryChange(""),
   );
   const [searchOpen, setSearchOpen] = useState(false);
-  const searching = searchOpen || search.value.length > 0;
+  const searching = searchOpen || (search?.value.length ?? 0) > 0;
   const openSearch = () => {
+    if (search === undefined) return false;
     sidebar?.onRequestVisibility();
     setSearchOpen(true);
     return true;
@@ -43,7 +44,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   useHardwareKeyboardCommand("focusSearch", openSearch);
 
   const closeSearch = () => {
-    searchHistory.remember(search.value);
+    searchHistory.remember(search?.value ?? "");
     onSearchQueryChange("");
     setSearchOpen(false);
     Keyboard.dismiss();
@@ -73,20 +74,24 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
           onOpenEnvironments={props.onOpenEnvironments}
         />
       }
-      search={{
-        inputRef: searchInputRef,
-        value: search.value,
-        onChangeText: onSearchQueryChange,
-        placeholder: search.placeholder,
-        accessibilityLabel: search.accessibilityLabel,
-        active: searching,
-        onOpen: openSearch,
-        onClose: closeSearch,
-        onSubmit: () => searchHistory.remember(search.value),
-        onClear: () => searchHistory.remember(search.value),
-      }}
+      search={
+        search === undefined
+          ? undefined
+          : {
+              inputRef: searchInputRef,
+              value: search.value,
+              onChangeText: onSearchQueryChange,
+              placeholder: search.placeholder,
+              accessibilityLabel: search.accessibilityLabel,
+              active: searching,
+              onOpen: openSearch,
+              onClose: closeSearch,
+              onSubmit: () => searchHistory.remember(search.value),
+              onClear: () => searchHistory.remember(search.value),
+            }
+      }
       menus={
-        connectionState.hasConnections
+        connectionState.hasConnections && props.filter !== undefined
           ? [
               {
                 title: gt`Filter threads`,

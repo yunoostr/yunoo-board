@@ -6,13 +6,15 @@ export interface WorkspaceListHeaderProps {
   readonly accessibilityLabel: string;
   /** The connection status beside the brand opens environment settings. */
   readonly onOpenEnvironments: () => void;
-  readonly search: {
+  /** Left out, the header has no search field. */
+  readonly search?: {
     readonly value: string;
     readonly onChangeText: (value: string) => void;
     readonly placeholder: string;
     readonly accessibilityLabel: string;
   };
-  readonly filter: {
+  /** Left out, the header has no filter menu. */
+  readonly filter?: {
     readonly customized: boolean;
     readonly items: ReadonlyArray<AppBarMenuItem>;
   };
