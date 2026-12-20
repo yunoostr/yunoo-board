@@ -155,7 +155,12 @@ export function AppBar(props: AppBarProps) {
   return (
     <>
       <NativeStackScreenOptions
-        optionsVersion={[props.optionsVersion, compactSearch ? menu : undefined, locale]}
+        optionsVersion={[
+          props.optionsVersion,
+          props.titleContent,
+          compactSearch ? menu : undefined,
+          locale,
+        ]}
         options={{
           headerShown: true,
           headerBackVisible:
@@ -166,7 +171,8 @@ export function AppBar(props: AppBarProps) {
           // Header options merge, so a guard that ends must turn swipe-back on again.
           ...(props.guardBack !== undefined ? { gestureEnabled: !props.guardBack } : undefined),
           title: props.title,
-          unstable_headerSubtitle: props.subtitle || undefined,
+          headerTitle: props.titleContent ? () => props.titleContent : undefined,
+          unstable_headerSubtitle: props.titleContent ? undefined : props.subtitle || undefined,
           // Always set, so a header that drops the accent goes back to the system style.
           headerSubtitleStyle: props.subtitleAccent
             ? { color: colors["--color-primary-text"], fontSize: 13 }
