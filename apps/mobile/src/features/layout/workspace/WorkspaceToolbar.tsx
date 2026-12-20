@@ -25,7 +25,7 @@ import { useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
 const SEARCH_LABELS = {
-  bots: msg("Search threads"),
+  bots: msg("Search bots and threads"),
   pullRequests: msg("Search pull requests"),
   issues: msg("Search issues"),
   settings: msg("Search settings"),
