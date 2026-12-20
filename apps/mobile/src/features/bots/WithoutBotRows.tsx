@@ -91,6 +91,8 @@ function MessengerRow(props: {
   readonly unread: boolean;
   readonly decision: boolean;
   readonly dimmed: boolean;
+  /** Set by the Android menu, which opens on a long press of its child. */
+  readonly onLongPress?: () => void;
 }) {
   const gt = useGT();
   return (
@@ -106,6 +108,7 @@ function MessengerRow(props: {
         props.dimmed && "opacity-55",
       )}
       onPress={props.input.onPress}
+      onLongPress={props.onLongPress}
     >
       {props.input.selection === null ? null : (
         <View
