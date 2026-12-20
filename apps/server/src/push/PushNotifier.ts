@@ -1,4 +1,5 @@
 import type {
+  BotId,
   EnvironmentId,
   ExpoPushToken,
   InboxItem,
@@ -8,6 +9,7 @@ import type {
   PushStorageError,
   ThreadId,
 } from "@yunoo/contracts";
+import { inboxAskText } from "@yunoo/client-runtime/state/inboxAsk";
 import * as Arr from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -25,6 +27,7 @@ import * as Bots from "../bots/Bots.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PushDevices from "./PushDevices.ts";
+import { resolverFor } from "./pushCopy.ts";
 
 export const EXPO_SEND_URL = "https://exp.host/--/api/v2/push/send";
 export const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
@@ -35,7 +38,7 @@ const ANDROID_CHANNEL = "decisions";
 /** Needed only when the Expo project turns on "enhanced security for push notifications". */
 const EXPO_ACCESS_TOKEN = Config.Redacted("YUNOO_EXPO_ACCESS_TOKEN").pipe(Config.option);
 
-// The kind and a decision's bot name travel: the text of a decision or pull request never goes to Expo, Apple or Google.
+// The kind, a decision's bot name and the item's headline travel: no message, thread title or other context goes to Expo, Apple or Google.
 const TITLES: Record<PushKind, Record<PushLocale, string>> = {
   decision: { en: "A decision is waiting for you", fr: "Une décision vous attend" },
   "pull-request-ready": { en: "A pull request is ready", fr: "Une PR est prête" },
@@ -44,6 +47,20 @@ const TITLES: Record<PushKind, Record<PushLocale, string>> = {
 const BOT_DECISION_TITLES: Record<PushLocale, (bot: string) => string> = {
   en: (bot) => `${bot} is waiting for your decision`,
   fr: (bot) => `${bot} attend votre décision`,
+};
+
+const BODY_LIMIT = 150;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** One line of at most BODY_LIMIT characters, cut at the last space; whole characters, never half of an emoji. */
+export const headline = (text: string) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  const parts = Array.from(graphemes.segment(line), (part) => part.segment);
+  if (parts.length <= BODY_LIMIT) return line;
+  const cut = parts.slice(0, BODY_LIMIT - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > BODY_LIMIT / 2 ? cut.slice(0, space) : cut).join("").trimEnd()}…`;
 };
 
 const pushKindOf = (item: InboxItem): PushKind | null => {
@@ -65,6 +82,7 @@ type ExpoMessage = {
   readonly to: ExpoPushToken;
   readonly badge: number;
   readonly title?: string;
+  readonly body?: string;
   readonly sound?: "default";
   readonly channelId?: string;
   readonly data?: {
@@ -223,29 +241,54 @@ export const start = Effect.gen(function* () {
   const deliver = (messages: ReadonlyArray<ExpoMessage>) =>
     Effect.forEach(Arr.chunksOf(messages, BATCH_SIZE), sendBatch, { discard: true });
 
-  const botNameOf = (item: InboxItem, kind: PushKind) =>
-    item.botId === null || kind !== "decision"
-      ? Effect.succeed(null)
-      : bots.get(item.botId).pipe(
-          Effect.map((bot) => bot.name),
-          Effect.orElseSucceed(() => null),
-        );
+  const botNamesOf = (item: InboxItem, kind: PushKind) => {
+    if (kind !== "decision") return Effect.succeed(new Map<BotId, string>());
+    const ids = [
+      item.botId,
+      ...(item.ask?.type === "let-continue" ? [item.ask.fromBotId, item.ask.toBotId] : []),
+    ].filter((id) => id !== null);
+    return Effect.forEach([...new Set(ids)], (id) =>
+      bots.get(id).pipe(
+        Effect.map((bot) => [id, bot.name] as const),
+        Effect.orElseSucceed(() => null),
+      ),
+    ).pipe(Effect.map((entries) => new Map(entries.filter((entry) => entry !== null))));
+  };
+
+  // The question as the inbox row shows it, in the phone's language for the sentences the app writes.
+  const bodyOf = (item: InboxItem, names: ReadonlyMap<BotId, string>, locale: PushLocale) =>
+    headline(
+      item.kind === "pr-ready"
+        ? item.pullRequest.title
+        : inboxAskText(
+            // The thread's title is not a question: without a summary the body stays empty.
+            { ...item, title: "" },
+            (id) => (id === null ? null : (names.get(id) ?? null)),
+            resolverFor(locale),
+          ).question,
+    );
 
   const notify = (item: InboxItem, kind: PushKind, count: number) =>
-    Effect.all([devices.listFor(kind), botNameOf(item, kind)]).pipe(
-      Effect.map(([phones, botName]) =>
-        phones.map((phone): ExpoMessage => ({
-          to: phone.token,
-          title:
-            botName === null
-              ? TITLES[kind][phone.locale]
-              : BOT_DECISION_TITLES[phone.locale](botName),
-          badge: count,
-          sound: "default",
-          channelId: ANDROID_CHANNEL,
-          data: { environmentId, itemId: item.id, threadId: item.threadId },
-        })),
-      ),
+    Effect.all([devices.listFor(kind), botNamesOf(item, kind)]).pipe(
+      Effect.map(([phones, names]) => {
+        const botName =
+          kind === "decision" && item.botId !== null ? names.get(item.botId) : undefined;
+        return phones.map((phone): ExpoMessage => {
+          const body = bodyOf(item, names, phone.locale);
+          return {
+            to: phone.token,
+            title:
+              botName === undefined
+                ? TITLES[kind][phone.locale]
+                : BOT_DECISION_TITLES[phone.locale](botName),
+            ...(body === "" ? {} : { body }),
+            badge: count,
+            sound: "default",
+            channelId: ANDROID_CHANNEL,
+            data: { environmentId, itemId: item.id, threadId: item.threadId },
+          };
+        });
+      }),
     );
 
   const setBadge = (count: number) =>

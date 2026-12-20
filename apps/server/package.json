@@ -96,6 +96,7 @@
     "@types/proper-lockfile": "^4.1.4",
     "@types/yauzl": "^3.4.0",
     "@yunoo/audio-cpp": "workspace:*",
+    "@yunoo/client-runtime": "workspace:*",
     "@yunoo/contracts": "workspace:*",
     "@yunoo/effect-acp": "workspace:*",
     "@yunoo/effect-codex-app-server": "workspace:*",
@@ -109,6 +110,7 @@
     "@yunoo/tailscale": "workspace:*",
     "@yunoo/web": "workspace:*",
     "graphql": "16.14.1",
+    "gt-i18n": "2.0.0-samsara.15",
     "vite-plus": "catalog:"
   },
   "engines": {
