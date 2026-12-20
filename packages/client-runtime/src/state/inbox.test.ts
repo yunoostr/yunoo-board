@@ -14,6 +14,8 @@ import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+
 import {
   type InboxState,
   applyInboxEvent,
@@ -278,12 +280,12 @@ describe("createMergedInboxAtom", () => {
     environmentIds: ReadonlyArray<EnvironmentId> = Object.keys(lists).map((id) =>
       EnvironmentId.make(id),
     ),
-    disconnected: ReadonlyArray<EnvironmentId> = [],
+    phases: Record<string, EnvironmentConnectionPhase> = {},
   ) => {
     const atom = createMergedInboxAtom({
       environmentIdsAtom: Atom.make(environmentIds),
       listAtom: (environmentId) => Atom.make(lists[environmentId] ?? AsyncResult.initial()),
-      disconnectedAtom: (environmentId) => Atom.make(disconnected.includes(environmentId)),
+      connectionPhaseAtom: (environmentId) => Atom.make(phases[environmentId] ?? null),
     });
     return AtomRegistry.make().get(atom);
   };
@@ -324,10 +326,40 @@ describe("createMergedInboxAtom", () => {
         vps: AsyncResult.success(stateOf(question("c"))),
       },
       [mac, vps],
-      [vps],
+      { mac: "connected", vps: "offline" },
     );
     expect(ids(inbox.items)).toEqual(["a", "c"]);
     expect(inbox.offlineEnvironmentIds).toEqual([vps]);
+  });
+
+  it("flags a machine that is reconnecting only for a list it still holds", () => {
+    const inbox = merged(
+      { mac: AsyncResult.success(stateOf(question("a"))), vps: AsyncResult.initial() },
+      [mac, vps],
+      { mac: "reconnecting", vps: "reconnecting" },
+    );
+    expect(inbox.offlineEnvironmentIds).toEqual([mac]);
+    expect(inbox.loaded).toBe(false);
+  });
+
+  it("neither flags nor reads as loaded a machine that is still being reached", () => {
+    for (const phase of ["connecting", "available"] as const) {
+      const inbox = merged({ mac: AsyncResult.initial() }, [mac], { mac: phase });
+      expect(inbox.offlineEnvironmentIds).toEqual([]);
+      expect(inbox.loaded).toBe(false);
+    }
+  });
+
+  it("reads as loaded once every machine sent its list or is away", () => {
+    for (const phase of ["offline", "error", "unsupported"] as const) {
+      const inbox = merged(
+        { mac: AsyncResult.success(stateOf(question("a"))), vps: AsyncResult.initial() },
+        [mac, vps],
+        { mac: "connected", vps: phase },
+      );
+      expect(inbox.loaded).toBe(true);
+      expect(inbox.offlineEnvironmentIds).toEqual([vps]);
+    }
   });
 
   it("flags no environment while none failed", () => {

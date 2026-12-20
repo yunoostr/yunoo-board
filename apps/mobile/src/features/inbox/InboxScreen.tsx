@@ -46,6 +46,13 @@ export function InboxScreen() {
         paddingBottom: Math.max(Math.max(insets.bottom, 18) + 18, workspace?.bottomClearance ?? 0),
       }}
     >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.2}
+        className="mb-4 text-[34px] font-yunoo-bold leading-[40px]"
+      >
+        {gt`Inbox`}
+      </Text>
       <SegmentedControl
         options={[
           {
@@ -73,7 +80,11 @@ export function InboxScreen() {
         </View>
       ) : entries.length === 0 ? (
         <Text textRole="body" className="py-10 text-center text-foreground-muted">
-          {list === "for-you" ? gt`Nothing is waiting for you.` : gt`No decision taken yet.`}
+          {list === "done"
+            ? gt`No decision taken yet.`
+            : offlineEnvironmentIds.length > 0
+              ? gt`Nothing is waiting on the machines that can be reached.`
+              : gt`Nothing is waiting for you.`}
         </Text>
       ) : (
         <View className="mt-2">

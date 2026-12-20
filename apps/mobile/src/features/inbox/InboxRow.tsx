@@ -1,6 +1,6 @@
 import { inboxAskText, inboxDecisionText } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxItem } from "@yunoo/contracts";
-import { useMessages } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
@@ -93,6 +93,7 @@ export function InboxRow(props: {
   readonly onPress: () => void;
 }) {
   const { environmentId, item, done } = props;
+  const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
   const botName = useInboxBotName(environmentId);
@@ -107,7 +108,9 @@ export function InboxRow(props: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${ticketLine}. ${text}`}
+      accessibilityLabel={
+        unread ? gt`Unread, ${{ ticket: ticketLine }}: ${{ text }}` : `${ticketLine}: ${text}`
+      }
       onPress={props.onPress}
       className="flex-row items-start gap-3 py-3 active:opacity-60"
     >

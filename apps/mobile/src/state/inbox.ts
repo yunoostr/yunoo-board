@@ -47,18 +47,17 @@ const enabledEnvironmentIdsAtom = Atom.make((get) =>
   Atom.withLabel("mobile-inbox-environment-ids"),
 );
 
-const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
+const connectionPhaseAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make(
     (get) =>
-      get(environmentPresentations.presentationAtom(environmentId))?.connection.phase !==
-      "connected",
-  ).pipe(Atom.withLabel(`mobile-inbox-disconnected:${environmentId}`)),
+      get(environmentPresentations.presentationAtom(environmentId))?.connection.phase ?? null,
+  ).pipe(Atom.withLabel(`mobile-inbox-connection-phase:${environmentId}`)),
 );
 
 const inboxAtom = createMergedInboxAtom({
   environmentIdsAtom: enabledEnvironmentIdsAtom,
   listAtom: listWithSentDecisionsAtom,
-  disconnectedAtom,
+  connectionPhaseAtom,
 });
 
 const serverListsAtom = Atom.make((get) =>
@@ -68,20 +67,10 @@ const serverListsAtom = Atom.make((get) =>
   }),
 ).pipe(Atom.withLabel("mobile-inbox-server-lists"));
 
-/** False until every environment has answered, with its list or a failure, or is known to be away. */
-const inboxLoadedAtom = Atom.make((get) =>
-  get(enabledEnvironmentIdsAtom).every(
-    (environmentId) =>
-      !AsyncResult.isInitial(get(serverListAtom(environmentId))) ||
-      get(disconnectedAtom(environmentId)),
-  ),
-).pipe(Atom.withLabel("mobile-inbox-loaded"));
-
 /** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
 export function useInbox() {
-  const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds } =
+  const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds, loaded } =
     useAtomValue(inboxAtom);
-  const loaded = useAtomValue(inboxLoadedAtom);
   return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds, loaded };
 }
 

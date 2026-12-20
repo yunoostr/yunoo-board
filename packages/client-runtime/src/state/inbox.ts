@@ -15,6 +15,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { PendingUserInputDraftAnswer } from "./pendingUserInput.ts";
 import {
@@ -339,6 +340,17 @@ export const unpublishedDecisions = (
     );
   });
 
+/**
+ * Whether a machine's items cannot be trusted to be current. `connecting` and `available` are a
+ * machine still being reached, not one that is away; `reconnecting` is away only for a list it
+ * already holds, since without one there is nothing stale to warn about, only a list to wait for.
+ */
+const isInboxEnvironmentAway = (phase: EnvironmentConnectionPhase, hasList: boolean) =>
+  phase === "offline" ||
+  phase === "error" ||
+  phase === "unsupported" ||
+  (phase === "reconnecting" && hasList);
+
 export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   /** Topics moving on without the owner, summed over the environments. */
   readonly othersCount: number;
@@ -350,6 +362,11 @@ export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
    * still wait on the owner.
    */
   readonly offlineEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /**
+   * False while an environment has neither sent its list nor been found away, so the page waits
+   * instead of reading as empty.
+   */
+  readonly loaded: boolean;
 }
 
 /**
@@ -362,23 +379,27 @@ export function createMergedInboxAtom<E>(input: {
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<InboxState, E>>;
   /**
-   * Whether the machine is not connected. A dropped subscription keeps its last list instead of
-   * failing, so the connection tells what the list's result cannot.
+   * Where the connection to the machine stands. A dropped subscription keeps its last list
+   * instead of failing, so the connection tells what the list's result cannot.
    */
-  readonly disconnectedAtom?: (environmentId: EnvironmentId) => Atom.Atom<boolean>;
+  readonly connectionPhaseAtom?: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentConnectionPhase | null>;
 }): Atom.Atom<MergedInbox> {
   return Atom.make((get): MergedInbox => {
     const lists: Array<{ readonly environmentId: EnvironmentId; readonly state: InboxState }> = [];
     const offlineEnvironmentIds: Array<EnvironmentId> = [];
+    let loaded = true;
     for (const environmentId of get(input.environmentIdsAtom)) {
       const result = get(input.listAtom(environmentId));
-      if (
-        AsyncResult.isFailure(result) ||
-        (input.disconnectedAtom !== undefined && get(input.disconnectedAtom(environmentId)))
-      ) {
-        offlineEnvironmentIds.push(environmentId);
-      }
       const state = AsyncResult.getOrElse(result, () => null);
+      const phase = input.connectionPhaseAtom && get(input.connectionPhaseAtom(environmentId));
+      const failed = AsyncResult.isFailure(result);
+      const away = phase != null && isInboxEnvironmentAway(phase, state !== null);
+      if (failed || away) offlineEnvironmentIds.push(environmentId);
+      if (state === null && !failed && !(phase != null && isInboxEnvironmentAway(phase, false))) {
+        loaded = false;
+      }
       if (state !== null) lists.push({ environmentId, state });
     }
     return {
@@ -388,6 +409,7 @@ export function createMergedInboxAtom<E>(input: {
       othersCount: lists.reduce((sum, { state }) => sum + state.othersCount, 0),
       badgeCount: lists.reduce((sum, { state }) => sum + inboxBadgeCount(state.items), 0),
       offlineEnvironmentIds,
+      loaded,
     };
   }).pipe(Atom.withLabel("merged-inbox"));
 }
