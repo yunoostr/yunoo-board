@@ -37,6 +37,7 @@ it("shows nothing in the sidebar until the bots are loaded", async () => {
     onOpenBot: vi.fn(),
     onOpenThread: vi.fn(),
     onCreateBot: vi.fn(),
+    projectScope: null,
   };
   bots.loaded = false;
   await using pending = await render(

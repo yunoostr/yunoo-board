@@ -3858,6 +3858,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               }}
             />
             <SidebarBotsSection
+              projectScope={
+                chosenProjectGroups.length === 0
+                  ? null
+                  : {
+                      name: chosenProjectGroups.map((project) => project.displayName).join(", "),
+                      refs: chosenProjectGroups.flatMap((project) => project.memberProjectRefs),
+                    }
+              }
               onCreateBot={() => {
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/bots/new" });

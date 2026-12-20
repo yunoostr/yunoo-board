@@ -26,10 +26,12 @@ import {
   useBotLayouts,
   useBotMail,
   useCanCreateBot,
+  botEnvironment,
   useEnvironmentBots,
   useSaveBotLayout,
 } from "~/state/bots";
 import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
@@ -54,6 +56,13 @@ import {
 } from "@yunoo/client-runtime/state/botStatus";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { useBotMood } from "./useBotMood";
+import {
+  type BotProjectScope,
+  isBotInScope,
+  scopeProjectId,
+  visibleBotIds,
+  visibleGroups,
+} from "./botProjectScope.logic";
 
 function BotThreadButton(props: {
   thread: BotThread;
@@ -209,6 +218,11 @@ function BotRow(props: {
   groupId: BotGroupId | null;
   /** False while the saved layout has not arrived: a gesture would start from the default order. */
   canEdit: boolean;
+  /** False while the list is filtered: a drop index would count the visible bots only. */
+  canReorder: boolean;
+  /** The chosen project's name, when the bot is listed under it: the menu can take the bot out. */
+  removeFrom: string | null;
+  onRemoveFromProject: () => void;
   /** Null takes the bot out of its group. */
   onMoveToGroup: (groupId: BotGroupId | null) => void;
   onNewGroup: () => void;
@@ -219,7 +233,7 @@ function BotRow(props: {
   const [collapsed, setCollapsed] = useState(false);
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.bot.id,
-    disabled: !props.canEdit,
+    disabled: !props.canEdit || !props.canReorder,
   });
   const showMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
@@ -227,6 +241,14 @@ function BotRow(props: {
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
+          ...(props.removeFrom === null
+            ? []
+            : [
+                {
+                  id: "remove-from-project",
+                  label: gt`Remove from ${{ project: props.removeFrom }}`,
+                },
+              ]),
           {
             id: "move-to-group",
             label: gt`Move to group`,
@@ -246,7 +268,8 @@ function BotRow(props: {
       ),
     );
     if (clicked._tag === "Failure" || clicked.value === null) return;
-    if (clicked.value === "new-group") props.onNewGroup();
+    if (clicked.value === "remove-from-project") props.onRemoveFromProject();
+    else if (clicked.value === "new-group") props.onNewGroup();
     else if (clicked.value === "no-group") props.onMoveToGroup(null);
     else if (clicked.value.startsWith("group:")) {
       props.onMoveToGroup(BotGroupId.make(clicked.value.slice("group:".length)));
@@ -272,7 +295,7 @@ function BotRow(props: {
       data-mood={mood}
     >
       <div className="group/bot relative flex items-center">
-        {props.canEdit ? (
+        {props.canEdit && props.canReorder ? (
           // The whole row drags; the grip only tells so on hover.
           <GripVerticalIcon
             aria-hidden
@@ -397,6 +420,8 @@ function EnvironmentBotList(props: {
   loaded: boolean;
   bots: ReadonlyArray<Bot>;
   showEnvironment: boolean;
+  /** The project the list is scoped to, or null for all of them. */
+  scope: BotProjectScope | null;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
@@ -408,11 +433,20 @@ function EnvironmentBotList(props: {
   const toggleGroup = useBotListStore((state) => state.toggleGroup);
   const [naming, setNaming] = useState<BotId | null>(null);
   const byId = new Map(props.bots.map((bot) => [bot.id, bot]));
+  const scope = props.scope;
+  const visible = visibleBotIds(
+    props.bots.map((bot) => ({ environmentId, bot })),
+    scope,
+  );
+  const update = useAtomCommand(botEnvironment.update);
+  const scopeId = scope === null ? null : scopeProjectId(scope, environmentId);
   const change = (next: BotLayout) => {
     if (loaded) void save(environmentId, next);
   };
+  const shown = (ids: ReadonlyArray<BotId>) =>
+    visible === null ? ids : ids.filter((id) => visible.has(id));
   const rows = (ids: ReadonlyArray<BotId>, groupId: BotGroupId | null) =>
-    ids.map((id) => {
+    shown(ids).map((id) => {
       const bot = byId.get(id);
       if (bot === undefined) return null;
       const tasks = botTasks(threads, environmentId, bot.id);
@@ -428,6 +462,13 @@ function EnvironmentBotList(props: {
           groups={layout.groups}
           groupId={groupId}
           canEdit={loaded}
+          canReorder={scope === null}
+          removeFrom={scope !== null && scopeId !== null ? scope.name : null}
+          onRemoveFromProject={() => {
+            if (scopeId !== null) {
+              void update({ environmentId, input: { id: bot.id, removeProjects: [scopeId] } });
+            }
+          }}
           onMoveToGroup={(target) =>
             change(moveBotInLayout(layout, bot.id, target, Number.POSITIVE_INFINITY))
           }
@@ -438,16 +479,16 @@ function EnvironmentBotList(props: {
       );
     });
   return (
-    <BotLayoutDnd layout={layout} disabled={!loaded} onChange={change}>
+    <BotLayoutDnd layout={layout} disabled={!loaded || scope !== null} onChange={change}>
       <BotDropList
         container={UNGROUPED}
-        items={layout.ungrouped}
+        items={shown(layout.ungrouped)}
         as="ul"
         className="flex flex-col gap-px"
       >
         {rows(layout.ungrouped, null)}
       </BotDropList>
-      {layout.groups.map((group) => {
+      {visibleGroups(layout, visible).map((group) => {
         const key = botGroupKey(environmentId, group.id);
         const collapsed = collapsedGroups.includes(key);
         return (
@@ -464,12 +505,12 @@ function EnvironmentBotList(props: {
               />
               <span className="min-w-0 truncate">{group.name}</span>
               {props.showEnvironment ? <BotEnvironmentBadge environmentId={environmentId} /> : null}
-              <span className="ms-auto tabular-nums">{group.botIds.length}</span>
+              <span className="ms-auto tabular-nums">{shown(group.botIds).length}</span>
             </button>
             {collapsed ? null : (
               <BotDropList
                 container={group.id}
-                items={group.botIds}
+                items={shown(group.botIds)}
                 as="ul"
                 className="flex min-h-1 flex-col gap-px"
               >
@@ -499,12 +540,17 @@ export function SidebarBotsSection(props: {
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
   onCreateBot: () => void;
+  /** The project chosen in the sidebar's selector; null for all projects. */
+  projectScope: BotProjectScope | null;
 }) {
   const gt = useGT();
+  const scope = props.projectScope;
+  const updateBot = useAtomCommand(botEnvironment.update);
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
   const creation = useBotCreation(draft?.environmentId ?? null);
   const { entries, loaded } = useEnvironmentBots();
+  const visible = visibleBotIds(entries, scope);
   const layouts = useBotLayouts();
   const listCollapsed = useBotListStore((state) => state.listCollapsed);
   const toggleList = useBotListStore((state) => state.toggleList);
@@ -513,9 +559,27 @@ export function SidebarBotsSection(props: {
   const showHeaderMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
     if (!api) return;
+    // A bot can only join the project of its own environment.
+    const candidates =
+      scope === null
+        ? []
+        : entries.filter((entry) => scopeProjectId(scope, entry.environmentId) !== null);
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
+          ...(scope === null || candidates.length === 0
+            ? []
+            : [
+                {
+                  id: "project-bots",
+                  label: gt`Bots of ${{ project: scope.name }}`,
+                  children: candidates.map((entry, index) => ({
+                    id: `project-bot:${index}`,
+                    label: entry.bot.name,
+                    checked: isBotInScope(scope, entry.environmentId, entry.bot),
+                  })),
+                },
+              ]),
           {
             id: "bot-threads-in-list",
             label: gt`Bot threads in the list`,
@@ -526,8 +590,25 @@ export function SidebarBotsSection(props: {
         source,
       ),
     );
-    if (clicked._tag === "Failure" || clicked.value !== "bot-threads-in-list") return;
-    void persistClientSettingsPatch({ sidebarBotThreadsInListEnabled: !botThreadsInList });
+    if (clicked._tag === "Failure" || clicked.value === null) return;
+    if (clicked.value === "bot-threads-in-list") {
+      void persistClientSettingsPatch({ sidebarBotThreadsInListEnabled: !botThreadsInList });
+      return;
+    }
+    const picked = clicked.value.startsWith("project-bot:")
+      ? candidates[Number(clicked.value.slice("project-bot:".length))]
+      : undefined;
+    const projectId =
+      picked === undefined || scope === null ? null : scopeProjectId(scope, picked.environmentId);
+    if (picked === undefined || scope === null || projectId === null) return;
+    const linked = isBotInScope(scope, picked.environmentId, picked.bot);
+    void updateBot({
+      environmentId: picked.environmentId,
+      input: {
+        id: picked.bot.id,
+        ...(linked ? { removeProjects: [projectId] } : { addProjects: [projectId] }),
+      },
+    });
   };
   return (
     <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
@@ -614,6 +695,14 @@ export function SidebarBotsSection(props: {
               </li>
             </ul>
           )}
+          {scope !== null && visible !== null && visible.size === 0 ? (
+            <p
+              data-testid="sidebar-bots-no-match"
+              className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"
+            >
+              {gt`No bot in ${{ project: scope.name }}. Right-click Bots to add some.`}
+            </p>
+          ) : null}
           {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
             <EnvironmentBotList
               key={environmentId}
@@ -624,6 +713,7 @@ export function SidebarBotsSection(props: {
                 .filter((entry) => entry.environmentId === environmentId)
                 .map((entry) => entry.bot)}
               showEnvironment={showEnvironment}
+              scope={scope}
               onOpenBot={props.onOpenBot}
               onOpenThread={props.onOpenThread}
             />

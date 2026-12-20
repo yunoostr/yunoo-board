@@ -1,4 +1,4 @@
-import type { Bot, BotGroupId, BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import type { Bot, BotGroupId, BotId, EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -19,7 +19,7 @@ const bot = (id: string, name: string) =>
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
   }) satisfies Bot;
-const arthur = bot("arthur", "Arthur");
+const arthur = { ...bot("arthur", "Arthur"), projects: ["p1" as ProjectId] };
 const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
@@ -28,6 +28,12 @@ const layoutState = vi.hoisted(() => ({
   loaded: true,
   status: "ready" as "ready" | "loading" | "unsupported",
   save: vi.fn(),
+}));
+
+const update = vi.hoisted(() => vi.fn());
+vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAtomCommand: (() => update) as never,
 }));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
@@ -87,6 +93,7 @@ const props = {
   onOpenBot: vi.fn(),
   onOpenThread: vi.fn(),
   onCreateBot: vi.fn(),
+  projectScope: null,
 };
 
 const reset = () => {
@@ -408,4 +415,99 @@ it("checks the box off when the setting is off, and gives the New bot button no 
     expect(menu.persist).toHaveBeenCalledWith({ sidebarBotThreadsInListEnabled: true }),
   );
   expect(menu.show.mock.calls[0]?.[0]?.[0]?.checked).toBe(false);
+});
+
+const scoped = {
+  ...props,
+  projectScope: { name: "yunoo", refs: [{ environmentId: ENV, projectId: "p1" as ProjectId }] },
+};
+
+it("lists only the bots linked to the chosen project, and hides the group left empty", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...scoped} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-arthur")).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-camille]")).toBeNull();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-bob]")).toBeNull();
+  // Arthur keeps the Dev group alive.
+  expect(screen.container.querySelector(`[data-testid=sidebar-bot-group-${GROUP}]`)).not.toBeNull();
+});
+
+it("says no bot works on a project without one, and offers the project's bots in the header menu", async () => {
+  reset();
+  menu.show.mockReset();
+  update.mockReset();
+  const empty = {
+    ...scoped,
+    projectScope: { name: "other", refs: [{ environmentId: ENV, projectId: "p9" as ProjectId }] },
+  };
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...empty} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByText("No bot in other. Right-click Bots to add some."))
+    .toBeInTheDocument();
+  menu.show.mockResolvedValueOnce("project-bot:0");
+  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  await vi.waitFor(() =>
+    expect(update).toHaveBeenCalledWith({
+      environmentId: ENV,
+      input: { id: camille.id, addProjects: ["p9"] },
+    }),
+  );
+  expect(menu.show.mock.calls[0]?.[0]?.[0]).toMatchObject({
+    label: "Bots of other",
+    children: [
+      { label: "Camille", checked: false },
+      { label: "Arthur", checked: false },
+      { label: "Bob", checked: false },
+    ],
+  });
+});
+
+it("unchecks a linked bot with removeProjects, and offers Remove from on its own menu", async () => {
+  reset();
+  menu.show.mockReset();
+  update.mockReset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...scoped} />
+    </SidebarProvider>,
+  );
+  menu.show.mockResolvedValueOnce("remove-from-project");
+  rightClick(screen.getByTestId("sidebar-bot-arthur").element());
+  await vi.waitFor(() =>
+    expect(update).toHaveBeenCalledWith({
+      environmentId: ENV,
+      input: { id: arthur.id, removeProjects: ["p1"] },
+    }),
+  );
+  expect(menu.show.mock.calls[0]?.[0]?.[0]).toMatchObject({ label: "Remove from yunoo" });
+  menu.show.mockResolvedValueOnce("project-bot:1");
+  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+  expect(update).toHaveBeenLastCalledWith({
+    environmentId: ENV,
+    input: { id: arthur.id, removeProjects: ["p1"] },
+  });
+});
+
+it("adds no project entry to the header menu when all projects are shown", async () => {
+  reset();
+  menu.show.mockReset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  menu.show.mockResolvedValueOnce(null);
+  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  await vi.waitFor(() => expect(menu.show).toHaveBeenCalled());
+  expect(menu.show.mock.calls[0]?.[0]).toHaveLength(1);
+  expect(update).not.toHaveBeenCalled();
 });
