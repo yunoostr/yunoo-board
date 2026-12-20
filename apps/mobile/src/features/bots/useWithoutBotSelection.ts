@@ -10,7 +10,7 @@ import {
   useThreadListSelection,
 } from "../threads/ThreadListSelectionBar";
 import { useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
-import type { WithoutBotRowSelection } from "./useWithoutBotRows";
+import type { ThreadRowSelection } from "./useWithoutBotRows";
 
 /** The multi-select of the old thread list, over the threads without a bot: rows, bar and state. */
 export function useWithoutBotSelection(input: {
@@ -52,7 +52,7 @@ export function useWithoutBotSelection(input: {
     actions: input.actions,
     onBeforeEnterSelection: input.closeOpenSwipe,
   });
-  const rows: WithoutBotRowSelection = {
+  const rows: ThreadRowSelection = {
     mode: selectionMode,
     selectedKeys: selectedThreadKeys,
     start: startSelection,

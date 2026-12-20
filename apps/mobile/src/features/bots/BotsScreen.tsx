@@ -44,8 +44,8 @@ import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
 import {
   useWithoutBotRows,
   useWithoutBotSection,
-  WithoutBotRowActionsContext,
-  WithoutBotRowSelectionContext,
+  ThreadRowActionsContext,
+  ThreadRowSelectionContext,
 } from "./useWithoutBotRows";
 import { useWithoutBotSelection } from "./useWithoutBotSelection";
 import { WithoutBotHeader, WithoutBotPendingRow, WithoutBotThreadRow } from "./WithoutBotRows";
@@ -282,8 +282,8 @@ export function BotsScreen(props: {
     <View className={cn("flex-1", Platform.OS === "android" ? "bg-header" : "bg-screen")}>
       <ScreenContent surface="screen">
         <View className={cn("flex-1", Platform.OS !== "android" && "bg-screen")}>
-          <WithoutBotRowActionsContext value={rows.actions}>
-            <WithoutBotRowSelectionContext value={threadSelection.rows}>
+          <ThreadRowActionsContext value={rows.actions}>
+            <ThreadRowSelectionContext value={threadSelection.rows}>
               <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
                 <GestureDetector gesture={rows.scrollGesture}>
                   <LegendList
@@ -348,8 +348,8 @@ export function BotsScreen(props: {
                   />
                 </GestureDetector>
               </SwipeableScrollGateProvider>
-            </WithoutBotRowSelectionContext>
-          </WithoutBotRowActionsContext>
+            </ThreadRowSelectionContext>
+          </ThreadRowActionsContext>
         </View>
       </ScreenContent>
       <ThreadUndoNotice

@@ -45,8 +45,8 @@ import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
 import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
 import {
-  WithoutBotRowActionsContext,
-  WithoutBotRowSelectionContext,
+  ThreadRowActionsContext,
+  ThreadRowSelectionContext,
   useWithoutBotRows,
 } from "./useWithoutBotRows";
 import { useWithoutBotSelection } from "./useWithoutBotSelection";
@@ -230,8 +230,8 @@ function BotPageScroll(props: {
   }
   return (
     <>
-      <WithoutBotRowActionsContext value={rows.actions}>
-        <WithoutBotRowSelectionContext value={threadSelection.rows}>
+      <ThreadRowActionsContext value={rows.actions}>
+        <ThreadRowSelectionContext value={threadSelection.rows}>
           <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
             <GestureDetector gesture={rows.scrollGesture}>
               <ScreenScrollView
@@ -248,8 +248,8 @@ function BotPageScroll(props: {
               </ScreenScrollView>
             </GestureDetector>
           </SwipeableScrollGateProvider>
-        </WithoutBotRowSelectionContext>
-      </WithoutBotRowActionsContext>
+        </ThreadRowSelectionContext>
+      </ThreadRowActionsContext>
       <ThreadUndoNotice
         visible
         showLoadPill={false}
