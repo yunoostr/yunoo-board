@@ -83,6 +83,7 @@ import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteSc
 import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
+import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -843,6 +844,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: ConnectionsNewRouteScreen,
       linking: "connections/new",
       options: sheetRoute({ detent: "full", android: "fullScreen" }),
+    }),
+    InboxItem: createNativeStackScreen({
+      screen: InboxItemScreen,
+      linking: "inbox/:environmentId/:itemId",
+      options: pageRoute({ duoMinimize: "never" }),
     }),
     NewBot: createNativeStackScreen({
       screen: NewBotScreen,

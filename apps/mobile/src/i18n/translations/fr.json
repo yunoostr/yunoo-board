@@ -10915,6 +10915,17 @@
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
   "1abf6226cbbaa6cb": "Abandonner",
   "12a912f709be37d3": "La tâche en attente n’a pas pu être supprimée.",
+  "fad6916d0976b676": "et",
+  "4c1cbf09df577d5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message entre ", ["names"]],
+        "other": [["count"], " messages entre ", ["names"]]
+      }
+    ]
+  ],
   "82b21c8ffa2b1762": "Répondez aussi aux autres questions.",
   "d7d74ac6a9f96f6a": "Arrêter",
   "1da28759a8a75f98": "Cette question ne peut plus recevoir de réponse ici. Ouvrez le fil pour continuer.",
@@ -10934,10 +10945,14 @@
   "a7dbfb885ab76268": ["Vous n’êtes pas autorisé à répondre sur ", ["machine"], "."],
   "3c1b66a2c683daa3": "Envoyer",
   "9a726dafca1759f6": "Répondre",
+  "8f28480564d6452e": "Ouvrir le chat",
+  "106cd1f2326e57d5": ["Ouvrir le chat de ", ["bot"]],
+  "ecfe4299ab3f4328": "Cet élément n’existe plus.",
+  "bcd6321f662ceab5": "Retour à l’inbox",
+  "d7fd5405856262ab": "Inbox",
   "fdadfcfa3810f5b1": ["Non lu, ", ["ticket"], " : ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
   "7ba5dab93031dad2": [["machine"], " est hors ligne. Ses éléments peuvent ne plus être à jour."],
-  "d7fd5405856262ab": "Inbox",
   "69a244084699bb97": ["Pour vous ", ["count"]],
   "a395164627414bbc": "Pour vous",
   "5fa918e13bdbb817": "Fait",
