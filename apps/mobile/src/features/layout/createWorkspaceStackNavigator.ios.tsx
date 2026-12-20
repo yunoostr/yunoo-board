@@ -34,6 +34,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { EnvironmentId, ThreadId } from "@yunoo/contracts";
 import { INSPECTOR_MIN_MAIN_WIDTH, nativeSidebarColumnWidth } from "../../lib/layout";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import { PushNotificationOpener } from "../push/PushNotificationOpener";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
@@ -654,6 +655,7 @@ function WorkspaceStackNavigator({
     <NativeWorkspaceModeContext value={usesNativeWorkspaceColumns}>
       <NavigationContent>
         <WorkspaceTabsProvider settingsOpen={settingsOpen}>
+          <PushNotificationOpener />
           <WorkspaceStackView
             nativeColumns={usesNativeWorkspaceColumns}
             {...rest}

@@ -496,7 +496,8 @@ function RootStackLayout(props: {
               >
                 {props.children}
                 <HardwareKeyboardCommandOverlay />
-                <PushNotificationOpener />
+                {/* iOS keeps its tabs inside the navigator, where its own opener sits. */}
+                {Platform.OS === "android" ? <PushNotificationOpener /> : null}
               </AdaptiveWorkspaceLayout>
             </AndroidWorkspaceTabsProvider>
           </WorkspaceConnectionStatusProvider>

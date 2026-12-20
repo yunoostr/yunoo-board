@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions } from "@react-navigation/native";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { rootNavigationRef } from "../../lib/rootNavigation";
+import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { useInboxEnvironmentLoaded, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useConnectionsReady } from "../../state/workspace";
@@ -10,6 +10,8 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { notificationDestination, type NotificationTarget } from "./notificationOpening";
 import { pendingNotificationTargetAtom } from "./pushNotificationRuntime";
 import { appAtomRegistry } from "../../state/atom-registry";
+
+const SETTLE_MS = 300;
 
 function OpenNotificationTarget(props: { readonly target: NotificationTarget }) {
   const { environmentId, itemId, threadId } = props.target;
@@ -32,14 +34,19 @@ function OpenNotificationTarget(props: { readonly target: NotificationTarget }) 
     if (destination === "wait" || opened.current) return;
     opened.current = true;
     appAtomRegistry.set(pendingNotificationTargetAtom, null);
-    // The tab goes under the page, so Back returns to the Inbox.
-    selectTab("inbox");
-    if (destination === "inbox") return;
-    rootNavigationRef.dispatch(
-      destination === "item"
-        ? StackActions.push("InboxItem", { environmentId, itemId })
-        : StackActions.push("Thread", { environmentId, threadId }),
-    );
+    // Right after a launch the tabs are still settling: a tab selected or a page pushed in that
+    // tick is lost. The tab goes under the page, so Back returns to the Inbox.
+    setTimeout(() => {
+      selectTab("inbox");
+      if (destination === "inbox") return;
+      setTimeout(() => {
+        rootNavigationRef.dispatch(
+          destination === "item"
+            ? StackActions.push("InboxItem", { environmentId, itemId })
+            : StackActions.push("Thread", { environmentId, threadId }),
+        );
+      }, SETTLE_MS);
+    }, SETTLE_MS);
   }, [destination, environmentId, itemId, threadId, selectTab]);
   return null;
 }
@@ -47,5 +54,10 @@ function OpenNotificationTarget(props: { readonly target: NotificationTarget }) 
 /** Opens the page of a tapped notification, once the app is ready to say where it leads. */
 export function PushNotificationOpener() {
   const target = useAtomValue(pendingNotificationTargetAtom);
-  return target === null ? null : <OpenNotificationTarget target={target} />;
+  const [navigationReady, setNavigationReady] = useState(rootNavigationRef.isReady());
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- a tap that launches the app is read before the navigation container is ready, and dispatching then throws
+  useEffect(() => {
+    if (!navigationReady) whenRootNavigationReady(() => setNavigationReady(true));
+  }, [navigationReady]);
+  return target === null || !navigationReady ? null : <OpenNotificationTarget target={target} />;
 }
