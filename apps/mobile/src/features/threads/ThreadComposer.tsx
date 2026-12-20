@@ -142,6 +142,8 @@ export interface ThreadComposerProps {
   readonly isDraft?: boolean;
   readonly canOperateThread: boolean;
   readonly placeholder: string;
+  /** Shown in the toolbar in place of the model control. */
+  readonly toolbarControl?: ReactNode;
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
   readonly bottomInset?: number;
@@ -1063,7 +1065,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   entering={compactEditor.toolbarControlsEntering}
                 >
                   {compactControl}
-                  {modelControl}
+                  {props.toolbarControl ?? modelControl}
                 </Animated.View>
                 <ComposerDictationStartAction
                   ref={dictationStartRef}

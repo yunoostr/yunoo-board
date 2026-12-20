@@ -10018,6 +10018,8 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
+  "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",
@@ -10048,6 +10050,10 @@
       }
     ]
   ],
+  "355c1fda8a1cc178": "タスクをキューに追加できませんでした",
+  "5ed58f4bd714f5b2": "タスクを送信トレイに保存できませんでした。",
+  "55c1f1fbda09abfe": ["プロジェクト: ", ["project"]],
+  "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
   "bc01799c74ac417d": "Create one here or on the desktop.",
@@ -11612,12 +11618,9 @@
     ["owner"],
     " に切り替えるか、下書きから削除してください。"
   ],
-  "355c1fda8a1cc178": "タスクをキューに追加できませんでした",
-  "5ed58f4bd714f5b2": "タスクを送信トレイに保存できませんでした。",
   "e5a6480346fec1d3": "ワークツリーを作成する前にベースブランチを選んでください。",
   "b36dbdd5a03a16ad": "共有されたコンテンツのインポートが完了するまでお待ちください。",
   "e6c73e602ae27cbf": "プロジェクトの選択メニューを開きます",
-  "55c1f1fbda09abfe": ["プロジェクト: ", ["project"]],
   "38b8880647a409b9": "新しいワークツリーに切り替えます",
   "7c5f3c52380bc996": "現在のチェックアウトに切り替えます",
   "53d01f19a9e8e793": "新しいワークツリーに含めるリポジトリを選択します",

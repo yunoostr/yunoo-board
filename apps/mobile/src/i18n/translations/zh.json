@@ -9716,6 +9716,8 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
+  "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",
@@ -9746,6 +9748,10 @@
       }
     ]
   ],
+  "355c1fda8a1cc178": "无法将任务排队",
+  "5ed58f4bd714f5b2": "无法将任务保存到发件箱。",
+  "55c1f1fbda09abfe": ["项目：", ["project"]],
+  "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
   "bc01799c74ac417d": "Create one here or on the desktop.",
@@ -11317,12 +11323,9 @@
     ["owner"],
     "，或将其从草稿中移除。"
   ],
-  "355c1fda8a1cc178": "无法将任务排队",
-  "5ed58f4bd714f5b2": "无法将任务保存到发件箱。",
   "e5a6480346fec1d3": "创建工作树前请先选择基础分支。",
   "b36dbdd5a03a16ad": "请等待共享内容导入完成。",
   "e6c73e602ae27cbf": "打开项目选择器",
-  "55c1f1fbda09abfe": ["项目：", ["project"]],
   "38b8880647a409b9": "切换到新工作树",
   "7c5f3c52380bc996": "切换到当前工作副本",
   "53d01f19a9e8e793": "选择新工作树包含的仓库",

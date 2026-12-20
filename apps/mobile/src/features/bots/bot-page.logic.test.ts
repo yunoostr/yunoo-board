@@ -1,10 +1,17 @@
 import { presentThreadShell, type EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import { BotId, EnvironmentId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
-import { botPageTasks, botTaskMessage, botTaskState, botTaskTitle } from "./bot-page.logic";
+import {
+  botLaunchProject,
+  botLaunchProjects,
+  botPageTasks,
+  botTaskMessage,
+  botTaskState,
+  botTaskTitle,
+} from "./bot-page.logic";
 
 const atelier = EnvironmentId.make("atelier");
 const arthur = BotId.make("arthur");
@@ -87,5 +94,55 @@ describe("botTaskTitle", () => {
 describe("botTaskMessage", () => {
   it("is empty while the server sends no last message", () => {
     expect(botTaskMessage(thread("t", "2026-12-19T09:00:00.000Z"))).toBe("");
+  });
+});
+
+describe("botLaunchProjects", () => {
+  const project = (id: string, extra: { archivedAt?: string; isScratch?: true } = {}) => ({
+    environmentId: atelier,
+    id: ProjectId.make(id),
+    archivedAt: null,
+    ...extra,
+  });
+  const shop = project("shop");
+  const api = project("api");
+  const projects = [
+    shop,
+    api,
+    project("old", { archivedAt: "2026-12-01T00:00:00.000Z" }),
+    project("scratch", { isScratch: true }),
+    { ...project("elsewhere"), environmentId: EnvironmentId.make("bureau") },
+  ];
+
+  it("lists the bot's own projects in its order", () => {
+    const choices = botLaunchProjects({
+      environmentId: atelier,
+      botProjects: [ProjectId.make("api"), ProjectId.make("shop")],
+      projects,
+    });
+    expect(choices).toEqual([api, shop]);
+  });
+
+  it("offers every project of the environment to a bot with none", () => {
+    expect(botLaunchProjects({ environmentId: atelier, botProjects: [], projects })).toEqual([
+      shop,
+      api,
+    ]);
+  });
+
+  it("falls back to the environment when the bot's projects are gone or archived", () => {
+    const choices = botLaunchProjects({
+      environmentId: atelier,
+      botProjects: [ProjectId.make("old"), ProjectId.make("deleted")],
+      projects,
+    });
+    expect(choices).toEqual([shop, api]);
+  });
+
+  it("keeps the draft's project when the bot may use it, else the first", () => {
+    expect(botLaunchProject([shop, api], api.id)).toBe(api);
+    expect(botLaunchProject([shop, api], ProjectId.make("other"))).toBe(shop);
+    expect(botLaunchProject([shop, api], undefined)).toBe(shop);
+    expect(botLaunchProject([], undefined)).toBeNull();
   });
 });
