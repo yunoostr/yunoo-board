@@ -96,6 +96,13 @@ export const readableSearchText = (text: string) => {
   return readable === text ? null : readable;
 };
 
+/**
+ * What preview_text holds for a settled message: the first 500 code points of
+ * its readable text (SQLite's substr counts the same), the head a thread row previews.
+ */
+export const messagePreviewHead = (readable: string) =>
+  Array.from(readable.slice(0, 1000)).slice(0, 500).join("");
+
 /** A message's text as it reads, for thread search. */
 export const messageSearchText = (sql: SqlClient.SqlClient) =>
   sql.literal(readableText("messages"));

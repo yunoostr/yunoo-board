@@ -119,7 +119,11 @@ import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
-import { nonPlaceholderMessageCondition, readableSearchText } from "./messageSearchIndex.ts";
+import {
+  messagePreviewHead,
+  nonPlaceholderMessageCondition,
+  readableSearchText,
+} from "./messageSearchIndex.ts";
 import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
@@ -2081,13 +2085,10 @@ function latestVisibleMessageOf(
     if (order > 0) latest = message;
   }
   if (latest === null) return null;
-  // The row query's head: the first 500 characters (SQLite counts code points) of the readable text.
-  const readable = readableSearchText(latest.text) ?? latest.text;
-  const head = Array.from(readable.slice(0, 1000)).slice(0, 500).join("");
   return {
     id: latest.id,
     role: latest.role,
-    text: messagePreviewText(head),
+    text: messagePreviewText(messagePreviewHead(readableSearchText(latest.text) ?? latest.text)),
     updatedAt: latest.updatedAt,
   };
 }
@@ -3500,6 +3501,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             }
             case "message.updated": {
               const payloadJson = yield* encodeMessagePayload(event.payload);
+              const searchText = event.payload.streaming
+                ? null
+                : readableSearchText(event.payload.text);
               const createdAt = yield* encodePayloadTimestamp(event.payload.createdAt);
               const updatedAt = yield* encodePayloadTimestamp(event.payload.updatedAt);
               yield* sql`
@@ -3513,7 +3517,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 created_at,
                 updated_at,
                 payload_json,
-                search_text
+                search_text,
+                preview_text
               )
               VALUES (
                 ${event.payload.id},
@@ -3525,7 +3530,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ${createdAt},
                 ${updatedAt},
                 ${payloadJson},
-                ${event.payload.streaming ? null : readableSearchText(event.payload.text)}
+                ${searchText},
+                ${event.payload.streaming ? null : messagePreviewHead(searchText ?? event.payload.text)}
               )
               ON CONFLICT(message_id)
               DO UPDATE SET
@@ -3537,7 +3543,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 created_at = excluded.created_at,
                 updated_at = excluded.updated_at,
                 payload_json = excluded.payload_json,
-                search_text = excluded.search_text
+                search_text = excluded.search_text,
+                preview_text = excluded.preview_text
             `;
               break;
             }
@@ -10688,11 +10695,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ) AS latest_user_authored_message_at,
               latest_message.message_id AS latest_message_id,
               latest_message.role AS latest_message_role,
-              -- A row previews one line: the head of the text is enough.
-              substr(
-                COALESCE(latest_message.search_text, json_extract(latest_message.payload_json, '$.text')),
-                1, 500
-              ) AS latest_message_text,
+              latest_message.preview_text AS latest_message_text,
               latest_message.updated_at AS latest_message_updated_at,
               EXISTS (
                 SELECT 1
@@ -10714,8 +10717,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             )
             LEFT JOIN orchestration_v2_projection_runs presented
               ON presented.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
-            -- Mirrors latestVisibleMessageOf.
+            -- Mirrors latestVisibleMessageOf. The index covers the columns read here, so a long
+            -- message's payload pages are not walked to reach preview_text, stored after them.
             LEFT JOIN orchestration_v2_projection_messages latest_message
+              INDEXED BY orchestration_v2_projection_messages_preview_idx
               ON latest_message.message_id = (
                 SELECT message.message_id
                 FROM orchestration_v2_projection_messages message
