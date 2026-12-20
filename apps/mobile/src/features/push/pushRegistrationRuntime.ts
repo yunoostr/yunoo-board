@@ -62,7 +62,16 @@ const targetAtom = Atom.make((get): PushRegistrationTarget => {
     environmentIds: get(connectedEnvironmentIdsAtom),
     locale: pushLocale(AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined),
   };
-}).pipe(Atom.withLabel("mobile:push:registration-target"));
+}).pipe(
+  Atom.withEquality<PushRegistrationTarget>(
+    (a, b) =>
+      a.granted === b.granted &&
+      a.locale === b.locale &&
+      a.environmentIds.length === b.environmentIds.length &&
+      a.environmentIds.every((id, index) => id === b.environmentIds[index]),
+  ),
+  Atom.withLabel("mobile:push:registration-target"),
+);
 
 const registration = createPushRegistration({
   platform: Platform.OS === "ios" ? "ios" : "android",
@@ -106,8 +115,8 @@ export function installPushRegistration(): () => void {
   };
 }
 
-/** Asks the environment to forget this phone, giving up after a moment: it may not answer. */
-export async function unregisterPushBeforeRemoval(environmentId: EnvironmentId): Promise<void> {
+/** Asks the environment to forget this phone before it is removed or switched off, giving up after a moment: it may not answer. */
+export async function unregisterPush(environmentId: EnvironmentId): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, UNREGISTER_TIMEOUT_MS);

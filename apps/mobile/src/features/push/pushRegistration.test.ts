@@ -12,7 +12,12 @@ const LAPTOP = EnvironmentId.make("laptop");
 const TOKEN = "ExponentPushToken[fake-token-1]";
 const NEXT_TOKEN = "ExponentPushToken[fake-token-2]";
 
-function setup(options?: { readonly token?: string | null; readonly failures?: number }) {
+function setup(options?: {
+  readonly token?: string | null;
+  readonly failures?: number;
+  readonly holdUnregister?: Promise<void>;
+}) {
+  let clock = 1_000_000;
   let token = options?.token === undefined ? TOKEN : options.token;
   let failures = options?.failures ?? 0;
   let latest: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
@@ -36,14 +41,20 @@ function setup(options?: { readonly token?: string | null; readonly failures?: n
       return true;
     },
     unregister: async (environmentId, unregisteredToken) => {
+      await options?.holdUnregister;
       unregistered.push({ environmentId, token: unregisteredToken });
     },
+    now: () => clock,
   });
   return {
     registered,
     unregistered,
     getToken,
     unregister: registration.unregister,
+    getTokenCalls: () => getToken.mock.calls.length,
+    advance: (ms: number) => {
+      clock += ms;
+    },
     /** Settles once the registrations the target calls for have been tried. */
     update: (next: Partial<PushRegistrationTarget>) => {
       latest = { granted: true, environmentIds: [WORKSHOP, LAPTOP], locale: "fr", ...next };
@@ -119,12 +130,36 @@ describe("push registration", () => {
     expect(registered).toEqual([]);
   });
 
-  it("tries a failed registration again at the next change", async () => {
-    const { update, registered } = setup({ failures: 1 });
+  it("leaves a failed registration alone for a while, then tries it again", async () => {
+    const { update, registered, advance } = setup({ failures: 1 });
     await update({ environmentIds: [WORKSHOP] });
     expect(registered).toEqual([]);
     await update({ environmentIds: [WORKSHOP] });
+    expect(registered).toEqual([]);
+    advance(60_000);
+    await update({ environmentIds: [WORKSHOP] });
     expect(registered.map((entry) => entry.environmentId)).toEqual([WORKSHOP]);
+  });
+
+  it("rests an environment that fails without holding back the others", async () => {
+    const { update, registered, advance } = setup({ failures: 1 });
+    await update({});
+    expect(registered.map((entry) => entry.environmentId)).toEqual([LAPTOP]);
+    await update({});
+    expect(registered).toHaveLength(1);
+    advance(60_000);
+    await update({});
+    expect(registered.map((entry) => entry.environmentId)).toEqual([LAPTOP, WORKSHOP]);
+  });
+
+  it("does not ask for a token again right after not getting one", async () => {
+    const { update, getTokenCalls, advance } = setup({ token: null });
+    await update({});
+    await update({});
+    expect(getTokenCalls()).toBe(1);
+    advance(60_000);
+    await update({});
+    expect(getTokenCalls()).toBe(2);
   });
 
   it("registers nothing twice for the same token and language", async () => {
@@ -139,6 +174,27 @@ describe("push registration", () => {
     await update({});
     await unregister(LAPTOP);
     expect(unregistered).toEqual([{ environmentId: LAPTOP, token: TOKEN }]);
+  });
+
+  it("does not register an environment again while it is asked to forget the phone", async () => {
+    let release = () => {};
+    const { update, unregister, registered, unregistered } = setup({
+      holdUnregister: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    });
+    await update({});
+    registered.length = 0;
+    const retiring = unregister(LAPTOP);
+    await update({});
+    expect(registered).toEqual([]);
+    release();
+    await retiring;
+    expect(unregistered).toEqual([{ environmentId: LAPTOP, token: TOKEN }]);
+    await update({ environmentIds: [WORKSHOP] });
+    expect(registered).toEqual([]);
+    await update({});
+    expect(registered.map((entry) => entry.environmentId)).toEqual([LAPTOP]);
   });
 
   it("unregisters nothing without permission", async () => {

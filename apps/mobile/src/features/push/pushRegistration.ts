@@ -8,6 +8,9 @@ import {
 
 import { coalescedRun } from "../../lib/coalescedRun";
 
+/** After a failed attempt, the phone leaves that token or environment alone this long. */
+const REST_AFTER_FAILURE_MS = 45_000;
+
 /** Both kinds are on until the app has a setting to turn one off. */
 const DEFAULT_KINDS = PushKind.literals;
 
@@ -42,24 +45,31 @@ export interface PushRegistrationDeps {
   /** True once the environment holds the registration. */
   readonly register: (environmentId: EnvironmentId, input: PushRegisterInput) => Promise<boolean>;
   readonly unregister: (environmentId: EnvironmentId, token: string) => Promise<void>;
+  readonly now?: () => number;
 }
 
 /**
  * Keeps this phone registered with every environment that answers: once permission is granted,
- * again after a reconnection, a new token or a language change. A failed attempt is retried on
- * the next change, not on a timer.
+ * again after a reconnection, a new token or a language change. A failed attempt is retried at
+ * the next change once it has rested, not on a timer.
  */
 export function createPushRegistration(deps: PushRegistrationDeps) {
   let target: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
   let token: string | null = null;
   let tokenGeneration = 0;
   const registered = new Map<EnvironmentId, string>();
+  // Environments being asked to forget the phone: a recomputed target must not register them again.
+  const retiring = new Set<EnvironmentId>();
+  const resting = new Map<EnvironmentId, number>();
+  let tokenRestsUntil = 0;
+  const now = deps.now ?? Date.now;
 
   const currentToken = async (): Promise<string | null> => {
     if (token !== null) return token;
     const generation = tokenGeneration;
     const fetched = await deps.getToken();
     if (generation !== tokenGeneration) return null;
+    if (fetched === null) tokenRestsUntil = now() + REST_AFTER_FAILURE_MS;
     token = fetched;
     return token;
   };
@@ -70,13 +80,18 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     for (const environmentId of registered.keys()) {
       if (!environmentIds.includes(environmentId)) registered.delete(environmentId);
     }
-    if (!granted || environmentIds.length === 0) return;
+    if (!granted || environmentIds.length === 0 || now() < tokenRestsUntil) return;
     const current = await currentToken();
     if (current === null) return;
     const registration = `${current}\n${locale}`;
     await Promise.all(
       environmentIds
-        .filter((environmentId) => registered.get(environmentId) !== registration)
+        .filter(
+          (environmentId) =>
+            !retiring.has(environmentId) &&
+            registered.get(environmentId) !== registration &&
+            now() >= (resting.get(environmentId) ?? 0),
+        )
         .map(async (environmentId) => {
           const done = await deps.register(environmentId, {
             token: current,
@@ -84,7 +99,8 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
             locale,
             kinds: DEFAULT_KINDS,
           });
-          if (done && token === current) registered.set(environmentId, registration);
+          if (!done) resting.set(environmentId, now() + REST_AFTER_FAILURE_MS);
+          else if (token === current) registered.set(environmentId, registration);
         }),
     );
   });
@@ -92,6 +108,8 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
   const stopListening = deps.onTokenChange(() => {
     token = null;
     tokenGeneration += 1;
+    tokenRestsUntil = 0;
+    resting.clear();
     registered.clear();
     void run();
   });
@@ -102,13 +120,18 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
       target = next;
       return run();
     },
-    /** Best effort, before the environment is removed from this phone. */
+    /** Best effort, before the environment is removed or switched off. */
     unregister: async (environmentId: EnvironmentId) => {
       if (!target.granted) return;
-      const current = await currentToken();
-      if (current === null) return;
-      registered.delete(environmentId);
-      await deps.unregister(environmentId, current);
+      retiring.add(environmentId);
+      try {
+        const current = await currentToken();
+        if (current === null) return;
+        registered.delete(environmentId);
+        await deps.unregister(environmentId, current);
+      } finally {
+        retiring.delete(environmentId);
+      }
     },
     dispose: stopListening,
   };

@@ -5,7 +5,7 @@ import {
   connectPairingUrl as connectPairingUrlAtom,
   updateBearerConnection,
 } from "../../connection/onboarding";
-import { unregisterPushBeforeRemoval } from "../push/pushRegistrationRuntime";
+import { unregisterPush } from "../push/pushRegistrationRuntime";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -31,11 +31,13 @@ export function useConnectionController() {
       ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
     });
   const removeEnvironment = async (environmentId: EnvironmentId) => {
-    await unregisterPushBeforeRemoval(environmentId);
+    await unregisterPush(environmentId);
     return removeEnvironmentMutation(environmentId);
   };
-  const setEnvironmentEnabled = (environmentId: EnvironmentId, enabled: boolean) =>
-    setEnvironmentEnabledMutation({ environmentId, enabled });
+  const setEnvironmentEnabled = async (environmentId: EnvironmentId, enabled: boolean) => {
+    if (!enabled) await unregisterPush(environmentId);
+    return setEnvironmentEnabledMutation({ environmentId, enabled });
+  };
   const setEnvironmentPinned = (environmentId: EnvironmentId, pinned: boolean) =>
     setEnvironmentPinnedMutation({ environmentId, pinned });
   const updateEnvironment = (

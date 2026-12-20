@@ -4,6 +4,7 @@ import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
 const reactTests = [
+  "src/features/connection/useConnectionController.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
   "src/state/thread-inbox-decision.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
