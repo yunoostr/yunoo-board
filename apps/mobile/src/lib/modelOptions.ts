@@ -73,7 +73,7 @@ export type ProviderGroup = {
   readonly subProviders?: ModelOption["providerSubProviders"];
 };
 
-function providerDisplayLabel(provider: {
+export function providerDisplayLabel(provider: {
   readonly displayName?: string | undefined;
   readonly driver: string;
   readonly instanceId: string;

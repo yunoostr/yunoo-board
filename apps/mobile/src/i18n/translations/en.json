@@ -12348,6 +12348,13 @@
     ]
   ],
   "ad759f5617a56aad": "Its thread is not available yet",
+  "6b8c5078e9e1fce1": "The agent",
+  "e31031886241e03f": [["name"], " is working"],
+  "78521988782005bc": [["name"], " is working · ", ["activity"]],
+  "db82c5675ea4fa29": "Could not stop the agent",
+  "26355bb220790001": ["for ", ["duration"]],
+  "2b81c1c48c24a653": "Stopping",
+  "735c5186253f4e86": "Stop",
   "0ee67c40e79362f8": "Workspace folder missing",
   "2df76011417604dd": "This thread will continue in an empty folder. Its conversation stays here.",
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",

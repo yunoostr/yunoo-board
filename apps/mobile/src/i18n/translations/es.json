@@ -12470,6 +12470,13 @@
     ]
   ],
   "ad759f5617a56aad": "Su hilo aún no está disponible",
+  "6b8c5078e9e1fce1": "El agente",
+  "e31031886241e03f": [["name"], " está trabajando"],
+  "78521988782005bc": [["name"], " está trabajando · ", ["activity"]],
+  "db82c5675ea4fa29": "No se pudo detener al agente",
+  "26355bb220790001": ["desde hace ", ["duration"]],
+  "2b81c1c48c24a653": "Deteniendo",
+  "735c5186253f4e86": "Detener",
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
