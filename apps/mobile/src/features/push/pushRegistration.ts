@@ -50,8 +50,9 @@ export interface PushRegistrationDeps {
 
 /**
  * Keeps this phone registered with every environment that answers: once permission is granted,
- * again after a reconnection, a new token or a language change. A failed attempt is retried at
- * the next change once it has rested, not on a timer.
+ * again after a reconnection, a new token or a language change. A failed attempt rests, then one
+ * timer runs it again for as long as the target still asks for that environment, since a machine
+ * that stays connected announces no change.
  */
 export function createPushRegistration(deps: PushRegistrationDeps) {
   let target: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
@@ -62,6 +63,8 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
   const retiring = new Set<EnvironmentId>();
   const resting = new Map<EnvironmentId, number>();
   let tokenRestsUntil = 0;
+  let restTimer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
   const now = deps.now ?? Date.now;
 
   const currentToken = async (): Promise<string | null> => {
@@ -74,11 +77,33 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     return token;
   };
 
-  const run = coalescedRun(async () => {
+  /** The single timer: set for the first rest to end among what the target still asks for. */
+  const armRestTimer = () => {
+    if (restTimer !== null) clearTimeout(restTimer);
+    restTimer = null;
+    if (disposed || !target.granted || target.environmentIds.length === 0) return;
+    const ends = [
+      tokenRestsUntil,
+      ...target.environmentIds.map((environmentId) => resting.get(environmentId) ?? 0),
+    ].filter((end) => end > now());
+    if (ends.length === 0) return;
+    restTimer = setTimeout(
+      () => {
+        restTimer = null;
+        void run();
+      },
+      Math.min(...ends) - now(),
+    );
+  };
+
+  const attempt = async () => {
     const { granted, environmentIds, locale } = target;
     // Dropping the entry of a machine that went away redoes its registration when it returns.
     for (const environmentId of registered.keys()) {
       if (!environmentIds.includes(environmentId)) registered.delete(environmentId);
+    }
+    for (const environmentId of resting.keys()) {
+      if (!environmentIds.includes(environmentId)) resting.delete(environmentId);
     }
     if (!granted || environmentIds.length === 0 || now() < tokenRestsUntil) return;
     const current = await currentToken();
@@ -103,7 +128,9 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
           else if (token === current) registered.set(environmentId, registration);
         }),
     );
-  });
+  };
+
+  const run = coalescedRun(() => attempt().finally(armRestTimer));
 
   const stopListening = deps.onTokenChange(() => {
     token = null;
@@ -133,6 +160,11 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
         retiring.delete(environmentId);
       }
     },
-    dispose: stopListening,
+    dispose: () => {
+      disposed = true;
+      if (restTimer !== null) clearTimeout(restTimer);
+      restTimer = null;
+      stopListening();
+    },
   };
 }

@@ -5,7 +5,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { getNativeLocales } from "gt-react-native";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { DEFAULT_LOCALE, savedLanguage, SUPPORTED_LOCALES } from "../../i18n/locales";
 import { createDebugLogger } from "../../lib/debugLog";
@@ -109,8 +109,14 @@ export function installPushRegistration(): () => void {
     (target) => void registration.update(target),
     { immediate: true },
   );
+  // A machine that stayed connected while the app was away announces nothing, so a failed
+  // registration is tried again on return.
+  const appState = AppState.addEventListener("change", (state) => {
+    if (state === "active") void registration.update(appAtomRegistry.get(targetAtom));
+  });
   return () => {
     unsubscribe();
+    appState.remove();
     registration.dispose();
   };
 }

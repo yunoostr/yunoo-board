@@ -1,5 +1,5 @@
 import { EnvironmentId, type PushRegisterInput } from "@yunoo/contracts";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   createPushRegistration,
@@ -16,6 +16,8 @@ function setup(options?: {
   readonly token?: string | null;
   readonly failures?: number;
   readonly holdUnregister?: Promise<void>;
+  /** Follows `Date.now`, so fake timers move it. */
+  readonly timers?: boolean;
 }) {
   let clock = 1_000_000;
   let token = options?.token === undefined ? TOKEN : options.token;
@@ -44,13 +46,14 @@ function setup(options?: {
       await options?.holdUnregister;
       unregistered.push({ environmentId, token: unregisteredToken });
     },
-    now: () => clock,
+    now: options?.timers ? undefined : () => clock,
   });
   return {
     registered,
     unregistered,
     getToken,
     unregister: registration.unregister,
+    dispose: registration.dispose,
     getTokenCalls: () => getToken.mock.calls.length,
     advance: (ms: number) => {
       clock += ms;
@@ -202,6 +205,68 @@ describe("push registration", () => {
     await update({ granted: false });
     await unregister(LAPTOP);
     expect(unregistered).toEqual([]);
+  });
+});
+
+describe("push registration after a failure", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const environments = (registered: ReadonlyArray<{ readonly environmentId: EnvironmentId }>) =>
+    registered.map((entry) => entry.environmentId);
+
+  it("registers again by itself once the rest is over, with no other change", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 1, timers: true });
+    await update({});
+    expect(environments(registered)).toEqual([LAPTOP]);
+    await vi.advanceTimersByTimeAsync(44_000);
+    expect(environments(registered)).toEqual([LAPTOP]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(environments(registered)).toEqual([LAPTOP, WORKSHOP]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("asks for the token again once the rest is over", async () => {
+    vi.useFakeTimers();
+    const { update, getTokenCalls } = setup({ token: null, timers: true });
+    await update({});
+    expect(getTokenCalls()).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(getTokenCalls()).toBe(2);
+  });
+
+  it("keeps one timer for several rests and tries again until it works", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 4, timers: true });
+    await update({});
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(environments(registered)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(45_000);
+    expect(environments(registered)).toEqual([WORKSHOP, LAPTOP]);
+  });
+
+  it("does not come back for an environment the target no longer asks for", async () => {
+    vi.useFakeTimers();
+    const { update, registered } = setup({ failures: 2, timers: true });
+    await update({});
+    await update({ environmentIds: [] });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(registered).toEqual([]);
+  });
+
+  it("cancels the timer when disposed", async () => {
+    vi.useFakeTimers();
+    const { update, registered, dispose } = setup({ failures: 2, timers: true });
+    await update({});
+    dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(registered).toEqual([]);
   });
 });
 
