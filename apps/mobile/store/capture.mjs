@@ -48,7 +48,10 @@ const LABELS = {
 // iOS's own "Open in …?" and permission alerts.
 const ALERT_BUTTONS = ["Open", "Allow", "Ouvrir", "Autoriser"];
 
-const env = { ...process.env, DEVELOPER_DIR: "/Applications/Xcode.app/Contents/Developer" };
+const env = {
+  ...process.env,
+  DEVELOPER_DIR: process.env.DEVELOPER_DIR ?? "/Applications/Xcode.app/Contents/Developer",
+};
 const run = (command, args, options = {}) =>
   NodeChildProcess.execFileSync(command, args, { encoding: "utf8", env, ...options });
 const simctl = (...args) => run("xcrun", ["simctl", ...args]);

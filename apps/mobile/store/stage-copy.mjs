@@ -255,7 +255,7 @@ const fr = {
         ask: question(
           "Je merge la PR #42 ?",
           "Merge",
-          { label: "Oui, merge", description: "Squash and merge dans main." },
+          { label: "Oui, merge", description: "Fusion squash dans main." },
           { label: "Pas encore", description: "La PR reste ouverte." },
         ),
       },

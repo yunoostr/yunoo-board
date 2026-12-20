@@ -90,14 +90,14 @@ const LOU = { color: ORANGE, accessory: "beret" };
 const PIP = { color: GREEN, accessory: "hardhat" };
 const NOVA = { color: CREAM, accessory: "glasses" };
 
-// Faces sit on the phone's edges or over empty parts of the screen, never on its content.
+// Faces stick out of the phone's edges, never over the screen's content.
 // Each is [bot, state, size, left, top, rotation].
 const CAPTURES = [
   {
     name: "01-bots",
     color: BLUE,
     logo: true,
-    titles: { en: "Your coding bots, in your pocket.", fr: "Tes bots de code, dans ta poche." },
+    titles: { en: "Your coding bots, in your pocket.", fr: "Vos bots de code, dans votre poche." },
     deco: (c) => blob(pastel(c, 0.6), "width:1815px;left:-250px;bottom:-330px"),
     faces: [
       [MILO, "working", 440, -230, 1350, -14],
@@ -112,18 +112,18 @@ const CAPTURES = [
     titles: { en: "Say yes, and it merges.", fr: "Un oui, et ça merge." },
     deco: (c) => disc(pastel(c, 0.55), "left:-220px;top:1100px;width:1760px;height:1760px"),
     faces: [
-      [JUNO, "waiting", 500, 560, 1300, -12],
-      [OTTO, "done", 250, -40, 2050, -10],
+      [JUNO, "waiting", 500, -270, 1450, 12],
+      [OTTO, "done", 220, 1095, 2150, -10],
     ],
   },
   {
     name: "03-working",
     color: TEAL,
-    titles: { en: "Watch them work, live.", fr: "Regarde-les travailler." },
+    titles: { en: "Watch them work, live.", fr: "Regardez-les travailler." },
     deco: (c) =>
       disc(pastel(c, 0.5), "left:-30%;right:-30%;bottom:-770px;height:1815px;border-radius:50%"),
     faces: [
-      [MILO, "working", 500, 260, 1310, 10],
+      [MILO, "working", 500, -270, 1450, 10],
       [NOVA, "working", 220, 1098, 1700, 14],
     ],
   },
@@ -138,14 +138,17 @@ const CAPTURES = [
       blob(pastel(c, 0.55), "width:1100px;right:-385px;top:825px;transform:rotate(20deg)") +
       blob(pastel(c, 0.4), "width:880px;left:-385px;bottom:-165px;transform:rotate(-15deg)"),
     faces: [
-      [KIKI, "waiting", 480, 240, 2180, -8],
-      [PIP, "waiting", 340, 790, 2270, 16],
+      [KIKI, "waiting", 480, -255, 2150, -8],
+      [PIP, "waiting", 240, 1088, 2250, 16],
     ],
   },
   {
     name: "05-environments",
     color: VIOLET,
-    titles: { en: "Your Mac and your VPS, one screen.", fr: "Ton Mac et ton VPS, un seul écran." },
+    titles: {
+      en: "Your Mac and your VPS, one screen.",
+      fr: "Votre Mac et votre VPS, un seul écran.",
+    },
     deco: (c) =>
       [
         [-165, 935, 660],
