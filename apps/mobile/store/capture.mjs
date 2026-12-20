@@ -175,6 +175,11 @@ for (const [name, [bot, task]] of [
 ]) {
   await press(bot, isButton);
   await press(task, isRow);
+  // A tap during the bot page's entry animation can be lost: tap again while the row still shows.
+  await sleep(3000);
+  if (nodes().some((node) => labelOf(node).startsWith(task) && isRow(node))) {
+    await press(task, isRow);
+  }
   await capture(name, 6000);
   await backToBots();
 }

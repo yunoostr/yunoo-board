@@ -17,6 +17,7 @@ It reads `raw/<lang>/*.png` and writes `final/<lang>/*.png` with headless Chromi
 from `scripts`). The bot faces are drawn from the app's own drawing
 (`packages/client-runtime/src/bouille/drawing.ts`), in the bot colours of `packages/contracts/src/bots.ts`.
 Keep the faces off the screen's content: on the phone's edges or over empty parts of the screen.
+To change a title, edit `titles` in `render.mjs` and render again: the raw captures stay as they are.
 
 ## Take the raw captures again
 
