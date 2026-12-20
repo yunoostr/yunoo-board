@@ -31,8 +31,6 @@ import {
 // Measured on iPhone: the back button with its margin, then each tool with the bar's spacing.
 const BAR_BACK_WIDTH = 88;
 const BAR_BUTTON_WIDTH = 58;
-// A small phone keeps room for a name and a face under the buttons; the bar clips what overflows.
-const MIN_TITLE_WIDTH = 112;
 
 export function ThreadHeader(props: {
   readonly title: string;
@@ -106,10 +104,12 @@ export function ThreadHeader(props: {
     });
   }
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
-  const toolbarButtons = actions.filter((action) => !action.overflowOnly).length + menus.length;
+  // What the bar leaves the title; a bar with many tools leaves little, and the name is cut.
   const titleWidth = Math.max(
-    MIN_TITLE_WIDTH,
-    (paneWidth ?? windowWidth) - BAR_BACK_WIDTH - BAR_BUTTON_WIDTH * toolbarButtons,
+    0,
+    (paneWidth ?? windowWidth) -
+      BAR_BACK_WIDTH -
+      BAR_BUTTON_WIDTH * (actions.length + menus.length),
   );
 
   return (
