@@ -193,6 +193,29 @@ export function useBot(environmentId: EnvironmentId, botId: BotId): DirectoryBot
   );
 }
 
+export type BotLookup =
+  | { readonly status: "loading" }
+  | { readonly status: "missing" }
+  | { readonly status: "found"; readonly entry: DirectoryBot };
+
+/** `useBot` that tells a bot not sent yet from one that does not exist (any more). */
+export function useBotLookup(environmentId: EnvironmentId, botId: BotId): BotLookup {
+  const environments = useAtomValue(botEnvironmentsAtom);
+  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  return useAtLapse(
+    (now): BotLookup => {
+      const environment = environments.find((entry) => entry.environmentId === environmentId);
+      if (environment === undefined) return { status: "missing" };
+      if (environment.bots === null) return { status: "loading" };
+      const bot = environment.bots.find((entry) => entry.id === botId);
+      return bot === undefined
+        ? { status: "missing" }
+        : { status: "found", entry: directoryBot(environment, bot, shells, now) };
+    },
+    (lookup) => (lookup.status === "found" ? lookup.entry.moodExpiresAt : null),
+  );
+}
+
 /** The tasks of one bot, with their subagents and workers. */
 export function useBotTasks(environmentId: EnvironmentId, botId: BotId): ReadonlyArray<BotTask> {
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);

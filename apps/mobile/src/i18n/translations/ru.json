@@ -11378,7 +11378,15 @@
   "28c0be74dd5fad3b": "Обновить архивные треды",
   "ef5fd3138f95f318": "Не удалось загрузить все архивы",
   "26a8e439cedbce61": "Загрузка архива...",
+  "3c2d6f3b86ba92fd": "Close projects",
+  "9a7160012020a576": "Memory",
+  "d7c3e46e73d6216f": "Close memory",
+  "09df60936e4f06dc": "This bot has no memory yet.",
   "df4c0c75da49309b": "Yesterday",
+  "923f23c203c37117": "Tasks",
+  "7029d57eeac98d5e": [["name"], " has no task yet."],
+  "bccdf22bdb40394c": "This bot no longer exists.",
+  "c1ef6dae6cc4e0de": "Back to bots",
   "953b120adf50fab4": "Unread",
   "536d09451397baba": [
     [
@@ -11390,7 +11398,6 @@
       }
     ]
   ],
-  "5be2e6c048ef8bb4": "No task to open yet",
   "291503f4ec183012": ["Main bot, ", ["role"]],
   "e8d151295d16ea20": "Main bot",
   "ff9632ed4f0422be": ["Main bot · ", ["role"]],

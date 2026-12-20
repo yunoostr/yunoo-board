@@ -7,7 +7,6 @@ import { useThreadListOnScreen } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { BotsScreen } from "../bots/BotsScreen";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
-import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { openSettings } from "../settings/settings-navigation";
@@ -17,7 +16,6 @@ export function HomeRouteScreen() {
   const gt = useGT();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
   const { layout, startNewTask } = useAdaptiveWorkspaceLayout();
-  const selectDetail = useSelectWorkspaceDetail();
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
   useThreadListOnScreen(visible && (!layout.usesSplitView || Boolean(nativePrimaryColumn)));
@@ -41,10 +39,7 @@ export function HomeRouteScreen() {
         accessibilityLabel={gt`Yunoo, Threads`}
         onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
       />
-      <BotsScreen
-        visible={visible}
-        onOpenThread={(params) => selectDetail({ name: "Thread", params })}
-      />
+      <BotsScreen visible={visible} onOpenBot={(params) => navigation.navigate("Bot", params)} />
     </>
   );
 }

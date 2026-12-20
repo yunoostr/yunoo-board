@@ -93,7 +93,7 @@ export interface BotDirectory {
 }
 
 /** A thread of a disconnected environment keeps the state it was last seen in. */
-const lastKnown = (thread: BotThread): BotThread =>
+export const lastKnown = (thread: BotThread): BotThread =>
   thread.connectionPhase === undefined ? thread : { ...thread, connectionPhase: undefined };
 
 export function directoryBot(
