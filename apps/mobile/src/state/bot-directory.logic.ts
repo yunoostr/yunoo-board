@@ -48,6 +48,8 @@ export interface DirectoryBot {
     readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
     readonly at: string;
   } | null;
+  /** When any thread of the bot last moved; what the list shows while no message preview exists. */
+  readonly activityAt: string | null;
   readonly unread: boolean;
   /** The threads of the bot that wait for a decision; null when none does. */
   readonly waiting: { readonly count: number } | null;
@@ -76,6 +78,8 @@ export interface BotDirectory {
   readonly featuredBot: DirectoryBot | null;
   /** Several environments are connected, so each bot names its own. */
   readonly showEnvironment: boolean;
+  /** A shown environment that answers has no list yet, from the server or the cache. */
+  readonly loading: boolean;
 }
 
 /** A thread of a disconnected environment keeps the state it was last seen in. */
@@ -97,6 +101,10 @@ export function directoryBot(
     const at = DateTime.formatIso(message.updatedAt);
     if (latest === null || at > latest.at) latest = { text: message.text, role: message.role, at };
   }
+  let activityAt: string | null = null;
+  for (const thread of threads) {
+    if (activityAt === null || thread.updatedAt > activityAt) activityAt = thread.updatedAt;
+  }
   const decisions = threads.filter(needsDecision).length;
   return {
     environmentId: environment.environmentId,
@@ -105,6 +113,7 @@ export function directoryBot(
     mood: botMood(threads, now),
     moodExpiresAt: botMoodExpiresAt(threads, now),
     latestMessage: latest,
+    activityAt,
     unread: threads.some(hasUnseenCompletion),
     waiting: decisions > 0 ? { count: decisions } : null,
     offline: environment.offline,
@@ -154,11 +163,10 @@ export function buildBotDirectory(input: {
   readonly selection: EnvironmentId | null;
   readonly now: number;
 }): BotDirectory {
-  const blocks = input.environments
-    .filter(
-      (environment) => input.selection === null || environment.environmentId === input.selection,
-    )
-    .map((environment) => directoryBlock(environment, input.shells, input.now));
+  const shown = input.environments.filter(
+    (environment) => input.selection === null || environment.environmentId === input.selection,
+  );
+  const blocks = shown.map((environment) => directoryBlock(environment, input.shells, input.now));
   const featuredBot = blocks.flatMap(blockBots)[0] ?? null;
   return {
     blocks:
@@ -174,6 +182,7 @@ export function buildBotDirectory(input: {
           })),
     featuredBot,
     showEnvironment: input.environments.length > 1,
+    loading: shown.some((environment) => environment.bots === null && !environment.offline),
   };
 }
 

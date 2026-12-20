@@ -1,0 +1,261 @@
+import { useAtomValue } from "@effect/atom-react";
+import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contracts";
+import { part, plural, useGT } from "gt-react-native";
+import { Pressable, View } from "react-native";
+
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text } from "../../components/ui/AppText";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { cn } from "../../lib/cn";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { serverEnvironment } from "../../state/server";
+import { BotFace } from "./BotFace";
+import { botFaceIsStale, botLine, formatBotTime } from "./bots-list.logic";
+
+const ROW_FACE_SIZE = 40;
+const FEATURED_FACE_SIZE = 64;
+
+/** The machine a bot runs on, shown only once several environments are connected. */
+export function EnvironmentBadge(props: {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+}) {
+  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  return (
+    <View className="shrink flex-row items-center gap-1.5 self-center rounded-lg bg-subtle px-2 py-0.5">
+      <EnvironmentMachineSymbol
+        kind={resolveEnvironmentMachineKind(serverConfig)}
+        size={13}
+        tintColorClassName="accent-foreground-muted"
+      />
+      <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
+        {props.label}
+      </Text>
+    </View>
+  );
+}
+
+function StatusLine(props: {
+  readonly entry: DirectoryBot;
+  /** Said when there is no state and no message: the bot's role. */
+  readonly roleFallback?: boolean;
+  readonly className?: string;
+}) {
+  const gt = useGT();
+  const { entry } = props;
+  const line = botLine(entry);
+  const lead =
+    line === "working"
+      ? {
+          text: gt({ context: "a bot's status, leads its last message" })`Working`,
+          className: "text-adaptive-emerald-600-400",
+        }
+      : line === "waiting"
+        ? {
+            text: gt({ context: "a bot's status, leads its last message" })`Your turn`,
+            className: "text-warning-foreground",
+          }
+        : line === "error"
+          ? {
+              text: gt({ context: "a bot's status, leads its last message" })`Error`,
+              className: "text-danger-foreground",
+            }
+          : line === "offline"
+            ? {
+                text: gt({ context: "a bot's status, leads its last message" })`Offline`,
+                className: "text-foreground-muted",
+              }
+            : null;
+  const written = entry.latestMessage?.text.trim().replace(/\s+/g, " ") ?? "";
+  const message = written || (lead === null && props.roleFallback ? entry.bot.role.trim() : "");
+  return (
+    <Text numberOfLines={1} className={cn("text-[15px] text-foreground-muted", props.className)}>
+      {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
+      {lead && message ? " · " : null}
+      {message}
+    </Text>
+  );
+}
+
+function BotTime(props: { readonly entry: DirectoryBot; readonly now: number }) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const { latestMessage, activityAt, unread } = props.entry;
+  const at = latestMessage?.at ?? activityAt;
+  if (at === null) return null;
+  return (
+    <Text
+      className={cn(
+        "text-[15px] tabular-nums",
+        unread ? "text-primary-text" : "text-foreground-muted",
+      )}
+    >
+      {formatBotTime({
+        at,
+        now: props.now,
+        locale,
+        yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
+      })}
+    </Text>
+  );
+}
+
+function Marker(props: { readonly entry: DirectoryBot }) {
+  const gt = useGT();
+  const { waiting, unread } = props.entry;
+  if (waiting !== null) {
+    return (
+      <View
+        accessibilityLabel={gt`${plural(
+          { count: waiting.count },
+          {
+            one: part`${{ count: waiting.count }} decision waiting`,
+            other: part`${{ count: waiting.count }} decisions waiting`,
+          },
+        )}`}
+        className="h-6 min-w-6 items-center justify-center rounded-full bg-amber-400 px-1.5"
+      >
+        <Text className="text-sm font-yunoo-bold text-black">{waiting.count}</Text>
+      </View>
+    );
+  }
+  return unread ? <View className="size-3 rounded-full bg-primary" /> : null;
+}
+
+/** One bot of a group, a contact in a messenger. */
+export function BotRow(props: {
+  readonly entry: DirectoryBot;
+  readonly showEnvironment: boolean;
+  readonly visible: boolean;
+  readonly now: number;
+  readonly onPress: () => void;
+}) {
+  const { entry } = props;
+  const stale = botFaceIsStale(entry);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      className={cn(
+        "flex-row items-center gap-3 px-5 py-2.5 active:opacity-70",
+        entry.offline && "opacity-55",
+      )}
+      onPress={props.onPress}
+    >
+      <View className={cn(stale && "opacity-50")}>
+        <BotFace
+          environmentId={entry.environmentId}
+          entry={entry}
+          size={ROW_FACE_SIZE}
+          still={stale}
+          visible={props.visible}
+        />
+      </View>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row items-center gap-2">
+          <Text numberOfLines={1} className="shrink text-lg font-yunoo-bold text-foreground">
+            {entry.bot.name}
+          </Text>
+          {props.showEnvironment ? (
+            <EnvironmentBadge environmentId={entry.environmentId} label={entry.environmentLabel} />
+          ) : null}
+        </View>
+        <StatusLine entry={entry} roleFallback />
+      </View>
+      <View className="items-end gap-1.5 self-stretch justify-between py-0.5">
+        <BotTime entry={entry} now={props.now} />
+        <Marker entry={entry} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** The first bot of the order, large, above the groups. */
+export function FeaturedBotCard(props: {
+  readonly entry: DirectoryBot;
+  readonly visible: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { entry } = props;
+  const stale = botFaceIsStale(entry);
+  const role = entry.bot.role.trim();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      className={cn(
+        "mx-4 mb-4 flex-row items-center gap-4 rounded-3xl bg-subtle p-4 active:opacity-70",
+        entry.offline && "opacity-55",
+      )}
+      onPress={props.onPress}
+    >
+      <View className={cn(stale && "opacity-50")}>
+        <BotFace
+          environmentId={entry.environmentId}
+          entry={entry}
+          size={FEATURED_FACE_SIZE}
+          still={stale}
+          visible={props.visible}
+        />
+      </View>
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text numberOfLines={1} className="text-xl font-yunoo-bold text-foreground">
+          {entry.bot.name}
+        </Text>
+        <Text numberOfLines={1} className="text-base text-foreground-muted">
+          {role ? gt`Main bot · ${{ role }}` : gt`Main bot`}
+        </Text>
+        <StatusLine entry={entry} />
+      </View>
+      <SymbolView
+        name="chevron.right"
+        size={16}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+      />
+    </Pressable>
+  );
+}
+
+/** A group's heading: its name and a chevron; folded, it counts its bots. */
+export function BotGroupHeader(props: {
+  readonly name: string;
+  readonly count: number;
+  readonly collapsed: boolean;
+  readonly environmentId: EnvironmentId | null;
+  readonly environmentLabel: string | null;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const title = props.collapsed
+    ? gt`${{ name: props.name }} · ${plural(
+        { count: props.count },
+        {
+          one: part`${{ count: props.count }} bot`,
+          other: part`${{ count: props.count }} bots`,
+        },
+      )}`
+    : props.name;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: !props.collapsed }}
+      accessibilityLabel={title}
+      className="flex-row items-center gap-2 px-5 pb-1 pt-4 active:opacity-70"
+      onPress={props.onPress}
+    >
+      <Text numberOfLines={1} className="shrink text-base text-foreground-muted">
+        {title}
+      </Text>
+      {props.environmentId !== null && props.environmentLabel !== null ? (
+        <EnvironmentBadge environmentId={props.environmentId} label={props.environmentLabel} />
+      ) : null}
+      <SymbolView
+        name={props.collapsed ? "chevron.right" : "chevron.down"}
+        size={13}
+        tintColorClassName="accent-foreground-muted"
+        type="monochrome"
+      />
+    </Pressable>
+  );
+}

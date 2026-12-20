@@ -10563,6 +10563,37 @@
   "28c0be74dd5fad3b": "Actualizar hilos archivados",
   "ef5fd3138f95f318": "No se pudieron cargar todos los archivados",
   "26a8e439cedbce61": "Cargando archivados...",
+  "df477f3387ddf517": "Working",
+  "c7ea26b0260c41e1": "Your turn",
+  "f28b7cfb26d035da": "Error",
+  "48b953908209e393": "Offline",
+  "df4c0c75da49309b": "Yesterday",
+  "536d09451397baba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision waiting"],
+        "other": [["count"], " decisions waiting"]
+      }
+    ]
+  ],
+  "ff9632ed4f0422be": ["Main bot · ", ["role"]],
+  "e8d151295d16ea20": "Main bot",
+  "0451b4add9021713": [
+    ["name"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot"],
+        "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "04ec3abe9a3aecbc": "No bots yet.",
+  "bc01799c74ac417d": "Create one here or on the desktop.",
   "67a01ff21833a31c": [["count"], " connected"],
   "3e67f95ce22b3343": [["connected"], " of ", ["total"]],
   "f9d2d88b0a7c8f4e": ["Environment: ", ["name"]],
@@ -10865,8 +10896,6 @@
     }
   ],
   "da26d922c7e1895b": ["Forzar detención de ", ["name"]],
-  "52df2c66071357de": "Filtrar hilos por proyecto",
-  "e0b74d6b4e32d3af": "Restablecer filtros de hilos",
   "f046283284b14165": "Abre los ajustes del entorno",
   "c690eb4cecfe1ee0": "Mostrar hilos de todos los entornos",
   "95777969dc4e701b": "Mostrar hilos de todos los proyectos",
@@ -12422,6 +12451,7 @@
   "6dc6e15aee107fc5": ["De ", ["origin"]],
   "41205c2f80ac7c09": "No se pudo reanudar el hilo",
   "d775066d1e25943a": "No se pudo restaurar el borrador",
+  "db82c5675ea4fa29": "No se pudo detener al agente",
   "d034ec1ac1e1d7ae": "Oculto",
   "d4c37d2d4ca7393d": "No disponible",
   "ec8d146a2c411dc1": ["Mostrar modelo: ", ["provider"], ", ", ["model"]],
@@ -12504,7 +12534,6 @@
   "6b8c5078e9e1fce1": "El agente",
   "e31031886241e03f": [["name"], " está trabajando"],
   "78521988782005bc": [["name"], " está trabajando · ", ["activity"]],
-  "db82c5675ea4fa29": "No se pudo detener al agente",
   "26355bb220790001": ["desde hace ", ["duration"]],
   "2b81c1c48c24a653": "Deteniendo",
   "735c5186253f4e86": "Detener",

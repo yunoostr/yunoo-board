@@ -10592,6 +10592,37 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
+  "df477f3387ddf517": "Travaille",
+  "c7ea26b0260c41e1": "À vous",
+  "f28b7cfb26d035da": "Erreur",
+  "48b953908209e393": "Hors ligne",
+  "df4c0c75da49309b": "Hier",
+  "536d09451397baba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " décision en attente"],
+        "other": [["count"], " décisions en attente"]
+      }
+    ]
+  ],
+  "ff9632ed4f0422be": ["Bot principal · ", ["role"]],
+  "e8d151295d16ea20": "Bot principal",
+  "0451b4add9021713": [
+    ["name"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot"],
+        "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "04ec3abe9a3aecbc": "Pas encore de bot.",
+  "bc01799c74ac417d": "Créez-en un ici ou sur le desktop.",
   "67a01ff21833a31c": [["count"], " connectés"],
   "3e67f95ce22b3343": [["connected"], " sur ", ["total"]],
   "f9d2d88b0a7c8f4e": ["Environnement : ", ["name"]],
@@ -10893,8 +10924,6 @@
     }
   ],
   "da26d922c7e1895b": ["Forcer l’arrêt de ", ["name"]],
-  "52df2c66071357de": "Filtrer les fils par projet",
-  "e0b74d6b4e32d3af": "Réinitialiser les filtres de fils",
   "f046283284b14165": "Ouvre les paramètres de l’environnement",
   "c690eb4cecfe1ee0": "Afficher les fils de tous les environnements",
   "95777969dc4e701b": "Afficher les fils de tous les projets",
@@ -12459,6 +12488,7 @@
   "6dc6e15aee107fc5": ["Depuis ", ["origin"]],
   "41205c2f80ac7c09": "Impossible de reprendre le fil",
   "d775066d1e25943a": "Impossible de restaurer le brouillon",
+  "db82c5675ea4fa29": "Impossible d’arrêter l’agent",
   "d034ec1ac1e1d7ae": "Masqué",
   "d4c37d2d4ca7393d": "Indisponible",
   "ec8d146a2c411dc1": ["Afficher le modèle : ", ["provider"], ", ", ["model"]],
@@ -12541,7 +12571,6 @@
   "6b8c5078e9e1fce1": "L’agent",
   "e31031886241e03f": [["name"], " travaille"],
   "78521988782005bc": [["name"], " travaille · ", ["activity"]],
-  "db82c5675ea4fa29": "Impossible d’arrêter l’agent",
   "26355bb220790001": ["depuis ", ["duration"]],
   "2b81c1c48c24a653": "Arrêt en cours",
   "735c5186253f4e86": "Arrêter",

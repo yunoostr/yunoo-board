@@ -204,6 +204,19 @@ describe("buildBotDirectory", () => {
     expect(directory([environment(atelier, [arthur], null)]).showEnvironment).toBe(false);
   });
 
+  it("is loading while a connected environment has no list yet", () => {
+    expect(directory([environment(atelier, null, null)]).loading).toBe(true);
+    expect(directory([environment(atelier, [], null)]).loading).toBe(false);
+    expect(directory([environment(atelier, null, null, true)]).loading).toBe(false);
+    expect(
+      directory(
+        [environment(atelier, [arthur], null), environment(portable, null, null)],
+        [],
+        atelier,
+      ).loading,
+    ).toBe(false);
+  });
+
   it("skips an empty first block when featuring", () => {
     const result = directory([
       environment(atelier, [], null),
@@ -265,6 +278,16 @@ describe("a bot of the directory", () => {
       at: "2026-12-19T09:30:00.000Z",
     });
     expect(only([thread({ id: "t3", bot: arthur })]).latestMessage).toBeNull();
+  });
+
+  it("dates its activity by the thread that moved last, message or not", () => {
+    const result = only([
+      thread({ id: "t1", bot: arthur, updatedAt: "2026-12-19T08:00:00.000Z" }),
+      thread({ id: "t2", bot: arthur, updatedAt: "2026-12-19T09:10:00.000Z" }),
+      thread({ id: "other", bot: romane, updatedAt: "2026-12-19T09:45:00.000Z" }),
+    ]);
+    expect(result.activityAt).toBe("2026-12-19T09:10:00.000Z");
+    expect(only([]).activityAt).toBeNull();
   });
 
   it("is unread when a run ended after the last visit", () => {
