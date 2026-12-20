@@ -33,11 +33,8 @@ import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
 import { ThreadSearchMatchExcerpt } from "../threads/thread-search-match";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
-import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  type ThreadRowBodyInput,
-} from "../threads/thread-list-v2-items";
+import { ThreadListV2PendingRow, ThreadListV2Row } from "../threads/thread-list-v2-items";
+import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { threadHasUnseenCompletion, resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { EnvironmentBadge } from "./BotRows";
@@ -172,11 +169,11 @@ function MessengerRow(props: {
   return (
     <Pressable
       accessibilityRole={props.input.selection === null ? "button" : "checkbox"}
-      accessibilityState={
-        props.input.selection === null ? undefined : { checked: props.input.selection.checked }
-      }
+      accessibilityState={props.input.accessibilityState}
       accessibilityLabel={props.input.accessibilityLabel}
       accessibilityHint={props.input.accessibilityHint}
+      accessibilityActions={props.input.accessibilityActions}
+      onAccessibilityAction={props.input.onAccessibilityAction}
       className={cn(
         "flex-row items-center gap-3 px-5 py-2.5 active:opacity-70",
         props.selected ? "bg-thread-selected" : "bg-screen",

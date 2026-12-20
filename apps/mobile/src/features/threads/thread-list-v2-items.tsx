@@ -51,6 +51,7 @@ import {
   Text as RNText,
   useWindowDimensions,
   View,
+  type AccessibilityActionEvent,
   type TextLayoutEvent,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -92,6 +93,7 @@ import {
   type ThreadPrPresentation,
 } from "../../state/thread-pr-presentation";
 import { useThreadPr } from "../../state/use-thread-pr";
+import { type ThreadRowBodyInput, threadRowBodyInput } from "./thread-row-body-input";
 import { useSwipeRowDormant } from "../home/swipe-row-activation";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
@@ -778,15 +780,6 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
     attributes: { destructive: true },
   },
 ];
-
-/** What a custom row face needs to stay a row of the list: its press and what a screen reader says. */
-export interface ThreadRowBodyInput {
-  readonly accessibilityLabel: string;
-  readonly accessibilityHint: string;
-  /** Set while threads are being selected: the press then toggles this row. */
-  readonly selection: { readonly checked: boolean } | null;
-  readonly onPress: () => void;
-}
 
 export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props: {
   readonly pendingTask: PendingNewTask;
@@ -2099,6 +2092,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   );
 
   const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
+  const handleRowAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+    if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
+    if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
+    if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
+      showThreadHostPressureNote(hostPressure);
+    }
+  };
   const rowBackgroundClassName = rowAppearance.className;
   const cardStyle =
     multiSelected && !selected
@@ -2111,16 +2112,24 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
 
   const rowContent = (close: () => void) =>
     props.renderBody ? (
-      props.renderBody({
-        accessibilityLabel: rowAccessibilityLabel,
-        accessibilityHint: selectionMode ? selectionHint : swipeAccessibilityHint,
-        selection: selectionMode ? { checked: multiSelected } : null,
-        onPress: () => {
-          close();
-          if (selectionMode) onToggleMultiSelect?.(thread);
-          else selectThread();
-        },
-      })
+      props.renderBody(
+        threadRowBodyInput({
+          accessibilityLabel: rowAccessibilityLabel,
+          selectionHint,
+          swipeHint: swipeAccessibilityHint,
+          selectionMode,
+          multiSelected,
+          selected,
+          // Nothing of the row is drawn here, so every action stays, with or without a badge.
+          accessibilityActions: rowAccessibilityActions,
+          onAccessibilityAction: handleRowAccessibilityAction,
+          onPress: () => {
+            close();
+            if (selectionMode) onToggleMultiSelect?.(thread);
+            else selectThread();
+          },
+        }),
+      )
     ) : variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
@@ -2134,18 +2143,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         accessibilityRole={selectionMode ? "checkbox" : "button"}
         accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
         accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
-        onAccessibilityAction={
-          selectionMode
-            ? undefined
-            : (event) => {
-                if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
-                if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
-                if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
-                if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
-                  showThreadHostPressureNote(hostPressure);
-                }
-              }
-        }
+        onAccessibilityAction={selectionMode ? undefined : handleRowAccessibilityAction}
         onPress={() => {
           close();
           if (selectionMode) onToggleMultiSelect?.(thread);
