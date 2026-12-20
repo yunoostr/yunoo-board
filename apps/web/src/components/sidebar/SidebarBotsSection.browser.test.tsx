@@ -24,6 +24,7 @@ const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
 
+const botsState = vi.hoisted(() => ({ loaded: true }));
 const layoutState = vi.hoisted(() => ({
   loaded: true,
   status: "ready" as "ready" | "loading" | "unsupported",
@@ -44,7 +45,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
       { environmentId: ENV, bot: arthur },
       { environmentId: ENV, bot: bob },
     ],
-    loaded: true,
+    loaded: botsState.loaded,
     answered: [ENV],
   }),
   useSaveBotLayout: () => layoutState.save,
@@ -99,6 +100,7 @@ const props = {
 const reset = () => {
   useBotListStore.setState({ listCollapsed: false, collapsedGroups: [], openTasks: {} });
   shells.current = [];
+  botsState.loaded = true;
   layoutState.loaded = true;
   layoutState.status = "ready";
   layoutState.save.mockClear();
@@ -510,4 +512,31 @@ it("adds no project entry to the header menu when all projects are shown", async
   await vi.waitFor(() => expect(menu.show).toHaveBeenCalled());
   expect(menu.show.mock.calls[0]?.[0]).toHaveLength(1);
   expect(update).not.toHaveBeenCalled();
+});
+
+it("says nothing about an empty project until the bots have loaded", async () => {
+  reset();
+  botsState.loaded = false;
+  const empty = {
+    ...props,
+    projectScope: { name: "other", refs: [{ environmentId: ENV, projectId: "p9" as ProjectId }] },
+  };
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...empty} />
+    </SidebarProvider>,
+  );
+  expect(screen.container.textContent).not.toContain("No bot in other");
+});
+
+it("lists only the tasks of the chosen project under a bot linked to several", async () => {
+  reset();
+  shells.current = [task("in-p1", { projectId: "p1" }), task("in-p2", { projectId: "p2" })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...scoped} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-in-p1")).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
 });

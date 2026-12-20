@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isBotInScope,
   scopeProjectIds,
+  threadsInScope,
   visibleBotIds,
   visibleGroups,
   type BotProjectScope,
@@ -86,5 +87,35 @@ describe("visibleGroups", () => {
   });
   it("keeps every group without a scope", () => {
     expect(visibleGroups(layout, null)).toHaveLength(2);
+  });
+});
+
+describe("a scope of two projects", () => {
+  const two: BotProjectScope = {
+    name: "a, b",
+    refs: [
+      { environmentId: mac, projectId: "p1" as ProjectId },
+      { environmentId: mac, projectId: "p2" as ProjectId },
+    ],
+  };
+  it("adds a bot to the first project and removes it from all of them", () => {
+    const [first] = scopeProjectIds(two, mac);
+    expect(first).toBe("p1");
+    expect(scopeProjectIds(two, mac)).toEqual(["p1", "p2"]);
+  });
+  it("shows a bot linked to either", () => {
+    expect([...(visibleBotIds(entries, two) ?? [])]).toEqual(["linked", "other"]);
+  });
+});
+
+describe("threadsInScope", () => {
+  const thread = (environmentId: EnvironmentId, projectId: string) => ({
+    environmentId,
+    projectId: projectId as ProjectId,
+  });
+  it("keeps the threads of the scope's projects, in their own environment", () => {
+    const threads = [thread(mac, "p1"), thread(mac, "p2"), thread(vps, "p1")];
+    expect(threadsInScope(threads, scope)).toEqual([thread(mac, "p1")]);
+    expect(threadsInScope(threads, null)).toBe(threads);
   });
 });

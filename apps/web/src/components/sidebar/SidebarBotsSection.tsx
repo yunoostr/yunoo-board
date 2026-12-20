@@ -60,6 +60,7 @@ import {
   type BotProjectScope,
   isBotInScope,
   scopeProjectIds,
+  threadsInScope,
   visibleBotIds,
   visibleGroups,
 } from "./botProjectScope.logic";
@@ -427,7 +428,7 @@ function EnvironmentBotList(props: {
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded } = props;
-  const threads = useVisibleThreadShells();
+  const threads = threadsInScope(useVisibleThreadShells(), props.scope);
   const save = useSaveBotLayout();
   const collapsedGroups = useBotListStore((state) => state.collapsedGroups);
   const toggleGroup = useBotListStore((state) => state.toggleGroup);
@@ -697,7 +698,7 @@ export function SidebarBotsSection(props: {
               </li>
             </ul>
           )}
-          {scope !== null && visible !== null && visible.size === 0 ? (
+          {loaded && scope !== null && visible !== null && visible.size === 0 ? (
             <p
               data-testid="sidebar-bots-no-match"
               className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"

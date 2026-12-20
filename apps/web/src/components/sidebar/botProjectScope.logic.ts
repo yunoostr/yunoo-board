@@ -38,6 +38,20 @@ export function isBotInScope(
   );
 }
 
+/** The threads of the scope's projects: a bot linked to P and Q shows only its P tasks when P is chosen. */
+export function threadsInScope<T extends { environmentId: EnvironmentId; projectId: ProjectId }>(
+  threads: ReadonlyArray<T>,
+  scope: BotProjectScope | null,
+): ReadonlyArray<T> {
+  return scope === null
+    ? threads
+    : threads.filter((thread) =>
+        scope.refs.some(
+          (ref) => ref.environmentId === thread.environmentId && ref.projectId === thread.projectId,
+        ),
+      );
+}
+
 /** The ids of the bots the section shows (null: all of them, no project is chosen). */
 export function visibleBotIds(
   entries: ReadonlyArray<EnvironmentBot>,
