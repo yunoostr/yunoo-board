@@ -85,6 +85,7 @@ import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewR
 import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
+import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
   AddProjectLocalRoute,
@@ -858,6 +859,12 @@ const RootStackConfig = createWorkspaceStackNavigator({
     BotMemory: createNativeStackScreen({
       screen: BotMemorySheet,
       options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
+    }),
+
+    InboxItem: createNativeStackScreen({
+      screen: InboxItemScreen,
+      linking: "inbox/:environmentId/:itemId",
+      options: pageRoute({ duoMinimize: "never" }),
     }),
     NewBot: createNativeStackScreen({
       screen: NewBotScreen,

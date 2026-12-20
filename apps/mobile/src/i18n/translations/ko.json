@@ -10306,6 +10306,17 @@
   "002002033d8524aa": ["“", ["title"], "”이(가) 제거됩니다."],
   "1abf6226cbbaa6cb": "삭제",
   "12a912f709be37d3": "보류 중인 작업을 제거할 수 없습니다.",
+  "fad6916d0976b676": "and",
+  "4c1cbf09df577d5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message between ", ["names"]],
+        "other": [["count"], " messages between ", ["names"]]
+      }
+    ]
+  ],
   "82b21c8ffa2b1762": "Answer the other questions too.",
   "d7d74ac6a9f96f6a": "중지",
   "1da28759a8a75f98": "This question can no longer be answered here. Open the thread to continue.",
@@ -10321,10 +10332,15 @@
   "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
+  "8f28480564d6452e": "Open the chat",
+  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "ecfe4299ab3f4328": "This item no longer exists.",
+  "bcd6321f662ceab5": "Back to the inbox",
+  "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
+  "d7fd5405856262ab": "Inbox",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "d7fd5405856262ab": "Inbox",
   "69a244084699bb97": ["For you ", ["count"]],
   "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
