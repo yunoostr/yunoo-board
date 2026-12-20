@@ -175,7 +175,11 @@ export function WorkspaceNativeTabs(props: {
   const hiddenWithSidebar =
     deviceType === "pad" &&
     layout.usesSplitView &&
-    workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen) &&
+    workspaceUsesColumns(
+      workspace.state.selectedTab,
+      workspace.settingsOpen,
+      layout.usesSplitView,
+    ) &&
     !panes.primarySidebarVisible;
   const { colors } = useControlTheme();
   const inboxBadge = inboxBadgeLabel(useInboxBadgeCount());
@@ -276,7 +280,7 @@ export function WorkspaceNativeTabs(props: {
       {(deviceType === "pad" ||
         compactTabs ||
         (layout.variant === "medium" &&
-          !workspaceUsesColumns(selectedTab, workspace.settingsOpen))) &&
+          !workspaceUsesColumns(selectedTab, workspace.settingsOpen, layout.usesSplitView))) &&
       !props.hidden &&
       !props.tabsInSidebarColumn &&
       !hiddenWithSidebar ? (

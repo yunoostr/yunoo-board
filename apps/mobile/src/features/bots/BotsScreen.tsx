@@ -31,7 +31,10 @@ import { ThreadListFilters } from "../home/ThreadListFilters";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
+import { useJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { useListScrollAnchor } from "../threads/thread-list-scroll-anchor";
+import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { ThreadListV2ShowMoreRow } from "../threads/thread-list-v2-items";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
@@ -147,6 +150,26 @@ export function BotsScreen(props: {
     actions: rows.actions,
     closeOpenSwipe: rows.closeOpenSwipe,
   });
+  const jumpTargets = items.filter((item) => item.type === "thread" || item.type === "pending");
+  useJumpShortcuts(jumpTargets, (target) => {
+    if (target.type === "pending") rows.actions.openPendingTask(target.task);
+    else {
+      if (target.match?.messageId) {
+        requestThreadMessageJump(
+          scopedThreadKey(target.thread.environmentId, target.thread.id),
+          target.match.messageId,
+        );
+      }
+      rows.actions.openThread(target.thread);
+    }
+  });
+  const { bindContainer, maintainVisibleContentPosition } = useListScrollAnchor(
+    items,
+    props.visible && !searching && !threadSelection.selectionMode,
+    selection,
+    props.projectFilter.selectedKey,
+    () => listRef.current?.getState(),
+  );
   const labels = new Map(directory.blocks.map((block) => [block.environmentId, block.label]));
   const bottomPadding = Math.max(
     noticeClearance,
@@ -281,7 +304,10 @@ export function BotsScreen(props: {
   return (
     <View className={cn("flex-1", Platform.OS === "android" ? "bg-header" : "bg-screen")}>
       <ScreenContent surface="screen">
-        <View className={cn("flex-1", Platform.OS !== "android" && "bg-screen")}>
+        <View
+          ref={bindContainer}
+          className={cn("flex-1", Platform.OS !== "android" && "bg-screen")}
+        >
           <ThreadRowActionsContext value={rows.actions}>
             <ThreadRowSelectionContext value={threadSelection.rows}>
               <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
@@ -302,6 +328,7 @@ export function BotsScreen(props: {
                       selectedThreadKey,
                       threadSelection: threadSelection.rows,
                     }}
+                    maintainVisibleContentPosition={maintainVisibleContentPosition}
                     onViewableItemsChanged={onViewableItemsChanged}
                     onLoad={settleLaunchSplashHomeRows}
                     estimatedItemSize={72}

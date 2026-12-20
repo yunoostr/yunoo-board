@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@yunoo/contracts";
-import { StackActions, useNavigation } from "@react-navigation/native";
 import { plural, part, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -12,6 +11,7 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { PushPermissionRow } from "../push/PushPermissionRow";
 import { InboxRow } from "./InboxRow";
 
@@ -39,7 +39,7 @@ export function InboxScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
-  const navigation = useNavigation();
+  const selectDetail = useSelectWorkspaceDetail();
   const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
     useInbox();
   const [list, setList] = useState<InboxList>("for-you");
@@ -108,9 +108,7 @@ export function InboxScreen() {
               item={item}
               done={list === "done"}
               onPress={() =>
-                navigation.dispatch(
-                  StackActions.push("InboxItem", { environmentId, itemId: item.id }),
-                )
+                selectDetail({ name: "InboxItem", params: { environmentId, itemId: item.id } })
               }
             />
           ))}

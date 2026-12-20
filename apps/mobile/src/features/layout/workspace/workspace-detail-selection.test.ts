@@ -28,6 +28,8 @@ const options = {
     "ThreadFiles",
     "PullRequest",
     "PullRequestReviewers",
+    "Bot",
+    "InboxItem",
     "Settings",
     "SettingsAppearance",
     "GitOverview",
@@ -40,6 +42,9 @@ type RouterAction = Parameters<typeof base.getStateForAction>[1];
 
 const threadA = { name: "Thread", params: { environmentId: "env", threadId: "a" } } as const;
 const threadB = { name: "Thread", params: { environmentId: "env", threadId: "b" } } as const;
+const botA = { name: "Bot", params: { environmentId: "env", botId: "a" } } as const;
+const botB = { name: "Bot", params: { environmentId: "env", botId: "b" } } as const;
+const inboxItem = { name: "InboxItem", params: { environmentId: "env", itemId: "i" } } as const;
 const pullRequest = {
   name: "PullRequest",
   params: { environmentId: "env", projectId: "p", repository: "o/r", number: 1, host: "h" },
@@ -89,6 +94,26 @@ describe("selectWorkspaceDetail", () => {
     expect(selected.routes[1]?.key).toBe(thread.routes[1]?.key);
   });
 
+  it("does not pile up a bot's page or its tasks as bots and tasks are opened", () => {
+    const bot = select(home(), botA);
+    const task = push(bot, "Thread", threadA.params);
+    expect(page(task)).toEqual({ names: ["Home", "Bot", "Thread"], index: 2 });
+    const reselected = select(task, botA);
+    expect(page(reselected)).toEqual({ names: ["Home", "Bot"], index: 1 });
+    expect(reselected.routes[1]?.key).toBe(bot.routes[1]?.key);
+    const other = select(push(reselected, "Thread", threadB.params), botB);
+    expect(page(other)).toEqual({ names: ["Home", "Bot"], index: 1 });
+    expect(other.routes[1]?.params).toEqual(botB.params);
+  });
+
+  it("swaps an inbox item for the next one and for a thread", () => {
+    const item = select(home(), inboxItem);
+    const next = select(item, { ...inboxItem, params: { environmentId: "env", itemId: "j" } });
+    expect(page(next)).toEqual({ names: ["Home", "InboxItem"], index: 1 });
+    expect(next.routes[1]?.key).toBe(item.routes[1]?.key);
+    expect(page(select(next, threadA))).toEqual({ names: ["Home", "Thread"], index: 1 });
+  });
+
   it("replaces another tab's page and Settings with the selection", () => {
     const settings = push(push(select(home(), threadA), "Settings"), "SettingsAppearance");
     const selected = select(settings, pullRequest);
@@ -110,7 +135,11 @@ describe("selectWorkspaceDetail", () => {
 });
 
 describe("workspaceDetailLinkAction", () => {
-  it("selects a linked thread or pull request, and leaves other links alone", () => {
+  it("selects a linked thread, pull request, bot or inbox item, and leaves other links alone", () => {
+    expect(workspaceDetailLinkAction({ routes: [botA] })).toEqual(selectWorkspaceDetail(botA));
+    expect(workspaceDetailLinkAction({ routes: [inboxItem] })).toEqual(
+      selectWorkspaceDetail(inboxItem),
+    );
     expect(workspaceDetailLinkAction({ routes: [{ name: "Home" }, threadA] })).toEqual(
       selectWorkspaceDetail(threadA),
     );

@@ -7,9 +7,18 @@ export type { WorkspaceTab };
 export type WorkspaceSearchTab = WorkspaceTab | "settings";
 export type WorkspaceSearchMode = "resting" | "active" | "expanded";
 
-/** Settings, Bots, pull requests and issues pair a list with a detail column; the others are one page. */
-export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false) {
-  return settingsOpen || tab === "bots" || tab === "pullRequests" || tab === "issues";
+/**
+ * Settings, Bots, pull requests and issues pair a list with a detail column; the others are one
+ * page. The Inbox is one only where the window is split: a phone keeps its item over the list.
+ */
+export function workspaceUsesColumns(tab: WorkspaceTab, settingsOpen = false, splitView = false) {
+  return (
+    settingsOpen ||
+    tab === "bots" ||
+    tab === "pullRequests" ||
+    tab === "issues" ||
+    (splitView && tab === "inbox")
+  );
 }
 
 /** Whether a workspace tab searches: the others have no search field to keep state for. */
@@ -52,15 +61,16 @@ function emptyTab(): WorkspaceTabState {
 
 /** The list a workspace page belongs to. */
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
+  if (routeName === "InboxItem") return "inbox";
   if (routeName === "Issue") return "issues";
   return routeName === "PullRequest" ? "pullRequests" : "bots";
 }
 
 /**
  * The tab to select when a link, rather than a tab press, put `routeName` on screen; undefined
- * when the selected tab already holds it. A chat belongs to Bots, a pull request or an issue to
- * its own list in More, and a Settings page to More, whichever of its pages is open. A chat
- * opened from the Inbox stays over it, so Back returns there.
+ * when the selected tab already holds it. A chat or a bot's page belongs to Bots, an inbox item to
+ * the Inbox, a pull request or an issue to its list in More. A chat opened from the Inbox stays
+ * over it, so Back returns there.
  */
 export function tabOpenedByRoute(
   routeName: string | undefined,
@@ -68,7 +78,13 @@ export function tabOpenedByRoute(
 ): WorkspaceTab | undefined {
   if (routeName === undefined) return undefined;
   if (isSettingsRoute(routeName)) return navigationTabOf(selected) === "more" ? undefined : "more";
-  if (routeName !== "Thread" && routeName !== "PullRequest" && routeName !== "Issue")
+  if (
+    routeName !== "Thread" &&
+    routeName !== "Bot" &&
+    routeName !== "InboxItem" &&
+    routeName !== "PullRequest" &&
+    routeName !== "Issue"
+  )
     return undefined;
   if (routeName === "Thread" && selected === "inbox") return undefined;
   const tab = workspaceTabOf(routeName);

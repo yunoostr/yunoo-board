@@ -120,7 +120,8 @@ function WorkspaceRootContent() {
     settingsOpen || (state.selectedTab !== "more" && navigationTabOf(state.selectedTab) === "more");
   const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
   const bottomClearance =
-    layout.variant === "medium" && !workspaceUsesColumns(state.selectedTab)
+    layout.variant === "medium" &&
+    !workspaceUsesColumns(state.selectedTab, false, layout.usesSplitView)
       ? workspaceDockBottomClearance({ bottomInset: insets.bottom, keyboardHeight })
       : isDuoDevice(deviceType)
         ? // The column's safe area holds the Duo's search toolbar, but not the sidebar's own tab bar.
@@ -153,14 +154,16 @@ function WorkspaceRootContent() {
               ? { backgroundColor: "transparent" }
               : undefined,
             contentStyle: undefined,
-            ...(workspaceUsesColumns(state.selectedTab, settingsOpen)
+            ...(workspaceUsesColumns(state.selectedTab, settingsOpen, layout.usesSplitView)
               ? {}
               : { headerSearchBarOptions: undefined }),
             unstable_headerLeftItems: () => [],
             // Beside a detail column the tab bar names the tab and the detail header the page,
             // so the sidebar keeps the brand.
             headerTitle:
-              sidebarNavigation || (!settingsOpen && workspaceUsesColumns(state.selectedTab))
+              sidebarNavigation ||
+              (!settingsOpen &&
+                workspaceUsesColumns(state.selectedTab, false, layout.usesSplitView))
                 ? renderHeaderTitle
                 : undefined,
           }}
@@ -195,7 +198,7 @@ function WorkspaceRootContent() {
             />
           </Toolbar>
         ) : null}
-        {settingsOpen || workspaceUsesColumns(state.selectedTab) ? (
+        {settingsOpen || workspaceUsesColumns(state.selectedTab, false, layout.usesSplitView) ? (
           <WorkspaceToolbar sidebar={sidebarNavigation} onNewTask={startNewTask} />
         ) : (
           <WorkspaceSectionToolbar />
