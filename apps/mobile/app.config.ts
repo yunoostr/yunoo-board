@@ -25,7 +25,7 @@ const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 // eas.json sets YUNOO_IOS_SIGNED_BUILD on device profiles, so the check runs before EAS uploads anything.
 if (repoEnv.YUNOO_IOS_SIGNED_BUILD === "1" && !APPLE_TEAM_ID_PATTERN.test(appleTeamId ?? "")) {
   throw new Error(
-    `YUNOO_APPLE_TEAM_ID must be a 10-character Apple Developer Team ID for signed iOS builds (got '${appleTeamId ?? ""}'): without it Xcode falls back to a Personal Team, which cannot sign App Groups. Set it in the EAS environment of this profile, or in the root .env.local.`,
+    `YUNOO_APPLE_TEAM_ID must be an Apple Developer Team ID of 10 characters, uppercase letters and digits only, for signed iOS builds (got ${appleTeamId?.length ?? 0} characters): without it Xcode falls back to a Personal Team, which cannot sign App Groups. Set it in the EAS environment of this profile, or in the root .env.local.`,
   );
 }
 
