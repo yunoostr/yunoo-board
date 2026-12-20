@@ -781,15 +781,6 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
   },
 ];
 
-/** What a custom row face needs to stay a row of the list: its press and what a screen reader says. */
-export interface ThreadRowBodyInput {
-  readonly accessibilityLabel: string;
-  readonly accessibilityHint: string;
-  /** Set while threads are being selected: the press then toggles this row. */
-  readonly selection: { readonly checked: boolean } | null;
-  readonly onPress: () => void;
-}
-
 export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props: {
   readonly pendingTask: PendingNewTask;
   readonly selected?: boolean;
@@ -1169,6 +1160,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly preview?: boolean;
   /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
+  /** What a screen reader says for the row, in place of the thread list's own. */
+  readonly accessibilityLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();

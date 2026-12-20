@@ -18,7 +18,8 @@ import {
 } from "../../state/thread-row-permissions";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { useThreadRowLayout } from "../threads/thread-row-layout";
-import { ThreadListV2Row, type ThreadRowBodyInput } from "../threads/thread-list-v2-items";
+import { ThreadListV2Row } from "../threads/thread-list-v2-items";
+import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "./bots-list.logic";
@@ -142,6 +143,7 @@ export function ThreadGestureRow(props: {
       environmentMachine={environments.machineByEnvironmentId.get(thread.environmentId)}
       rowLayout={rowLayout}
       showTrailingDivider={false}
+      hideArrange
       selectionMode={selection.mode}
       multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
       onStartMultiSelect={selection.start}

@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
-import type { ThreadRowBodyInput } from "../threads/thread-list-v2-items";
+import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import {
   type BotTaskState,
   botTaskAccessibilityLabel,
@@ -52,11 +52,11 @@ function TaskBody(props: {
   return (
     <Pressable
       accessibilityRole={input.selection === null ? "button" : "checkbox"}
-      accessibilityState={
-        input.selection === null ? undefined : { checked: input.selection.checked }
-      }
+      accessibilityState={input.accessibilityState}
       accessibilityLabel={input.accessibilityLabel}
       accessibilityHint={input.accessibilityHint === "" ? undefined : input.accessibilityHint}
+      accessibilityActions={input.accessibilityActions}
+      onAccessibilityAction={input.onAccessibilityAction}
       className={cn(
         "flex-row items-start gap-3 bg-screen px-5 py-3 active:opacity-70",
         botTaskIsDone(thread) && "opacity-60",
