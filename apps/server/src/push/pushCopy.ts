@@ -3,7 +3,7 @@ import { mFallback, type M, type Msg } from "gt-i18n";
 
 // Which sentence an item gets stays in `inboxAskText`; this only holds its French text, keyed by
 // the English message with `{name}` for each value.
-const FR: Record<string, string> = {
+export const FR: Record<string, string> = {
   "a bot": "un bot",
   "Let {bot} run this command?": "Laisser {bot} lancer cette commande ?",
   "Approve the plan for {identifier}?": "Approuver le plan de {identifier} ?",

@@ -51,13 +51,16 @@ const BOT_DECISION_TITLES: Record<PushLocale, (bot: string) => string> = {
 
 const BODY_LIMIT = 150;
 
-/** One line, cut at a word near the limit. */
-const headline = (text: string) => {
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** One line of at most BODY_LIMIT characters, cut at the last space; whole characters, never half of an emoji. */
+export const headline = (text: string) => {
   const line = text.replace(/\s+/g, " ").trim();
-  if (line.length <= BODY_LIMIT) return line;
-  const cut = line.slice(0, BODY_LIMIT - 1);
+  const parts = Array.from(graphemes.segment(line), (part) => part.segment);
+  if (parts.length <= BODY_LIMIT) return line;
+  const cut = parts.slice(0, BODY_LIMIT - 1);
   const space = cut.lastIndexOf(" ");
-  return `${(space > BODY_LIMIT / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  return `${(space > BODY_LIMIT / 2 ? cut.slice(0, space) : cut).join("").trimEnd()}…`;
 };
 
 const pushKindOf = (item: InboxItem): PushKind | null => {
@@ -238,7 +241,8 @@ export const start = Effect.gen(function* () {
   const deliver = (messages: ReadonlyArray<ExpoMessage>) =>
     Effect.forEach(Arr.chunksOf(messages, BATCH_SIZE), sendBatch, { discard: true });
 
-  const botNamesOf = (item: InboxItem) => {
+  const botNamesOf = (item: InboxItem, kind: PushKind) => {
+    if (kind !== "decision") return Effect.succeed(new Map<BotId, string>());
     const ids = [
       item.botId,
       ...(item.ask?.type === "let-continue" ? [item.ask.fromBotId, item.ask.toBotId] : []),
@@ -257,14 +261,15 @@ export const start = Effect.gen(function* () {
       item.kind === "pr-ready"
         ? item.pullRequest.title
         : inboxAskText(
-            item,
+            // The thread's title is not a question: without a summary the body stays empty.
+            { ...item, title: "" },
             (id) => (id === null ? null : (names.get(id) ?? null)),
             resolverFor(locale),
           ).question,
     );
 
   const notify = (item: InboxItem, kind: PushKind, count: number) =>
-    Effect.all([devices.listFor(kind), botNamesOf(item)]).pipe(
+    Effect.all([devices.listFor(kind), botNamesOf(item, kind)]).pipe(
       Effect.map(([phones, names]) => {
         const botName =
           kind === "decision" && item.botId !== null ? names.get(item.botId) : undefined;
