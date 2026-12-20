@@ -67,6 +67,8 @@ vi.mock("../lib/runtime", () => ({
   },
 }));
 
+vi.mock("./workspace", () => ({ useConnectionsReady: () => true }));
+
 import { useBot, useBotDirectory } from "./bot-directory";
 
 const atelier = EnvironmentId.make("atelier");
