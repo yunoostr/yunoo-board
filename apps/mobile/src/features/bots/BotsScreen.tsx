@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BotId, EnvironmentId } from "@yunoo/contracts";
-import { part, plural, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { LegendList } from "@legendapp/list/react-native";
 import { Platform, View } from "react-native";
@@ -20,6 +20,7 @@ import { environmentThreadShells } from "../../state/threads";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
+import { EnvironmentDisconnectedBanners } from "./EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
 import { buildBotsListItems, type BotsListItem, latestBotThread } from "./bots-list.logic";
 import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
@@ -107,21 +108,12 @@ export function BotsScreen(props: {
             <AppActivityIndicator colorClassName="accent-icon-muted" />
           </View>
         );
-      case "silent": {
-        const machine = item.machines[0] ?? "";
-        const machines = item.machines.join(", ");
+      case "silent":
         return (
           <AppText className="px-8 py-8 text-center text-base text-foreground-muted">
-            {gt`${plural(
-              { count: item.machines.length },
-              {
-                one: part`No bots to show: ${{ machine }} is not answering.`,
-                other: part`No bots to show: ${{ machines }} are not answering.`,
-              },
-            )}`}
+            {gt`No bots to show for now.`}
           </AppText>
         );
-      }
       case "empty":
         return (
           <EmptyState
@@ -160,6 +152,7 @@ export function BotsScreen(props: {
                   <View style={{ height: ANDROID_LIST_TOP_SPACER_HEIGHT }} />
                 )}
                 <EnvironmentScopeBar />
+                <EnvironmentDisconnectedBanners />
               </>
             }
             style={{ flex: 1 }}
