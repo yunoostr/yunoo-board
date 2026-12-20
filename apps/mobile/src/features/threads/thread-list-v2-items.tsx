@@ -1144,6 +1144,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly reorderSupported?: boolean;
   /** A list that has no arrangement of its own leaves "Arrange threads…" out of the menu. */
   readonly hideArrange?: boolean;
+  /** A list whose new threads cannot start on this thread's branch leaves that item out. */
+  readonly hideNewThreadOnBranch?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1160,6 +1162,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly preview?: boolean;
   /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
   readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
+  /** What a screen reader says for the row, in place of the thread list's own. */
+  readonly accessibilityLabel?: string;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1299,9 +1303,11 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? baseAccessibilityLabel
       : `${baseAccessibilityLabel}, ${hostPressure.title}`;
   // The group heading is drawn inside its first row, so that row announces it.
-  const rowAccessibilityLabel = props.outline?.heading
-    ? `${props.outline.heading}, ${threadAccessibilityLabel}`
-    : threadAccessibilityLabel;
+  const rowAccessibilityLabel =
+    props.accessibilityLabel ??
+    (props.outline?.heading
+      ? `${props.outline.heading}, ${threadAccessibilityLabel}`
+      : threadAccessibilityLabel);
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -1554,7 +1560,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             },
           ]
         : []),
-      ...(thread.branch
+      ...(thread.branch && props.hideNewThreadOnBranch !== true
         ? [
             {
               id: "new-thread-on-branch",
@@ -1679,6 +1685,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     m,
     swipeActions.secondary,
     thread.branch,
+    props.hideNewThreadOnBranch,
     titleMenuItems,
   ]);
   const handleMenuAction = useCallback(
