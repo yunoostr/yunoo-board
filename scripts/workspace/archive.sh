@@ -37,6 +37,8 @@ if [ -n "${ORCA_WORKTREE_PATH:-}" ] && [ "$(cd "$ORCA_WORKTREE_PATH" && pwd -P)"
 fi
 # Out of the workspace, so this script and its subshells are not among its processes.
 cd /
+# Output piped to a reader that exits must not stop the cleanup halfway.
+trap '' PIPE
 
 available_kb() { df -Pk "$workspace" | awk 'NR == 2 { print $4 }'; }
 before=$(available_kb)
@@ -54,15 +56,20 @@ cwd_pids() {
       /^n/ { path = substr($0, 2); if (path == ws || index(path, ws "/") == 1) print pid }'
   fi
 }
+# Spared: the callers of this script, and the other commands of its pipeline
+# (`archive.sh | tee`), which share its parent, process group and start time.
+started() { ps -o pgid= -o ppid= -o lstart= -p "$1" | awk '{ $1 = $1; print }'; }
+pipeline=$(started $$)
 ancestors=" "
 pid=$$
-while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+while [ -n "$pid" ] && [ "$pid" -gt 0 ]; do
   ancestors="$ancestors$pid "
   pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
 done
 pids=()
 for pid in $(cwd_pids); do
   case "$ancestors" in *" $pid "*) continue ;; esac
+  [ "$(started "$pid")" = "$pipeline" ] && continue
   echo "Stopping $(ps -o pid= -o comm= -p "$pid" | sed 's/^ *//')"
   kill -TERM "$pid" 2>/dev/null && pids+=("$pid")
 done
@@ -153,14 +160,34 @@ if command -v plutil >/dev/null 2>&1; then
 fi
 
 # Everything git ignores in the workspace: node_modules, dist, .turbo, .expo,
-# prebuilt ios/ and android/, Metro and Vite caches under node_modules. Metro's
-# shared cache in $TMPDIR serves every workspace, so it stays.
-if git -C "$workspace" clean -ffdXq; then
-  echo "Removed the git-ignored files of $workspace."
+# prebuilt ios/ and android/, Metro and Vite caches under node_modules. Deleting
+# node_modules takes minutes and Orca stops this script after 120 s, so each
+# entry is renamed into a folder next to the workspace, deleted in the
+# background. Metro's shared cache in $TMPDIR serves every workspace, so it stays.
+trash_kb=0
+if trash=$(mktemp -d "$(dirname "$workspace")/.$name.archived.XXXXXX"); then
+  while IFS= read -r path; do
+    path=${path%/}
+    if ! { mkdir -p "$trash/$(dirname "$path")" && mv "$workspace/$path" "$trash/$path"; }; then
+      error "could not move $path out of the workspace."
+    fi
+  done < <(git -C "$workspace" -c core.quotepath=off clean -ndffX | sed -n 's/^Would remove //p')
+  trash_kb=$(du -sk "$trash" | awk '{ print $1 }')
+  echo "Moved the git-ignored files of the workspace to $trash, deleted in the background."
 else
-  error "git clean could not remove every ignored file in $workspace."
+  trash=
+  if git -C "$workspace" clean -ffdXq; then
+    echo "Removed the git-ignored files of $workspace."
+  else
+    error "git clean could not remove every ignored file in $workspace."
+  fi
 fi
 
 after=$(available_kb)
-awk -v kb="$((after - before))" 'BEGIN { printf "Freed %.2f GB (free disk space before and after; other writers on the disk skew it).\n", kb / 1048576 }'
+awk -v now="$((after - before))" -v later="$trash_kb" 'BEGIN {
+  printf "Freed %.2f GB (free disk space before and after; other writers on the disk skew it),\n", now / 1048576
+  printf "plus %.2f GB of ignored files deleted in the background (their size; clones of the pnpm store free less).\n", later / 1048576
+}'
+# Its own process group, so it outlives Orca stopping this script's group.
+[ -n "$trash" ] && (set -m && nohup rm -rf "$trash" >/dev/null 2>&1 &)
 exit "$status"

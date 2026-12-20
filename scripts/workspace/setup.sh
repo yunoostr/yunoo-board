@@ -11,7 +11,12 @@ root=$(cd "$(git rev-parse --git-common-dir)/.." && pwd -P)
 
 # Install, with the frozen lockfile and the shared pnpm store, and link the main
 # checkout's .env. The script also writes the .yunoo/setup-* markers agents wait on.
-YUNOO_PROJECT_ROOT="$root" node scripts/setup-worktree.ts
+# A lockfile older than the last successful setup means the install is current.
+if [ .yunoo/setup-done -nt pnpm-lock.yaml ] && [ -d node_modules ]; then
+  echo "Dependencies are up to date; skipping the install."
+else
+  YUNOO_PROJECT_ROOT="$root" node scripts/setup-worktree.ts
+fi
 
 # Other local env files of the main checkout (apps/*/.env.local and the like).
 # Copied only when missing here and ignored by git, so they are never committed.
