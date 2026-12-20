@@ -1,0 +1,184 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
+import { useGT } from "gt-react-native";
+import type { ReactElement } from "react";
+import { View } from "react-native";
+
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { cn } from "../../lib/cn";
+import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
+import { useProjects } from "../../state/entities";
+import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
+import {
+  DEFAULT_THREAD_ROW_PERMISSIONS,
+  type ThreadRowPermissions,
+} from "../../state/thread-row-permissions";
+import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { useThreadRowLayout } from "../threads/thread-row-layout";
+import { ThreadListV2Row, type ThreadRowBodyInput } from "../threads/thread-list-v2-items";
+import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
+import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
+import { formatBotTime } from "./bots-list.logic";
+import { useWithoutBotRowActions, useWithoutBotRowSelection } from "./useWithoutBotRows";
+
+/** What a row's face needs besides the thread, worked out once for the swipe actions and the menu. */
+export interface ThreadGestureRowInfo {
+  readonly time: string;
+  readonly projectTitle: string | null;
+  readonly environmentLabel: string | null;
+  readonly snoozed: boolean;
+  readonly settled: boolean;
+  /** Woken from a snooze, which reads as unread. */
+  readonly woke: boolean;
+}
+
+export function useTimeText(at: string | null, now: number) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  return at === null
+    ? ""
+    : formatBotTime({
+        at,
+        now,
+        locale,
+        yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
+      });
+}
+
+/** The round check of a row while threads are being selected. */
+export function SelectionCheckbox(props: { readonly checked: boolean }) {
+  return (
+    <View
+      pointerEvents="none"
+      className={cn(
+        "size-[22px] items-center justify-center rounded-full border-[1.75px]",
+        props.checked ? "border-primary bg-primary" : "border-secondary-border bg-transparent",
+      )}
+    >
+      {props.checked ? (
+        <SymbolView
+          name="checkmark"
+          size={12}
+          tintColorClassName="accent-primary-foreground"
+          type="monochrome"
+          weight="bold"
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * One thread with the swipe actions, the long-press menu and the multi-select of the thread
+ * list; `renderBody` draws the face. Needs the providers of the list around it.
+ */
+export function ThreadGestureRow(props: {
+  readonly thread: EnvironmentThreadShell;
+  readonly now: number;
+  /** When the row says it last moved, as an ISO date. */
+  readonly timeAt: string;
+  readonly showEnvironment: boolean;
+  /** What a screen reader says for the row, given its time; the thread list's own when absent. */
+  readonly accessibilityLabel?: (time: string) => string;
+  readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
+}) {
+  const { thread, now } = props;
+  const actions = useWithoutBotRowActions();
+  const selection = useWithoutBotRowSelection();
+  const rowLayout = useThreadRowLayout();
+  const environments = useAtomValue(threadListEnvironmentsAtom);
+  const permissions: ThreadRowPermissions =
+    useAtomValue(threadRowPermissionsAtom).get(thread.environmentId) ??
+    DEFAULT_THREAD_ROW_PERMISSIONS;
+  const resolveProviderInstance = useThreadRowProviderInstanceResolver(
+    environments.providersByEnvironmentId,
+  );
+  const projects = useProjects();
+  const project =
+    projects.find(
+      (candidate) =>
+        scopedProjectKey(candidate.environmentId, candidate.id) ===
+        scopedProjectKey(thread.environmentId, thread.projectId),
+    ) ?? null;
+  const nowIso = new Date(now).toISOString();
+  const snoozed =
+    environments.snoozeEnvironmentIds.has(thread.environmentId) &&
+    effectiveSnoozed(thread, { now: nowIso });
+  const settled =
+    environments.settlementEnvironmentIds.has(thread.environmentId) &&
+    thread.settledOverride === "settled";
+  const time = useTimeText(props.timeAt, now);
+  const woke = !snoozed && !settled && resolveThreadListV2WokeAt(thread, { now: nowIso }) !== null;
+  const labels = useSavedEnvironmentLabels();
+  const environmentLabel = props.showEnvironment
+    ? (labels.get(thread.environmentId) ?? null)
+    : null;
+  const info: ThreadGestureRowInfo = {
+    time,
+    projectTitle: project?.title ?? null,
+    environmentLabel,
+    snoozed,
+    settled,
+    woke,
+  };
+  return (
+    <ThreadListV2Row
+      thread={thread}
+      variant={snoozed || settled ? "slim" : "card"}
+      snoozed={snoozed}
+      pinned={thread.pinnedAt != null}
+      wokeAt={woke ? nowIso : null}
+      timeLabel={time}
+      snoozePresetMinute={undefined}
+      resolvedSnoozePresets={undefined}
+      project={project}
+      projectIconFallbacks={undefined}
+      providers={environments.providersByEnvironmentId.get(thread.environmentId)}
+      providerInstance={resolveProviderInstance(thread)}
+      environmentLabel={environmentLabel}
+      environmentMachine={environments.machineByEnvironmentId.get(thread.environmentId)}
+      rowLayout={rowLayout}
+      showTrailingDivider={false}
+      selectionMode={selection.mode}
+      multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
+      onStartMultiSelect={selection.start}
+      onToggleMultiSelect={selection.toggle}
+      onSelectThread={actions.openThread}
+      onOpenThreadPullRequests={actions.openThreadPullRequests}
+      onDeleteThread={actions.confirmDeleteThread}
+      onNewThreadOnBranch={actions.newThreadOnBranch}
+      onRenameThread={actions.renameThread}
+      onRegenerateThreadTitle={actions.regenerateThreadTitle}
+      onSettleThread={actions.settleThread}
+      onSnoozeThread={actions.snoozeThread}
+      onUnsnoozeThread={actions.unsnoozeThread}
+      onUnsettleThread={actions.unsettleThread}
+      onArchiveThread={actions.archiveThread}
+      onPinThread={actions.pinThread}
+      onUnpinThread={actions.unpinThread}
+      onSetThreadAutoSettle={actions.setThreadAutoSettle}
+      onMoveThread={actions.moveThread}
+      settlementSupported={environments.settlementEnvironmentIds.has(thread.environmentId)}
+      snoozeSupported={environments.snoozeEnvironmentIds.has(thread.environmentId)}
+      snoozePresets={environments.snoozePresetsByEnvironmentId.get(thread.environmentId)}
+      pinningSupported={environments.pinningEnvironmentIds.has(thread.environmentId)}
+      autoSettleOptOutSupported={environments.autoSettleOptOutEnvironmentIds.has(
+        thread.environmentId,
+      )}
+      titleRegenerationSupported={environments.titleRegenerationEnvironmentIds.has(
+        thread.environmentId,
+      )}
+      canOperateThread={permissions.canOperateThread}
+      triageOnly={permissions.triageOnly}
+      canMoveThreads={permissions.canMoveThreads}
+      onSwipeableWillOpen={actions.onSwipeableWillOpen}
+      onSwipeableClose={actions.onSwipeableClose}
+      simultaneousSwipeGesture={actions.scrollGesture}
+      accessibilityLabel={props.accessibilityLabel?.(time)}
+      renderBody={(input) => props.renderBody(input, info)}
+    />
+  );
+}

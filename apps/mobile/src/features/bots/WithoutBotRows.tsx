@@ -1,7 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { botMood, needsDecision, type BotMood } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import { effectiveSnoozed } from "@yunoo/client-runtime/state/thread-settled";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT } from "gt-react-native";
 import type { ReactNode } from "react";
@@ -9,29 +8,16 @@ import { Pressable, View } from "react-native";
 
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
-import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
-import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
+import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
-import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
-import {
-  DEFAULT_THREAD_ROW_PERMISSIONS,
-  type ThreadRowPermissions,
-} from "../../state/thread-row-permissions";
-import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
-import { useThreadRowLayout } from "../threads/thread-row-layout";
-import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  type ThreadRowBodyInput,
-} from "../threads/thread-list-v2-items";
-import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
-import { threadHasUnseenCompletion, resolveThreadListV2WokeAt } from "../threads/threadListV2";
+import { ThreadListV2PendingRow, type ThreadRowBodyInput } from "../threads/thread-list-v2-items";
+import { threadHasUnseenCompletion } from "../threads/threadListV2";
 import { EnvironmentBadge } from "./BotRows";
-import { formatBotTime } from "./bots-list.logic";
-import { useWithoutBotRowActions, useWithoutBotRowSelection } from "./useWithoutBotRows";
+import { SelectionCheckbox, ThreadGestureRow, useTimeText } from "./ThreadGestureRow";
+import { useWithoutBotRowActions } from "./useWithoutBotRows";
 
 const FACE_SIZE = 40;
 
@@ -67,19 +53,6 @@ function ThreadFace(props: { readonly mood: BotMood | null }) {
   );
 }
 
-function useTimeText(at: string | null, now: number) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  return at === null
-    ? ""
-    : formatBotTime({
-        at,
-        now,
-        locale,
-        yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
-      });
-}
-
 /** The row's shape: the face, a title line with its badge, a second line, and the time with a marker. */
 function MessengerRow(props: {
   readonly input: ThreadRowBodyInput;
@@ -111,25 +84,7 @@ function MessengerRow(props: {
       onLongPress={props.onLongPress}
     >
       {props.input.selection === null ? null : (
-        <View
-          pointerEvents="none"
-          className={cn(
-            "size-[22px] items-center justify-center rounded-full border-[1.75px]",
-            props.input.selection.checked
-              ? "border-primary bg-primary"
-              : "border-secondary-border bg-transparent",
-          )}
-        >
-          {props.input.selection.checked ? (
-            <SymbolView
-              name="checkmark"
-              size={12}
-              tintColorClassName="accent-primary-foreground"
-              type="monochrome"
-              weight="bold"
-            />
-          ) : null}
-        </View>
+        <SelectionCheckbox checked={props.input.selection.checked} />
       )}
       {props.face}
       <View className="min-w-0 flex-1 gap-0.5">
@@ -207,114 +162,38 @@ export function WithoutBotThreadRow(props: {
   readonly showEnvironment: boolean;
 }) {
   const { thread, now } = props;
-  const actions = useWithoutBotRowActions();
-  const selection = useWithoutBotRowSelection();
-  const rowLayout = useThreadRowLayout();
-  const environments = useAtomValue(threadListEnvironmentsAtom);
-  const permissions: ThreadRowPermissions =
-    useAtomValue(threadRowPermissionsAtom).get(thread.environmentId) ??
-    DEFAULT_THREAD_ROW_PERMISSIONS;
-  const resolveProviderInstance = useThreadRowProviderInstanceResolver(
-    environments.providersByEnvironmentId,
-  );
-  const projects = useProjects();
-  const project =
-    projects.find(
-      (candidate) =>
-        scopedProjectKey(candidate.environmentId, candidate.id) ===
-        scopedProjectKey(thread.environmentId, thread.projectId),
-    ) ?? null;
-  const nowIso = new Date(now).toISOString();
-  const snoozed =
-    environments.snoozeEnvironmentIds.has(thread.environmentId) &&
-    effectiveSnoozed(thread, { now: nowIso });
-  const settled =
-    environments.settlementEnvironmentIds.has(thread.environmentId) &&
-    thread.settledOverride === "settled";
   const message = thread.source.latestVisibleMessage;
-  const at = message === null ? thread.updatedAt : DateTime.formatIso(message.updatedAt);
-  const time = useTimeText(at, now);
   const mood = botMood([thread], now);
-  const woke = !snoozed && !settled && resolveThreadListV2WokeAt(thread, { now: nowIso }) !== null;
-  const unread = threadHasUnseenCompletion(thread) || woke;
-  const labels = useSavedEnvironmentLabels();
-  const environmentLabel = props.showEnvironment
-    ? (labels.get(thread.environmentId) ?? null)
-    : null;
   return (
-    <ThreadListV2Row
+    <ThreadGestureRow
       thread={thread}
-      variant={snoozed || settled ? "slim" : "card"}
-      snoozed={snoozed}
-      pinned={thread.pinnedAt != null}
-      wokeAt={woke ? nowIso : null}
-      timeLabel={time}
-      snoozePresetMinute={undefined}
-      resolvedSnoozePresets={undefined}
-      project={project}
-      projectIconFallbacks={undefined}
-      providers={environments.providersByEnvironmentId.get(thread.environmentId)}
-      providerInstance={resolveProviderInstance(thread)}
-      environmentLabel={environmentLabel}
-      environmentMachine={environments.machineByEnvironmentId.get(thread.environmentId)}
-      rowLayout={rowLayout}
-      showTrailingDivider={false}
-      selectionMode={selection.mode}
-      multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
-      onStartMultiSelect={selection.start}
-      onToggleMultiSelect={selection.toggle}
-      onSelectThread={actions.openThread}
-      onOpenThreadPullRequests={actions.openThreadPullRequests}
-      onDeleteThread={actions.confirmDeleteThread}
-      onNewThreadOnBranch={actions.newThreadOnBranch}
-      onRenameThread={actions.renameThread}
-      onRegenerateThreadTitle={actions.regenerateThreadTitle}
-      onSettleThread={actions.settleThread}
-      onSnoozeThread={actions.snoozeThread}
-      onUnsnoozeThread={actions.unsnoozeThread}
-      onUnsettleThread={actions.unsettleThread}
-      onArchiveThread={actions.archiveThread}
-      onPinThread={actions.pinThread}
-      onUnpinThread={actions.unpinThread}
-      onSetThreadAutoSettle={actions.setThreadAutoSettle}
-      onMoveThread={actions.moveThread}
-      settlementSupported={environments.settlementEnvironmentIds.has(thread.environmentId)}
-      snoozeSupported={environments.snoozeEnvironmentIds.has(thread.environmentId)}
-      snoozePresets={environments.snoozePresetsByEnvironmentId.get(thread.environmentId)}
-      pinningSupported={environments.pinningEnvironmentIds.has(thread.environmentId)}
-      autoSettleOptOutSupported={environments.autoSettleOptOutEnvironmentIds.has(
-        thread.environmentId,
-      )}
-      titleRegenerationSupported={environments.titleRegenerationEnvironmentIds.has(
-        thread.environmentId,
-      )}
-      canOperateThread={permissions.canOperateThread}
-      triageOnly={permissions.triageOnly}
-      canMoveThreads={permissions.canMoveThreads}
-      onSwipeableWillOpen={actions.onSwipeableWillOpen}
-      onSwipeableClose={actions.onSwipeableClose}
-      simultaneousSwipeGesture={actions.scrollGesture}
-      renderBody={(input) => (
+      now={now}
+      timeAt={message === null ? thread.updatedAt : DateTime.formatIso(message.updatedAt)}
+      showEnvironment={props.showEnvironment}
+      renderBody={(input, info) => (
         <MessengerRow
           input={input}
           face={<ThreadFace mood={mood === "idle" || mood === "done" ? null : mood} />}
           title={thread.title}
           environmentBadge={
-            environmentLabel === null ? null : (
-              <EnvironmentBadge environmentId={thread.environmentId} label={environmentLabel} />
+            info.environmentLabel === null ? null : (
+              <EnvironmentBadge
+                environmentId={thread.environmentId}
+                label={info.environmentLabel}
+              />
             )
           }
           detail={
             <ThreadDetail
               mood={mood}
-              project={project?.title ?? null}
+              project={info.projectTitle}
               message={message?.text.trim().replace(/\s+/g, " ") ?? ""}
             />
           }
-          time={time}
-          unread={unread}
+          time={info.time}
+          unread={threadHasUnseenCompletion(thread) || info.woke}
           decision={needsDecision(thread) === true}
-          dimmed={snoozed || settled}
+          dimmed={info.snoozed || info.settled}
         />
       )}
     />

@@ -85,3 +85,12 @@ export function botLaunchProject<P extends Pick<EnvironmentProject, "id">>(
 ): P | null {
   return choices.find((project) => project.id === draftProjectId) ?? choices[0] ?? null;
 }
+
+/** What a screen reads for a task: its title, state, last message and time, without the empty ones. */
+export const botTaskAccessibilityLabel = (parts: {
+  readonly title: string;
+  readonly state: string;
+  readonly message: string;
+  readonly time: string;
+}): string =>
+  [parts.title, parts.state, parts.message, parts.time].filter((part) => part !== "").join(", ");

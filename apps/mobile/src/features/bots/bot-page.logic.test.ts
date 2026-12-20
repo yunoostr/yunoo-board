@@ -8,6 +8,7 @@ import {
   botLaunchProject,
   botLaunchProjects,
   botPageTasks,
+  botTaskAccessibilityLabel,
   botTaskMessage,
   botTaskState,
   botTaskTitle,
@@ -144,5 +145,21 @@ describe("botLaunchProjects", () => {
     expect(botLaunchProject([shop, api], ProjectId.make("other"))).toBe(shop);
     expect(botLaunchProject([shop, api], undefined)).toBe(shop);
     expect(botLaunchProject([], undefined)).toBeNull();
+  });
+});
+
+describe("botTaskAccessibilityLabel", () => {
+  it("keeps the state in the label and skips what is empty", () => {
+    expect(
+      botTaskAccessibilityLabel({
+        title: "COU-868 · Login",
+        state: "Decision needed",
+        message: "Waiting for review.",
+        time: "10:12",
+      }),
+    ).toBe("COU-868 · Login, Decision needed, Waiting for review., 10:12");
+    expect(botTaskAccessibilityLabel({ title: "Task", state: "Done", message: "", time: "" })).toBe(
+      "Task, Done",
+    );
   });
 });

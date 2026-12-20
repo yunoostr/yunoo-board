@@ -35,6 +35,10 @@ export function ThreadUndoNotice(props: {
   readonly onClearanceChange: (clearance: number) => void;
   /** Shown in place of the load pill and undo toast while selecting threads. */
   readonly selectionBar?: ReactNode;
+  /** A screen with a composer at its foot keeps the slot above it. */
+  readonly minBottom?: number;
+  /** False on a screen that has no use for the machine load pill. */
+  readonly showLoadPill?: boolean;
 }) {
   const gt = useGT();
   const floatingTabsEnabled = useAndroidFloatingTabs();
@@ -71,7 +75,7 @@ export function ThreadUndoNotice(props: {
     rootMetrics?.hasHinge &&
     rootMetrics.horizontalSizeClass === "compact" &&
     threadsTab?.searchMode === "resting";
-  const bottom =
+  const restingBottom =
     Platform.OS === "ios"
       ? foldedResting
         ? // Sit level with the rail's tab pill, which floats inside the bottom safe area.
@@ -96,6 +100,7 @@ export function ThreadUndoNotice(props: {
       : floatingTabsEnabled && keyboardHeight === 0
         ? Math.max(insets.bottom + 12, workspace?.bottomClearance ?? 0)
         : Math.max(insets.bottom, fabTop ?? 0) + 12;
+  const bottom = Math.max(restingBottom, props.minBottom ?? 0);
   const reportClearance = (measuredHeight?: number) => {
     const height = measuredHeight ?? pillHeight.current;
     props.onClearanceChange(height === null ? 0 : bottom + height + 8);
@@ -154,13 +159,15 @@ export function ThreadUndoNotice(props: {
       {hasSelectionBar ? (
         props.selectionBar
       ) : notice === null ? (
-        <HostPressurePill
-          onOpenThread={props.onOpenThread}
-          onCollapsedHeightChange={(height) => {
-            pillHeight.current = height;
-            reportClearance();
-          }}
-        />
+        props.showLoadPill === false ? null : (
+          <HostPressurePill
+            onOpenThread={props.onOpenThread}
+            onCollapsedHeightChange={(height) => {
+              pillHeight.current = height;
+              reportClearance();
+            }}
+          />
+        )
       ) : (
         <Toast
           message={undoMessage}
