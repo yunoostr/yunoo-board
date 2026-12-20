@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { NAVIGATION_TAB_ORDER, navigationTabOf, WORKSPACE_TABS } from "./navigation-tab-order";
-import { slotWorkspaceTab, workspaceTabOf, workspaceUsesColumns } from "./workspace-tabs-state";
+import {
+  firstEnvironmentAdded,
+  slotWorkspaceTab,
+  tabOpenedByRoute,
+  workspaceTabOf,
+  workspaceUsesColumns,
+} from "./workspace-tabs-state";
 
 describe("navigation tabs", () => {
   it("has three fixed tabs, and More holds every page it opens", () => {
@@ -34,5 +40,27 @@ describe("navigation tabs", () => {
       "pullRequests",
       "issues",
     ]);
+  });
+
+  it("selects the tab a link opens, also between the lists More holds", () => {
+    expect(tabOpenedByRoute("Thread", "more")).toBe("bots");
+    expect(tabOpenedByRoute("Thread", "bots")).toBeUndefined();
+    expect(tabOpenedByRoute("PullRequest", "bots")).toBe("pullRequests");
+    expect(tabOpenedByRoute("PullRequest", "issues")).toBe("pullRequests");
+    expect(tabOpenedByRoute("PullRequest", "pullRequests")).toBeUndefined();
+    expect(tabOpenedByRoute("Issue", "pullRequests")).toBe("issues");
+    expect(tabOpenedByRoute("Issue", "more")).toBe("issues");
+    expect(tabOpenedByRoute("SettingsArchive", "bots")).toBe("more");
+    expect(tabOpenedByRoute("SettingsArchive", "issues")).toBeUndefined();
+    expect(tabOpenedByRoute("Home", "issues")).toBeUndefined();
+    expect(tabOpenedByRoute(undefined, "bots")).toBeUndefined();
+  });
+
+  it("returns to Bots only when the first environment connects", () => {
+    expect(firstEnvironmentAdded(false, true)).toBe(true);
+    expect(firstEnvironmentAdded(null, true)).toBe(false);
+    expect(firstEnvironmentAdded(true, true)).toBe(false);
+    expect(firstEnvironmentAdded(true, false)).toBe(false);
+    expect(firstEnvironmentAdded(false, false)).toBe(false);
   });
 });

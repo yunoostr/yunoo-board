@@ -38,6 +38,7 @@ import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTa
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
 import { WORKSPACE_TABS } from "./workspace/navigation-tab-order";
+import { useBotsOnFirstEnvironment, useTabOpenedByLink } from "./workspace/useTabOpenedByLink";
 import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
 import { selectedIssueKeyOf } from "../issues/issueParams";
@@ -474,7 +475,7 @@ function WorkspaceColumns(
 }
 
 function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean }) {
-  const { layout } = useAdaptiveWorkspaceLayout();
+  const { layout, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs()!;
   // Native dismiss commits the route pop after the transition. Restore the dock
@@ -487,6 +488,8 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   // The root's willDisappear reaches JS frames into the push, so hide the dock in the commit that
   // pushes; the native events still own every later change, including back gestures.
   const topDetailKey = projection.detail.at(-1)?.key;
+  useTabOpenedByLink(projection.detail.at(-1)?.name);
+  useBotsOnFirstEnvironment(() => openWorkspaceTab("bots"));
   const [pushedDetailKey, setPushedDetailKey] = useState(topDetailKey);
   if (pushedDetailKey !== topDetailKey) {
     setPushedDetailKey(topDetailKey);

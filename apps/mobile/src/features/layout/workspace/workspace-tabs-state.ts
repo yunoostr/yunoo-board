@@ -1,4 +1,5 @@
 import { Atom } from "effect/reactivity";
+import { isSettingsRoute } from "../../settings/settings-navigation";
 import { navigationTabOf, type NavigationTab, type WorkspaceTab } from "./navigation-tab-order";
 
 export type { WorkspaceTab };
@@ -53,6 +54,31 @@ function emptyTab(): WorkspaceTabState {
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
   if (routeName === "Issue") return "issues";
   return routeName === "PullRequest" ? "pullRequests" : "bots";
+}
+
+/**
+ * The tab to select when a link, rather than a tab press, put `routeName` on screen; undefined
+ * when the selected tab already holds it. A chat belongs to Bots, a pull request or an issue to
+ * its own list in More, and a Settings page to More, whichever of its pages is open.
+ */
+export function tabOpenedByRoute(
+  routeName: string | undefined,
+  selected: WorkspaceTab,
+): WorkspaceTab | undefined {
+  if (routeName === undefined) return undefined;
+  if (isSettingsRoute(routeName)) return navigationTabOf(selected) === "more" ? undefined : "more";
+  if (routeName !== "Thread" && routeName !== "PullRequest" && routeName !== "Issue")
+    return undefined;
+  const tab = workspaceTabOf(routeName);
+  return tab === selected ? undefined : tab;
+}
+
+/**
+ * Whether the first environment just connected: the app showed its welcome screen with none, and
+ * it opens on Bots, not on the tab last remembered. `before` is null until connections are known.
+ */
+export function firstEnvironmentAdded(before: boolean | null, after: boolean) {
+  return before === false && after;
 }
 
 export function initialWorkspaceTabsState(selectedTab: WorkspaceTab = "bots"): WorkspaceTabsState {

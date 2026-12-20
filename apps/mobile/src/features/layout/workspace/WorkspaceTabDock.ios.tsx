@@ -1,4 +1,9 @@
-import { NAVIGATION_TAB_ORDER, navigationTabOf } from "./navigation-tab-order";
+import { useMessages } from "gt-react-native";
+import {
+  NAVIGATION_TAB_LABELS,
+  NAVIGATION_TAB_ORDER,
+  navigationTabOf,
+} from "./navigation-tab-order";
 import { requireNativeView } from "expo";
 import { View, useWindowDimensions, type NativeSyntheticEvent, type ViewProps } from "react-native";
 import { useControlTheme } from "../../../components/ui/useControlTheme";
@@ -13,6 +18,7 @@ import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 const NativeSidebarTabBar = requireNativeView<
   ViewProps & {
     tabs: readonly string[];
+    tabTitles: Readonly<Record<string, string>>;
     selectedTab: string;
     selectedColor: string;
     appearance: string;
@@ -29,6 +35,7 @@ const NativeSidebarTabBar = requireNativeView<
  * column; over a page the window hosts it at the column's width, so both draw the same bar.
  */
 export function WorkspaceTabDock(props: { readonly placement: "column" | "window" }) {
+  const m = useMessages();
   const workspace = useWorkspaceTabs()!;
   const { layout } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
@@ -67,6 +74,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
       <NativeSidebarTabBar
         key={tabBarKey}
         tabs={tabs}
+        tabTitles={Object.fromEntries(tabs.map((tab) => [tab, m(NAVIGATION_TAB_LABELS[tab])]))}
         selectedTab={workspace.settingsOpen ? "more" : navigationTabOf(workspace.state.selectedTab)}
         selectedColor={colors["--color-primary"]}
         appearance={colorScheme}

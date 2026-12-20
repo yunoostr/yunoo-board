@@ -78,11 +78,8 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import {
-  NAVIGATION_TAB_ORDER,
-  WORKSPACE_TABS,
-  navigationTabOf,
-} from "./workspace/navigation-tab-order";
+import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
+import { useBotsOnFirstEnvironment, useTabOpenedByLink } from "./workspace/useTabOpenedByLink";
 import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
@@ -142,7 +139,6 @@ import {
   type WorkspaceTab,
 } from "./workspace/workspace-tabs-state";
 import { workspaceRoutesOf } from "./workspace-overlay-routes";
-import { isSettingsRoute } from "../settings/settings-navigation";
 import { SettingsWorkspaceLayout } from "../settings/SettingsWorkspaceLayout";
 import { WorkspaceThreadSidebar } from "./workspace/WorkspaceThreadSidebar";
 
@@ -306,23 +302,7 @@ function AdaptiveWorkspaceLayoutContent(
   const workspacePage =
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
-  const workspaceRouteName = props.workspaceRouteName;
-  // A link opens a chat, pull request, issue or Settings page without a tab press: select the tab
-  // that holds it, Bots for a chat and More for the others.
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- follows the page a link opened, which the tab state cannot see
-  useEffect(() => {
-    if (!workspace || workspaceRouteName === undefined) return;
-    const tab: WorkspaceTab | null = isSettingsRoute(workspaceRouteName)
-      ? "more"
-      : workspaceRouteName === "Thread" ||
-          workspaceRouteName === "PullRequest" ||
-          workspaceRouteName === "Issue"
-        ? workspaceTabOf(workspaceRouteName)
-        : null;
-    const current = WORKSPACE_TABS.find((candidate) => workspace.isTabActive(candidate));
-    if (tab && current !== undefined && navigationTabOf(current) !== navigationTabOf(tab))
-      workspace.dispatch({ type: "select", tab });
-  }, [workspace, workspaceRouteName]);
+  useTabOpenedByLink(props.workspaceRouteName);
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
   const [nativeInspectorWidthFraction, setNativeInspectorWidthFraction] = useState(0.4);
@@ -622,6 +602,7 @@ function AdaptiveWorkspaceLayoutContent(
     if (tab === "settings") workspace?.dispatch({ type: "select", tab: "more" });
   };
   const handleOpenSettings = () => openWorkspaceTab("settings");
+  useBotsOnFirstEnvironment(() => openWorkspaceTab("bots"));
 
   /** The one way to show a page in the detail column; see `selectWorkspaceDetail`. */
   function handleSelectDetail(detail: WorkspaceDetail, sheet?: WorkspaceDetailSheet) {

@@ -184,7 +184,7 @@ function WorkspaceRootContent() {
           <Toolbar placement="left">
             <Toolbar.Button
               identifier="workspace-back-to-more"
-              accessibilityLabel={m(WORKSPACE_TAB_LABELS.more)}
+              accessibilityLabel={gt`Back to More`}
               icon="chevron.left"
               onPress={() => selectTab("more")}
             />

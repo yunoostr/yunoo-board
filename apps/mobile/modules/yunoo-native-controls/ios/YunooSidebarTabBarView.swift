@@ -40,6 +40,7 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
   private let composeButton = UIButton(type: .system)
   private lazy var tabBarTrailing = tabBar.trailingAnchor.constraint(equalTo: trailingAnchor)
   private var itemsByTab: [String: UITabBarItem] = [:]
+  var tabTitles: [String: String] = [:] { didSet { updateTitles() } }
   var tabs = ["bots", "inbox", "more"] {
     didSet { if tabs != oldValue { updateItems() } }
   }
@@ -109,16 +110,17 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
   }
 
   private func prepareItems() {
-    let labels = ["bots": "Bots", "inbox": "Inbox", "more": "More"]
     let symbols = ["bots": "text.bubble", "inbox": "tray", "more": "square.grid.2x2"]
-    for (tab, label) in labels {
-      let icon = UIImage(systemName: symbols[tab] ?? "circle")
-      let item = UITabBarItem(title: nil, image: tabIcon(icon), tag: 0)
-      item.accessibilityLabel = label
+    for (tab, symbol) in symbols {
+      let item = UITabBarItem(title: nil, image: tabIcon(UIImage(systemName: symbol)), tag: 0)
       item.accessibilityIdentifier = "workspace-tab-\(tab)"
       if tab == "bots" { item.selectedImage = tabIcon(UIImage(systemName: "text.bubble.fill")) }
       itemsByTab[tab] = item
     }
+  }
+
+  private func updateTitles() {
+    for (tab, item) in itemsByTab { item.accessibilityLabel = tabTitles[tab] }
   }
 
   private func updateItems() {
