@@ -345,7 +345,7 @@ export const unpublishedDecisions = (
  * `reconnecting` follows a first failure, so a machine that never answered since the app opened
  * is away too.
  */
-const isInboxEnvironmentAway = (phase: EnvironmentConnectionPhase) =>
+export const isEnvironmentAway = (phase: EnvironmentConnectionPhase) =>
   phase === "offline" || phase === "error" || phase === "unsupported" || phase === "reconnecting";
 
 export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
@@ -395,7 +395,7 @@ export function createMergedInboxAtom<E>(input: {
       const state = AsyncResult.getOrElse(result, () => null);
       const phase = input.connectionPhaseAtom && get(input.connectionPhaseAtom(environmentId));
       const failed = AsyncResult.isFailure(result);
-      const away = phase != null && isInboxEnvironmentAway(phase);
+      const away = phase != null && isEnvironmentAway(phase);
       if (failed || away) offlineEnvironmentIds.push(environmentId);
       if (state === null && (failed || away)) unansweredEnvironmentIds.push(environmentId);
       if (state === null && !failed && !away) loaded = false;

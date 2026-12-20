@@ -9942,6 +9942,37 @@
   "28c0be74dd5fad3b": "보관된 스레드 새로 고침",
   "ef5fd3138f95f318": "일부 보관함을 불러올 수 없습니다",
   "26a8e439cedbce61": "보관함 불러오는 중...",
+  "df4c0c75da49309b": "Yesterday",
+  "953b120adf50fab4": "Unread",
+  "536d09451397baba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision waiting"],
+        "other": [["count"], " decisions waiting"]
+      }
+    ]
+  ],
+  "5be2e6c048ef8bb4": "No task to open yet",
+  "291503f4ec183012": ["Main bot, ", ["role"]],
+  "e8d151295d16ea20": "Main bot",
+  "ff9632ed4f0422be": ["Main bot · ", ["role"]],
+  "0451b4add9021713": [
+    ["name"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot"],
+        "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "b508164f8a738e08": "No bots to show for now.",
+  "04ec3abe9a3aecbc": "No bots yet.",
+  "bc01799c74ac417d": "Create one here or on the desktop.",
   "ba2ece50478f0142": [["label"], " is disconnected"],
   "d37b0cfafc62f711": "Its bots keep their last state.",
   "8d971a40841a1a54": [
@@ -10253,8 +10284,6 @@
     }
   ],
   "da26d922c7e1895b": [["name"], " 강제 중지"],
-  "52df2c66071357de": "프로젝트별 스레드 필터",
-  "e0b74d6b4e32d3af": "스레드 필터 재설정",
   "f046283284b14165": "환경 설정을 엽니다",
   "c690eb4cecfe1ee0": "모든 환경의 스레드 표시",
   "95777969dc4e701b": "모든 프로젝트의 스레드 표시",

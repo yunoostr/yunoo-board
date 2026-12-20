@@ -10503,6 +10503,37 @@
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
   "26a8e439cedbce61": "Läser in arkivet...",
+  "df4c0c75da49309b": "Yesterday",
+  "953b120adf50fab4": "Unread",
+  "536d09451397baba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decision waiting"],
+        "other": [["count"], " decisions waiting"]
+      }
+    ]
+  ],
+  "5be2e6c048ef8bb4": "No task to open yet",
+  "291503f4ec183012": ["Main bot, ", ["role"]],
+  "e8d151295d16ea20": "Main bot",
+  "ff9632ed4f0422be": ["Main bot · ", ["role"]],
+  "0451b4add9021713": [
+    ["name"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot"],
+        "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "b508164f8a738e08": "No bots to show for now.",
+  "04ec3abe9a3aecbc": "No bots yet.",
+  "bc01799c74ac417d": "Create one here or on the desktop.",
   "ba2ece50478f0142": [["label"], " is disconnected"],
   "d37b0cfafc62f711": "Its bots keep their last state.",
   "8d971a40841a1a54": [
@@ -10818,8 +10849,6 @@
     }
   ],
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
-  "52df2c66071357de": "Filtrera trådar efter projekt",
-  "e0b74d6b4e32d3af": "Återställ trådfilter",
   "f046283284b14165": "Öppnar miljöinställningar",
   "c690eb4cecfe1ee0": "Visa trådar från alla miljöer",
   "95777969dc4e701b": "Visa trådar från alla projekt",

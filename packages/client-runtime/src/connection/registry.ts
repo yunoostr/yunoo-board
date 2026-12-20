@@ -224,8 +224,15 @@ interface EnvironmentServiceScope {
   readonly scope: Scope.Closeable;
 }
 
+export interface EnvironmentRegistryOptions {
+  /** Ceiling of the supervisors' reconnect delay, for platforms that want a faster return than the default. */
+  readonly retryMaxDelayMs?: number;
+}
+
 /** @public */
-export const make = Effect.gen(function* () {
+export const makeWithOptions = Effect.fn("EnvironmentRegistry.make")(function* (
+  options: EnvironmentRegistryOptions,
+) {
   const registryScope = yield* Scope.Scope;
   const storage = yield* Persistence.ConnectionTargetStore;
   const registrations = yield* Persistence.ConnectionRegistrationStore;
@@ -390,6 +397,9 @@ export const make = Effect.gen(function* () {
             // Seed the intent to avoid publishing a false switched-off state
             // before an enabled, compatible environment starts connecting.
             initiallyDesired: entry.enabled && entry.unsupportedReason === undefined,
+            ...(options.retryMaxDelayMs === undefined
+              ? {}
+              : { retryMaxDelayMs: options.retryMaxDelayMs }),
             learnRoutes: (input) => learnRoutes({ environmentId, ...input }),
             followLabel: (label) => followServerLabel(environmentId, label),
           }).pipe(
@@ -1310,4 +1320,7 @@ export const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(EnvironmentRegistry, make);
+export const layerWithOptions = (options: EnvironmentRegistryOptions) =>
+  Layer.effect(EnvironmentRegistry, makeWithOptions(options));
+
+export const layer = layerWithOptions({});

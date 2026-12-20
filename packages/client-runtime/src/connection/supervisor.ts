@@ -201,6 +201,8 @@ type EstablishmentEvent =
 
 export interface EnvironmentSupervisorOptions {
   readonly initiallyDesired?: boolean;
+  /** Ceiling of the reconnect delay before jitter. Defaults to 5 minutes. */
+  readonly retryMaxDelayMs?: number;
   readonly learnRoutes?: (input: {
     readonly activeRoute: ConnectionRoute;
     readonly reported: ReadonlyArray<ReportedEndpoint>;
@@ -214,8 +216,12 @@ export interface EnvironmentSupervisorOptions {
   ) => Effect.Effect<Option.Option<ConnectionCatalogEntry>, ConnectionPersistenceError>;
 }
 
-function retryDelayMs(failureCount: number, random: number): number {
-  const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
+export function retryDelayMs(
+  failureCount: number,
+  random: number,
+  maxDelayMs: number = RETRY_MAX_DELAY_MS,
+): number {
+  const ceiling = Math.min(maxDelayMs, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
@@ -346,6 +352,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   | ConnectionWakeups.ConnectionWakeups
 > {
   const target = entry.target;
+  const retryMaxDelayMs = options?.retryMaxDelayMs ?? RETRY_MAX_DELAY_MS;
   const setupTimeoutDetail = translatableDetail(
     msg`${{ host: target.label }} did not respond during connection setup.`,
   );
@@ -1625,7 +1632,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       backoffFailures += 1;
       const delayMs = firstLoss
         ? Math.round(SESSION_LOSS_RETRY_DELAY_MS * (0.5 + (yield* Random.next) / 2))
-        : retryDelayMs(backoffFailures - 1, yield* Random.next);
+        : retryDelayMs(backoffFailures - 1, yield* Random.next, retryMaxDelayMs);
       const failedIntent = yield* Ref.get(intent);
       yield* setState({
         desired: failedIntent.desired,
@@ -1738,11 +1745,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
                   attempt: 1,
                   generation,
                   lastFailure,
-                  retryAt: (yield* Clock.currentTimeMillis) + RETRY_MAX_DELAY_MS,
+                  retryAt: (yield* Clock.currentTimeMillis) + retryMaxDelayMs,
                   refusedRouteIds: NO_REFUSED_ROUTES,
                 },
         );
-        yield* waitForRetrySignal(RETRY_MAX_DELAY_MS);
+        yield* waitForRetrySignal(retryMaxDelayMs);
       }),
     ),
     Effect.forever,
