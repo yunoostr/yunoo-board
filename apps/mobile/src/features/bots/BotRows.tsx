@@ -36,41 +36,39 @@ export function EnvironmentBadge(props: {
   );
 }
 
+const STATUS_CONTEXT = { context: "a bot's status, leads its last message" } as const;
+
+function useBotLead(entry: DirectoryBot) {
+  const gt = useGT();
+  switch (botLine(entry)) {
+    case "working":
+      return { text: gt(STATUS_CONTEXT)`Working`, className: "text-adaptive-emerald-600-400" };
+    case "waiting":
+      return { text: gt(STATUS_CONTEXT)`Your turn`, className: "text-warning-foreground" };
+    case "error":
+      return { text: gt(STATUS_CONTEXT)`Error`, className: "text-danger-foreground" };
+    case "offline":
+      return { text: gt(STATUS_CONTEXT)`Offline`, className: "text-foreground-muted" };
+    case "rest":
+      return null;
+  }
+}
+
+/** What follows the state: the last message, or the bot's role when asked and there is nothing else. */
+function botLineMessage(entry: DirectoryBot, lead: object | null, roleFallback: boolean) {
+  const written = entry.latestMessage?.text.trim().replace(/\s+/g, " ") ?? "";
+  return written || (lead === null && roleFallback ? entry.bot.role.trim() : "");
+}
+
 function StatusLine(props: {
   readonly entry: DirectoryBot;
   /** Said when there is no state and no message: the bot's role. */
   readonly roleFallback?: boolean;
-  readonly className?: string;
 }) {
-  const gt = useGT();
-  const { entry } = props;
-  const line = botLine(entry);
-  const lead =
-    line === "working"
-      ? {
-          text: gt({ context: "a bot's status, leads its last message" })`Working`,
-          className: "text-adaptive-emerald-600-400",
-        }
-      : line === "waiting"
-        ? {
-            text: gt({ context: "a bot's status, leads its last message" })`Your turn`,
-            className: "text-warning-foreground",
-          }
-        : line === "error"
-          ? {
-              text: gt({ context: "a bot's status, leads its last message" })`Error`,
-              className: "text-danger-foreground",
-            }
-          : line === "offline"
-            ? {
-                text: gt({ context: "a bot's status, leads its last message" })`Offline`,
-                className: "text-foreground-muted",
-              }
-            : null;
-  const written = entry.latestMessage?.text.trim().replace(/\s+/g, " ") ?? "";
-  const message = written || (lead === null && props.roleFallback ? entry.bot.role.trim() : "");
+  const lead = useBotLead(props.entry);
+  const message = botLineMessage(props.entry, lead, props.roleFallback === true);
   return (
-    <Text numberOfLines={1} className={cn("text-[15px] text-foreground-muted", props.className)}>
+    <Text numberOfLines={1} className="text-[15px] text-foreground-muted">
       {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
       {lead && message ? " · " : null}
       {message}
@@ -78,27 +76,67 @@ function StatusLine(props: {
   );
 }
 
-function BotTime(props: { readonly entry: DirectoryBot; readonly now: number }) {
+function useBotTimeText(entry: DirectoryBot, now: number) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const { latestMessage, activityAt, unread } = props.entry;
-  const at = latestMessage?.at ?? activityAt;
-  if (at === null) return null;
+  const at = entry.latestMessage?.at ?? entry.activityAt;
+  return at === null
+    ? null
+    : formatBotTime({
+        at,
+        now,
+        locale,
+        yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
+      });
+}
+
+function BotTime(props: { readonly entry: DirectoryBot; readonly now: number }) {
+  const text = useBotTimeText(props.entry, props.now);
+  if (text === null) return null;
   return (
     <Text
       className={cn(
         "text-[15px] tabular-nums",
-        unread ? "text-primary-text" : "text-foreground-muted",
+        props.entry.unread ? "text-primary-text" : "text-foreground-muted",
       )}
     >
-      {formatBotTime({
-        at,
-        now: props.now,
-        locale,
-        yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
-      })}
+      {text}
     </Text>
   );
+}
+
+/** What a screen reader says of a row: the visible parts, then what the colours and dots mean. */
+function useBotRowLabel(input: {
+  readonly entry: DirectoryBot;
+  readonly now: number;
+  readonly showEnvironment: boolean;
+  readonly canOpen: boolean;
+  readonly roleFallback: boolean;
+}) {
+  const gt = useGT();
+  const { entry } = input;
+  const lead = useBotLead(entry);
+  const time = useBotTimeText(entry, input.now);
+  const decisions = entry.waiting?.count ?? 0;
+  const parts = [
+    entry.bot.name,
+    input.showEnvironment ? entry.environmentLabel : "",
+    lead?.text ?? "",
+    botLineMessage(entry, lead, input.roleFallback),
+    time ?? "",
+    entry.unread ? gt({ context: "a bot's last message was not read" })`Unread` : "",
+    decisions > 0
+      ? gt`${plural(
+          { count: decisions },
+          {
+            one: part`${{ count: decisions }} decision waiting`,
+            other: part`${{ count: decisions }} decisions waiting`,
+          },
+        )}`
+      : "",
+    input.canOpen ? "" : gt`No task to open yet`,
+  ];
+  return parts.filter((text) => text !== "").join(", ");
 }
 
 function Marker(props: { readonly entry: DirectoryBot }) {
@@ -129,18 +167,30 @@ export function BotRow(props: {
   readonly showEnvironment: boolean;
   readonly visible: boolean;
   readonly now: number;
-  readonly onPress: () => void;
+  /** Null while the bot has no task to open: the row then shows no press feedback. */
+  readonly onPress: (() => void) | null;
 }) {
   const { entry } = props;
   const stale = botFaceIsStale(entry);
+  const label = useBotRowLabel({
+    entry,
+    now: props.now,
+    showEnvironment: props.showEnvironment,
+    canOpen: props.onPress !== null,
+    roleFallback: true,
+  });
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: props.onPress === null }}
+      disabled={props.onPress === null}
       className={cn(
-        "flex-row items-center gap-3 px-5 py-2.5 active:opacity-70",
+        "flex-row items-center gap-3 px-5 py-2.5",
+        props.onPress !== null && "active:opacity-70",
         entry.offline && "opacity-55",
       )}
-      onPress={props.onPress}
+      onPress={props.onPress ?? undefined}
     >
       <View className={cn(stale && "opacity-50")}>
         <BotFace
@@ -175,20 +225,33 @@ export function BotRow(props: {
 export function FeaturedBotCard(props: {
   readonly entry: DirectoryBot;
   readonly visible: boolean;
-  readonly onPress: () => void;
+  readonly now: number;
+  /** Null while the bot has no task to open: the card then shows no press feedback. */
+  readonly onPress: (() => void) | null;
 }) {
   const gt = useGT();
   const { entry } = props;
   const stale = botFaceIsStale(entry);
   const role = entry.bot.role.trim();
+  const label = useBotRowLabel({
+    entry,
+    now: props.now,
+    showEnvironment: false,
+    canOpen: props.onPress !== null,
+    roleFallback: false,
+  });
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: props.onPress === null }}
+      disabled={props.onPress === null}
       className={cn(
-        "mx-4 mb-4 flex-row items-center gap-4 rounded-3xl bg-subtle p-4 active:opacity-70",
+        "mx-4 mb-4 flex-row items-center gap-4 rounded-3xl bg-subtle p-4",
+        props.onPress !== null && "active:opacity-70",
         entry.offline && "opacity-55",
       )}
-      onPress={props.onPress}
+      onPress={props.onPress ?? undefined}
     >
       <View className={cn(stale && "opacity-50")}>
         <BotFace

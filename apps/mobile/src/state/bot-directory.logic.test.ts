@@ -217,6 +217,20 @@ describe("buildBotDirectory", () => {
     ).toBe(false);
   });
 
+  it("names the machines that stay silent when none has a bot to show", () => {
+    const silent = (environments: ReadonlyArray<DirectoryEnvironment>) =>
+      directory(environments).silent;
+    expect(silent([environment(atelier, null, null, true)])).toEqual([atelier]);
+    expect(
+      silent([environment(atelier, null, null, true), environment(portable, [], null, true)]),
+    ).toEqual([atelier, portable]);
+    expect(silent([environment(atelier, [arthur], null, true)])).toEqual([]);
+    expect(
+      silent([environment(atelier, null, null, true), environment(portable, [], null)]),
+    ).toEqual([]);
+    expect(silent([])).toEqual([]);
+  });
+
   it("skips an empty first block when featuring", () => {
     const result = directory([
       environment(atelier, [], null),

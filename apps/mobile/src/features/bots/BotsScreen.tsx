@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { BotId, EnvironmentId } from "@yunoo/contracts";
-import { useGT } from "gt-react-native";
+import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { LegendList } from "@legendapp/list/react-native";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppText } from "../../components/ui/AppText";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
@@ -58,10 +59,12 @@ export function BotsScreen(props: {
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16);
 
-  const open = (environmentId: EnvironmentId, botId: BotId) => {
+  const opener = (environmentId: EnvironmentId, botId: BotId) => {
     const thread = latestBotThread(shells, environmentId, botId);
-    if (thread === null) return;
-    props.onOpenThread({ environmentId: String(environmentId), threadId: String(thread.id) });
+    return thread === null
+      ? null
+      : () =>
+          props.onOpenThread({ environmentId: String(environmentId), threadId: String(thread.id) });
   };
 
   const renderItem = ({ item }: { readonly item: BotsListItem }) => {
@@ -71,7 +74,8 @@ export function BotsScreen(props: {
           <FeaturedBotCard
             entry={item.bot}
             visible={props.visible && viewableKeys.has(item.key)}
-            onPress={() => open(item.bot.environmentId, item.bot.bot.id)}
+            now={nowMs}
+            onPress={opener(item.bot.environmentId, item.bot.bot.id)}
           />
         );
       case "bot":
@@ -81,7 +85,7 @@ export function BotsScreen(props: {
             showEnvironment={directory.showEnvironment}
             visible={props.visible && viewableKeys.has(item.key)}
             now={nowMs}
-            onPress={() => open(item.bot.environmentId, item.bot.bot.id)}
+            onPress={opener(item.bot.environmentId, item.bot.bot.id)}
           />
         );
       case "group":
@@ -103,6 +107,21 @@ export function BotsScreen(props: {
             <AppActivityIndicator colorClassName="accent-icon-muted" />
           </View>
         );
+      case "silent": {
+        const machine = item.machines[0] ?? "";
+        const machines = item.machines.join(", ");
+        return (
+          <AppText className="px-8 py-8 text-center text-base text-foreground-muted">
+            {gt`${plural(
+              { count: item.machines.length },
+              {
+                one: part`No bots to show: ${{ machine }} is not answering.`,
+                other: part`No bots to show: ${{ machines }} are not answering.`,
+              },
+            )}`}
+          </AppText>
+        );
+      }
       case "empty":
         return (
           <EmptyState
@@ -127,10 +146,12 @@ export function BotsScreen(props: {
               visible: props.visible,
               nowMs,
               showEnvironment: directory.showEnvironment,
+              shells,
             }}
             onViewableItemsChanged={onViewableItemsChanged}
             estimatedItemSize={72}
             drawDistance={1_000}
+            getItemType={(item) => item.type}
             recycleItems
             renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
             ListHeaderComponent={

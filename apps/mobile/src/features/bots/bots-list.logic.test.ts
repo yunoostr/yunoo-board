@@ -147,6 +147,12 @@ describe("buildBotsListItems", () => {
     expect(items([environment(atelier, null, null)])).toEqual(["loading"]);
     expect(items([environment(atelier, [], null)])).toEqual(["empty"]);
   });
+
+  it("says nothing answers instead of inviting to create a bot when every machine is offline", () => {
+    const offline = { ...environment(atelier, null, null), offline: true };
+    expect(items([offline])).toEqual(["silent"]);
+    expect(items([offline, environment(portable, [], null)])).toEqual(["empty"]);
+  });
 });
 
 describe("botLine", () => {

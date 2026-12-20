@@ -80,6 +80,11 @@ export interface BotDirectory {
   readonly showEnvironment: boolean;
   /** A shown environment that answers has no list yet, from the server or the cache. */
   readonly loading: boolean;
+  /**
+   * The names of the shown machines when every one is offline and has no bots to show, so the
+   * list is empty because nothing answers; empty otherwise.
+   */
+  readonly silent: ReadonlyArray<string>;
 }
 
 /** A thread of a disconnected environment keeps the state it was last seen in. */
@@ -183,6 +188,11 @@ export function buildBotDirectory(input: {
     featuredBot,
     showEnvironment: input.environments.length > 1,
     loading: shown.some((environment) => environment.bots === null && !environment.offline),
+    silent:
+      shown.length > 0 &&
+      shown.every((environment) => environment.offline && (environment.bots ?? []).length === 0)
+        ? shown.map((environment) => environment.label)
+        : [],
   };
 }
 

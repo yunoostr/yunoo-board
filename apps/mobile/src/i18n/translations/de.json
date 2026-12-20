@@ -10572,11 +10572,8 @@
   "28c0be74dd5fad3b": "Archivierte Threads aktualisieren",
   "ef5fd3138f95f318": "Nicht alle Archive konnten geladen werden",
   "26a8e439cedbce61": "Archiv wird geladen...",
-  "df477f3387ddf517": "Working",
-  "c7ea26b0260c41e1": "Your turn",
-  "f28b7cfb26d035da": "Error",
-  "48b953908209e393": "Offline",
   "df4c0c75da49309b": "Yesterday",
+  "953b120adf50fab4": "Unread",
   "536d09451397baba": [
     [
       "count",
@@ -10587,6 +10584,7 @@
       }
     ]
   ],
+  "5be2e6c048ef8bb4": "No task to open yet",
   "ff9632ed4f0422be": ["Main bot · ", ["role"]],
   "e8d151295d16ea20": "Main bot",
   "0451b4add9021713": [
@@ -10598,6 +10596,16 @@
       {
         "one": [["count"], " bot"],
         "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "75795b67cc7969ba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["No bots to show: ", ["machine"], " is not answering."],
+        "other": ["No bots to show: ", ["machines"], " are not answering."]
       }
     ]
   ],

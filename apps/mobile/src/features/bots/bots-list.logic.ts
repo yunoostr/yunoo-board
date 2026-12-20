@@ -16,6 +16,7 @@ export type BotsListItem =
     }
   | { readonly type: "bot"; readonly key: string; readonly bot: DirectoryBot }
   | { readonly type: "loading"; readonly key: string }
+  | { readonly type: "silent"; readonly key: string; readonly machines: ReadonlyArray<string> }
   | { readonly type: "empty"; readonly key: string };
 
 const botKey = (bot: DirectoryBot) => `${bot.environmentId}:${bot.bot.id}`;
@@ -57,7 +58,11 @@ export function buildBotsListItems(
   }
   if (items.length === 0) {
     items.push(
-      directory.loading ? { type: "loading", key: "loading" } : { type: "empty", key: "empty" },
+      directory.silent.length > 0
+        ? { type: "silent", key: "silent", machines: directory.silent }
+        : directory.loading
+          ? { type: "loading", key: "loading" }
+          : { type: "empty", key: "empty" },
     );
   }
   return items;

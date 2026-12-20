@@ -10605,11 +10605,8 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
-  "df477f3387ddf517": "Travaille",
-  "c7ea26b0260c41e1": "À vous",
-  "f28b7cfb26d035da": "Erreur",
-  "48b953908209e393": "Hors ligne",
   "df4c0c75da49309b": "Hier",
+  "953b120adf50fab4": "Non lu",
   "536d09451397baba": [
     [
       "count",
@@ -10620,6 +10617,7 @@
       }
     ]
   ],
+  "5be2e6c048ef8bb4": "Aucune tâche à ouvrir pour l’instant",
   "ff9632ed4f0422be": ["Bot principal · ", ["role"]],
   "e8d151295d16ea20": "Bot principal",
   "0451b4add9021713": [
@@ -10631,6 +10629,16 @@
       {
         "one": [["count"], " bot"],
         "other": [["count"], " bots"]
+      }
+    ]
+  ],
+  "75795b67cc7969ba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Aucun bot à afficher : ", ["machine"], " ne répond pas."],
+        "other": ["Aucun bot à afficher : ", ["machines"], " ne répondent pas."]
       }
     ]
   ],
