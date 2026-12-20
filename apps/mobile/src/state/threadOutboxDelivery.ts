@@ -634,6 +634,9 @@ function stampRecoveryDraftProject(queuedMessage: QueuedThreadMessage, draftKey:
       environmentId: queuedMessage.environmentId,
       projectId: queuedMessage.creation.projectId,
       createdAt: queuedMessage.createdAt,
+      ...(queuedMessage.creation.botId === undefined
+        ? {}
+        : { botId: queuedMessage.creation.botId }),
     },
   });
 }
@@ -1237,6 +1240,7 @@ export function createThreadOutboxDelivery(): {
           ? {}
           : { worktreeRepositories: workspace.repositories }),
         worktreeBranchName: buildTemporaryWorktreeBranchName(randomHex),
+        ...(creation.botId === undefined ? {} : { botId: creation.botId }),
       }),
     });
     if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return;

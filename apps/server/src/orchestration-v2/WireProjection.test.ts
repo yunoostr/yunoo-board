@@ -30,6 +30,7 @@ import {
   compactHistoryPageForWire,
   compactThreadStreamItemForWire,
   makeLiveBodyDeduper,
+  messagePreviewText,
   projectTurnItemForWire,
   projectTurnItemForDetail,
   projectDomainEventForWire,
@@ -88,7 +89,7 @@ describe("orchestration V2 wire projection", () => {
     expect(item.summary).toBe("PRIVATE_HANDOFF_TRANSCRIPT");
   });
 
-  it("keeps transcript bodies out of shell rows", () => {
+  it("keeps transcript bodies out of shell rows but a short preview", () => {
     const now = DateTime.makeUnsafe("2026-08-13T00:00:00.000Z");
     const threadId = ThreadId.make("thread-shell-budget");
     const projection = {
@@ -139,7 +140,7 @@ describe("orchestration V2 wire projection", () => {
 
     const shell = threadShellFromProjection(projection);
 
-    expect(shell.latestVisibleMessage).toBeNull();
+    expect(shell.latestVisibleMessage?.text).toBe(`${"x".repeat(139)}…`);
     expect(JSON.stringify(shell).length).toBeLessThan(2_000);
   });
 
@@ -920,5 +921,30 @@ describe("compactItemBodies wire projection", () => {
     const clientItem = restoreSubagentBodies(third.event.payload, clientSettled);
     expect(clientItem.result).toBe(clientSettled.result);
     expect(clientItem.resultOmitted).toBe(true);
+  });
+
+  it("previews a message as one line of plain text", () => {
+    expect(
+      messagePreviewText(
+        [
+          "## Ok",
+          "",
+          "> I fixed the **date picker** in `src/date_picker.ts`, see [the run](https://ci.example/1).",
+          "",
+          "- [x] ran `*.ts` tests",
+          "1. kept snake_case_names, 2 * 3 and \\*stars\\*<br>",
+          "",
+          "```ts",
+          "const ok = true;",
+          "```",
+          "| a | b |",
+          "|---|---|",
+        ].join("\n"),
+      ),
+    ).toBe(
+      "Ok I fixed the date picker in src/date_picker.ts, see the run. ran *.ts tests kept snake_case_names, 2 * 3 and *stars* const ok = true; a b",
+    );
+    expect(messagePreviewText(`${"word ".repeat(40)}`)).toBe(`${"word ".repeat(27)}word…`);
+    expect(messagePreviewText(`${"a".repeat(138)} 👩‍👩‍👧‍👦👩‍👩‍👧‍👦`)).toBe(`${"a".repeat(138)}…`);
   });
 });

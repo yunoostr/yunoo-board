@@ -1,4 +1,5 @@
 import {
+  BotId,
   CommandId,
   EnvironmentId,
   MessageId,
@@ -158,6 +159,15 @@ describe("selectThreadCreationDetail", () => {
         outcomes: {},
       }),
     ).toEqual({ pendingCreation: null, detailRef: threadRef });
+  });
+});
+
+describe("pendingThreadCreationShell", () => {
+  it("lists a bot's task under the bot before the server has the thread", () => {
+    const arthur = BotId.make("arthur");
+    const forBot = { ...creation, creation: { ...creation.creation!, botId: arthur } };
+    expect(pendingThreadCreationShell(forBot)!.source.botId).toBe(arthur);
+    expect(pendingThreadCreationShell(creation)!.source.botId).toBeUndefined();
   });
 });
 

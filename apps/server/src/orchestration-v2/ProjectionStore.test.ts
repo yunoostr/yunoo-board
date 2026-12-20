@@ -13,6 +13,9 @@ import {
   MessageId,
   type ModelSelection,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2RunStatus,
+  IDLE_COMPACTION_TEXT,
   type OrchestrationV2TurnItem,
   type OrchestrationV2ThreadHistoryPage,
   type OrchestrationV2ThreadShellSnapshot,
@@ -45,6 +48,8 @@ import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import { projectThreadAwarenessV2 } from "@yunoo/shared/agentAwareness";
+import { serializeAssistantCitation } from "@yunoo/shared/assistantCitations";
+import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@yunoo/shared/composerContextReferences";
 import { MCP_APP_OUTPUT_KEY } from "@yunoo/shared/mcpApp";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -3105,6 +3110,207 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
       [...(yield* store.listActiveSubagentThreadIds())],
       [id("child"), id("grandchild")],
     );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("previews the latest finished message in SQL and memory shells", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const threadOf = (name: string) => ThreadId.make(`thread:latest-message:${name}`);
+    const message = (
+      thread: string,
+      name: string,
+      at: number,
+      fields: Partial<OrchestrationV2ConversationMessage> = {},
+    ) => {
+      const streaming = fields.streaming ?? false;
+      return store.apply({
+        id: EventId.make(`event:latest-message:${thread}:${name}:${streaming}`),
+        type: "message.updated",
+        threadId: threadOf(thread),
+        occurredAt: recordsAt(at),
+        payload: {
+          id: MessageId.make(`message:latest-message:${thread}:${name}`),
+          threadId: threadOf(thread),
+          runId: null,
+          nodeId: null,
+          role: "assistant",
+          text: name,
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+          createdAt: recordsAt(at),
+          updatedAt: recordsAt(streaming ? at : at + 1),
+          ...fields,
+          streaming,
+        },
+      });
+    };
+    const run = (
+      thread: string,
+      ordinal: number,
+      status: OrchestrationV2RunStatus,
+      started: boolean,
+    ) => {
+      const runId = RunId.make(`run:latest-message:${thread}:${ordinal}`);
+      const rootNodeId = NodeId.make(`node:latest-message:${thread}:${ordinal}`);
+      return store
+        .apply({
+          id: EventId.make(`event:latest-message:${thread}:run:${ordinal}`),
+          type: "run.created",
+          threadId: threadOf(thread),
+          runId,
+          nodeId: rootNodeId,
+          driver,
+          providerInstanceId,
+          occurredAt: recordsAt(ordinal),
+          payload: {
+            id: runId,
+            threadId: threadOf(thread),
+            ordinal,
+            providerInstanceId,
+            modelSelection,
+            providerThreadId: null,
+            userMessageId: MessageId.make(`message:latest-message:${thread}:hidden`),
+            rootNodeId,
+            activeAttemptId: null,
+            status,
+            requestedAt: recordsAt(ordinal),
+            startedAt: started ? recordsAt(ordinal) : null,
+            completedAt: status === "queued" ? null : recordsAt(ordinal),
+            checkpointId: null,
+            contextHandoffId: null,
+          },
+        })
+        .pipe(Effect.as(runId));
+    };
+    const previews = Effect.fnUntraced(function* (thread: string) {
+      const threadId = threadOf(thread);
+      const fromGet = yield* store.getThreadShell(threadId);
+      const fromSnapshot = (yield* store.getShellSnapshot()).threads.find(
+        (row) => row.id === threadId,
+      );
+      const fromMemory = ProjectionStore.threadShellFromProjection(
+        yield* store.getThreadProjection(threadId),
+      );
+      return [fromGet, fromSnapshot, fromMemory].map((shell) =>
+        shell?.latestVisibleMessage == null
+          ? null
+          : {
+              id: shell.latestVisibleMessage.id,
+              role: shell.latestVisibleMessage.role,
+              text: shell.latestVisibleMessage.text,
+              at: DateTime.formatIso(shell.latestVisibleMessage.updatedAt),
+            },
+      );
+    });
+    const shown = (thread: string, name: string, at: number, text = name) => {
+      const preview = {
+        id: MessageId.make(`message:latest-message:${thread}:${name}`),
+        role: "assistant" as const,
+        text,
+        at: DateTime.formatIso(recordsAt(at)),
+      };
+      return [preview, preview, preview];
+    };
+
+    yield* store.apply(recordsThreadCreated(threadOf("main")));
+    assert.deepEqual(yield* previews("main"), [null, null, null]);
+    yield* message("main", "ask", 1, { role: "user", text: "Fix the **tests**" });
+    yield* message("main", "reply", 2, { text: "## Done\n\nAll [green](https://ci.example/1)." });
+    yield* message("main", "next", 3, { text: "Still typing", streaming: true });
+    assert.deepEqual(yield* previews("main"), shown("main", "reply", 3, "Done All green."));
+    yield* message("main", "next", 3, { text: "Finished typing" });
+    assert.deepEqual(yield* previews("main"), shown("main", "next", 4, "Finished typing"));
+
+    // Each thread has a shown message, then a later one the transcript hides.
+    const created = (thread: string) =>
+      store.apply(recordsThreadCreated(threadOf(thread))).pipe(Effect.as(thread));
+    const hides = Effect.fnUntraced(function* (
+      thread: string,
+      fields: Partial<OrchestrationV2ConversationMessage>,
+    ) {
+      yield* message(thread, "kept", 1);
+      yield* message(thread, "hidden", 5, fields);
+      assert.deepEqual(yield* previews(thread), shown(thread, "kept", 2), thread);
+    });
+    for (const [thread, status, started] of [
+      ["rolled-back", "rolled_back", true],
+      ["queued", "queued", false],
+      ["cancelled-unstarted", "cancelled", false],
+    ] as const) {
+      yield* created(thread);
+      yield* hides(thread, { runId: yield* run(thread, 1, status, started) });
+    }
+    for (const text of [
+      ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      `Ultrathink:\n${ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`,
+      `ultrathink: ${ATTACHMENT_ONLY_BOOTSTRAP_PROMPT}`,
+    ]) {
+      yield* hides(yield* created(`placeholder:${text.length}`), { role: "user", text });
+    }
+    yield* hides(yield* created("idle-compaction"), {
+      role: "user",
+      text: ` ${IDLE_COMPACTION_TEXT.toUpperCase()}\n`,
+      idleCompaction: "beforeCacheExpires",
+    });
+    // Servers before `idleCompaction` marked their own compactions as agent-created.
+    yield* hides(yield* created("server-compaction"), {
+      role: "user",
+      text: IDLE_COMPACTION_TEXT,
+      createdBy: "agent",
+      creationSource: "server",
+    });
+    yield* hides(yield* created("system"), { role: "system", text: "Model switched" });
+
+    // A run that started before it was cancelled delivered its message.
+    yield* store.apply(recordsThreadCreated(threadOf("cancelled-started")));
+    yield* message("cancelled-started", "kept", 1);
+    const startedRun = yield* run("cancelled-started", 1, "cancelled", true);
+    yield* message("cancelled-started", "delivered", 5, { runId: startedRun });
+    assert.deepEqual(
+      yield* previews("cancelled-started"),
+      shown("cancelled-started", "delivered", 6),
+    );
+
+    // A placeholder an assistant wrote is not the attachment prompt; a /compact the user typed is shown.
+    yield* store.apply(recordsThreadCreated(threadOf("not-hidden")));
+    yield* message("not-hidden", "typed-compact", 1, { role: "user", text: IDLE_COMPACTION_TEXT });
+    const typed = {
+      id: MessageId.make("message:latest-message:not-hidden:typed-compact"),
+      role: "user" as const,
+      text: IDLE_COMPACTION_TEXT,
+      at: DateTime.formatIso(recordsAt(2)),
+    };
+    assert.deepEqual(yield* previews("not-hidden"), [typed, typed, typed]);
+    yield* message("not-hidden", "echo", 3, { text: ATTACHMENT_ONLY_BOOTSTRAP_PROMPT });
+    assert.deepEqual(
+      yield* previews("not-hidden"),
+      shown("not-hidden", "echo", 4, ATTACHMENT_ONLY_BOOTSTRAP_PROMPT),
+    );
+
+    // A quote reads as its words; its link alone can outrun the text head the row query reads.
+    const quoted = `${"é".repeat(90)} test`;
+    const quote = serializeAssistantCitation({
+      version: 1,
+      environmentId: EnvironmentId.make("environment:quoted"),
+      threadId: threadOf("quoted"),
+      messageId: MessageId.make("message:quoted"),
+      text: quoted,
+      start: 0,
+      end: quoted.length,
+      prefix: "",
+      suffix: "",
+    });
+    assert.isAbove(quote.length, 500);
+    yield* message(yield* created("quoted"), "ask", 1, { text: `${quote} still fails` });
+    assert.deepEqual(yield* previews("quoted"), shown("quoted", "ask", 2, `${quoted} still fails`));
+
+    // Messages created at the same instant: the larger id wins, whatever the write order.
+    yield* store.apply(recordsThreadCreated(threadOf("tie")));
+    yield* message("tie", "b", 1);
+    yield* message("tie", "a", 1);
+    assert.deepEqual(yield* previews("tie"), shown("tie", "b", 2));
   }).pipe(Effect.provide(layerTest)),
 );
 

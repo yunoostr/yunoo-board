@@ -16,6 +16,7 @@ import { pushEnvironment } from "../../state/push";
 import { ensureDecisionsChannel, pushPermissionAtom } from "./pushPermission";
 import {
   createPushRegistration,
+  DEFAULT_PUSH_KINDS,
   onlyTokenChanges,
   type PushRegistrationTarget,
 } from "./pushRegistration";
@@ -57,16 +58,20 @@ function pushLocale(language: string | undefined): PushLocale {
 
 const targetAtom = Atom.make((get): PushRegistrationTarget => {
   const preferences = get(mobilePreferencesAtom);
+  const settings = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
   return {
     granted: get(pushPermissionAtom) === "granted",
     environmentIds: get(connectedEnvironmentIdsAtom),
-    locale: pushLocale(AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined),
+    locale: pushLocale(settings?.language),
+    kinds: settings?.pushKinds ?? DEFAULT_PUSH_KINDS,
   };
 }).pipe(
   Atom.withEquality<PushRegistrationTarget>(
     (a, b) =>
       a.granted === b.granted &&
       a.locale === b.locale &&
+      a.kinds.length === b.kinds.length &&
+      a.kinds.every((kind, index) => kind === b.kinds[index]) &&
       a.environmentIds.length === b.environmentIds.length &&
       a.environmentIds.every((id, index) => id === b.environmentIds[index]),
   ),
@@ -119,6 +124,16 @@ export function installPushRegistration(): () => void {
     appState.remove();
     registration.dispose();
   };
+}
+
+/**
+ * Registers now with the current target and says whether every environment holds it. A build
+ * that cannot register at all (no EAS project) has nothing to confirm.
+ */
+export async function confirmPushRegistration(): Promise<boolean> {
+  if (easProjectId() === null) return true;
+  await registration.update(appAtomRegistry.get(targetAtom));
+  return registration.isRegistered();
 }
 
 /** Asks the environment to forget this phone before it is removed or switched off, giving up after a moment: it may not answer. */

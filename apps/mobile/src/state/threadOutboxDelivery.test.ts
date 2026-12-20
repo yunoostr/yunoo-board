@@ -4,6 +4,7 @@ import {
 } from "./acknowledged-thread-messages";
 import * as Effect from "effect/Effect";
 import {
+  BotId,
   CommandId,
   EnvironmentId,
   MessageId,
@@ -424,6 +425,34 @@ describe("thread outbox recovery rollback", () => {
           `${message.environmentId}:${message.threadId}`
         ],
       ).toEqual({ kind: "failed", message, reason: "rejected by server" });
+    }),
+  );
+
+  it.effect("keeps a task's bot on its recovered draft, so a retry still goes to it", () =>
+    Effect.gen(function* () {
+      const message: QueuedThreadMessage = {
+        ...queuedMessage({ messageId: "message-bot-restore", text: "add a test for clampYear" }),
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+        creation: {
+          projectId: ProjectId.make("project-1"),
+          workspaceMode: "local",
+          branch: null,
+          worktreePath: null,
+          botId: BotId.make("arthur"),
+        },
+      };
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+
+      expect(yield* restoreRejectedQueuedMessage(message, "rejected by server")).toBe("restored");
+
+      expect(
+        composerDrafts.getComposerDraftSnapshot(`new-task:restored-${message.messageId}`).project,
+      ).toEqual({
+        environmentId: message.environmentId,
+        projectId: message.creation!.projectId,
+        createdAt: message.createdAt,
+        botId: "arthur",
+      });
     }),
   );
 

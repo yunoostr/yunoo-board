@@ -19,6 +19,7 @@ import {
   dedupeSubagentBodies,
   dedupeTurnItemBodies,
 } from "@yunoo/shared/orchestrationV2DedupedBodies";
+import { assistantCitationsToPlainText } from "@yunoo/shared/assistantCitations";
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@yunoo/shared/mcpApp";
 import {
   commandIndicatesFailure,
@@ -56,11 +57,22 @@ function isSettledTurnItemStatus(status: OrchestrationV2TurnItemStatus): boolean
 
 const previewGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+const isPrintableAscii = (code: number) => code >= 0x20 && code <= 0x7e;
+
 function cutPreviewGraphemes(text: string, limit: number): string {
-  const boundaries = [0];
-  for (const { index, segment } of previewGraphemes.segment(text)) {
-    if (index + segment.length > limit) break;
-    boundaries.push(index + segment.length);
+  // Two printable ASCII characters always have a grapheme break between them, so segmenting
+  // can start there instead of at the start of the text: shell rows cut one per thread.
+  let from = Math.max(0, limit - 16);
+  while (
+    from > 0 &&
+    !(isPrintableAscii(text.charCodeAt(from - 1)) && isPrintableAscii(text.charCodeAt(from)))
+  ) {
+    from--;
+  }
+  const boundaries = [from];
+  for (const { index, segment } of previewGraphemes.segment(text.slice(from))) {
+    if (from + index + segment.length > limit) break;
+    boundaries.push(from + index + segment.length);
   }
   // Segmenter splits some dependent vowel signs (Myanmar ါ) off their letter; drop the letter too.
   let end = boundaries.pop() ?? 0;
@@ -101,6 +113,35 @@ function compactReasoningPreview(value: string, maxChars: number): string {
   }
   const bodyPreview = compactSingleLinePreview(rest, remaining);
   return bodyPreview.length === 0 ? heading : `${heading}\n${bodyPreview}`;
+}
+
+const MESSAGE_PREVIEW_CHARS = 140;
+const CODE_FENCE = /^ {0,3}(?:`{3,}|~{3,})/;
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+
+/** A message as a thread row shows it: one line of plain text, cut near 140 characters. */
+export function messagePreviewText(markdown: string): string {
+  const code: Array<string> = [];
+  const plain = assistantCitationsToPlainText(markdown)
+    .split(/\r\n?|\n/)
+    .filter((line) => !CODE_FENCE.test(line) && !TABLE_RULE.test(line))
+    .map((line) => {
+      const content = line
+        .replace(/^\s*(?:>\s?)+/, "")
+        .replace(/^\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, "");
+      return content.trimStart().startsWith("|") ? content.replaceAll("|", " ") : content;
+    })
+    .join("\n")
+    .replace(/(`+)(.+?)\1/g, (_match, _ticks, inner: string) => `\0${code.push(inner) - 1}\0`)
+    .replace(MARKDOWN_LINK, "$1")
+    .replace(/<(https?:\/\/[^>\s]+)>/g, "$1")
+    .replace(/<\/?[a-zA-Z][^>\n]*>/g, " ")
+    .replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    // Not inside snake_case words, after a path separator, or in a `*.ts` glob.
+    .replace(/(?<![\p{L}\p{N}*\\/])(?!\*\.)([*_])(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}*])/gu, "$2")
+    .replace(/\\([\\`*_{}[\]()#+\-.!~|>])/g, "$1")
+    .replace(/\0(\d+)\0/g, (_match, index: string) => code[Number(index)] ?? "");
+  return compactSingleLinePreview(plain, MESSAGE_PREVIEW_CHARS);
 }
 
 function computeCheckpointFilesTotal(
