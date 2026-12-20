@@ -37,7 +37,7 @@ const EXPO_ACCESS_TOKEN = Config.Redacted("YUNOO_EXPO_ACCESS_TOKEN").pipe(Config
 
 // The kind and a decision's bot name travel: the text of a decision or pull request never goes to Expo, Apple or Google.
 const TITLES: Record<PushKind, Record<PushLocale, string>> = {
-  decision: { en: "A decision is waiting for you", fr: "Une décision t'attend" },
+  decision: { en: "A decision is waiting for you", fr: "Une décision vous attend" },
   "pull-request-ready": { en: "A pull request is ready", fr: "Une PR est prête" },
 };
 

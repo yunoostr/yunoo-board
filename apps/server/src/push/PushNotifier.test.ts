@@ -305,7 +305,7 @@ describe("PushNotifier", () => {
         [
           {
             to: token("decisions-fr"),
-            title: "Une décision t'attend",
+            title: "Une décision vous attend",
             badge: 1,
             sound: "default",
             channelId: "decisions",
@@ -345,8 +345,8 @@ describe("PushNotifier", () => {
       const titles = expo.sends().map((batch) => batch.map((message) => message.title));
       assert.deepStrictEqual(titles, [
         ["Ada is waiting for your decision", "Ada attend votre décision"],
-        ["A decision is waiting for you", "Une décision t'attend"],
-        ["A decision is waiting for you", "Une décision t'attend"],
+        ["A decision is waiting for you", "Une décision vous attend"],
+        ["A decision is waiting for you", "Une décision vous attend"],
       ]);
       assert.notInclude(JSON.stringify(expo.sends()), "Secret");
     }).pipe(Effect.provide(storeLayer)),
