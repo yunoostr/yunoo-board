@@ -110,6 +110,7 @@
     "@yunoo/tailscale": "workspace:*",
     "@yunoo/web": "workspace:*",
     "graphql": "16.14.1",
+    "gt-i18n": "2.0.0-samsara.15",
     "vite-plus": "catalog:"
   },
   "engines": {

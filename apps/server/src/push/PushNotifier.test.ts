@@ -384,6 +384,44 @@ describe("PushNotifier", () => {
     }).pipe(Effect.provide(storeLayer)),
   );
 
+  it.effect("writes the sentences the app makes in the phone's language", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("en", { kinds: ["decision"] });
+      yield* registerPhone("fr", { locale: "fr", kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service);
+
+      const command = {
+        ...question("command"),
+        botId: BotId.make("ada"),
+        ask: { type: "approve" },
+      } as const;
+      const plan = {
+        ...question("plan"),
+        ask: { type: "approve-plan", identifier: "YB-1" },
+      } as const;
+      const merge = { ...question("merge"), ask: { type: "merge", number: 7 } } as const;
+      const missing = {
+        ...question("missing"),
+        botId: BotId.make("gone"),
+        ask: { type: "approve" },
+      } as const;
+      const kept = [command, plan, merge, missing] as const;
+      for (const [index] of kept.entries()) yield* inbox.set(kept.slice(0, index + 1));
+
+      assert.deepStrictEqual(
+        expo.sends().map((batch) => batch.map((message) => message.body)),
+        [
+          ["Let Ada run this command?", "Laisser Ada lancer cette commande ?"],
+          ["Approve the plan for YB-1?", "Approuver le plan de YB-1 ?"],
+          ["Merge PR #7?", "Merger la PR #7 ?"],
+          ["Let a bot run this command?", "Laisser un bot lancer cette commande ?"],
+        ],
+      );
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
   it.effect("sends nothing for what the inbox held before the server started", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(Date.parse(NOW));

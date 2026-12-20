@@ -27,6 +27,7 @@ import * as Bots from "../bots/Bots.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PushDevices from "./PushDevices.ts";
+import { resolverFor } from "./pushCopy.ts";
 
 export const EXPO_SEND_URL = "https://exp.host/--/api/v2/push/send";
 export const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
@@ -250,12 +251,16 @@ export const start = Effect.gen(function* () {
     ).pipe(Effect.map((entries) => new Map(entries.filter((entry) => entry !== null))));
   };
 
-  // The question as the inbox row shows it. Its generated sentences stay English: the server has no catalogs.
-  const bodyOf = (item: InboxItem, names: ReadonlyMap<BotId, string>) =>
+  // The question as the inbox row shows it, in the phone's language for the sentences the app writes.
+  const bodyOf = (item: InboxItem, names: ReadonlyMap<BotId, string>, locale: PushLocale) =>
     headline(
       item.kind === "pr-ready"
         ? item.pullRequest.title
-        : inboxAskText(item, (id) => (id === null ? null : (names.get(id) ?? null))).question,
+        : inboxAskText(
+            item,
+            (id) => (id === null ? null : (names.get(id) ?? null)),
+            resolverFor(locale),
+          ).question,
     );
 
   const notify = (item: InboxItem, kind: PushKind, count: number) =>
@@ -263,19 +268,21 @@ export const start = Effect.gen(function* () {
       Effect.map(([phones, names]) => {
         const botName =
           kind === "decision" && item.botId !== null ? names.get(item.botId) : undefined;
-        const body = bodyOf(item, names);
-        return phones.map((phone): ExpoMessage => ({
-          to: phone.token,
-          title:
-            botName === undefined
-              ? TITLES[kind][phone.locale]
-              : BOT_DECISION_TITLES[phone.locale](botName),
-          ...(body === "" ? {} : { body }),
-          badge: count,
-          sound: "default",
-          channelId: ANDROID_CHANNEL,
-          data: { environmentId, itemId: item.id, threadId: item.threadId },
-        }));
+        return phones.map((phone): ExpoMessage => {
+          const body = bodyOf(item, names, phone.locale);
+          return {
+            to: phone.token,
+            title:
+              botName === undefined
+                ? TITLES[kind][phone.locale]
+                : BOT_DECISION_TITLES[phone.locale](botName),
+            ...(body === "" ? {} : { body }),
+            badge: count,
+            sound: "default",
+            channelId: ANDROID_CHANNEL,
+            data: { environmentId, itemId: item.id, threadId: item.threadId },
+          };
+        });
       }),
     );
 
