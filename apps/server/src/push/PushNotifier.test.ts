@@ -6,6 +6,7 @@ import {
   type InboxEvent,
   type InboxItem,
   InboxItemId,
+  type InboxQuestionItem,
   inboxBadgeCount,
   ProjectId,
   type PushKind,
@@ -193,7 +194,7 @@ const base = (name: string, createdAt: string) => ({
   readAt: null,
   doneAt: null,
 });
-const question = (name: string, createdAt = NOW): InboxItem => ({
+const question = (name: string, createdAt = NOW): InboxQuestionItem => ({
   ...base(name, createdAt),
   kind: "question",
   requestId: RuntimeRequestId.make(`request:${name}`),
@@ -441,12 +442,72 @@ describe("PushNotifier", () => {
 
       const bare = { ...question("bare"), summary: "" };
       yield* inbox.set([bare]);
+      assert.deepStrictEqual(expo.sends(), []);
+      yield* TestClock.adjust(PushNotifier.HEADLINE_WAIT);
+      yield* settle;
 
       assert.deepStrictEqual(
         expo.sends().map((batch) => batch.map((m) => m.body)),
         [[undefined]],
       );
       assert.notInclude(JSON.stringify(expo.sends()), "Secret task title");
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("waits for a question's card, which the inbox reads just after the request", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("fr", { locale: "fr", kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service);
+
+      // runtime-request.updated, then turn-item.updated with the card, a few milliseconds apart.
+      const asked = { ...question("asked"), botId: BotId.make("ada"), summary: "" };
+      yield* inbox.set([asked]);
+      assert.deepStrictEqual(expo.sends(), []);
+      const text = "Which database should the cache use?";
+      const carded: InboxQuestionItem = {
+        ...asked,
+        summary: text,
+        questions: [
+          {
+            id: "db",
+            header: "Database",
+            question: text,
+            options: [{ label: "SQLite", description: "Local file" }],
+          },
+        ],
+      };
+      yield* inbox.set([carded]);
+      yield* TestClock.adjust(PushNotifier.HEADLINE_WAIT);
+      yield* settle;
+      yield* inbox.set([{ ...carded, readAt: NOW }]);
+
+      assert.deepStrictEqual(
+        expo
+          .sends()
+          .map((batch) => batch.map(({ title, body, badge }) => ({ title, body, badge }))),
+        [[{ title: "Ada attend votre décision", body: text, badge: 1 }]],
+      );
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("sends nothing for a question answered while it waited for its card", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("en", { kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service);
+
+      yield* inbox.set([{ ...question("asked"), summary: "" }]);
+      yield* inbox.set([]);
+      yield* TestClock.adjust(PushNotifier.HEADLINE_WAIT);
+      yield* settle;
+
+      assert.deepStrictEqual(
+        expo.sends().flatMap((batch) => batch.filter((message) => message.title !== undefined)),
+        [],
+      );
     }).pipe(Effect.provide(storeLayer)),
   );
 
