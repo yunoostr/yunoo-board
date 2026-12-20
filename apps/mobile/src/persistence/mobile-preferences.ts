@@ -23,6 +23,7 @@ import {
   IssueListState,
   type ProviderInstanceId,
   PullRequestMergeMethod,
+  PushKinds,
   type SidebarProjectGroupingMode,
 } from "@yunoo/contracts";
 import { ToolCallVisibility } from "@yunoo/contracts/settings";
@@ -138,6 +139,8 @@ export interface Preferences {
   readonly pullRequestActivityVisibility?: PullRequestActivityVisibility;
   readonly pullRequestMergeMethod?: PullRequestMergeMethod;
   readonly liveActivitiesEnabled?: boolean;
+  /** The notification kinds the phone asks each environment to send; unset means all. */
+  readonly pushKinds?: PushKinds;
   readonly themeId?: MobileThemeId;
   readonly lightThemeId?: MobileThemeId;
   readonly darkThemeId?: MobileThemeId;
@@ -233,6 +236,7 @@ export class MobilePreferencesStore extends Context.Service<
 const isReadAloudSettings = Schema.is(ReadAloudSettings);
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 const isPullRequestMergeMethod = Schema.is(PullRequestMergeMethod);
+const isPushKinds = Schema.is(PushKinds);
 
 function sanitizePreferences(parsed: Preferences): Preferences {
   const preferences: {
@@ -245,6 +249,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     pullRequestActivityVisibility?: PullRequestActivityVisibility;
     pullRequestMergeMethod?: PullRequestMergeMethod;
     liveActivitiesEnabled?: boolean;
+    pushKinds?: PushKinds;
     themeId?: MobileThemeId;
     lightThemeId?: MobileThemeId;
     darkThemeId?: MobileThemeId;
@@ -326,6 +331,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   if (typeof parsed.liveActivitiesEnabled === "boolean") {
     preferences.liveActivitiesEnabled = parsed.liveActivitiesEnabled;
   }
+  if (isPushKinds(parsed.pushKinds)) preferences.pushKinds = [...new Set(parsed.pushKinds)];
   if (
     typeof parsed.themeId === "string" &&
     (MOBILE_THEME_IDS as readonly string[]).includes(parsed.themeId)
