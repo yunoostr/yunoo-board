@@ -23,7 +23,7 @@ import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { formatBotTime } from "./bots-list.logic";
-import { useWithoutBotRowActions, useWithoutBotRowSelection } from "./useWithoutBotRows";
+import { useThreadRowActions, useThreadRowSelection } from "./useWithoutBotRows";
 
 /** What a row's face needs besides the thread, worked out once for the swipe actions and the menu. */
 export interface ThreadGestureRowInfo {
@@ -84,13 +84,17 @@ export function ThreadGestureRow(props: {
   readonly showEnvironment: boolean;
   /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
   readonly hideNewThreadOnBranch?: boolean;
+  /** The thread open next to the list (a wide screen), whose row is highlighted. */
+  readonly selected?: boolean;
+  /** Opens the thread; the list's own when absent. */
+  readonly onSelectThread?: (thread: EnvironmentThreadShell) => void;
   /** What a screen reader says for the row, given its state; the thread list's own when absent. */
   readonly accessibilityLabel?: (info: ThreadGestureRowInfo) => string;
   readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
 }) {
   const { thread, now } = props;
-  const actions = useWithoutBotRowActions();
-  const selection = useWithoutBotRowSelection();
+  const actions = useThreadRowActions();
+  const selection = useThreadRowSelection();
   const rowLayout = useThreadRowLayout();
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const permissions: ThreadRowPermissions =
@@ -150,7 +154,8 @@ export function ThreadGestureRow(props: {
       multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
       onStartMultiSelect={selection.start}
       onToggleMultiSelect={selection.toggle}
-      onSelectThread={actions.openThread}
+      selected={props.selected}
+      onSelectThread={props.onSelectThread ?? actions.openThread}
       onOpenThreadPullRequests={actions.openThreadPullRequests}
       onDeleteThread={actions.confirmDeleteThread}
       onNewThreadOnBranch={actions.newThreadOnBranch}

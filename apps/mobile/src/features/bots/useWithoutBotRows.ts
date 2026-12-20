@@ -132,7 +132,7 @@ export function useWithoutBotSection(
 }
 
 /** What a row of the section does, shared by its rows so each swipe closes the one before. */
-export interface WithoutBotRowActions extends ThreadActions {
+export interface ThreadRowActions extends ThreadActions {
   readonly openThread: (thread: EnvironmentThreadShell) => void;
   readonly newThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly openThreadPullRequests: ReturnType<typeof useOpenThreadPullRequests>;
@@ -145,25 +145,25 @@ export interface WithoutBotRowActions extends ThreadActions {
 }
 
 /** Whether threads are being selected, and which ones are. */
-export interface WithoutBotRowSelection {
+export interface ThreadRowSelection {
   readonly mode: boolean;
   readonly selectedKeys: ReadonlySet<string>;
   readonly start: (thread: EnvironmentThreadShell) => void;
   readonly toggle: (thread: EnvironmentThreadShell) => void;
 }
 
-export const WithoutBotRowSelectionContext = createContext<WithoutBotRowSelection | null>(null);
+export const ThreadRowSelectionContext = createContext<ThreadRowSelection | null>(null);
 
-export function useWithoutBotRowSelection(): WithoutBotRowSelection {
-  const selection = use(WithoutBotRowSelectionContext);
+export function useThreadRowSelection(): ThreadRowSelection {
+  const selection = use(ThreadRowSelectionContext);
   if (selection === null) throw new Error("A row of the threads without a bot needs its provider.");
   return selection;
 }
 
-export const WithoutBotRowActionsContext = createContext<WithoutBotRowActions | null>(null);
+export const ThreadRowActionsContext = createContext<ThreadRowActions | null>(null);
 
-export function useWithoutBotRowActions(): WithoutBotRowActions {
-  const actions = use(WithoutBotRowActionsContext);
+export function useThreadRowActions(): ThreadRowActions {
+  const actions = use(ThreadRowActionsContext);
   if (actions === null) throw new Error("A row of the threads without a bot needs its provider.");
   return actions;
 }
@@ -221,7 +221,7 @@ export function useWithoutBotRows(input: {
   const onSwipeableClose = useStableCallback((methods: SwipeableMethods) => {
     if (openSwipeableRef.current === methods) openSwipeableRef.current = null;
   });
-  const actions: WithoutBotRowActions = {
+  const actions: ThreadRowActions = {
     ...threadActions,
     openThread,
     newThreadOnBranch,
