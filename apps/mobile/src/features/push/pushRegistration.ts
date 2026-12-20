@@ -9,8 +9,12 @@ import {
 
 import { coalescedRun } from "../../lib/coalescedRun";
 
-/** After a failed attempt, the phone leaves that token or environment alone this long. */
-const REST_AFTER_FAILURE_MS = 45_000;
+/** After a failed attempt, the phone leaves that token or environment alone this long; each failure in a row lengthens it, up to the last. */
+const REST_AFTER_FAILURES_MS = [45_000, 120_000, 300_000] as const;
+
+function restAfter(failuresInARow: number): number {
+  return REST_AFTER_FAILURES_MS[Math.min(failuresInARow, REST_AFTER_FAILURES_MS.length) - 1] ?? 0;
+}
 
 /** Both kinds are on until the phone's owner turns one off. */
 export const DEFAULT_PUSH_KINDS: PushKinds = PushKind.literals;
@@ -43,14 +47,19 @@ export interface PushRegistrationTarget {
   readonly kinds: PushKinds;
 }
 
+/** "unsupported": the server predates push registration, so it sends this phone nothing. */
+export type PushRegisterOutcome = "registered" | "failed" | "unsupported";
+
 export interface PushRegistrationDeps {
   readonly platform: PushPlatform;
   /** Null when the build has no EAS project or the system gave no token. */
   readonly getToken: () => Promise<string | null>;
   /** Calls the listener when the system hands out a new token. */
   readonly onTokenChange: (listener: () => void) => () => void;
-  /** True once the environment holds the registration. */
-  readonly register: (environmentId: EnvironmentId, input: PushRegisterInput) => Promise<boolean>;
+  readonly register: (
+    environmentId: EnvironmentId,
+    input: PushRegisterInput,
+  ) => Promise<PushRegisterOutcome>;
   readonly unregister: (environmentId: EnvironmentId, token: string) => Promise<void>;
   readonly now?: () => number;
 }
@@ -58,7 +67,7 @@ export interface PushRegistrationDeps {
 /**
  * Keeps this phone registered with every environment that answers: once permission is granted,
  * again after a reconnection, a new token, a language change or a change of kinds. A failed
- * attempt rests, then one timer runs it again for as long as the target still asks for that
+ * attempt rests (longer after each failure in a row), then one timer runs it again for as long as the target still asks for that
  * environment, since a machine that stays connected announces no change.
  */
 export function createPushRegistration(deps: PushRegistrationDeps) {
@@ -74,6 +83,12 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
   // Environments being asked to forget the phone: a recomputed target must not register them again.
   const retiring = new Set<EnvironmentId>();
   const resting = new Map<EnvironmentId, number>();
+  // Servers that do not know push registration, until they leave the target: a reconnection, which
+  // is also how an updated server comes back, asks them again.
+  const unsupported = new Set<EnvironmentId>();
+  // Failures in a row, reset by the first success: a machine that keeps refusing is asked less often.
+  const failures = new Map<EnvironmentId, number>();
+  let tokenFailures = 0;
   let tokenRestsUntil = 0;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
@@ -84,7 +99,10 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     const generation = tokenGeneration;
     const fetched = await deps.getToken();
     if (generation !== tokenGeneration) return null;
-    if (fetched === null) tokenRestsUntil = now() + REST_AFTER_FAILURE_MS;
+    if (fetched === null) {
+      tokenFailures += 1;
+      tokenRestsUntil = now() + restAfter(tokenFailures);
+    } else tokenFailures = 0;
     token = fetched;
     return token;
   };
@@ -115,7 +133,13 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
       if (!environmentIds.includes(environmentId)) registered.delete(environmentId);
     }
     for (const environmentId of resting.keys()) {
-      if (!environmentIds.includes(environmentId)) resting.delete(environmentId);
+      if (!environmentIds.includes(environmentId)) {
+        resting.delete(environmentId);
+        failures.delete(environmentId);
+      }
+    }
+    for (const environmentId of unsupported) {
+      if (!environmentIds.includes(environmentId)) unsupported.delete(environmentId);
     }
     if (!granted || environmentIds.length === 0 || now() < tokenRestsUntil) return;
     const current = await currentToken();
@@ -126,18 +150,28 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
         .filter(
           (environmentId) =>
             !retiring.has(environmentId) &&
+            !unsupported.has(environmentId) &&
             registered.get(environmentId) !== registration &&
             now() >= (resting.get(environmentId) ?? 0),
         )
         .map(async (environmentId) => {
-          const done = await deps.register(environmentId, {
+          const outcome = await deps.register(environmentId, {
             token: current,
             platform: deps.platform,
             locale,
             kinds,
           });
-          if (!done) resting.set(environmentId, now() + REST_AFTER_FAILURE_MS);
-          else if (token === current) registered.set(environmentId, registration);
+          if (outcome === "unsupported") {
+            unsupported.add(environmentId);
+            failures.delete(environmentId);
+          } else if (outcome === "registered") failures.delete(environmentId);
+          else {
+            const inARow = (failures.get(environmentId) ?? 0) + 1;
+            failures.set(environmentId, inARow);
+            resting.set(environmentId, now() + restAfter(inARow));
+          }
+          if (outcome === "registered" && token === current)
+            registered.set(environmentId, registration);
         }),
     );
   };
@@ -148,7 +182,9 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     token = null;
     tokenGeneration += 1;
     tokenRestsUntil = 0;
+    tokenFailures = 0;
     resting.clear();
+    failures.clear();
     registered.clear();
     void run();
   });
@@ -159,13 +195,18 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
       target = next;
       return run();
     },
-    /** True when every environment of the target holds the registration as it stands now. */
+    /**
+     * True when every environment that knows push registration holds it as it stands now, and at
+     * least one does: an older server is a machine without notifications, not a failure.
+     */
     isRegistered: (): boolean => {
       const { granted, environmentIds, locale, kinds } = target;
       if (!granted || environmentIds.length === 0) return true;
+      const supported = environmentIds.filter((environmentId) => !unsupported.has(environmentId));
+      if (supported.length === 0) return false;
       if (token === null) return false;
       const key = registrationKey(token, locale, kinds);
-      return environmentIds.every((environmentId) => registered.get(environmentId) === key);
+      return supported.every((environmentId) => registered.get(environmentId) === key);
     },
     /** Best effort, before the environment is removed or switched off. */
     unregister: async (environmentId: EnvironmentId) => {

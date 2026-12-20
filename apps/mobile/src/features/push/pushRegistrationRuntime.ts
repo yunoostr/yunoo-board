@@ -1,5 +1,5 @@
 import { resolveLocaleSelection } from "@yunoo/client-runtime/locales";
-import { runAtomCommand } from "@yunoo/client-runtime/state/runtime";
+import { runAtomCommand, serverFeatureStatus } from "@yunoo/client-runtime/state/runtime";
 import type { EnvironmentId, PushLocale } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import Constants from "expo-constants";
@@ -91,17 +91,24 @@ const registration = createPushRegistration({
       appAtomRegistry,
       pushEnvironment.register,
       { environmentId, input },
-      { reportFailure: false },
+      // A server that predates the method answers with a defect the app has no use to shout about.
+      { reportFailure: false, reportDefect: false },
     );
-    pushDebug.log("push.register", { environmentId, ok: result._tag === "Success" });
-    return result._tag === "Success";
+    const outcome =
+      result._tag === "Success"
+        ? "registered"
+        : serverFeatureStatus(result) === "unsupported"
+          ? "unsupported"
+          : "failed";
+    pushDebug.log("push.register", { environmentId, outcome });
+    return outcome;
   },
   unregister: async (environmentId, token) => {
     await runAtomCommand(
       appAtomRegistry,
       pushEnvironment.unregister,
       { environmentId, input: { token } },
-      { reportFailure: false },
+      { reportFailure: false, reportDefect: false },
     );
   },
 });

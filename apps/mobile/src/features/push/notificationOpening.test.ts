@@ -21,6 +21,7 @@ const destination = (
     environment: linked,
     phase: "connected",
     listLoaded: true,
+    waitedTooLong: false,
     item: open,
     ...input,
   });
@@ -84,6 +85,15 @@ describe("notificationDestination", () => {
   });
   it("waits for the list of a connected machine", () => {
     expect(destination({ item: null, listLoaded: false })).toBe("wait");
+  });
+  it("opens the item's page, which shows loading or the failure, once the list took too long", () => {
+    expect(destination({ item: null, listLoaded: false, waitedTooLong: true })).toBe("item");
+  });
+  it("does not let a slow list overrule what is known", () => {
+    expect(destination({ item: done, waitedTooLong: true })).toBe("thread");
+    expect(destination({ item: null, listLoaded: true, waitedTooLong: true })).toBe("thread");
+    expect(destination({ environment: null, item: null, waitedTooLong: true })).toBe("inbox");
+    expect(destination({ connectionsReady: false, waitedTooLong: true })).toBe("wait");
   });
 });
 

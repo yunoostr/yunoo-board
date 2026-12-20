@@ -19,7 +19,8 @@ export type NotificationDestination = "wait" | "item" | "thread" | "inbox";
 /**
  * Where a tap on a notification leads: the item's page; its chat when the item is done or its
  * machine's list no longer holds it; the Inbox tab when the environment is no longer linked. A
- * machine that does not answer cannot tell, so the item's page shows that instead of a guess.
+ * machine that does not answer cannot tell, and neither can one whose list is too slow to come
+ * (`waitedTooLong`): the item's page shows loading or the failure instead of a guess.
  */
 export function notificationDestination(input: {
   readonly connectionsReady: boolean;
@@ -27,14 +28,20 @@ export function notificationDestination(input: {
   readonly environment: { readonly enabled: boolean } | null;
   readonly phase: EnvironmentConnectionPhase | null;
   readonly listLoaded: boolean;
+  /** The wait for the list ran out. */
+  readonly waitedTooLong: boolean;
   readonly item: Pick<InboxItem, "doneAt"> | null;
 }): NotificationDestination {
   if (!input.connectionsReady) return "wait";
   if (input.environment === null || !input.environment.enabled) return "inbox";
   if (input.item !== null) return input.item.doneAt === null ? "item" : "thread";
   if (input.phase !== null && isEnvironmentAway(input.phase)) return "item";
-  return input.listLoaded ? "thread" : "wait";
+  if (input.listLoaded) return "thread";
+  return input.waitedTooLong ? "item" : "wait";
 }
+
+/** How long a tap waits for a connected machine's list before opening the item's page. */
+export const LIST_WAIT_LIMIT_MS = 6_000;
 
 /** True the first time an id is seen: the system hands the same tap over again on each launch. */
 export function firstTimeSeen(): (id: string) => boolean {
