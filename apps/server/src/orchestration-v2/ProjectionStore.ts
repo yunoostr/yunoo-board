@@ -5,9 +5,10 @@ import {
   applyOrchestrationV2ThreadVisit,
 } from "@yunoo/contracts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
-import { projectTurnItemForWire } from "./WireProjection.ts";
+import { messagePreviewText, projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
+import { isAttachmentOnlyBootstrapPrompt } from "@yunoo/shared/composerContextReferences";
 import * as NodeSqliteClient from "@yunoo/shared/nodeSqliteClient";
 import { makeThreadFind } from "./ThreadFind.ts";
 import { unsentManualContinuationSource } from "@yunoo/shared/orchestrationV2ManualContinuation";
@@ -118,7 +119,7 @@ import {
   DEFERRED_COMMAND_MESSAGE_CONDITION,
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
-import { readableSearchText } from "./messageSearchIndex.ts";
+import { nonPlaceholderMessageCondition, readableSearchText } from "./messageSearchIndex.ts";
 import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
@@ -1461,6 +1462,10 @@ type ShellThreadRow = {
   readonly pending_link_request_payload_json: string | null;
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
+  readonly latest_message_id: string | null;
+  readonly latest_message_role: string | null;
+  readonly latest_message_text: string | null;
+  readonly latest_message_updated_at: string | null;
   readonly has_actionable_proposed_plan: number;
 };
 
@@ -2043,6 +2048,50 @@ const waitsOnUser = (
 const linkCardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
   movedOnAt === null || !DateTime.isGreaterThan(movedOnAt, item.startedAt ?? item.updatedAt);
 
+/** The newest finished user or assistant message the transcript shows; mirrors the shell row query. */
+function latestVisibleMessageOf(
+  projection: OrchestrationV2ThreadProjection,
+): OrchestrationV2ThreadShell["latestVisibleMessage"] {
+  const hiddenRunIds = new Set(
+    projection.runs
+      .filter(
+        (run) =>
+          run.status === "rolled_back" ||
+          run.status === "queued" ||
+          (run.status === "cancelled" && run.startedAt == null),
+      )
+      .map((run) => run.id),
+  );
+  let latest: OrchestrationV2ThreadProjection["messages"][number] | null = null;
+  for (const message of projection.messages) {
+    if (
+      message.streaming ||
+      message.role === "system" ||
+      idleCompactionOf(message) !== undefined ||
+      (message.role === "user" && isAttachmentOnlyBootstrapPrompt(message.text)) ||
+      (message.runId !== null && hiddenRunIds.has(message.runId))
+    ) {
+      continue;
+    }
+    const order =
+      latest === null
+        ? 1
+        : DateTime.toEpochMillis(message.createdAt) - DateTime.toEpochMillis(latest.createdAt) ||
+          (message.id > latest.id ? 1 : -1);
+    if (order > 0) latest = message;
+  }
+  if (latest === null) return null;
+  // The row query's head: the first 500 characters (SQLite counts code points) of the readable text.
+  const readable = readableSearchText(latest.text) ?? latest.text;
+  const head = Array.from(readable.slice(0, 1000)).slice(0, 500).join("");
+  return {
+    id: latest.id,
+    role: latest.role,
+    text: messagePreviewText(head),
+    updatedAt: latest.updatedAt,
+  };
+}
+
 export function threadShellFromProjection(
   projection: OrchestrationV2ThreadProjection,
 ): OrchestrationV2ThreadShell {
@@ -2207,9 +2256,7 @@ export function threadShellFromProjection(
       providerSession?.lastError ?? null,
     ),
     pendingRuntimeRequest,
-    // Thread detail owns message bodies. Keeping them out of shell rows makes
-    // initial hydration and streaming updates independent of transcript size.
-    latestVisibleMessage: null,
+    latestVisibleMessage: latestVisibleMessageOf(projection),
     latestUserMessageAt: latestUserMessage?.updatedAt ?? null,
     latestUserAuthoredMessageAt,
     hasActionableProposedPlan: projection.plans.some(
@@ -2356,6 +2403,7 @@ type ShellThreadState = {
   readonly lastErrorCode: OrchestrationV2ThreadShell["lastErrorCode"];
   readonly usageLimitResetAt: OrchestrationV2ThreadShell["usageLimitResetAt"];
   readonly pendingRuntimeRequest: OrchestrationV2PendingRuntimeRequestSummary | null;
+  readonly latestVisibleMessage: OrchestrationV2ThreadShell["latestVisibleMessage"];
   readonly latestUserMessageAt: DateTime.Utc | null;
   readonly latestUserAuthoredMessageAt: DateTime.Utc | null;
   readonly hasActionableProposedPlan: boolean;
@@ -2540,7 +2588,7 @@ function shellFromState(input: {
     lastErrorCode: input.state.lastErrorCode,
     usageLimitResetAt: input.state.usageLimitResetAt,
     pendingRuntimeRequest: input.state.pendingRuntimeRequest,
-    latestVisibleMessage: null,
+    latestVisibleMessage: input.state.latestVisibleMessage,
     latestUserMessageAt: input.state.latestUserMessageAt,
     latestUserAuthoredMessageAt: input.state.latestUserAuthoredMessageAt,
     hasActionableProposedPlan: input.state.hasActionableProposedPlan,
@@ -10638,6 +10686,14 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_user_authored_message_at,
+              latest_message.message_id AS latest_message_id,
+              latest_message.role AS latest_message_role,
+              -- A row previews one line: the head of the text is enough.
+              substr(
+                COALESCE(latest_message.search_text, json_extract(latest_message.payload_json, '$.text')),
+                1, 500
+              ) AS latest_message_text,
+              latest_message.updated_at AS latest_message_updated_at,
               EXISTS (
                 SELECT 1
                 FROM orchestration_v2_projection_plans plan
@@ -10658,6 +10714,30 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             )
             LEFT JOIN orchestration_v2_projection_runs presented
               ON presented.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
+            -- Mirrors latestVisibleMessageOf.
+            LEFT JOIN orchestration_v2_projection_messages latest_message
+              ON latest_message.message_id = (
+                SELECT message.message_id
+                FROM orchestration_v2_projection_messages message
+                WHERE message.thread_id = t.thread_id
+                  AND message.streaming = 0
+                  AND message.role IN ('user', 'assistant')
+                  AND NOT ${isIdleCompactionMessage("message")}
+                  AND (message.role = 'assistant' OR ${nonPlaceholderMessageCondition(sql, "message")})
+                  AND NOT EXISTS (
+                    SELECT 1 FROM orchestration_v2_projection_runs hidden
+                    WHERE hidden.run_id = message.run_id
+                      AND (
+                        hidden.status IN ('rolled_back', 'queued')
+                        OR (
+                          hidden.status = 'cancelled'
+                          AND json_extract(hidden.payload_json, '$.startedAt') IS NULL
+                        )
+                      )
+                  )
+                ORDER BY message.created_at DESC, message.message_id DESC
+                LIMIT 1
+              )
             LEFT JOIN orchestration_v2_projection_runs blocked ON blocked.run_id = (
               SELECT candidate.run_id
               FROM orchestration_v2_projection_runs candidate
@@ -11258,6 +11338,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         Effect.mapError((cause) => new ProjectionStoreSetupError({ cause })),
       );
 
+    // Snapshots reread rows whose latest message is unchanged; reuse its preview until it changes.
+    const messagePreviews = new Map<
+      string,
+      { readonly updatedAt: string; readonly text: string }
+    >();
+    const messagePreview = (id: string, updatedAt: string, text: string) => {
+      const cached = messagePreviews.get(id);
+      if (cached?.updatedAt === updatedAt) return cached.text;
+      // ponytail: dropped wholesale past the bound; an LRU if thread counts outgrow it.
+      if (messagePreviews.size >= 8192) messagePreviews.clear();
+      const preview = messagePreviewText(text);
+      messagePreviews.set(id, { updatedAt, text: preview });
+      return preview;
+    };
+
     const shellThreadStateFromRow =
       /* Runs once per shell row; the enclosing snapshot or thread read owns the span. */
       Effect.fnUntraced(function* (input: {
@@ -11436,6 +11531,21 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             row.last_error,
           ),
           pendingRuntimeRequest,
+          latestVisibleMessage:
+            row.latest_message_id === null ||
+            row.latest_message_updated_at === null ||
+            (row.latest_message_role !== "user" && row.latest_message_role !== "assistant")
+              ? null
+              : {
+                  id: MessageId.make(row.latest_message_id),
+                  role: row.latest_message_role,
+                  text: messagePreview(
+                    row.latest_message_id,
+                    row.latest_message_updated_at,
+                    row.latest_message_text ?? "",
+                  ),
+                  updatedAt: DateTime.makeUnsafe(row.latest_message_updated_at),
+                },
           latestUserMessageAt:
             row.latest_user_message_at === null
               ? null
