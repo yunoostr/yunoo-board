@@ -27,7 +27,8 @@ export const botTaskIsDone = (thread: BotThread) => {
 
 /**
  * The bot's tasks as the desktop's profile page lists them: its own threads, no subagents or
- * workers, those at work or waiting first, then the finished ones, each group newest first.
+ * workers, the pinned ones first, then those at work or waiting, then the finished ones, each
+ * group newest first.
  * An environment that is not connected shows each task as it was last seen.
  */
 export function botPageTasks(
@@ -39,6 +40,7 @@ export function botPageTasks(
   const own = rootBotThreads(botThreads(shells, environmentId, botId));
   return [...(offline ? own.map(lastKnown) : own)].sort(
     (left, right) =>
+      Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
       Number(botTaskIsDone(left)) - Number(botTaskIsDone(right)) ||
       right.updatedAt.localeCompare(left.updatedAt),
   );
@@ -86,11 +88,17 @@ export function botLaunchProject<P extends Pick<EnvironmentProject, "id">>(
   return choices.find((project) => project.id === draftProjectId) ?? choices[0] ?? null;
 }
 
-/** What a screen reads for a task: its title, state, last message and time, without the empty ones. */
+/**
+ * What a screen reads for a task: its title, state, flags (settled, snoozed, pinned), last
+ * message and time, without the empty ones.
+ */
 export const botTaskAccessibilityLabel = (parts: {
   readonly title: string;
   readonly state: string;
+  readonly flags: ReadonlyArray<string>;
   readonly message: string;
   readonly time: string;
 }): string =>
-  [parts.title, parts.state, parts.message, parts.time].filter((part) => part !== "").join(", ");
+  [parts.title, parts.state, ...parts.flags, parts.message, parts.time]
+    .filter((part) => part !== "")
+    .join(", ");

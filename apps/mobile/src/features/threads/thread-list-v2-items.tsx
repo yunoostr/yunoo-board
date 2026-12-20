@@ -1144,6 +1144,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly reorderSupported?: boolean;
   /** A list that has no arrangement of its own leaves "Arrange threads…" out of the menu. */
   readonly hideArrange?: boolean;
+  /** A list whose new threads cannot start on this thread's branch leaves that item out. */
+  readonly hideNewThreadOnBranch?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1558,7 +1560,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             },
           ]
         : []),
-      ...(thread.branch
+      ...(thread.branch && props.hideNewThreadOnBranch !== true
         ? [
             {
               id: "new-thread-on-branch",
@@ -1683,6 +1685,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     m,
     swipeActions.secondary,
     thread.branch,
+    props.hideNewThreadOnBranch,
     titleMenuItems,
   ]);
   const handleMenuAction = useCallback(

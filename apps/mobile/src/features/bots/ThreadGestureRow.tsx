@@ -82,8 +82,10 @@ export function ThreadGestureRow(props: {
   /** When the row says it last moved, as an ISO date. */
   readonly timeAt: string;
   readonly showEnvironment: boolean;
-  /** What a screen reader says for the row, given its time; the thread list's own when absent. */
-  readonly accessibilityLabel?: (time: string) => string;
+  /** A thread started from here belongs to no bot, so the menu does not offer one on this branch. */
+  readonly hideNewThreadOnBranch?: boolean;
+  /** What a screen reader says for the row, given its state; the thread list's own when absent. */
+  readonly accessibilityLabel?: (info: ThreadGestureRowInfo) => string;
   readonly renderBody: (input: ThreadRowBodyInput, info: ThreadGestureRowInfo) => ReactElement;
 }) {
   const { thread, now } = props;
@@ -179,7 +181,8 @@ export function ThreadGestureRow(props: {
       onSwipeableWillOpen={actions.onSwipeableWillOpen}
       onSwipeableClose={actions.onSwipeableClose}
       simultaneousSwipeGesture={actions.scrollGesture}
-      accessibilityLabel={props.accessibilityLabel?.(time)}
+      accessibilityLabel={props.accessibilityLabel?.(info)}
+      hideNewThreadOnBranch={props.hideNewThreadOnBranch}
       renderBody={(input) => props.renderBody(input, info)}
     />
   );

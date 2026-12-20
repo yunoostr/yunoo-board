@@ -70,6 +70,16 @@ describe("botPageTasks", () => {
     ]);
   });
 
+  it("puts the pinned tasks first, done or not", () => {
+    const pinned = [
+      ...shells,
+      thread("pinned-done", "2026-12-10T09:00:00.000Z", { pinnedAt: "2026-12-19T09:00:00.000Z" }),
+    ];
+    expect(botPageTasks(pinned, atelier, arthur, false).map((task) => task.id)[0]).toBe(
+      "pinned-done",
+    );
+  });
+
   it("shows an offline machine's task as last seen, not as a lost connection", () => {
     const lost = thread("t", "2026-12-19T09:00:00.000Z", { runtime: runtime("running") });
     const [task] = botPageTasks([{ ...lost, connectionPhase: "offline" }], atelier, arthur, true);
@@ -154,12 +164,25 @@ describe("botTaskAccessibilityLabel", () => {
       botTaskAccessibilityLabel({
         title: "COU-868 · Login",
         state: "Decision needed",
+        flags: [],
         message: "Waiting for review.",
         time: "10:12",
       }),
     ).toBe("COU-868 · Login, Decision needed, Waiting for review., 10:12");
-    expect(botTaskAccessibilityLabel({ title: "Task", state: "Done", message: "", time: "" })).toBe(
-      "Task, Done",
-    );
+    expect(
+      botTaskAccessibilityLabel({ title: "Task", state: "Done", flags: [], message: "", time: "" }),
+    ).toBe("Task, Done");
+  });
+
+  it("says settled, snoozed and pinned after the state", () => {
+    expect(
+      botTaskAccessibilityLabel({
+        title: "Task",
+        state: "Done",
+        flags: ["Settled", "Snoozed", "Pinned"],
+        message: "Merged.",
+        time: "10:12",
+      }),
+    ).toBe("Task, Done, Settled, Snoozed, Pinned, Merged., 10:12");
   });
 });

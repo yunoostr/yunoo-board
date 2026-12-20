@@ -293,6 +293,7 @@ function BotPageComposerNotice(props: {
 }) {
   const gt = useGT();
   const bottomInset = useComposerBottomInset();
+  const [barHeight, setBarHeight] = useState(0);
   const { entry } = props;
   const name = entry.bot.name;
   const machine = entry.environmentLabel;
@@ -302,14 +303,18 @@ function BotPageComposerNotice(props: {
         entry={entry}
         onNewTask={null}
         interactive
-        composerInset={bottomInset + 56}
+        composerInset={barHeight}
         scroll={{
           contentInsetAdjustmentBehavior: "automatic",
           showsVerticalScrollIndicator: false,
           contentContainerStyle: { paddingBottom: 32 },
         }}
       />
-      <View className="px-3 pt-1.5" style={{ paddingBottom: bottomInset + 6 }}>
+      <View
+        className="px-3 pt-1.5"
+        style={{ paddingBottom: bottomInset + 6 }}
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      >
         <ReadOnlyComposerBar>
           <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
             {props.reason === "project"
