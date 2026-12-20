@@ -1,4 +1,4 @@
-import { useNavigation } from "@react-navigation/native";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { useEffect, useRef } from "react";
 
 import { useWorkspaceEnvironments } from "../../state/workspace";
@@ -12,8 +12,12 @@ export function WorkspaceHomeScreen() {
   const previousCount = useRef(environmentCount);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- removing the last environment closes the Settings pages stacked above Home, so the welcome screen is what shows
   useEffect(() => {
-    if (previousCount.current > 0 && environmentCount === 0 && navigation.getState().index > 0) {
-      navigation.popToTop();
+    if (
+      previousCount.current > 0 &&
+      environmentCount === 0 &&
+      (navigation.getState()?.index ?? 0) > 0
+    ) {
+      navigation.dispatch(StackActions.popToTop());
     }
     previousCount.current = environmentCount;
   }, [environmentCount, navigation]);
