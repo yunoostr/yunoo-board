@@ -159,7 +159,7 @@ export interface Preferences {
   readonly followUpBehavior?: FollowUpBehavior;
   /** Unset means off: haptic ticks stay silent until opted in. */
   readonly streamingHapticsEnabled?: boolean;
-  /** The client `language` setting: a locale code or "system". Unset means English. */
+  /** The client `language` setting: a locale code or "system". Unset follows the device language. */
   readonly language?: string;
   readonly microphones?: ReadonlyArray<MicrophoneEntry>;
   readonly projectGroupingEnabled?: boolean;
