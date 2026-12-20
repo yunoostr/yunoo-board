@@ -10466,6 +10466,8 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
+  "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",
@@ -10496,6 +10498,10 @@
       }
     ]
   ],
+  "355c1fda8a1cc178": "Could not queue task",
+  "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
+  "55c1f1fbda09abfe": ["Project: ", ["project"]],
+  "28eccb381ad7a6fc": ["New task for ", ["name"], "…"],
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
   "b508164f8a738e08": "No bots to show for now.",
   "04ec3abe9a3aecbc": "No bots yet.",
@@ -12168,12 +12174,9 @@
     ["owner"],
     " or remove it from the draft."
   ],
-  "355c1fda8a1cc178": "Could not queue task",
-  "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "e5a6480346fec1d3": "Choose a base branch before creating a worktree.",
   "b36dbdd5a03a16ad": "Wait for shared content to finish importing.",
   "e6c73e602ae27cbf": "Opens the project picker",
-  "55c1f1fbda09abfe": ["Project: ", ["project"]],
   "38b8880647a409b9": "Switches to a new worktree",
   "7c5f3c52380bc996": "Switches to the current checkout",
   "53d01f19a9e8e793": "Chooses the repositories the new worktree holds",

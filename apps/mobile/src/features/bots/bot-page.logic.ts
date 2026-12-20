@@ -5,7 +5,8 @@ import {
   rootBotThreads,
   summarizeBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
-import type { BotId, EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
+import type { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
 
 import { lastKnown } from "../../state/bot-directory.logic";
 
@@ -55,3 +56,32 @@ export const botTaskMessage = (thread: Pick<BotThread, "source">): string =>
 
 /** Rows shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
 export const TASK_PAGE_SIZE = 50;
+
+type LaunchProject = Pick<EnvironmentProject, "environmentId" | "id" | "archivedAt" | "isScratch">;
+
+/**
+ * The projects a bot's task can start in: the bot's own, in its order, or every project of its
+ * environment when none of them is left. Archived and scratch projects are never offered.
+ */
+export function botLaunchProjects<P extends LaunchProject>(input: {
+  readonly environmentId: EnvironmentId;
+  readonly botProjects: ReadonlyArray<ProjectId>;
+  readonly projects: ReadonlyArray<P>;
+}): ReadonlyArray<P> {
+  const usable = input.projects.filter(
+    (project) =>
+      project.environmentId === input.environmentId &&
+      project.archivedAt == null &&
+      project.isScratch !== true,
+  );
+  const own = input.botProjects.flatMap((id) => usable.find((project) => project.id === id) ?? []);
+  return own.length > 0 ? own : usable;
+}
+
+/** The project the composer shows: the draft's when the bot may use it, else the first one. */
+export function botLaunchProject<P extends Pick<EnvironmentProject, "id">>(
+  choices: ReadonlyArray<P>,
+  draftProjectId: ProjectId | undefined,
+): P | null {
+  return choices.find((project) => project.id === draftProjectId) ?? choices[0] ?? null;
+}

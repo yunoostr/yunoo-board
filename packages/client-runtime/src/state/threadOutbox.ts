@@ -1,6 +1,7 @@
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
+  type BotId,
   type EnvironmentId,
   type ModelSelection,
   type ProjectId,
@@ -95,6 +96,8 @@ export interface PendingThreadCreationInput {
     readonly branch: string | null;
     readonly workspaceMode: "local" | "worktree";
     readonly worktreePath: string | null;
+    /** The bot whose task this is: the shell lists under it before the server has the thread. */
+    readonly botId?: BotId;
   };
 }
 
@@ -108,6 +111,7 @@ export function pendingThreadCreationShell(
   return presentThreadShell(input.environmentId, {
     id: input.threadId,
     projectId: creation.projectId,
+    ...(creation.botId === undefined ? {} : { botId: creation.botId }),
     title,
     providerInstanceId: input.modelSelection.instanceId,
     modelSelection: input.modelSelection,

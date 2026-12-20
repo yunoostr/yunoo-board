@@ -1,4 +1,4 @@
-import { ProjectId, ProviderInstanceId } from "@yunoo/contracts";
+import { BotId, ProjectId, ProviderInstanceId } from "@yunoo/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeComposerMessageForServer } from "./composerContext";
@@ -83,5 +83,32 @@ describe("project thread title", () => {
       branch: "yunoo/new",
       repositories: [{ path: "/workspace/api" }],
     });
+  });
+
+  it("gives the task to a bot when the draft names one, and to none otherwise", () => {
+    const spec = {
+      projectId: ProjectId.make("project"),
+      projectCwd: "/workspace",
+      threadId: "thread",
+      commandId: "command",
+      messageId: "message",
+      createdAt: "2026-09-04T00:00:00Z",
+      text: "Add a test for clampYear",
+      uploadedAttachments: [],
+      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      workspaceMode: "local",
+      branch: null,
+      worktreePath: null,
+      startFromOrigin: false,
+      worktreeBranchName: "unused",
+    } satisfies ProjectThreadStartTurnSpec;
+
+    expect(
+      buildProjectThreadStartTurnInput({ ...spec, botId: BotId.make("arthur") }).bootstrap
+        .createThread.botId,
+    ).toBe("arthur");
+    expect("botId" in buildProjectThreadStartTurnInput(spec).bootstrap.createThread).toBe(false);
   });
 });
