@@ -1,7 +1,12 @@
 import { resolveRemotePairingTarget } from "@yunoo/shared/remote";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildPairingUrl, extractPairingUrlFromQrPayload, parsePairingUrl } from "./pairing";
+import {
+  buildPairingUrl,
+  extractPairingUrlFromQrPayload,
+  isTailscaleHost,
+  parsePairingUrl,
+} from "./pairing";
 
 describe("buildPairingUrl", () => {
   it("uses HTTP for a schemeless IP address", () => {
@@ -51,5 +56,31 @@ describe("parsePairingUrl", () => {
       host: "https://desktop.tailnet.ts.net",
       code: "pairing-token",
     });
+  });
+});
+
+describe("isTailscaleHost", () => {
+  it("accepts MagicDNS names and the 100.64.0.0/10 range", () => {
+    for (const host of [
+      "atelier.tail8c2e.ts.net",
+      "https://atelier.tail8c2e.ts.net",
+      "100.64.0.1:3773",
+      "http://100.127.255.254:3773",
+    ]) {
+      expect(isTailscaleHost(host)).toBe(true);
+    }
+  });
+
+  it("rejects every other host", () => {
+    for (const host of [
+      "evil.example.com",
+      "ts.net.evil.com",
+      "192.168.1.50:3773",
+      "100.63.255.255",
+      "100.128.0.1",
+      "",
+    ]) {
+      expect(isTailscaleHost(host)).toBe(false);
+    }
   });
 });

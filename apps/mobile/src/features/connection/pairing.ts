@@ -75,6 +75,33 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   }
 }
 
+/** A MagicDNS name (`*.ts.net`) or an address in Tailscale's 100.64.0.0/10 range. */
+export function isTailscaleHost(host: string): boolean {
+  try {
+    const hostname = new URL(host.includes("://") ? host : `http://${host}`).hostname.toLowerCase();
+    if (hostname.endsWith(".ts.net")) return true;
+    const octets = hostname.split(".");
+    if (octets.length !== 4 || !octets.every((octet) => /^\d{1,3}$/.test(octet))) return false;
+    const [first, second] = octets.map(Number);
+    return first === 100 && second !== undefined && second >= 64 && second <= 127;
+  } catch {
+    return false;
+  }
+}
+
+/** True for the `yunoo:` link the desktop shows, the only QR that pairs without a tap. */
+export function isYunooPairingQrPayload(payload: string): boolean {
+  try {
+    const url = new URL(payload.trim());
+    return (
+      url.protocol === "yunoo:" &&
+      (url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim().length ?? 0) > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function extractPairingUrlFromQrPayload(payload: string): string {
   const trimmed = payload.trim();
   if (!trimmed) {
