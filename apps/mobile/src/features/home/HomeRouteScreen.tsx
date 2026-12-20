@@ -119,7 +119,7 @@ export function HomeRouteScreen() {
         selection={effectiveSelection}
         onSelectionChange={setSelection}
         onHasSelectableThreadsChange={setHasSelectableThreads}
-        onOpenBot={(params) => navigation.navigate("Bot", params)}
+        onOpenBot={(params) => selectDetail({ name: "Bot", params })}
         onOpenThread={openThread}
       />
     </>

@@ -1,6 +1,6 @@
 import type { EnvironmentId } from "@yunoo/contracts";
-import { StackActions, useNavigation } from "@react-navigation/native";
 import { plural, part, useGT } from "gt-react-native";
+import { useNavigationState } from "@react-navigation/native";
 import { useState } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,8 +12,11 @@ import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { PushPermissionRow } from "../push/PushPermissionRow";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { InboxRow } from "./InboxRow";
+import { inboxItemKey, openInboxItemKey } from "./inbox-item-route";
 
 type InboxList = "for-you" | "done";
 
@@ -39,7 +42,9 @@ export function InboxScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
-  const navigation = useNavigation();
+  const selectDetail = useSelectWorkspaceDetail();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const openItemKey = useNavigationState(openInboxItemKey);
   const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
     useInbox();
   const [list, setList] = useState<InboxList>("for-you");
@@ -107,10 +112,11 @@ export function InboxScreen() {
               environmentId={environmentId}
               item={item}
               done={list === "done"}
+              selected={
+                layout.usesSplitView && openItemKey === inboxItemKey(environmentId, item.id)
+              }
               onPress={() =>
-                navigation.dispatch(
-                  StackActions.push("InboxItem", { environmentId, itemId: item.id }),
-                )
+                selectDetail({ name: "InboxItem", params: { environmentId, itemId: item.id } })
               }
             />
           ))}

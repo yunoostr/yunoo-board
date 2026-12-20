@@ -1,6 +1,8 @@
 import { EnvironmentId, InboxItemId } from "@yunoo/contracts";
 import { Option, Schema } from "effect";
 
+import { workspaceRoutesOf } from "../layout/workspace-overlay-routes";
+
 export type InboxItemParams = {
   readonly environmentId: string;
   readonly itemId: string;
@@ -25,3 +27,18 @@ export const missingInboxItemView = (input: {
   readonly offline: boolean;
 }): "loading" | "offline" | "gone" =>
   input.offline ? "offline" : input.loaded ? "gone" : "loading";
+
+export const inboxItemKey = (environmentId: string, itemId: string) => `${environmentId}/${itemId}`;
+
+/** The item the detail column shows: the workspace's top page, when it is an inbox item. */
+export function openInboxItemKey(state: {
+  readonly index: number;
+  readonly routes: ReadonlyArray<{ readonly name: string; readonly params?: object | undefined }>;
+}) {
+  const top = workspaceRoutesOf(state.routes.slice(0, state.index + 1)).workspace.at(-1);
+  if (top?.name !== "InboxItem") return null;
+  const { environmentId, itemId } = (top.params ?? {}) as Partial<Record<string, unknown>>;
+  return typeof environmentId === "string" && typeof itemId === "string"
+    ? inboxItemKey(environmentId, itemId)
+    : null;
+}

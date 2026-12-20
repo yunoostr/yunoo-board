@@ -29,6 +29,8 @@ describe("navigation tabs", () => {
 
   it("opens the tab a linked page belongs to", () => {
     expect(workspaceTabOf("Thread")).toBe("bots");
+    expect(workspaceTabOf("Bot")).toBe("bots");
+    expect(workspaceTabOf("InboxItem")).toBe("inbox");
     expect(workspaceTabOf(undefined)).toBe("bots");
     expect(navigationTabOf(workspaceTabOf("PullRequest"))).toBe("more");
     expect(navigationTabOf(workspaceTabOf("Issue"))).toBe("more");
@@ -42,10 +44,19 @@ describe("navigation tabs", () => {
     ]);
   });
 
+  it("pairs the Inbox with a detail column only in a split window", () => {
+    expect(workspaceUsesColumns("inbox")).toBe(false);
+    expect(workspaceUsesColumns("inbox", false, true)).toBe(true);
+    expect(workspaceUsesColumns("more", false, true)).toBe(false);
+  });
+
   it("selects the tab a link opens, also between the lists More holds", () => {
     expect(tabOpenedByRoute("Thread", "more")).toBe("bots");
     expect(tabOpenedByRoute("Thread", "bots")).toBeUndefined();
     expect(tabOpenedByRoute("Thread", "inbox")).toBeUndefined();
+    expect(tabOpenedByRoute("InboxItem", "bots")).toBe("inbox");
+    expect(tabOpenedByRoute("InboxItem", "inbox")).toBeUndefined();
+    expect(tabOpenedByRoute("Bot", "more")).toBe("bots");
     expect(tabOpenedByRoute("PullRequest", "inbox")).toBe("pullRequests");
     expect(tabOpenedByRoute("PullRequest", "bots")).toBe("pullRequests");
     expect(tabOpenedByRoute("PullRequest", "issues")).toBe("pullRequests");

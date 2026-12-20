@@ -506,7 +506,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   const descriptors = props.descriptors;
   const baseRoute = { key: `${props.state.key}:workspace`, name: "Workspace" };
   const visibleRoute = projection.detail.at(-1) ?? primaryRoute;
-  const workspacePage = !workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen);
+  const workspacePage = !workspaceUsesColumns(
+    workspace.state.selectedTab,
+    workspace.settingsOpen,
+    layout.usesSplitView,
+  );
   const baseDescriptor: Descriptor = {
     ...primaryDescriptor,
     navigation: props.descriptors[visibleRoute.key]!.navigation,
@@ -543,7 +547,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               : descriptors;
           return props.nativeColumns &&
             !welcome &&
-            workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
+            workspaceUsesColumns(
+              slotWorkspace.state.selectedTab,
+              slotWorkspace.settingsOpen,
+              layout.usesSplitView,
+            ) ? (
             <WorkspaceColumns
               {...props}
               descriptors={slotDescriptors}

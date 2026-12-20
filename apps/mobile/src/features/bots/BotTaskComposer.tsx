@@ -91,7 +91,10 @@ export function BotTaskComposer(props: {
   const projects = useProjects();
   const { entry } = props;
   const { environmentId } = entry;
-  const flowKey = botTaskFlowKey(route.key);
+  const flowKey = botTaskFlowKey(route.key, {
+    environmentId: String(environmentId),
+    botId: String(entry.bot.id),
+  });
   const draftsLoaded = useAtomValue(composerDraftsLoadedAtom);
   const [metadata, setMetadata] = useState(makeTurnCommandMetadata);
   const promptInputRef = useRef<ComposerEditorHandle>(null);

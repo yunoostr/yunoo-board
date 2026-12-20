@@ -14,17 +14,42 @@ export function threadJumpIndex(command: HardwareKeyboardCommand) {
   return THREAD_JUMP_KEYBINDING_COMMANDS.findIndex((candidate) => candidate === command);
 }
 
+/** The thread or pending task a jump shortcut points at, counting `targets` in list order. */
+export function jumpTarget<Target>(
+  targets: ReadonlyArray<Target>,
+  command: HardwareKeyboardCommand,
+) {
+  const index = threadJumpIndex(command);
+  return index < 0 ? null : (targets[index] ?? null);
+}
+
+type JumpableItem = Extract<ThreadShortcutListItem, { readonly type: "v2-thread" | "v2-pending" }>;
+
+const isJumpable = (item: ThreadShortcutListItem): item is JumpableItem =>
+  item.type === "v2-thread" || item.type === "v2-pending";
+
 export function threadJumpTarget(
   items: ReadonlyArray<ThreadShortcutListItem>,
   command: HardwareKeyboardCommand,
 ) {
-  let index = threadJumpIndex(command);
-  if (index < 0) return null;
-  for (const item of items) {
-    if (item.type !== "v2-thread" && item.type !== "v2-pending") continue;
-    if (index-- === 0) return item;
-  }
-  return null;
+  return jumpTarget(items.filter(isJumpable), command);
+}
+
+/** Jumps to the n-th target of a list with the thread jump shortcuts. */
+export function useJumpShortcuts<Target>(
+  targets: ReadonlyArray<Target>,
+  onJump: (target: Target) => void,
+  enabled = true,
+) {
+  useHardwareKeyboardCommand(
+    THREAD_JUMP_KEYBINDING_COMMANDS,
+    (command) => {
+      const target = jumpTarget(targets, command);
+      if (target !== null) onJump(target);
+      return true;
+    },
+    enabled,
+  );
 }
 
 export function useThreadJumpShortcuts(
@@ -32,11 +57,8 @@ export function useThreadJumpShortcuts(
   onSelectThread: (thread: EnvironmentThreadShell) => void,
   onSelectPendingTask: (pendingTask: PendingNewTask) => void,
 ) {
-  const jumpToThread = (command: HardwareKeyboardCommand) => {
-    const target = threadJumpTarget(items, command);
-    if (target?.type === "v2-thread") onSelectThread(target.item.thread);
-    if (target?.type === "v2-pending") onSelectPendingTask(target.pendingTask);
-    return true;
-  };
-  useHardwareKeyboardCommand(THREAD_JUMP_KEYBINDING_COMMANDS, jumpToThread);
+  useJumpShortcuts(items.filter(isJumpable), (target) => {
+    if (target.type === "v2-thread") onSelectThread(target.item.thread);
+    else onSelectPendingTask(target.pendingTask);
+  });
 }

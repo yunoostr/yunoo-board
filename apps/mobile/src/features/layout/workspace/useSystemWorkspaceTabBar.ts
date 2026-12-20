@@ -8,9 +8,11 @@ import { workspaceUsesColumns } from "./workspace-tabs-state";
 
 function useWorkspacePage() {
   const settingsOpen = useWorkspaceTabControls()?.settingsOpen ?? false;
+  const { layout } = useAdaptiveWorkspaceLayout();
   return (
-    useWorkspaceTabsSelector((state) => !workspaceUsesColumns(state.selectedTab, settingsOpen)) ===
-    true
+    useWorkspaceTabsSelector(
+      (state) => !workspaceUsesColumns(state.selectedTab, settingsOpen, layout.usesSplitView),
+    ) === true
   );
 }
 

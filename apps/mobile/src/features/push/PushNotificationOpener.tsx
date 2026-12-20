@@ -7,6 +7,7 @@ import { useInboxEnvironmentLoaded, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useConnectionsReady } from "../../state/workspace";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
+import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import {
   LIST_WAIT_LIMIT_MS,
   notificationDestination,
@@ -65,7 +66,7 @@ function OpenNotificationTarget(props: { readonly pending: PendingNotification }
       if (launched) await afterLayout();
       rootNavigationRef.dispatch(
         where === "item"
-          ? StackActions.push("InboxItem", { environmentId, itemId })
+          ? selectWorkspaceDetail({ name: "InboxItem", params: { environmentId, itemId } })
           : StackActions.push("Thread", { environmentId, threadId }),
       );
     }

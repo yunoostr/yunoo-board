@@ -7,7 +7,12 @@ type ScrollAnchorItem =
   | ThreadListV2ShelfSpacerItem
   | { readonly type: "v2-show-more"; readonly key: string };
 
-interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
+interface ListScrollAnchorItem {
+  readonly type: string;
+  readonly key: string;
+}
+
+interface AnchorSnapshot<ItemT extends ListScrollAnchorItem> {
   readonly items: ReadonlyArray<ItemT>;
   readonly enabled: boolean;
   readonly environmentId: string | null;
@@ -73,15 +78,17 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
 }
 
 /**
- * Keeps a scrolled reader's rows in place when new active chats arrive above them. Put
- * `bindContainer` on the view that wraps the list.
+ * Keeps a scrolled reader's rows in place when the list changes above them. Put `bindContainer`
+ * on the view that wraps the list. `canRestore` tells which changes it holds the position for,
+ * from the rows the list committed to the rows it now holds; without it, every change.
  */
-export function useThreadListScrollAnchor<ItemT extends ScrollAnchorItem>(
+export function useListScrollAnchor<ItemT extends ListScrollAnchorItem>(
   items: ReadonlyArray<ItemT>,
   enabled: boolean,
   environmentId: string | null,
   projectKey: string | null,
   getListState: () => { readonly isAtStart: boolean; readonly scroll: number } | undefined,
+  canRestore: (prev: ReadonlyArray<ItemT>, next: ReadonlyArray<ItemT>) => boolean = () => true,
 ) {
   const committedRef = useRef<AnchorSnapshot<ItemT> | null>(null);
   const cachedRef = useRef<{ next: AnchorSnapshot<ItemT>; allowed: boolean } | null>(null);
@@ -105,7 +112,7 @@ export function useThreadListScrollAnchor<ItemT extends ScrollAnchorItem>(
       state !== undefined &&
       !state.isAtStart &&
       state.scroll > 0 &&
-      isSimpleActiveInsertion(prev.items, items);
+      canRestore(prev.items, items);
     cachedRef.current = { next, allowed };
     return allowed;
   };
@@ -117,4 +124,22 @@ export function useThreadListScrollAnchor<ItemT extends ScrollAnchorItem>(
       shouldRestorePosition,
     },
   };
+}
+
+/** Keeps a scrolled reader's rows in place when new active chats arrive above them. */
+export function useThreadListScrollAnchor<ItemT extends ScrollAnchorItem>(
+  items: ReadonlyArray<ItemT>,
+  enabled: boolean,
+  environmentId: string | null,
+  projectKey: string | null,
+  getListState: () => { readonly isAtStart: boolean; readonly scroll: number } | undefined,
+) {
+  return useListScrollAnchor(
+    items,
+    enabled,
+    environmentId,
+    projectKey,
+    getListState,
+    isSimpleActiveInsertion,
+  );
 }

@@ -81,11 +81,13 @@ export function NewChatSheet() {
   const tiles = newChatBotTiles(directoryBots(useBotDirectory(selection.scope)));
 
   const openBot = (tile: NewChatBotTile) => {
-    navigation.goBack();
-    navigation.navigate("Bot", {
-      environmentId: String(tile.entry.environmentId),
-      botId: String(tile.entry.bot.id),
-      focusComposer: true,
+    selectDetail({
+      name: "Bot",
+      params: {
+        environmentId: String(tile.entry.environmentId),
+        botId: String(tile.entry.bot.id),
+        focusComposer: true,
+      },
     });
   };
 

@@ -4,6 +4,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
+import { cn } from "../../lib/cn";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
@@ -94,6 +95,8 @@ export function InboxRow(props: {
   readonly environmentId: EnvironmentId;
   readonly item: InboxItem;
   readonly done: boolean;
+  /** The item open next to the list, on a split window. */
+  readonly selected?: boolean;
   readonly onPress: () => void;
 }) {
   const { environmentId, item, done } = props;
@@ -111,8 +114,12 @@ export function InboxRow(props: {
       accessibilityLabel={
         unread ? gt`Unread, ${{ ticket: ticketLine }}: ${{ text }}` : `${ticketLine}: ${text}`
       }
+      accessibilityState={{ selected: props.selected === true }}
       onPress={props.onPress}
-      className="flex-row items-start gap-3 py-3 active:opacity-60"
+      className={cn(
+        "-mx-2 flex-row items-start gap-3 rounded-xl px-2 py-3 active:opacity-60",
+        props.selected && "bg-thread-selected",
+      )}
     >
       <View className="mt-3.5 w-2 items-center">
         {unread ? <View className="size-2 rounded-full bg-primary" /> : null}
@@ -123,15 +130,27 @@ export function InboxRow(props: {
           <Text
             textRole="caption"
             numberOfLines={1}
-            className="min-w-0 flex-1 text-foreground-muted"
+            className={cn(
+              "min-w-0 flex-1",
+              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted",
+            )}
           >
             {ticketLine}
           </Text>
-          <Text textRole="caption" className="text-foreground-muted">
+          <Text
+            textRole="caption"
+            className={
+              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted"
+            }
+          >
             {formatInboxTime(done ? (item.doneAt ?? item.createdAt) : item.createdAt, locale)}
           </Text>
         </View>
-        <Text textRole="body" numberOfLines={2} className="font-yunoo-semibold">
+        <Text
+          textRole="body"
+          numberOfLines={2}
+          className={cn("font-yunoo-semibold", props.selected && "text-thread-selected-foreground")}
+        >
           {text}
         </Text>
       </View>
