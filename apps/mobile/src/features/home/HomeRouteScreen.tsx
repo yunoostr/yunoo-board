@@ -1,12 +1,20 @@
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import {
+  enterThreadSelection,
+  exitThreadSelection,
+  IDLE_THREAD_SELECTION,
+  type ThreadSelectionState,
+} from "@yunoo/client-runtime/state/thread-selection";
+import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Platform } from "react-native";
 
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useEnvironmentScope } from "../../state/environment-scope";
 import { useThreadListOnScreen } from "../../state/threads";
 import { useWorkspaceState } from "../../state/workspace";
 import { BotsScreen } from "../bots/BotsScreen";
+import { useBotsProjectFilter } from "../bots/useBotsProjectFilter";
 import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
@@ -19,11 +27,13 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { openSettings } from "../settings/settings-navigation";
+import { buildHomeListFilterMenuItems } from "./home-list-filter-menu";
 import { runWhenHomeCovered, useHomeRouteVisible } from "./home-route-visibility";
 import { useThreadSearchHistory } from "./useThreadSearchHistory";
 
 export function HomeRouteScreen() {
   const gt = useGT();
+  const m = useMessages();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
   const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
@@ -50,6 +60,18 @@ export function HomeRouteScreen() {
   };
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
+  const { environmentId } = useEnvironmentScope();
+  const projectFilter = useBotsProjectFilter(environmentId);
+  const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const [hasSelectableThreads, setHasSelectableThreads] = useState(false);
+  // A new scope, project or search starts the selection over, as does covering the list.
+  const selectionResetKey = `${environmentId ?? "all"}:${projectFilter.selectedKey ?? "all"}:${searchQuery.trim()}`;
+  const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
+  const resetSelection = lastSelectionResetKey !== selectionResetKey;
+  if (resetSelection) setLastSelectionResetKey(selectionResetKey);
+  const effectiveSelection =
+    (resetSelection || !visible) && selection.active ? exitThreadSelection() : selection;
+  if (effectiveSelection !== selection) setSelection(effectiveSelection);
   useThreadListOnScreen(visible && (!layout.usesSplitView || Boolean(nativePrimaryColumn)));
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
@@ -75,10 +97,28 @@ export function HomeRouteScreen() {
           placeholder: gt({ context: "search field placeholder" })`Search`,
           accessibilityLabel: gt`Search bots and threads`,
         }}
+        filter={{
+          customized: projectFilter.selectedKey !== null,
+          items: buildHomeListFilterMenuItems(
+            {
+              projects: projectFilter.choices,
+              selectedProjectKey: projectFilter.selectedKey,
+              onProjectChange: projectFilter.setProjectKey,
+              ...(hasSelectableThreads && !effectiveSelection.active
+                ? { onSelectThreads: () => setSelection(enterThreadSelection()) }
+                : {}),
+            },
+            m,
+          ),
+        }}
       />
       <BotsScreen
         visible={visible}
         searchQuery={searchQuery}
+        projectFilter={projectFilter}
+        selection={effectiveSelection}
+        onSelectionChange={setSelection}
+        onHasSelectableThreadsChange={setHasSelectableThreads}
         onOpenBot={(params) => navigation.navigate("Bot", params)}
         onOpenThread={openThread}
       />

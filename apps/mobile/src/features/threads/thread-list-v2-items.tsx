@@ -783,6 +783,8 @@ const DRAFT_TASK_MENU_ACTIONS: UnresolvedMenuAction[] = [
 export interface ThreadRowBodyInput {
   readonly accessibilityLabel: string;
   readonly accessibilityHint: string;
+  /** Set while threads are being selected: the press then toggles this row. */
+  readonly selection: { readonly checked: boolean } | null;
   readonly onPress: () => void;
 }
 
@@ -1050,6 +1052,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
                 accessibilityHint: isDraft
                   ? gt`Opens the draft in the new task composer. Swipe left to discard.`
                   : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`,
+                selection: null,
                 onPress: () => {
                   close();
                   onSelectPendingTask(pendingTask);
@@ -2099,10 +2102,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     props.renderBody ? (
       props.renderBody({
         accessibilityLabel: rowAccessibilityLabel,
-        accessibilityHint: swipeAccessibilityHint,
+        accessibilityHint: selectionMode ? selectionHint : swipeAccessibilityHint,
+        selection: selectionMode ? { checked: multiSelected } : null,
         onPress: () => {
           close();
-          selectThread();
+          if (selectionMode) onToggleMultiSelect?.(thread);
+          else selectThread();
         },
       })
     ) : variant === "card" || props.outline ? (

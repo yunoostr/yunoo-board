@@ -11,7 +11,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
-import { scopedProjectKey } from "../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects } from "../../state/entities";
 import { useSavedEnvironmentLabels } from "../../state/use-remote-environment-registry";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
@@ -31,7 +31,7 @@ import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider
 import { threadHasUnseenCompletion, resolveThreadListV2WokeAt } from "../threads/threadListV2";
 import { EnvironmentBadge } from "./BotRows";
 import { formatBotTime } from "./bots-list.logic";
-import { useWithoutBotRowActions } from "./useWithoutBotRows";
+import { useWithoutBotRowActions, useWithoutBotRowSelection } from "./useWithoutBotRows";
 
 const FACE_SIZE = 40;
 
@@ -95,7 +95,10 @@ function MessengerRow(props: {
   const gt = useGT();
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={props.input.selection === null ? "button" : "checkbox"}
+      accessibilityState={
+        props.input.selection === null ? undefined : { checked: props.input.selection.checked }
+      }
       accessibilityLabel={props.input.accessibilityLabel}
       accessibilityHint={props.input.accessibilityHint}
       className={cn(
@@ -104,6 +107,27 @@ function MessengerRow(props: {
       )}
       onPress={props.input.onPress}
     >
+      {props.input.selection === null ? null : (
+        <View
+          pointerEvents="none"
+          className={cn(
+            "size-[22px] items-center justify-center rounded-full border-[1.75px]",
+            props.input.selection.checked
+              ? "border-primary bg-primary"
+              : "border-secondary-border bg-transparent",
+          )}
+        >
+          {props.input.selection.checked ? (
+            <SymbolView
+              name="checkmark"
+              size={12}
+              tintColorClassName="accent-primary-foreground"
+              type="monochrome"
+              weight="bold"
+            />
+          ) : null}
+        </View>
+      )}
       {props.face}
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row items-center gap-2">
@@ -181,6 +205,7 @@ export function WithoutBotThreadRow(props: {
 }) {
   const { thread, now } = props;
   const actions = useWithoutBotRowActions();
+  const selection = useWithoutBotRowSelection();
   const rowLayout = useThreadRowLayout();
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const permissions: ThreadRowPermissions =
@@ -231,6 +256,10 @@ export function WithoutBotThreadRow(props: {
       environmentMachine={environments.machineByEnvironmentId.get(thread.environmentId)}
       rowLayout={rowLayout}
       showTrailingDivider={false}
+      selectionMode={selection.mode}
+      multiSelected={selection.selectedKeys.has(scopedThreadKey(thread.environmentId, thread.id))}
+      onStartMultiSelect={selection.start}
+      onToggleMultiSelect={selection.toggle}
       onSelectThread={actions.openThread}
       onOpenThreadPullRequests={actions.openThreadPullRequests}
       onDeleteThread={actions.confirmDeleteThread}

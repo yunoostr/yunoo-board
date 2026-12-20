@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
-import type { EnvironmentId } from "@yunoo/contracts";
+import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { createContext, use, useMemo, useRef } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 import { useNativeGesture } from "react-native-gesture-handler";
@@ -30,10 +30,14 @@ type ThreadActions = ReturnType<typeof useThreadListActions>;
 export function useWithoutBotSection(
   selection: EnvironmentId | null,
   collapsed: boolean,
+  /** The `environment:project` keys to keep; null keeps every project. */
+  projectKeys: ReadonlySet<string> | null,
 ): WithoutBotSection {
   const listed = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   // A task being sent is listed as working from the start, as in the old list.
-  const threads = useThreadsWithoutBot(selection, useLaunchingThreads(listed));
+  const inProjects = (item: { environmentId: EnvironmentId; projectId: ProjectId }) =>
+    projectKeys === null || projectKeys.has(scopedProjectKey(item.environmentId, item.projectId));
+  const threads = useThreadsWithoutBot(selection, useLaunchingThreads(listed)).filter(inProjects);
   const allPending = usePendingNewTasks();
   const projects = useProjects();
   const titles = useMemo(
@@ -71,6 +75,22 @@ export interface WithoutBotRowActions extends ThreadActions {
   readonly scrollGesture: ReturnType<typeof useNativeGesture>;
 }
 
+/** Whether threads are being selected, and which ones are. */
+export interface WithoutBotRowSelection {
+  readonly mode: boolean;
+  readonly selectedKeys: ReadonlySet<string>;
+  readonly start: (thread: EnvironmentThreadShell) => void;
+  readonly toggle: (thread: EnvironmentThreadShell) => void;
+}
+
+export const WithoutBotRowSelectionContext = createContext<WithoutBotRowSelection | null>(null);
+
+export function useWithoutBotRowSelection(): WithoutBotRowSelection {
+  const selection = use(WithoutBotRowSelectionContext);
+  if (selection === null) throw new Error("A row of the threads without a bot needs its provider.");
+  return selection;
+}
+
 export const WithoutBotRowActionsContext = createContext<WithoutBotRowActions | null>(null);
 
 export function useWithoutBotRowActions(): WithoutBotRowActions {
@@ -95,6 +115,7 @@ export function useWithoutBotRows(input: {
   const { openPendingTask, confirmDeletePendingTask } = usePendingTaskListActions(
     input.onOpenThread,
   );
+  const closeOpenSwipe = useStableCallback(() => openSwipeableRef.current?.close());
   const { swipeEnabled, scrollGateHandlers } = useSwipeableScrollGate({
     onScroll: input.onScroll,
     onScrollBeginDrag: () => openSwipeableRef.current?.close(),
@@ -142,5 +163,5 @@ export function useWithoutBotRows(input: {
     onSwipeableClose,
     scrollGesture,
   };
-  return { actions, scrollGesture, swipeEnabled, scrollGateHandlers };
+  return { actions, closeOpenSwipe, scrollGesture, swipeEnabled, scrollGateHandlers };
 }

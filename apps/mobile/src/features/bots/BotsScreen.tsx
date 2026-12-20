@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { ThreadSelectionState } from "@yunoo/client-runtime/state/thread-selection";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
@@ -18,6 +19,7 @@ import { useBotDirectory } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { environmentThreadShells } from "../../state/threads";
+import { ThreadListFilters } from "../home/ThreadListFilters";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
 import { useAndroidFloatingTabs } from "../settings/appearance/AppearancePreferencesProvider";
@@ -26,12 +28,15 @@ import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
 import { EnvironmentDisconnectedBanners } from "./EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
 import { buildBotsListItems, type BotsListItem, WITHOUT_BOT_COLLAPSE_KEY } from "./bots-list.logic";
+import type { BotsProjectFilter } from "./useBotsProjectFilter";
 import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
 import {
   useWithoutBotRows,
   useWithoutBotSection,
   WithoutBotRowActionsContext,
+  WithoutBotRowSelectionContext,
 } from "./useWithoutBotRows";
+import { useWithoutBotSelection } from "./useWithoutBotSelection";
 import { WithoutBotHeader, WithoutBotPendingRow, WithoutBotThreadRow } from "./WithoutBotRows";
 
 const ANDROID_LIST_TOP_SPACER_HEIGHT = 16;
@@ -42,6 +47,14 @@ export function BotsScreen(props: {
   readonly visible: boolean;
   /** What the header's search field holds; blank shows the whole list. */
   readonly searchQuery: string;
+  /** The project the threads without a bot are narrowed to. */
+  readonly projectFilter: BotsProjectFilter;
+  readonly selection: ThreadSelectionState;
+  readonly onSelectionChange: (
+    next: ThreadSelectionState | ((current: ThreadSelectionState) => ThreadSelectionState),
+  ) => void;
+  /** Tells the header whether there is a thread to select. */
+  readonly onHasSelectableThreadsChange: (hasSelectableThreads: boolean) => void;
   readonly onOpenThread: (params: ReactNavigation.RootParamList["Thread"]) => void;
   readonly onOpenBot: (params: { environmentId: string; botId: string }) => void;
 }) {
@@ -79,9 +92,29 @@ export function BotsScreen(props: {
     if (!searching) restingOffset.current = event.nativeEvent.contentOffset.y;
   };
   const rows = useWithoutBotRows({ onOpenThread: props.onOpenThread, onScroll: rememberOffset });
-  const section = useWithoutBotSection(selection, collapsed.has(WITHOUT_BOT_COLLAPSE_KEY));
+  const section = useWithoutBotSection(
+    selection,
+    collapsed.has(WITHOUT_BOT_COLLAPSE_KEY),
+    props.projectFilter.projectKeys,
+  );
 
   const items = buildBotsListItems(directory, collapsed, section, props.searchQuery);
+  const visibleThreads = items.flatMap((item) => (item.type === "thread" ? [item.thread] : []));
+  const { onHasSelectableThreadsChange } = props;
+  const hasVisibleThreads = visibleThreads.length > 0;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- mirrors whether a thread can be selected up to the header's filter menu
+  useEffect(() => {
+    onHasSelectableThreadsChange(hasVisibleThreads);
+  }, [hasVisibleThreads, onHasSelectableThreadsChange]);
+  const threadSelection = useWithoutBotSelection({
+    selection: props.selection,
+    onSelectionChange: props.onSelectionChange,
+    threads: visibleThreads,
+    visible: props.visible,
+    now: nowMs,
+    actions: rows.actions,
+    closeOpenSwipe: rows.closeOpenSwipe,
+  });
   const labels = new Map(directory.blocks.map((block) => [block.environmentId, block.label]));
   const bottomPadding = Math.max(
     noticeClearance,
@@ -184,49 +217,69 @@ export function BotsScreen(props: {
       <ScreenContent surface="screen">
         <View className={cn("flex-1", Platform.OS !== "android" && "bg-screen")}>
           <WithoutBotRowActionsContext value={rows.actions}>
-            <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
-              <GestureDetector gesture={rows.scrollGesture}>
-                <LegendList
-                  ref={listRef}
-                  data={items}
-                  keyExtractor={(item) => item.key}
-                  renderItem={renderItem}
-                  extraData={{
-                    viewableKeys,
-                    visible: props.visible,
-                    nowMs,
-                    showEnvironment: directory.showEnvironment,
-                    shells,
-                    section,
-                  }}
-                  onViewableItemsChanged={onViewableItemsChanged}
-                  estimatedItemSize={72}
-                  drawDistance={1_000}
-                  getItemType={(item) => item.type}
-                  recycleItems
-                  renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
-                  ListHeaderComponent={
-                    <>
-                      {Platform.OS === "ios" ? null : (
-                        <View style={{ height: ANDROID_LIST_TOP_SPACER_HEIGHT }} />
-                      )}
-                      <EnvironmentScopeBar />
-                      <EnvironmentDisconnectedBanners />
-                    </>
-                  }
-                  style={{ flex: 1 }}
-                  automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
-                  contentInsetAdjustmentBehavior="never"
-                  contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
-                  showsVerticalScrollIndicator={false}
-                  keyboardDismissMode="on-drag"
-                  keyboardShouldPersistTaps="handled"
-                  {...rows.scrollGateHandlers}
-                  scrollEventThrottle={16}
-                  contentContainerStyle={{ paddingBottom: bottomPadding }}
-                />
-              </GestureDetector>
-            </SwipeableScrollGateProvider>
+            <WithoutBotRowSelectionContext value={threadSelection.rows}>
+              <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
+                <GestureDetector gesture={rows.scrollGesture}>
+                  <LegendList
+                    ref={listRef}
+                    data={items}
+                    keyExtractor={(item) => item.key}
+                    renderItem={renderItem}
+                    extraData={{
+                      viewableKeys,
+                      visible: props.visible,
+                      nowMs,
+                      showEnvironment: directory.showEnvironment,
+                      shells,
+                      section,
+                      threadSelection: threadSelection.rows,
+                    }}
+                    onViewableItemsChanged={onViewableItemsChanged}
+                    estimatedItemSize={72}
+                    drawDistance={1_000}
+                    getItemType={(item) => item.type}
+                    recycleItems
+                    renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
+                    ListHeaderComponent={
+                      <>
+                        {Platform.OS === "ios" ? null : (
+                          <View style={{ height: ANDROID_LIST_TOP_SPACER_HEIGHT }} />
+                        )}
+                        <EnvironmentScopeBar />
+                        <EnvironmentDisconnectedBanners />
+                        {Platform.OS === "ios" && workspace ? (
+                          <ThreadListFilters
+                            gutter={0}
+                            projects={props.projectFilter.choices}
+                            selectedProjectKey={props.projectFilter.selectedKey}
+                            onProjectChange={props.projectFilter.setProjectKey}
+                            selectionActive={threadSelection.selectionMode}
+                            onToggleSelectionMode={
+                              hasVisibleThreads || threadSelection.selectionMode
+                                ? () =>
+                                    threadSelection.selectionMode
+                                      ? threadSelection.cancelSelection()
+                                      : threadSelection.startSelection()
+                                : undefined
+                            }
+                          />
+                        ) : null}
+                      </>
+                    }
+                    style={{ flex: 1 }}
+                    automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}
+                    contentInsetAdjustmentBehavior="never"
+                    contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
+                    showsVerticalScrollIndicator={false}
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
+                    {...rows.scrollGateHandlers}
+                    scrollEventThrottle={16}
+                    contentContainerStyle={{ paddingBottom: bottomPadding }}
+                  />
+                </GestureDetector>
+              </SwipeableScrollGateProvider>
+            </WithoutBotRowSelectionContext>
           </WithoutBotRowActionsContext>
         </View>
       </ScreenContent>
@@ -234,6 +287,7 @@ export function BotsScreen(props: {
         visible={props.visible}
         onOpenThread={props.onOpenThread}
         onClearanceChange={setNoticeClearance}
+        selectionBar={threadSelection.selectionBar}
       />
     </View>
   );
