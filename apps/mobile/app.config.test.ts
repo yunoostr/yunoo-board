@@ -13,6 +13,7 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
         "YUNOO_EAS_PROJECT_ID",
         "YUNOO_APPLE_TEAM_ID",
         "YUNOO_IOS_SIGNED_BUILD",
+        "GOOGLE_SERVICES_JSON",
       ].flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]]])),
     ),
 }));
@@ -134,4 +135,15 @@ it("declares the share and widget extensions to EAS once plugins have run", () =
       }),
     ]),
   );
+});
+
+it("leaves googleServicesFile out without GOOGLE_SERVICES_JSON", async () => {
+  const config = await loadConfig(undefined);
+  expect(config.android).not.toHaveProperty("googleServicesFile");
+});
+
+it("passes the GOOGLE_SERVICES_JSON file path to the Android config", async () => {
+  vi.stubEnv("GOOGLE_SERVICES_JSON", "/tmp/eas/google-services.json");
+  const config = await loadConfig(undefined);
+  expect(config.android?.googleServicesFile).toBe("/tmp/eas/google-services.json");
 });

@@ -17,6 +17,8 @@ const isIosPersonalTeamBuild = repoEnv.YUNOO_IOS_PERSONAL_TEAM === "1";
 
 const expoOwner = repoEnv.YUNOO_EXPO_OWNER?.trim() || undefined;
 const easProjectId = repoEnv.YUNOO_EAS_PROJECT_ID?.trim() || undefined;
+// EAS exposes a file variable as the path of a temp file; Firebase Cloud Messaging reads it on Android.
+const googleServicesFile = repoEnv.GOOGLE_SERVICES_JSON?.trim() || undefined;
 const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim().toUpperCase() || undefined;
 
 // Same rule as scripts/build-desktop-artifact.ts.
@@ -263,6 +265,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
       foregroundImage: variant.assets.androidAdaptiveForeground,

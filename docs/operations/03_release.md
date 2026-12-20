@@ -199,6 +199,13 @@ What the first real run must confirm, since none of it can be tried without the 
 - The iOS signing credentials already exist on EAS: `--non-interactive` cannot create them. The first `vp run eas:testflight:ios` from the owner's Mac does.
 - Google accepted a first `.aab` uploaded by hand to the internal track; the API refuses an app that never had a release.
 
+Known limits of push notifications (the Firebase and APNs keys serve them; the config reads `GOOGLE_SERVICES_JSON`, a file variable in EAS, into `android.googleServicesFile`, and without it nothing changes):
+
+- A decision already pending when the server restarts is never notified.
+- An exchange between bots whose last message predates the start is not notified either.
+- The id of a `pr-ready` notification is constant per PR, so a PR that becomes ready again does not notify again while the process lives.
+- The `seen` set is never emptied.
+
 ### By hand
 
 From `apps/mobile`, logged in with `eas login`:
