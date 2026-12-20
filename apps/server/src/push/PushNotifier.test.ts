@@ -287,7 +287,7 @@ const tokensLeft = Effect.gen(function* () {
 });
 
 describe("PushNotifier", () => {
-  it.effect("tells only the phones that want the kind, once per item, without its text", () =>
+  it.effect("tells only the phones that want the kind, once per item, with its headline only", () =>
     Effect.gen(function* () {
       const expo = makeExpo();
       const inbox = yield* makeInbox();
@@ -306,6 +306,7 @@ describe("PushNotifier", () => {
           {
             to: token("decisions-fr"),
             title: "Une décision vous attend",
+            body: "Secret question",
             badge: 1,
             sound: "default",
             channelId: "decisions",
@@ -316,6 +317,7 @@ describe("PushNotifier", () => {
           {
             to: token("pull-requests"),
             title: "A pull request is ready",
+            body: "Secret pull request title",
             badge: 2,
             sound: "default",
             channelId: "decisions",
@@ -323,7 +325,7 @@ describe("PushNotifier", () => {
           },
         ],
       ]);
-      assert.notInclude(JSON.stringify(expo.sends()), "Secret");
+      assert.notInclude(JSON.stringify(expo.sends()), "Secret task title");
     }).pipe(Effect.provide(storeLayer)),
   );
 
@@ -348,7 +350,37 @@ describe("PushNotifier", () => {
         ["A decision is waiting for you", "Une décision vous attend"],
         ["A decision is waiting for you", "Une décision vous attend"],
       ]);
-      assert.notInclude(JSON.stringify(expo.sends()), "Secret");
+      assert.notInclude(JSON.stringify(expo.sends()), "Secret task title");
+    }).pipe(Effect.provide(storeLayer)),
+  );
+
+  it.effect("puts the inbox headline in the body, on one line, cut near 150 characters", () =>
+    Effect.gen(function* () {
+      const expo = makeExpo();
+      const inbox = yield* makeInbox();
+      yield* registerPhone("en", { kinds: ["decision", "pull-request-ready"] });
+      yield* registerPhone("fr", { locale: "fr", kinds: ["decision"] });
+      yield* startNotifier(expo, inbox.service);
+
+      const long = `Which database should\nthe ${"very ".repeat(50)}new service use?`;
+      const asked = { ...question("asked"), botId: BotId.make("ada"), summary: long };
+      const noBot = { ...question("no-bot"), summary: "Ship it?" };
+      yield* inbox.set([asked]);
+      yield* inbox.set([asked, noBot]);
+      yield* inbox.set([asked, noBot, pullRequestReady("ready")]);
+
+      const [first, second, third] = expo.sends();
+      const body = first?.[0]?.body ?? "";
+      assert.isAtMost(body.length, 150);
+      assert.isTrue(body.startsWith("Which database should the very very"));
+      assert.isTrue(body.endsWith("…"));
+      assert.notInclude(body, "\n");
+      assert.strictEqual(first?.[1]?.body, body);
+      assert.deepStrictEqual(
+        [second, third].map((batch) => batch?.map((message) => message.body)),
+        [["Ship it?", "Ship it?"], ["Secret pull request title"]],
+      );
+      assert.notInclude(JSON.stringify(expo.sends()), "Secret task title");
     }).pipe(Effect.provide(storeLayer)),
   );
 

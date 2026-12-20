@@ -96,6 +96,7 @@
     "@types/proper-lockfile": "^4.1.4",
     "@types/yauzl": "^3.4.0",
     "@yunoo/audio-cpp": "workspace:*",
+    "@yunoo/client-runtime": "workspace:*",
     "@yunoo/contracts": "workspace:*",
     "@yunoo/effect-acp": "workspace:*",
     "@yunoo/effect-codex-app-server": "workspace:*",

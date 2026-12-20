@@ -1182,6 +1182,9 @@ importers:
       '@yunoo/audio-cpp':
         specifier: workspace:*
         version: link:../../packages/audio-cpp
+      '@yunoo/client-runtime':
+        specifier: workspace:*
+        version: link:../../packages/client-runtime
       '@yunoo/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

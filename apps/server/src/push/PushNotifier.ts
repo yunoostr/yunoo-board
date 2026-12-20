@@ -1,4 +1,5 @@
 import type {
+  BotId,
   EnvironmentId,
   ExpoPushToken,
   InboxItem,
@@ -8,6 +9,7 @@ import type {
   PushStorageError,
   ThreadId,
 } from "@yunoo/contracts";
+import { inboxAskText } from "@yunoo/client-runtime/state/inboxAsk";
 import * as Arr from "effect/Array";
 import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -35,7 +37,7 @@ const ANDROID_CHANNEL = "decisions";
 /** Needed only when the Expo project turns on "enhanced security for push notifications". */
 const EXPO_ACCESS_TOKEN = Config.Redacted("YUNOO_EXPO_ACCESS_TOKEN").pipe(Config.option);
 
-// The kind and a decision's bot name travel: the text of a decision or pull request never goes to Expo, Apple or Google.
+// The kind, a decision's bot name and the item's headline travel: no message, thread title or other context goes to Expo, Apple or Google.
 const TITLES: Record<PushKind, Record<PushLocale, string>> = {
   decision: { en: "A decision is waiting for you", fr: "Une décision vous attend" },
   "pull-request-ready": { en: "A pull request is ready", fr: "Une PR est prête" },
@@ -44,6 +46,17 @@ const TITLES: Record<PushKind, Record<PushLocale, string>> = {
 const BOT_DECISION_TITLES: Record<PushLocale, (bot: string) => string> = {
   en: (bot) => `${bot} is waiting for your decision`,
   fr: (bot) => `${bot} attend votre décision`,
+};
+
+const BODY_LIMIT = 150;
+
+/** One line, cut at a word near the limit. */
+const headline = (text: string) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  if (line.length <= BODY_LIMIT) return line;
+  const cut = line.slice(0, BODY_LIMIT - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > BODY_LIMIT / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 };
 
 const pushKindOf = (item: InboxItem): PushKind | null => {
@@ -65,6 +78,7 @@ type ExpoMessage = {
   readonly to: ExpoPushToken;
   readonly badge: number;
   readonly title?: string;
+  readonly body?: string;
   readonly sound?: "default";
   readonly channelId?: string;
   readonly data?: {
@@ -223,29 +237,46 @@ export const start = Effect.gen(function* () {
   const deliver = (messages: ReadonlyArray<ExpoMessage>) =>
     Effect.forEach(Arr.chunksOf(messages, BATCH_SIZE), sendBatch, { discard: true });
 
-  const botNameOf = (item: InboxItem, kind: PushKind) =>
-    item.botId === null || kind !== "decision"
-      ? Effect.succeed(null)
-      : bots.get(item.botId).pipe(
-          Effect.map((bot) => bot.name),
-          Effect.orElseSucceed(() => null),
-        );
+  const botNamesOf = (item: InboxItem) => {
+    const ids = [
+      item.botId,
+      ...(item.ask?.type === "let-continue" ? [item.ask.fromBotId, item.ask.toBotId] : []),
+    ].filter((id) => id !== null);
+    return Effect.forEach([...new Set(ids)], (id) =>
+      bots.get(id).pipe(
+        Effect.map((bot) => [id, bot.name] as const),
+        Effect.orElseSucceed(() => null),
+      ),
+    ).pipe(Effect.map((entries) => new Map(entries.filter((entry) => entry !== null))));
+  };
+
+  // The question as the inbox row shows it. Its generated sentences stay English: the server has no catalogs.
+  const bodyOf = (item: InboxItem, names: ReadonlyMap<BotId, string>) =>
+    headline(
+      item.kind === "pr-ready"
+        ? item.pullRequest.title
+        : inboxAskText(item, (id) => (id === null ? null : (names.get(id) ?? null))).question,
+    );
 
   const notify = (item: InboxItem, kind: PushKind, count: number) =>
-    Effect.all([devices.listFor(kind), botNameOf(item, kind)]).pipe(
-      Effect.map(([phones, botName]) =>
-        phones.map((phone): ExpoMessage => ({
+    Effect.all([devices.listFor(kind), botNamesOf(item)]).pipe(
+      Effect.map(([phones, names]) => {
+        const botName =
+          kind === "decision" && item.botId !== null ? names.get(item.botId) : undefined;
+        const body = bodyOf(item, names);
+        return phones.map((phone): ExpoMessage => ({
           to: phone.token,
           title:
-            botName === null
+            botName === undefined
               ? TITLES[kind][phone.locale]
               : BOT_DECISION_TITLES[phone.locale](botName),
+          ...(body === "" ? {} : { body }),
           badge: count,
           sound: "default",
           channelId: ANDROID_CHANNEL,
           data: { environmentId, itemId: item.id, threadId: item.threadId },
-        })),
-      ),
+        }));
+      }),
     );
 
   const setBadge = (count: number) =>
