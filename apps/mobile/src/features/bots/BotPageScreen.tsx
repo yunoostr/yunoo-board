@@ -54,6 +54,8 @@ import { useWithoutBotSelection } from "./useWithoutBotSelection";
 export type BotPageParams = {
   readonly environmentId: string;
   readonly botId: string;
+  /** Opens with the keyboard up on the composer, as when a chat was just started with this bot. */
+  readonly focusComposer?: boolean;
 };
 
 const FACE_SIZE = 96;
@@ -320,7 +322,11 @@ function BotPageComposerNotice(props: {
   );
 }
 
-function BotPage(props: { readonly entry: DirectoryBot; readonly header: ReactNode }) {
+function BotPage(props: {
+  readonly entry: DirectoryBot;
+  readonly header: ReactNode;
+  readonly focusComposer: boolean;
+}) {
   const route = useRoute();
   const bottomInset = useComposerBottomInset();
   const { entry } = props;
@@ -351,6 +357,7 @@ function BotPage(props: { readonly entry: DirectoryBot; readonly header: ReactNo
         <BotTaskComposer
           entry={entry}
           header={props.header}
+          focusOnOpen={props.focusComposer}
           renderUnavailable={(reason) => <BotPageComposerNotice entry={entry} reason={reason} />}
           renderBody={({ headerInset, bottomInset: composerInset, focusComposer }) => (
             <BotPageScroll
@@ -391,7 +398,15 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
   const header = (
     <AppBar title={lookup.status === "found" ? lookup.entry.bot.name : ""} onBack={goBack} />
   );
-  if (lookup.status === "found") return <BotPage entry={lookup.entry} header={header} />;
+  if (lookup.status === "found") {
+    return (
+      <BotPage
+        entry={lookup.entry}
+        header={header}
+        focusComposer={route.params.focusComposer === true}
+      />
+    );
+  }
   return (
     <View className="flex-1 bg-screen">
       {header}

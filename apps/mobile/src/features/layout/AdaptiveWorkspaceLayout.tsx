@@ -1082,7 +1082,6 @@ function AdaptiveWorkspaceLayoutContent(
             {floatingTabsEnabled && !workspacePage ? (
               <FloatingWorkspaceTabs
                 paneWidth={layout.listPaneWidth}
-                onNewThread={handleStartNewTask}
                 onSelect={revealPrimarySidebar}
               />
             ) : null}
@@ -1151,10 +1150,9 @@ function AdaptiveWorkspaceLayoutContent(
                 <FloatingWorkspaceTabs
                   paneWidth={layout.usesSplitView ? (layout.listPaneWidth ?? undefined) : undefined}
                   fillWidth={compactAndroidSettings}
-                  onNewThread={handleStartNewTask}
                 />
               ) : compactAndroidSettings ? (
-                <AndroidWorkspaceNavigation onNewThread={handleStartNewTask} />
+                <AndroidWorkspaceNavigation />
               ) : null}
             </WorkspaceSettledContentWidthContext>
           </WorkspaceContentWidthContext>
@@ -1197,7 +1195,6 @@ function AdaptiveWorkspaceLayoutContent(
           ]}
         >
           <AndroidWorkspaceNavigation
-            onNewThread={handleStartNewTask}
             rail
             onSelect={revealPrimarySidebar}
             onOverlayChange={setRailOverlay}

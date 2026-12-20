@@ -14,12 +14,11 @@ import { Bouille } from "../../components/Bouille";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";
 import { FitSheet } from "../../components/ui/FitSheet";
-import { Menu } from "../../components/ui/Menu";
 import { SheetHeader } from "../../components/ui/SheetHeader";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
 import { useBotCreationOptions, useBotGroups, useCreateBot } from "../../state/new-bot";
 import { resolveCreationEnvironmentId } from "../../state/new-bot.logic";
+import { SheetPickerRow } from "./SheetPickerRow";
 
 type NewBotParams = {
   /** The environment the Bots tab shows; absent for all of them. */
@@ -27,49 +26,6 @@ type NewBotParams = {
 };
 
 const NO_GROUP = "";
-
-function PickerRow(props: {
-  readonly icon: "desktopcomputer" | "square.grid.2x2";
-  readonly label: string;
-  readonly value: string;
-  readonly separated?: boolean;
-  readonly actions: ReadonlyArray<{
-    readonly id: string;
-    readonly title: string;
-    readonly state: "on" | "off";
-    readonly attributes: { readonly disabled: boolean };
-  }>;
-  readonly disabled?: boolean;
-  readonly onSelect: (id: string) => void;
-}) {
-  return (
-    <Menu
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={`${props.label}, ${props.value}`}
-      title={props.label}
-      actions={[...props.actions]}
-      onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
-    >
-      <View
-        className={cn(
-          "min-h-14 flex-row items-center gap-3 px-4",
-          props.separated && "border-t border-border-subtle",
-          props.disabled && "opacity-45",
-        )}
-      >
-        <SymbolView name={props.icon} size={20} tintColorClassName="accent-icon-muted" />
-        <Text className="min-w-0 flex-1 text-base text-foreground" numberOfLines={1}>
-          {props.label}
-        </Text>
-        <Text className="max-w-[50%] text-base text-foreground-muted" numberOfLines={1}>
-          {props.value}
-        </Text>
-        <SymbolView name="chevron.right" size={14} tintColorClassName="accent-chevron" />
-      </View>
-    </Menu>
-  );
-}
 
 export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefined>) {
   const gt = useGT();
@@ -143,13 +99,23 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
     running.current = true;
     setBusy(true);
     setError(null);
-    const outcome = await createBot({
+    const input = {
       environmentId,
       name: trimmedName,
       role: role.trim(),
       picture: { kind: "yunoo", color, accessory },
       group: group === null ? null : { id: group.id, name: group.name },
-    });
+    } as const;
+    let outcome: Awaited<ReturnType<typeof createBot>>;
+    try {
+      outcome = await createBot(input);
+    } catch {
+      // A rejection leaves nothing created: unlock so the form can be sent again.
+      setBusy(false);
+      running.current = false;
+      setError(gt`Could not create the bot.`);
+      return;
+    }
     setBusy(false);
     switch (outcome.status) {
       case "created":
@@ -177,7 +143,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
         <SheetHeader
           title={gt`New bot`}
           onCancel={() => navigation.goBack()}
-          accessibilityLabel={created ? gt`Done` : undefined}
+          {...(created ? { dismissText: gt`Done`, accessibilityLabel: gt`Done` } : {})}
           dismissDisabled={busy}
           confirm={{
             label: gt`Create`,
@@ -270,7 +236,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
         className="overflow-hidden rounded-[20px] bg-grouped-card"
         pointerEvents={busy || created ? "none" : "auto"}
       >
-        <PickerRow
+        <SheetPickerRow
           icon="desktopcomputer"
           label={gt`Environment`}
           value={environment?.label ?? gt`None connected`}
@@ -287,7 +253,7 @@ export function NewBotScreen({ route }: StaticScreenProps<NewBotParams | undefin
             setGroupId(null);
           }}
         />
-        <PickerRow
+        <SheetPickerRow
           separated
           icon="square.grid.2x2"
           label={gt`Group`}

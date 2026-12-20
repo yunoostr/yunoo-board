@@ -52,11 +52,20 @@ export function SheetHeader(props: SheetHeaderProps) {
         actions={props.actions}
         menus={props.menus}
         leading={
-          <SheetCloseButton
-            {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
-            accessibilityLabel={props.accessibilityLabel}
-            disabled={props.dismissDisabled}
-          />
+          props.dismissText === undefined ? (
+            <SheetCloseButton
+              {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
+              accessibilityLabel={props.accessibilityLabel}
+              disabled={props.dismissDisabled}
+            />
+          ) : (
+            <Button
+              label={props.dismissText}
+              tone="text"
+              disabled={props.dismissDisabled}
+              onPress={props.onCancel ?? props.onClose}
+            />
+          )
         }
         trailing={trailing}
         hideBottomBorder

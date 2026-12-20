@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@yunoo/contracts";
 import { isDraftThreadRoute } from "./thread-route-state";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react-native";
@@ -43,7 +44,9 @@ import type { MessageResolver } from "../../i18n/messages";
 import { useWorkspaceState } from "../../state/workspace";
 
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
+import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useNewTaskFlow } from "./new-task-flow-provider";
+import { newChatFlowKey, updateNewTaskFlowState } from "./new-task-flow-state";
 import {
   filterProjectScopes,
   getProjectScopeSelectionTarget,
@@ -60,6 +63,10 @@ type NewTaskRouteParams = {
   readonly pr?: string | string[];
   readonly provider?: string | string[];
   readonly model?: string | string[];
+  /** Picks the project for the "New chat" sheet with this route key, then goes back to it. */
+  readonly chatKey?: string;
+  /** The environment that sheet shows, which decides among a project's machines. */
+  readonly chatEnvironmentId?: string;
 };
 
 function deriveProjectEmptyState(
@@ -174,7 +181,13 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   const m = useMessages();
   const projects = useProjects();
   const [searchText, setSearchText] = useState("");
-  const { projectScopes, selectedEnvironmentId, setProject } = useNewTaskFlow();
+  const flow = useNewTaskFlow();
+  const { projectScopes, setProject } = flow;
+  const chatKey = route.params?.chatKey;
+  const selectedEnvironmentId =
+    route.params?.chatEnvironmentId === undefined
+      ? flow.selectedEnvironmentId
+      : EnvironmentId.make(route.params.chatEnvironmentId);
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectDetail = useSelectWorkspaceDetail();
@@ -253,6 +266,16 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
   useFocusEffect(useCallback(() => cancelPendingScratch, [cancelPendingScratch]));
 
   async function selectProject(project: EnvironmentProject, signal?: AbortSignal): Promise<void> {
+    if (chatKey !== undefined) {
+      updateNewTaskFlowState(newChatFlowKey(chatKey), {
+        environmentId: project.environmentId,
+        projectKey: scopedProjectKey(project.environmentId, project.id),
+        modelSelection: null,
+        runtimeMode: null,
+      });
+      navigation.goBack();
+      return;
+    }
     if (incomingShare?.destination && !reservedDestinationProject) {
       try {
         await releaseShareReservation(incomingShare.id, incomingShare.destination);
