@@ -140,9 +140,11 @@ export function MoreList() {
           ))}
         </ListSection>
       ))}
-      <View className="items-center gap-1 pt-4">
+      <View accessible className="items-center gap-1 pt-4">
         <View className="flex-row items-center gap-2">
-          <YunooWordmark height={24} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <YunooWordmark height={24} />
+          </View>
           <Text className="text-xl font-yunoo-bold tracking-[-0.4px] text-foreground">Yunoo</Text>
         </View>
         <Text textRole="footnote" className="text-foreground-muted">
