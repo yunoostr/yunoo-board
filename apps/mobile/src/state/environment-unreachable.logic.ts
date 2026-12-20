@@ -3,10 +3,12 @@ import type { EnvironmentId } from "@yunoo/contracts";
 
 import { MOBILE_LONG_BACKGROUND_AFTER_MS } from "../connection/app-state-wakeups";
 
-/** `since` is null for a machine that has not answered once since the app opened. */
+/**
+ * `since` is null for a machine that has not answered once since it was first seen, at `seenAt`.
+ */
 export type ConnectionTrack =
   | { readonly connected: true }
-  | { readonly connected: false; readonly since: number | null };
+  | { readonly connected: false; readonly since: number | null; readonly seenAt: number };
 
 export function trackConnections(
   previous: ReadonlyMap<EnvironmentId, ConnectionTrack>,
@@ -17,8 +19,13 @@ export function trackConnections(
   for (const [environmentId, phase] of phases) {
     const before = previous.get(environmentId);
     if (phase === "connected") next.set(environmentId, { connected: true });
-    else if (before === undefined) next.set(environmentId, { connected: false, since: null });
-    else next.set(environmentId, before.connected ? { connected: false, since: now } : before);
+    else if (before === undefined)
+      next.set(environmentId, { connected: false, since: null, seenAt: now });
+    else
+      next.set(
+        environmentId,
+        before.connected ? { connected: false, since: now, seenAt: now } : before,
+      );
   }
   return next;
 }
@@ -29,17 +36,13 @@ export function trackConnections(
  */
 export const RECONNECT_GRACE_MS = MOBILE_LONG_BACKGROUND_AFTER_MS;
 
-/**
- * Whether a machine still does not answer after the silent reconnection. `trackingStartedAt`
- * stands in for the drop of a machine that never answered since the app opened.
- */
+/** Whether a machine still does not answer after the silent reconnection. */
 export function environmentDisconnected(
   phase: EnvironmentConnectionPhase,
   track: ConnectionTrack | undefined,
   nowMs: number,
-  trackingStartedAt: number,
 ): boolean {
   if (phase === "connected" || phase === "unsupported") return false;
   if (track === undefined || track.connected) return false;
-  return nowMs - (track.since ?? trackingStartedAt) >= RECONNECT_GRACE_MS;
+  return nowMs - (track.since ?? track.seenAt) >= RECONNECT_GRACE_MS;
 }

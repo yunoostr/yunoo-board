@@ -4,10 +4,7 @@ import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connectio
 import type { EnvironmentId } from "@yunoo/contracts";
 import { useSyncExternalStore } from "react";
 
-import {
-  connectionTrackingStartedAt,
-  environmentConnectionTracksAtom,
-} from "../../state/environment-unreachable";
+import { environmentConnectionTracksAtom } from "../../state/environment-unreachable";
 import { environmentDisconnected } from "../../state/environment-unreachable.logic";
 
 const subscribeNever = () => () => undefined;
@@ -32,7 +29,6 @@ export function useDisconnectedEnvironments<
           environment.connectionState,
           tracks.get(environment.environmentId),
           nowMs,
-          connectionTrackingStartedAt,
         ),
       )
       .map((environment) => environment.environmentId)
