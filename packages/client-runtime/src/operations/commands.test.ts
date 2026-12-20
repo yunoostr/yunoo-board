@@ -1,4 +1,5 @@
 import {
+  BotId,
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
@@ -298,6 +299,46 @@ describe("V2 environment commands", () => {
           branch: "feature",
         },
       });
+    }).pipe(Effect.provide(layerTestRandom)),
+  );
+
+  it.effect("launches a draft's first message for its bot, whose settings the server applies", () =>
+    Effect.gen(function* () {
+      const launches: OrchestrationV2ThreadLaunchInput[] = [];
+      const supervisor = yield* makeSupervisor({ commands: [], projects: [], launches });
+      const send = (suffix: string, botId?: BotId) =>
+        startThreadTurn({
+          commandId: CommandId.make(`launch-bot-${suffix}`),
+          threadId: v2ThreadId,
+          message: {
+            messageId: MessageId.make(`message-bot-${suffix}`),
+            role: "user",
+            text: "Add a test",
+            attachments: [],
+          },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          bootstrap: {
+            createThread: {
+              projectId: ProjectId.make("project-1"),
+              title: "Thread",
+              modelSelection: v2Projection.thread.modelSelection,
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              branch: null,
+              worktreePath: null,
+              createdAt: "2026-06-20T00:00:00.000Z",
+              ...(botId === undefined ? {} : { botId }),
+            },
+          },
+        }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+
+      yield* send("arthur", BotId.make("arthur"));
+      yield* send("none");
+
+      // The launch RPC is where the server swaps in the bot's model, permissions and worktree.
+      expect(launches[0]).toMatchObject({ botId: "arthur" });
+      expect(launches[1]).not.toHaveProperty("botId");
     }).pipe(Effect.provide(layerTestRandom)),
   );
 
