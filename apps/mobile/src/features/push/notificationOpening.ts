@@ -46,13 +46,14 @@ export function firstTimeSeen(): (id: string) => boolean {
   };
 }
 
-/** The app is open on the inbox, which already updates live: an inbox item makes no banner. */
-export function foregroundBehavior(target: NotificationTarget | null) {
-  const show = target === null;
-  return {
-    shouldShowBanner: show,
-    shouldShowList: show,
-    shouldPlaySound: show,
-    shouldSetBadge: false,
-  };
-}
+/**
+ * With the app open, the inbox and its tab badge already update live: no banner, sound or list
+ * entry. Every notification the app gets is an inbox item, and Android hands this callback no data
+ * for some of them, so the choice does not read the payload.
+ */
+export const FOREGROUND_BEHAVIOR = {
+  shouldShowBanner: false,
+  shouldShowList: false,
+  shouldPlaySound: false,
+  shouldSetBadge: false,
+} as const;

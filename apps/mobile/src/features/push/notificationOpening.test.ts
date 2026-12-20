@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   decodeNotificationTarget,
   firstTimeSeen,
-  foregroundBehavior,
+  FOREGROUND_BEHAVIOR,
   notificationDestination,
   type NotificationDestination,
 } from "./notificationOpening";
@@ -97,19 +97,13 @@ describe("firstTimeSeen", () => {
   });
 });
 
-describe("foregroundBehavior", () => {
-  it("shows no banner, list entry or sound for an inbox item, nor changes the badge", () => {
-    const target = Option.getOrNull(
-      decodeNotificationTarget({ environmentId: "e", itemId: "i", threadId: "t" }),
-    );
-    expect(foregroundBehavior(target)).toEqual({
+describe("FOREGROUND_BEHAVIOR", () => {
+  it("shows no banner, list entry or sound with the app open, nor changes the badge", () => {
+    expect(FOREGROUND_BEHAVIOR).toEqual({
       shouldShowBanner: false,
       shouldShowList: false,
       shouldPlaySound: false,
       shouldSetBadge: false,
     });
-  });
-  it("leaves any other notification as the system shows it", () => {
-    expect(foregroundBehavior(null)).toMatchObject({ shouldShowBanner: true });
   });
 });

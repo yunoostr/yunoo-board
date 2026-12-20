@@ -6,7 +6,7 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import {
   decodeNotificationTarget,
   firstTimeSeen,
-  foregroundBehavior,
+  FOREGROUND_BEHAVIOR,
   type NotificationTarget,
 } from "./notificationOpening";
 
@@ -19,10 +19,7 @@ export const pendingNotificationTargetAtom = Atom.make<NotificationTarget | null
 /** Opens what a tapped notification points at, also when the tap launched the app. */
 export function installPushNotifications(): () => void {
   Notifications.setNotificationHandler({
-    handleNotification: async (notification) =>
-      foregroundBehavior(
-        Option.getOrNull(decodeNotificationTarget(notification.request.content.data)),
-      ),
+    handleNotification: async () => FOREGROUND_BEHAVIOR,
   });
   const firstTime = firstTimeSeen();
   const open = (response: Notifications.NotificationResponse | null) => {
