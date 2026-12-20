@@ -2081,12 +2081,13 @@ function latestVisibleMessageOf(
     if (order > 0) latest = message;
   }
   if (latest === null) return null;
-  // The shell row query reads the same head of the text.
-  const head = latest.text.slice(0, 500);
+  // The row query's head: the first 500 characters (SQLite counts code points) of the readable text.
+  const readable = readableSearchText(latest.text) ?? latest.text;
+  const head = Array.from(readable.slice(0, 1000)).slice(0, 500).join("");
   return {
     id: latest.id,
     role: latest.role,
-    text: messagePreviewText(readableSearchText(head) ?? head),
+    text: messagePreviewText(head),
     updatedAt: latest.updatedAt,
   };
 }
