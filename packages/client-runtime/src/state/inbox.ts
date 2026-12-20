@@ -341,15 +341,12 @@ export const unpublishedDecisions = (
   });
 
 /**
- * Whether a machine's items cannot be trusted to be current. `connecting` and `available` are a
- * machine still being reached, not one that is away; `reconnecting` is away only for a list it
- * already holds, since without one there is nothing stale to warn about, only a list to wait for.
+ * Whether a machine is away. `connecting` and `available` are a machine still being reached;
+ * `reconnecting` follows a first failure, so a machine that never answered since the app opened
+ * is away too.
  */
-const isInboxEnvironmentAway = (phase: EnvironmentConnectionPhase, hasList: boolean) =>
-  phase === "offline" ||
-  phase === "error" ||
-  phase === "unsupported" ||
-  (phase === "reconnecting" && hasList);
+const isInboxEnvironmentAway = (phase: EnvironmentConnectionPhase) =>
+  phase === "offline" || phase === "error" || phase === "unsupported" || phase === "reconnecting";
 
 export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   /** Topics moving on without the owner, summed over the environments. */
@@ -362,6 +359,8 @@ export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
    * still wait on the owner.
    */
   readonly offlineEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /** The offline environments that sent no list since the app opened: there is nothing of theirs to show. */
+  readonly unansweredEnvironmentIds: ReadonlyArray<EnvironmentId>;
   /**
    * False while an environment has neither sent its list nor been found away, so the page waits
    * instead of reading as empty.
@@ -389,17 +388,17 @@ export function createMergedInboxAtom<E>(input: {
   return Atom.make((get): MergedInbox => {
     const lists: Array<{ readonly environmentId: EnvironmentId; readonly state: InboxState }> = [];
     const offlineEnvironmentIds: Array<EnvironmentId> = [];
+    const unansweredEnvironmentIds: Array<EnvironmentId> = [];
     let loaded = true;
     for (const environmentId of get(input.environmentIdsAtom)) {
       const result = get(input.listAtom(environmentId));
       const state = AsyncResult.getOrElse(result, () => null);
       const phase = input.connectionPhaseAtom && get(input.connectionPhaseAtom(environmentId));
       const failed = AsyncResult.isFailure(result);
-      const away = phase != null && isInboxEnvironmentAway(phase, state !== null);
+      const away = phase != null && isInboxEnvironmentAway(phase);
       if (failed || away) offlineEnvironmentIds.push(environmentId);
-      if (state === null && !failed && !(phase != null && isInboxEnvironmentAway(phase, false))) {
-        loaded = false;
-      }
+      if (state === null && (failed || away)) unansweredEnvironmentIds.push(environmentId);
+      if (state === null && !failed && !away) loaded = false;
       if (state !== null) lists.push({ environmentId, state });
     }
     return {
@@ -409,6 +408,7 @@ export function createMergedInboxAtom<E>(input: {
       othersCount: lists.reduce((sum, { state }) => sum + state.othersCount, 0),
       badgeCount: lists.reduce((sum, { state }) => sum + inboxBadgeCount(state.items), 0),
       offlineEnvironmentIds,
+      unansweredEnvironmentIds,
       loaded,
     };
   }).pipe(Atom.withLabel("merged-inbox"));

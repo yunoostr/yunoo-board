@@ -16,13 +16,19 @@ import { InboxRow } from "./InboxRow";
 
 type InboxList = "for-you" | "done";
 
-function OfflineNotice(props: { readonly environmentId: EnvironmentId }) {
+function OfflineNotice(props: {
+  readonly environmentId: EnvironmentId;
+  /** The machine sent no list since the app opened, so there is nothing of it to be out of date. */
+  readonly unanswered: boolean;
+}) {
   const gt = useGT();
   const { presentation } = useEnvironmentPresentation(props.environmentId);
   const machine = presentation?.entry.target.label ?? "";
   return (
     <Text textRole="caption" className="text-foreground-muted">
-      {gt`${{ machine }} is offline. Its items may be out of date.`}
+      {props.unanswered
+        ? gt`${{ machine }} did not answer.`
+        : gt`${{ machine }} is offline. Its items may be out of date.`}
     </Text>
   );
 }
@@ -33,7 +39,8 @@ export function InboxScreen() {
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
   const openThread = useOpenThread();
-  const { pending, done, othersCount, offlineEnvironmentIds, loaded } = useInbox();
+  const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
+    useInbox();
   const [list, setList] = useState<InboxList>("for-you");
   const entries = list === "for-you" ? pending : done;
   return (
@@ -70,7 +77,11 @@ export function InboxScreen() {
       {offlineEnvironmentIds.length > 0 ? (
         <View className="mt-3 gap-1">
           {offlineEnvironmentIds.map((environmentId) => (
-            <OfflineNotice key={environmentId} environmentId={environmentId} />
+            <OfflineNotice
+              key={environmentId}
+              environmentId={environmentId}
+              unanswered={unansweredEnvironmentIds.includes(environmentId)}
+            />
           ))}
         </View>
       ) : null}

@@ -148,6 +148,7 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
       item.tag = index
       return item
     }
+    for (tab, item) in itemsByTab { item.badgeValue = badges[tab] }
     updateSelection()
   }
 

@@ -10935,6 +10935,7 @@
   "3c1b66a2c683daa3": "Envoyer",
   "9a726dafca1759f6": "Répondre",
   "fdadfcfa3810f5b1": ["Non lu, ", ["ticket"], " : ", ["text"]],
+  "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
   "7ba5dab93031dad2": [["machine"], " est hors ligne. Ses éléments peuvent ne plus être à jour."],
   "d7fd5405856262ab": "Inbox",
   "69a244084699bb97": ["Pour vous ", ["count"]],

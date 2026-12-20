@@ -332,14 +332,15 @@ describe("createMergedInboxAtom", () => {
     expect(inbox.offlineEnvironmentIds).toEqual([vps]);
   });
 
-  it("flags a machine that is reconnecting only for a list it still holds", () => {
+  it("flags a machine that is reconnecting, with or without a list", () => {
     const inbox = merged(
       { mac: AsyncResult.success(stateOf(question("a"))), vps: AsyncResult.initial() },
       [mac, vps],
       { mac: "reconnecting", vps: "reconnecting" },
     );
-    expect(inbox.offlineEnvironmentIds).toEqual([mac]);
-    expect(inbox.loaded).toBe(false);
+    expect(inbox.offlineEnvironmentIds).toEqual([mac, vps]);
+    expect(inbox.unansweredEnvironmentIds).toEqual([vps]);
+    expect(inbox.loaded).toBe(true);
   });
 
   it("neither flags nor reads as loaded a machine that is still being reached", () => {

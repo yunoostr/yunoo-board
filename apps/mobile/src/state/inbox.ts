@@ -69,9 +69,26 @@ const serverListsAtom = Atom.make((get) =>
 
 /** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
 export function useInbox() {
-  const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds, loaded } =
-    useAtomValue(inboxAtom);
-  return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds, loaded };
+  const {
+    items,
+    updates,
+    done,
+    othersCount,
+    badgeCount,
+    offlineEnvironmentIds,
+    unansweredEnvironmentIds,
+    loaded,
+  } = useAtomValue(inboxAtom);
+  return {
+    pending: items,
+    updates,
+    done,
+    othersCount,
+    badgeCount,
+    offlineEnvironmentIds,
+    unansweredEnvironmentIds,
+    loaded,
+  };
 }
 
 /** The decisions waiting over every environment: what the tab and the desktop badge show. */
