@@ -12200,6 +12200,22 @@
   "6cd19936ba9f9f89": "音声入力を再試行",
   "136e886dfbe5951a": "ボイスレコーダーの準備ができていません。もう一度お試しください。",
   "91c47cda21e50508": "環境で文字起こしするには Yunoo を更新してください。",
+  "672bd6f08591bffc": "Scan the QR code",
+  "415693251460c814": "Enter an address",
+  "bb42a0bfa0e35919": "Welcome to Yunoo",
+  "22ace9366175ec44": "Your bots and chats, from your phone.",
+  "5818f7ea39f59afc": "Install Tailscale on this phone and on your machine.",
+  "2cf55e39bec767a6": [
+    "On the machine, run ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": "yunoo pair"
+    },
+    " or open Settings → Connections."
+  ],
+  "e6643abdb4cd7825": "Scan the QR code that appears.",
+  "75848b87c3b78825": "Enter an address",
   "60fbd9ca94b40a70": [["title"], " の理由"],
   "5609160185fd6322": [
     {

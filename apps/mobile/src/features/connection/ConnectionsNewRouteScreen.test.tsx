@@ -252,6 +252,23 @@ it("sends nothing when Cancel is pressed during the delay", () => {
   }
 });
 
+it("sends once when Add environment is pressed during the delay, even if it fails fast", async () => {
+  const { container, scan, wait, button, unmount } = mountScanner();
+  try {
+    harness.connectPress.mockResolvedValue({ ok: false, error: "Code expired" });
+    scan(YUNOO_QR);
+    wait(1000);
+    await act(async () => button("Add environment")!.click());
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("Code expired");
+    wait(5000);
+    expect(harness.connectPress).toHaveBeenCalledTimes(1);
+    expect(container.textContent).not.toContain("Connecting to");
+  } finally {
+    unmount();
+  }
+});
+
 it("only fills the fields for a yunoo QR to a host outside Tailscale", () => {
   const { container, scan, wait, unmount } = mountScanner();
   try {

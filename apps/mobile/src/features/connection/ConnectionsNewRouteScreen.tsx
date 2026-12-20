@@ -207,6 +207,7 @@ function PairingForm({
 
   const handleSubmit = async (scannedPairingUrl?: string) => {
     if (submittingRef.current) return;
+    cancelScanDelay();
     submittingRef.current = true;
     const pairingUrl = scannedPairingUrl ?? buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
