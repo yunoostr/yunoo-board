@@ -186,17 +186,23 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
       <AppBar title={lookup.status === "found" ? lookup.entry.bot.name : ""} onBack={goBack} />
       {lookup.status === "found" ? (
         <BotPage entry={lookup.entry} />
-      ) : lookup.status === "loading" ? (
-        <View className="items-center py-10">
-          <AppActivityIndicator colorClassName="accent-icon-muted" />
-        </View>
       ) : (
-        <View className="items-center gap-5 px-8 py-10">
-          <Text className="text-center text-xl font-yunoo-bold text-foreground">
-            {gt`This bot no longer exists.`}
-          </Text>
-          <Button tone="primary" label={gt`Back to bots`} onPress={goBack} />
-        </View>
+        <ScreenScrollView contentInsetAdjustmentBehavior="automatic">
+          {lookup.status === "loading" ? (
+            <View className="items-center py-10">
+              <AppActivityIndicator colorClassName="accent-icon-muted" />
+            </View>
+          ) : (
+            <View className="items-center gap-5 px-8 py-10">
+              <Text className="text-center text-xl font-yunoo-bold text-foreground">
+                {gt`This bot no longer exists.`}
+              </Text>
+              <View className="self-center">
+                <Button tone="primary" label={gt`Back to bots`} onPress={goBack} />
+              </View>
+            </View>
+          )}
+        </ScreenScrollView>
       )}
     </View>
   );
