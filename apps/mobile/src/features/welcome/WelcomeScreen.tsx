@@ -52,6 +52,9 @@ export function WelcomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
           flexGrow: 1,
+          width: "100%",
+          maxWidth: 560,
+          alignSelf: "center",
           justifyContent: "space-between",
           gap: 32,
           paddingHorizontal: 24,
