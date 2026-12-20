@@ -14,7 +14,11 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { connectedEnvironmentIdsAtom } from "../../state/presentation";
 import { pushEnvironment } from "../../state/push";
 import { ensureDecisionsChannel, pushPermissionAtom } from "./pushPermission";
-import { createPushRegistration, type PushRegistrationTarget } from "./pushRegistration";
+import {
+  createPushRegistration,
+  onlyTokenChanges,
+  type PushRegistrationTarget,
+} from "./pushRegistration";
 
 const pushDebug = createDebugLogger("push");
 
@@ -64,7 +68,8 @@ const registration = createPushRegistration({
   platform: Platform.OS === "ios" ? "ios" : "android",
   getToken: getExpoPushToken,
   onTokenChange: (listener) => {
-    const subscription = Notifications.addPushTokenListener(listener);
+    const changed = onlyTokenChanges(listener);
+    const subscription = Notifications.addPushTokenListener((token) => changed(token.data));
     return () => subscription.remove();
   },
   register: async (environmentId, input) => {

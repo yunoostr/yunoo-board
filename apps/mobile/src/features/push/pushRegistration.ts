@@ -11,6 +11,20 @@ import { coalescedRun } from "../../lib/coalescedRun";
 /** Both kinds are on until the app has a setting to turn one off. */
 const DEFAULT_KINDS = PushKind.literals;
 
+/**
+ * The system announces a device token each time one is asked for, not only when it changes, so
+ * reacting to every announcement would make each token fetch start the next one. Only a token
+ * different from the one already announced is a change.
+ */
+export function onlyTokenChanges(onChange: () => void): (deviceToken: string) => void {
+  let announced: string | null = null;
+  return (deviceToken) => {
+    const previous = announced;
+    announced = deviceToken;
+    if (previous !== null && previous !== deviceToken) onChange();
+  };
+}
+
 export interface PushRegistrationTarget {
   /** The system lets the app notify. */
   readonly granted: boolean;

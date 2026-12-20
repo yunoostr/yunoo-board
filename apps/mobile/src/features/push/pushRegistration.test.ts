@@ -1,7 +1,11 @@
 import { EnvironmentId, type PushRegisterInput } from "@yunoo/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { createPushRegistration, type PushRegistrationTarget } from "./pushRegistration";
+import {
+  createPushRegistration,
+  onlyTokenChanges,
+  type PushRegistrationTarget,
+} from "./pushRegistration";
 
 const WORKSHOP = EnvironmentId.make("workshop");
 const LAPTOP = EnvironmentId.make("laptop");
@@ -142,5 +146,18 @@ describe("push registration", () => {
     await update({ granted: false });
     await unregister(LAPTOP);
     expect(unregistered).toEqual([]);
+  });
+});
+
+describe("token announcements", () => {
+  it("reports a token different from the one announced, never a repeat", () => {
+    const onChange = vi.fn();
+    const announce = onlyTokenChanges(onChange);
+    announce("device-1");
+    announce("device-1");
+    expect(onChange).not.toHaveBeenCalled();
+    announce("device-2");
+    announce("device-2");
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
