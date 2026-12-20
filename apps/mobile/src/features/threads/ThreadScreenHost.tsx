@@ -6,10 +6,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { View } from "react-native";
+import { View, type LayoutChangeEvent } from "react-native";
 
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
+import { ThreadPaneWidthContext } from "./thread-pane-width";
 
 type ThreadScreenContent =
   | { readonly props: ThreadDetailScreenProps; readonly header?: ReactNode }
@@ -131,11 +132,20 @@ function ThreadScreenOutlet() {
 // the keyboard host, or the editor. Publish before paint to avoid an intermediate frame.
 export function ThreadScreenHost({ children }: { readonly children: ReactNode }) {
   const [store] = useState(createThreadScreenStore);
+  const [paneWidth, setPaneWidth] = useState<number | null>(null);
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const width = Math.round(event.nativeEvent.layout.width);
+    setPaneWidth((current) =>
+      current !== null && Math.abs(current - width) <= 1 ? current : width,
+    );
+  };
   return (
     <ThreadScreenContext.Provider value={store}>
       {children}
-      <View className="flex-1 bg-screen android:bg-header">
-        <ThreadScreenOutlet />
+      <View className="flex-1 bg-screen android:bg-header" onLayout={handleLayout}>
+        <ThreadPaneWidthContext value={paneWidth}>
+          <ThreadScreenOutlet />
+        </ThreadPaneWidthContext>
       </View>
     </ThreadScreenContext.Provider>
   );

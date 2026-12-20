@@ -63,7 +63,7 @@ export function HomeRouteScreen() {
   const projects = useProjects();
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
-  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
+  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.bots);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const searchQuery =
     Platform.OS === "android" ? primarySidebarSearchQuery : (threadsTab?.query ?? localSearchQuery);
@@ -87,7 +87,7 @@ export function HomeRouteScreen() {
   const [hasSelectableThreads, setHasSelectableThreads] = useState(false);
   const setSearchQuery = (query: string) => {
     if (Platform.OS === "android") setPrimarySidebarSearchQuery(query);
-    else if (workspace) workspace.dispatch({ type: "query", query, tab: "threads" });
+    else if (workspace) workspace.dispatch({ type: "query", query, tab: "bots" });
     else setLocalSearchQuery(query);
   };
   const { remember: rememberQuery } = useThreadSearchHistory(setSearchQuery);
@@ -97,7 +97,7 @@ export function HomeRouteScreen() {
   const selectThreadRoute = (params: ReactNavigation.RootParamList["Thread"]) => {
     rememberQuery(searchQuery);
     if (searchQuery !== "" && clearsSearchOnOpen && workspace)
-      runWhenHomeCovered(() => workspace.cancelSearch("threads"));
+      runWhenHomeCovered(() => workspace.cancelSearch("bots"));
     selectDetail({ name: "Thread", params });
   };
   const handleSelectThread = (thread: EnvironmentThreadShell) =>

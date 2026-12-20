@@ -32,6 +32,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
+  type BotId,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   isProviderNativeSubagentThread,
@@ -47,7 +48,8 @@ import {
   resolveProjectScripts,
 } from "@yunoo/shared/projectScripts";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { useConnectionsReady } from "../../state/workspace";
+import { useBot } from "../../state/bot-directory";
+import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
@@ -104,11 +106,15 @@ import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
+import { useThreadInboxDecision } from "../../state/thread-inbox-decision";
+import { ThreadInboxDecision } from "../inbox/ThreadInboxDecision";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useMissingWorkspace } from "./useThreadWorkspace";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
 import { resolveMergeBackTargetThreadId } from "@yunoo/client-runtime/state/thread-relationships";
+import { needsDecision } from "@yunoo/client-runtime/state/botStatus";
+import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/models";
 import { resolveProjectDisplayTitle } from "@yunoo/client-runtime/state/project-grouping";
 import { type EnvironmentProject, SYNCING_SHOW_DELAY_MS } from "@yunoo/client-runtime/state/shell";
 import { resolveLatestMergeBackRun } from "@yunoo/client-runtime/state/thread-workflows";
@@ -140,6 +146,9 @@ import {
   type ThreadUnavailableReason,
 } from "./thread-route-hydration";
 import { ThreadHeader } from "./ThreadHeader";
+import { lastReadableReply } from "./thread-read-aloud";
+import { threadHeaderSubtitle } from "./thread-header-subtitle";
+import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
 import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -662,7 +671,8 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
 }
 
 function ThreadRouteHeader(
-  props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle"> & {
+  props: Omit<ComponentProps<typeof ThreadHeader>, "subtitle" | "chat" | "title"> & {
+    readonly thread: EnvironmentThreadShell;
     readonly project: EnvironmentProject | null;
     readonly statusLabel: string | null;
     readonly statusAccent: boolean;
@@ -670,18 +680,69 @@ function ThreadRouteHeader(
     readonly originLabel: string | null;
   },
 ) {
+  const { botId } = props.thread.source;
+  return botId === undefined ? (
+    <ThreadRouteHeaderContent {...props} bot={null} />
+  ) : (
+    <BotThreadRouteHeader {...props} botId={botId} />
+  );
+}
+
+/** A thread whose bot is gone, or not yet sent by its environment, shows as a thread with no bot. */
+function BotThreadRouteHeader(
+  props: ComponentProps<typeof ThreadRouteHeader> & { readonly botId: BotId },
+) {
+  const { botId, ...headerProps } = props;
+  const entry = useBot(props.thread.environmentId, botId);
+  return (
+    <ThreadRouteHeaderContent
+      {...headerProps}
+      bot={entry === null ? null : { environmentId: props.thread.environmentId, entry }}
+    />
+  );
+}
+
+function ThreadRouteHeaderContent(
+  props: ComponentProps<typeof ThreadRouteHeader> & {
+    readonly bot: ThreadHeaderBot | null;
+  },
+) {
+  const gt = useGT();
   const projects = useProjects();
   const projectGroupingSettings = useMobileProjectGroupingSettings();
-  const { project, statusLabel, statusAccent, environmentLabel, originLabel, ...headerProps } =
-    props;
+  const linkedEnvironments = useWorkspaceEnvironments().filter(
+    (environment) => environment.isEnabled,
+  );
+  const {
+    thread,
+    project,
+    statusLabel,
+    statusAccent,
+    environmentLabel,
+    originLabel,
+    bot,
+    ...headerProps
+  } = props;
   const projectTitle = project
     ? resolveProjectDisplayTitle(project, projects, projectGroupingSettings)
     : null;
-  const subtitle =
-    statusLabel ?? [projectTitle, environmentLabel, originLabel].filter(Boolean).join(" · ");
+  const subtitle = threadHeaderSubtitle({
+    statusLabel,
+    hasBot: bot !== null,
+    needsDecision: Boolean(needsDecision(thread)),
+    waitingLabel: gt`Waiting for your decision`,
+    issueKey: thread.issues?.[0]?.displayKey,
+    threadTitle: thread.title,
+    projectTitle,
+    environmentLabel,
+    showEnvironment: linkedEnvironments.length > 1,
+    originLabel,
+  });
   return (
     <ThreadHeader
       {...headerProps}
+      chat={{ bot }}
+      title={bot ? bot.entry.bot.name : thread.title}
       subtitle={subtitle}
       subtitleAccent={statusLabel !== null && statusAccent}
     />
@@ -730,6 +791,19 @@ function ThreadRouteContent(
   const gitState = useSelectedThreadGitState();
   const gitActions = useSelectedThreadGitActions();
   const requests = useSelectedThreadRequests();
+  // The decision block at the end of the feed stands for the card of the request it covers.
+  const inboxDecision = useThreadInboxDecision(
+    selectedThread?.environmentId ?? null,
+    selectedThread?.id ?? null,
+  );
+  const pendingApprovals = requests.activePendingApprovals.filter(
+    (approval) => !inboxDecision.covered.includes(approval.requestId),
+  );
+  const pendingUserInput =
+    requests.activePendingUserInput !== null &&
+    inboxDecision.covered.includes(requests.activePendingUserInput.requestId)
+      ? null
+      : requests.activePendingUserInput;
   useThreadStatusAnnouncements({
     threadKey:
       selectedThread === null || isProviderNativeSubagentThread(selectedThread.source)
@@ -740,8 +814,8 @@ function ThreadRouteContent(
       props.inspectorPresentation !== undefined && "onMaximize" in props.inspectorPresentation
         ? (selectedThread?.title ?? null)
         : null,
-    approvalRequestId: requests.activePendingApproval?.requestId ?? null,
-    userInputRequestId: requests.activePendingUserInput?.requestId ?? null,
+    approvalRequestId: pendingApprovals[0]?.requestId ?? null,
+    userInputRequestId: pendingUserInput?.requestId ?? null,
     shellRequestId: selectedThread?.source.pendingRuntimeRequest?.id ?? null,
     shellPendingUserInput: selectedThread?.hasPendingUserInput === true,
     working: composer.activeWorkStartedAt !== null || composer.isCompacting,
@@ -1499,7 +1573,7 @@ function ThreadRouteContent(
         header={
           props.inspectorPresentation ? null : (
             <ThreadRouteHeader
-              title={selectedThread.title}
+              thread={selectedThread}
               project={selectedThreadProject}
               statusLabel={threadStatusLabel}
               statusAccent={syncingMessages}
@@ -1513,6 +1587,7 @@ function ThreadRouteContent(
               hasSubagents={hasSubagents}
               onOpenAgentsInspector={handleOpenAgentsInspector}
               onReturnToThread={props.onReturnToThread}
+              reply={lastReadableReply(composer.selectedThreadFeed)}
             />
           )
         }
@@ -1552,13 +1627,14 @@ function ThreadRouteContent(
               }
             : null
         }
-        activePendingApproval={requests.activePendingApproval}
-        activePendingApprovals={requests.activePendingApprovals}
+        activePendingApproval={pendingApprovals[0] ?? null}
+        activePendingApprovals={pendingApprovals}
         respondingApprovalId={requests.respondingApprovalId}
-        activePendingUserInput={requests.activePendingUserInput}
+        activePendingUserInput={pendingUserInput}
         activePendingUserInputDrafts={requests.activePendingUserInputDrafts}
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
+        inboxDecision={<ThreadInboxDecision decision={inboxDecision} />}
         connectionStateLabel={routeConnectionState}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}

@@ -40,10 +40,11 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
   private let composeButton = UIButton(type: .system)
   private lazy var tabBarTrailing = tabBar.trailingAnchor.constraint(equalTo: trailingAnchor)
   private var itemsByTab: [String: UITabBarItem] = [:]
-  var tabs = ["threads", "pullRequests", "issues", "usage", "settings"] {
+  var tabTitles: [String: String] = [:] { didSet { updateTitles() } }
+  var tabs = ["bots", "inbox", "more"] {
     didSet { if tabs != oldValue { updateItems() } }
   }
-  var selectedTab = "threads" { didSet { updateSelection() } }
+  var selectedTab = "bots" { didSet { updateSelection() } }
   var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
   var compact = false {
     didSet {
@@ -109,25 +110,17 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
   }
 
   private func prepareItems() {
-    let iconBundle = Bundle(for: Self.self).url(forResource: "YunooNativeControlIcons", withExtension: "bundle").flatMap(Bundle.init(url:))
-    let pullRequestIcon = UIImage(named: "pull-request", in: iconBundle, compatibleWith: nil)?.withRenderingMode(.alwaysTemplate)
-    let labels = [
-      "threads": "Chats", "pullRequests": "PRs", "issues": "Issues", "workflows": "Workflows",
-      "usage": "Usage", "settings": "Settings",
-    ]
-    let issueIcon = UIImage(named: "issue", in: iconBundle, compatibleWith: nil)?.withRenderingMode(.alwaysTemplate)
-    let symbols = [
-      "threads": "text.bubble", "workflows": "point.3.connected.trianglepath.dotted",
-      "usage": "chart.bar.xaxis", "settings": "gearshape",
-    ]
-    for (tab, label) in labels {
-      let icon = tab == "pullRequests" ? pullRequestIcon : tab == "issues" ? issueIcon : UIImage(systemName: symbols[tab] ?? "circle")
-      let item = UITabBarItem(title: nil, image: tabIcon(icon), tag: 0)
-      item.accessibilityLabel = label
+    let symbols = ["bots": "text.bubble", "inbox": "tray", "more": "square.grid.2x2"]
+    for (tab, symbol) in symbols {
+      let item = UITabBarItem(title: nil, image: tabIcon(UIImage(systemName: symbol)), tag: 0)
       item.accessibilityIdentifier = "workspace-tab-\(tab)"
-      if tab == "threads" { item.selectedImage = tabIcon(UIImage(systemName: "text.bubble.fill")) }
+      if tab == "bots" { item.selectedImage = tabIcon(UIImage(systemName: "text.bubble.fill")) }
       itemsByTab[tab] = item
     }
+  }
+
+  private func updateTitles() {
+    for (tab, item) in itemsByTab { item.accessibilityLabel = tabTitles[tab] }
   }
 
   private func updateItems() {

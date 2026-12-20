@@ -233,12 +233,12 @@ function keyedPage<Route extends RouteLike>(route: Route): Route & { readonly ke
 
 function detailRoute(
   state: { readonly routes: readonly RouteLike[] },
-  tab: "threads" | "pullRequests" | "issues",
+  tab: "bots" | "pullRequests" | "issues",
   selections: WorkspaceSelections,
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
 ): RouteLike | undefined {
-  if (tab === "threads") {
+  if (tab === "bots") {
     const draft = selections.threadsDraft;
     if (draft) {
       return (
@@ -286,7 +286,7 @@ function detailRoute(
 
 /**
  * The root stack for opening a workspace tab: its list and, with columns, the page it last showed
- * (Settings falls back to its default). A phone hides its tabs inside a chat, so Chats opened
+ * (Settings falls back to its default). A phone hides its tabs inside a chat, so Bots opened
  * `fromAnotherTab` returns to the chat this launch last showed. Routes on screen keep their keys,
  * and `overlays` (open sheets) stay on top.
  */
@@ -324,14 +324,14 @@ export function workspaceTabNavigationState<
   const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
   const returnsToChat =
     !options.columns &&
-    tab === "threads" &&
+    tab === "bots" &&
     options.fromAnotherTab === true &&
     // Backing out of a draft discards it. A chat saved by an earlier launch has no route key:
     // this launch never showed it.
     selections.threadsDraft === undefined &&
     selections.threads?.key !== undefined;
   const detail =
-    (options.columns && (tab === "threads" || tab === "pullRequests")) || returnsToChat
+    (options.columns && (tab === "bots" || tab === "pullRequests")) || returnsToChat
       ? detailRoute(state, tab, selections, options.check, options.seedPullRequest)
       : undefined;
   const routes = [keyed(home), ...(detail ? [keyedPage(detail)] : []), ...overlays];

@@ -135,11 +135,11 @@ class YunooWorkspaceNavigationView(
   private val onTabSelected by EventDispatcher()
   private val onNewThread by EventDispatcher()
   private val onOverlayChange by EventDispatcher()
-  var tabs by mutableStateOf(listOf("threads", "pullRequests", "issues", "usage", "settings"))
+  var tabs by mutableStateOf(listOf("bots", "inbox", "more"))
   var tabTitles by mutableStateOf(emptyMap<String, String>())
   var expandedTabTitles by mutableStateOf(emptyMap<String, String>())
   var newThreadTitle by mutableStateOf("New thread")
-  var selectedTab by mutableStateOf("threads")
+  var selectedTab by mutableStateOf("bots")
   var rail by mutableStateOf(false)
   var floating by mutableStateOf(false)
   var dark by mutableStateOf(false)
@@ -420,26 +420,19 @@ class YunooWorkspaceNavigationView(
   }
 
   private fun tabTitle(tab: String) = tabTitles[tab] ?: when (tab) {
-    "threads" -> "Chats"
-    "pullRequests" -> "Pulls"
-    "issues" -> "Issues"
-    "workflows" -> "Workflows"
-    "usage" -> "Usage"
-    else -> "Settings"
+    "bots" -> "Bots"
+    "inbox" -> "Inbox"
+    else -> "More"
   }
 
-  private fun expandedTabTitle(tab: String) =
-    expandedTabTitles[tab] ?: if (tab == "pullRequests") "Pull requests" else tabTitle(tab)
+  private fun expandedTabTitle(tab: String) = expandedTabTitles[tab] ?: tabTitle(tab)
 
   @Composable
   private fun tabIconPainter(tab: String) = painterResource(
     when (tab) {
-      "threads" -> R.drawable.yunoo_chats
-      "pullRequests" -> R.drawable.yunoo_pull_requests
-      "issues" -> R.drawable.yunoo_issues
-      "workflows" -> R.drawable.yunoo_workflows
-      "usage" -> R.drawable.yunoo_usage
-      else -> R.drawable.yunoo_settings
+      "bots" -> R.drawable.yunoo_chats
+      "inbox" -> R.drawable.yunoo_inbox
+      else -> R.drawable.yunoo_more
     }
   )
 

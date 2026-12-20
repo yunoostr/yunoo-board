@@ -72,7 +72,7 @@ it.each(["ABCDE1234", "ABCDE123456", "ABCDE-1234"])(
   async (teamId) => {
     vi.stubEnv("YUNOO_IOS_SIGNED_BUILD", "1");
     vi.stubEnv("YUNOO_APPLE_TEAM_ID", teamId);
-    await expect(loadConfig("development")).rejects.toThrow("YUNOO_APPLE_TEAM_ID must be");
+    await expect(loadConfig("development")).rejects.toThrow(`got ${teamId.length} characters`);
   },
 );
 
@@ -118,6 +118,8 @@ it("keeps store account ids and keys out of the submit profiles", () => {
 
 it("declares the share and widget extensions to EAS once plugins have run", () => {
   vi.stubEnv("APP_VARIANT", "development");
+  // getConfig reads the real root .env.local; a personal-team build there would drop the share extension.
+  vi.stubEnv("YUNOO_IOS_PERSONAL_TEAM", "");
   const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
   const appGroup = { "com.apple.security.application-groups": ["group.dev.yunoo.app.dev"] };
   expect(exp.extra?.eas.build.experimental.ios.appExtensions).toEqual(

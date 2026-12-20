@@ -37,9 +37,11 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { WorkspaceTabsProvider, useWorkspaceTabs } from "./workspace/WorkspaceTabsContext";
 import { WorkspaceNativeTabs } from "./workspace/WorkspaceNativeTabs.ios";
 import { WorkspaceTabDock } from "./workspace/WorkspaceTabDock";
-import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
+import { WORKSPACE_TABS } from "./workspace/navigation-tab-order";
+import { useBotsOnFirstEnvironment, useTabOpenedByLink } from "./workspace/useTabOpenedByLink";
 import { workspaceUsesColumns } from "./workspace/workspace-tabs-state";
 import { useWorkspaceCompose } from "./workspace/useWorkspaceCompose";
+import { useShowsWelcome } from "../welcome/useShowsWelcome";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { isSettingsRoute, settingsOpenIn } from "../settings/settings-navigation";
 import { workspaceRoutesOf } from "./workspace-overlay-routes";
@@ -345,8 +347,8 @@ function WorkspaceColumns(
         if (workspace.some((route) => route.name !== "Home" && route.name !== "Settings")) return;
         const tab = workspace.some((route) => route.name === "Settings")
           ? "settings"
-          : NAVIGATION_TAB_ORDER.find((candidate) => workspaceTabs?.isTabActive(candidate));
-        openWorkspaceTab(tab ?? "threads", { columns: true });
+          : (WORKSPACE_TABS.find((candidate) => workspaceTabs?.isTabActive(candidate)) ?? "bots");
+        openWorkspaceTab(tab, { columns: true });
       }}
       preferredDisplayMode={
         sidebarByOrientation
@@ -474,9 +476,11 @@ function WorkspaceColumns(
 }
 
 function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean }) {
-  const { layout } = useAdaptiveWorkspaceLayout();
+  const { layout, openWorkspaceTab } = useAdaptiveWorkspaceLayout();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs()!;
+  // The welcome screen stands alone: no tab bar, and no columns around it.
+  const welcome = useShowsWelcome();
   // Native dismiss commits the route pop after the transition. Restore the dock
   // when the primary screen starts appearing, including interactive back gestures.
   const [primaryVisible, setPrimaryVisible] = useState(false);
@@ -487,6 +491,8 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
   // The root's willDisappear reaches JS frames into the push, so hide the dock in the commit that
   // pushes; the native events still own every later change, including back gestures.
   const topDetailKey = projection.detail.at(-1)?.key;
+  useTabOpenedByLink(projection.detail.at(-1)?.name);
+  useBotsOnFirstEnvironment(() => openWorkspaceTab("bots"));
   const [pushedDetailKey, setPushedDetailKey] = useState(topDetailKey);
   if (pushedDetailKey !== topDetailKey) {
     setPushedDetailKey(topDetailKey);
@@ -511,10 +517,11 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
       <WorkspaceNativeTabs
         tabsInSidebarColumn={props.nativeColumns && !workspacePage && deviceType === "pad"}
         hidden={
-          projection.detail.length > 0 &&
-          !primaryVisible &&
-          !layout.usesSplitView &&
-          (metrics?.verticalBarEdge ?? "none") === "none"
+          welcome ||
+          (projection.detail.length > 0 &&
+            !primaryVisible &&
+            !layout.usesSplitView &&
+            (metrics?.verticalBarEdge ?? "none") === "none")
         }
       >
         {(slotWorkspace, headerOnly) => {
@@ -534,6 +541,7 @@ function WorkspaceStackView(props: ViewProps & { readonly nativeColumns: boolean
               ? { ...descriptors, [page.key]: props.describe(page, true) }
               : descriptors;
           return props.nativeColumns &&
+            !welcome &&
             workspaceUsesColumns(slotWorkspace.state.selectedTab, slotWorkspace.settingsOpen) ? (
             <WorkspaceColumns
               {...props}

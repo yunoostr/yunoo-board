@@ -1,9 +1,5 @@
-import { useGT, useMessages } from "gt-react-native";
-import {
-  WORKSPACE_TAB_LABELS,
-  NAVIGATION_TAB_ICONS,
-  useEnabledNavigationTabs,
-} from "./navigation-tabs";
+import { useMessages } from "gt-react-native";
+import { NAVIGATION_TAB_ICONS } from "./navigation-tabs";
 import {
   useEffect,
   useLayoutEffect,
@@ -18,11 +14,17 @@ import { View, type NativeSyntheticEvent } from "react-native";
 import { Tabs, type TabSelectedEvent, type TabSelectionRejectedEvent } from "react-native-screens";
 
 import { WorkspaceTabsContext, useWorkspaceTabs } from "./WorkspaceTabsContext";
-import type { NavigationTab } from "./navigation-tab-order";
+import {
+  NAVIGATION_TAB_LABELS,
+  NAVIGATION_TAB_ORDER,
+  navigationTabOf,
+  type NavigationTab,
+} from "./navigation-tab-order";
 import {
   NATIVE_WORKSPACE_TAB_SLOTS,
+  navigationTabForNativeSlot,
   pinnedWorkspaceTabsAtom,
-  workspaceTabForNativeSlot,
+  slotWorkspaceTab,
   workspaceUsesColumns,
 } from "./workspace-tabs-state";
 import {
@@ -37,9 +39,6 @@ import { useDeviceType } from "../../../native/native-layout-metrics";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
-
-const PULL_REQUEST_ICON = require("../../../../assets/icons/pull-request.png");
-const ISSUE_ICON = require("../../../../assets/icons/issue.png");
 
 /** Retain each native controller tree; removing its root can leave RNS's stack empty. */
 function RetainedWorkspaceTab(props: {
@@ -68,9 +67,11 @@ function RetainedWorkspaceTab(props: {
   );
   const slotWorkspace = {
     ...workspace,
-    // The settings slot also shows an overflow tab, which it does without Settings open.
-    settingsOpen: props.active ? workspace.settingsOpen : props.slot === "settings",
-    state: { ...workspace.state, selectedTab: props.tab },
+    settingsOpen: props.active && workspace.settingsOpen,
+    state: {
+      ...workspace.state,
+      selectedTab: slotWorkspaceTab(workspace.state.selectedTab, props.tab),
+    },
     stateAtom: slotAtom,
   };
   const [content, setContent] = useState(
@@ -159,12 +160,8 @@ export function WorkspaceNativeTabs(props: {
   /** The sidebar column draws the tabs itself, so they leave with it. */
   readonly tabsInSidebarColumn?: boolean;
 }) {
-  const gt = useGT();
   const m = useMessages();
   const workspace = useWorkspaceTabs()!;
-  const order = useEnabledNavigationTabs();
-  const primaryTabs = order.slice(0, 4);
-  const overflow = order[4];
   const selectTab = useSelectWorkspaceTab();
   const [provenance, setProvenance] = useState(0);
   const systemTabBar = useSystemWorkspaceTabBar();
@@ -180,9 +177,11 @@ export function WorkspaceNativeTabs(props: {
     !panes.primarySidebarVisible;
   const { colors } = useControlTheme();
   const selectedTab = workspace.state.selectedTab;
-  const selectedSlot = workspace.settingsOpen ? -1 : primaryTabs.indexOf(selectedTab);
-  const selectedScreenKey =
-    selectedSlot === -1 ? "settings" : NATIVE_WORKSPACE_TAB_SLOTS[selectedSlot]!;
+  // Settings opens from More, so the bar keeps More selected while it is open.
+  const selectedSlot = NAVIGATION_TAB_ORDER.indexOf(
+    workspace.settingsOpen ? "more" : navigationTabOf(selectedTab),
+  );
+  const selectedScreenKey = NATIVE_WORKSPACE_TAB_SLOTS[selectedSlot]!;
   // A slot renders its body the first time it's selected. Until it has, UIKit keeps the last
   // tab's snapshot over it, so the switch never shows a half-built tab.
   const [mountedSlots, setMountedSlots] = useState<ReadonlySet<string>>(() => new Set());
@@ -231,45 +230,27 @@ export function WorkspaceNativeTabs(props: {
           onTabSelected={({ nativeEvent }: NativeSyntheticEvent<TabSelectedEvent>) => {
             setProvenance(nativeEvent.provenance);
             if (nativeEvent.actionOrigin === "programmaticJs") return;
-            const tab = workspaceTabForNativeSlot(primaryTabs, nativeEvent.selectedScreenKey);
+            const tab = navigationTabForNativeSlot(
+              NAVIGATION_TAB_ORDER,
+              nativeEvent.selectedScreenKey,
+            );
             if (tab) selectTab(tab);
           }}
         >
           {NATIVE_WORKSPACE_TAB_SLOTS.map((slot, index) => {
-            const settings = slot === "settings";
-            const tab = settings ? (overflow ?? selectedTab) : primaryTabs[index];
-            if (!tab) return null;
+            const tab = NAVIGATION_TAB_ORDER[index]!;
             return (
               <Tabs.Screen
-                // Stable slot controllers keep UIKit's stacks attached when a section moves into Settings.
                 key={slot}
                 screenKey={slot}
                 title=""
-                tabBarItemAccessibilityLabel={
-                  settings ? gt`Settings` : m(WORKSPACE_TAB_LABELS[tab])
-                }
+                tabBarItemAccessibilityLabel={m(NAVIGATION_TAB_LABELS[tab])}
                 ios={{
                   prewarmRequest: prewarmRequests.get(slot) ?? 0,
                   contentReady: mountedSlots.has(slot),
-                  icon: settings
-                    ? { type: "sfSymbol", name: "gearshape" }
-                    : tab === "pullRequests"
-                      ? {
-                          type: "imageSource",
-                          imageSource: PULL_REQUEST_ICON,
-                          renderingMode: "template",
-                        }
-                      : tab === "issues"
-                        ? {
-                            type: "imageSource",
-                            imageSource: ISSUE_ICON,
-                            renderingMode: "template",
-                          }
-                        : { type: "sfSymbol", name: NAVIGATION_TAB_ICONS[tab] },
+                  icon: { type: "sfSymbol", name: NAVIGATION_TAB_ICONS[tab] },
                   selectedIcon:
-                    !settings && tab === "threads"
-                      ? { type: "sfSymbol", name: "text.bubble.fill" }
-                      : undefined,
+                    tab === "bots" ? { type: "sfSymbol", name: "text.bubble.fill" } : undefined,
                   overrideScrollViewContentInsetAdjustmentBehavior: false,
                 }}
               >
@@ -279,7 +260,7 @@ export function WorkspaceNativeTabs(props: {
                   prewarm={prewarm}
                   setMountedSlots={setMountedSlots}
                   setPrewarmRequests={setPrewarmRequests}
-                  active={settings ? selectedSlot === -1 : selectedSlot === index}
+                  active={selectedSlot === index}
                 >
                   {props.children}
                 </RetainedWorkspaceTab>

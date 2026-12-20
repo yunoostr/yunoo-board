@@ -1,4 +1,9 @@
-import type { InboxDraft, SentInboxDecision } from "@yunoo/client-runtime/state/inbox";
+import {
+  type InboxDraft,
+  type SentInboxDecision,
+  recommendedUserInputDrafts,
+} from "@yunoo/client-runtime/state/inbox";
+import { buildPendingUserInputAnswers } from "@yunoo/client-runtime/state/pending-user-input";
 import type { EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
@@ -64,4 +69,20 @@ export function inboxDecision(
     /** The draft and error of the last failed send, until the next attempt. */
     failed: (): FailedSend | undefined => failedSends.get(key),
   };
+}
+
+/**
+ * True when the decision block can answer what the item asks, so that it stands for the card of
+ * the thread. A question with several parts and no recommended answer stays on its card.
+ */
+export function inboxDecisionCoversItem(item: InboxItem): boolean {
+  if (item.kind !== "question") return true;
+  const recommended = recommendedUserInputDrafts(
+    item.questions,
+    item.ask?.type === "answer" ? item.ask.recommended : undefined,
+  );
+  return (
+    buildPendingUserInputAnswers(item.questions, recommended) !== null ||
+    (item.questions.length === 1 && item.questions[0]?.allowCustomAnswer !== false)
+  );
 }
