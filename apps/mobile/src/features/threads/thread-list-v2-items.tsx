@@ -36,13 +36,22 @@ import { threadChipCopyTarget } from "@yunoo/client-runtime/thread-reference";
 import type { MenuAction } from "@react-native-menu/menu";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
-import { memo, useCallback, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   Platform,
   Pressable,
   Text as RNText,
   useWindowDimensions,
   View,
+  type AccessibilityActionEvent,
   type TextLayoutEvent,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -84,6 +93,7 @@ import {
   type ThreadPrPresentation,
 } from "../../state/thread-pr-presentation";
 import { useThreadPr } from "../../state/use-thread-pr";
+import { type ThreadRowBodyInput, threadRowBodyInput } from "./thread-row-body-input";
 import { useSwipeRowDormant } from "../home/swipe-row-activation";
 import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
@@ -789,6 +799,8 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
   readonly onSwipeableClose: (methods: SwipeableMethods) => void;
   readonly activationKey?: string;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
+  /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
+  readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
 }) {
   const { pendingTask, onSelectPendingTask, onDeletePendingTask } = props;
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -1016,7 +1028,7 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
         simultaneousWith={props.simultaneousSwipeGesture}
         threadTitle={pendingTask.title}
       >
-        {() => (
+        {(close) => (
           <Menu
             actions={(isDraft ? DRAFT_TASK_MENU_ACTIONS : PENDING_TASK_MENU_ACTIONS).map(
               (action) => ({
@@ -1027,33 +1039,47 @@ export const ThreadListV2PendingRow = memo(function ThreadListV2PendingRow(props
             onPressAction={handleMenuAction}
             shouldOpenOnLongPress
           >
-            <RowPressable
-              accessibilityHint={
-                isDraft
+            {props.renderBody ? (
+              props.renderBody({
+                accessibilityLabel: pendingTask.title,
+                accessibilityHint: isDraft
                   ? gt`Opens the draft in the new task composer. Swipe left to discard.`
-                  : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
-              }
-              accessibilityLabel={pendingTask.title}
-              accessibilityRole="button"
-              accessibilityState={{ selected: props.selected ?? false }}
-              key={pendingTask.key}
-              className={rowAppearance.className}
-              interactionClassName={rowAppearance.interactionClassName}
-              interactionOpacity={rowAppearance.interactionOpacity}
-              onPress={() => onSelectPendingTask(pendingTask)}
-              style={rowAppearance.cardStyle}
-            >
-              {sidebarPane ? (
-                rowContent
-              ) : (
-                <View>
-                  <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
-                  {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-                    <View className="ml-5 h-px bg-border-subtle" />
-                  ) : null}
-                </View>
-              )}
-            </RowPressable>
+                  : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`,
+                selection: null,
+                onPress: () => {
+                  close();
+                  onSelectPendingTask(pendingTask);
+                },
+              })
+            ) : (
+              <RowPressable
+                accessibilityHint={
+                  isDraft
+                    ? gt`Opens the draft in the new task composer. Swipe left to discard.`
+                    : gt`Sends when the environment reconnects. Opens the task for editing. Swipe left to delete.`
+                }
+                accessibilityLabel={pendingTask.title}
+                accessibilityRole="button"
+                accessibilityState={{ selected: props.selected ?? false }}
+                key={pendingTask.key}
+                className={rowAppearance.className}
+                interactionClassName={rowAppearance.interactionClassName}
+                interactionOpacity={rowAppearance.interactionOpacity}
+                onPress={() => onSelectPendingTask(pendingTask)}
+                style={rowAppearance.cardStyle}
+              >
+                {sidebarPane ? (
+                  rowContent
+                ) : (
+                  <View>
+                    <View className={THREAD_LIST_V2_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
+                    {THREAD_LIST_V2_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
+                      <View className="ml-5 h-px bg-border-subtle" />
+                    ) : null}
+                  </View>
+                )}
+              </RowPressable>
+            )}
           </Menu>
         )}
       </ThreadSwipeable>
@@ -1116,6 +1142,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly triageOnly: boolean;
   readonly canMoveThreads: boolean;
   readonly reorderSupported?: boolean;
+  /** A list that has no arrangement of its own leaves "Arrange threads…" out of the menu. */
+  readonly hideArrange?: boolean;
   readonly onMoveThread?: (
     thread: EnvironmentThreadShell,
     direction: ThreadMoveDestination,
@@ -1130,6 +1158,8 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
   /** A sample row in the layout editor: no swipe actions, context menu, or live lookups. */
   readonly preview?: boolean;
+  /** Draws the row's face in place of the thread list's own; swipe actions and menu stay. */
+  readonly renderBody?: (input: ThreadRowBodyInput) => ReactElement;
 }) {
   const { width: windowWidth } = useWindowDimensions();
   const metrics = useThreadRowMetrics();
@@ -1401,7 +1431,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     () =>
       props.reorderSupported === true
         ? [
-            { id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" },
+            ...(props.hideArrange === true
+              ? []
+              : [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]),
             {
               id: "move-up",
               title: gt`Move up`,
@@ -1415,10 +1447,17 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
               attributes: { disabled: props.canMoveDown !== true },
             } satisfies MenuAction,
           ]
-        : props.pinningSupported
+        : props.pinningSupported && props.hideArrange !== true
           ? [{ id: "arrange", title: gt`Arrange threads…`, image: "line.3.horizontal" }]
           : [],
-    [gt, props.canMoveDown, props.canMoveUp, props.pinningSupported, props.reorderSupported],
+    [
+      gt,
+      props.canMoveDown,
+      props.canMoveUp,
+      props.hideArrange,
+      props.pinningSupported,
+      props.reorderSupported,
+    ],
   );
   const pinMenuItems = useMemo<MenuAction[]>(
     () =>
@@ -2053,6 +2092,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   );
 
   const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
+  const handleRowAccessibilityAction = (event: AccessibilityActionEvent) => {
+    if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+    if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
+    if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
+    if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
+      showThreadHostPressureNote(hostPressure);
+    }
+  };
   const rowBackgroundClassName = rowAppearance.className;
   const cardStyle =
     multiSelected && !selected
@@ -2064,7 +2111,26 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       : rowAppearance.style;
 
   const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
+    props.renderBody ? (
+      props.renderBody(
+        threadRowBodyInput({
+          accessibilityLabel: rowAccessibilityLabel,
+          selectionHint,
+          swipeHint: swipeAccessibilityHint,
+          selectionMode,
+          multiSelected,
+          selected,
+          // Nothing of the row is drawn here, so every action stays, with or without a badge.
+          accessibilityActions: rowAccessibilityActions,
+          onAccessibilityAction: handleRowAccessibilityAction,
+          onPress: () => {
+            close();
+            if (selectionMode) onToggleMultiSelect?.(thread);
+            else selectThread();
+          },
+        }),
+      )
+    ) : variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}
@@ -2077,18 +2143,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
         accessibilityRole={selectionMode ? "checkbox" : "button"}
         accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
         accessibilityActions={selectionMode ? undefined : rowAccessibilityActions}
-        onAccessibilityAction={
-          selectionMode
-            ? undefined
-            : (event) => {
-                if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
-                if (event.nativeEvent.actionName === "openIssues") handleOpenIssues();
-                if (event.nativeEvent.actionName === "dismissWoke") handleAcknowledgeWoke();
-                if (event.nativeEvent.actionName === "hostPressure" && hostPressure) {
-                  showThreadHostPressureNote(hostPressure);
-                }
-              }
-        }
+        onAccessibilityAction={selectionMode ? undefined : handleRowAccessibilityAction}
         onPress={() => {
           close();
           if (selectionMode) onToggleMultiSelect?.(thread);

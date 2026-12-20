@@ -1,5 +1,5 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { type BotTask, botTasks } from "@yunoo/client-runtime/state/botStatus";
+import { type BotTask, type BotThread, botTasks } from "@yunoo/client-runtime/state/botStatus";
 import { isEnvironmentAway } from "@yunoo/client-runtime/state/inbox";
 import type { Bot, BotId, BotLayout, EnvironmentId } from "@yunoo/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -173,11 +173,14 @@ export function useBotDirectory(selection: EnvironmentId | null): BotDirectory {
   );
 }
 
-/** The threads no bot owns, newest first. */
-export function useThreadsWithoutBot(selection: EnvironmentId | null = null) {
+/** The threads no bot owns, newest first; `shells` stands in for the listed ones. */
+export function useThreadsWithoutBot(
+  selection: EnvironmentId | null = null,
+  shells?: ReadonlyArray<BotThread>,
+) {
   const environments = useAtomValue(botEnvironmentsAtom);
-  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
-  return threadsWithoutBot(shells, environments, selection);
+  const listed = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  return threadsWithoutBot(shells ?? listed, environments, selection);
 }
 
 /** One bot as the directory shows it; null while its environment has not sent it. */
