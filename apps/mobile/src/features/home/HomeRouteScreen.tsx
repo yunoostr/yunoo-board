@@ -76,7 +76,12 @@ export function HomeRouteScreen() {
           accessibilityLabel: gt`Search bots and threads`,
         }}
       />
-      <BotsScreen visible={visible} searchQuery={searchQuery} onOpenThread={openThread} />
+      <BotsScreen
+        visible={visible}
+        searchQuery={searchQuery}
+        onOpenBot={(params) => navigation.navigate("Bot", params)}
+        onOpenThread={openThread}
+      />
     </>
   );
 }

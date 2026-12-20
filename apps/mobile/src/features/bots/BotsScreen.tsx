@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
@@ -16,6 +15,7 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useBotDirectory } from "../../state/bot-directory";
+import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { useEnvironmentScope } from "../../state/environment-scope";
 import { environmentThreadShells } from "../../state/threads";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
@@ -25,12 +25,7 @@ import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContex
 import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
 import { EnvironmentDisconnectedBanners } from "./EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
-import {
-  buildBotsListItems,
-  type BotsListItem,
-  latestBotThread,
-  WITHOUT_BOT_COLLAPSE_KEY,
-} from "./bots-list.logic";
+import { buildBotsListItems, type BotsListItem, WITHOUT_BOT_COLLAPSE_KEY } from "./bots-list.logic";
 import { useCollapsedBotGroups } from "./useCollapsedBotGroups";
 import {
   useWithoutBotRows,
@@ -48,6 +43,7 @@ export function BotsScreen(props: {
   /** What the header's search field holds; blank shows the whole list. */
   readonly searchQuery: string;
   readonly onOpenThread: (params: ReactNavigation.RootParamList["Thread"]) => void;
+  readonly onOpenBot: (params: { environmentId: string; botId: string }) => void;
 }) {
   const gt = useGT();
   const { environmentId: selection } = useEnvironmentScope();
@@ -96,13 +92,8 @@ export function BotsScreen(props: {
         : Math.max(insets.bottom, 16),
   );
 
-  const opener = (environmentId: EnvironmentId, botId: BotId) => {
-    const thread = latestBotThread(shells, environmentId, botId);
-    return thread === null
-      ? null
-      : () =>
-          props.onOpenThread({ environmentId: String(environmentId), threadId: String(thread.id) });
-  };
+  const opener = (entry: DirectoryBot) => () =>
+    props.onOpenBot({ environmentId: String(entry.environmentId), botId: String(entry.bot.id) });
 
   const renderItem = ({ item }: { readonly item: BotsListItem }) => {
     switch (item.type) {
@@ -112,7 +103,7 @@ export function BotsScreen(props: {
             entry={item.bot}
             visible={props.visible && viewableKeys.has(item.key)}
             now={nowMs}
-            onPress={opener(item.bot.environmentId, item.bot.bot.id)}
+            onPress={opener(item.bot)}
           />
         );
       case "bot":
@@ -122,7 +113,7 @@ export function BotsScreen(props: {
             showEnvironment={directory.showEnvironment}
             visible={props.visible && viewableKeys.has(item.key)}
             now={nowMs}
-            onPress={opener(item.bot.environmentId, item.bot.bot.id)}
+            onPress={opener(item.bot)}
           />
         );
       case "group":

@@ -16,9 +16,15 @@ export function BotFace(props: {
   readonly size: number;
   readonly still?: boolean;
   readonly visible?: boolean;
+  /** A tap makes it jump; for a large face on a bot's page. */
+  readonly tappable?: boolean;
 }) {
-  const { bot, mood, size, still = true, visible } = props;
-  const motion = { still, ...(visible === undefined ? {} : { visible }) };
+  const { bot, mood, size, still = true, visible, tappable } = props;
+  const motion = {
+    still,
+    ...(visible === undefined ? {} : { visible }),
+    ...(tappable === undefined ? {} : { tappable }),
+  };
   const { picture } = bot;
   const photo = useAssetUrlState(
     props.environmentId,

@@ -82,6 +82,8 @@ import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScree
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
+import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
+import { BotPageScreen } from "./features/bots/BotPageScreen";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { InboxItemScreen } from "./features/inbox/InboxItemScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
@@ -845,6 +847,20 @@ const RootStackConfig = createWorkspaceStackNavigator({
       linking: "connections/new",
       options: sheetRoute({ detent: "full", android: "fullScreen" }),
     }),
+    Bot: createNativeStackScreen({
+      screen: BotPageScreen,
+      linking: "bots/:environmentId/:botId",
+      options: pageRoute({ duoMinimize: "never" }),
+    }),
+    BotProjects: createNativeStackScreen({
+      screen: BotProjectsSheet,
+      options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+    }),
+    BotMemory: createNativeStackScreen({
+      screen: BotMemorySheet,
+      options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
+    }),
+
     InboxItem: createNativeStackScreen({
       screen: InboxItemScreen,
       linking: "inbox/:environmentId/:itemId",

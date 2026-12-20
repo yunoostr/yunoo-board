@@ -1,5 +1,5 @@
-import { type BotThread, botThreads, rootBotThreads } from "@yunoo/client-runtime/state/botStatus";
-import type { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
 
 import {
   type BotDirectory,
@@ -186,19 +186,6 @@ export function botLine(bot: Pick<DirectoryBot, "mood" | "away">): BotLine {
 /** The face stops and fades while what it shows may be out of date. */
 export const botFaceIsStale = (bot: Pick<DirectoryBot, "offline" | "fromCache">) =>
   bot.offline || bot.fromCache;
-
-/** The bot's task that moved last: where a tap goes until the bot has a page. */
-export function latestBotThread(
-  shells: ReadonlyArray<BotThread>,
-  environmentId: EnvironmentId,
-  botId: BotId,
-): BotThread | null {
-  let latest: BotThread | null = null;
-  for (const thread of rootBotThreads(botThreads(shells, environmentId, botId))) {
-    if (latest === null || thread.updatedAt > latest.updatedAt) latest = thread;
-  }
-  return latest;
-}
 
 const startOfDay = (time: number) => {
   const day = new Date(time);

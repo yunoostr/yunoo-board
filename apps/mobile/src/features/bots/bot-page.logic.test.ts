@@ -1,0 +1,91 @@
+import { presentThreadShell, type EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
+import { BotId, EnvironmentId, ProviderInstanceId, ThreadId } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import { makeRawThreadShell } from "../../test-fixtures";
+import { botPageTasks, botTaskMessage, botTaskState, botTaskTitle } from "./bot-page.logic";
+
+const atelier = EnvironmentId.make("atelier");
+const arthur = BotId.make("arthur");
+
+const runtime = (status: "running" | "idle") => ({
+  status,
+  providerName: "Codex",
+  providerInstanceId: ProviderInstanceId.make("codex"),
+  activeRunId: null,
+  lastError: null,
+  updatedAt: "2026-12-19T09:00:00.000Z",
+});
+
+function thread(
+  id: string,
+  updatedAt: string,
+  overrides: Partial<EnvironmentThreadShell> = {},
+  botId: BotId | null = arthur,
+): EnvironmentThreadShell {
+  const raw = makeRawThreadShell({
+    id: ThreadId.make(id),
+    ...(botId === null ? {} : { botId }),
+    updatedAt: DateTime.makeUnsafe(updatedAt),
+  });
+  return { ...presentThreadShell(atelier, raw), ...overrides };
+}
+
+describe("botTaskState", () => {
+  it("puts a decision before work, work before a failure, and rests on done", () => {
+    const at = "2026-12-19T09:00:00.000Z";
+    expect(
+      botTaskState(thread("t", at, { hasPendingApprovals: true, runtime: runtime("running") })),
+    ).toBe("waiting");
+    expect(botTaskState(thread("t", at, { runtime: runtime("running") }))).toBe("working");
+    expect(botTaskState(thread("t", at))).toBe("done");
+  });
+});
+
+describe("botPageTasks", () => {
+  const shells = [
+    thread("old-done", "2026-12-17T09:00:00.000Z"),
+    thread("recent-done", "2026-12-19T08:00:00.000Z"),
+    thread("working", "2026-12-18T09:00:00.000Z", { runtime: runtime("running") }),
+    thread("waiting", "2026-12-16T09:00:00.000Z", { hasPendingUserInput: true }),
+    thread("other-bot", "2026-12-19T09:00:00.000Z", {}, BotId.make("romane")),
+    thread("no-bot", "2026-12-19T09:00:00.000Z", {}, null),
+  ];
+
+  it("lists the bot's own tasks, the ones at work first and each group newest first", () => {
+    expect(botPageTasks(shells, atelier, arthur, false).map((task) => task.id)).toEqual([
+      "working",
+      "waiting",
+      "recent-done",
+      "old-done",
+    ]);
+  });
+
+  it("shows an offline machine's task as last seen, not as a lost connection", () => {
+    const lost = thread("t", "2026-12-19T09:00:00.000Z", { runtime: runtime("running") });
+    const [task] = botPageTasks([{ ...lost, connectionPhase: "offline" }], atelier, arthur, true);
+    expect(task?.connectionPhase).toBeUndefined();
+  });
+});
+
+describe("botTaskTitle", () => {
+  it("leads with the ticket's key when the task has one", () => {
+    const linked = thread("t", "2026-12-19T09:00:00.000Z", {
+      title: "Date picker",
+      issues: [
+        {
+          displayKey: "COU-859",
+        } as NonNullable<EnvironmentThreadShell["issues"]>[number],
+      ],
+    });
+    expect(botTaskTitle(linked)).toBe("COU-859 · Date picker");
+    expect(botTaskTitle({ ...linked, issues: [] })).toBe("Date picker");
+  });
+});
+
+describe("botTaskMessage", () => {
+  it("is empty while the server sends no last message", () => {
+    expect(botTaskMessage(thread("t", "2026-12-19T09:00:00.000Z"))).toBe("");
+  });
+});
