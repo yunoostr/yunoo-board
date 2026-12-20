@@ -3,6 +3,7 @@ import { StackActions, type StaticScreenProps, useNavigation } from "@react-navi
 import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { BotFace } from "../../components/BotFace";
@@ -15,6 +16,7 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useBotLookup } from "../../state/bot-directory";
+import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { environmentThreadShells } from "../../state/threads";
 import { EnvironmentBadge } from "./BotRows";
@@ -25,6 +27,7 @@ import {
   botTaskMessage,
   botTaskState,
   botTaskTitle,
+  TASK_PAGE_SIZE,
 } from "./bot-page.logic";
 import { botFaceIsStale, formatBotTime } from "./bots-list.logic";
 
@@ -59,10 +62,16 @@ function TaskRow(props: {
   });
   const done = botTaskIsDone(thread);
   const title = botTaskTitle(thread);
+  const state = {
+    working: gt({ context: "a task's state, read by a screen reader" })`In progress`,
+    waiting: gt({ context: "a task's state, read by a screen reader" })`Decision needed`,
+    error: gt({ context: "a task's state, read by a screen reader" })`Error`,
+    done: gt({ context: "a task's state, read by a screen reader" })`Done`,
+  }[botTaskState(thread)];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, message, time].filter((part) => part !== "").join(", ")}
+      accessibilityLabel={[title, state, message, time].filter((part) => part !== "").join(", ")}
       className={cn("flex-row gap-3 px-5 py-3 active:opacity-70", done && "opacity-60")}
       onPress={props.onPress}
     >
@@ -132,7 +141,9 @@ function BotPage(props: { readonly entry: DirectoryBot }) {
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const now = useNowMinuteMs();
   const { entry } = props;
-  const tasks = botPageTasks(shells, entry.environmentId, entry.bot.id, entry.offline);
+  const [showAll, setShowAll] = useState(false);
+  const allTasks = botPageTasks(shells, entry.environmentId, entry.bot.id, entry.offline);
+  const tasks = showAll ? allTasks : allTasks.slice(0, TASK_PAGE_SIZE);
   const name = entry.bot.name;
   return (
     <ScreenScrollView
@@ -166,6 +177,11 @@ function BotPage(props: { readonly entry: DirectoryBot }) {
             />
           ))
         )}
+        {showAll || allTasks.length <= TASK_PAGE_SIZE ? null : (
+          <View className="px-5 pt-2">
+            <Button label={gt`See older tasks`} onPress={() => setShowAll(true)} />
+          </View>
+        )}
       </View>
     </ScreenScrollView>
   );
@@ -177,6 +193,7 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
   const navigation = useNavigation();
   const environmentId = EnvironmentId.make(route.params.environmentId);
   const lookup = useBotLookup(environmentId, BotId.make(route.params.botId));
+  const retry = useRetryEnvironment();
   const goBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.navigate("Home");
@@ -195,10 +212,22 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
           ) : (
             <View className="items-center gap-5 px-8 py-10">
               <Text className="text-center text-xl font-yunoo-bold text-foreground">
-                {gt`This bot no longer exists.`}
+                {lookup.status === "unreachable"
+                  ? gt`${{ machine: lookup.label }} is not answering.`
+                  : lookup.status === "disabled"
+                    ? gt`This environment is disabled.`
+                    : gt`This bot no longer exists.`}
               </Text>
               <View className="self-center">
-                <Button tone="primary" label={gt`Back to bots`} onPress={goBack} />
+                {lookup.status === "unreachable" ? (
+                  <Button
+                    tone="primary"
+                    label={gt`Retry`}
+                    onPress={() => void retry(environmentId)}
+                  />
+                ) : (
+                  <Button tone="primary" label={gt`Back to bots`} onPress={goBack} />
+                )}
               </View>
             </View>
           )}

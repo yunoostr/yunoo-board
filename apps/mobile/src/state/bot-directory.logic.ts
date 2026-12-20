@@ -205,6 +205,46 @@ export function buildBotDirectory(input: {
   };
 }
 
+export type BotLookup =
+  | { readonly status: "loading" }
+  | { readonly status: "missing" }
+  | { readonly status: "disabled" }
+  /** The machine is away and no list of its bots is saved. */
+  | { readonly status: "unreachable"; readonly label: string }
+  | { readonly status: "found"; readonly entry: DirectoryBot };
+
+/**
+ * What a bot's page can show. A bot is only "missing" once the answer is final: the catalog of
+ * environments has loaded (a link opened at a cold start comes before it) and the environment's
+ * list has arrived.
+ */
+export function resolveBotLookup(input: {
+  readonly environment: DirectoryEnvironment | undefined;
+  /** The environment is in the catalog but switched off. */
+  readonly disabled: boolean;
+  /** The catalog of environments has loaded. */
+  readonly ready: boolean;
+  readonly botId: BotId;
+  readonly shells: ReadonlyArray<BotThread>;
+  readonly now: number;
+}): BotLookup {
+  const { environment } = input;
+  if (environment === undefined) {
+    if (input.disabled) return { status: "disabled" };
+    return input.ready ? { status: "missing" } : { status: "loading" };
+  }
+  if (environment.bots === null) {
+    return environment.away
+      ? { status: "unreachable", label: environment.label }
+      : { status: "loading" };
+  }
+  const bot = environment.bots.find((entry) => entry.id === input.botId);
+  if (bot !== undefined) {
+    return { status: "found", entry: directoryBot(environment, bot, input.shells, input.now) };
+  }
+  return input.ready ? { status: "missing" } : { status: "loading" };
+}
+
 /** Every bot of the directory, the featured one included. */
 export function directoryBots(directory: BotDirectory): ReadonlyArray<DirectoryBot> {
   return [

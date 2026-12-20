@@ -55,7 +55,7 @@ export function BotProjectsSheet({ route }: StaticScreenProps<BotPageParams>) {
   const names = ids.map(
     (id) =>
       projects.find((project) => project.environmentId === environmentId && project.id === id)
-        ?.title ?? id,
+        ?.title ?? null,
   );
   return (
     <Sheet title={gt`Projects`} closeLabel={gt`Close projects`}>
@@ -66,7 +66,7 @@ export function BotProjectsSheet({ route }: StaticScreenProps<BotPageParams>) {
       ) : (
         names.map((name, index) => (
           <Text key={ids[index]} className="py-2 text-lg text-foreground">
-            {name}
+            {name ?? gt`Unknown project`}
           </Text>
         ))
       )}

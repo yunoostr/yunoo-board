@@ -11,13 +11,16 @@ import {
   type BotDirectory,
   buildBotDirectory,
   type DirectoryBot,
+  type BotLookup,
   type DirectoryEnvironment,
   directoryBot,
   directoryBots,
   nextMoodExpiry,
+  resolveBotLookup,
   threadsWithoutBot,
 } from "./bot-directory.logic";
 import { botEnvironment } from "./bots";
+import { useConnectionsReady } from "./workspace";
 import { environmentPresentations } from "./presentation";
 import { environmentThreadShells } from "./threads";
 
@@ -193,25 +196,23 @@ export function useBot(environmentId: EnvironmentId, botId: BotId): DirectoryBot
   );
 }
 
-export type BotLookup =
-  | { readonly status: "loading" }
-  | { readonly status: "missing" }
-  | { readonly status: "found"; readonly entry: DirectoryBot };
-
-/** `useBot` that tells a bot not sent yet from one that does not exist (any more). */
+/** `useBot` that tells a bot not sent yet, or gone, from one whose machine does not answer. */
 export function useBotLookup(environmentId: EnvironmentId, botId: BotId): BotLookup {
   const environments = useAtomValue(botEnvironmentsAtom);
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  const ready = useConnectionsReady();
+  const disabled = presentations.get(environmentId)?.entry.enabled === false;
   return useAtLapse(
-    (now): BotLookup => {
-      const environment = environments.find((entry) => entry.environmentId === environmentId);
-      if (environment === undefined) return { status: "missing" };
-      if (environment.bots === null) return { status: "loading" };
-      const bot = environment.bots.find((entry) => entry.id === botId);
-      return bot === undefined
-        ? { status: "missing" }
-        : { status: "found", entry: directoryBot(environment, bot, shells, now) };
-    },
+    (now) =>
+      resolveBotLookup({
+        environment: environments.find((entry) => entry.environmentId === environmentId),
+        disabled,
+        ready,
+        botId,
+        shells,
+        now,
+      }),
     (lookup) => (lookup.status === "found" ? lookup.entry.moodExpiresAt : null),
   );
 }

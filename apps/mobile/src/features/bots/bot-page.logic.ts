@@ -52,3 +52,6 @@ export function botTaskTitle(thread: Pick<BotThread, "title" | "issues">): strin
 /** The last message on one line, or "" while the server has none (it does not send it everywhere yet). */
 export const botTaskMessage = (thread: Pick<BotThread, "source">): string =>
   thread.source.latestVisibleMessage?.text.trim().replace(/\s+/g, " ") ?? "";
+
+/** Rows shown before "See older tasks", so a bot with hundreds of tasks opens fast. */
+export const TASK_PAGE_SIZE = 50;
