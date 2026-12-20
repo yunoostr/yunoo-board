@@ -1,6 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@yunoo/client-runtime/connection";
 import type { EnvironmentShellStatus } from "@yunoo/client-runtime/state/shell";
-import type { EnvironmentId, ProjectId } from "@yunoo/contracts";
+import type { EnvironmentId, ModelSelection, ProjectId, RuntimeMode } from "@yunoo/contracts";
 import { Atom } from "effect/reactivity";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
@@ -29,9 +29,17 @@ export function botTaskFlowKey(routeKey: string): string {
   return `bot:${routeKey}`;
 }
 
+/** The flow of a "New chat" sheet: its project and agent picks, kept while the sheet is on the stack. */
+export function newChatFlowKey(routeKey: string): string {
+  return `chat:${routeKey}`;
+}
+
 export interface NewTaskFlowState {
   readonly environmentId: EnvironmentId | null;
   readonly projectKey: string | null;
+  /** The agent and runtime mode picked on the "New chat" sheet; a draft route keeps them on the draft. */
+  readonly modelSelection: ModelSelection | null;
+  readonly runtimeMode: RuntimeMode | null;
   readonly draftKey: string | null;
   readonly submitting: boolean;
   readonly expandedProvider: string | null;
@@ -40,6 +48,8 @@ export interface NewTaskFlowState {
 export const INITIAL_NEW_TASK_FLOW_STATE: NewTaskFlowState = {
   environmentId: null,
   projectKey: null,
+  modelSelection: null,
+  runtimeMode: null,
   draftKey: null,
   submitting: false,
   expandedProvider: null,
@@ -161,11 +171,12 @@ interface NavigationRoutes {
   }>;
 }
 
-/** Flow keys of the draft routes and bot pages on the stack. */
+/** Flow keys of the draft routes, bot pages and "New chat" sheets on the stack. */
 export function liveNewTaskFlowKeys(state: NavigationRoutes): ReadonlySet<string> {
   return new Set(
     state.routes.flatMap((route) => {
       if (route.name === "Bot") return [botTaskFlowKey(route.key)];
+      if (route.name === "NewChat") return [newChatFlowKey(route.key)];
       const flowKey = isDraftThreadRoute(route) ? newTaskFlowKey(route) : undefined;
       return flowKey === undefined ? [] : [flowKey];
     }),

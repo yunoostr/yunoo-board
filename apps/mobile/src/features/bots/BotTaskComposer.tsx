@@ -61,6 +61,9 @@ import {
 import { ThreadScreenBinding, ThreadScreenFallback } from "../threads/ThreadScreenHost";
 import { botLaunchProject, botLaunchProjects } from "./bot-page.logic";
 
+/** The page slides in over the closing sheet; the keyboard waits for it to settle. */
+const FOCUS_AFTER_OPEN_MS = 500;
+
 export interface BotTaskComposerBody {
   readonly headerInset: number;
   readonly bottomInset: number;
@@ -77,6 +80,8 @@ export function BotTaskComposer(props: {
   readonly renderBody: (body: BotTaskComposerBody) => ReactNode;
   /** Stands in while the bot has no project, or its machine no model, to start a task with. */
   readonly renderUnavailable: (reason: "project" | "model") => ReactNode;
+  /** Gives the composer the focus once, the first time it can type. */
+  readonly focusOnOpen?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -127,6 +132,20 @@ export function BotTaskComposer(props: {
     selectedProject,
     setProject,
   ]);
+
+  const composerReady = selectedProject !== null && flow.selectedModel !== null;
+  const focusPending = useRef(props.focusOnOpen === true);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- focuses the native editor once the sheet that opened this page has finished closing
+  useEffect(() => {
+    if (!focusPending.current || !composerReady) return;
+    const timer = setTimeout(() => {
+      focusPending.current = false;
+      promptInputRef.current?.focus();
+      // Spent: a restored navigation state or a deep link must not raise the keyboard again.
+      navigation.setParams({ focusComposer: undefined });
+    }, FOCUS_AFTER_OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [composerReady, navigation]);
 
   const { onReconnectEnvironment } = useRemoteConnections();
   const runtime = useRemoteEnvironmentRuntime(environmentId);

@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { AppActivityIndicator } from "./AppActivityIndicator";
 import { AppText } from "./AppText";
+import { Button } from "./Button";
 import { SymbolView } from "./AppSymbol";
 import { IconButton } from "./IconButton";
 import { Toolbar } from "./Toolbar";
@@ -62,12 +63,21 @@ function NativeSheetHeader(props: SheetHeaderProps) {
         }}
       />
       <Toolbar placement="left">
-        <Toolbar.Button
-          icon="xmark"
-          accessibilityLabel={dismissLabel}
-          onPress={onDismiss}
-          disabled={props.dismissDisabled}
-        />
+        {props.dismissText === undefined ? (
+          <Toolbar.Button
+            icon="xmark"
+            accessibilityLabel={dismissLabel}
+            onPress={onDismiss}
+            disabled={props.dismissDisabled}
+          />
+        ) : (
+          <Toolbar.Button
+            label={props.dismissText}
+            accessibilityLabel={dismissLabel}
+            onPress={onDismiss}
+            disabled={props.dismissDisabled}
+          />
+        )}
       </Toolbar>
       {confirmation || props.trailing || props.actions?.length || props.menus?.length ? (
         <Toolbar placement="right">
@@ -153,13 +163,21 @@ function InlineConfirmation({
 }
 
 function InlineSheetHeader(props: SheetHeaderProps) {
-  const close = (
-    <SheetCloseButton
-      {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
-      accessibilityLabel={props.accessibilityLabel}
-      disabled={props.dismissDisabled}
-    />
-  );
+  const close =
+    props.dismissText === undefined ? (
+      <SheetCloseButton
+        {...(props.onCancel ? { onCancel: props.onCancel } : { onClose: props.onClose })}
+        accessibilityLabel={props.accessibilityLabel}
+        disabled={props.dismissDisabled}
+      />
+    ) : (
+      <Button
+        label={props.dismissText}
+        tone="text"
+        disabled={props.dismissDisabled}
+        onPress={props.onCancel ?? props.onClose}
+      />
+    );
   const confirm = props.confirm ? <InlineConfirmation confirmation={props.confirm} /> : null;
   const trailing =
     props.trailing || confirm || props.actions?.length ? (

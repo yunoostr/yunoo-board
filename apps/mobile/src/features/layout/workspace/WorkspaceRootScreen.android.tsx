@@ -34,6 +34,7 @@ import { AndroidWorkspaceSidebar } from "./AndroidWorkspaceSidebar.android";
 import { workspaceUsesColumns, type WorkspaceTab } from "./workspace-tabs-state";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useHardwareBack } from "../../../lib/backHandler";
+import { startNewChat } from "../../bots/start-new-chat";
 
 const TABS: readonly WorkspaceTab[] = WORKSPACE_TABS;
 
@@ -143,7 +144,8 @@ function WorkspaceRoot() {
                   <AndroidHomeFabLayout
                     disabled={layout.usesSplitView}
                     reserveSafeAreaBottom={!workspaceUsesColumns(tab)}
-                    onStartNewTask={startNewTask}
+                    onStartNewTask={tab === "bots" ? startNewChat : startNewTask}
+                    {...(tab === "bots" ? { label: gt`New chat` } : {})}
                   >
                     {renderPane(tab)}
                   </AndroidHomeFabLayout>
@@ -153,9 +155,9 @@ function WorkspaceRoot() {
           </SafeAreaInsetsContext>
         </WorkspaceAppBarScope>
         {layout.usesSplitView ? null : floatingTabsEnabled ? (
-          <FloatingWorkspaceTabs fillWidth onNewThread={startNewTask} />
+          <FloatingWorkspaceTabs fillWidth />
         ) : (
-          <AndroidWorkspaceNavigation onNewThread={startNewTask} />
+          <AndroidWorkspaceNavigation />
         )}
       </View>
     </WorkspaceTabsContext>
