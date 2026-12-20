@@ -1,0 +1,7 @@
+# Orca reads this file from the main checkout and runs the hooks from the
+# workspace. Both run the main checkout's copy of the scripts, so a workspace
+# branched before they existed is still set up and archived.
+# See docs/operations/00_development.md#workspaces.
+scripts:
+  setup: bash "$ORCA_ROOT_PATH/scripts/workspace/setup.sh"
+  archive: bash "$ORCA_ROOT_PATH/scripts/workspace/archive.sh"
