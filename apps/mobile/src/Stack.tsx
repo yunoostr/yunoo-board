@@ -22,7 +22,7 @@ import { androidWorkspaceDestinationAnimation } from "./lib/android-workspace-na
 import { FILE_PATH_LINK_PARAM } from "./lib/appLinking";
 import { getCompactBrandHeaderOptions } from "./features/layout/workspace/brand-header-options";
 import { WorkspaceConnectionStatusProvider } from "./features/home/WorkspaceConnectionTitle";
-import { WorkspaceRootScreen } from "./features/layout/workspace/WorkspaceRootScreen";
+import { WorkspaceHomeScreen } from "./features/welcome/WorkspaceHomeScreen";
 import {
   recordHomeFocus,
   recordHomeTransitionEnd,
@@ -556,7 +556,7 @@ const RootStackConfig = createWorkspaceStackNavigator({
         }
       : {}),
     Home: createNativeStackScreen({
-      screen: WorkspaceRootScreen,
+      screen: WorkspaceHomeScreen,
       linking: "",
       listeners: ({ navigation }) => ({
         transitionStart: ({ data }) => recordHomeTransitionStart(data.closing),

@@ -12954,6 +12954,22 @@
   "6cd19936ba9f9f89": "Relancer la dictée",
   "136e886dfbe5951a": "L’enregistreur vocal n’est pas prêt. Réessayez.",
   "91c47cda21e50508": "Mettez à jour Yunoo pour transcrire dans un environnement.",
+  "61d076c55f6de18b": ["Étape ", ["number"]],
+  "672bd6f08591bffc": "Scanner le QR code",
+  "bb42a0bfa0e35919": "Bienvenue sur Yunoo",
+  "22ace9366175ec44": "Vos bots et vos fils, depuis votre téléphone.",
+  "5818f7ea39f59afc": "Installez Tailscale sur ce téléphone et sur votre machine.",
+  "2cf55e39bec767a6": [
+    "Sur la machine, lancez ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": "yunoo pair"
+    },
+    " ou ouvrez Réglages → Connexions."
+  ],
+  "e6643abdb4cd7825": "Scannez le QR code qui s’affiche.",
+  "75848b87c3b78825": "Saisir une adresse",
   "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "5609160185fd6322": [
     "question posée",

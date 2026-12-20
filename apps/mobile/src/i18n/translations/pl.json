@@ -14002,6 +14002,22 @@
   "6cd19936ba9f9f89": "Ponów dyktowanie",
   "136e886dfbe5951a": "Rejestrator głosu nie jest gotowy. Spróbuj ponownie.",
   "91c47cda21e50508": "Zaktualizuj Yunoo, aby transkrybować na środowisku.",
+  "61d076c55f6de18b": ["Step ", ["number"]],
+  "672bd6f08591bffc": "Scan the QR code",
+  "bb42a0bfa0e35919": "Welcome to Yunoo",
+  "22ace9366175ec44": "Your bots and chats, from your phone.",
+  "5818f7ea39f59afc": "Install Tailscale on this phone and on your machine.",
+  "2cf55e39bec767a6": [
+    "On the machine, run ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": "yunoo pair"
+    },
+    " or open Settings → Connections."
+  ],
+  "e6643abdb4cd7825": "Scan the QR code that appears.",
+  "75848b87c3b78825": "Enter an address",
   "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "5609160185fd6322": [
     "zapytano",
