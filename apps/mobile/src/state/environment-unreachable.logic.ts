@@ -17,6 +17,8 @@ export function trackConnections(
 ): ReadonlyMap<EnvironmentId, ConnectionTrack> {
   const next = new Map<EnvironmentId, ConnectionTrack>();
   for (const [environmentId, phase] of phases) {
+    // A switched-off environment is not trying to connect: its silence starts when it is switched on.
+    if (phase === "available") continue;
     const before = previous.get(environmentId);
     if (phase === "connected") next.set(environmentId, { connected: true });
     else if (before === undefined)
