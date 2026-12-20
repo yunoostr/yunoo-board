@@ -12467,6 +12467,13 @@
     ]
   ],
   "ad759f5617a56aad": "A thread dele ainda não está disponível",
+  "6b8c5078e9e1fce1": "O agente",
+  "e31031886241e03f": [["name"], " está trabalhando"],
+  "78521988782005bc": [["name"], " está trabalhando · ", ["activity"]],
+  "db82c5675ea4fa29": "Não foi possível parar o agente",
+  "26355bb220790001": ["há ", ["duration"]],
+  "2b81c1c48c24a653": "Parando",
+  "735c5186253f4e86": "Parar",
   "0ee67c40e79362f8": "Pasta de trabalho ausente",
   "2df76011417604dd": "Esta conversa continuará em uma pasta vazia. O histórico permanece aqui.",
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",

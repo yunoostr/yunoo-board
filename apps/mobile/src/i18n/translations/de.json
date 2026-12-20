@@ -12490,6 +12490,13 @@
     ]
   ],
   "ad759f5617a56aad": "Sein Thread ist noch nicht verfügbar",
+  "6b8c5078e9e1fce1": "Der Agent",
+  "e31031886241e03f": [["name"], " arbeitet"],
+  "78521988782005bc": [["name"], " arbeitet · ", ["activity"]],
+  "db82c5675ea4fa29": "Der Agent konnte nicht gestoppt werden",
+  "26355bb220790001": ["seit ", ["duration"]],
+  "2b81c1c48c24a653": "Wird gestoppt",
+  "735c5186253f4e86": "Stoppen",
   "0ee67c40e79362f8": "Arbeitsordner fehlt",
   "2df76011417604dd": "Dieser Thread wird in einem leeren Ordner fortgesetzt. Der Gesprächsverlauf bleibt erhalten.",
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",

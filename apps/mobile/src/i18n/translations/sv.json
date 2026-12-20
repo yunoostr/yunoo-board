@@ -12386,6 +12386,13 @@
     ]
   ],
   "ad759f5617a56aad": "Dess tråd är inte tillgänglig än",
+  "6b8c5078e9e1fce1": "Agenten",
+  "e31031886241e03f": [["name"], " arbetar"],
+  "78521988782005bc": [["name"], " arbetar · ", ["activity"]],
+  "db82c5675ea4fa29": "Det gick inte att stoppa agenten",
+  "26355bb220790001": ["i ", ["duration"]],
+  "2b81c1c48c24a653": "Stoppar",
+  "735c5186253f4e86": "Stoppa",
   "0ee67c40e79362f8": "Arbetsmappen saknas",
   "2df76011417604dd": "Tråden fortsätter i en tom mapp. Konversationen finns kvar här.",
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",

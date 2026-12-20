@@ -12506,6 +12506,13 @@
     ]
   ],
   "ad759f5617a56aad": "Son fil n’est pas encore disponible",
+  "6b8c5078e9e1fce1": "L’agent",
+  "e31031886241e03f": [["name"], " travaille"],
+  "78521988782005bc": [["name"], " travaille · ", ["activity"]],
+  "db82c5675ea4fa29": "Impossible d’arrêter l’agent",
+  "26355bb220790001": ["depuis ", ["duration"]],
+  "2b81c1c48c24a653": "Arrêt en cours",
+  "735c5186253f4e86": "Arrêter",
   "0ee67c40e79362f8": "Dossier de travail introuvable",
   "2df76011417604dd": "Cette conversation continuera dans un dossier vide. Son historique reste ici.",
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
