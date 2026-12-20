@@ -9,9 +9,18 @@ const FORBIDDEN = [
   { name: "lowercase yunoo", pattern: /\byunoo\b/ },
 ];
 
-function strings(value: object | string | undefined): ReadonlyArray<string> {
+// A fixed-width element whose whole content is a command, such as `<Text>yunoo pair</Text>`.
+const COMMAND_ELEMENT = /^yunoo( [\w-]+)+$/;
+
+function isCommandElement(value: object): boolean {
+  return (
+    "t" in value && "c" in value && typeof value.c === "string" && COMMAND_ELEMENT.test(value.c)
+  );
+}
+
+function strings(value: object | string | number | undefined): ReadonlyArray<string> {
   if (typeof value === "string") return [value];
-  if (value === undefined) return [];
+  if (typeof value !== "object" || isCommandElement(value)) return [];
   return Object.values(value).flatMap(strings);
 }
 
@@ -28,6 +37,16 @@ export function brandCopyViolations(source: ReadonlyArray<string>): ReadonlyArra
 }
 
 describe("brand copy", () => {
+  it("tolerates a yunoo command that is the whole content of an element", () => {
+    expect(strings({ a: ["Run ", { t: "Text", i: 1, c: "yunoo pair" }] })).toEqual(["Run "]);
+  });
+
+  it("still reads a lowercase yunoo inside an element with other text", () => {
+    expect(brandCopyViolations(strings({ a: [{ t: "Text", i: 1, c: "open yunoo now" }] }))).toEqual(
+      ["lowercase yunoo: open yunoo now"],
+    );
+  });
+
   it("keeps T3 and a lowercase yunoo out of the interface messages", () => {
     expect(brandCopyViolations(strings(messages))).toEqual([]);
   });

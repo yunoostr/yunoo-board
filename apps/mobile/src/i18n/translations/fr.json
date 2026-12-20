@@ -223,7 +223,7 @@
   "02149a5e94cf92b9": "Cet appareil ne peut pas ouvrir les pages localhost",
   "01e9eeba94f16e47": [
     ["reason"],
-    " Tu peux toujours utiliser le navigateur diffusé pour cet onglet."
+    " Vous pouvez toujours utiliser le navigateur diffusé pour cet onglet."
   ],
   "b6359402cd7b387d": "Mettez à jour Yunoo sur environment",
   "75468727bc97f171": ["Non connecté à ", ["environment"]],
@@ -10619,7 +10619,7 @@
   "ddfe9bd342a91aed": "Aucun connecté",
   "5e4ba6ce03a0548c": "Groupe",
   "0ca627f8e754f475": "Sans groupe",
-  "f2c62e9b748d6e95": "Modèle, instructions et skills : les réglages par défaut. Tu les changes depuis le desktop.",
+  "f2c62e9b748d6e95": "Modèle, instructions et skills : les réglages par défaut. Vous les changez depuis le desktop.",
   "b95d1b796e53bf8f": "Fermer le navigateur",
   "08155183d8929aa3": "Précédent",
   "31e04598b19a2d2d": "Adresse",
@@ -10677,11 +10677,11 @@
     ["environment"],
     ", in its Settings → Sharing & access or with `yunoo auth pairing create`, and enter it here."
   ],
-  "45c7917c42279b72": "Caméra pour scanner le QR code d’appairage. Tu peux aussi saisir l’adresse et le code d’appairage ci-dessous.",
+  "45c7917c42279b72": "Caméra pour scanner le QR code d’appairage. Vous pouvez aussi saisir l’adresse et le code d’appairage ci-dessous.",
   "0bdf573b0b5d1bb7": ["Connexion à ", ["host"], "…"],
-  "b0c6481a9ca6eacb": "Tu peux aussi saisir l’adresse et le code d’appairage ci-dessous.",
-  "3d26ae1ff934e749": "Ou saisis l’adresse",
-  "dd89814254278fc4": "Ton téléphone et la machine doivent être sur le même réseau Tailscale. Hors de chez toi, ça marche pareil.",
+  "b0c6481a9ca6eacb": "Vous pouvez aussi saisir l’adresse et le code d’appairage ci-dessous.",
+  "3d26ae1ff934e749": "Ou saisissez l’adresse",
+  "dd89814254278fc4": "Votre téléphone et la machine doivent être sur le même réseau Tailscale. Hors de chez vous, ça marche pareil.",
   "7f948ba8a811e152": "Yunoo n’a pas accès à la caméra.",
   "5883004554464d02": "Fermer les environnements",
   "3f48a92617b7e6ce": "Épinglés",
