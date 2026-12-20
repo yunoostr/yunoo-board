@@ -90,7 +90,7 @@ export function NewChatSheet() {
   };
 
   const openThread = () => {
-    if (project === null || agent.selectedModel === null) return;
+    if (!selection.canOpenThread || project === null) return;
     const target = { environmentId: project.environmentId, projectId: project.id };
     const explicit = picked.model !== null || picked.runtimeMode !== null;
     // An agent picked here lives on the draft, which outranks the project's default.
@@ -206,9 +206,17 @@ export function NewChatSheet() {
           tone="primary"
           fullWidth
           label={gt`Open a thread`}
-          disabled={project === null || agent.selectedModel === null}
+          disabled={!selection.canOpenThread}
           onPress={openThread}
         />
+        {selection.projectAway && environment !== null ? (
+          <Text
+            accessibilityRole="alert"
+            className="px-1 text-center text-base text-foreground-muted"
+          >
+            {gt`${{ machine: environment.label }} is not answering.`}
+          </Text>
+        ) : null}
       </ScrollView>
     </View>
   );

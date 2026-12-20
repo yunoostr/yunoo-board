@@ -141,9 +141,11 @@ export function BotTaskComposer(props: {
     const timer = setTimeout(() => {
       focusPending.current = false;
       promptInputRef.current?.focus();
+      // Spent: a restored navigation state or a deep link must not raise the keyboard again.
+      navigation.setParams({ focusComposer: undefined });
     }, FOCUS_AFTER_OPEN_MS);
     return () => clearTimeout(timer);
-  }, [composerReady]);
+  }, [composerReady, navigation]);
 
   const { onReconnectEnvironment } = useRemoteConnections();
   const runtime = useRemoteEnvironmentRuntime(environmentId);

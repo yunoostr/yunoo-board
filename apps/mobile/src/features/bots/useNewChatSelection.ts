@@ -14,7 +14,7 @@ import {
   newTaskFlowStateAtom,
   updateNewTaskFlowState,
 } from "../threads/new-task-flow-state";
-import { resolveNewChatProject } from "./new-chat.logic";
+import { canOpenNewChatThread, resolveNewChatProject } from "./new-chat.logic";
 import { useNewChatAgent } from "./useNewChatAgent";
 
 function lastProjectRef(saved: {
@@ -68,6 +68,13 @@ export function useNewChatSelection(routeKey: string) {
   return {
     project,
     environment,
+    /** The chosen project's machine answers; it can drop while the sheet is open. */
+    projectAway: project !== null && !connected.has(project.environmentId),
+    canOpenThread: canOpenNewChatThread({
+      project,
+      connected,
+      hasAgent: agent.selectedModel !== null,
+    }),
     /** One per environment that can start a thread: connected, with a project. */
     environmentChoices: environments.map((entry) => {
       const inEnvironment = projects.filter(

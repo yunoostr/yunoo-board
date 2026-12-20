@@ -41,6 +41,20 @@ export function resolveNewChatProject(input: {
   return input.projects.find((project) => usable(project) && inScope(project)) ?? null;
 }
 
+/**
+ * Whether "Open a thread" can start: a project on a machine that still answers, and an agent for
+ * it. The project stays shown when its machine drops, so the row does not jump while the sheet is open.
+ */
+export function canOpenNewChatThread(input: {
+  readonly project: Pick<EnvironmentProject, "environmentId"> | null;
+  readonly connected: ReadonlySet<EnvironmentId>;
+  readonly hasAgent: boolean;
+}): boolean {
+  return (
+    input.project !== null && input.connected.has(input.project.environmentId) && input.hasAgent
+  );
+}
+
 export interface NewChatBotTile {
   readonly entry: DirectoryBot;
   /** The machine does not answer: the tile is faded and cannot be chosen. */
