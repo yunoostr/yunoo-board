@@ -141,7 +141,12 @@ function WorkspaceRootContent() {
         <NativeStackScreenOptions
           optionsVersion={[settingsOpen, state.selectedTab, width, sidebarNavigation]}
           options={{
-            title: settingsOpen ? gt`Settings` : m(TAB_TITLES[state.selectedTab]),
+            // The Inbox page draws its own large title.
+            title: settingsOpen
+              ? gt`Settings`
+              : state.selectedTab === "inbox"
+                ? ""
+                : m(TAB_TITLES[state.selectedTab]),
             headerShown: true,
             headerTransparent: NATIVE_LIQUID_GLASS_SUPPORTED,
             headerStyle: NATIVE_LIQUID_GLASS_SUPPORTED

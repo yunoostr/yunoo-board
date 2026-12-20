@@ -15,7 +15,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import { botEnvironment } from "./bots";
 import { inboxDecision as decisionStore, sentDecisionsAtom } from "./inbox-decision";
-import { environmentIdsAtom } from "./presentation";
+import { environmentIdsAtom, environmentPresentations } from "./presentation";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
 
@@ -34,13 +34,34 @@ const listWithSentDecisionsAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile-inbox-list:${environmentId}`)),
 );
 
+/** The environments that are turned on: a disabled one never subscribes, so it never answers. */
+const enabledEnvironmentIdsAtom = Atom.make((get) =>
+  get(environmentIdsAtom).filter(
+    (environmentId) =>
+      get(environmentPresentations.presentationAtom(environmentId))?.entry.enabled === true,
+  ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
+    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
+  ),
+  Atom.withLabel("mobile-inbox-environment-ids"),
+);
+
+const connectionPhaseAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(environmentPresentations.presentationAtom(environmentId))?.connection.phase ?? null,
+  ).pipe(Atom.withLabel(`mobile-inbox-connection-phase:${environmentId}`)),
+);
+
 const inboxAtom = createMergedInboxAtom({
-  environmentIdsAtom,
+  environmentIdsAtom: enabledEnvironmentIdsAtom,
   listAtom: listWithSentDecisionsAtom,
+  connectionPhaseAtom,
 });
 
 const serverListsAtom = Atom.make((get) =>
-  get(environmentIdsAtom).flatMap((environmentId) => {
+  get(enabledEnvironmentIdsAtom).flatMap((environmentId) => {
     const state = AsyncResult.getOrElse(get(serverListAtom(environmentId)), () => null);
     return state === null ? [] : [{ environmentId, items: state.items }];
   }),
@@ -48,9 +69,31 @@ const serverListsAtom = Atom.make((get) =>
 
 /** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
 export function useInbox() {
-  const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds } =
-    useAtomValue(inboxAtom);
-  return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds };
+  const {
+    items,
+    updates,
+    done,
+    othersCount,
+    badgeCount,
+    offlineEnvironmentIds,
+    unansweredEnvironmentIds,
+    loaded,
+  } = useAtomValue(inboxAtom);
+  return {
+    pending: items,
+    updates,
+    done,
+    othersCount,
+    badgeCount,
+    offlineEnvironmentIds,
+    unansweredEnvironmentIds,
+    loaded,
+  };
+}
+
+/** The decisions waiting over every environment: what the tab and the desktop badge show. */
+export function useInboxBadgeCount() {
+  return useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount);
 }
 
 export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id"]) {

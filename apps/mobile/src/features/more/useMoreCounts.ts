@@ -65,7 +65,7 @@ export function usePullRequestCount(): MoreCount | null {
         })),
     [environments, configs],
   );
-  const result = usePullRequestList(targets);
+  const result = usePullRequestList(targets, { stats: false });
   const connectedIds = useMemo(
     () =>
       new Set<string>(

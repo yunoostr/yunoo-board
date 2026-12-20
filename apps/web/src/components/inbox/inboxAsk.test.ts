@@ -4,12 +4,10 @@ import { mFallback } from "gt-react";
 import type { InboxItem } from "@yunoo/contracts";
 
 import frCatalog from "../../i18n/translations/fr.json";
-import { inboxAskText } from "@yunoo/client-runtime/state/inbox";
-import { inboxDecisionText } from "./inboxAsk";
+import { inboxAskText, inboxDecisionText } from "@yunoo/client-runtime/state/inbox";
 
 const names: Record<string, string> = { "bot-1": "Arthur", "bot-2": "Romane" };
 const botName = (id: string | null) => (id === null ? null : (names[id] ?? null));
-const label = (outcome: string) => `label:${outcome}`;
 
 const base = {
   id: "i",
@@ -92,10 +90,10 @@ describe("inboxDecisionText", () => {
       ask({ type: "approve-plan", identifier: "YB-1" }, { outcome: "changes-requested" }),
       "You asked for changes to the plan for YB-1",
     ],
-    [make({ kind: "approval", outcome: "approved" }), "label:approved"],
+    [make({ kind: "approval", outcome: "approved" }), "Approved"],
     [make({ kind: "approval" }), null],
   ])("%#", (item, text) => {
-    expect(inboxDecisionText(mFallback, item, botName, label)).toBe(text);
+    expect(inboxDecisionText(item, botName, mFallback)).toBe(text);
   });
 });
 

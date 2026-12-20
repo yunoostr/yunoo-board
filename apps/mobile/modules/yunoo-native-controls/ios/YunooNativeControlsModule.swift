@@ -43,6 +43,9 @@ public final class YunooNativeControlsModule: Module {
       Events("onSelectionChange", "onCompose")
       Prop("tabs") { (view: YunooSidebarTabBarView, value: [String]) in view.tabs = value }
       Prop("tabTitles") { (view: YunooSidebarTabBarView, value: [String: String]) in view.tabTitles = value }
+      Prop("badges") { (view: YunooSidebarTabBarView, value: [String: String]) in view.badges = value }
+      Prop("badgeColor") { (view: YunooSidebarTabBarView, value: UIColor) in view.badgeColor = value }
+      Prop("badgeTextColor") { (view: YunooSidebarTabBarView, value: UIColor) in view.badgeTextColor = value }
       Prop("selectedTab") { (view: YunooSidebarTabBarView, value: String) in view.selectedTab = value }
       Prop("selectedColor") { (view: YunooSidebarTabBarView, value: UIColor) in view.selectedColor = value }
       Prop("showsCompose") { (view: YunooSidebarTabBarView, value: Bool) in view.showsCompose = value }

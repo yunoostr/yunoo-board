@@ -1,6 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   EnvironmentId,
+  ProjectId,
+  SourceControlProviderKind,
+  type PullRequestListEntry,
   type PullRequestListInput,
   type PullRequestListResult,
 } from "@yunoo/contracts";
@@ -12,7 +15,11 @@ import { expect, it, vi } from "vite-plus/test";
 type ListOverride = (
   input: PullRequestListInput,
 ) => Partial<PullRequestListResult> | Promise<Partial<PullRequestListResult>>;
-const mocks = vi.hoisted(() => ({ failPage: false, onList: null as ListOverride | null }));
+const mocks = vi.hoisted(() => ({
+  failPage: false,
+  statsQueries: 0,
+  onList: null as ListOverride | null,
+}));
 
 vi.mock("../../connection/catalog", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -68,7 +75,10 @@ vi.mock("../../state/pull-requests", async () => {
     pullRequestListStatsFamily: Atom.family(() => Atom.make(EMPTY_PULL_REQUEST_STATS_CACHE)),
     composerPullRequests: {
       list: (target: unknown) => list(JSON.stringify(target)),
-      listStats: Atom.family(() => Atom.make(AsyncResult.success({ stats: [] }))),
+      listStats: Atom.family(() => {
+        mocks.statsQueries += 1;
+        return Atom.make(AsyncResult.success({ stats: [] }));
+      }),
       invalidate: {
         run: async () => AsyncResult.success({}),
       },
@@ -79,8 +89,13 @@ vi.mock("../../state/pull-requests", async () => {
 import { composerPullRequests } from "../../state/pull-requests";
 import { usePullRequestList } from "./usePullRequestList";
 
-function setup(ids: readonly string[], onList: ListOverride | null = null) {
+function setup(
+  ids: readonly string[],
+  onList: ListOverride | null = null,
+  options: { readonly stats?: boolean } = {},
+) {
   mocks.failPage = false;
+  mocks.statsQueries = 0;
   mocks.onList = onList;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const registry = AtomRegistry.make();
@@ -90,7 +105,7 @@ function setup(ids: readonly string[], onList: ListOverride | null = null) {
   }));
   let latest: ReturnType<typeof usePullRequestList>;
   function Probe() {
-    const result = usePullRequestList(targets);
+    const result = usePullRequestList(targets, options);
     useLayoutEffect(() => {
       latest = result;
     });
@@ -145,4 +160,38 @@ it("keeps load-more failures retryable", async () => {
   expect(probe.latest.loadMoreError).toBeNull();
   expect(probe.latest.hasMore).toBe(false);
   expect(probe.latest.continued).toBe(true);
+});
+
+const unmeasuredEntry: PullRequestListEntry = {
+  number: 1,
+  provider: SourceControlProviderKind.make("github"),
+  host: "github.com",
+  repository: "org/repo",
+  projectId: ProjectId.make("project"),
+  projectTitle: "Project",
+  title: "Change",
+  url: "https://github.com/org/repo/pull/1",
+  author: null,
+  headBranch: "branch",
+  baseBranch: "main",
+  state: "open",
+  isDraft: false,
+  mergeability: "unknown",
+  additions: 0,
+  deletions: 0,
+  createdAt: "2026-10-01T00:00:00Z",
+  updatedAt: "2026-10-01T00:00:00Z",
+  viewerReviewRequested: false,
+  labels: [],
+};
+
+it("asks for the stats of rows without counts, unless the caller only wants the number", async () => {
+  using withStats = setup(["healthy"], () => ({ entries: [unmeasuredEntry] }));
+  await act(async () => withStats.latest.onRefresh());
+  expect(mocks.statsQueries).toBeGreaterThan(0);
+
+  using countOnly = setup(["healthy"], () => ({ entries: [unmeasuredEntry] }), { stats: false });
+  await act(async () => countOnly.latest.onRefresh());
+  expect(countOnly.latest.entries).toHaveLength(1);
+  expect(mocks.statsQueries).toBe(0);
 });

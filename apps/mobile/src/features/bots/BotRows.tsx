@@ -3,6 +3,7 @@ import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contra
 import { part, plural, useGT } from "gt-react-native";
 import { Pressable, View } from "react-native";
 
+import { BotFace } from "../../components/BotFace";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -10,7 +11,6 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { serverEnvironment } from "../../state/server";
-import { BotFace } from "./BotFace";
 import { botFaceIsStale, botLine, formatBotTime } from "./bots-list.logic";
 
 const ROW_FACE_SIZE = 40;
@@ -145,7 +145,8 @@ export function BotRow(props: {
       <View className={cn(stale && "opacity-50")}>
         <BotFace
           environmentId={entry.environmentId}
-          entry={entry}
+          bot={entry.bot}
+          mood={entry.mood}
           size={ROW_FACE_SIZE}
           still={stale}
           visible={props.visible}
@@ -192,7 +193,8 @@ export function FeaturedBotCard(props: {
       <View className={cn(stale && "opacity-50")}>
         <BotFace
           environmentId={entry.environmentId}
-          entry={entry}
+          bot={entry.bot}
+          mood={entry.mood}
           size={FEATURED_FACE_SIZE}
           still={stale}
           visible={props.visible}

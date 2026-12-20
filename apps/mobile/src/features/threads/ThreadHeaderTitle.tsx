@@ -1,10 +1,10 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { Platform, Pressable, View } from "react-native";
 
+import { BotFace } from "../../components/BotFace";
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
-import { BotFace } from "../bots/BotFace";
 
 const FACE_SIZE = 32;
 // Two lines have to fit the bar at the largest text size, which the system sets above this.
@@ -51,7 +51,16 @@ export function ThreadHeaderTitle(props: {
   const fixedWidth = Platform.OS === "ios" ? props.width : undefined;
   const content = (
     <View className="flex-row items-center justify-center gap-2" style={{ width: fixedWidth }}>
-      {props.bot ? <BotFace {...props.bot} size={FACE_SIZE} still /> : <ThreadBubble />}
+      {props.bot ? (
+        <BotFace
+          environmentId={props.bot.environmentId}
+          bot={props.bot.entry.bot}
+          mood={props.bot.entry.mood}
+          size={FACE_SIZE}
+        />
+      ) : (
+        <ThreadBubble />
+      )}
       <View className="shrink items-center">
         <AppText
           accessibilityRole="header"

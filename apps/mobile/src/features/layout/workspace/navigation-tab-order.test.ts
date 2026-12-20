@@ -45,6 +45,8 @@ describe("navigation tabs", () => {
   it("selects the tab a link opens, also between the lists More holds", () => {
     expect(tabOpenedByRoute("Thread", "more")).toBe("bots");
     expect(tabOpenedByRoute("Thread", "bots")).toBeUndefined();
+    expect(tabOpenedByRoute("Thread", "inbox")).toBeUndefined();
+    expect(tabOpenedByRoute("PullRequest", "inbox")).toBe("pullRequests");
     expect(tabOpenedByRoute("PullRequest", "bots")).toBe("pullRequests");
     expect(tabOpenedByRoute("PullRequest", "issues")).toBe("pullRequests");
     expect(tabOpenedByRoute("PullRequest", "pullRequests")).toBeUndefined();

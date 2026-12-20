@@ -3,6 +3,7 @@ import {
   type EnvironmentId,
   type InboxEvent,
   type InboxItem,
+  type InboxOutcome,
   type InboxQuestionItem,
   type ThreadId,
   inboxBadgeCount,
@@ -14,6 +15,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
+import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { PendingUserInputDraftAnswer } from "./pendingUserInput.ts";
 import {
@@ -179,6 +181,75 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
   }
 }
 
+/** The label of a decision's outcome. */
+function inboxOutcomeLabel(outcome: InboxOutcome, resolve: M = mFallback) {
+  switch (outcome) {
+    case "merged":
+      return resolve(msg`Merged`);
+    case "answered":
+      return resolve(msg`Answered`);
+    case "approved":
+      return resolve(msg`Approved`);
+    case "denied":
+      return resolve(msg`Denied`);
+    case "continued":
+      return resolve(msg`Continued`);
+    case "stopped":
+      return resolve(msg`Stopped`);
+    case "changes-requested":
+      return resolve(msg`Changes requested`);
+  }
+}
+
+/** The sentence of a decision already taken, or null for an open item. */
+export function inboxDecisionText(
+  item: InboxItem,
+  botName: InboxBotName,
+  resolve: M = mFallback,
+): string | null {
+  const outcome = item.outcome;
+  if (outcome === undefined) return null;
+  const ask = item.ask;
+  if (ask === undefined) return inboxOutcomeLabel(outcome, resolve);
+  const bot = (id: BotId | null) => botName(id) ?? resolve(msg`a bot`);
+  const pair =
+    ask.type === "let-continue" ? { from: bot(ask.fromBotId), to: bot(ask.toBotId) } : null;
+  const label = () => inboxOutcomeLabel(outcome, resolve);
+  switch (outcome) {
+    case "merged": {
+      const number =
+        ask.type === "merge"
+          ? ask.number
+          : item.kind === "pr-ready"
+            ? item.pullRequest.number
+            : null;
+      return number === null ? label() : resolve(msg`You merged PR #${{ number }}`);
+    }
+    case "answered":
+      return pair === null
+        ? resolve(msg`You answered ${{ bot: bot(item.botId) }}`)
+        : resolve(msg`You answered ${{ from: pair.from }} and ${{ to: pair.to }}`);
+    case "approved":
+      return ask.type === "approve-plan"
+        ? resolve(msg`You approved the plan for ${{ identifier: ask.identifier }}`)
+        : resolve(msg`You let ${{ bot: bot(item.botId) }} run the command`);
+    case "denied":
+      return resolve(msg`You refused the command`);
+    case "continued":
+      return pair === null
+        ? label()
+        : resolve(msg`You let ${{ to: pair.to }} read the message sent by ${{ from: pair.from }}`);
+    case "stopped":
+      return pair === null
+        ? label()
+        : resolve(msg`You stopped ${{ from: pair.from }} and ${{ to: pair.to }}`);
+    case "changes-requested":
+      return ask.type === "approve-plan" || ask.type === "retry-plan"
+        ? resolve(msg`You asked for changes to the plan for ${{ identifier: ask.identifier }}`)
+        : label();
+  }
+}
+
 /** The hint of the Reply field: who the owner answers. */
 export function inboxReplyPlaceholder(
   item: InboxItem,
@@ -269,16 +340,32 @@ export const unpublishedDecisions = (
     );
   });
 
+/**
+ * Whether a machine is away. `connecting` and `available` are a machine still being reached;
+ * `reconnecting` follows a first failure, so a machine that never answered since the app opened
+ * is away too.
+ */
+const isInboxEnvironmentAway = (phase: EnvironmentConnectionPhase) =>
+  phase === "offline" || phase === "error" || phase === "unsupported" || phase === "reconnecting";
+
 export interface MergedInbox extends ReturnType<typeof mergeEnvironmentInbox> {
   /** Topics moving on without the owner, summed over the environments. */
   readonly othersCount: number;
   /** The decisions waiting, as the badge counts them: summed over the environments. */
   readonly badgeCount: number;
   /**
-   * Environments whose subscription failed: their items are the last list they sent, possibly
-   * stale. They still count in the badge, since those decisions still wait on the owner.
+   * Environments whose subscription failed or whose machine is not connected: their items are the
+   * last list they sent, possibly stale. They still count in the badge, since those decisions
+   * still wait on the owner.
    */
   readonly offlineEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /** The offline environments that sent no list since the app opened: there is nothing of theirs to show. */
+  readonly unansweredEnvironmentIds: ReadonlyArray<EnvironmentId>;
+  /**
+   * False while an environment has neither sent its list nor been found away, so the page waits
+   * instead of reading as empty.
+   */
+  readonly loaded: boolean;
 }
 
 /**
@@ -290,14 +377,28 @@ export function createMergedInboxAtom<E>(input: {
   readonly listAtom: (
     environmentId: EnvironmentId,
   ) => Atom.Atom<AsyncResult.AsyncResult<InboxState, E>>;
+  /**
+   * Where the connection to the machine stands. A dropped subscription keeps its last list
+   * instead of failing, so the connection tells what the list's result cannot.
+   */
+  readonly connectionPhaseAtom?: (
+    environmentId: EnvironmentId,
+  ) => Atom.Atom<EnvironmentConnectionPhase | null>;
 }): Atom.Atom<MergedInbox> {
   return Atom.make((get): MergedInbox => {
     const lists: Array<{ readonly environmentId: EnvironmentId; readonly state: InboxState }> = [];
     const offlineEnvironmentIds: Array<EnvironmentId> = [];
+    const unansweredEnvironmentIds: Array<EnvironmentId> = [];
+    let loaded = true;
     for (const environmentId of get(input.environmentIdsAtom)) {
       const result = get(input.listAtom(environmentId));
-      if (AsyncResult.isFailure(result)) offlineEnvironmentIds.push(environmentId);
       const state = AsyncResult.getOrElse(result, () => null);
+      const phase = input.connectionPhaseAtom && get(input.connectionPhaseAtom(environmentId));
+      const failed = AsyncResult.isFailure(result);
+      const away = phase != null && isInboxEnvironmentAway(phase);
+      if (failed || away) offlineEnvironmentIds.push(environmentId);
+      if (state === null && (failed || away)) unansweredEnvironmentIds.push(environmentId);
+      if (state === null && !failed && !away) loaded = false;
       if (state !== null) lists.push({ environmentId, state });
     }
     return {
@@ -307,6 +408,8 @@ export function createMergedInboxAtom<E>(input: {
       othersCount: lists.reduce((sum, { state }) => sum + state.othersCount, 0),
       badgeCount: lists.reduce((sum, { state }) => sum + inboxBadgeCount(state.items), 0),
       offlineEnvironmentIds,
+      unansweredEnvironmentIds,
+      loaded,
     };
   }).pipe(Atom.withLabel("merged-inbox"));
 }
