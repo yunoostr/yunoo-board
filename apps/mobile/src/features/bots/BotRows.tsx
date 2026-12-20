@@ -36,19 +36,29 @@ export function EnvironmentBadge(props: {
   );
 }
 
-const STATUS_CONTEXT = { context: "a bot's status, leads its last message" } as const;
-
 function useBotLead(entry: DirectoryBot) {
   const gt = useGT();
   switch (botLine(entry)) {
     case "working":
-      return { text: gt(STATUS_CONTEXT)`Working`, className: "text-adaptive-emerald-600-400" };
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Working`,
+        className: "text-adaptive-emerald-600-400",
+      };
     case "waiting":
-      return { text: gt(STATUS_CONTEXT)`Your turn`, className: "text-warning-foreground" };
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Your turn`,
+        className: "text-warning-foreground",
+      };
     case "error":
-      return { text: gt(STATUS_CONTEXT)`Error`, className: "text-danger-foreground" };
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Error`,
+        className: "text-danger-foreground",
+      };
     case "offline":
-      return { text: gt(STATUS_CONTEXT)`Offline`, className: "text-foreground-muted" };
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Offline`,
+        className: "text-foreground-muted",
+      };
     case "rest":
       return null;
   }
