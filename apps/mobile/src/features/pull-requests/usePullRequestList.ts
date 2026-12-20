@@ -193,7 +193,10 @@ const sessionsFamily = Atom.family((scopeKey: string) =>
 const settledError = (result: AsyncResult.AsyncResult<string | null, never>) =>
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : null;
 
-export function usePullRequestList(targets: readonly ListTarget[]) {
+export function usePullRequestList(
+  targets: readonly ListTarget[],
+  options: { readonly stats?: boolean } = {},
+) {
   const messages = useMessages();
   const registry = use(RegistryContext);
   const scopeKey = JSON.stringify(targets);
@@ -285,7 +288,7 @@ export function usePullRequestList(targets: readonly ListTarget[]) {
     data.entries.map((row) => [scopedPullRequestListKey(row), row]),
   );
   const statsKey = JSON.stringify(
-    targets.flatMap(({ environmentId }) => {
+    (options.stats === false ? [] : targets).flatMap(({ environmentId }) => {
       const refs = visibleRows
         .filter((row) => {
           const base = withoutCachedOverlay.get(scopedPullRequestListKey(row)) ?? row;
