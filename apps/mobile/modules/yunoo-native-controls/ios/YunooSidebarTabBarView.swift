@@ -44,6 +44,9 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
   var tabs = ["bots", "inbox", "more"] {
     didSet { if tabs != oldValue { updateItems() } }
   }
+  var badges: [String: String] = [:] { didSet { updateBadges() } }
+  var badgeColor: UIColor = .systemYellow { didSet { updateBadges() } }
+  var badgeTextColor: UIColor = .black { didSet { updateBadges() } }
   var selectedTab = "bots" { didSet { updateSelection() } }
   var selectedColor: UIColor = .systemBlue { didSet { tabBar.tintColor = selectedColor } }
   var compact = false {
@@ -121,6 +124,22 @@ final class YunooSidebarTabBarView: ExpoView, UITabBarDelegate {
 
   private func updateTitles() {
     for (tab, item) in itemsByTab { item.accessibilityLabel = tabTitles[tab] }
+  }
+
+  private func updateBadges() {
+    let appearance = UITabBarAppearance()
+    appearance.configureWithDefaultBackground()
+    let itemAppearance = UITabBarItemAppearance()
+    for state in [itemAppearance.normal, itemAppearance.selected, itemAppearance.focused, itemAppearance.disabled] {
+      state.badgeBackgroundColor = badgeColor
+      state.badgeTextAttributes = [.foregroundColor: badgeTextColor]
+    }
+    appearance.stackedLayoutAppearance = itemAppearance
+    appearance.inlineLayoutAppearance = itemAppearance
+    appearance.compactInlineLayoutAppearance = itemAppearance
+    tabBar.standardAppearance = appearance
+    tabBar.scrollEdgeAppearance = appearance
+    for (tab, item) in itemsByTab { item.badgeValue = badges[tab] }
   }
 
   private func updateItems() {

@@ -1,53 +1,14 @@
 import type { EnvironmentId } from "@yunoo/contracts";
 import { Platform, Pressable, View } from "react-native";
 
-import { Bouille } from "../../components/Bouille";
+import { BotFace } from "../../components/BotFace";
 import { AppText } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
-import { useAssetUrlState } from "../../state/assets";
 
 const FACE_SIZE = 32;
 // Two lines have to fit the bar at the largest text size, which the system sets above this.
 const MAX_FONT_SCALE = 1.2;
-
-function BotFace(props: { readonly environmentId: EnvironmentId; readonly entry: DirectoryBot }) {
-  const { bot, mood } = props.entry;
-  const { picture } = bot;
-  const photo = useAssetUrlState(
-    props.environmentId,
-    picture.kind === "image" ? { _tag: "bot-avatar", botId: bot.id } : null,
-    bot.updatedAt,
-  );
-  if (picture.kind === "yunoo") {
-    return (
-      <Bouille
-        color={picture.color}
-        accessory={picture.accessory}
-        state={mood}
-        size={FACE_SIZE}
-        still
-      />
-    );
-  }
-  return photo._tag === "Success" ? (
-    <Bouille
-      color="#000000"
-      accessory="glasses"
-      state={mood}
-      size={FACE_SIZE}
-      imageUri={photo.url}
-      still
-    />
-  ) : (
-    <View
-      className="rounded-full bg-subtle"
-      style={{ width: FACE_SIZE, height: FACE_SIZE }}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
-  );
-}
 
 function ThreadBubble() {
   return (
@@ -90,7 +51,16 @@ export function ThreadHeaderTitle(props: {
   const fixedWidth = Platform.OS === "ios" ? props.width : undefined;
   const content = (
     <View className="flex-row items-center justify-center gap-2" style={{ width: fixedWidth }}>
-      {props.bot ? <BotFace {...props.bot} /> : <ThreadBubble />}
+      {props.bot ? (
+        <BotFace
+          environmentId={props.bot.environmentId}
+          bot={props.bot.entry.bot}
+          mood={props.bot.entry.mood}
+          size={FACE_SIZE}
+        />
+      ) : (
+        <ThreadBubble />
+      )}
       <View className="shrink items-center">
         <AppText
           accessibilityRole="header"

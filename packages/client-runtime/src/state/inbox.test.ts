@@ -278,10 +278,12 @@ describe("createMergedInboxAtom", () => {
     environmentIds: ReadonlyArray<EnvironmentId> = Object.keys(lists).map((id) =>
       EnvironmentId.make(id),
     ),
+    disconnected: ReadonlyArray<EnvironmentId> = [],
   ) => {
     const atom = createMergedInboxAtom({
       environmentIdsAtom: Atom.make(environmentIds),
       listAtom: (environmentId) => Atom.make(lists[environmentId] ?? AsyncResult.initial()),
+      disconnectedAtom: (environmentId) => Atom.make(disconnected.includes(environmentId)),
     });
     return AtomRegistry.make().get(atom);
   };
@@ -312,6 +314,19 @@ describe("createMergedInboxAtom", () => {
     });
     expect(ids(inbox.items)).toEqual(["a", "c"]);
     expect(inbox.badgeCount).toBe(2);
+    expect(inbox.offlineEnvironmentIds).toEqual([vps]);
+  });
+
+  it("flags a machine that is not connected although its last list still reads as a success", () => {
+    const inbox = merged(
+      {
+        mac: AsyncResult.success(stateOf(question("a"))),
+        vps: AsyncResult.success(stateOf(question("c"))),
+      },
+      [mac, vps],
+      [vps],
+    );
+    expect(ids(inbox.items)).toEqual(["a", "c"]);
     expect(inbox.offlineEnvironmentIds).toEqual([vps]);
   });
 

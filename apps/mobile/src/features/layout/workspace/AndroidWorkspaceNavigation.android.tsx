@@ -29,6 +29,12 @@ import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 import { useAndroidWorkspaceRoot } from "./AndroidWorkspaceTabsProvider";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import {
+  INBOX_BADGE_COLOR,
+  INBOX_BADGE_TEXT_COLOR,
+  inboxBadgeLabel,
+} from "../../inbox/inbox-badge";
+import { useInboxBadgeCount } from "../../../state/inbox";
+import {
   FLOATING_TABS,
   floatingTabsBarWidth,
   floatingTabsMetrics,
@@ -42,6 +48,9 @@ interface NativeNavigationProps extends ViewProps {
   readonly floating: boolean;
   readonly tabs: readonly NavigationTab[];
   readonly tabTitles: Readonly<Record<NavigationTab, string>>;
+  readonly badges: Readonly<Partial<Record<NavigationTab, string>>>;
+  readonly badgeColor: number;
+  readonly badgeTextColor: number;
   readonly newThreadTitle: string;
   readonly selectedTab: NavigationTab;
   readonly dark: boolean;
@@ -86,6 +95,7 @@ export function AndroidWorkspaceNavigation(props: {
   const insets = useSafeAreaInsets();
   const toolbar = useToolbarLayout();
   const connectionState = useWorkspaceConnectionState();
+  const inboxBadge = inboxBadgeLabel(useInboxBadgeCount());
   const keyboardVisible = useSoftKeyboardShowing();
   const { layout } = useAdaptiveWorkspaceLayout();
   const { themeAppearance, themeVariables: colors } = useAppearancePreferences();
@@ -123,6 +133,9 @@ export function AndroidWorkspaceNavigation(props: {
           inbox: m(NAVIGATION_TAB_LABELS.inbox),
           more: m(NAVIGATION_TAB_LABELS.more),
         }}
+        badges={inboxBadge === null ? {} : { inbox: inboxBadge }}
+        badgeColor={nativeColor(INBOX_BADGE_COLOR)}
+        badgeTextColor={nativeColor(INBOX_BADGE_TEXT_COLOR)}
         newThreadTitle={gt`New thread`}
         selectedTab={selectedTab}
         dark={themeAppearance === "dark"}

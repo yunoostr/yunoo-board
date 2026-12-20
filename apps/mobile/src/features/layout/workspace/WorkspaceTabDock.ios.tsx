@@ -13,12 +13,21 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import {
+  INBOX_BADGE_COLOR,
+  INBOX_BADGE_TEXT_COLOR,
+  inboxBadgeLabel,
+} from "../../inbox/inbox-badge";
+import { useInboxBadgeCount } from "../../../state/inbox";
 import { useAdaptiveWorkspaceLayout } from "../adaptive-workspace-context";
 
 const NativeSidebarTabBar = requireNativeView<
   ViewProps & {
     tabs: readonly string[];
     tabTitles: Readonly<Record<string, string>>;
+    badges: Readonly<Record<string, string>>;
+    badgeColor: string;
+    badgeTextColor: string;
     selectedTab: string;
     selectedColor: string;
     appearance: string;
@@ -44,6 +53,7 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   const selectTab = useSelectWorkspaceTab();
   const { colors, colorScheme } = useControlTheme();
   const compose = useWorkspaceCompose();
+  const inboxBadge = inboxBadgeLabel(useInboxBadgeCount());
   // Floating tabs carry compose beside them, and keep its room when it's gone so the tabs hold still.
   const compact = useFloatingWorkspaceTabs();
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
@@ -75,6 +85,9 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
         key={tabBarKey}
         tabs={tabs}
         tabTitles={Object.fromEntries(tabs.map((tab) => [tab, m(NAVIGATION_TAB_LABELS[tab])]))}
+        badges={inboxBadge === null ? {} : { inbox: inboxBadge }}
+        badgeColor={INBOX_BADGE_COLOR}
+        badgeTextColor={INBOX_BADGE_TEXT_COLOR}
         selectedTab={workspace.settingsOpen ? "more" : navigationTabOf(workspace.state.selectedTab)}
         selectedColor={colors["--color-primary"]}
         appearance={colorScheme}

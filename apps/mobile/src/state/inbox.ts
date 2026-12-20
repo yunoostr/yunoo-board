@@ -15,7 +15,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "./atom-registry";
 import { botEnvironment } from "./bots";
 import { inboxDecision as decisionStore, sentDecisionsAtom } from "./inbox-decision";
-import { environmentIdsAtom } from "./presentation";
+import { environmentIdsAtom, environmentPresentations } from "./presentation";
 
 export const inboxEnvironment = createInboxEnvironmentAtoms(connectionAtomRuntime);
 
@@ -34,23 +34,60 @@ const listWithSentDecisionsAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile-inbox-list:${environmentId}`)),
 );
 
+/** The environments that are turned on: a disabled one never subscribes, so it never answers. */
+const enabledEnvironmentIdsAtom = Atom.make((get) =>
+  get(environmentIdsAtom).filter(
+    (environmentId) =>
+      get(environmentPresentations.presentationAtom(environmentId))?.entry.enabled === true,
+  ),
+).pipe(
+  Atom.withEquality<ReadonlyArray<EnvironmentId>>(
+    (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
+  ),
+  Atom.withLabel("mobile-inbox-environment-ids"),
+);
+
+const disconnectedAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(environmentPresentations.presentationAtom(environmentId))?.connection.phase !==
+      "connected",
+  ).pipe(Atom.withLabel(`mobile-inbox-disconnected:${environmentId}`)),
+);
+
 const inboxAtom = createMergedInboxAtom({
-  environmentIdsAtom,
+  environmentIdsAtom: enabledEnvironmentIdsAtom,
   listAtom: listWithSentDecisionsAtom,
+  disconnectedAtom,
 });
 
 const serverListsAtom = Atom.make((get) =>
-  get(environmentIdsAtom).flatMap((environmentId) => {
+  get(enabledEnvironmentIdsAtom).flatMap((environmentId) => {
     const state = AsyncResult.getOrElse(get(serverListAtom(environmentId)), () => null);
     return state === null ? [] : [{ environmentId, items: state.items }];
   }),
 ).pipe(Atom.withLabel("mobile-inbox-server-lists"));
 
+/** False until every environment has answered, with its list or a failure, or is known to be away. */
+const inboxLoadedAtom = Atom.make((get) =>
+  get(enabledEnvironmentIdsAtom).every(
+    (environmentId) =>
+      !AsyncResult.isInitial(get(serverListAtom(environmentId))) ||
+      get(disconnectedAtom(environmentId)),
+  ),
+).pipe(Atom.withLabel("mobile-inbox-loaded"));
+
 /** Decisions waiting, updates and decisions taken, over every environment; the badge counts the decisions. */
 export function useInbox() {
   const { items, updates, done, othersCount, badgeCount, offlineEnvironmentIds } =
     useAtomValue(inboxAtom);
-  return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds };
+  const loaded = useAtomValue(inboxLoadedAtom);
+  return { pending: items, updates, done, othersCount, badgeCount, offlineEnvironmentIds, loaded };
+}
+
+/** The decisions waiting over every environment: what the tab and the desktop badge show. */
+export function useInboxBadgeCount() {
+  return useAtomValue(inboxAtom, ({ badgeCount }) => badgeCount);
 }
 
 export function useInboxItem(environmentId: EnvironmentId, itemId: InboxItem["id"]) {

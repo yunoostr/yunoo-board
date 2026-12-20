@@ -21,8 +21,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -74,6 +77,13 @@ class YunooWorkspaceNavigationModule : Module() {
       }
       Prop("expandedTabTitles") { view: YunooWorkspaceNavigationView, value: Map<String, String> ->
         view.expandedTabTitles = value
+      }
+      Prop("badges") { view: YunooWorkspaceNavigationView, value: Map<String, String> ->
+        view.badges = value
+      }
+      Prop("badgeColor") { view: YunooWorkspaceNavigationView, value: Int -> view.badgeColor = value }
+      Prop("badgeTextColor") { view: YunooWorkspaceNavigationView, value: Int ->
+        view.badgeTextColor = value
       }
       Prop("newThreadTitle") { view: YunooWorkspaceNavigationView, value: String ->
         view.newThreadTitle = value
@@ -138,6 +148,9 @@ class YunooWorkspaceNavigationView(
   var tabs by mutableStateOf(listOf("bots", "inbox", "more"))
   var tabTitles by mutableStateOf(emptyMap<String, String>())
   var expandedTabTitles by mutableStateOf(emptyMap<String, String>())
+  var badges by mutableStateOf(emptyMap<String, String>())
+  var badgeColor by mutableStateOf(0)
+  var badgeTextColor by mutableStateOf(0)
   var newThreadTitle by mutableStateOf("New thread")
   var selectedTab by mutableStateOf("bots")
   var rail by mutableStateOf(false)
@@ -201,7 +214,7 @@ class YunooWorkspaceNavigationView(
                   NavigationBarItem(
                     selected = selectedTab == tab,
                     onClick = { onTabSelected(mapOf("tab" to tab)) },
-                    icon = { Icon(tabIconPainter(tab), contentDescription = null) },
+                    icon = { tabIcon(tab) },
                     label = { Text(tabTitle(tab), fontSize = (12 * textScale).sp) },
                     colors = NavigationBarItemDefaults.colors(
                       selectedIconColor = Color(selectedColor),
@@ -251,12 +264,7 @@ class YunooWorkspaceNavigationView(
               .background(if (selected) Color(indicatorColor) else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
           ) {
-            Icon(
-              tabIconPainter(tab),
-              contentDescription = null,
-              modifier = Modifier.size((24 * textScale).dp),
-              tint = tint,
-            )
+            tabIcon(tab, Modifier.size((24 * textScale).dp), tint)
           }
         }
       }
@@ -405,7 +413,7 @@ class YunooWorkspaceNavigationView(
         Modifier.fillMaxHeight().padding(start = (ITEM_HEIGHT - ICON_SIZE) / 2).clipToBounds(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Icon(tabIconPainter(tab), contentDescription = null, tint = tint)
+        tabIcon(tab, tint = tint)
         Text(
           title,
           Modifier.padding(start = 12.dp).alpha(labelAlpha(fraction)).clearAndSetSemantics {},
@@ -426,6 +434,23 @@ class YunooWorkspaceNavigationView(
   }
 
   private fun expandedTabTitle(tab: String) = expandedTabTitles[tab] ?: tabTitle(tab)
+
+  /** The tab's icon with its badge, when it has one. */
+  @Composable
+  private fun tabIcon(tab: String, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    val badge = badges[tab]
+    BadgedBox(
+      badge = {
+        if (badge != null) {
+          Badge(containerColor = Color(badgeColor), contentColor = Color(badgeTextColor)) {
+            Text(badge, fontSize = (10 * textScale).sp, maxLines = 1, softWrap = false)
+          }
+        }
+      },
+    ) {
+      Icon(tabIconPainter(tab), contentDescription = null, modifier = modifier, tint = tint)
+    }
+  }
 
   @Composable
   private fun tabIconPainter(tab: String) = painterResource(

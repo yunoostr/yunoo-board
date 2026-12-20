@@ -39,6 +39,8 @@ import { useDeviceType } from "../../../native/native-layout-metrics";
 import { WorkspaceTabDock } from "./WorkspaceTabDock";
 import { useAdaptiveWorkspaceLayout, useWorkspacePaneState } from "../AdaptiveWorkspaceLayout";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
+import { INBOX_BADGE_COLOR, inboxBadgeLabel } from "../../inbox/inbox-badge";
+import { useInboxBadgeCount } from "../../../state/inbox";
 
 /** Retain each native controller tree; removing its root can leave RNS's stack empty. */
 function RetainedWorkspaceTab(props: {
@@ -176,6 +178,8 @@ export function WorkspaceNativeTabs(props: {
     workspaceUsesColumns(workspace.state.selectedTab, workspace.settingsOpen) &&
     !panes.primarySidebarVisible;
   const { colors } = useControlTheme();
+  const inboxBadge = inboxBadgeLabel(useInboxBadgeCount());
+  const badgeAppearance = { tabBarItemBadgeBackgroundColor: INBOX_BADGE_COLOR };
   const selectedTab = workspace.state.selectedTab;
   // Settings opens from More, so the bar keeps More selected while it is open.
   const selectedSlot = NAVIGATION_TAB_ORDER.indexOf(
@@ -245,7 +249,13 @@ export function WorkspaceNativeTabs(props: {
                 screenKey={slot}
                 title=""
                 tabBarItemAccessibilityLabel={m(NAVIGATION_TAB_LABELS[tab])}
+                badgeValue={tab === "inbox" ? (inboxBadge ?? undefined) : undefined}
                 ios={{
+                  standardAppearance: {
+                    stacked: { normal: badgeAppearance, selected: badgeAppearance },
+                    inline: { normal: badgeAppearance, selected: badgeAppearance },
+                    compactInline: { normal: badgeAppearance, selected: badgeAppearance },
+                  },
                   prewarmRequest: prewarmRequests.get(slot) ?? 0,
                   contentReady: mountedSlots.has(slot),
                   icon: { type: "sfSymbol", name: NAVIGATION_TAB_ICONS[tab] },
