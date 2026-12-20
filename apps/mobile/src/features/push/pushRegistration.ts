@@ -1,6 +1,7 @@
 import {
   PushKind,
   type EnvironmentId,
+  type PushKinds,
   type PushLocale,
   type PushPlatform,
   type PushRegisterInput,
@@ -11,8 +12,8 @@ import { coalescedRun } from "../../lib/coalescedRun";
 /** After a failed attempt, the phone leaves that token or environment alone this long. */
 const REST_AFTER_FAILURE_MS = 45_000;
 
-/** Both kinds are on until the app has a setting to turn one off. */
-const DEFAULT_KINDS = PushKind.literals;
+/** Both kinds are on until the phone's owner turns one off. */
+export const DEFAULT_PUSH_KINDS: PushKinds = PushKind.literals;
 
 /**
  * The system announces a device token each time one is asked for, not only when it changes, so
@@ -34,6 +35,8 @@ export interface PushRegistrationTarget {
   /** The environments that answer now. */
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   readonly locale: PushLocale;
+  /** What a newly registered environment is told to send; one already registered is changed by `push.setKinds`. */
+  readonly kinds: PushKinds;
 }
 
 export interface PushRegistrationDeps {
@@ -54,7 +57,12 @@ export interface PushRegistrationDeps {
  * the next change once it has rested, not on a timer.
  */
 export function createPushRegistration(deps: PushRegistrationDeps) {
-  let target: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
+  let target: PushRegistrationTarget = {
+    granted: false,
+    environmentIds: [],
+    locale: "en",
+    kinds: DEFAULT_PUSH_KINDS,
+  };
   let token: string | null = null;
   let tokenGeneration = 0;
   const registered = new Map<EnvironmentId, string>();
@@ -75,7 +83,7 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
   };
 
   const run = coalescedRun(async () => {
-    const { granted, environmentIds, locale } = target;
+    const { granted, environmentIds, locale, kinds } = target;
     // Dropping the entry of a machine that went away redoes its registration when it returns.
     for (const environmentId of registered.keys()) {
       if (!environmentIds.includes(environmentId)) registered.delete(environmentId);
@@ -97,7 +105,7 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
             token: current,
             platform: deps.platform,
             locale,
-            kinds: DEFAULT_KINDS,
+            kinds,
           });
           if (!done) resting.set(environmentId, now() + REST_AFTER_FAILURE_MS);
           else if (token === current) registered.set(environmentId, registration);

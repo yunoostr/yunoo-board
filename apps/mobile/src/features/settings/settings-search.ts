@@ -163,6 +163,13 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`submodules`,
     msg({ context: "settings search keyword" })`start from remote`,
   ],
+  SettingsNotifications: [
+    msg({ context: "settings search keyword" })`push`,
+    msg({ context: "settings search keyword" })`alerts`,
+    msg({ context: "settings search keyword" })`permission`,
+    msg({ context: "settings search keyword" })`decisions`,
+    msg({ context: "settings search keyword" })`pull requests ready`,
+  ],
   SettingsLabs: [
     msg({ context: "settings search keyword" })`beta`,
     msg({ context: "settings search keyword" })`boring sidebar`,

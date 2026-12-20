@@ -16,6 +16,7 @@ import { pushEnvironment } from "../../state/push";
 import { ensureDecisionsChannel, pushPermissionAtom } from "./pushPermission";
 import {
   createPushRegistration,
+  DEFAULT_PUSH_KINDS,
   onlyTokenChanges,
   type PushRegistrationTarget,
 } from "./pushRegistration";
@@ -30,7 +31,7 @@ function easProjectId(): string | null {
   return typeof projectId === "string" && projectId !== "" ? projectId : null;
 }
 
-async function getExpoPushToken(): Promise<string | null> {
+export async function getExpoPushToken(): Promise<string | null> {
   const projectId = easProjectId();
   if (projectId === null) {
     pushDebug.log("no EAS project id in this build, push registration skipped");
@@ -57,16 +58,20 @@ function pushLocale(language: string | undefined): PushLocale {
 
 const targetAtom = Atom.make((get): PushRegistrationTarget => {
   const preferences = get(mobilePreferencesAtom);
+  const settings = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
   return {
     granted: get(pushPermissionAtom) === "granted",
     environmentIds: get(connectedEnvironmentIdsAtom),
-    locale: pushLocale(AsyncResult.isSuccess(preferences) ? preferences.value.language : undefined),
+    locale: pushLocale(settings?.language),
+    kinds: settings?.pushKinds ?? DEFAULT_PUSH_KINDS,
   };
 }).pipe(
   Atom.withEquality<PushRegistrationTarget>(
     (a, b) =>
       a.granted === b.granted &&
       a.locale === b.locale &&
+      a.kinds.length === b.kinds.length &&
+      a.kinds.every((kind, index) => kind === b.kinds[index]) &&
       a.environmentIds.length === b.environmentIds.length &&
       a.environmentIds.every((id, index) => id === b.environmentIds[index]),
   ),

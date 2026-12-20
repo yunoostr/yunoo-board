@@ -20,7 +20,12 @@ function setup(options?: {
   let clock = 1_000_000;
   let token = options?.token === undefined ? TOKEN : options.token;
   let failures = options?.failures ?? 0;
-  let latest: PushRegistrationTarget = { granted: false, environmentIds: [], locale: "en" };
+  let latest: PushRegistrationTarget = {
+    granted: false,
+    environmentIds: [],
+    locale: "en",
+    kinds: ["decision", "pull-request-ready"],
+  };
   const tokenListeners = new Set<() => void>();
   const registered: Array<{ environmentId: EnvironmentId; input: PushRegisterInput }> = [];
   const unregistered: Array<{ environmentId: EnvironmentId; token: string }> = [];
@@ -57,7 +62,13 @@ function setup(options?: {
     },
     /** Settles once the registrations the target calls for have been tried. */
     update: (next: Partial<PushRegistrationTarget>) => {
-      latest = { granted: true, environmentIds: [WORKSHOP, LAPTOP], locale: "fr", ...next };
+      latest = {
+        granted: true,
+        environmentIds: [WORKSHOP, LAPTOP],
+        locale: "fr",
+        kinds: ["decision", "pull-request-ready"],
+        ...next,
+      };
       return registration.update(latest);
     },
     rotateToken: (next: string) => {
@@ -88,6 +99,13 @@ describe("push registration", () => {
       { environmentId: WORKSHOP, input },
       { environmentId: LAPTOP, input },
     ]);
+  });
+
+  it("registers with the kinds the phone's owner kept on", async () => {
+    const { update, registered } = setup();
+    await update({ environmentIds: [WORKSHOP], kinds: ["decision"] });
+    await update({ environmentIds: [WORKSHOP, LAPTOP], kinds: ["decision"] });
+    expect(registered.map((entry) => entry.input.kinds)).toEqual([["decision"], ["decision"]]);
   });
 
   it("registers a newly paired environment alone", async () => {
