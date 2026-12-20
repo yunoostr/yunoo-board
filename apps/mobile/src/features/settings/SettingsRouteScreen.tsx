@@ -1,13 +1,5 @@
-import { overflowNavigationTabs } from "../layout/workspace/navigation-tab-order";
-import {
-  NAVIGATION_TAB_ICONS,
-  WORKSPACE_TAB_LABELS,
-  useNavigationTabOrder,
-  useHiddenNavigationTabs,
-} from "../layout/workspace/navigation-tabs";
 import { currentWorkspaceSelections } from "../layout/workspace/workspace-selection-store";
 import { rememberedSettingsPage } from "../layout/workspace/workspace-tab-navigation";
-import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import {
   useWorkspaceTabControls,
   useWorkspaceTabsSelector,
@@ -21,7 +13,6 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@yunoo/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection, SettingsSidebarContext } from "./components/SettingsSection";
@@ -137,10 +128,9 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const bottomSafeArea = useNativeColumnLayoutMetrics()?.safeArea.bottom ?? insets.bottom;
   const workspace = useWorkspaceTabControls();
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
-  const overflowRows = useOverflowRows();
   const indexSections = useSettingsIndexSections();
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [{ title: gt`Connections`, rows: props.connections }, ...indexSections],
     query,
     m,
   );
@@ -217,7 +207,6 @@ function useSettingsIndexSections(): SettingsListSection[] {
         page("SettingsAppearance", "paintbrush", gt`Appearance`),
         page("SettingsThreadRows", "text.alignleft", gt`Thread rows`),
         page("SettingsFollowUp", "bubble.left.and.bubble.right", gt`Chat`),
-        page("SettingsNavigation", "line.3.horizontal", gt`Navigation tabs`),
         page("SettingsKeyboard", "keyboard", gt`Keyboard`),
         page("SettingsVoice", "mic", gt`Voice`),
       ],
@@ -256,20 +245,4 @@ function useSettingsIndexSections(): SettingsListSection[] {
       ],
     },
   ];
-}
-
-function useOverflowRows(): SettingsListRow[] {
-  const m = useMessages();
-  const order = useNavigationTabOrder();
-  const hidden = useHiddenNavigationTabs();
-  const { layout } = useAdaptiveWorkspaceLayout();
-  const tabs =
-    Platform.OS === "android" && layout.usesSplitView ? [] : overflowNavigationTabs(order, hidden);
-  const selectTab = useSelectWorkspaceTab();
-  return tabs.map((tab) => ({
-    id: tab,
-    icon: NAVIGATION_TAB_ICONS[tab],
-    label: m(WORKSPACE_TAB_LABELS[tab]),
-    onPress: () => selectTab(tab),
-  }));
 }

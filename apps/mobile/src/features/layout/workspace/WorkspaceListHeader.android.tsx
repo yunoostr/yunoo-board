@@ -18,7 +18,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   const gt = useGT();
   const navigation = useNavigation();
   const workspace = useWorkspaceTabControls();
-  const threadsSelected = useWorkspaceTabsSelector((state) => state.selectedTab === "threads");
+  const threadsSelected = useWorkspaceTabsSelector((state) => state.selectedTab === "bots");
   const isTabActive = workspace?.isTabActive;
   const homeFocused = useNavigationState((state) => state.routes[state.index]?.name === "Home");
   const listFocused = homeFocused && (workspace === null || threadsSelected === true);
@@ -55,11 +55,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       // Frozen Home screens can keep effects alive after a detail route opens.
       const state = navigation.getState();
-      if (
-        !state ||
-        state.routes[state.index]?.name !== "Home" ||
-        isTabActive?.("threads") === false
-      )
+      if (!state || state.routes[state.index]?.name !== "Home" || isTabActive?.("bots") === false)
         return false;
       if (Keyboard.isVisible()) Keyboard.dismiss();
       else closeSearch();

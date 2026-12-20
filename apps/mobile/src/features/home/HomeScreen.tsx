@@ -261,8 +261,8 @@ export function HomeScreen(props: HomeScreenProps) {
   const m = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const workspace = useWorkspaceTabControls();
-  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.threads);
-  const [initialScrollOffset] = useState(() => workspace?.getScrollOffset("threads") ?? 0);
+  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs.bots);
+  const [initialScrollOffset] = useState(() => workspace?.getScrollOffset("bots") ?? 0);
   const [scrollAnchor] = useState(createListScrollAnchor);
   const primaryColumn = use(NativePrimaryColumnContext);
   const sidebarSurface = usePaneRole() === "sidebar" && primaryColumn !== null;
@@ -368,7 +368,7 @@ export function HomeScreen(props: HomeScreenProps) {
     // A shrinking result list clamps the offset; keep the pre-search position for the list's remount.
     if (!hasSearchQuery) {
       workspace?.recordScrollOffset(
-        "threads",
+        "bots",
         Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
       );
       if (Platform.OS === "android") scrollAnchor.record(listRef.current?.getState());

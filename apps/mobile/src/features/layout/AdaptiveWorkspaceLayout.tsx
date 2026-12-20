@@ -78,7 +78,8 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { useEnabledNavigationTabs } from "./workspace/navigation-tabs";
+import { NAVIGATION_TAB_ORDER } from "./workspace/navigation-tab-order";
+import { useBotsOnFirstEnvironment, useTabOpenedByLink } from "./workspace/useTabOpenedByLink";
 import { floatingTabsMetrics } from "./workspace/floating-workspace-tabs";
 import {
   AndroidWorkspaceNavigation,
@@ -301,6 +302,7 @@ function AdaptiveWorkspaceLayoutContent(
   const workspacePage =
     Platform.OS === "android" && (androidSettingsOpen || selectedTabUsesColumns === false);
   const navigation = useNavigation();
+  useTabOpenedByLink(props.workspaceRouteName);
   const [primarySidebarPreferredVisible, setPrimarySidebarPreferredVisible] = useState(true);
   const [fileInspectorPreferredVisible, setFileInspectorPreferredVisible] = useState(true);
   const [nativeInspectorWidthFraction, setNativeInspectorWidthFraction] = useState(0.4);
@@ -358,9 +360,8 @@ function AdaptiveWorkspaceLayoutContent(
     (nativeWorkspace || (!primarySidebarPinned && !workspacePage));
   const shouldRenderNavigationRail =
     Platform.OS === "android" && baseLayout.usesSplitView && !floatingTabsEnabled;
-  const enabledTabs = useEnabledNavigationTabs();
   const { scale, fabSize } = useAndroidControlSizing();
-  const floatingTabs = floatingTabsMetrics(enabledTabs.length + 1, scale, fabSize);
+  const floatingTabs = floatingTabsMetrics(NAVIGATION_TAB_ORDER.length, scale, fabSize);
   // The rail stays whether or not the sidebar shows; only the list pane comes and goes.
   const navigationRailWidth = shouldRenderNavigationRail ? ANDROID_WORKSPACE_RAIL_WIDTH : 0;
   const [hinge, setHinge] = useState<VerticalHinge | null>(null);
@@ -581,14 +582,14 @@ function AdaptiveWorkspaceLayoutContent(
         // Chats that is already selected opens on its list, like any selected tab pressed again.
         fromAnotherTab:
           Platform.OS === "ios" &&
-          (workspace?.isTabActive("threads") !== true ||
+          (workspace?.isTabActive("bots") !== true ||
             routes.some((route) => route.name === "Settings")),
         check: workspaceSelectionCheck,
         overlays,
         seedPullRequest: withKnownPullRequestSummary,
       },
     );
-    if (tab === "threads") {
+    if (tab === "bots") {
       const reopened = threadReopenedByTab(routes, next.routes, currentWorkspaceSelections());
       if (reopened !== "unchanged") markWorkspaceThreadReopened(reopened);
     }
@@ -597,8 +598,11 @@ function AdaptiveWorkspaceLayoutContent(
       setOverlaySidebar((current) => ({ ...current, visible: true, keepOpenFor: opened }));
     }
     dispatchRootStackReset(navigation, state, next);
+    // Settings opens from More, which the bar keeps selected while it is open.
+    if (tab === "settings") workspace?.dispatch({ type: "select", tab: "more" });
   };
   const handleOpenSettings = () => openWorkspaceTab("settings");
+  useBotsOnFirstEnvironment(() => openWorkspaceTab("bots"));
 
   /** The one way to show a page in the detail column; see `selectWorkspaceDetail`. */
   function handleSelectDetail(detail: WorkspaceDetail, sheet?: WorkspaceDetailSheet) {

@@ -22,24 +22,24 @@ import {
 describe("workspace root navigation", () => {
   it("retains separate queries and positions across tabs, and cancels only the current search", () => {
     let state = initialWorkspaceTabsState();
-    state = workspaceTabsReducer(state, { type: "scroll", tab: "threads", offset: 640 });
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "bots", offset: 640 });
     state = workspaceTabsReducer(state, { type: "search" });
     state = workspaceTabsReducer(state, { type: "query", query: "keyboard" });
-    state = workspaceTabsReducer(state, { type: "scroll", tab: "threads", offset: 160 });
+    state = workspaceTabsReducer(state, { type: "scroll", tab: "bots", offset: 160 });
     state = workspaceTabsReducer(state, { type: "expand" });
     state = workspaceTabsReducer(state, { type: "select", tab: "pullRequests" });
     expect(state.tabs.pullRequests.query).toBe("");
     state = workspaceTabsReducer(state, { type: "scroll", tab: "pullRequests", offset: 240 });
     state = workspaceTabsReducer(state, { type: "search" });
     state = workspaceTabsReducer(state, { type: "query", query: "navigation" });
-    state = workspaceTabsReducer(state, { type: "select", tab: "threads" });
-    expect(state.tabs.threads).toMatchObject({
+    state = workspaceTabsReducer(state, { type: "select", tab: "bots" });
+    expect(state.tabs.bots).toMatchObject({
       query: "keyboard",
       scrollOffset: 160,
       searchMode: "expanded",
     });
     state = workspaceTabsReducer(state, { type: "cancel" });
-    expect(state.tabs.threads).toMatchObject({
+    expect(state.tabs.bots).toMatchObject({
       query: "",
       scrollOffset: 640,
       searchMode: "resting",
@@ -166,9 +166,6 @@ vi.mock("@react-navigation/native", () => ({ useIsFocused: () => true }));
 vi.mock("../adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ openWorkspaceTab: mocks.openWorkspaceTab }),
 }));
-vi.mock("./navigation-tabs", () => ({
-  useEnabledNavigationTabs: () => ["threads", "pullRequests", "usage"],
-}));
 vi.mock("./WorkspaceTabsContext", async () => {
   const { createContext, useContext } = await import("react");
   const Context = createContext<{
@@ -200,6 +197,11 @@ vi.mock("../../../components/ui/useAndroidControlSizing", () => ({
   useAndroidControlSizing: () => ({ fabClearance: 64, iconSize: 24, scale: 1, fabSize: 56 }),
 }));
 vi.mock("../../home/HomeRouteScreen", () => ({ HomeRouteScreen: () => null }));
+vi.mock("../../more/MoreList", () => ({ MoreList: () => null }));
+vi.mock("../../inbox/InboxScreen", () => ({ InboxScreen: () => null }));
+vi.mock("../../settings/components/SettingsScreen", () => ({
+  SettingsScreen: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../../pull-requests/PullRequestFilterMenuContext", () => ({
   PullRequestFilterMenuProvider: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),
@@ -211,14 +213,13 @@ vi.mock("./AndroidWorkspaceNavigation", () => ({
   AndroidWorkspaceNavigation: () => null,
   FloatingWorkspaceTabs: () => null,
 }));
-vi.mock("./WorkspaceNoTabs", () => ({ WorkspaceNoTabs: () => null }));
 vi.mock("../../../components/ui/Pane", () => ({ usePaneRole: () => "screen" }));
 vi.mock("./AndroidWorkspaceSidebar.android", () => ({ AndroidWorkspaceSidebar: () => null }));
 vi.mock("../../../components/ui/WorkspaceAppBar.android", () => ({
   WorkspaceAppBarScope: ({ children }: { children: ReactNode }) => children,
 }));
 
-function setup(split: boolean, floating: boolean, state = selected("usage")) {
+function setup(split: boolean, floating: boolean, state = selected("workflows")) {
   mocks.split = split;
   mocks.floating = floating;
   mocks.keyboardShowing = false;
@@ -254,7 +255,7 @@ function pressBack() {
   return [...mocks.backListeners].reverse().some((listener) => listener());
 }
 
-it("Back from the Pulls tab returns to Threads instead of leaving the app", async () => {
+it("Back from a page More opened returns to More instead of leaving the app", async () => {
   using _actEnvironment = setup(false, false, selected("pullRequests"));
   const opened: string[] = [];
   mocks.openWorkspaceTab = (tab) => opened.push(tab);
@@ -263,15 +264,15 @@ it("Back from the Pulls tab returns to Threads instead of leaving the app", asyn
   await act(async () => root.render(createElement(WorkspaceRootScreen)));
 
   expect(pressBack()).toBe(true);
-  expect(opened).toEqual(["threads"]);
+  expect(opened).toEqual(["more"]);
 });
 
 it("aligns split-view floating compose FAB with listPaneWidth and avoids doubling bottomClearance when nested disabled", async () => {
-  using _actEnvironment = setup(true, true, selected("usage"));
+  using _actEnvironment = setup(true, true, selected("workflows"));
 
   const paneWidth = 300;
   const expectedBarWidth = floatingTabsBarWidth(paneWidth, 0);
-  const expectedMetrics = floatingTabsMetrics(4, 1, 56, expectedBarWidth);
+  const expectedMetrics = floatingTabsMetrics(3, 1, 56, expectedBarWidth);
   const expectedPosition = floatingTabsComposePosition(24, expectedMetrics.height, paneWidth);
 
   let observedClearance: number | undefined;
@@ -334,12 +335,12 @@ it("aligns split-view floating compose FAB with listPaneWidth and avoids doublin
 });
 
 it("hides the Android compose FAB while the soft keyboard is visible without dropping bottom clearance", async () => {
-  using _actEnvironment = setup(true, true, selected("usage"));
+  using _actEnvironment = setup(true, true, selected("workflows"));
   mocks.keyboardShowing = true;
 
   const paneWidth = 300;
   const expectedBarWidth = floatingTabsBarWidth(paneWidth, 0);
-  const expectedMetrics = floatingTabsMetrics(4, 1, 56, expectedBarWidth);
+  const expectedMetrics = floatingTabsMetrics(3, 1, 56, expectedBarWidth);
   const expectedClearance = 24 + FLOATING_TABS.bottom + FLOATING_TABS.edge + expectedMetrics.height;
 
   let observedClearance: number | undefined;
