@@ -232,14 +232,14 @@
   "e0024a2eaf9b5531": [
     "Les pages du localhost de ",
     ["environment"],
-    " passent par sa connexion. Réessaie une fois la connexion rétablie."
+    " passent par sa connexion. Réessayez une fois la connexion rétablie."
   ],
   "07627d52520f91af": [
     "Rien n’écoute sur le port ",
     ["port"],
     " de ",
     ["environment"],
-    ". Démarre le serveur là-bas, puis réessaie."
+    ". Démarrez le serveur là-bas, puis réessayez."
   ],
   "54aa046892677e0e": "Réessayer",
   "c6e1fb334b55c06c": "La page demande des fichiers.",
@@ -2370,7 +2370,7 @@
   "4a5322248e3eb6a1": "Mise à jour requise",
   "df0efc81cb7bcfa1": ["Version ", ["version"]],
   "004b2b37fbbf025e": ["Géré par ", ["organization"], "."],
-  "a3cc06bd247aaa0a": "Les mises à jour viennent des sources. Récupère les derniers changements et recompile.",
+  "a3cc06bd247aaa0a": "Les mises à jour viennent des sources. Récupérez les derniers changements et recompilez.",
   "513d89bb3dc1272b": ["Obtenir de l’aide de ", ["organization"]],
   "a98dd2820514f1f8": "Mise à jour en file d’attente",
   "5c9c90869136d851": "Mise à jour en cours",
@@ -11636,7 +11636,7 @@
   "66c6b478f21bc67a": "Le stockage du client est temporairement indisponible. Réessayez après avoir redémarré l’app.",
   "3ca016f9b59fd6a9": "Statut des fournisseurs actualisé.",
   "765b349b61bb515d": "Cet environnement n’est plus enregistré sur cet appareil.",
-  "4c61898829553377": "Ce serveur est plus ancien que cette app. Mets-le à jour depuis les sources et recompile-le.",
+  "4c61898829553377": "Ce serveur est plus ancien que cette app. Mettez-le à jour depuis les sources et recompilez-le.",
   "7489306a36fff015": "Connectez cet environnement pour le gérer.",
   "3acb3ded546dd009": [
     "Version ",
@@ -11652,7 +11652,7 @@
       "v": "v"
     }
   ],
-  "c5a6f908496916a8": "Les mises à jour viennent des sources. Récupère les derniers changements et recompile.",
+  "c5a6f908496916a8": "Les mises à jour viennent des sources. Récupérez les derniers changements et recompilez.",
   "d3284a7eb4a66f1b": "Mettez à jour ce fournisseur sur la machine de l’environnement.",
   "c44d11fba59128ae": [
     "Appuyez longuement sur le bouton d’envoi pour utiliser l’autre option pour un seul message. Avec un clavier physique, maintenez ",
