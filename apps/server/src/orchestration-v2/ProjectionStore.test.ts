@@ -3108,6 +3108,81 @@ it.effect("SQL shells read a subagent family and a worktree's threads", () =>
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("previews the latest finished message in SQL and memory shells", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:latest-message");
+    yield* store.apply(recordsThreadCreated(threadId));
+    const message = (
+      name: string,
+      at: number,
+      role: "user" | "assistant",
+      text: string,
+      streaming = false,
+    ) =>
+      store.apply({
+        id: EventId.make(`event:latest-message:${name}:${streaming}`),
+        type: "message.updated",
+        threadId,
+        occurredAt: recordsAt(at),
+        payload: {
+          id: MessageId.make(`message:latest-message:${name}`),
+          threadId,
+          runId: null,
+          nodeId: null,
+          role,
+          text,
+          attachments: [],
+          streaming,
+          createdBy: "user",
+          creationSource: "web",
+          createdAt: recordsAt(at),
+          updatedAt: recordsAt(streaming ? at : at + 1),
+        },
+      });
+    const previews = Effect.fnUntraced(function* () {
+      const fromGet = yield* store.getThreadShell(threadId);
+      const fromSnapshot = (yield* store.getShellSnapshot()).threads.find(
+        (row) => row.id === threadId,
+      );
+      const fromMemory = ProjectionStore.threadShellFromProjection(
+        yield* store.getThreadProjection(threadId),
+      );
+      return [fromGet, fromSnapshot, fromMemory].map((shell) =>
+        shell?.latestVisibleMessage == null
+          ? null
+          : {
+              id: shell.latestVisibleMessage.id,
+              role: shell.latestVisibleMessage.role,
+              text: shell.latestVisibleMessage.text,
+              at: DateTime.formatIso(shell.latestVisibleMessage.updatedAt),
+            },
+      );
+    });
+
+    assert.deepEqual(yield* previews(), [null, null, null]);
+    yield* message("ask", 1, "user", "Fix the **tests**");
+    yield* message("reply", 2, "assistant", "## Done\n\nAll [green](https://ci.example/1).");
+    yield* message("next", 3, "assistant", "Still typing", true);
+    const reply = {
+      id: MessageId.make("message:latest-message:reply"),
+      role: "assistant" as const,
+      text: "Done All green.",
+      at: DateTime.formatIso(recordsAt(3)),
+    };
+    assert.deepEqual(yield* previews(), [reply, reply, reply]);
+
+    yield* message("next", 3, "assistant", "Finished typing");
+    const next = {
+      id: MessageId.make("message:latest-message:next"),
+      role: "assistant" as const,
+      text: "Finished typing",
+      at: DateTime.formatIso(recordsAt(4)),
+    };
+    assert.deepEqual(yield* previews(), [next, next, next]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("projects the thread that opened a worker into SQL and memory shells", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
