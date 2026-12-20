@@ -53,6 +53,10 @@ import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/works
 import { useEnvironmentShellReadiness, useShellRemovedThread } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
+import {
+  clearThreadComposerError,
+  setThreadComposerError,
+} from "../../state/thread-composer-error";
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
@@ -1380,20 +1384,38 @@ function ThreadRouteContent(
           composer.interruptibleRunId ?? worktreeSetup?.startedAt,
         ])
       : null;
-  const stopConfirmedRun = useStableCallback(async (target: string) => {
+  // Held from the press, through the confirmation, to the end of the stop, so a second press
+  // opens no second dialog and sends no second interrupt.
+  const stopInFlightRef = useRef(false);
+  const runConfirmedStop = async (target: string) => {
     if (!selectedThread || target !== stopTarget) return;
     confirmedStopTargetsRef.current.add(target);
     if (awaitingBootstrapTurn) {
       const result = await handleCancelWorktreeSetup();
       if (result?._tag !== "Success" || result.value.cancelled) return;
     }
-    void handleStopThread(
+    return handleStopThread(
       scopedThreadKey(selectedThread.environmentId, selectedThread.id),
       composer.interruptibleRunId,
     );
+  };
+  const stopConfirmedRun = useStableCallback(async (target: string) => {
+    const threadKey = selectedThread
+      ? scopedThreadKey(selectedThread.environmentId, selectedThread.id)
+      : null;
+    if (threadKey !== null) clearThreadComposerError(threadKey);
+    const result = await runConfirmedStop(target);
+    stopInFlightRef.current = false;
+    if (threadKey !== null && result?._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      setThreadComposerError(
+        threadKey,
+        errorDisplayMessage(squashAtomCommandFailure(result), m) ?? gt`Could not stop the agent`,
+      );
+    }
   });
   const handleRequestStopThread = () => {
-    if (!selectedThread || stopTarget === null) return;
+    if (!selectedThread || stopTarget === null || stopInFlightRef.current) return;
+    stopInFlightRef.current = true;
     if (confirmedStopTargetsRef.current.has(stopTarget)) {
       void stopConfirmedRun(stopTarget);
       return;
@@ -1403,6 +1425,9 @@ function ThreadRouteContent(
       message: gt`Stop ${{ label: selectedThread.title }}?`,
       confirmText: gt({ context: "verb, confirm button" })`Stop`,
       destructive: true,
+      onCancel: () => {
+        stopInFlightRef.current = false;
+      },
       onConfirm: () => void stopConfirmedRun(stopTarget),
     });
   };

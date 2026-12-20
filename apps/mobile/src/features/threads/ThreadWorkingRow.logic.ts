@@ -18,3 +18,26 @@ export function latestActivityLabel(
   }
   return null;
 }
+
+export type WorkingRowTitle =
+  | { readonly kind: "working"; readonly name: string }
+  | { readonly kind: "bot-activity"; readonly name: string; readonly activity: string }
+  | { readonly kind: "agent-activity"; readonly name: string; readonly activity: string };
+
+/**
+ * What the row says. A bot is named first and its activity follows; a thread without a bot says
+ * its agent works, then the activity. `agentLabel` is null when the thread's provider is not in
+ * the server's list, which reads as `unknownAgent`.
+ */
+export function workingRowTitle(input: {
+  readonly botName: string | null;
+  readonly agentLabel: string | null;
+  readonly unknownAgent: string;
+  readonly activity: string | null;
+}): WorkingRowTitle {
+  const name = input.botName ?? input.agentLabel ?? input.unknownAgent;
+  if (input.activity === null) return { kind: "working", name };
+  return input.botName === null
+    ? { kind: "agent-activity", name, activity: input.activity }
+    : { kind: "bot-activity", name, activity: input.activity };
+}

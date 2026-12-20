@@ -2121,6 +2121,7 @@ function ThreadDetailBody(
                           startedAt={props.activeWorkStartedAt}
                           serverConfig={props.serverConfig}
                           canStop={props.canOperateThread && props.canStopThread}
+                          onStopThread={props.onStopThread}
                           stopRequested={runStop !== null}
                         />
                       ) : null}

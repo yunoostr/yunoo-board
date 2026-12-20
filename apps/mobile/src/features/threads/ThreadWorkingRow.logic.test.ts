@@ -11,7 +11,7 @@ import * as DateTime from "effect/DateTime";
 import { mFallback } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
-import { latestActivityLabel } from "./ThreadWorkingRow.logic";
+import { latestActivityLabel, workingRowTitle } from "./ThreadWorkingRow.logic";
 
 const threadId = ThreadId.make("thread-1");
 const at = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
@@ -78,5 +78,41 @@ describe("latestActivityLabel", () => {
   it("is null before the agent has done anything in the turn", () => {
     const feed = feedOf([user("u1", 0), command("c1", 1, "git status"), user("u2", 2)]);
     expect(latestActivityLabel(feed, mFallback)).toBeNull();
+  });
+});
+
+describe("workingRowTitle", () => {
+  const unknownAgent = "The agent";
+
+  it("names a bot first, then its activity", () => {
+    expect(
+      workingRowTitle({
+        botName: "Arthur",
+        agentLabel: "Codex",
+        unknownAgent,
+        activity: "vp check",
+      }),
+    ).toEqual({ kind: "bot-activity", name: "Arthur", activity: "vp check" });
+  });
+
+  it("says a bot works when its activity is unknown", () => {
+    expect(
+      workingRowTitle({ botName: "Arthur", agentLabel: "Codex", unknownAgent, activity: null }),
+    ).toEqual({ kind: "working", name: "Arthur" });
+  });
+
+  it("names the agent of a thread without a bot", () => {
+    expect(
+      workingRowTitle({ botName: null, agentLabel: "Codex", unknownAgent, activity: "vp check" }),
+    ).toEqual({ kind: "agent-activity", name: "Codex", activity: "vp check" });
+    expect(
+      workingRowTitle({ botName: null, agentLabel: "Codex", unknownAgent, activity: null }),
+    ).toEqual({ kind: "working", name: "Codex" });
+  });
+
+  it("falls back to the unknown agent when the provider is not listed", () => {
+    expect(
+      workingRowTitle({ botName: null, agentLabel: null, unknownAgent, activity: null }),
+    ).toEqual({ kind: "working", name: "The agent" });
   });
 });
