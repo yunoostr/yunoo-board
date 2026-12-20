@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import {
+  BotId,
   CommandId,
   ComposerContextId,
   EnvironmentId,
@@ -200,6 +201,7 @@ import {
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
   type ComposerDraft,
+  findBotTaskDraftKey,
   findNewTaskDraftKeys,
   flushComposerDrafts,
   getComposerDraftSnapshot,
@@ -1405,6 +1407,38 @@ describe("mobile composer drafts", () => {
     clearComposerDraftContent(first, { clearModelSelection: true, clearWorkspaceSelection: true });
     expect(appAtomRegistry.get(composerDraftsAtom)[first]).toBeUndefined();
     expect(getComposerDraftSnapshot(second).text).toBe("second idea");
+  });
+
+  it("stamps a bot on a new-task draft, finds it again, and drops it when the machine changes", () => {
+    const arthur = BotId.make("arthur");
+    const from = {
+      environmentId: EnvironmentId.make("environment-1"),
+      projectId: ProjectId.make("project-1"),
+    };
+    const key = createNewTaskDraft(from, arthur);
+    const plain = createNewTaskDraft(from);
+    const drafts = () => appAtomRegistry.get(composerDraftsAtom);
+
+    expect(drafts()[key]?.project?.botId).toBe(arthur);
+    expect(drafts()[plain]?.project?.botId).toBeUndefined();
+    expect(
+      findBotTaskDraftKey(drafts(), { environmentId: from.environmentId, botId: arthur }),
+    ).toBe(key);
+    expect(
+      findBotTaskDraftKey(drafts(), {
+        environmentId: EnvironmentId.make("environment-2"),
+        botId: arthur,
+      }),
+    ).toBeNull();
+
+    retargetNewTaskDraft(key, { ...from, projectId: ProjectId.make("project-2") });
+    expect(drafts()[key]?.project?.botId).toBe(arthur);
+
+    retargetNewTaskDraft(key, {
+      environmentId: EnvironmentId.make("environment-2"),
+      projectId: ProjectId.make("project-3"),
+    });
+    expect(drafts()[key]?.project?.botId).toBeUndefined();
   });
 
   it("retargets a new-task draft to another project, keeping only a pull request workspace", () => {
