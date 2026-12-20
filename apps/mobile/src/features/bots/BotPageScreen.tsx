@@ -6,10 +6,15 @@ import {
   useRoute,
 } from "@react-navigation/native";
 import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import {
+  IDLE_THREAD_SELECTION,
+  type ThreadSelectionState,
+} from "@yunoo/client-runtime/state/thread-selection";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
 
 import { BotFace } from "../../components/BotFace";
 import { useComposerBottomInset } from "../../components/ComposerSurface";
@@ -19,10 +24,11 @@ import { AppBar } from "../../components/ui/AppBar";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
-import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 import { useNowMinuteMs } from "../../lib/clock";
 import { useBotLookup } from "../../state/bot-directory";
+import { SwipeableScrollGateProvider } from "../home/thread-swipe-actions";
+import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useDisconnectedEnvironments } from "../connection/useDisconnectedEnvironments";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
@@ -35,16 +41,15 @@ import { ReadOnlyComposerBar } from "../threads/ReadOnlyComposerBar";
 import { ThreadScreenHost } from "../threads/ThreadScreenHost";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
+import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
+import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botFaceIsStale } from "./bots-list.logic";
 import {
-  type BotTaskState,
-  botPageTasks,
-  botTaskIsDone,
-  botTaskMessage,
-  botTaskState,
-  botTaskTitle,
-  TASK_PAGE_SIZE,
-} from "./bot-page.logic";
-import { botFaceIsStale, formatBotTime } from "./bots-list.logic";
+  WithoutBotRowActionsContext,
+  WithoutBotRowSelectionContext,
+  useWithoutBotRows,
+} from "./useWithoutBotRows";
+import { useWithoutBotSelection } from "./useWithoutBotSelection";
 
 export type BotPageParams = {
   readonly environmentId: string;
@@ -55,60 +60,7 @@ export type BotPageParams = {
 
 const FACE_SIZE = 96;
 
-const DOT_CLASS: Record<BotTaskState, string> = {
-  working: "bg-adaptive-emerald-600-400",
-  waiting: "bg-amber-400",
-  error: "bg-danger",
-  done: "bg-primary",
-};
-
-function TaskRow(props: {
-  readonly thread: BotThread;
-  readonly now: number;
-  readonly onPress: () => void;
-}) {
-  const gt = useGT();
-  const locale = useFormattingLocale();
-  const { thread } = props;
-  const message = botTaskMessage(thread);
-  const time = formatBotTime({
-    at: thread.updatedAt,
-    now: props.now,
-    locale,
-    yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
-  });
-  const done = botTaskIsDone(thread);
-  const title = botTaskTitle(thread);
-  const state = {
-    working: gt({ context: "a task's state, read by a screen reader" })`In progress`,
-    waiting: gt({ context: "a task's state, read by a screen reader" })`Decision needed`,
-    error: gt({ context: "a task's state, read by a screen reader" })`Error`,
-    done: gt({ context: "a task's state, read by a screen reader" })`Done`,
-  }[botTaskState(thread)];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[title, state, message, time].filter((part) => part !== "").join(", ")}
-      className={cn("flex-row gap-3 px-5 py-3 active:opacity-70", done && "opacity-60")}
-      onPress={props.onPress}
-    >
-      <View className={cn("mt-2 size-3 rounded-full", DOT_CLASS[botTaskState(thread)])} />
-      <View className="min-w-0 flex-1 gap-0.5">
-        <View className="flex-row items-baseline gap-3">
-          <Text numberOfLines={1} className="shrink flex-1 text-lg font-yunoo-bold text-foreground">
-            {title}
-          </Text>
-          <Text className="text-[15px] tabular-nums text-foreground-muted">{time}</Text>
-        </View>
-        {message === "" ? null : (
-          <Text numberOfLines={2} className="text-[15px] text-foreground-muted">
-            {message}
-          </Text>
-        )}
-      </View>
-    </Pressable>
-  );
-}
+type ThreadRoute = ReactNavigation.RootParamList["Thread"];
 
 function HeaderAction(props: {
   readonly icon: AppSymbolName;
@@ -180,19 +132,28 @@ function Header(props: { readonly entry: DirectoryBot; readonly onNewTask: (() =
   );
 }
 
+/** The bot's tasks, those at work first, a page at a time. */
+function useBotPageTasks(entry: DirectoryBot) {
+  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  const [showAll, setShowAll] = useState(false);
+  const allTasks = botPageTasks(shells, entry.environmentId, entry.bot.id, entry.offline);
+  const tasks = showAll ? allTasks : allTasks.slice(0, TASK_PAGE_SIZE);
+  return {
+    tasks,
+    hasMore: !showAll && allTasks.length > TASK_PAGE_SIZE,
+    showAll: () => setShowAll(true),
+  };
+}
+
 /** The face, the actions and the bot's tasks as chats. */
 function BotPageContent(props: {
   readonly entry: DirectoryBot;
   readonly onNewTask: (() => void) | null;
+  readonly list: ReturnType<typeof useBotPageTasks>;
+  readonly renderTask: (thread: BotThread) => ReactNode;
 }) {
   const gt = useGT();
-  const navigation = useNavigation();
-  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
-  const now = useNowMinuteMs();
-  const { entry } = props;
-  const [showAll, setShowAll] = useState(false);
-  const allTasks = botPageTasks(shells, entry.environmentId, entry.bot.id, entry.offline);
-  const tasks = showAll ? allTasks : allTasks.slice(0, TASK_PAGE_SIZE);
+  const { entry, list } = props;
   const name = entry.bot.name;
   return (
     <View className={cn(entry.offline && "opacity-55")}>
@@ -200,33 +161,104 @@ function BotPageContent(props: {
       <Text accessibilityRole="header" className="px-5 pb-1 text-base text-foreground-muted">
         {gt`Tasks`}
       </Text>
-      {tasks.length === 0 ? (
+      {list.tasks.length === 0 ? (
         <Text className="px-5 py-4 text-base text-foreground-muted">
           {gt`${{ name }} has no task yet.`}
         </Text>
       ) : (
-        tasks.map((thread) => (
-          <TaskRow
-            key={thread.id}
-            thread={thread}
-            now={now}
-            onPress={() =>
-              navigation.dispatch(
-                StackActions.push("Thread", {
+        list.tasks.map((thread) => <View key={thread.id}>{props.renderTask(thread)}</View>)
+      )}
+      {list.hasMore ? (
+        <View className="px-5 pt-2">
+          <Button label={gt`See older tasks`} onPress={list.showAll} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The page's scroll: the tasks with the swipe actions, the menu and the selection of the thread
+ * list, or, while the machine does not answer, rows that only open.
+ */
+function BotPageScroll(props: {
+  readonly entry: DirectoryBot;
+  readonly onNewTask: (() => void) | null;
+  readonly interactive: boolean;
+  /** How far the composer, or what stands in for it, rises above the bottom. */
+  readonly composerInset: number;
+  readonly scroll: ComponentProps<typeof ScreenScrollView>;
+}) {
+  const navigation = useNavigation();
+  const now = useNowMinuteMs();
+  const list = useBotPageTasks(props.entry);
+  const [selection, setSelection] = useState<ThreadSelectionState>(IDLE_THREAD_SELECTION);
+  const openThread = (params: ThreadRoute) =>
+    navigation.dispatch(StackActions.push("Thread", params));
+  const rows = useWithoutBotRows({ onOpenThread: openThread, onScroll: () => {} });
+  const threadSelection = useWithoutBotSelection({
+    selection,
+    onSelectionChange: setSelection,
+    threads: list.tasks,
+    visible: props.interactive,
+    now,
+    actions: rows.actions,
+    closeOpenSwipe: rows.closeOpenSwipe,
+  });
+  if (!props.interactive) {
+    return (
+      <ScreenScrollView {...props.scroll}>
+        <BotPageContent
+          entry={props.entry}
+          onNewTask={props.onNewTask}
+          list={list}
+          renderTask={(thread) => (
+            <BotTaskReadOnlyRow
+              thread={thread}
+              now={now}
+              onPress={() =>
+                openThread({
                   environmentId: String(thread.environmentId),
                   threadId: String(thread.id),
-                }),
-              )
-            }
-          />
-        ))
-      )}
-      {showAll || allTasks.length <= TASK_PAGE_SIZE ? null : (
-        <View className="px-5 pt-2">
-          <Button label={gt`See older tasks`} onPress={() => setShowAll(true)} />
-        </View>
-      )}
-    </View>
+                })
+              }
+            />
+          )}
+        />
+      </ScreenScrollView>
+    );
+  }
+  return (
+    <>
+      <WithoutBotRowActionsContext value={rows.actions}>
+        <WithoutBotRowSelectionContext value={threadSelection.rows}>
+          <SwipeableScrollGateProvider enabled={rows.swipeEnabled}>
+            <GestureDetector gesture={rows.scrollGesture}>
+              <ScreenScrollView
+                {...props.scroll}
+                {...rows.scrollGateHandlers}
+                scrollEventThrottle={16}
+              >
+                <BotPageContent
+                  entry={props.entry}
+                  onNewTask={props.onNewTask}
+                  list={list}
+                  renderTask={(thread) => <BotTaskRow thread={thread} now={now} />}
+                />
+              </ScreenScrollView>
+            </GestureDetector>
+          </SwipeableScrollGateProvider>
+        </WithoutBotRowSelectionContext>
+      </WithoutBotRowActionsContext>
+      <ThreadUndoNotice
+        visible
+        showLoadPill={false}
+        minBottom={props.composerInset + 8}
+        onOpenThread={openThread}
+        onClearanceChange={() => {}}
+        selectionBar={threadSelection.selectionBar}
+      />
+    </>
   );
 }
 
@@ -239,13 +271,17 @@ function BotPageReadOnly(props: {
   return (
     <View className="flex-1 bg-screen">
       {props.header}
-      <ScreenScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 }}
-      >
-        <BotPageContent entry={props.entry} onNewTask={null} />
-      </ScreenScrollView>
+      <BotPageScroll
+        entry={props.entry}
+        onNewTask={null}
+        interactive={false}
+        composerInset={0}
+        scroll={{
+          contentInsetAdjustmentBehavior: "automatic",
+          showsVerticalScrollIndicator: false,
+          contentContainerStyle: { paddingBottom: 32 },
+        }}
+      />
       {props.bar}
     </View>
   );
@@ -257,19 +293,28 @@ function BotPageComposerNotice(props: {
 }) {
   const gt = useGT();
   const bottomInset = useComposerBottomInset();
+  const [barHeight, setBarHeight] = useState(0);
   const { entry } = props;
   const name = entry.bot.name;
   const machine = entry.environmentLabel;
   return (
     <View className="flex-1">
-      <ScreenScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 }}
+      <BotPageScroll
+        entry={entry}
+        onNewTask={null}
+        interactive
+        composerInset={barHeight}
+        scroll={{
+          contentInsetAdjustmentBehavior: "automatic",
+          showsVerticalScrollIndicator: false,
+          contentContainerStyle: { paddingBottom: 32 },
+        }}
+      />
+      <View
+        className="px-3 pt-1.5"
+        style={{ paddingBottom: bottomInset + 6 }}
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
       >
-        <BotPageContent entry={entry} onNewTask={null} />
-      </ScreenScrollView>
-      <View className="px-3 pt-1.5" style={{ paddingBottom: bottomInset + 6 }}>
         <ReadOnlyComposerBar>
           <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
             {props.reason === "project"
@@ -320,16 +365,23 @@ function BotPage(props: {
           focusOnOpen={props.focusComposer}
           renderUnavailable={(reason) => <BotPageComposerNotice entry={entry} reason={reason} />}
           renderBody={({ headerInset, bottomInset: composerInset, focusComposer }) => (
-            <ScreenScrollView
-              contentInsetAdjustmentBehavior="never"
-              keyboardDismissMode="on-drag"
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              style={{ flex: 1 }}
-              contentContainerStyle={{ paddingTop: headerInset, paddingBottom: composerInset + 24 }}
-            >
-              <BotPageContent entry={entry} onNewTask={focusComposer} />
-            </ScreenScrollView>
+            <BotPageScroll
+              entry={entry}
+              onNewTask={focusComposer}
+              interactive
+              composerInset={composerInset}
+              scroll={{
+                contentInsetAdjustmentBehavior: "never",
+                keyboardDismissMode: "on-drag",
+                keyboardShouldPersistTaps: "handled",
+                showsVerticalScrollIndicator: false,
+                style: { flex: 1 },
+                contentContainerStyle: {
+                  paddingTop: headerInset,
+                  paddingBottom: composerInset + 24,
+                },
+              }}
+            />
           )}
         />
       </ThreadScreenHost>

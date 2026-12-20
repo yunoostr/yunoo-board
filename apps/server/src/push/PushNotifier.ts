@@ -21,6 +21,7 @@ import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as Bots from "../bots/Bots.ts";
 import * as Inbox from "../inbox/Inbox.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as PushDevices from "./PushDevices.ts";
@@ -34,10 +35,15 @@ const ANDROID_CHANNEL = "decisions";
 /** Needed only when the Expo project turns on "enhanced security for push notifications". */
 const EXPO_ACCESS_TOKEN = Config.Redacted("YUNOO_EXPO_ACCESS_TOKEN").pipe(Config.option);
 
-// Only the kind travels: the text of a decision or pull request never goes to Expo, Apple or Google.
+// The kind and a decision's bot name travel: the text of a decision or pull request never goes to Expo, Apple or Google.
 const TITLES: Record<PushKind, Record<PushLocale, string>> = {
-  decision: { en: "A decision is waiting for you", fr: "Une décision t'attend" },
+  decision: { en: "A decision is waiting for you", fr: "Une décision vous attend" },
   "pull-request-ready": { en: "A pull request is ready", fr: "Une PR est prête" },
+};
+
+const BOT_DECISION_TITLES: Record<PushLocale, (bot: string) => string> = {
+  en: (bot) => `${bot} is waiting for your decision`,
+  fr: (bot) => `${bot} attend votre décision`,
 };
 
 const pushKindOf = (item: InboxItem): PushKind | null => {
@@ -116,6 +122,7 @@ const describe = (error: ExpoCallError) => {
  */
 export const start = Effect.gen(function* () {
   const inbox = yield* Inbox.Inbox;
+  const bots = yield* Bots.Bots;
   const devices = yield* PushDevices.PushDevices;
   const client = yield* HttpClient.HttpClient;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
@@ -216,12 +223,23 @@ export const start = Effect.gen(function* () {
   const deliver = (messages: ReadonlyArray<ExpoMessage>) =>
     Effect.forEach(Arr.chunksOf(messages, BATCH_SIZE), sendBatch, { discard: true });
 
+  const botNameOf = (item: InboxItem, kind: PushKind) =>
+    item.botId === null || kind !== "decision"
+      ? Effect.succeed(null)
+      : bots.get(item.botId).pipe(
+          Effect.map((bot) => bot.name),
+          Effect.orElseSucceed(() => null),
+        );
+
   const notify = (item: InboxItem, kind: PushKind, count: number) =>
-    devices.listFor(kind).pipe(
-      Effect.map((phones) =>
+    Effect.all([devices.listFor(kind), botNameOf(item, kind)]).pipe(
+      Effect.map(([phones, botName]) =>
         phones.map((phone): ExpoMessage => ({
           to: phone.token,
-          title: TITLES[kind][phone.locale],
+          title:
+            botName === null
+              ? TITLES[kind][phone.locale]
+              : BOT_DECISION_TITLES[phone.locale](botName),
           badge: count,
           sound: "default",
           channelId: ANDROID_CHANNEL,
