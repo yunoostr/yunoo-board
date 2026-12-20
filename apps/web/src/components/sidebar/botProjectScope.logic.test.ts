@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   isBotInScope,
+  scopeProjectIds,
   visibleBotIds,
   visibleGroups,
   type BotProjectScope,
@@ -10,6 +11,7 @@ import {
 
 const mac = "mac" as EnvironmentId;
 const vps = "vps" as EnvironmentId;
+const lab = "lab" as EnvironmentId;
 const entry = (environmentId: EnvironmentId, id: string, projects: string[]) => ({
   environmentId,
   bot: {
@@ -51,6 +53,22 @@ describe("visibleBotIds", () => {
   });
   it("reads a bot without project as out", () => {
     expect(isBotInScope(scope, mac, entries[2]!.bot)).toBe(false);
+  });
+});
+
+describe("scopeProjectIds", () => {
+  const grouped: BotProjectScope = {
+    name: "yunoo",
+    refs: [
+      { environmentId: mac, projectId: "p1" as ProjectId },
+      { environmentId: mac, projectId: "p3" as ProjectId },
+      { environmentId: vps, projectId: "p1" as ProjectId },
+    ],
+  };
+  it("lists the projects of the environment only, and any of them links a bot", () => {
+    expect(scopeProjectIds(grouped, mac)).toEqual(["p1", "p3"]);
+    expect(isBotInScope(grouped, mac, entry(mac, "x", ["p3"]).bot)).toBe(true);
+    expect(scopeProjectIds(scope, lab)).toEqual([]);
   });
 });
 

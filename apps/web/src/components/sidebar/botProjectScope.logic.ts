@@ -16,15 +16,16 @@ export interface BotProjectScope {
 }
 
 /**
- * The scope's project id in `environmentId`: a project id never means anything in another one.
- * Null when the environment has none, or several (a multi-project scope cannot be edited).
+ * The scope's projects in `environmentId`: a project id never means anything in another one.
+ * A project listed under several folders of one environment has several; a bot joins the first.
  */
-export function scopeProjectId(
+export function scopeProjectIds(
   scope: BotProjectScope,
   environmentId: EnvironmentId,
-): ProjectId | null {
-  const ids = scope.refs.filter((ref) => ref.environmentId === environmentId);
-  return ids.length === 1 ? ids[0]!.projectId : null;
+): ReadonlyArray<ProjectId> {
+  return scope.refs
+    .filter((ref) => ref.environmentId === environmentId)
+    .map((ref) => ref.projectId);
 }
 
 export function isBotInScope(

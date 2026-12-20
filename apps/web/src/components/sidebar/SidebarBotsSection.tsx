@@ -59,7 +59,7 @@ import { useBotMood } from "./useBotMood";
 import {
   type BotProjectScope,
   isBotInScope,
-  scopeProjectId,
+  scopeProjectIds,
   visibleBotIds,
   visibleGroups,
 } from "./botProjectScope.logic";
@@ -439,7 +439,7 @@ function EnvironmentBotList(props: {
     scope,
   );
   const update = useAtomCommand(botEnvironment.update);
-  const scopeId = scope === null ? null : scopeProjectId(scope, environmentId);
+  const scopeIds = scope === null ? [] : scopeProjectIds(scope, environmentId);
   const change = (next: BotLayout) => {
     if (loaded) void save(environmentId, next);
   };
@@ -463,10 +463,10 @@ function EnvironmentBotList(props: {
           groupId={groupId}
           canEdit={loaded}
           canReorder={scope === null}
-          removeFrom={scope !== null && scopeId !== null ? scope.name : null}
+          removeFrom={scope !== null && scopeIds.length > 0 ? scope.name : null}
           onRemoveFromProject={() => {
-            if (scopeId !== null) {
-              void update({ environmentId, input: { id: bot.id, removeProjects: [scopeId] } });
+            if (scopeIds.length > 0) {
+              void update({ environmentId, input: { id: bot.id, removeProjects: scopeIds } });
             }
           }}
           onMoveToGroup={(target) =>
@@ -563,7 +563,7 @@ export function SidebarBotsSection(props: {
     const candidates =
       scope === null
         ? []
-        : entries.filter((entry) => scopeProjectId(scope, entry.environmentId) !== null);
+        : entries.filter((entry) => scopeProjectIds(scope, entry.environmentId).length > 0);
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
@@ -598,15 +598,17 @@ export function SidebarBotsSection(props: {
     const picked = clicked.value.startsWith("project-bot:")
       ? candidates[Number(clicked.value.slice("project-bot:".length))]
       : undefined;
-    const projectId =
-      picked === undefined || scope === null ? null : scopeProjectId(scope, picked.environmentId);
-    if (picked === undefined || scope === null || projectId === null) return;
-    const linked = isBotInScope(scope, picked.environmentId, picked.bot);
+    if (picked === undefined || scope === null) return;
+    const ids = scopeProjectIds(scope, picked.environmentId);
+    const [first] = ids;
+    if (first === undefined) return;
     void updateBot({
       environmentId: picked.environmentId,
       input: {
         id: picked.bot.id,
-        ...(linked ? { removeProjects: [projectId] } : { addProjects: [projectId] }),
+        ...(isBotInScope(scope, picked.environmentId, picked.bot)
+          ? { removeProjects: ids }
+          : { addProjects: [first] }),
       },
     });
   };
