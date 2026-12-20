@@ -6,6 +6,7 @@ import {
 } from "@yunoo/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -1648,6 +1649,58 @@ describe("EnvironmentSupervisor background fibers", () => {
       yield* SubscriptionRef.set(status, "online");
       yield* TestClock.adjust("10 minutes");
       expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("connected");
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+});
+
+describe("retryDelayMs", () => {
+  it("doubles from a second and stops at the 5 minute default ceiling", () => {
+    expect(EnvironmentSupervisor.retryDelayMs(0, 1)).toBe(2_000);
+    expect(EnvironmentSupervisor.retryDelayMs(5, 1)).toBe(64_000);
+    expect(EnvironmentSupervisor.retryDelayMs(20, 1)).toBe(300_000);
+    expect(EnvironmentSupervisor.retryDelayMs(20, 0)).toBe(150_000);
+  });
+
+  it("stops at a platform ceiling, with the jitter inside it", () => {
+    expect(EnvironmentSupervisor.retryDelayMs(0, 1, 45_000)).toBe(2_000);
+    expect(EnvironmentSupervisor.retryDelayMs(20, 1, 45_000)).toBe(45_000);
+    expect(EnvironmentSupervisor.retryDelayMs(20, 0, 45_000)).toBe(22_500);
+  });
+});
+
+describe("EnvironmentSupervisor retry ceiling option", () => {
+  it.effect("reconnects within the ceiling once a host returns after a long outage", () =>
+    Effect.gen(function* () {
+      const outageAttempts = 14;
+      const harness = yield* makeHarness({
+        prepare: (attempt) =>
+          attempt <= outageAttempts
+            ? Effect.fail(transient())
+            : Effect.succeed(PREPARED_CONNECTION),
+      });
+      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
+        initiallyDesired: true,
+        retryMaxDelayMs: 45_000,
+      }).pipe(Effect.provide(harness.dependencies));
+
+      const delays: Array<number> = [];
+      let lastRetryAt = 0;
+      for (let attempt = 1; attempt <= outageAttempts; attempt += 1) {
+        const state = yield* awaitState(
+          supervisor.state,
+          (value) =>
+            value.phase === "backoff" && value.retryAt !== null && value.retryAt !== lastRetryAt,
+        );
+        const retryAt = state.retryAt ?? 0;
+        const delay = retryAt - (yield* Clock.currentTimeMillis);
+        delays.push(delay);
+        lastRetryAt = retryAt;
+        yield* TestClock.adjust(delay);
+      }
+
+      expect(Math.max(...delays)).toBeLessThanOrEqual(45_000);
+      expect(delays.slice(-3).every((delay) => delay >= 22_500)).toBe(true);
+      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
     }).pipe(Effect.provide(TestClock.layer())),
   );
 });

@@ -156,6 +156,8 @@ const layerConnection = Layer.mergeAll(
   Layer.provideMerge(
     Connection.layerWithOptions({
       routeOrder: Platform.OS === "android" ? "saved" : "responsive",
+      // A phone is back in the foreground within a minute of its host returning.
+      retryMaxDelayMs: 45_000,
       ...serverConfigOptions,
       directWebSocketHeaders: true,
       pingInterval: "10 seconds",
