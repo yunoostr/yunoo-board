@@ -33,9 +33,18 @@ export function useThreadInboxDecision(
 ) {
   const waiting = useInboxItemForThread(environmentId, threadId);
   const pending = waiting !== null && inboxDecisionCoversItem(waiting.item) ? waiting : null;
-  const [held, setHeld] = useState<EnvironmentInboxItem | null>(null);
-  const [answered, setAnswered] = useState<AnsweredInboxDecision | null>(null);
+  const [heldState, setHeld] = useState<EnvironmentInboxItem | null>(null);
+  const [answeredState, setAnswered] = useState<AnsweredInboxDecision | null>(null);
   const sent = useAtomValue(sentDecisionsAtom);
+
+  // The route keeps this component when another thread opens, so what was kept for a thread
+  // must not show in the next.
+  const ofThread = (entry: EnvironmentInboxItem | undefined) =>
+    entry !== undefined &&
+    entry.environmentId === environmentId &&
+    entry.item.threadId === threadId;
+  const held = ofThread(heldState ?? undefined) ? heldState : null;
+  const answered = ofThread(answeredState?.entry) ? answeredState : null;
 
   if (pending !== null && held?.item.id !== pending.item.id) setHeld(pending);
 

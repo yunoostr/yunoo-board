@@ -330,7 +330,7 @@ function useDecisionFrame(
       setSending(false);
       decision$.settle();
     };
-    let result: AtomCommandResult<unknown, unknown>;
+    let result: Awaited<ReturnType<typeof run>>;
     try {
       result = await run();
     } catch (cause) {
