@@ -1,8 +1,7 @@
-import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contracts";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,7 +13,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
-import { useDeadlinePassed, useNowMinuteMs } from "../../lib/clock";
+import { useNowMinuteMs } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
 import { directoryBots } from "../../state/bot-directory.logic";
@@ -25,12 +24,11 @@ import { serverEnvironment } from "../../state/server";
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 import { environmentStatusText } from "../connection/environmentStatusText";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
+import { useRetryFeedback } from "../connection/useRetryFeedback";
 import type { homeListFilterEnvironments } from "../home/home-list-filter-menu";
 import { environmentRowStatus } from "./environment-scope.logic";
 
 type ScopeEnvironment = ReturnType<typeof homeListFilterEnvironments>[number];
-
-const RETRY_FEEDBACK_MS = 8_000;
 
 function EnvironmentRow(props: {
   readonly environment: ScopeEnvironment;
@@ -46,12 +44,8 @@ function EnvironmentRow(props: {
   const { environment } = props;
   const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environment.environmentId));
   const kind = resolveEnvironmentMachineKind(serverConfig);
-  const [retriedAt, setRetriedAt] = useState<number | null>(null);
-  const feedbackOver = useDeadlinePassed(retriedAt === null ? null : retriedAt + RETRY_FEEDBACK_MS);
-  const status = environmentRowStatus(
-    environment.connectionState,
-    retriedAt !== null && !feedbackOver,
-  );
+  const feedback = useRetryFeedback();
+  const status = environmentRowStatus(environment.connectionState, feedback.retrying);
   const machine = m(ENVIRONMENT_MACHINE_KIND_LABELS[kind]);
   const unreachable = status === "unreachable";
   const statusText =
@@ -85,7 +79,7 @@ function EnvironmentRow(props: {
         accessibilityRole="radio"
         accessibilityState={{ checked: props.selected }}
         accessibilityLabel={environment.label}
-        accessibilityHint={statusText}
+        accessibilityValue={{ text: statusText }}
         className="min-w-0 flex-1 flex-row items-center gap-3 rounded-2xl p-2 active:opacity-70"
         onPress={props.onSelect}
       >
@@ -134,7 +128,7 @@ function EnvironmentRow(props: {
           label={gt`Retry`}
           size="compact"
           onPress={() => {
-            setRetriedAt(Date.now());
+            feedback.start();
             props.onRetry();
           }}
         />
@@ -148,7 +142,6 @@ export function EnvironmentScopeSheet() {
   const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  useAtomMount(environmentConnectionTracksAtom);
   const tracks = useAtomValue(environmentConnectionTracksAtom);
   const nowMs = useNowMinuteMs();
   const retry = useRetryEnvironment();

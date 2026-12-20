@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@yunoo/contracts";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { plural, part, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -10,7 +11,6 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { useInbox } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
 import { InboxRow } from "./InboxRow";
 
@@ -38,7 +38,7 @@ export function InboxScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
   const workspace = useWorkspaceTabControls();
-  const openThread = useOpenThread();
+  const navigation = useNavigation();
   const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
     useInbox();
   const [list, setList] = useState<InboxList>("for-you");
@@ -105,7 +105,11 @@ export function InboxScreen() {
               environmentId={environmentId}
               item={item}
               done={list === "done"}
-              onPress={() => openThread({ environmentId, threadId: item.threadId })}
+              onPress={() =>
+                navigation.dispatch(
+                  StackActions.push("InboxItem", { environmentId, itemId: item.id }),
+                )
+              }
             />
           ))}
         </View>

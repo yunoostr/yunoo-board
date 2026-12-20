@@ -48,3 +48,6 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+
+# Firebase client config for Android push; EAS provides it as a file variable.
+google-services.json

@@ -10034,18 +10034,22 @@
     ]
   ],
   "62168a27a854f9b3": ["No results for “", ["query"], "”"],
-  "75795b67cc7969ba": [
+  "b508164f8a738e08": "No bots to show for now.",
+  "04ec3abe9a3aecbc": "No bots yet.",
+  "bc01799c74ac417d": "Create one here or on the desktop.",
+  "ba2ece50478f0142": [["label"], " is disconnected"],
+  "d37b0cfafc62f711": "Its bots keep their last state.",
+  "8d971a40841a1a54": [
     [
       "count",
       "plural",
       {
-        "one": ["No bots to show: ", ["machine"], " is not answering."],
-        "other": ["No bots to show: ", ["machines"], " are not answering."]
+        "one": [["count"], " environment is disconnected"],
+        "other": [["count"], " environments are disconnected"]
       }
     ]
   ],
-  "04ec3abe9a3aecbc": "No bots yet.",
-  "bc01799c74ac417d": "Create one here or on the desktop.",
+  "cc35582da9b82774": "Their bots keep their last state.",
   "67a01ff21833a31c": [["count"], " connected"],
   "3e67f95ce22b3343": [["connected"], " of ", ["total"]],
   "f9d2d88b0a7c8f4e": ["Environment: ", ["name"]],
@@ -10367,6 +10371,17 @@
   "002002033d8524aa": ["「", ["title"], "」は削除されます。"],
   "1abf6226cbbaa6cb": "破棄",
   "12a912f709be37d3": "保留中のタスクを削除できませんでした。",
+  "fad6916d0976b676": "and",
+  "4c1cbf09df577d5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " message between ", ["names"]],
+        "other": [["count"], " messages between ", ["names"]]
+      }
+    ]
+  ],
   "82b21c8ffa2b1762": "Answer the other questions too.",
   "d7d74ac6a9f96f6a": "停止",
   "1da28759a8a75f98": "This question can no longer be answered here. Open the thread to continue.",
@@ -10382,10 +10397,15 @@
   "a7dbfb885ab76268": ["You are not allowed to answer on ", ["machine"], "."],
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
+  "8f28480564d6452e": "Open the chat",
+  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "ecfe4299ab3f4328": "This item no longer exists.",
+  "bcd6321f662ceab5": "Back to the inbox",
+  "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
+  "d7fd5405856262ab": "Inbox",
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "d7fd5405856262ab": "Inbox",
   "69a244084699bb97": ["For you ", ["count"]],
   "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
@@ -11424,6 +11444,7 @@
   ],
   "cd33167e7c49cac0": "この操作には保存済みのスレッドが必要です。",
   "bd011a70a5d3a000": "プルできませんでした",
+  "1e77e28afb19ccc5": [["label"], " is offline. You will be able to write when it answers."],
   "47d48991411b7be7": "現在のセッションを維持",
   "c3b53d05717c10dd": "ソース管理",
   "f857fb59247dda45": "このスレッドを別のマシンに移動しますか？",

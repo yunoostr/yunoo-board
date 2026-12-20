@@ -17,6 +17,18 @@ const isIosPersonalTeamBuild = repoEnv.YUNOO_IOS_PERSONAL_TEAM === "1";
 
 const expoOwner = repoEnv.YUNOO_EXPO_OWNER?.trim() || undefined;
 const easProjectId = repoEnv.YUNOO_EAS_PROJECT_ID?.trim() || undefined;
+// EAS exposes a file variable as the path of a temp file; Firebase Cloud Messaging reads it on Android.
+const googleServicesFile = repoEnv.GOOGLE_SERVICES_JSON?.trim() || undefined;
+
+if (
+  repoEnv.EAS_BUILD_PLATFORM === "android" &&
+  repoEnv.EAS_BUILD_PROFILE === "production" &&
+  !googleServicesFile
+) {
+  throw new Error(
+    "GOOGLE_SERVICES_JSON must be set as a file variable in the EAS production environment for Android production builds: without it push notifications cannot work. See docs/operations/03_release.md (Android push setup).",
+  );
+}
 const appleTeamId = repoEnv.YUNOO_APPLE_TEAM_ID?.trim().toUpperCase() || undefined;
 
 // Same rule as scripts/build-desktop-artifact.ts.
@@ -263,6 +275,7 @@ const config: ExpoConfig = {
   android: {
     icon: variant.assets.appIcon,
     package: variant.androidPackage,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       backgroundColor: variant.assets.androidAdaptiveBackgroundColor,
       foregroundImage: variant.assets.androidAdaptiveForeground,
