@@ -16,8 +16,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   adjacentInboxItem,
   isInboxItemWaiting,
-  isRecommendedOption,
-  optionTitle,
   selectedInboxItem,
   waitingIssuePlan,
 } from "./inbox.logic";
@@ -101,14 +99,6 @@ describe("adjacentInboxItem", () => {
 
   it("starts from the first item when nothing is picked", () => {
     expect(adjacentInboxItem(groups, null, 1)?.item.id).toBe("b1");
-  });
-});
-
-describe("recommended option", () => {
-  it("is told apart from its label", () => {
-    expect(isRecommendedOption("Strict schemas (Recommended)")).toBe(true);
-    expect(isRecommendedOption("UI flexibility")).toBe(false);
-    expect(optionTitle("Strict schemas (Recommended)")).toBe("Strict schemas");
   });
 });
 

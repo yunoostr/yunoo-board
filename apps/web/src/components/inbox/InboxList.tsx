@@ -1,5 +1,6 @@
 import {
   type EnvironmentInboxItem,
+  type InboxBotName,
   type InboxItemRef,
   isInboxItemRef,
 } from "@yunoo/client-runtime/state/inbox";
@@ -10,7 +11,7 @@ import { cn } from "~/lib/utils";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { environmentKey } from "./inbox.logic";
-import { type InboxBotName, useInboxAskText, useInboxDecisionText } from "./inboxAsk";
+import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
 import { inboxBouilleState } from "./inboxKind";
 
 function InboxRow(props: {

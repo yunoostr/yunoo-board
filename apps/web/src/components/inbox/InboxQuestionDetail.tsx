@@ -12,6 +12,11 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { seedUserInputDraftAnswers } from "@yunoo/client-runtime/state/thread-requests";
+import {
+  isRecommendedOption,
+  optionTitle,
+  recommendedUserInputDrafts,
+} from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
@@ -23,7 +28,6 @@ import { inboxDecision } from "~/state/inbox";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { InboxActions } from "./InboxActions";
-import { isRecommendedOption, optionTitle } from "./inbox.logic";
 
 type Question = InboxQuestionItem["questions"][number];
 type Drafts = Record<string, PendingUserInputDraftAnswer>;
@@ -177,24 +181,8 @@ export function InboxQuestionDetail(props: {
   // Untouched, the main button and Y send the recommended option of each question; once the
   // owner picks, they send the picks, completed by the recommended option. Reply does the same.
   const recommended = item.ask?.type === "answer" ? item.ask.recommended : undefined;
-  const withRecommended: Drafts = { ...drafts };
-  for (const question of item.questions) {
-    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
-      const option = question.options[index];
-      return option === undefined ? [] : [option.value ?? option.label];
-    });
-    if (drafts[question.id] === undefined && picked.length > 0) {
-      withRecommended[question.id] = { selectedOptionValues: picked };
-    }
-  }
-  const onlyRecommended: Drafts = {};
-  for (const question of item.questions) {
-    const picked = (recommended?.[question.id] ?? []).flatMap((index) => {
-      const option = question.options[index];
-      return option === undefined ? [] : [option.value ?? option.label];
-    });
-    if (picked.length > 0) onlyRecommended[question.id] = { selectedOptionValues: picked };
-  }
+  const onlyRecommended = recommendedUserInputDrafts(item.questions, recommended);
+  const withRecommended: Drafts = { ...onlyRecommended, ...drafts };
   const recommendedAnswers = buildPendingUserInputAnswers(item.questions, onlyRecommended);
   const touched = Object.keys(edits).length > 0;
   const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);

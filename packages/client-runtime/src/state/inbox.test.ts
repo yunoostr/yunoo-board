@@ -22,8 +22,11 @@ import {
   findInboxItem,
   findInboxItemForThread,
   inboxUpdates,
+  isRecommendedOption,
   mergeEnvironmentInbox,
+  optionTitle,
   pendingInboxItems,
+  recommendedUserInputDrafts,
   unpublishedDecisions,
   withSentDecisions,
 } from "./inbox.ts";
@@ -338,5 +341,28 @@ describe("createMergedInboxAtom", () => {
     expect(findInboxItem(inbox, vps, itemId("other"))).toBeNull();
     expect(findInboxItemForThread(inbox, vps, threadId("thread:same"))?.environmentId).toBe(vps);
     expect(findInboxItemForThread(inbox, vps, threadId("thread:none"))).toBeNull();
+  });
+});
+
+describe("recommended options", () => {
+  const questions = [
+    {
+      id: "q1",
+      options: [{ label: "A (Recommended)" }, { label: "B", value: "b" }],
+    },
+    { id: "q2", options: [{ label: "C" }] },
+  ] as never;
+
+  it("tells the mark from the label", () => {
+    expect(isRecommendedOption("Strict schemas (Recommended)")).toBe(true);
+    expect(isRecommendedOption("UI flexibility")).toBe(false);
+    expect(optionTitle("Strict schemas (Recommended)")).toBe("Strict schemas");
+  });
+
+  it("picks each recommended option, and leaves out a question without one", () => {
+    expect(recommendedUserInputDrafts(questions, { q1: [1, 0, 7] })).toEqual({
+      q1: { selectedOptionValues: ["b", "A (Recommended)"] },
+    });
+    expect(recommendedUserInputDrafts(questions, undefined)).toEqual({});
   });
 });
