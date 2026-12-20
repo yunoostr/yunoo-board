@@ -59,7 +59,8 @@ export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
 /**
  * The tab to select when a link, rather than a tab press, put `routeName` on screen; undefined
  * when the selected tab already holds it. A chat belongs to Bots, a pull request or an issue to
- * its own list in More, and a Settings page to More, whichever of its pages is open.
+ * its own list in More, and a Settings page to More, whichever of its pages is open. A chat
+ * opened from the Inbox stays over it, so Back returns there.
  */
 export function tabOpenedByRoute(
   routeName: string | undefined,
@@ -69,6 +70,7 @@ export function tabOpenedByRoute(
   if (isSettingsRoute(routeName)) return navigationTabOf(selected) === "more" ? undefined : "more";
   if (routeName !== "Thread" && routeName !== "PullRequest" && routeName !== "Issue")
     return undefined;
+  if (routeName === "Thread" && selected === "inbox") return undefined;
   const tab = workspaceTabOf(routeName);
   return tab === selected ? undefined : tab;
 }

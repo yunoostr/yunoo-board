@@ -1,15 +1,126 @@
-import { useGT } from "gt-react-native";
+import type { EnvironmentId } from "@yunoo/contracts";
+import { plural, part, useGT } from "gt-react-native";
+import { useState } from "react";
 import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { AppText as Text } from "../../components/ui/AppText";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useInbox } from "../../state/inbox";
+import { useEnvironmentPresentation } from "../../state/presentation";
+import { useOpenThread } from "../threads/thread-inspector-navigation";
+import { useWorkspaceTabControls } from "../layout/workspace/WorkspaceTabsContext";
+import { InboxRow } from "./InboxRow";
 
+type InboxList = "for-you" | "done";
+
+function OfflineNotice(props: {
+  readonly environmentId: EnvironmentId;
+  /** The machine sent no list since the app opened, so there is nothing of it to be out of date. */
+  readonly unanswered: boolean;
+}) {
+  const gt = useGT();
+  const { presentation } = useEnvironmentPresentation(props.environmentId);
+  const machine = presentation?.entry.target.label ?? "";
+  return (
+    <Text textRole="caption" className="text-foreground-muted">
+      {props.unanswered
+        ? gt`${{ machine }} did not answer.`
+        : gt`${{ machine }} is offline. Its items may be out of date.`}
+    </Text>
+  );
+}
+
+/** The Inbox tab: the decisions that wait for the owner, and the ones already taken. */
 export function InboxScreen() {
   const gt = useGT();
+  const insets = useSafeAreaInsets();
+  const workspace = useWorkspaceTabControls();
+  const openThread = useOpenThread();
+  const { pending, done, othersCount, offlineEnvironmentIds, unansweredEnvironmentIds, loaded } =
+    useInbox();
+  const [list, setList] = useState<InboxList>("for-you");
+  const entries = list === "for-you" ? pending : done;
   return (
-    <View className="flex-1 items-center justify-center bg-screen px-8">
-      <Text textRole="body" className="text-center text-foreground-muted">
-        {gt`Nothing is waiting for you right now.`}
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
+      className="flex-1 bg-screen"
+      contentContainerClassName="px-5 pt-4"
+      contentContainerStyle={{
+        paddingBottom: Math.max(Math.max(insets.bottom, 18) + 18, workspace?.bottomClearance ?? 0),
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={1.2}
+        className="mb-4 text-[34px] font-yunoo-bold leading-[40px]"
+      >
+        {gt`Inbox`}
       </Text>
-    </View>
+      <SegmentedControl
+        options={[
+          {
+            value: "for-you",
+            label:
+              pending.length > 0
+                ? gt`For you ${{ count: pending.length }}`
+                : gt({ context: "inbox list of decisions waiting" })`For you`,
+          },
+          { value: "done", label: gt({ context: "inbox list of decisions taken" })`Done` },
+        ]}
+        selected={list}
+        onSelect={setList}
+      />
+      {offlineEnvironmentIds.length > 0 ? (
+        <View className="mt-3 gap-1">
+          {offlineEnvironmentIds.map((environmentId) => (
+            <OfflineNotice
+              key={environmentId}
+              environmentId={environmentId}
+              unanswered={unansweredEnvironmentIds.includes(environmentId)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {!loaded && entries.length === 0 ? (
+        <View className="items-center py-16">
+          <AppActivityIndicator />
+        </View>
+      ) : entries.length === 0 ? (
+        <Text textRole="body" className="py-10 text-center text-foreground-muted">
+          {list === "done"
+            ? gt`No decision taken yet.`
+            : offlineEnvironmentIds.length > 0
+              ? gt`Nothing is waiting on the machines that can be reached.`
+              : gt`Nothing is waiting for you.`}
+        </Text>
+      ) : (
+        <View className="mt-2">
+          {entries.map(({ environmentId, item }) => (
+            <InboxRow
+              key={`${environmentId}/${item.id}`}
+              environmentId={environmentId}
+              item={item}
+              done={list === "done"}
+              onPress={() => openThread({ environmentId, threadId: item.threadId })}
+            />
+          ))}
+        </View>
+      )}
+      {list === "for-you" && othersCount > 0 ? (
+        <Text textRole="body" className="mt-4 text-foreground-muted">
+          {gt`${plural(
+            { count: othersCount },
+            {
+              one: part`${{ count: othersCount }} other topic is moving without you`,
+              other: part`${{ count: othersCount }} other topics are moving without you`,
+            },
+          )}`}
+        </Text>
+      ) : null}
+    </ScrollView>
   );
 }

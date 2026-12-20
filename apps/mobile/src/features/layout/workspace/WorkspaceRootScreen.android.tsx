@@ -80,7 +80,7 @@ function WorkspaceRoot() {
       <HomeRouteScreen />
     ) : tab === "inbox" ? (
       <WorkspacePageFrame width={workspacePageWidth ?? null}>
-        <SettingsScreen title={m(NAVIGATION_TAB_LABELS.inbox)} workspaceRoot>
+        <SettingsScreen title="" workspaceRoot>
           <InboxScreen />
         </SettingsScreen>
       </WorkspacePageFrame>
