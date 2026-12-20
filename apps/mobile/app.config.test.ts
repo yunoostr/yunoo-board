@@ -13,6 +13,8 @@ vi.mock("../../scripts/lib/public-config.ts", () => ({
         "YUNOO_EAS_PROJECT_ID",
         "YUNOO_APPLE_TEAM_ID",
         "YUNOO_IOS_SIGNED_BUILD",
+        "YUNOO_IOS_PERSONAL_TEAM",
+        "YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID",
         "GOOGLE_SERVICES_JSON",
         "EAS_BUILD_PLATFORM",
         "EAS_BUILD_PROFILE",
@@ -165,4 +167,36 @@ it.each([
   vi.stubEnv("EAS_BUILD_PLATFORM", platform);
   vi.stubEnv("EAS_BUILD_PROFILE", profile);
   await expect(loadConfig(undefined)).resolves.toBeDefined();
+});
+
+function notificationsPlugin(config: Awaited<ReturnType<typeof loadConfig>>) {
+  return config.plugins?.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-notifications",
+  );
+}
+
+it.each([
+  ["development", "development"],
+  ["preview", "production"],
+  [undefined, "production"],
+])("signs push for the %s app with the %s APNs environment", async (variant, mode) => {
+  const config = await loadConfig(variant);
+  expect(notificationsPlugin(config)).toEqual([
+    "expo-notifications",
+    expect.objectContaining({
+      defaultChannel: "decisions",
+      mode,
+      enableRemoteNotifications: true,
+    }),
+  ]);
+});
+
+it("leaves the push capability out of a Personal Team build", async () => {
+  vi.stubEnv("YUNOO_IOS_PERSONAL_TEAM", "1");
+  vi.stubEnv("YUNOO_IOS_PERSONAL_TEAM_BUNDLE_ID", "com.example.yunoo");
+  const config = await loadConfig("development");
+  expect(notificationsPlugin(config)).toEqual([
+    "expo-notifications",
+    expect.objectContaining({ enableRemoteNotifications: false }),
+  ]);
 });
