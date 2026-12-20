@@ -31,7 +31,7 @@ function easProjectId(): string | null {
   return typeof projectId === "string" && projectId !== "" ? projectId : null;
 }
 
-export async function getExpoPushToken(): Promise<string | null> {
+async function getExpoPushToken(): Promise<string | null> {
   const projectId = easProjectId();
   if (projectId === null) {
     pushDebug.log("no EAS project id in this build, push registration skipped");
@@ -118,6 +118,16 @@ export function installPushRegistration(): () => void {
     unsubscribe();
     registration.dispose();
   };
+}
+
+/**
+ * Registers now with the current target and says whether every environment holds it. A build
+ * that cannot register at all (no EAS project) has nothing to confirm.
+ */
+export async function confirmPushRegistration(): Promise<boolean> {
+  if (easProjectId() === null) return true;
+  await registration.update(appAtomRegistry.get(targetAtom));
+  return registration.isRegistered();
 }
 
 /** Asks the environment to forget this phone before it is removed or switched off, giving up after a moment: it may not answer. */

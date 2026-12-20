@@ -13,12 +13,12 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { pushPermissionAtom, requestPushPermission } from "../push/pushPermission";
-import { PUSH_KIND_OPTIONS, withKind } from "../push/pushKinds";
-import { setPushKinds } from "../push/pushKindsRuntime";
+import { PushKindSwitches } from "../push/PushKindSwitches";
+import { withKind } from "../push/pushKinds";
+import { confirmPushRegistration } from "../push/pushRegistrationRuntime";
 import { DEFAULT_PUSH_KINDS } from "../push/pushRegistration";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
-import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
@@ -43,7 +43,7 @@ export function SettingsNotificationsRouteScreen() {
     const next = withKind(kinds, kind, on);
     setFailed(false);
     await savePreferences({ pushKinds: next });
-    if (!(await setPushKinds(next, kinds))) {
+    if (!(await confirmPushRegistration().catch(() => false))) {
       setFailed(true);
       await savePreferences({ pushKinds: kinds });
     }
@@ -100,16 +100,12 @@ export function SettingsNotificationsRouteScreen() {
           </SettingsSection>
         ) : null}
         <SettingsSection title={gt`Notify me about`}>
-          {PUSH_KIND_OPTIONS.map((kind) => (
-            <SettingsSwitchRow
-              key={kind}
-              icon="bell.badge"
-              label={labels[kind]}
-              value={kinds.includes(kind)}
-              disabled={!switchable}
-              onValueChange={(on) => void change(kind, on)}
-            />
-          ))}
+          <PushKindSwitches
+            kinds={kinds}
+            labels={labels}
+            disabled={!switchable}
+            onChange={change}
+          />
         </SettingsSection>
         {failed ? (
           <ErrorBanner

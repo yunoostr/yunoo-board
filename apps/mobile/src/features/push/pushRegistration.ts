@@ -29,13 +29,17 @@ export function onlyTokenChanges(onChange: () => void): (deviceToken: string) =>
   };
 }
 
+function registrationKey(token: string, locale: PushLocale, kinds: PushKinds): string {
+  return `${token}\n${locale}\n${kinds.join(",")}`;
+}
+
 export interface PushRegistrationTarget {
   /** The system lets the app notify. */
   readonly granted: boolean;
   /** The environments that answer now. */
   readonly environmentIds: ReadonlyArray<EnvironmentId>;
   readonly locale: PushLocale;
-  /** What a newly registered environment is told to send; one already registered is changed by `push.setKinds`. */
+  /** What each environment is told to send; a change registers the phone again with them. */
   readonly kinds: PushKinds;
 }
 
@@ -53,7 +57,7 @@ export interface PushRegistrationDeps {
 
 /**
  * Keeps this phone registered with every environment that answers: once permission is granted,
- * again after a reconnection, a new token or a language change. A failed attempt is retried at
+ * again after a reconnection, a new token, a language change or a change of kinds. A failed attempt is retried at
  * the next change once it has rested, not on a timer.
  */
 export function createPushRegistration(deps: PushRegistrationDeps) {
@@ -91,7 +95,7 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     if (!granted || environmentIds.length === 0 || now() < tokenRestsUntil) return;
     const current = await currentToken();
     if (current === null) return;
-    const registration = `${current}\n${locale}`;
+    const registration = registrationKey(current, locale, kinds);
     await Promise.all(
       environmentIds
         .filter(
@@ -127,6 +131,14 @@ export function createPushRegistration(deps: PushRegistrationDeps) {
     update: (next: PushRegistrationTarget): Promise<void> => {
       target = next;
       return run();
+    },
+    /** True when every environment of the target holds the registration as it stands now. */
+    isRegistered: (): boolean => {
+      const { granted, environmentIds, locale, kinds } = target;
+      if (!granted || environmentIds.length === 0) return true;
+      if (token === null) return false;
+      const key = registrationKey(token, locale, kinds);
+      return environmentIds.every((environmentId) => registered.get(environmentId) === key);
     },
     /** Best effort, before the environment is removed or switched off. */
     unregister: async (environmentId: EnvironmentId) => {
