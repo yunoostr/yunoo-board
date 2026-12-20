@@ -12,7 +12,7 @@ import { useDeviceType } from "../../../native/native-layout-metrics";
 import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
-import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { newChatInHeader, useWorkspaceCompose } from "./useWorkspaceCompose";
 import {
   INBOX_BADGE_COLOR,
   INBOX_BADGE_TEXT_COLOR,
@@ -57,9 +57,18 @@ export function WorkspaceTabDock(props: { readonly placement: "column" | "window
   // Floating tabs carry compose beside them, and keep its room when it's gone so the tabs hold still.
   const compact = useFloatingWorkspaceTabs();
   // A split view keeps compose in its sidebar, beside the tabs, and never in the detail column.
-  const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
+  const sidebarTabs = useSidebarWorkspaceTabs();
+  const sidebarPicker = sidebarTabs === "picker";
   const sidebarCompose = sidebarPicker || (deviceType === "pad" && layout.usesSplitView);
-  const onCompose = compact || sidebarCompose ? compose?.onPress : undefined;
+  const chatInHeader =
+    compose !== null &&
+    newChatInHeader({
+      kind: compose.kind,
+      deviceType,
+      usesSplitView: layout.usesSplitView,
+      sidebarTabs,
+    });
+  const onCompose = !chatInHeader && (compact || sidebarCompose) ? compose?.onPress : undefined;
   const width =
     props.placement === "column"
       ? undefined

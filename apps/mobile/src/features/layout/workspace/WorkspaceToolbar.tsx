@@ -21,7 +21,7 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
-import { useWorkspaceCompose } from "./useWorkspaceCompose";
+import { newChatInHeader, useWorkspaceCompose } from "./useWorkspaceCompose";
 import { useThreadSearchHistory } from "../../home/useThreadSearchHistory";
 
 const SEARCH_LABELS = {
@@ -154,20 +154,28 @@ export function WorkspaceToolbar(props: {
     <Toolbar.Button
       identifier="workspace-compose"
       accessibilityLabel={compose?.label}
-      icon="square.and.pencil"
+      icon={compose?.icon ?? "square.and.pencil"}
       onPress={compose?.onPress}
       separateBackground
     />
   );
+  const chatInHeader =
+    compose !== null &&
+    newChatInHeader({
+      kind: compose.kind,
+      deviceType,
+      usesSplitView: layout.usesSplitView,
+      sidebarTabs,
+    });
   const headerComposeButton =
     compose !== null &&
     !isDuoDevice(deviceType) &&
     !(deviceType === "pad" && layout.usesSplitView) &&
     sidebarTabs !== "picker" &&
-    !floatingTabs ? (
+    (chatInHeader || !floatingTabs) ? (
       <Toolbar.Button
         accessibilityLabel={compose.label}
-        icon="square.and.pencil"
+        icon={compose.icon}
         onPress={compose.onPress}
       />
     ) : null;

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
   INITIAL_NEW_TASK_FLOW_STATE,
+  newChatFlowKey,
   newTaskFlowKey,
   newTaskFlowStateAtom,
   pruneNewTaskFlowStates,
@@ -125,5 +126,21 @@ describe("stampedEnvironmentProjectsLoading", () => {
       }),
     ).toBe(false);
     expect(stampedEnvironmentProjectsLoading({ ...settled, shellHasError: true })).toBe(false);
+  });
+
+  it("keeps the flow of a New chat sheet while it is on the stack, and drops it after", () => {
+    const flow = newChatFlowKey("chat-1");
+    updateNewTaskFlowState(flow, { projectKey: "env:project-a" });
+
+    pruneNewTaskFlowStates({
+      routes: [
+        { key: "home", name: "Home" },
+        { key: "chat-1", name: "NewChat" },
+      ],
+    });
+    expect(readNewTaskFlowState(flow).projectKey).toBe("env:project-a");
+
+    pruneNewTaskFlowStates({ routes: [{ key: "home", name: "Home" }] });
+    expect(readNewTaskFlowState(flow)).toBe(INITIAL_NEW_TASK_FLOW_STATE);
   });
 });

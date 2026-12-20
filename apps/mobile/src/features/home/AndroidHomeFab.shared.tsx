@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 export function AndroidHomeFabLayout(props: {
   readonly onStartNewTask: () => void;
+  /** The button's text; "New thread" without it. */
+  readonly label?: string;
   readonly children?: ReactNode;
   readonly sidebar?: boolean;
   readonly paneWidth?: number;

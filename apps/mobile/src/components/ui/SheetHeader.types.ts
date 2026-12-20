@@ -17,6 +17,8 @@ export type SheetHeaderProps = SheetDismissAction & {
   readonly title: string;
   readonly subtitle?: string;
   readonly accessibilityLabel?: string;
+  /** Shown as the dismiss button's text, in place of the close icon. */
+  readonly dismissText?: string;
   readonly dismissDisabled?: boolean;
   readonly confirm?: SheetConfirmation;
   readonly presentation?: "native" | "inline";
