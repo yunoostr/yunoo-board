@@ -1,12 +1,14 @@
 /**
  * The line under a chat header's title. A transient status (connection, sync) comes first. A bot's
- * thread then names what it waits for or its task; a thread with no bot names where it lives.
+ * thread then names what it waits for, its task, or the bot's role on the bot's chat; a thread with no bot names where it lives.
  */
 export function threadHeaderSubtitle(input: {
   readonly statusLabel: string | null;
   /** Whether the thread's bot is known; a deleted bot reads as a thread with no bot. */
   readonly hasBot: boolean;
   readonly needsDecision: boolean;
+  /** The bot's role, on the bot's chat: it stands for the task there. */
+  readonly botRole?: string | null;
   readonly waitingLabel: string;
   readonly issueKey: string | undefined;
   readonly threadTitle: string;
@@ -20,7 +22,9 @@ export function threadHeaderSubtitle(input: {
   if (input.hasBot) {
     return input.needsDecision
       ? input.waitingLabel
-      : [input.issueKey, input.threadTitle].filter(Boolean).join(" · ");
+      : input.botRole
+        ? input.botRole
+        : [input.issueKey, input.threadTitle].filter(Boolean).join(" · ");
   }
   return [
     input.projectTitle,

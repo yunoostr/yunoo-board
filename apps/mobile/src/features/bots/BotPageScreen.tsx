@@ -5,14 +5,14 @@ import {
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
-import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
+import { type BotThread, botHomeThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
 } from "@yunoo/client-runtime/state/thread-selection";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 
@@ -32,6 +32,7 @@ import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useDisconnectedEnvironments } from "../connection/useDisconnectedEnvironments";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
+import { useEnvironmentShellReadiness } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { useRemoteEnvironmentRuntime } from "../../state/use-remote-environment-registry";
 import { EnvironmentOfflineComposerBar } from "../threads/EnvironmentOfflineComposerBar";
@@ -42,6 +43,7 @@ import { ThreadScreenHost } from "../threads/ThreadScreenHost";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
 import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
+import { settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
 import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
 import {
@@ -56,6 +58,8 @@ export type BotPageParams = {
   readonly botId: string;
   /** Opens with the keyboard up on the composer, as when a chat was just started with this bot. */
   readonly focusComposer?: boolean;
+  /** Opened by a tap on the bot: once its machine has synced, the bot's chat, if any, takes the page's place. */
+  readonly openChat?: boolean;
 };
 
 const FACE_SIZE = 96;
@@ -287,6 +291,22 @@ function BotPageReadOnly(props: {
   );
 }
 
+/** In place of the composer while the bot's machine sends its threads: sending could start a second chat. */
+function BotPageSyncBar(props: { readonly bottomInset: number }) {
+  const gt = useGT();
+  return (
+    <View className="px-3 pt-1.5" style={{ paddingBottom: props.bottomInset + 6 }}>
+      <ReadOnlyComposerBar>
+        <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
+          {gt({
+            context: "the bot's machine is sending its threads; sending waits for it",
+          })`Syncing…`}
+        </Text>
+      </ReadOnlyComposerBar>
+    </View>
+  );
+}
+
 function BotPageComposerNotice(props: {
   readonly entry: DirectoryBot;
   readonly reason: "project" | "model";
@@ -331,8 +351,34 @@ function BotPage(props: {
   readonly entry: DirectoryBot;
   readonly header: ReactNode;
   readonly focusComposer: boolean;
+  readonly openChat: boolean;
 }) {
   const route = useRoute();
+  const navigation = useNavigation();
+  const { synced } = useEnvironmentShellReadiness(props.entry.environmentId);
+  const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
+  // Sending before the threads are known could start a second chat with the bot.
+  const [handoff, setHandoff] = useState<SyncHandoff>(
+    props.openChat && !synced ? "waiting" : "settled",
+  );
+  const [home, setHome] = useState<BotThread | null>(null);
+  const next = settleSyncHandoff(handoff, synced, () =>
+    botHomeThread(shells, props.entry.environmentId, props.entry.bot.id),
+  );
+  if (next.state !== handoff) {
+    setHandoff(next.state);
+    setHome(next.chat);
+  }
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot's chat, found when the machine synced, takes the place of the page the tap opened
+  useEffect(() => {
+    if (home === null) return;
+    navigation.dispatch(
+      StackActions.replace("Thread", {
+        environmentId: String(home.environmentId),
+        threadId: String(home.id),
+      }),
+    );
+  }, [home, navigation]);
   const bottomInset = useComposerBottomInset();
   const { entry } = props;
   const connectionState = useRemoteEnvironmentRuntime(entry.environmentId)?.connectionState;
@@ -353,6 +399,15 @@ function BotPage(props: {
             bottomInset={bottomInset}
           />
         }
+      />
+    );
+  }
+  if (!synced) {
+    return (
+      <BotPageReadOnly
+        entry={entry}
+        header={props.header}
+        bar={<BotPageSyncBar bottomInset={bottomInset} />}
       />
     );
   }
@@ -416,6 +471,7 @@ export function BotPageScreen({ route }: StaticScreenProps<BotPageParams>) {
         entry={lookup.entry}
         header={header}
         focusComposer={route.params.focusComposer === true}
+        openChat={route.params.openChat === true}
       />
     );
   }
