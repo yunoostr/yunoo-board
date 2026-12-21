@@ -32,6 +32,7 @@ const layoutState = vi.hoisted(() => ({
 }));
 
 const update = vi.hoisted(() => vi.fn());
+const mail = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: (() => update) as never,
@@ -60,7 +61,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
       },
     },
   ],
-  useBotMail: () => [],
+  useBotMail: () => mail.current as never,
   useCanCreateBot: () => true,
 }));
 const menu = vi.hoisted(() => ({
@@ -100,6 +101,7 @@ const props = {
 const reset = () => {
   useBotListStore.setState({ listCollapsed: false, collapsedGroups: [], openTasks: {} });
   shells.current = [];
+  mail.current = [];
   botsState.loaded = true;
   layoutState.loaded = true;
   layoutState.status = "ready";
@@ -304,7 +306,9 @@ it("opens the subagents of a task on its own once one asks for approval", async 
     </SidebarProvider>,
   );
   await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
-  await expect.element(screen.getByTestId("sidebar-bot-thread-decision-child")).toBeInTheDocument();
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-child").getByRole("img"))
+    .toHaveAccessibleName("Pending Approval");
 });
 
 it("keeps a subagent at the root, naming its parent, when the parent is archived", async () => {
@@ -370,9 +374,35 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
     </SidebarProvider>,
   );
   await expect
-    .element(screen.getByTestId("sidebar-bot-thread-decision-parent"))
-    .toBeInTheDocument();
+    .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
+    .toHaveAccessibleName("Pending Approval");
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+});
+
+it("shows a thread's status as one dot, and the face of the bot it waits on at the end", async () => {
+  reset();
+  shells.current = [task("asking")];
+  mail.current = [
+    {
+      id: "m1",
+      type: "question",
+      fromBotId: arthur.id,
+      fromThreadId: "asking",
+      toBotId: camille.id,
+      inReplyTo: null,
+    },
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = screen.getByTestId("sidebar-bot-thread-asking");
+  await expect
+    .element(row.getByTestId("sidebar-bot-thread-waited-camille"))
+    .toHaveAccessibleName("Waiting on Camille");
+  // One line: the title, no status word beside or under it.
+  expect(row.element().textContent).toBe("asking");
 });
 
 const rightClick = (element: Element) =>
