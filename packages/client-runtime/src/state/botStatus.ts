@@ -175,7 +175,8 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
   );
 
 /**
- * The bot's chat: the latest thread you started with it from an app, or null when there is none.
+ * The bot's chat: the thread you started last with it from an app, by creation date (writing in an
+ * older thread does not make it the chat), or null when there is none.
  * Mail, automations and the threads its agents open are not chats.
  */
 // ponytail: stand-in until the server names a main thread per bot; replace with that field then.
@@ -184,7 +185,6 @@ export function botHomeThread(
   environmentId: EnvironmentId,
   botId: BotId,
 ): BotThread | null {
-  const at = (thread: BotThread) => thread.latestUserMessageAt ?? thread.createdAt;
   let home: BotThread | null = null;
   for (const thread of shells) {
     if (
@@ -198,7 +198,7 @@ export function botHomeThread(
     ) {
       continue;
     }
-    if (home === null || at(thread).localeCompare(at(home)) > 0) home = thread;
+    if (home === null || thread.createdAt.localeCompare(home.createdAt) > 0) home = thread;
   }
   return home;
 }
