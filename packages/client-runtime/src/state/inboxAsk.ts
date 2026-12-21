@@ -1,6 +1,7 @@
 import { type BotId, type InboxItem, type InboxQuestionItem } from "@yunoo/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 
 const RECOMMENDED_MARK = /\s*\(recommended\)/i;
 
@@ -185,4 +186,44 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
         primaryLabel: resolve(msg`Yes, let it continue`),
       };
   }
+}
+
+/**
+ * A row of the inbox list: what the item asks, then an excerpt of what the bot wrote around it,
+ * both as plain text. The excerpt is empty when the bot wrote nothing more than the question.
+ */
+export function inboxRowText(item: InboxItem, question: string) {
+  if (item.kind === "task-done" && item.result.trim() !== "" && question === item.summary) {
+    // The server cuts a long first line, maybe inside a link: read the report itself.
+    const report = item.result.trim();
+    const lineEnd = report.indexOf("\n");
+    const title = markdownExcerpt(lineEnd === -1 ? report : report.slice(0, lineEnd));
+    // A report that opens with a code block or a rule has no first line to read.
+    if (title === "") return { title: item.title, excerpt: markdownExcerpt(report) };
+    return {
+      title,
+      excerpt: lineEnd === -1 ? "" : markdownExcerpt(report.slice(lineEnd + 1)),
+    };
+  }
+  const title = markdownExcerpt(question) || item.title;
+  // A question's excerpt is the context its page shows: around all questions, then the first's own.
+  const parts = item.kind === "question" ? userInputQuestionParts(item.questions) : null;
+  const context =
+    item.kind === "question" && parts !== null
+      ? [inboxQuestionContext(item, parts), parts.questions[0]?.context ?? null]
+          .filter((text) => text !== null)
+          .join("\n\n")
+      : item.summary;
+  const body = markdownExcerpt(context);
+  return { title, excerpt: body === title ? "" : body };
+}
+
+/**
+ * The heading of an item's page, in plain text. A report reads under its title: its summary is
+ * its first line, cut by the server, and the report below shows it whole.
+ */
+export function inboxReportHeading(item: InboxItem, question: string) {
+  return item.kind === "task-done" && item.result.trim() !== ""
+    ? item.title
+    : markdownExcerpt(question);
 }

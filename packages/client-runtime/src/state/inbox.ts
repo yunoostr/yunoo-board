@@ -416,6 +416,8 @@ export function createInboxEnvironmentAtoms<R, E>(
 export {
   inboxAskText,
   inboxQuestionContext,
+  inboxReportHeading,
+  inboxRowText,
   isRecommendedOption,
   optionTitle,
   userInputQuestionParts,
