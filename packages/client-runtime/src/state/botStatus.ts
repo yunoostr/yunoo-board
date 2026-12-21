@@ -80,7 +80,7 @@ const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
 
 /**
  * A worker handed to a bot of its own is that bot's task. One that runs as the bot it was opened
- * from (a bot's `create_threads`) stays under the thread that opened it.
+ * from (a bot's `create_threads`) stays a worker: it follows its launcher and is not in the totals.
  */
 const isHandedToBot = ({ source }: Pick<BotThread, "source">) =>
   source.botId !== undefined && source.botId !== source.originBot?.botId;
