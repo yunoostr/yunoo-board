@@ -11761,6 +11761,8 @@
   "fb3e47fd490abb12": "Thread-Suche leeren",
   "73c444d8a301d049": "Öffne zuerst ein Formular für eine geplante Aufgabe.",
   "82d19e72f239570e": "Keine passenden Threads",
+  "499860ca38e0c4e4": "Datenschutz",
+  "3da77fec4cf68ab5": "Support",
   "18040c4f55f3b533": "Version",
   "89607fc089432360": ["Cache für ", ["environment"], " leeren?"],
   "439396cf73bd66d6": "Dadurch werden Offline-Threads, Server-Metadaten und zwischengespeicherte Branches dieser Umgebung entfernt. Die gespeicherte Verbindung und die Anmeldedaten bleiben erhalten.",

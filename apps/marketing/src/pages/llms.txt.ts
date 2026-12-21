@@ -15,6 +15,8 @@ The official source is ${GITHUB_REPOSITORY_URL}.
 
 - [Documentation](${absoluteUrl("/docs")}): the user guide; its own index for agents is ${absoluteUrl("/docs/llms.txt")}
 - [Download Yunoo](${absoluteUrl("/download")}): macOS, Windows, and Linux installers
+- [Privacy](${absoluteUrl("/privacy")}): what the apps keep, send and never collect
+- [Support](${absoluteUrl("/support")}): where to ask for help
 - [Source code](${GITHUB_REPOSITORY_URL}): the MIT-licensed repository
 - [Releases](${GITHUB_REPOSITORY_URL}/releases): release builds and changelogs
 - Command line: run \`curl -fsSL ${absoluteUrl("/install.sh")} | sh\`

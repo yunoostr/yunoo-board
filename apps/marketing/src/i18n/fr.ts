@@ -16,6 +16,8 @@ export const fr: Messages = {
     navTeam: "L'équipe",
     changelog: "Changelog",
     releases: "Versions",
+    privacy: "Confidentialité",
+    support: "Assistance",
     license: "Licence",
     product: "Produit",
     bots: "Bots",
@@ -286,5 +288,126 @@ export const fr: Messages = {
       "Toutes les versions, leurs checksums et le changelog sont sur la page des releases GitHub.",
     githubReleases: "Releases GitHub",
     readDocs: "Lire la doc",
+  },
+  privacy: {
+    title: "Confidentialité | Yunoo",
+    description:
+      "Ce que les apps Yunoo gardent sur ton appareil, ce qui reste sur ton propre ordinateur ou serveur, et le peu qui part vers Expo, Apple et Google pour les notifications.",
+    breadcrumb: "Confidentialité",
+    heading: "Confidentialité",
+    lead: "Yunoo n'a ni compte, ni analyse d'usage, ni publicité.",
+    leadBody:
+      "Cette page couvre l'app mobile Yunoo (Yunoo Bots sur l'App Store) ainsi que l'app de bureau et le serveur Yunoo. Yunoo est open source : chaque affirmation ici peut être vérifiée dans le dépôt.",
+    updated: "Dernière mise à jour le 21 décembre 2026.",
+    sections: [
+      {
+        title: "Comment ça marche",
+        paragraphs: [
+          "Yunoo est une équipe de bots de code qui tourne sur ton propre ordinateur ou serveur. L'app mobile en est une télécommande. Elle se connecte aux serveurs Yunoo que tu appaires, par Tailscale, ton réseau local ou l'adresse que tu lui as donnée, et à rien qui soit exploité par Yunoo.",
+          "Il n'y a ni compte Yunoo, ni cloud Yunoo. Nous ne recevons ni tes messages, ni ton code, ni tes fichiers, ni aucune information sur toi ou sur ton usage de l'app.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "Ce qui reste sur ton téléphone",
+        paragraphs: [],
+        bullets: [
+          "La liste des machines que tu as appairées, et le jeton de session que chacune a remis à l'app, dans le stockage sécurisé du système (le Trousseau sur iPhone, l'Android Keystore sur Android).",
+          "Une base locale avec tes préférences et une copie hors ligne des fils et des informations de tes machines, pour que l'app s'ouvre sans attendre. Réglages → À propos → Stockage du client la montre et la vide.",
+          "La base et les préférences disparaissent avec l'app. Sur iPhone, le Trousseau peut garder les identifiants des machines après la suppression de l'app. Pour les effacer, retire chaque machine dans l'app avant de la supprimer, ou révoque la session du téléphone sur la machine.",
+        ],
+      },
+      {
+        title: "Appareil photo, micro et photos",
+        paragraphs: [],
+        bullets: [
+          "L'appareil photo lit le QR code qui appaire l'app à une machine, et prend les photos que tu joins à un message. L'app ne demande pas l'accès à toute ta photothèque : elle utilise le sélecteur du système, et ne demande que d'enregistrer les images que tu choisis d'enregistrer.",
+          "Le micro ne sert qu'à la saisie vocale. La parole est transformée en texte sur ton téléphone quand il le permet (les modèles vocaux locaux sont téléchargés depuis Apple ou Google) ; sinon l'enregistrement va vers ta propre machine, qui le transcrit.",
+          "Si tu actives la transcription dans le cloud dans Réglages → Voix, c'est ta propre machine (ni l'app, ni Yunoo) qui envoie l'enregistrement, et des indices de vocabulaire qui contiennent les noms de tes projets, au fournisseur dont tu as saisi la clé d'API : OpenAI, xAI, OpenRouter ou ElevenLabs. Les réglages de la voix le disent à l'endroit où tu l'actives.",
+        ],
+      },
+      {
+        title: "Ce qui va vers ton ordinateur ou ton serveur",
+        paragraphs: [
+          "Tout ce que tu fais dans l'app va vers la machine que tu as choisie : tes messages, les images que tu joins, tes décisions et tes réglages. Cette machine est la tienne. De là, l'agent de code que tu as installé (Claude Code, Codex et d'autres) parle à son propre fournisseur, selon les conditions de ce fournisseur. Yunoo ne s'interpose pas.",
+          "Une adresse que tu saisis à la main et qui commence par http:// n'est pas chiffrée hors de Tailscale. Ne l'utilise que sur un réseau de confiance.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "Ce qui va vers des tiers : les notifications",
+        paragraphs: [
+          "Si tu autorises les notifications, l'app te prévient quand un bot attend une décision ou qu'une pull request est prête. Elles passent par le service de notifications d'Expo, puis par Apple (APNs) sur iPhone ou Google (FCM) sur Android. C'est la seule donnée qui quitte tes appareils vers une entreprise autre que tes machines et tes fournisseurs.",
+        ],
+        bullets: [
+          "Ton jeton de notification. Pour l'obtenir, l'app envoie à Expo le jeton natif Apple (APNs) ou Google (FCM) de ton téléphone, avec les identifiants du projet et de l'app Yunoo. Elle range ensuite le jeton Expo sur chacune de tes machines avec la plateforme de ton téléphone (iOS ou Android), la langue de l'app (anglais ou français) et les types de notification que tu as choisis.",
+          "Dans chaque notification, envoyée par ta machine à Expo : le nom du bot, l'intitulé de la décision (la question que le bot te pose, coupée à 150 caractères) ou le titre de la pull request, le nombre d'éléments en attente, et les identifiants dont l'app a besoin pour ouvrir le bon écran.",
+          "Expo transmet la notification à Apple ou à Google, qui la livrent. Leurs politiques de confidentialité s'appliquent à ce qu'ils reçoivent.",
+          "Aucun autre texte de message, titre de fil ou code n'est dans une notification.",
+          "Désactive-les dans les réglages système de ton téléphone, ou choisis les types voulus dans Réglages → Notifications. Retirer une machine de l'app demande à cette machine d'oublier ton téléphone.",
+        ],
+      },
+      {
+        title: "Ce qui n'existe pas",
+        paragraphs: [],
+        bullets: [
+          "Aucune analyse d'usage ni suivi, ni dans les apps ni sur le serveur.",
+          "Aucun service de rapport de plantage. L'app n'envoie pas de rapports de plantage. Apple et Google peuvent te proposer leur propre partage de diagnostics dans les réglages de ton téléphone, ce qui est distinct de Yunoo.",
+          "Aucune publicité, aucun identifiant publicitaire, aucune vente ni cession de données.",
+          "Aucune mise à jour du code à distance. L'app mobile ne change que lorsque tu la mets à jour depuis l'App Store ou Google Play.",
+        ],
+      },
+      {
+        title: "L'app de bureau et le serveur",
+        paragraphs: [
+          "Même principe : pas d'analyse d'usage, pas de compte. Certaines choses accèdent au réseau d'elles-mêmes, sans identifiant. L'app de bureau demande à GitHub si une nouvelle version existe, 30 secondes après le lancement puis toutes les 4 heures ; Réglages → À propos → Mises à jour coupe la vérification périodique. Le serveur lit sur GitHub une liste de modèles connus et se rabat sur une copie fournie avec lui, et télécharge les tarifs des modèles (la liste de prix LiteLLM sur GitHub, mise en cache 24 heures). Si Réglages → Maintenance → Mises à jour est activé, le serveur demande aussi aux registres de paquets des fournisseurs d'agents si leurs outils en ligne de commande sont à jour.",
+          "Tu peux aussi envoyer des diagnostics (OpenTelemetry) vers un récepteur à toi, depuis Réglages → Maintenance → Diagnostics. C'est désactivé tant que tu ne le configures pas.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "Changements et questions",
+        paragraphs: [
+          "Quand cette page change, la date ci-dessus change avec elle, et l'historique est dans le dépôt. Pour une question, ouvre une issue sur GitHub depuis la page d'assistance. Pour signaler un problème de sécurité, utilise le signalement privé de vulnérabilités de GitHub.",
+        ],
+        bullets: [],
+      },
+    ],
+    supportLink: "Assistance",
+  },
+  support: {
+    title: "Assistance | Yunoo",
+    description:
+      "Comment obtenir de l'aide avec Yunoo : les issues GitHub, la documentation et la communauté.",
+    breadcrumb: "Assistance",
+    heading: "Assistance",
+    lead: "Ouvre une issue sur GitHub.",
+    leadBody:
+      "Yunoo se construit au grand jour et ses mainteneurs lisent les issues. C'est le moyen le plus rapide de les joindre, pour l'app de bureau, le serveur et l'app mobile.",
+    cards: [
+      {
+        title: "Demander de l'aide ou signaler un bug",
+        text: "Ouvre une issue. Dis ce que tu as fait, ce que tu attendais, ce qui s'est passé, et ta version de Yunoo (Réglages → À propos sur mobile et sur le bureau). Ne colle ni secrets ni code privé.",
+        button: "Ouvrir une issue",
+      },
+      {
+        title: "Lire la documentation",
+        text: "L'installation d'un serveur, l'appairage d'un téléphone, Tailscale, les notifications et les questions courantes sont dans le guide utilisateur.",
+        button: "Lire la doc",
+      },
+      {
+        title: "Parler aux autres utilisateurs",
+        text: "Le serveur Discord est l'endroit où utilisateurs et mainteneurs discutent.",
+        button: "Rejoindre le Discord",
+      },
+      {
+        title: "Signaler un problème de sécurité",
+        text: "N'ouvre pas d'issue publique. Utilise le signalement privé de vulnérabilités de GitHub, pour que le problème soit corrigé avant d'être public.",
+        button: "Signaler en privé",
+      },
+    ],
+    noEmail:
+      "Il n'y a pas d'adresse e-mail d'assistance : les issues GitHub sont le canal d'assistance.",
+    privacyNote: "Des questions sur tes données ? Lis la page de confidentialité.",
   },
 };

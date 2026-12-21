@@ -1,0 +1,60 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { breadcrumbJsonLd } from "../../lib/seo";
+import { DISCORD_URL, ISSUES_URL, SECURITY_REPORT_URL } from "../../lib/site";
+import { messagesFor } from "../../i18n";
+import { localeStaticPaths, localizedHref } from "../../i18n/locales";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props;
+const t = messagesFor(locale).support;
+const links = [ISSUES_URL, "/docs", DISCORD_URL, SECURITY_REPORT_URL];
+---
+
+<Layout
+  title={t.title}
+  description={t.description}
+  jsonLd={[
+    breadcrumbJsonLd([
+      { name: "Yunoo", path: localizedHref(locale, "/") },
+      { name: t.breadcrumb, path: localizedHref(locale, "/support") },
+    ]),
+  ]}
+  locale={locale}
+  localizedPath="/support"
+>
+  <div class="site-wrap support">
+    <header class="section-head">
+      <h1>{t.heading}</h1>
+      <p class="say"><b>{t.lead}</b> {t.leadBody}</p>
+    </header>
+
+    <div class="cards">
+      {t.cards.map((card, index) => (
+        <div class="card">
+          <h3>{card.title}</h3>
+          <p>{card.text}</p>
+          <a class={index === 0 ? "pill pill-white pill-lg" : "pill pill-lg"} href={links[index]} target={links[index]!.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer">{card.button}</a>
+        </div>
+      ))}
+    </div>
+
+    <p class="note">{t.noEmail} <a href={localizedHref(locale, "/privacy")}>{t.privacyNote}</a></p>
+  </div>
+</Layout>
+
+<style>
+  .support { padding-bottom: 140px; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 64px; }
+  .card { display: flex; flex-direction: column; align-items: flex-start; padding: 40px; }
+  .card h3 { font-size: 27px; font-weight: 550; letter-spacing: -0.03em; }
+  .card p { flex: 1; margin: 10px 0 28px; color: var(--mute); font-size: 16.5px; line-height: 1.5; }
+  .note { margin-top: 32px; color: var(--dim); font-size: 15px; }
+  .note a { color: var(--mute); text-decoration: underline; text-underline-offset: 3px; }
+
+  @media (max-width: 720px) {
+    .cards { grid-template-columns: minmax(0, 1fr); margin-top: 40px; }
+    .card { padding: 28px 24px; }
+  }
+</style>

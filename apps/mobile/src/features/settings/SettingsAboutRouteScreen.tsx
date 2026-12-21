@@ -1,15 +1,18 @@
-import { T, useGT } from "gt-react-native";
+import { T, useGT, useLocale } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+
+const SITE_URL = "https://code.yunoo.dev";
 
 export function SettingsAboutRouteScreen() {
   const gt = useGT();
@@ -32,6 +35,7 @@ export function SettingsAboutRouteScreen() {
 
 function AppSettingsSection() {
   const gt = useGT();
+  const sitePrefix = useLocale().startsWith("fr") ? "/fr" : "";
   const version = Constants.expoConfig?.version ?? "0.0.0";
   // Match app.config.ts's production fallback to avoid mislabeling builds as development.
   const variant = (Constants.expoConfig?.extra?.appVariant as string | undefined) ?? "production";
@@ -48,6 +52,16 @@ function AppSettingsSection() {
         icon="doc.on.doc"
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
+      />
+      <SettingsRow
+        icon="eye"
+        label={gt`Privacy`}
+        onPress={() => void tryOpenExternalUrl(`${SITE_URL}${sitePrefix}/privacy`)}
+      />
+      <SettingsRow
+        icon="questionmark.bubble"
+        label={gt`Support`}
+        onPress={() => void tryOpenExternalUrl(`${SITE_URL}${sitePrefix}/support`)}
       />
       <View className="flex-row items-center gap-4 p-4">
         <SymbolView
