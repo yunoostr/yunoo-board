@@ -10504,6 +10504,28 @@
   "28c0be74dd5fad3b": "Uppdatera arkiverade trådar",
   "ef5fd3138f95f318": "Kunde inte läsa in alla arkiv",
   "26a8e439cedbce61": "Läser in arkivet...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntar på dig"],
+        "other": [["count"], " väntar på dig"]
+      }
+    ]
+  ],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " tråd"],
+        "other": [["count"], " trådar"]
+      }
+    ]
+  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
+  "24f90de74cbd64d9": "Öppnar botens trådar, det som väntar på dig och dess ärenden",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -10512,6 +10534,7 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "b568cf1130ccdef9": "Synkroniserar…",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
@@ -10549,6 +10572,15 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "Trådar",
+  "69a244084699bb97": ["För dig ", ["count"]],
+  "a395164627414bbc": "För dig",
+  "9dd25eaeecf40fcf": "Ärenden",
+  "473079e2f7108687": [["name"], " har ingen annan tråd än."],
+  "4c31b35ec1fb2f38": ["Fler trådar på sidan för ", ["name"]],
+  "0a760591ba03dbcf": ["Inget från ", ["name"], " väntar på dig."],
+  "9e9120ff8e567da3": ["Inga ärenden för ", ["name"], "."],
+  "63542324dd86c2c8": "Botinställningar",
   "355c1fda8a1cc178": "Kunde inte köa uppgiften",
   "5ed58f4bd714f5b2": "Uppgiften kunde inte sparas i utkorgen.",
   "55c1f1fbda09abfe": ["Projekt: ", ["project"]],
@@ -10945,8 +10977,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -12465,6 +12495,7 @@
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",
   "a87c05459518cd4a": "Ett meddelande väntar fortfarande på att skickas från den här enheten. Skicka eller ta bort det först.",
   "7fa8a4d836b4d075": "Den här datorn har inga länkade datorer. Länka en i Inställningar på datorn eller webben.",
+  "9ce9596e5ba3cd0d": "Trådar, för dig, ärenden",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Ljud · ", ["size"]],

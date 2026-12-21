@@ -38,7 +38,14 @@ export function botPageTasks(
   offline: boolean,
 ): ReadonlyArray<BotThread> {
   const own = rootBotThreads(botThreads(shells, environmentId, botId));
-  return [...(offline ? own.map(lastKnown) : own)].sort(
+  return sortBotTasks(offline ? own.map(lastKnown) : own);
+}
+
+/** The bot page's order: the pinned tasks first, then those at work or waiting, then the finished ones, each group newest first. */
+export function sortBotTasks<Thread extends BotThread>(
+  threads: ReadonlyArray<Thread>,
+): ReadonlyArray<Thread> {
+  return [...threads].sort(
     (left, right) =>
       Number(right.pinnedAt != null) - Number(left.pinnedAt != null) ||
       Number(botTaskIsDone(left)) - Number(botTaskIsDone(right)) ||

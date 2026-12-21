@@ -153,6 +153,7 @@ import { ThreadHeader } from "./ThreadHeader";
 import { lastReadableReply } from "./thread-read-aloud";
 import { threadHeaderSubtitle } from "./thread-header-subtitle";
 import type { ThreadHeaderBot } from "./ThreadHeaderTitle";
+import { useBotHomeContent } from "../bots/bot-home";
 import { resumeThread } from "@yunoo/client-runtime/state/resume-thread";
 import {
   useAndroidWorkspaceBack,
@@ -697,11 +698,19 @@ function BotThreadRouteHeader(
   props: ComponentProps<typeof ThreadRouteHeader> & { readonly botId: BotId },
 ) {
   const { botId, ...headerProps } = props;
+  const navigation = useNavigation();
   const entry = useBot(props.thread.environmentId, botId);
+  const { isHome } = useBotHomeContent(props.thread.environmentId, botId, String(props.thread.id));
+  const openBotSheet = () =>
+    navigation.navigate("BotSheet", {
+      environmentId: String(props.thread.environmentId),
+      botId: String(botId),
+    });
   return (
     <ThreadRouteHeaderContent
       {...headerProps}
       bot={entry === null ? null : { environmentId: props.thread.environmentId, entry }}
+      {...(isHome && entry !== null ? { home: { onOpenBot: openBotSheet } } : {})}
     />
   );
 }
@@ -709,6 +718,8 @@ function BotThreadRouteHeader(
 function ThreadRouteHeaderContent(
   props: ComponentProps<typeof ThreadRouteHeader> & {
     readonly bot: ThreadHeaderBot | null;
+    /** The thread is the bot's chat: the role stands for the task, and the bot's sheet opens. */
+    readonly home?: { readonly onOpenBot: () => void };
   },
 ) {
   const gt = useGT();
@@ -725,6 +736,7 @@ function ThreadRouteHeaderContent(
     environmentLabel,
     originLabel,
     bot,
+    home,
     ...headerProps
   } = props;
   const projectTitle = project
@@ -734,6 +746,7 @@ function ThreadRouteHeaderContent(
     statusLabel,
     hasBot: bot !== null,
     needsDecision: Boolean(needsDecision(thread)),
+    botRole: home && bot ? bot.entry.bot.role.trim() : null,
     waitingLabel: gt`Waiting for your decision`,
     issueKey: thread.issues?.[0]?.displayKey,
     threadTitle: thread.title,
@@ -745,7 +758,7 @@ function ThreadRouteHeaderContent(
   return (
     <ThreadHeader
       {...headerProps}
-      chat={{ bot }}
+      chat={home ? { bot, onOpenBot: home.onOpenBot } : { bot }}
       title={bot ? bot.entry.bot.name : thread.title}
       subtitle={subtitle}
       subtitleAccent={statusLabel !== null && statusAccent}
