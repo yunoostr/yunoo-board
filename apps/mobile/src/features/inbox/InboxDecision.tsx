@@ -6,6 +6,7 @@ import {
   type InboxDraft,
   type SentInboxDecision,
   inboxAskText,
+  inboxQuestionContext,
   inboxReadyContext,
   inboxReplyPlaceholder,
   isRecommendedOption,
@@ -97,11 +98,18 @@ function useQuestionDecision(
   primaryLabel: string | null,
   send: Send,
   fail: (message: string) => void,
-): Decision & { readonly questions: ReadonlyArray<InboxDecisionQuestion> } {
+  /** The picks of a send that failed, as the web keeps them. */
+  restoredEdits: Record<string, PendingUserInputDraftAnswer> | undefined,
+): Decision & {
+  readonly questions: ReadonlyArray<InboxDecisionQuestion>;
+  readonly context: string | null;
+} {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
-  const [edits, setEdits] = useState<Record<string, PendingUserInputDraftAnswer>>({});
+  const [edits, setEdits] = useState<Record<string, PendingUserInputDraftAnswer>>(
+    restoredEdits ?? {},
+  );
   const drafts = seedUserInputDraftAnswers(item.questions, edits);
   const recommended = recommendedUserInputDrafts(
     item.questions,
@@ -115,17 +123,19 @@ function useQuestionDecision(
   const [first] = item.questions;
   const parts = userInputQuestionParts(item.questions);
   const answer = (answers: NonNullable<typeof recommendedAnswers>, text?: string) =>
-    send("answered", text === undefined ? undefined : { text }, () =>
+    send("answered", text === undefined ? { edits } : { edits, text }, () =>
       respond({
         environmentId,
         input: { threadId: item.threadId, requestId: item.requestId, answers },
       }),
     );
   return {
+    context: inboxQuestionContext(item, parts),
     questions: item.questions.map((question, index) => ({
       id: question.id,
       title: parts.questions[index]?.title ?? question.question,
       context: parts.questions[index]?.context ?? null,
+      multiSelect: question.multiSelect === true,
       options: question.options.map((option) => ({
         label: optionTitle(option.label),
         description: option.description === option.label ? "" : option.description,
@@ -174,7 +184,7 @@ function useQuestionDecision(
     stop: {
       label: gt`Stop`,
       onPress: () =>
-        void send("stopped", undefined, () =>
+        void send("stopped", { edits }, () =>
           interrupt({ environmentId, input: { threadId: item.threadId } }),
         ),
     },
@@ -405,6 +415,7 @@ function useDecisionFrame(
     context: context.trim() === "" || context.trim() === ask.question.trim() ? null : context,
     placeholder: inboxReplyPlaceholder(item, botName, m),
     restored: failed?.draft?.text,
+    restoredEdits: failed?.draft?.edits,
     send,
     openLink,
     error,
@@ -470,10 +481,11 @@ function QuestionDecision({ entry, item, layout, botName, onSent }: KindProps<In
     frame.ask.primaryLabel,
     frame.send,
     frame.fail,
+    frame.restoredEdits,
   );
   return (
     <DecisionBody
-      frame={{ ...frame, context: userInputQuestionParts(item.questions).context }}
+      frame={{ ...frame, context: decision.context }}
       decision={decision}
       layout={layout}
       questions={decision.questions}

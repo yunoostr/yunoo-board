@@ -435,7 +435,8 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     assert.strictEqual(badgeCount, 3);
     const question = items.find((item) => item.kind === "question");
     assert.strictEqual(question?.botId, "ada");
-    assert.strictEqual(question?.summary, "Which database should the cache use?");
+    // The bot wrote nothing before asking: no context.
+    assert.strictEqual(question?.summary, "");
     assert.strictEqual(question?.responseCapability, "live");
     assert.deepStrictEqual(
       question?.questions[0]?.options.map((option) => option.label),
@@ -738,6 +739,50 @@ it.effect("keeps only the 100 latest decisions", () =>
     const rows = yield* sql<{ readonly n: number }>`SELECT COUNT(*) AS n FROM inbox_decided_items`;
     assert.strictEqual(rows[0]?.n, 100);
   }).pipe(Effect.provide(layerStore)),
+);
+
+const say = Effect.fn(function* ({ threadId }: TestThread, runId: RunId, text: string) {
+  yield* apply({
+    id: EventId.make(`event:${runId}:say`),
+    type: "message.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      createdBy: "agent",
+      creationSource: "provider",
+      id: MessageId.make(`message:${runId}:say`),
+      threadId,
+      runId,
+      nodeId: null,
+      role: "assistant",
+      text,
+      attachments: [],
+      streaming: false,
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+});
+
+it.effect("takes a question's context from what its bot wrote just before asking", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("context", { botId: BotId.make("ada") });
+    yield* say(ada, ada.runId, "COU-875 is merged (PR #367).\n\n- No Firefox ticket is running.");
+    yield* askQuestion(ada, "context");
+    const bea = yield* createThread("other-run", { botId: BotId.make("bea") });
+    yield* say(bea, RunId.make("run:earlier"), "An answer from an earlier run.");
+    yield* askQuestion(bea, "other-run");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const { items } = yield* inbox.list;
+    const summaryOf = (botId: string) => items.find((item) => item.botId === botId)?.summary;
+    assert.strictEqual(
+      summaryOf("ada"),
+      "COU-875 is merged (PR #367).\n\n- No Firefox ticket is running.",
+    );
+    assert.strictEqual(summaryOf("bea"), "");
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 const finishRun = Effect.fn(function* (

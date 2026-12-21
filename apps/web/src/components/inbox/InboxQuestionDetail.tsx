@@ -16,6 +16,7 @@ import {
   isRecommendedOption,
   optionTitle,
   recommendedUserInputDrafts,
+  inboxQuestionContext,
   userInputQuestionParts,
 } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
@@ -206,6 +207,7 @@ export function InboxQuestionDetail(props: {
   const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
   const [first] = item.questions;
   const parts = userInputQuestionParts(item.questions);
+  const context = inboxQuestionContext(item, parts);
 
   const stop = async () => {
     if (sending) return;
@@ -220,8 +222,8 @@ export function InboxQuestionDetail(props: {
 
   return (
     <div className="flex flex-col gap-6">
-      {parts.context === null ? null : (
-        <QuestionContext text={parts.context} environmentId={props.environmentId} />
+      {context === null ? null : (
+        <QuestionContext text={context} environmentId={props.environmentId} />
       )}
       {item.questions.map((question, index) => (
         <QuestionBlock

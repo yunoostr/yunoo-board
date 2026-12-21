@@ -13,6 +13,7 @@ import {
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { type PendingUserInput } from "../../session-logic";
+import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import type { PendingUserInputDraftAnswer } from "@yunoo/client-runtime/state/pending-user-input";
 import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import { CheckboxMark } from "../ui/checkbox";
@@ -221,6 +222,13 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       .join(" "),
   );
   const questionTextAlign = promptDirection === "rtl" ? "text-right" : "text-left";
+  // As in the inbox: the question in large type, the context before it small, once.
+  const parts = userInputQuestionParts(prompt.questions);
+  const activePart = parts.questions.find((part) => part.id === activeQuestion.id);
+  const activeTitle = activePart?.title ?? activeQuestion.question;
+  const activeContext = [parts.context, activePart?.context ?? null]
+    .filter((text) => text !== null)
+    .join("\n\n");
 
   return (
     <Collapsible
@@ -256,9 +264,9 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               <ComposerBanner.Separator />
               <span
                 className={cn("min-w-0 flex-1 truncate text-secondary-label", questionTextAlign)}
-                dir={markdownProseDirection(activeQuestion.question)}
+                dir={markdownProseDirection(activeTitle)}
               >
-                {activeQuestion.question}
+                {activeTitle}
               </span>
             </>
           ) : null}
@@ -295,13 +303,21 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       <CollapsiblePanel>
         <ComposerBanner.Scroll>
           <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5">
-            <ChatMarkdown
-              text={activeQuestion.question}
-              cwd={cwd}
-              threadRef={threadRef}
-              lineBreaks
-              className={cn("pt-0.5 text-foreground/85", questionTextAlign)}
-            />
+            {activeContext === "" ? null : (
+              <ChatMarkdown
+                text={activeContext}
+                cwd={cwd}
+                threadRef={threadRef}
+                lineBreaks
+                className={cn("pt-0.5 text-xs text-muted-foreground", questionTextAlign)}
+              />
+            )}
+            <p
+              className={cn("pt-0.5 text-sm font-medium text-foreground", questionTextAlign)}
+              dir={markdownProseDirection(activeTitle)}
+            >
+              {activeTitle}
+            </p>
             {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}
             <div className="-ms-2 mt-1.5 sm:-ms-1.5">
               {activeQuestion.options.map((option, index) => {

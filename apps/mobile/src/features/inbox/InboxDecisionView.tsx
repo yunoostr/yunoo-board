@@ -37,6 +37,8 @@ export interface InboxDecisionQuestion {
   /** Markdown: context of this question alone. */
   readonly context: string | null;
   readonly options: ReadonlyArray<InboxDecisionOption>;
+  /** Several options can be picked: each option is a checkbox, not a radio. */
+  readonly multiSelect: boolean;
   readonly onSelect: (index: number) => void;
 }
 
@@ -79,6 +81,7 @@ function DecisionButton(props: {
 
 function OptionCard(props: {
   readonly option: InboxDecisionOption;
+  readonly multiSelect: boolean;
   readonly disabled: boolean;
   readonly onPress: () => void;
 }) {
@@ -86,7 +89,7 @@ function OptionCard(props: {
   const { option } = props;
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={props.multiSelect ? "checkbox" : "radio"}
       accessibilityLabel={option.label}
       accessibilityState={{ checked: option.selected, disabled: props.disabled }}
       disabled={props.disabled}
@@ -223,7 +226,7 @@ export function InboxDecisionView(props: {
       {props.context === null ? null : (
         <SelectableMarkdownText
           markdown={props.context}
-          textStyle={styles.nativeTextStyle}
+          textStyle={styles.contextTextStyle}
           onLinkPress={props.onOpenLink}
         />
       )}
@@ -232,7 +235,7 @@ export function InboxDecisionView(props: {
           {question.context === null ? null : (
             <SelectableMarkdownText
               markdown={question.context}
-              textStyle={styles.nativeTextStyle}
+              textStyle={styles.contextTextStyle}
               onLinkPress={props.onOpenLink}
             />
           )}
@@ -246,6 +249,7 @@ export function InboxDecisionView(props: {
             <OptionCard
               key={option.label}
               option={option}
+              multiSelect={question.multiSelect}
               disabled={disabled}
               onPress={() => question.onSelect(index)}
             />

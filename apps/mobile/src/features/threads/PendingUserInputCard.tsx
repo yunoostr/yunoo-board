@@ -1,6 +1,7 @@
 import { Button } from "../../components/ui/Button";
 import { QuestionAttachments } from "./QuestionAttachments";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@yunoo/contracts";
+import { userInputQuestionParts } from "@yunoo/client-runtime/state/inbox";
 import type { ThreadUserInputQuestion } from "@yunoo/client-runtime/state/thread-requests";
 import {
   markdownProseDirection,
@@ -84,6 +85,8 @@ function QuestionText(props: {
   readonly workspaceRoot: string | null;
   readonly setDirection: TextDirection | undefined;
   readonly preserveSoftBreaks?: boolean;
+  /** Small and muted, for the context before a question. */
+  readonly context?: boolean;
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
@@ -109,7 +112,7 @@ function QuestionText(props: {
   return (
     <SelectableMarkdownText
       markdown={markdown}
-      textStyle={styles.nativeTextStyle}
+      textStyle={props.context === true ? styles.contextTextStyle : styles.nativeTextStyle}
       writingDirection={markdownProseDirection(markdown)}
       // Android's renderer aligns relative to each paragraph's direction.
       textAlign={
@@ -123,6 +126,7 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
+  const parts = userInputQuestionParts(props.pendingUserInput.questions);
   const questionCount = props.pendingUserInput.questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
@@ -283,8 +287,23 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             </T>
           </Text>
         ) : null}
-        {props.pendingUserInput.questions.map((question) => {
+        {parts.context === null ? null : (
+          <QuestionText
+            markdown={parts.context}
+            environmentId={props.environmentId}
+            threadId={props.threadId}
+            workspaceRoot={props.workspaceRoot}
+            setDirection={setDirection}
+            preserveSoftBreaks
+            context
+          />
+        )}
+        {props.pendingUserInput.questions.map((question, index) => {
           const draft = props.drafts[question.id];
+          // As in the inbox: the question in large type, the context before it small, once.
+          const questionPart = parts.questions[index];
+          const title = questionPart?.title ?? question.question;
+          const ownContext = questionPart?.context ?? null;
           return (
             <View key={question.id} className="gap-2 pt-1">
               <Text
@@ -293,14 +312,24 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
               >
                 {question.header}
               </Text>
-              <QuestionText
-                markdown={question.question}
-                environmentId={props.environmentId}
-                threadId={props.threadId}
-                workspaceRoot={props.workspaceRoot}
-                setDirection={setDirection}
-                preserveSoftBreaks
-              />
+              {ownContext === null ? null : (
+                <QuestionText
+                  markdown={ownContext}
+                  environmentId={props.environmentId}
+                  threadId={props.threadId}
+                  workspaceRoot={props.workspaceRoot}
+                  setDirection={setDirection}
+                  preserveSoftBreaks
+                  context
+                />
+              )}
+              <Text
+                accessibilityRole="header"
+                className="font-yunoo-bold text-lg text-foreground"
+                style={proseDirectionStyle(title, setDirection)}
+              >
+                {title}
+              </Text>
               <View className="gap-2">
                 {question.options.map((option) => {
                   const optionValue = option.value ?? option.label.trim();

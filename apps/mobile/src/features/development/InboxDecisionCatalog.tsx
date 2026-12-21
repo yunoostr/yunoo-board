@@ -50,32 +50,36 @@ const question = entry(
   }),
 );
 
-// Agents often put the question in `header` and repeat one paragraph of context in each `question`.
+// A bot's message before its questions, and questions that start with the same context: as
+// ClaudeAdapterV2 maps AskUserQuestion, each question's text is its id.
 const CONTEXT =
-  "COU-875 is merged ([PR #367](https://github.com/acme/app/pull/367)). The coordinator thread is gone, and no Firefox ticket is running.";
-const questionsBackwards = entry(
+  "COU-875 is merged ([PR #367](https://github.com/acme/app/pull/367)). The coordinator thread is gone.";
+const START = `${CONTEXT} Do I start the remaining tickets?`;
+const REPORT = `${CONTEXT} Do I send the final report to Hugo?`;
+const questionsWithContext = entry(
   decode({
     ...base,
-    id: "catalog-questions-backwards",
+    id: "catalog-questions-context",
     kind: "question",
-    requestId: "catalog-request-backwards",
+    requestId: "catalog-request-context",
     responseCapability: "live",
-    summary: CONTEXT,
+    summary:
+      "Where things stand:\n\n- **COU-876** and **COU-873** have no thread\n- No Firefox ticket is running",
     questions: [
       {
-        id: "q1",
-        header: "Do I start the remaining tickets?",
-        question: CONTEXT,
+        id: START,
+        header: "Tickets",
+        question: START,
+        multiSelect: true,
         options: [
-          { label: "Yes, one thread each", description: "Yes, one thread each" },
-          { label: "COU-876 only", description: "COU-876 only" },
-          { label: "No, I wait", description: "No, I wait" },
+          { label: "COU-876", description: "COU-876" },
+          { label: "COU-873", description: "COU-873" },
         ],
       },
       {
-        id: "q2",
-        header: "Final report to Hugo",
-        question: CONTEXT,
+        id: REPORT,
+        header: "Report",
+        question: REPORT,
         options: [
           { label: "Once the Firefox tickets ship", description: "Once the Firefox tickets ship" },
           { label: "No report", description: "No report" },
@@ -178,8 +182,8 @@ export function InboxDecisionCatalog() {
       <Fiche title="Question">
         <InboxDecision entry={question} layout="stack" botName={botName} />
       </Fiche>
-      <Fiche title="Questions written backwards">
-        <InboxDecision entry={questionsBackwards} layout="stack" botName={botName} />
+      <Fiche title="Questions with context">
+        <InboxDecision entry={questionsWithContext} layout="stack" botName={botName} />
       </Fiche>
       <Fiche title="Approval">
         <InboxDecision entry={approval} layout="stack" botName={botName} />

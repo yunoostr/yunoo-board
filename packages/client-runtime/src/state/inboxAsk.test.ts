@@ -6,8 +6,9 @@ import { inboxAskText, userInputQuestionParts } from "./inboxAsk.ts";
 
 type Question = InboxQuestionItem["questions"][number];
 
-const question = (id: string, header: string, text: string): Question => ({
-  id,
+// As ClaudeAdapterV2 maps AskUserQuestion: the question text is its id, so no two are equal.
+const claude = (header: string, text: string): Question => ({
+  id: text,
   header,
   question: text,
   options: [{ label: "Yes", description: "Yes" }],
@@ -16,74 +17,100 @@ const question = (id: string, header: string, text: string): Question => ({
 const decodeQuestionItem = Schema.decodeSync(InboxQuestionItem);
 
 const CONTEXT =
-  "COU-875 is merged (PR #367). The coordinator thread is gone. COU-876 and COU-873 have no thread.";
+  "COU-875 est mergé (PR #367). Le fil coordinateur et le fil de COU-873 n'existent plus. COU-876 et COU-873 n'ont pas de fil, et aucun ticket Firefox n'est en cours.";
 
 describe("userInputQuestionParts", () => {
   it("keeps a well-filled question and hides its label", () => {
-    expect(userInputQuestionParts([question("q1", "Logs", "Keep 14 days of logs?")])).toEqual({
+    expect(userInputQuestionParts([claude("Logs", "Je garde 14 jours de logs ?")])).toEqual({
       context: null,
-      questions: [{ id: "q1", title: "Keep 14 days of logs?", context: null }],
-    });
-  });
-
-  it("asks the header when the agent put the question there and the context in the question", () => {
-    const report = "New article B004.\n\n- Preview: https://acme.dev/preview\n- Angle: the checks";
-    expect(userInputQuestionParts([question("q1", "Do I publish B004?", report)])).toEqual({
-      context: null,
-      questions: [{ id: "q1", title: "Do I publish B004?", context: report }],
-    });
-  });
-
-  it("shows the context once when every question repeats it", () => {
-    expect(
-      userInputQuestionParts([
-        question("q1", "Do I start the remaining tickets?", CONTEXT),
-        question("q2", "Final report to Hugo", CONTEXT),
-      ]),
-    ).toEqual({
-      context: CONTEXT,
       questions: [
-        { id: "q1", title: "Do I start the remaining tickets?", context: null },
-        { id: "q2", title: "Final report to Hugo", context: null },
+        { id: "Je garde 14 jours de logs ?", title: "Je garde 14 jours de logs ?", context: null },
       ],
     });
   });
 
-  it("keeps the question when both fields ask one", () => {
-    expect(userInputQuestionParts([question("q1", "Merge?", "Do I merge PR #42?")])).toEqual({
-      context: null,
-      questions: [{ id: "q1", title: "Do I merge PR #42?", context: null }],
+  it("shows once the context each question starts with, and asks what follows it", () => {
+    const start = `${CONTEXT} Je lance les tickets qui restent ?`;
+    const report = `${CONTEXT}\n\nRapport final à Hugo : je l'envoie quand ?`;
+    expect(userInputQuestionParts([claude("Tickets", start), claude("Rapport", report)])).toEqual({
+      context: CONTEXT,
+      questions: [
+        { id: start, title: "Je lance les tickets qui restent ?", context: null },
+        { id: report, title: "Rapport final à Hugo : je l'envoie quand ?", context: null },
+      ],
     });
+  });
+
+  it("asks the header when the text is only context", () => {
+    const report =
+      "Article neuf B004.\n\n- Aperçu : https://countact.fr/preview\n- Questions ouvertes : un rapport ou deux ?\n- Angle : les vérifications.";
+    expect(userInputQuestionParts([claude("Je publie B004", report)]).questions[0]).toEqual({
+      id: report,
+      title: "Je publie B004",
+      context: report,
+    });
+  });
+
+  it("does not take a list item ending with a question mark for the question", () => {
+    const report = "Article neuf B004.\n\n- Questions ouvertes : un rapport ou deux ?";
+    expect(userInputQuestionParts([claude("Publication", report)]).questions[0]?.title).toBe(
+      "Publication",
+    );
+  });
+
+  it("splits the context of one question from the question at its end", () => {
+    const text = `${CONTEXT}\n\nJe lance les tickets qui restent ?`;
+    expect(userInputQuestionParts([claude("Tickets", text)]).questions[0]).toEqual({
+      id: text,
+      title: "Je lance les tickets qui restent ?",
+      context: CONTEXT,
+    });
+  });
+
+  it("keeps a short request without a question mark", () => {
+    expect(
+      userInputQuestionParts([claude("Cache", "Pick a cache strategy")]).questions[0]?.title,
+    ).toBe("Pick a cache strategy");
+  });
+
+  it("asks each header when the questions repeat the same text, as Codex allows", () => {
+    const parts = userInputQuestionParts([
+      { ...claude("Je lance les tickets qui restent ?", CONTEXT), id: "tickets" },
+      { ...claude("Rapport final à Hugo", CONTEXT), id: "report" },
+    ]);
+    expect(parts.context).toBe(CONTEXT);
+    expect(parts.questions.map((part) => [part.title, part.context])).toEqual([
+      ["Je lance les tickets qui restent ?", null],
+      ["Rapport final à Hugo", null],
+    ]);
   });
 
   it("keeps different questions apart", () => {
     expect(
       userInputQuestionParts([
-        question("q1", "Cache", "Where to cache?"),
-        question("q2", "TTL", "How long?"),
+        claude("Cache", "Where to cache?"),
+        claude("TTL", "How long?"),
       ]).questions.map((part) => part.title),
     ).toEqual(["Where to cache?", "How long?"]);
   });
 });
 
-it("titles an item with the question, not the context the agent put in its place", () => {
+it("titles an item with the question, not the context the agent put before it", () => {
+  const start = `${CONTEXT} Je lance les tickets qui restent ?`;
   const item = decodeQuestionItem({
     id: "i1",
     threadId: "t1",
     botId: null,
     projectId: "p1",
     title: "COU-875",
-    summary: CONTEXT,
+    summary: "",
     createdAt: "2026-01-01T10:00:00.000Z",
     readAt: null,
     doneAt: null,
     kind: "question",
     requestId: "r1",
     ask: { type: "answer" },
-    questions: [
-      question("q1", "Do I start the remaining tickets?", CONTEXT),
-      question("q2", "Final report to Hugo", CONTEXT),
-    ],
+    questions: [claude("Tickets", start), claude("Rapport", `${CONTEXT} Un rapport à Hugo ?`)],
   });
-  expect(inboxAskText(item, () => null).question).toBe("Do I start the remaining tickets?");
+  expect(inboxAskText(item, () => null).question).toBe("Je lance les tickets qui restent ?");
 });

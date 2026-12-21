@@ -9,55 +9,110 @@ export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(labe
 /** The label without the "(Recommended)" mark the agent appends. */
 export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();
 
-type UserInputQuestion = InboxQuestionItem["questions"][number];
-
-/**
- * Agents often fill AskUserQuestion backwards: the question in `header`, a paragraph of context in
- * `question`. `header` then ends with a question mark, and `question` does not read as one line.
- */
-const asksInHeader = (question: UserInputQuestion) =>
-  question.header.trim().endsWith("?") &&
-  (!question.question.trim().endsWith("?") || question.question.includes("\n"));
+/** The fields of a question to the user that say what it asks: inbox items and thread cards alike. */
+interface UserInputQuestionText {
+  readonly id: string;
+  readonly header: string;
+  readonly question: string;
+}
 
 /** What a question asks, in large type, and the context it came with, shown small. */
 export interface UserInputQuestionPart {
   readonly id: string;
   readonly title: string;
-  /** Context of this question alone; null when it has none or shares the item's context. */
+  /** Markdown: context of this question alone; null when it has none. */
   readonly context: string | null;
 }
 
 export interface UserInputQuestionParts {
-  /** Context every question shares, shown once above them. */
+  /** Markdown: the context every question starts with, shown once above them. */
   readonly context: string | null;
   readonly questions: ReadonlyArray<UserInputQuestionPart>;
 }
 
+/** Where each sentence of a text ends: after `.`, `!`, `?` or `…` and a space, or at a line break. */
+const SENTENCE_END = /[.!?…](?=\s)|\n/g;
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/** The leading sentences all texts share, or "" when they share none. */
+function sharedLead(texts: ReadonlyArray<string>): string {
+  const [first, ...others] = texts;
+  if (first === undefined || others.length === 0) return "";
+  let length = 0;
+  while (
+    length < first.length &&
+    others.every((text) => text.length > length && text[length] === first[length])
+  ) {
+    length += 1;
+  }
+  if (others.every((text) => text.length === length) && length === first.length) return first;
+  // Back to the end of the last whole sentence.
+  let end = 0;
+  for (const match of first.slice(0, length + 1).matchAll(SENTENCE_END)) {
+    if (match.index < length) end = match.index + 1;
+  }
+  return first.slice(0, end);
+}
+
 /**
- * Which text of each question is the question and which is context. Several questions with the
- * same `question` text share it as context and ask their `header`. A `header` that is only a label
+ * The question in a text and the context before it. The question is the text's last line, or its
+ * last sentence, when it asks something and is not a list item. A text that asks nothing is
+ * context, and the header names the question.
+ */
+function splitQuestion(
+  text: string,
+  header: string,
+): { readonly title: string; readonly context: string | null } {
+  const body = text.trim();
+  if (body === "") return { title: header, context: null };
+  const lineStart = body.lastIndexOf("\n") + 1;
+  const line = body.slice(lineStart);
+  let start = 0;
+  for (const match of line.matchAll(SENTENCE_END)) {
+    if (match.index < line.length - 1) start = match.index + 1;
+  }
+  const last = line.slice(start).trim();
+  const before = (body.slice(0, lineStart) + line.slice(0, start)).trim();
+  if (!LIST_ITEM.test(line) && last.endsWith("?")) {
+    return { title: last, context: before === "" ? null : before };
+  }
+  // A short line that asks without a question mark ("Pick a cache strategy").
+  if (lineStart === 0 && start === 0 && body.length <= 160) return { title: body, context: null };
+  return { title: header, context: body };
+}
+
+/**
+ * Which text of each question is the question and which is context. Agents put context in
+ * `question`, sometimes the same paragraphs ahead of every question, and the question itself in
+ * `header` or after the context. The shared paragraphs show once; a `header` that is only a label
  * ("Logs") is never shown.
  */
 export function userInputQuestionParts(
-  questions: ReadonlyArray<UserInputQuestion>,
+  questions: ReadonlyArray<UserInputQuestionText>,
 ): UserInputQuestionParts {
-  const [first] = questions;
-  const shared =
-    first !== undefined &&
-    questions.length > 1 &&
-    questions.every((question) => question.question === first.question)
-      ? first.question
-      : null;
+  const shared = sharedLead(questions.map((question) => question.question.trim()));
   return {
-    context: shared,
-    questions: questions.map((question) =>
-      shared !== null
-        ? { id: question.id, title: question.header, context: null }
-        : asksInHeader(question)
-          ? { id: question.id, title: question.header, context: question.question }
-          : { id: question.id, title: question.question, context: null },
-    ),
+    context: shared.trim() === "" ? null : shared.trim(),
+    questions: questions.map((question) => ({
+      id: question.id,
+      ...splitQuestion(question.question.trim().slice(shared.length), question.header),
+    })),
   };
+}
+
+/**
+ * The context shown once above a bot's questions, in Markdown: what the bot wrote just before
+ * asking, then what every question starts with. Null when there is none.
+ */
+export function inboxQuestionContext(
+  item: InboxQuestionItem,
+  parts: UserInputQuestionParts,
+): string | null {
+  const summary = item.summary.trim();
+  // An item built before the server kept the bot's message has the first question as summary.
+  const message = summary === "" || summary === item.questions[0]?.question.trim() ? null : summary;
+  const context = [message, parts.context].filter((text) => text !== null).join("\n\n");
+  return context === "" ? null : context;
 }
 
 /** The bot's name, or null when it is unknown. */
