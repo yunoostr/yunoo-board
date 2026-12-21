@@ -136,8 +136,12 @@ const runEnded = (run: OrchestrationV2Run, status: "completed" | "failed" | "int
     } satisfies OrchestrationV2DomainEvent;
   });
 
-/** A pending question in `run`, then its card. */
-const asked = (run: OrchestrationV2Run, requestId: RuntimeRequestId) =>
+/** A pending question in `run`, or an approval for a command, then its card. */
+const asked = (
+  run: OrchestrationV2Run,
+  requestId: RuntimeRequestId,
+  kind: "user_input" | "command" = "user_input",
+) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     const question = {
@@ -151,7 +155,7 @@ const asked = (run: OrchestrationV2Run, requestId: RuntimeRequestId) =>
         nodeId: run.rootNodeId!,
         providerTurnId: null,
         nativeRequestRef: null,
-        kind: "user_input",
+        kind,
         status: "pending",
         responseCapability: { type: "message" },
         createdAt: now,
@@ -180,16 +184,25 @@ const asked = (run: OrchestrationV2Run, requestId: RuntimeRequestId) =>
         startedAt: now,
         completedAt: null,
         updatedAt: now,
-        type: "user_input_request",
         requestId,
-        questions: [
-          {
-            id: "step",
-            header: "Step",
-            question: "Page Up and Page Down: 10 years or 1?",
-            options: [],
-          },
-        ],
+        ...(kind === "command"
+          ? {
+              type: "approval_request" as const,
+              requestKind: "command" as const,
+              prompt: "rm -rf dist",
+              reason: "Clean the old build",
+            }
+          : {
+              type: "user_input_request" as const,
+              questions: [
+                {
+                  id: "step",
+                  header: "Step",
+                  question: "Page Up and Page Down: 10 years or 1?",
+                  options: [],
+                },
+              ],
+            }),
       },
     } satisfies OrchestrationV2DomainEvent;
     return [question, card] as const;
@@ -600,6 +613,61 @@ it.effect("a thread that resumes on its own after a usage limit reports its fini
     assert.deepEqual(
       (yield* reports).map((message) => message.notification?.outcome),
       ["failed", "completed"],
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a copy or side chat reports only when the main chat wrote in it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const launched = ThreadId.make("thread:launched");
+    const launchedRun = yield* createThread(launched, "Clamp", main, "Clamp the years");
+    yield* play(yield* runEnded(launchedRun, "completed"));
+    const fork = (targetThreadId: ThreadId, by: "user" | "main", sideChat = false) =>
+      orchestrator.dispatch({
+        type: "thread.fork",
+        commandId: CommandId.make(`fork:${targetThreadId}`),
+        sourceThreadId: launched,
+        targetThreadId,
+        sourcePoint: { type: "run", runId: launchedRun.id },
+        ...(sideChat ? { sideChat: true } : {}),
+        createdBy: by === "user" ? "user" : "agent",
+        creationSource: by === "user" ? "web" : "mcp",
+      });
+    /** Starts a run in `threadId` with a message, then has it wait for the user. */
+    const waits = (
+      threadId: ThreadId,
+      kind: "user_input" | "command",
+      from: ThreadId | undefined,
+    ) =>
+      Effect.gen(function* () {
+        yield* send(threadId, "Carry on", from);
+        const run = (yield* projections.getThreadRecords(threadId, ["runs"])).runs.at(-1)!;
+        yield* play(...(yield* asked(run, RuntimeRequestId.make(`request:${threadId}`), kind)));
+      });
+
+    // The user's copy and side chat still answer to the main chat, but it did not start them.
+    const copy = ThreadId.make("thread:user-copy");
+    yield* fork(copy, "user");
+    assert.deepEqual((yield* orchestrator.getThreadShell(copy))?.spawnedBy, { threadId: main });
+    yield* waits(copy, "user_input", undefined);
+    const side = ThreadId.make("thread:side-chat");
+    yield* fork(side, "user", true);
+    yield* waits(side, "command", undefined);
+    // A copy the main chat made and wrote in reports like the thread it copies.
+    const mainCopy = ThreadId.make("thread:main-copy");
+    yield* fork(mainCopy, "main");
+    yield* waits(mainCopy, "user_input", main);
+
+    assert.deepEqual(
+      (yield* reports).map((message) =>
+        message.notification?.source.kind === "subagent"
+          ? `${message.notification.source.childThreadId} ${message.notification.outcome}`
+          : "",
+      ),
+      [`${launched} completed`, `${mainCopy} updated`],
     );
   }).pipe(Effect.provide(layerTest)),
 );

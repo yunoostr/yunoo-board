@@ -1,5 +1,6 @@
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as BotMail from "../../bots/BotMail.ts";
+import * as BotMailTestkit from "../../bots/BotMail.testkit.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -62,7 +63,7 @@ import * as PeerLinkRequests from "../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../peer/PeerLinks.ts";
 
 const layerOrchestratorToolkit = McpHttpServer.layerOrchestratorToolkit.pipe(
-  Layer.provide(BotMail.layerWithoutChains),
+  Layer.provide(BotMailTestkit.layerWithoutChains),
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
 );
@@ -89,7 +90,7 @@ const layerThreadToolkitNeedingMail = McpHttpServer.layerThreadToolkit.pipe(
   ),
 );
 const layerThreadToolkit = layerThreadToolkitNeedingMail.pipe(
-  Layer.provide(BotMail.layerWithoutChains),
+  Layer.provide(BotMailTestkit.layerWithoutChains),
 );
 
 const threadId = ThreadId.make("mcp-core-thread");

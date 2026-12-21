@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import * as BotMail from "../bots/BotMail.ts";
+import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { AgentScope } from "@yunoo/shared/AgentScope";
 import {
   CommandId,
@@ -1990,7 +1990,7 @@ it.effect.each([
         Layer.provideMerge(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
       );
       const layerMcp = McpHttpServer.layerOrchestratorToolkit.pipe(
-        Layer.provide(BotMail.layerWithoutChains),
+        Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),

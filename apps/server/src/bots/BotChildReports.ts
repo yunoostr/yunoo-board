@@ -54,6 +54,16 @@ const make = Effect.gen(function* () {
     }
     const bot = yield* bots.get(thread.botId);
     if (bot.mainThreadId !== parentId) return null;
+    // A copy or a side chat of a thread the main chat started keeps its launcher, but the main
+    // chat started it only if it wrote in it: the user's copies and side chats report nothing.
+    if (
+      thread.lineage.relationshipToParent === "fork" &&
+      !(yield* projections.getThreadRecords(thread.id, ["messages"], {
+        messageRoles: ["user"],
+      })).messages.some((message) => message.senderThreadId === parentId)
+    ) {
+      return null;
+    }
     const main = yield* projections.getThreadShell(parentId);
     return main === null || main.archivedAt !== null || main.deletedAt !== null ? null : parentId;
   });
