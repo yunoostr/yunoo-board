@@ -313,7 +313,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
               />
             )}
             <p
-              className={cn("pt-0.5 text-sm font-medium text-foreground", questionTextAlign)}
+              className={cn("pt-0.5 text-base font-semibold text-foreground", questionTextAlign)}
               dir={markdownProseDirection(activeTitle)}
             >
               {activeTitle}

@@ -229,7 +229,7 @@ it("asks the question in large type, with the context the agent wrote before it 
     />,
   );
   const title = screen.getByText("Do I start the remaining tickets?", { exact: true });
-  await expect.element(title).toHaveClass("font-medium");
+  await expect.element(title).toHaveClass("font-semibold");
   const small = screen.getByText(context).element();
   expect(small.closest(".text-muted-foreground")).not.toBeNull();
   expect(small.compareDocumentPosition(title.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
