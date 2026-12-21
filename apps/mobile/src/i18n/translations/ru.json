@@ -11379,6 +11379,32 @@
   "28c0be74dd5fad3b": "Обновить архивные треды",
   "ef5fd3138f95f318": "Не удалось загрузить все архивы",
   "26a8e439cedbce61": "Загрузка архива...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ждёт вас"],
+        "other": [["count"], " ждут вас"],
+        "few": [["count"], " ждут вас"],
+        "many": [["count"], " ждут вас"]
+      }
+    ]
+  ],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " тред"],
+        "few": [["count"], " треда"],
+        "many": [["count"], " тредов"],
+        "other": [["count"], " треда"]
+      }
+    ]
+  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
+  "24f90de74cbd64d9": "Открывает треды бота, то, что ждёт вас, и его задачи",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -11387,6 +11413,7 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "b568cf1130ccdef9": "Синхронизация…",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
@@ -11424,6 +11451,15 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "Треды",
+  "69a244084699bb97": ["Для вас ", ["count"]],
+  "a395164627414bbc": "Для вас",
+  "9dd25eaeecf40fcf": "Задачи",
+  "473079e2f7108687": ["У ", ["name"], " пока нет других тредов."],
+  "4c31b35ec1fb2f38": ["Больше тредов на странице ", ["name"]],
+  "0a760591ba03dbcf": ["От ", ["name"], " ничего не ждёт вас."],
+  "9e9120ff8e567da3": ["Нет задач для ", ["name"], "."],
+  "63542324dd86c2c8": "Настройки бота",
   "355c1fda8a1cc178": "Не удалось поставить задачу в очередь",
   "5ed58f4bd714f5b2": "Не удалось сохранить задачу в исходящие.",
   "55c1f1fbda09abfe": ["Проект: ", ["project"]],
@@ -11804,6 +11840,7 @@
       }
     ]
   ],
+  "e72fde0355deef79": "Отправить ответ",
   "82b21c8ffa2b1762": "Answer the other questions too.",
   "d7d74ac6a9f96f6a": "Остановить",
   "1da28759a8a75f98": "This question can no longer be answered here. Open the thread to continue.",
@@ -11828,8 +11865,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -13391,6 +13426,7 @@
   "f174b5d3c91658f9": "Тред переносится вместе с перепиской и кодом, включая неотправленные коммиты и незакоммиченные изменения. Эта копия станет доступной только для чтения.",
   "a87c05459518cd4a": "На этом устройстве ещё ждёт отправки сообщение. Сначала отправьте или удалите его.",
   "7fa8a4d836b4d075": "У этой машины нет привязанных машин. Привяжите машину в Настройках на компьютере или в веб-версии.",
+  "9ce9596e5ba3cd0d": "Треды, для вас, задачи",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Аудио · ", ["size"]],

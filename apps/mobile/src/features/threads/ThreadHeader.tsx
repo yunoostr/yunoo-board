@@ -90,7 +90,17 @@ export function ThreadHeader(props: {
     }
   };
   const diffs = gitMenu ? findAppBarMenuItem(gitMenu.items, "git-review") : undefined;
+  const chatBot = props.chat?.bot ?? null;
   const items: ReadonlyArray<AppBarMenuItem | null> = [
+    chatBot && props.chat?.onOpenBot
+      ? {
+          id: "bot-sheet",
+          title: chatBot.entry.bot.name,
+          subtitle: gt`Threads, for you, issues`,
+          icon: "person.crop.circle",
+          onPress: props.chat.onOpenBot,
+        }
+      : null,
     diffs ? { ...diffs, title: gt`Diffs` } : null,
     props.hasThreadCwd
       ? {

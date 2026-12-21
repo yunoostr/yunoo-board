@@ -78,6 +78,13 @@ export interface BotTask {
 const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
   thread.lineage.relationshipToParent === "subagent" && thread.lineage.sideChat !== true;
 
+/**
+ * A worker handed to a bot of its own is that bot's task. One that runs as the bot it was opened
+ * from (a bot's `create_threads`) stays a worker: it follows its launcher and is not in the totals.
+ */
+const isHandedToBot = ({ source }: Pick<BotThread, "source">) =>
+  source.botId !== undefined && source.botId !== source.originBot?.botId;
+
 function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentId | null) {
   const live = shells.filter(
     (thread) =>
@@ -91,11 +98,10 @@ function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentI
   );
   const isTask = (thread: BotThread) =>
     isListedThreadLineage(thread.lineage) || isSubagentThread(thread);
-  // A worker handed to a bot of its own is that bot's task.
   const parentOf = (thread: BotThread) =>
     isSubagentThread(thread)
       ? thread.lineage.parentThreadId
-      : isListedThreadLineage(thread.lineage) && thread.source.botId === undefined
+      : isListedThreadLineage(thread.lineage) && !isHandedToBot(thread)
         ? (thread.source.spawnedBy?.threadId ?? null)
         : null;
 
@@ -180,8 +186,7 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
   threads.filter(
     (thread) =>
       isListedThreadLineage(thread.lineage) &&
-      // A worker handed to a bot of its own is that bot's task.
-      (thread.source.spawnedBy === undefined || thread.source.botId !== undefined),
+      (thread.source.spawnedBy === undefined || isHandedToBot(thread)),
   );
 
 /**

@@ -170,8 +170,11 @@ export function InboxDetail(props: {
   // An item without an ask keeps its title as the heading and its summary as the context.
   const heading =
     decision !== null ? `${decision}.` : item.ask === undefined ? item.title : ask.question;
+  // An open question titles and frames itself: its questions are the headings, its context sits above.
+  const asksQuestions = item.kind === "question" && item.doneAt === null && !props.answered;
   // A report's summary is its first line, cut by the server: the report below shows it whole.
   const showContext =
+    !asksQuestions &&
     item.doneAt === null &&
     !(item.kind === "task-done" && item.result.trim() !== "") &&
     context.trim() !== "" &&
@@ -222,7 +225,9 @@ export function InboxDetail(props: {
               <T>Open thread</T>
             </TooltipPopup>
           </Tooltip>
-          <h2 className="text-lg font-semibold">{markdownExcerpt(heading)}</h2>
+          {asksQuestions ? null : (
+            <h2 className="text-lg font-semibold">{markdownExcerpt(heading)}</h2>
+          )}
           {showContext ? (
             <ChatMarkdown
               text={context}

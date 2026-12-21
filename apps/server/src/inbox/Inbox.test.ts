@@ -435,7 +435,8 @@ it.effect("lists the pending decisions of every bot and counts them in the badge
     assert.strictEqual(badgeCount, 3);
     const question = items.find((item) => item.kind === "question");
     assert.strictEqual(question?.botId, "ada");
-    assert.strictEqual(question?.summary, "Which database should the cache use?");
+    // The bot wrote nothing before asking: no context.
+    assert.strictEqual(question?.summary, "");
     assert.strictEqual(question?.responseCapability, "live");
     assert.deepStrictEqual(
       question?.questions[0]?.options.map((option) => option.label),
@@ -740,6 +741,66 @@ it.effect("keeps only the 100 latest decisions", () =>
   }).pipe(Effect.provide(layerStore)),
 );
 
+const say = Effect.fn(function* ({ threadId }: TestThread, runId: RunId, text: string) {
+  yield* apply({
+    id: EventId.make(`event:${runId}:say`),
+    type: "message.updated",
+    threadId,
+    occurredAt: at,
+    payload: {
+      createdBy: "agent",
+      creationSource: "provider",
+      id: MessageId.make(`message:${runId}:say`),
+      threadId,
+      runId,
+      nodeId: null,
+      role: "assistant",
+      text,
+      attachments: [],
+      streaming: false,
+      createdAt: at,
+      updatedAt: at,
+    },
+  });
+});
+
+it.effect("takes a question's context from what its bot wrote just before asking", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("context", { botId: BotId.make("ada") });
+    yield* say(ada, ada.runId, "COU-875 is merged (PR #367).\n\n- No Firefox ticket is running.");
+    yield* askQuestion(ada, "context");
+    const bea = yield* createThread("other-run", { botId: BotId.make("bea") });
+    yield* say(bea, RunId.make("run:earlier"), "An answer from an earlier run.");
+    yield* askQuestion(bea, "other-run");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const { items } = yield* inbox.list;
+    const summaryOf = (botId: string) => items.find((item) => item.botId === botId)?.summary;
+    assert.strictEqual(
+      summaryOf("ada"),
+      "COU-875 is merged (PR #367).\n\n- No Firefox ticket is running.",
+    );
+    assert.strictEqual(summaryOf("bea"), "");
+  }).pipe(Effect.provide(layerInbox())),
+);
+
+it.effect("keeps the end of a long message, right before the question", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("long-context", { botId: BotId.make("ada") });
+    const message = `${"Early detail. ".repeat(200)}COU-875 is merged.`;
+    yield* say(ada, ada.runId, message);
+    yield* askQuestion(ada, "long-context");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const summary = (yield* inbox.list).items[0]?.summary ?? "";
+    assert.strictEqual(summary.length, 2000);
+    assert.isTrue(summary.startsWith("…"));
+    assert.isTrue(summary.endsWith("COU-875 is merged."));
+  }).pipe(Effect.provide(layerInbox())),
+);
+
 const finishRun = Effect.fn(function* (
   { threadId, runId, thread }: TestThread,
   text: string,
@@ -1017,6 +1078,37 @@ it.effect("keeps read and done across a restart, and done items leave the badge"
     );
     assert.strictEqual(badgeCount, 2);
   }).pipe(Effect.provide(layerStore)),
+);
+
+it.effect("files the questions of the threads a bot opened under it, and not their result", () =>
+  Effect.gen(function* () {
+    const hugo = BotId.make("hugo");
+    const home = ThreadId.make("thread:hugo");
+    // Two threads Hugo opened with create_threads.
+    const opened = yield* Effect.forEach(["year", "keyboard"], (name) =>
+      createThread(name, {
+        botId: hugo,
+        originBot: { botId: hugo },
+        spawnedBy: { threadId: home },
+      }),
+    );
+    yield* Effect.forEach(opened, (thread) => askQuestion(thread, `${thread.threadId}-question`));
+    const inbox = yield* Inbox.Inbox;
+    yield* Effect.forEach(opened, (thread) => inbox.refreshThread(thread.threadId));
+
+    // Their result goes back to Hugo's thread, not to the Inbox.
+    const [first] = opened;
+    if (first !== undefined) yield* finishRun(first, "Bounded the year tab.");
+    yield* inbox.refreshThread(first?.threadId ?? home);
+
+    const { items } = yield* inbox.list;
+    assert.deepStrictEqual(kinds(items), ["question", "question"]);
+    assert.deepStrictEqual(
+      items.map((item) => item.threadId).toSorted(),
+      opened.map((thread) => thread.threadId).toSorted(),
+    );
+    assert.isTrue(items.every((item) => item.botId === hugo));
+  }).pipe(Effect.provide(layerInbox())),
 );
 
 it.effect("leaves out a delegated thread's questions but keeps its approvals", () =>
@@ -1466,6 +1558,33 @@ it.effect("keeps a risk:low pull request for the owner unless its bot may merge 
         layerMerges(log),
       ),
     ),
+  );
+});
+
+it.effect("leaves the merge of a launched thread's pull request to the owner", () => {
+  const reads: Array<string> = [];
+  return Effect.gen(function* () {
+    // bea may merge alone, but not from a thread an agent of hers launched.
+    yield* createThread(
+      "launched-bea",
+      {
+        botId: BotId.make("bea"),
+        originBot: { botId: BotId.make("bea") },
+        spawnedBy: { threadId: ThreadId.make("thread:bea-home") },
+        issues: [issueLink("YB-62", "Low from a launched thread")],
+        pullRequests: [pullRequest(62, "passing")],
+      },
+      "interrupted",
+    );
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const list = yield* inbox.list;
+    assert.deepStrictEqual(readyNumbers(list.items), [62]);
+    assert.strictEqual(list.othersCount, 0);
+    assert.deepStrictEqual(reads, []);
+  }).pipe(
+    Effect.provide(layerInbox(layerTracker({ "YB-62": ["risk:low"] }, reads), layerBots(["bea"]))),
   );
 });
 

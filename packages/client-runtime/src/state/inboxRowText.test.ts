@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 
-import { inboxReportHeading, inboxRowText } from "./inboxAsk.ts";
+import { inboxAskText, inboxReportHeading, inboxRowText } from "./inboxAsk.ts";
 
 const decode = Schema.decodeSync(InboxItem);
 const base = {
@@ -94,4 +94,29 @@ it("heads a report's page with its title and any other page with its question in
   expect(inboxReportHeading(question, "Do I publish **B004** on www.acme.dev?")).toBe(
     "Do I publish B004 on acme.dev?",
   );
+});
+
+it("lists a question as the real question, then the context its page shows", () => {
+  const context = "COU-875 is merged (PR #367). No Firefox ticket is running.";
+  // As ClaudeAdapterV2 maps AskUserQuestion: the question text is its id.
+  const start = `${context}\n\nDo I start the remaining tickets?`;
+  const item = decode({
+    ...base,
+    kind: "question",
+    summary: "Where things stand: **COU-876** has no thread.\n\nDo I start the remaining tickets?",
+    requestId: "r1",
+    ask: { type: "answer" },
+    questions: [
+      {
+        id: start,
+        header: "Tickets",
+        question: start,
+        options: [{ label: "Yes", description: "Yes" }],
+      },
+    ],
+  });
+  expect(inboxRowText(item, inboxAskText(item, () => null).question)).toEqual({
+    title: "Do I start the remaining tickets?",
+    excerpt: "Where things stand: COU-876 has no thread.",
+  });
 });

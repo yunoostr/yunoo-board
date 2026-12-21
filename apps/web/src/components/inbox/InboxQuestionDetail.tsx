@@ -16,8 +16,11 @@ import {
   isRecommendedOption,
   optionTitle,
   recommendedUserInputDrafts,
+  inboxQuestionContext,
+  userInputQuestionParts,
 } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
@@ -78,8 +81,23 @@ function OptionCard(props: {
   );
 }
 
+/** What the bot wrote around its question: small, under the ticket line, as the thread renders it. */
+function QuestionContext(props: { text: string; environmentId: EnvironmentId }) {
+  return (
+    <ChatMarkdown
+      text={props.text}
+      cwd={undefined}
+      environmentId={props.environmentId}
+      parseRawHtml={false}
+      className="text-muted-foreground"
+    />
+  );
+}
+
 function QuestionBlock(props: {
   question: Question;
+  title: string;
+  context: string | null;
   environmentId: EnvironmentId;
   draft: PendingUserInputDraftAnswer | undefined;
   disabled: boolean;
@@ -88,15 +106,10 @@ function QuestionBlock(props: {
   const { question, draft } = props;
   return (
     <section className="flex flex-col gap-3">
-      <div>
-        <p className="text-xs font-medium text-muted-foreground">{question.header}</p>
-        <ChatMarkdown
-          text={question.question}
-          cwd={undefined}
-          environmentId={props.environmentId}
-          parseRawHtml={false}
-        />
-      </div>
+      {props.context === null ? null : (
+        <QuestionContext text={props.context} environmentId={props.environmentId} />
+      )}
+      <h2 className="text-lg font-semibold">{markdownExcerpt(props.title)}</h2>
       <div className="flex flex-col gap-2">
         {question.options.map((option) => (
           <OptionCard
@@ -194,6 +207,8 @@ export function InboxQuestionDetail(props: {
   const touched = Object.keys(edits).length > 0;
   const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
   const [first] = item.questions;
+  const parts = userInputQuestionParts(item.questions);
+  const context = inboxQuestionContext(item, parts);
 
   const stop = async () => {
     if (sending) return;
@@ -208,10 +223,15 @@ export function InboxQuestionDetail(props: {
 
   return (
     <div className="flex flex-col gap-6">
-      {item.questions.map((question) => (
+      {context === null ? null : (
+        <QuestionContext text={context} environmentId={props.environmentId} />
+      )}
+      {item.questions.map((question, index) => (
         <QuestionBlock
           key={question.id}
           question={question}
+          title={parts.questions[index]?.title ?? question.question}
+          context={parts.questions[index]?.context ?? null}
           environmentId={props.environmentId}
           draft={drafts[question.id]}
           disabled={sending || !resumable}

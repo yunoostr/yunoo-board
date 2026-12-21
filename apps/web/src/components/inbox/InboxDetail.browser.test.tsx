@@ -101,12 +101,13 @@ const agentQuestion = Schema.decodeSync(InboxItem)({
   ],
 });
 
-it("shows an agent question once, not again as its context", async () => {
+it("shows an agent question once, without its label", async () => {
   await using screen = await renderDetail(agentQuestion);
   await expect
     .element(screen.getByRole("heading", { level: 2 }))
     .toHaveTextContent("Which fix should I apply?");
-  expect(screen.getByRole("heading", { level: 2 }).element().nextElementSibling).toBeNull();
+  expect(screen.getByText("Which fix should I apply?").elements()).toHaveLength(1);
+  expect(screen.getByText("Fix", { exact: true }).elements()).toEqual([]);
 });
 
 it("keeps the title as heading and the summary as context for an item without ask", async () => {
