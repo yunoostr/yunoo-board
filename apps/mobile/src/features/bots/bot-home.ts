@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 
 import { appAtomRegistry } from "../../state/atom-registry";
-import { useBot } from "../../state/bot-directory";
+import { botEnvironmentsAtom, useBot } from "../../state/bot-directory";
 import { botEnvironment } from "../../state/bots";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useInbox } from "../../state/inbox";
@@ -12,16 +12,15 @@ import { botChatDestination, botHomeContent } from "./bot-home.logic";
 
 /**
  * Opens a bot's main chat, as the desktop does: the server names it, and makes it the first time
- * (`bots.openMainThread`). When it cannot, the bot's page or its latest chat, as before.
+ * (`bots.openMainThread`). When it cannot, the chat the bot last named, else the bot's page.
  */
 export function useOpenBotChat() {
   const selectDetail = useSelectWorkspaceDetail();
   const openMainThread = useAtomCommand(botEnvironment.openMainThread, { reportFailure: false });
   const open = async (params: BotParams) => {
-    const result = await openMainThread({
-      environmentId: EnvironmentId.make(params.environmentId),
-      input: { id: BotId.make(params.botId) },
-    });
+    const environmentId = EnvironmentId.make(params.environmentId);
+    const botId = BotId.make(params.botId);
+    const result = await openMainThread({ environmentId, input: { id: botId } });
     selectDetail(
       result._tag === "Success"
         ? {
@@ -30,7 +29,11 @@ export function useOpenBotChat() {
           }
         : botChatDestination(
             appAtomRegistry.get(environmentThreadShells.visibleThreadShellsAtom),
-            params,
+            { environmentId, botId },
+            appAtomRegistry
+              .get(botEnvironmentsAtom)
+              .find((entry) => entry.environmentId === environmentId)
+              ?.bots?.find((bot) => bot.id === botId)?.mainThreadId,
           ),
     );
   };

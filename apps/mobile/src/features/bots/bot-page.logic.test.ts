@@ -62,7 +62,7 @@ describe("botPageTasks", () => {
   ];
 
   it("lists the bot's own tasks, the ones at work first and each group newest first", () => {
-    expect(botPageTasks(shells, atelier, arthur, false).map((task) => task.id)).toEqual([
+    expect(botPageTasks(shells, atelier, arthur, false, undefined).map((task) => task.id)).toEqual([
       "working",
       "waiting",
       "recent-done",
@@ -70,19 +70,35 @@ describe("botPageTasks", () => {
     ]);
   });
 
+  it("lists the threads the bot launched, as its sheet counts them, but not its main chat", () => {
+    const main = thread("main", "2026-12-19T09:00:00.000Z");
+    const launched = thread("launched", "2026-12-19T09:30:00.000Z", {
+      source: { ...main.source, originBot: { botId: arthur }, spawnedBy: { threadId: main.id } },
+    });
+    expect(
+      botPageTasks([main, launched], atelier, arthur, false, main.id).map((task) => task.id),
+    ).toEqual(["launched"]);
+  });
+
   it("puts the pinned tasks first, done or not", () => {
     const pinned = [
       ...shells,
       thread("pinned-done", "2026-12-10T09:00:00.000Z", { pinnedAt: "2026-12-19T09:00:00.000Z" }),
     ];
-    expect(botPageTasks(pinned, atelier, arthur, false).map((task) => task.id)[0]).toBe(
+    expect(botPageTasks(pinned, atelier, arthur, false, undefined).map((task) => task.id)[0]).toBe(
       "pinned-done",
     );
   });
 
   it("shows an offline machine's task as last seen, not as a lost connection", () => {
     const lost = thread("t", "2026-12-19T09:00:00.000Z", { runtime: runtime("running") });
-    const [task] = botPageTasks([{ ...lost, connectionPhase: "offline" }], atelier, arthur, true);
+    const [task] = botPageTasks(
+      [{ ...lost, connectionPhase: "offline" }],
+      atelier,
+      arthur,
+      true,
+      undefined,
+    );
     expect(task?.connectionPhase).toBeUndefined();
   });
 });
