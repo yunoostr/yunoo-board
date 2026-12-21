@@ -140,6 +140,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.botsList]: AuthOrchestrationReadScope,
   [WS_METHODS.botsGet]: AuthOrchestrationReadScope,
+  // Creates the bot's chat the first time, like launching a thread.
+  [WS_METHODS.botsOpenMainThread]: AuthOrchestrationOperateScope,
   [WS_METHODS.botsReadMemory]: AuthOrchestrationReadScope,
   [WS_METHODS.botsListSkills]: AuthOrchestrationReadScope,
   [WS_METHODS.botsSubscribe]: AuthOrchestrationReadScope,

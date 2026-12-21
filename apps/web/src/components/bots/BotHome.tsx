@@ -1,22 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
-import { botHomeThread } from "@yunoo/client-runtime/state/botStatus";
 import { Navigate, useNavigate } from "@tanstack/react-router";
-import type { BotId, EnvironmentId } from "@yunoo/contracts";
+import type { ThreadId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import {
-  composerDraftHasUserContent,
-  type DraftId,
-  useComposerDraftStore,
-} from "~/composerDraftStore";
 import { isElectron } from "~/env";
-import { useStartBotThread } from "~/hooks/useStartBotThread";
-import { useEnvironmentBots } from "~/state/bots";
+import { botEnvironment, useEnvironmentBots } from "~/state/bots";
 import { useVisibleThreadShells } from "~/state/entities";
 import { useEnvironment } from "~/state/environments";
 import { environmentUnreachableAtom } from "~/state/presentation";
 import { useEnvironmentShellStatus } from "~/state/shell";
+import { useAtomCommand } from "~/state/use-atom-command";
 import { isThreadRouteSnapshotAuthoritative } from "~/threadRoutes";
 import { Button } from "../ui/button";
 import { SidebarInset } from "../ui/sidebar";
@@ -31,29 +25,12 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { StillBotAvatar } from "./BotAvatar";
 import { type EnvironmentBot, findEnvironmentBot } from "./botAddress.logic";
 
-/** The bot's latest draft that holds something you have not sent, or null. */
-function useUnsentBotDraft(environmentId: EnvironmentId | null, botId: BotId | null) {
-  return useComposerDraftStore((store) => {
-    let latest: { readonly id: DraftId; readonly createdAt: string } | null = null;
-    for (const [id, draft] of Object.entries(store.draftThreadsByThreadKey)) {
-      if (
-        draft.environmentId !== environmentId ||
-        draft.botId !== botId ||
-        draft.promotedTo != null ||
-        !composerDraftHasUserContent(store.draftsByThreadKey[id])
-      ) {
-        continue;
-      }
-      if (latest === null || draft.createdAt.localeCompare(latest.createdAt) > 0) {
-        latest = { id: id as DraftId, createdAt: draft.createdAt };
-      }
-    }
-    return latest?.id ?? null;
-  });
-}
-
 /** The bot's page while its chat cannot be known yet: its name, Settings, and why it waits. */
-function BotHomeWaiting(props: { readonly entry: EnvironmentBot; readonly unreachable: boolean }) {
+function BotHomeWaiting(props: {
+  readonly entry: EnvironmentBot;
+  readonly unreachable: boolean;
+  readonly failed: boolean;
+}) {
   const gt = useGT();
   const navigate = useNavigate();
   const { environmentId, bot } = props.entry;
@@ -94,6 +71,8 @@ function BotHomeWaiting(props: { readonly entry: EnvironmentBot; readonly unreac
         <div className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
           {props.unreachable ? (
             gt`${{ label: environment?.label ?? environmentId }} is disconnected. ${{ name: bot.name }}'s chat opens once it is back.`
+          ) : props.failed ? (
+            gt`${{ name: bot.name }}'s chat could not be opened.`
           ) : (
             <Spinner size="lg" tone="muted" />
           )}
@@ -104,9 +83,9 @@ function BotHomeWaiting(props: { readonly entry: EnvironmentBot; readonly unreac
 }
 
 /**
- * A bot's page is its chat: the latest thread you started with it, else its draft that holds
- * unsent text, else a new draft with it. A bot this app cannot find goes to its profile, which
- * says why. Until its environment is in sync, the page shows the bot and waits.
+ * A bot's page is its main chat, which the server names and creates in the bot's folder the first
+ * time (`bots.openMainThread`). A bot this app cannot find goes to its profile, which says why.
+ * Until the chat's thread has arrived, the page shows the bot and waits.
  */
 export function BotHome(props: { readonly environmentId: string; readonly botId: string }) {
   const { entries, loaded } = useEnvironmentBots();
@@ -115,21 +94,40 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   const shells = useVisibleThreadShells();
   const live = isThreadRouteSnapshotAuthoritative(useEnvironmentShellStatus(environmentId));
   const unreachable = useAtomValue(environmentUnreachableAtom(environmentId));
+  const openMainThread = useAtomCommand(botEnvironment.openMainThread);
+  // The thread the server answered with, for the moment before the bot's own field catches up.
+  const [opened, setOpened] = useState<{ readonly key: string; readonly id: ThreadId } | null>(
+    null,
+  );
+  const [failedFor, setFailedFor] = useState<string | null>(null);
+  const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
+  const mainThreadId =
+    found?.bot.mainThreadId ?? (opened !== null && opened.key === botKey ? opened.id : undefined);
   const home =
-    found === undefined ? null : botHomeThread(shells, found.environmentId, found.bot.id);
-  const draftId = useUnsentBotDraft(environmentId, found?.bot.id ?? null);
-  const { start, ready } = useStartBotThread();
-  // The bot a new thread was opened for, so each bot gets one even when the page stays mounted.
-  const startedForRef = useRef<string | null>(null);
-  const startNew = found !== undefined && home === null && draftId === null && live && ready;
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- opens the new thread once the bot and its threads are known; the draft route then replaces this one
+    mainThreadId === undefined
+      ? undefined
+      : shells.find(
+          (thread) =>
+            thread.environmentId === environmentId &&
+            thread.id === mainThreadId &&
+            thread.archivedAt === null,
+        );
+  // The bot the server was asked for, so each bot is asked once even when the page stays mounted.
+  const askedForRef = useRef<string | null>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat when it is not here yet; the thread route then replaces this one
   useEffect(() => {
-    const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
-    if (!startNew || botKey === null || startedForRef.current === botKey) return;
-    startedForRef.current = botKey;
-    void start(found, { replace: true });
-  }, [found, start, startNew]);
-  if (home !== null) {
+    if (found === undefined || botKey === null || !live || home !== undefined) return;
+    if (askedForRef.current === botKey) return;
+    askedForRef.current = botKey;
+    void openMainThread({
+      environmentId: found.environmentId,
+      input: { id: found.bot.id },
+    }).then((result) => {
+      if (result._tag === "Success") setOpened({ key: botKey, id: result.value.threadId });
+      else setFailedFor(botKey);
+    });
+  }, [botKey, found, home, live, openMainThread]);
+  if (home !== undefined) {
     return (
       <Navigate
         to="/$environmentId/$threadId"
@@ -137,9 +135,6 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
         replace
       />
     );
-  }
-  if (draftId !== null) {
-    return <Navigate to="/draft/$draftId" params={{ draftId }} replace />;
   }
   if (found === undefined) {
     return loaded ? (
@@ -152,5 +147,5 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
       <SidebarInset className="h-dvh" />
     );
   }
-  return <BotHomeWaiting entry={found} unreachable={unreachable} />;
+  return <BotHomeWaiting entry={found} unreachable={unreachable} failed={failedFor === botKey} />;
 }

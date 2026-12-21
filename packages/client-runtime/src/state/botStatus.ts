@@ -131,15 +131,15 @@ function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentI
 }
 
 /**
- * The bot's tasks as the sidebar shows them: subagents and workers (threads an agent opened with
- * `create_threads`) under the thread they belong to, two levels at most (a deeper descendant goes
- * under its top ancestor). Side chats and workflow steps are left out.
- * `shells` is every visible thread: a child follows its parent even when that one moved to another bot.
+ * The bot's tasks as the sidebar shows them: subagents and workers under their thread, two levels at
+ * most; side chats and workflow steps left out. A child follows its parent even to another bot.
+ * The main chat (`mainThreadId`) opens from the bot's row: the threads it started are tasks of their own.
  */
 export function botTasks(
   shells: ReadonlyArray<BotThread>,
   environmentId: EnvironmentId | null,
   botId: BotId,
+  mainThreadId?: ThreadId,
 ): ReadonlyArray<BotTask> {
   const { live, isTask, placeOf } = placement(shells, environmentId);
   const roots = new Map<ThreadId, { children: Array<BotThread>; orphan: BotTask["orphan"] }>();
@@ -155,6 +155,14 @@ export function botTasks(
   return live.flatMap((thread) => {
     const entry = roots.get(thread.id);
     if (entry === undefined) return [];
+    if (thread.id === mainThreadId) {
+      return entry.children.map((child) => ({
+        thread: child,
+        children: [],
+        dimmed: false,
+        orphan: null,
+      }));
+    }
     const settled = thread.settledAt !== null;
     if (settled && entry.children.length === 0) return [];
     return [{ thread, children: entry.children, dimmed: settled, orphan: entry.orphan }];
@@ -183,7 +191,7 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
  * older thread does not make it the chat), or null when there is none.
  * Mail, automations and the threads its agents open are not chats.
  */
-// ponytail: stand-in until the server names a main thread per bot; replace with that field then.
+// ponytail: the web reads the server's `bot.mainThreadId`; this rule stays for mobile until it does.
 export function botHomeThread(
   shells: ReadonlyArray<BotThread>,
   environmentId: EnvironmentId,

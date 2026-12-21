@@ -26,16 +26,34 @@ const state = vi.hoisted(() => ({
   shells: [] as ReadonlyArray<object>,
   status: "live" as string,
   unreachable: false,
-  start: vi.fn(async () => {}),
+  // Each bot's main chat as the server knows it; `open` names one for a bot that has none.
+  mainThreads: new Map<string, string>(),
+  failOpen: false,
+  open: vi.fn(),
 }));
 
 vi.mock(import("~/state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useEnvironmentBots: (() => ({
-    entries: [hugo, milo].map((entry) => ({ environmentId, bot: entry })),
+    entries: [hugo, milo].map((entry) => ({
+      environmentId,
+      bot: { ...entry, mainThreadId: state.mainThreads.get(entry.id) },
+    })),
     loaded: true,
     answered: true,
   })) as never,
+}));
+vi.mock(import("~/state/use-atom-command"), () => ({
+  useAtomCommand: (() =>
+    async ({ input }: { input: { id: string } }) => {
+      state.open(input.id);
+      if (state.failOpen) return { _tag: "Failure" };
+      const threadId = state.mainThreads.get(input.id) ?? `main-${input.id}`;
+      state.mainThreads.set(input.id, threadId);
+      // The new thread arrives with the next shell update.
+      state.shells = [...state.shells, chat(threadId)];
+      return { _tag: "Success", value: { threadId } };
+    }) as never,
 }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -58,76 +76,64 @@ vi.mock(import("~/state/presentation"), async (importOriginal) => {
       Atom.make(state.unreachable)) as typeof actual.environmentUnreachableAtom,
   };
 });
-vi.mock(import("~/hooks/useStartBotThread"), () => ({
-  useStartBotThread: () => ({ start: state.start, ready: true }),
-}));
 
-import { useComposerDraftStore } from "~/composerDraftStore";
 import { BotHome } from "./BotHome";
 
-const chat = (id: string, botId: BotId) => ({
-  id,
-  environmentId,
-  archivedAt: null,
-  deletedAt: null,
-  createdAt: "2026-12-12T00:00:00.000Z",
-  lineage: {},
-  source: { botId, creationSource: "web" },
-});
+function chat(id: string) {
+  return {
+    id,
+    environmentId,
+    archivedAt: null,
+    deletedAt: null,
+    createdAt: "2026-12-12T00:00:00.000Z",
+    lineage: {},
+    source: { botId: "hugo", creationSource: "server" },
+  };
+}
 
-/** Each test starts from a live machine with no thread or draft. */
+/** Each test starts from a live machine where no bot has a main chat yet. */
 function reset() {
   state.shells = [];
   state.status = "live";
   state.unreachable = false;
-  state.start.mockClear();
-  useComposerDraftStore.setState({ draftThreadsByThreadKey: {}, draftsByThreadKey: {} });
+  state.mainThreads = new Map();
+  state.failOpen = false;
+  state.open.mockClear();
 }
 
-it("opens the bot's chat when it has one", async () => {
+it("opens the bot's main chat when it has one, without asking the server", async () => {
   reset();
-  state.shells = [chat("chat-1", hugo.id)];
+  state.mainThreads.set("hugo", "chat-1");
+  state.shells = [chat("chat-1"), chat("newer")];
   await using screen = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/chat-1"));
-  expect(state.start).not.toHaveBeenCalled();
+  expect(state.open).not.toHaveBeenCalled();
 });
 
-it("reopens the bot's draft that holds unsent text instead of a new one", async () => {
+it("asks the server for a new bot's main chat, then opens the same one again", async () => {
   reset();
-  useComposerDraftStore.setState({
-    draftThreadsByThreadKey: {
-      "draft-1": { environmentId, botId: hugo.id, createdAt: "2026-12-12T00:00:00.000Z" },
-    } as never,
-    draftsByThreadKey: {
-      "draft-1": {
-        prompt: "Split the year tab",
-        images: [],
-        files: [],
-        persistedAttachments: [],
-        terminalContexts: [],
-        previewAnnotations: [],
-        reviewComments: [],
-        threadContexts: [],
-        environmentContexts: [],
-        replyTo: null,
-      },
-    } as never,
-  });
-  await using screen = await render(<BotHome environmentId={environmentId} botId="hugo" />);
-  await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/draft/draft-1"));
-  expect(state.start).not.toHaveBeenCalled();
+  await using first = await render(<BotHome environmentId={environmentId} botId="hugo" />);
+  await vi.waitFor(() => expect(first.router?.state.location.pathname).toBe("/env/main-hugo"));
+  expect(state.open.mock.calls).toEqual([["hugo"]]);
+  await first.unmount();
+
+  await using again = await render(<BotHome environmentId={environmentId} botId="hugo" />);
+  await vi.waitFor(() => expect(again.router?.state.location.pathname).toBe("/env/main-hugo"));
+  expect(state.open).toHaveBeenCalledTimes(1);
 });
 
-it("opens a new thread for each bot without a chat, even when the page stays mounted", async () => {
+it("asks for each bot once, even when the page stays mounted", async () => {
   reset();
+  state.status = "connecting";
   await using screen = await render(<BotHome environmentId={environmentId} botId="hugo" />);
-  await vi.waitFor(() => expect(state.start).toHaveBeenCalledTimes(1));
   await screen.rerender(<BotHome environmentId={environmentId} botId="milo" />);
-  await vi.waitFor(() => expect(state.start).toHaveBeenCalledTimes(2));
-  expect(state.start.mock.calls.map((call) => call.at(0))).toMatchObject([
-    { bot: { id: "hugo" } },
-    { bot: { id: "milo" } },
-  ]);
+  expect(state.open).not.toHaveBeenCalled();
+  state.failOpen = true;
+  state.status = "live";
+  await screen.rerender(<BotHome environmentId={environmentId} botId="milo" />);
+  await expect.element(screen.getByText("Milo's chat could not be opened.")).toBeInTheDocument();
+  await screen.rerender(<BotHome environmentId={environmentId} botId="milo" />);
+  expect(state.open.mock.calls).toEqual([["milo"]]);
 });
 
 it("shows the bot and its Settings while its machine is not in sync, and says when it is offline", async () => {
@@ -136,7 +142,7 @@ it("shows the bot and its Settings while its machine is not in sync, and says wh
   await using screen = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await expect.element(screen.getByText("Hugo")).toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-  expect(state.start).not.toHaveBeenCalled();
+  expect(state.open).not.toHaveBeenCalled();
 
   state.unreachable = true;
   await using offline = await render(<BotHome environmentId={environmentId} botId="milo" />);

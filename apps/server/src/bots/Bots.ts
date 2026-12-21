@@ -29,6 +29,7 @@ import {
   type BotSkillSource,
   type BotUpdateInput,
   type BrokenBot,
+  type ThreadId,
   DEFAULT_RUNTIME_MODE,
 } from "@yunoo/contracts";
 import { writeFileStringAtomically } from "@yunoo/shared/atomicWrite";
@@ -238,6 +239,11 @@ export class Bots extends Context.Service<
     readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
       input: BotUpdateInput,
+    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /** Names the bot's main chat; only the server sets it, when it creates that thread. */
+    readonly setMainThread: (
+      id: BotId,
+      threadId: ThreadId,
     ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     readonly setPicture: (
       input: BotSetPictureInput,
@@ -784,6 +790,19 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const setMainThread: Bots["Service"]["setMainThread"] = Effect.fn("Bots.setMainThread")(
+    function* (id, threadId) {
+      return yield* locked(
+        Effect.gen(function* () {
+          const bot: Bot = { ...(yield* readBot(id)), mainThreadId: threadId };
+          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+          yield* publish({ type: "upserted", bot });
+          return bot;
+        }),
+      );
+    },
+  );
+
   const setPicture: Bots["Service"]["setPicture"] = Effect.fn("Bots.setPicture")(function* (input) {
     const image =
       input.picture.kind === "image" ? yield* decodePicture(input.picture.dataUrl) : undefined;
@@ -890,6 +909,7 @@ const make = Effect.gen(function* () {
     remember,
     create,
     update,
+    setMainThread,
     setPicture,
     task,
     remove,

@@ -13,7 +13,6 @@ import {
   selectProjectGroupingSettings,
 } from "@yunoo/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
-import { botHomeThread } from "@yunoo/client-runtime/state/botStatus";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
@@ -40,10 +39,8 @@ import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { readLocalApi } from "~/localApi";
-import { useProjects, useVisibleThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { useBotsOf } from "../../state/bots";
-import { useEnvironmentShellStatus } from "../../state/shell";
-import { isThreadRouteSnapshotAuthoritative } from "../../threadRoutes";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -83,9 +80,8 @@ interface ChatHeaderProps {
 }
 
 /**
- * The bot whose chat this is: a draft's bot, or the bot of a thread that is its latest chat
- * (`botHomeThread`); null on any other thread. `tab`: the bot's panel tab belongs here, on its
- * chat or on the draft of a bot that has no chat yet.
+ * The bot whose main chat this is (`bot.mainThreadId`), or a draft's bot; null on any other
+ * thread. `tab`: the bot's panel tab belongs on its main chat.
  */
 function useHomeBot(
   environmentId: EnvironmentId,
@@ -95,16 +91,13 @@ function useHomeBot(
 ): { readonly bot: Bot | null; readonly tab: boolean; readonly known: boolean } {
   const { bots, loaded } = useBotsOf(botId === null ? null : environmentId);
   const bot = bots.find((candidate) => candidate.id === botId) ?? null;
-  const shells = useVisibleThreadShells(bot !== null);
-  const live = isThreadRouteSnapshotAuthoritative(
-    useEnvironmentShellStatus(botId === null ? null : environmentId),
-  );
-  // Until the bots and the threads have arrived, nothing says whether this is the bot's chat.
-  const known = botId === null || (loaded && live);
+  // Until the bots have arrived, nothing says whether this is the bot's chat.
+  const known = botId === null || loaded;
   if (bot === null) return { bot: null, tab: false, known };
-  const home = botHomeThread(shells, environmentId, bot.id);
-  if (!isServerThread) return { bot, tab: home === null, known };
-  return home?.id === threadId ? { bot, tab: true, known } : { bot: null, tab: false, known };
+  if (!isServerThread) return { bot, tab: false, known };
+  return bot.mainThreadId === threadId
+    ? { bot, tab: true, known }
+    : { bot: null, tab: false, known };
 }
 
 function resolveRenameCommit(input: {

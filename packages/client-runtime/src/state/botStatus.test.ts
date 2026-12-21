@@ -514,6 +514,16 @@ describe("botTasks", () => {
     ]);
     expect(tasks([settled, sub("a", "p", { settledAt: "2026-12-10T10:00:00.000Z" })])).toEqual([]);
   });
+
+  it("leaves the bot's main chat out and lists the threads it started as tasks", () => {
+    const shells = [shell("main"), worker("w", "main"), sub("a", "main"), shell("t")];
+    const listed = botTasks(shells as never, environmentId, arthur, ThreadId.make("main"));
+    expect(listed.map((task) => [task.thread.id, task.children.length])).toEqual([
+      ["w", 0],
+      ["a", 0],
+      ["t", 0],
+    ]);
+  });
 });
 
 describe("taskStatusThread", () => {

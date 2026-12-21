@@ -157,6 +157,7 @@ import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
+import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import { botDisabledSkills, botLaunch } from "./bots/botTask.ts";
 import { withThreadBotSelection } from "./bots/threadBotSelection.ts";
@@ -1948,6 +1949,7 @@ export const layerWsRpc = (
       const pushDevices = yield* PushDevices.PushDevices;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
+      const botMainThread = yield* BotMainThread.BotMainThread;
       const workflows = yield* Workflows.Workflows;
       const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
       // The service's messages are built from its own attributes, so they are safe to send.
@@ -3114,6 +3116,8 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
+        [WS_METHODS.botsOpenMainThread]: (input) =>
+          botMainThread.open(input.id).pipe(Effect.map((threadId) => ({ threadId }))),
         [WS_METHODS.botsReadMemory]: (input) => bots.readMemory(input),
         [WS_METHODS.botsListSkills]: Effect.fn("ws.bots.listSkills")(function* (input) {
           const bot = yield* bots.get(input.id);

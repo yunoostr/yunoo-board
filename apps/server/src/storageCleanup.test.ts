@@ -2171,6 +2171,33 @@ describe("deleted thread worktrees", () => {
     }).pipe(Effect.provide(cleanupTestLayer)),
   );
 
+  it.effect("never removes a bot's folder, where its main No project thread runs", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const fixture = yield* cleanupFixture({
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        worktreeAfterDays: null,
+        worktreeOnDelete: true,
+        worktreeKeepWhen: "tracked-changes",
+      });
+      const scratchRoot = `${fixture.config.baseDir}/scratch`;
+      const botFolder = `${fixture.config.baseDir}/bots/hugo`;
+      yield* fixture.fs.makeDirectory(scratchRoot, { recursive: true });
+      yield* fixture.fs.makeDirectory(botFolder, { recursive: true });
+      yield* fixture.fs.writeFileString(`${botFolder}/bot.json`, "{}\n");
+      fixture.setProjectRoots([scratchRoot]);
+      fixture.setStoredWorktreePaths([]);
+      fixture.setThreads([]);
+      // The main thread deleted: a scratch folder would go now, the bot's folder stays.
+      fixture.setDeletedThreads([
+        shell({ worktreePath: botFolder, branch: null, deletedAt: at(-DAY_MS) }),
+      ]);
+      const report = yield* fixture.service.runNow;
+      expect(report.entries.filter((entry) => entry.outcome === "removed")).toEqual([]);
+      expect(yield* fixture.fs.exists(`${botFolder}/bot.json`)).toBe(true);
+    }).pipe(Effect.provide(cleanupTestLayer)),
+  );
+
   it.effect("removes a deleted thread's worktree once its session stops", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW_MS);

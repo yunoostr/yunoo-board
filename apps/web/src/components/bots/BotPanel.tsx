@@ -1,4 +1,4 @@
-import { botHomeThread, botPanelContent } from "@yunoo/client-runtime/state/botStatus";
+import { botPanelContent } from "@yunoo/client-runtime/state/botStatus";
 import { useNavigate } from "@tanstack/react-router";
 import type { BotId, EnvironmentId, ScopedThreadRef } from "@yunoo/contracts";
 import { Bot as BotGlyph } from "lucide-react";
@@ -58,7 +58,10 @@ export function BotPanel(props: { readonly threadRef: ScopedThreadRef; readonly 
     issues,
     environmentId,
     botId: bot.id,
-    home: botHomeThread(shells, environmentId, bot.id),
+    home:
+      shells.find(
+        (thread) => thread.environmentId === environmentId && thread.id === bot.mainThreadId,
+      ) ?? null,
   });
   const issueCount = content.issues.length + content.linkedIssues.length;
   const empty = (title: string) => (

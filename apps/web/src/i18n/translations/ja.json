@@ -8403,12 +8403,6 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
-  "b4e318ac99322e2a": [["name"], " のセクション"],
-  "750719b4fba923d2": [["name"], " からあなたを待っているものはありません。"],
-  "300c91ffdacca1b7": [["name"], " の Issue はありません。"],
-  "7de6cc7b1fe0d9e6": "スレッド",
-  "a185c7ec9f758c9d": "For you",
-  "24303a7d08e18647": "Issue",
   "f0e90fac269930df": "Bot breadcrumb",
   "cab015213cc09107": "設定",
   "1c9293df659a2cad": [
@@ -8417,7 +8411,14 @@
     ["name"],
     " のチャットが開きます。"
   ],
+  "bd9cf4f7b55371f2": [["name"], " のチャットを開けませんでした。"],
   "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": [["name"], " のセクション"],
+  "750719b4fba923d2": [["name"], " からあなたを待っているものはありません。"],
+  "300c91ffdacca1b7": [["name"], " の Issue はありません。"],
+  "7de6cc7b1fe0d9e6": "スレッド",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issue",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [

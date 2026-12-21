@@ -508,7 +508,7 @@ function EnvironmentBotList(props: {
     shown(ids).map((id) => {
       const bot = byId.get(id);
       if (bot === undefined) return null;
-      const tasks = botTasks(threads, environmentId, bot.id);
+      const tasks = botTasks(threads, environmentId, bot.id, bot.mainThreadId);
       return (
         <BotRow
           key={bot.id}
