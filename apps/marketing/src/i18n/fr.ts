@@ -314,7 +314,7 @@ export const fr: Messages = {
         bullets: [
           "La liste des machines que tu as appairées, et le jeton de session que chacune a remis à l'app, dans le stockage sécurisé du système (le Trousseau sur iPhone, l'Android Keystore sur Android).",
           "Une base locale avec tes préférences et une copie hors ligne des fils et des informations de tes machines, pour que l'app s'ouvre sans attendre. Réglages → À propos → Stockage du client la montre et la vide.",
-          "Supprimer l'app supprime tout cela.",
+          "La base et les préférences disparaissent avec l'app. Sur iPhone, le Trousseau peut garder les identifiants des machines après la suppression de l'app. Pour les effacer, retire chaque machine dans l'app avant de la supprimer, ou révoque la session du téléphone sur la machine.",
         ],
       },
       {
@@ -322,14 +322,15 @@ export const fr: Messages = {
         paragraphs: [],
         bullets: [
           "L'appareil photo lit le QR code qui appaire l'app à une machine, et prend les photos que tu joins à un message. L'app ne demande pas l'accès à toute ta photothèque : elle utilise le sélecteur du système, et ne demande que d'enregistrer les images que tu choisis d'enregistrer.",
-          "Le micro ne sert qu'à la saisie vocale. La parole est transformée en texte sur ton téléphone quand il le permet ; sinon l'enregistrement va vers ta propre machine, qui le transcrit.",
-          "Si tu actives la transcription dans le cloud dans Réglages → Voix, c'est ta propre machine (ni l'app, ni Yunoo) qui envoie l'enregistrement au fournisseur dont tu as saisi la clé d'API : OpenAI, xAI, OpenRouter ou ElevenLabs. Les réglages de la voix le disent à l'endroit où tu l'actives.",
+          "Le micro ne sert qu'à la saisie vocale. La parole est transformée en texte sur ton téléphone quand il le permet (les modèles vocaux locaux sont téléchargés depuis Apple ou Google) ; sinon l'enregistrement va vers ta propre machine, qui le transcrit.",
+          "Si tu actives la transcription dans le cloud dans Réglages → Voix, c'est ta propre machine (ni l'app, ni Yunoo) qui envoie l'enregistrement, et des indices de vocabulaire qui contiennent les noms de tes projets, au fournisseur dont tu as saisi la clé d'API : OpenAI, xAI, OpenRouter ou ElevenLabs. Les réglages de la voix le disent à l'endroit où tu l'actives.",
         ],
       },
       {
         title: "Ce qui va vers ton ordinateur ou ton serveur",
         paragraphs: [
           "Tout ce que tu fais dans l'app va vers la machine que tu as choisie : tes messages, les images que tu joins, tes décisions et tes réglages. Cette machine est la tienne. De là, l'agent de code que tu as installé (Claude Code, Codex et d'autres) parle à son propre fournisseur, selon les conditions de ce fournisseur. Yunoo ne s'interpose pas.",
+          "Une adresse que tu saisis à la main et qui commence par http:// n'est pas chiffrée hors de Tailscale. Ne l'utilise que sur un réseau de confiance.",
         ],
         bullets: [],
       },
@@ -339,7 +340,7 @@ export const fr: Messages = {
           "Si tu autorises les notifications, l'app te prévient quand un bot attend une décision ou qu'une pull request est prête. Elles passent par le service de notifications d'Expo, puis par Apple (APNs) sur iPhone ou Google (FCM) sur Android. C'est la seule donnée qui quitte tes appareils vers une entreprise autre que tes machines et tes fournisseurs.",
         ],
         bullets: [
-          "Ton jeton de notification. L'app l'obtient auprès d'Expo, d'Apple ou de Google, et le range sur chacune de tes machines avec la plateforme de ton téléphone (iOS ou Android), la langue de l'app (anglais ou français) et les types de notification que tu as choisis.",
+          "Ton jeton de notification. Pour l'obtenir, l'app envoie à Expo le jeton natif Apple (APNs) ou Google (FCM) de ton téléphone, avec les identifiants du projet et de l'app Yunoo. Elle range ensuite le jeton Expo sur chacune de tes machines avec la plateforme de ton téléphone (iOS ou Android), la langue de l'app (anglais ou français) et les types de notification que tu as choisis.",
           "Dans chaque notification, envoyée par ta machine à Expo : le nom du bot, l'intitulé de la décision (la question que le bot te pose, coupée à 150 caractères) ou le titre de la pull request, le nombre d'éléments en attente, et les identifiants dont l'app a besoin pour ouvrir le bon écran.",
           "Expo transmet la notification à Apple ou à Google, qui la livrent. Leurs politiques de confidentialité s'appliquent à ce qu'ils reçoivent.",
           "Aucun autre texte de message, titre de fil ou code n'est dans une notification.",
@@ -359,7 +360,7 @@ export const fr: Messages = {
       {
         title: "L'app de bureau et le serveur",
         paragraphs: [
-          "Même principe : pas d'analyse d'usage, pas de compte. Deux choses accèdent au réseau d'elles-mêmes. L'app de bureau demande à GitHub si une nouvelle version existe, 30 secondes après le lancement puis toutes les 4 heures, sans identifiant ; Réglages → À propos → Mises à jour coupe la vérification périodique. Le serveur lit sur GitHub une liste de modèles connus, également sans identifiant, et se rabat sur une copie fournie avec lui.",
+          "Même principe : pas d'analyse d'usage, pas de compte. Certaines choses accèdent au réseau d'elles-mêmes, sans identifiant. L'app de bureau demande à GitHub si une nouvelle version existe, 30 secondes après le lancement puis toutes les 4 heures ; Réglages → À propos → Mises à jour coupe la vérification périodique. Le serveur lit sur GitHub une liste de modèles connus et se rabat sur une copie fournie avec lui, et télécharge les tarifs des modèles (la liste de prix LiteLLM sur GitHub, mise en cache 24 heures). Si Réglages → Maintenance → Mises à jour est activé, le serveur demande aussi aux registres de paquets des fournisseurs d'agents si leurs outils en ligne de commande sont à jour.",
           "Tu peux aussi envoyer des diagnostics (OpenTelemetry) vers un récepteur à toi, depuis Réglages → Maintenance → Diagnostics. C'est désactivé tant que tu ne le configures pas.",
         ],
         bullets: [],

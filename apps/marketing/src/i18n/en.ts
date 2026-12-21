@@ -290,7 +290,7 @@ export const en = {
         bullets: [
           "The list of machines you paired with, and the session credential each one gave the app, in the system's secure storage (the Keychain on iPhone, the Android Keystore on Android).",
           "A local database with your app preferences and an offline copy of threads and server details from your machines, so the app opens without waiting. Settings → About → Client Storage shows it and clears it.",
-          "Deleting the app deletes all of it.",
+          "The database and preferences disappear with the app. On iPhone the Keychain can keep the machines' credentials after you delete the app. To erase them, remove each machine in the app before deleting it, or revoke the phone's session on the machine.",
         ],
       },
       {
@@ -298,14 +298,15 @@ export const en = {
         paragraphs: [],
         bullets: [
           "The camera scans the QR code that pairs the app with a machine, and takes photos you attach to a message. The app does not ask for access to your whole photo library: it uses the system picker, and only asks to save images you choose to save.",
-          "The microphone is used only for voice input. Speech is turned into text on your phone when it supports it; otherwise the recording goes to your own machine to be transcribed there.",
-          "If you switch on cloud transcription in Settings → Voice, your own machine (not the app, and not Yunoo) sends the recording to the provider whose API key you entered: OpenAI, xAI, OpenRouter or ElevenLabs. The Voice settings say so where you switch it on.",
+          "The microphone is used only for voice input. Speech is turned into text on your phone when it supports it (the on-device speech models are downloaded from Apple or Google); otherwise the recording goes to your own machine to be transcribed there.",
+          "If you switch on cloud transcription in Settings → Voice, your own machine (not the app, and not Yunoo) sends the recording, and vocabulary hints that include your project names, to the provider whose API key you entered: OpenAI, xAI, OpenRouter or ElevenLabs. The Voice settings say so where you switch it on.",
         ],
       },
       {
         title: "What goes to your computer or server",
         paragraphs: [
           "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. Yunoo does not sit in between.",
+          "An address you type by hand that starts with http:// is not encrypted outside Tailscale. Use it only on a network you trust.",
         ],
         bullets: [],
       },
@@ -315,7 +316,7 @@ export const en = {
           "If you allow notifications, the app tells you when a bot needs a decision or a pull request is ready. These go through Expo's push service, then Apple (APNs) on iPhone or Google (FCM) on Android. This is the only data that leaves your devices for a company other than your own machines and your providers.",
         ],
         bullets: [
-          "Your push token. The app gets it from Expo, Apple or Google, and stores it on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
+          "Your push token. To get it, the app sends Expo the native Apple (APNs) or Google (FCM) token of your phone, with the identifiers of the Yunoo project and app. It then stores the Expo token on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
           "In each notification, sent by your machine to Expo: the bot's name, the headline of the decision (the question the bot asks you, cut to 150 characters) or the title of the pull request, the number of items waiting, and the identifiers the app needs to open the right screen.",
           "Expo passes the notification to Apple or Google, which deliver it. Their privacy policies apply to what they receive.",
           "No other message text, thread title or code is in a notification.",
@@ -335,7 +336,7 @@ export const en = {
       {
         title: "The desktop app and the server",
         paragraphs: [
-          "The same applies: no analytics, no account. Two things reach the network on their own. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours, with no identifier; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub, also with no identifier, and falls back to a bundled copy.",
+          "The same applies: no analytics, no account. Some things reach the network on their own, with no identifier. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub and falls back to a bundled copy, and downloads model prices (the LiteLLM price list on GitHub, cached for 24 hours). If Settings → Maintenance → Updates is on, the server also asks the package registries of the agent providers whether their command line tools are out of date.",
           "You can also send diagnostics (OpenTelemetry) to a receiver of your own, from Settings → Maintenance → Diagnostics. It is off until you set it up.",
         ],
         bullets: [],
