@@ -15,6 +15,7 @@ import {
   inboxBadgeCount,
   isInboxUpdate,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ConversationMessage,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
@@ -126,12 +127,18 @@ interface Decision {
  * What waits for the owner in one thread, before read and done are applied. `busyPullRequests`
  * holds the `threadPullRequestKeyOf` keys of pull requests a bot works on, in any thread.
  */
+/** A thread an agent opened, with `create_threads` or `delegate_task`: it answers to that agent. */
+const isLaunchedThread = (thread: OrchestrationV2AppThread) =>
+  thread.spawnedBy !== undefined || isDelegatedAppThread(thread);
+
 function buildThreadInboxItems(
   thread: OrchestrationV2AppThread,
   pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
   requestItems: ReadonlyArray<OrchestrationV2TurnItem>,
   finished: FinishedRun | null,
   busyPullRequests: ReadonlySet<string>,
+  /** The bot's latest message: what it wrote just before a pending question. */
+  lastMessage: OrchestrationV2ConversationMessage | undefined = undefined,
 ): ReadonlyArray<InboxItem> {
   if (thread.archivedAt !== null || thread.deletedAt !== null) return [];
   const base = { threadId: thread.id, botId: thread.botId ?? null, projectId: thread.projectId };
@@ -150,12 +157,18 @@ function buildThreadInboxItems(
     if (request.kind === "user_input") {
       if (delegated) continue;
       const questions = card?.type === "user_input_request" ? card.questions : [];
+      // The context of a question is what the bot wrote in its run just before asking.
+      const context =
+        card !== undefined && lastMessage !== undefined && lastMessage.runId === card.runId
+          ? lastMessage.text.trim()
+          : "";
       items.push({
         ...base,
         ...marks,
         id: itemId("question", thread.id, request.id),
         kind: "question",
-        summary: questions[0]?.question ?? "",
+        // Keep the end: what the bot wrote right before its question.
+        summary: context.length > RESULT_LIMIT ? `…${context.slice(1 - RESULT_LIMIT)}` : context,
         createdAt,
         requestId: request.id,
         responseCapability:
@@ -183,7 +196,8 @@ function buildThreadInboxItems(
     }
   }
   if (thread.botId === undefined) return items;
-  if (finished !== null && !delegated) {
+  // A launched thread's result goes back to the thread that launched it.
+  if (finished !== null && !isLaunchedThread(thread)) {
     items.push({
       ...base,
       ...marks,
@@ -580,6 +594,8 @@ const make = Effect.gen(function* () {
   const readRisk = Effect.fn("Inbox.readRisk")(function* (threadId: ThreadId) {
     const thread = yield* projections.findThread(threadId);
     if (thread === null || thread.botId === undefined || thread.archivedAt !== null) return false;
+    // The merge is left to the bot's own thread or to the one that launched this one.
+    if (isLaunchedThread(thread)) return false;
     const issue = ticketIssue(thread);
     if (issue === undefined) return false;
     const pullRequests = (thread.pullRequests ?? [])
@@ -665,6 +681,7 @@ const make = Effect.gen(function* () {
       if (thread === null || thread.botId === undefined || link?.source !== "created") {
         return "This thread did not open the pull request.";
       }
+      if (isLaunchedThread(thread)) return "A launched thread never merges alone.";
       if (!(yield* bots.get(thread.botId)).mergesAlone) return "The bot may no longer merge alone.";
       const issue = ticketIssue(thread);
       if (issue === undefined) return "The ticket has no issue with a risk label.";
@@ -851,6 +868,12 @@ const make = Effect.gen(function* () {
           : yield* projections.getThreadRecords(threadId, ["turnItems"], {
               turnItemRequestIds: requestIds,
             });
+      const { messages } = records.runtimeRequests.some((request) => request.kind === "user_input")
+        ? yield* projections.getThreadRecords(threadId, ["messages"], {
+            messageRoles: ["assistant"],
+            recentMessageLimit: 1,
+          })
+        : { messages: [] };
       tickets.set(threadId, threadTicket(records.thread));
       const finished = yield* readFinishedRun(records.thread);
       const busy = yield* readBusyPullRequests(records.thread, finished === "running");
@@ -860,6 +883,7 @@ const make = Effect.gen(function* () {
         turnItems,
         finished === "running" ? null : finished,
         busy,
+        messages.at(-1),
       );
       // A pull request its bot may merge alone asks nothing of the owner, unless that merge
       // failed on this head: then it waits for the owner with the reason.

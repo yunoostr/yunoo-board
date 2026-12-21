@@ -584,6 +584,10 @@
       "types": "./src/generatedImageMarkdown.ts",
       "import": "./src/generatedImageMarkdown.ts"
     },
+    "./markdownExcerpt": {
+      "types": "./src/markdownExcerpt.ts",
+      "import": "./src/markdownExcerpt.ts"
+    },
     "./threadFindText": {
       "types": "./src/threadFindText.ts",
       "import": "./src/threadFindText.ts"

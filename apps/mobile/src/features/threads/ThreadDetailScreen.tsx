@@ -237,6 +237,7 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
 import { ThreadWorkingRow } from "./ThreadWorkingRow";
+import { BotHomeWorkRow } from "../bots/BotHomeWorkRow";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -2127,6 +2128,7 @@ function ThreadDetailBody(
                     />
                   ) : (
                     <>
+                      {props.draftMode ? null : <BotHomeWorkRow thread={props.selectedThread} />}
                       {!props.draftMode &&
                       props.activeWorkStartedAt !== null &&
                       props.activePendingApproval === null &&

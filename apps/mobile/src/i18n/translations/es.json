@@ -10577,6 +10577,28 @@
   "28c0be74dd5fad3b": "Actualizar hilos archivados",
   "ef5fd3138f95f318": "No se pudieron cargar todos los archivados",
   "26a8e439cedbce61": "Cargando archivados...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " te espera"],
+        "other": [["count"], " te esperan"]
+      }
+    ]
+  ],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo"],
+        "other": [["count"], " hilos"]
+      }
+    ]
+  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
+  "24f90de74cbd64d9": "Abre los hilos del bot, lo que te espera y sus incidencias",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -10585,6 +10607,7 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "b568cf1130ccdef9": "Sincronizando…",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
@@ -10622,6 +10645,15 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "Hilos",
+  "69a244084699bb97": ["Para ti ", ["count"]],
+  "a395164627414bbc": "Para ti",
+  "9dd25eaeecf40fcf": "Incidencias",
+  "473079e2f7108687": [["name"], " aún no tiene otro hilo."],
+  "4c31b35ec1fb2f38": ["Más hilos en la página de ", ["name"]],
+  "0a760591ba03dbcf": ["Nada de ", ["name"], " te espera."],
+  "9e9120ff8e567da3": ["Ninguna incidencia para ", ["name"], "."],
+  "63542324dd86c2c8": "Ajustes del bot",
   "355c1fda8a1cc178": "No se pudo poner la tarea en cola",
   "5ed58f4bd714f5b2": "No se pudo guardar la tarea en la bandeja de salida.",
   "55c1f1fbda09abfe": ["Proyecto: ", ["project"]],
@@ -10994,6 +11026,7 @@
       }
     ]
   ],
+  "e72fde0355deef79": "Enviar respuesta",
   "82b21c8ffa2b1762": "Answer the other questions too.",
   "d7d74ac6a9f96f6a": "Detener",
   "1da28759a8a75f98": "This question can no longer be answered here. Open the thread to continue.",
@@ -11018,8 +11051,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -12117,6 +12148,11 @@
       "v": "v"
     }
   ],
+  "1c3a3b1e66f6a803": [["title"], " te está esperando"],
+  "76e9951ca6cbb607": [["title"], " te estaba esperando"],
+  "c330893fdf28e9a1": [["title"], " falló"],
+  "ab3334726d49d9c4": [["title"], " terminó"],
+  "7b0aa21dde485b57": "Abrir",
   "43c5fbd02c6f330a": "Mostrar menos",
   "918cd5477d0c0e9b": "Mostrar el mensaje completo",
   "4be158f9c86c2b99": "No hay menciones coincidentes.",
@@ -12548,6 +12584,7 @@
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",
   "a87c05459518cd4a": "Aún hay un mensaje pendiente de envío en este dispositivo. Envíalo o descártalo primero.",
   "7fa8a4d836b4d075": "Esta máquina no tiene máquinas vinculadas. Vincula una en Ajustes desde la app de escritorio o la web.",
+  "9ce9596e5ba3cd0d": "Hilos, para ti, incidencias",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Audio · ", ["size"]],

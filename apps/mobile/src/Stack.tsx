@@ -84,6 +84,7 @@ import { EnvironmentScopeSheet } from "./features/bots/EnvironmentScopeSheet";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { BotMemorySheet, BotProjectsSheet } from "./features/bots/BotInfoSheets";
 import { BotPageScreen } from "./features/bots/BotPageScreen";
+import { BotSheet } from "./features/bots/BotSheet";
 import { NewBotScreen } from "./features/bots/NewBotScreen";
 import { NewChatAgentScreen } from "./features/bots/NewChatAgentScreen";
 import { NewChatSheet } from "./features/bots/NewChatSheet";
@@ -867,6 +868,10 @@ const RootStackConfig = createWorkspaceStackNavigator({
     BotProjects: createNativeStackScreen({
       screen: BotProjectsSheet,
       options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+    }),
+    BotSheet: createNativeStackScreen({
+      screen: BotSheet,
+      options: sheetRoute({ detent: 0.75, androidMaxDetent: 0.95 }),
     }),
     BotMemory: createNativeStackScreen({
       screen: BotMemorySheet,

@@ -34,6 +34,8 @@ test(
           ),
         ),
       );
+      // Deleted after the test: its failed clone would otherwise show over every later scenario.
+      yunoo.trackProject(projectId);
       const name = "pending-clone";
       const origin = app.baseUrl ?? "";
       await yunoo.open(thread);

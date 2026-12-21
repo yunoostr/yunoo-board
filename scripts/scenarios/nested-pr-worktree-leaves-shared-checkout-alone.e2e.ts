@@ -73,7 +73,10 @@ test(
     await browser.addInitScript(() => {
       localStorage.setItem(
         "yunoo:client-settings:v1",
-        JSON.stringify({ sidebarProjectGroupingMode: "separate" }),
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem("yunoo:client-settings:v1") ?? "{}"),
+          sidebarProjectGroupingMode: "separate",
+        }),
       );
     });
     await yunoo.open("/");

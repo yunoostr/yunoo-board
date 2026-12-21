@@ -6,6 +6,8 @@ import { View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { InboxDecision } from "../inbox/InboxDecision";
 import { InboxDecisionView } from "../inbox/InboxDecisionView";
+import { InboxReport } from "../inbox/InboxItemScreen";
+import { InboxRow } from "../inbox/InboxRow";
 
 const environmentId = EnvironmentId.make("catalog-environment");
 const BOT_NAMES: Record<string, string> = { arthur: "Arthur", romane: "Romane" };
@@ -47,6 +49,63 @@ const question = entry(
       },
     ],
     ask: { type: "answer", recommended: { q1: [0] } },
+  }),
+);
+
+// A bot's report, in Markdown: the list shows its first line and an excerpt, the page renders it.
+const REPORT_TEXT = [
+  "**New article B004**: periodic checks of a public building.",
+  "",
+  "- Preview: https://acme.dev/blog/preview/periodic-checks",
+  "- Angle: the [labour code](https://acme.dev/code) adds checks the building rules miss.",
+  "- `GZ 30` is repealed since 2026-01-01.",
+].join("\n");
+const report = decode({
+  ...base,
+  id: "catalog-report",
+  kind: "task-done",
+  title: "Daily report",
+  summary: "**New article B004**: periodic checks of a public building.",
+  result: REPORT_TEXT,
+});
+
+// A bot's message before its questions, and questions that start with the same context: as
+// ClaudeAdapterV2 maps AskUserQuestion, each question's text is its id.
+const CONTEXT =
+  "COU-875 is merged ([PR #367](https://github.com/acme/app/pull/367)). The coordinator thread is gone.";
+const START = `${CONTEXT} Do I start the remaining tickets?`;
+const REPORT = `${CONTEXT} Do I send the final report to Hugo?`;
+const questionsWithContext = entry(
+  decode({
+    ...base,
+    id: "catalog-questions-context",
+    kind: "question",
+    requestId: "catalog-request-context",
+    responseCapability: "live",
+    summary:
+      "Where things stand:\n\n- **COU-876** and **COU-873** have no thread\n- No Firefox ticket is running",
+    questions: [
+      {
+        id: START,
+        header: "Tickets",
+        question: START,
+        multiSelect: true,
+        options: [
+          { label: "COU-876", description: "COU-876" },
+          { label: "COU-873", description: "COU-873" },
+        ],
+      },
+      {
+        id: REPORT,
+        header: "Report",
+        question: REPORT,
+        options: [
+          { label: "Once the Firefox tickets ship", description: "Once the Firefox tickets ship" },
+          { label: "No report", description: "No report" },
+        ],
+      },
+    ],
+    ask: { type: "answer" },
   }),
 );
 
@@ -139,8 +198,25 @@ const noop = () => undefined;
 export function InboxDecisionCatalog() {
   return (
     <View className="gap-6">
+      <Fiche title="Rows">
+        <View className="px-5">
+          <InboxRow environmentId={environmentId} item={report} done={false} onPress={noop} />
+          <InboxRow
+            environmentId={environmentId}
+            item={question.item}
+            done={false}
+            onPress={noop}
+          />
+        </View>
+      </Fiche>
+      <Fiche title="Report">
+        <InboxReport environmentId={environmentId} item={report} />
+      </Fiche>
       <Fiche title="Question">
         <InboxDecision entry={question} layout="stack" botName={botName} />
+      </Fiche>
+      <Fiche title="Questions with context">
+        <InboxDecision entry={questionsWithContext} layout="stack" botName={botName} />
       </Fiche>
       <Fiche title="Approval">
         <InboxDecision entry={approval} layout="stack" botName={botName} />
@@ -161,6 +237,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}
@@ -179,6 +256,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}

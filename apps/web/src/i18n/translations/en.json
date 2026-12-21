@@ -8793,6 +8793,17 @@
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Settings",
+  "1c9293df659a2cad": [["label"], " is disconnected. ", ["name"], "'s chat opens once it is back."],
+  "bd9cf4f7b55371f2": [["name"], "'s chat could not be opened."],
+  "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": [["name"], " sections"],
+  "750719b4fba923d2": ["Nothing from ", ["name"], " waits for you."],
+  "300c91ffdacca1b7": ["No issues for ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Threads",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8845,7 +8856,6 @@
   ],
   "6c305ab014718905": ["Folder: ", ["folder"], " on ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8874,7 +8884,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automations",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Web dev",
   "2c889b0f3d127e5f": "Front end, accessibility",
   "638f736034fd91fa": "Reviewer",
@@ -9069,8 +9078,8 @@
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
-  "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
+  "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "6776c8c65bce6d94": [
     "New thread in ",
     {
@@ -9124,6 +9133,14 @@
     }
   ],
   "1b1131295f62c44c": "Provider process is gone. Interrupt or restart the child thread to respond.",
+  "1c3a3b1e66f6a803": [["title"], " is waiting for you"],
+  "76e9951ca6cbb607": [["title"], " was waiting for you"],
+  "c330893fdf28e9a1": [["title"], " failed"],
+  "ab3334726d49d9c4": [["title"], " finished"],
+  "c93a9e02cc5ca579": ["Stop ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "Open",
+  "0be6b2546df12f66": "Stop",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
     {
@@ -11910,7 +11927,6 @@
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Why",
   "7366f3d6b2488efc": "Permission mode",
@@ -11971,7 +11987,6 @@
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
   "05871c78886ca013": "Decisions you take appear here with what you decided.",
   "3159c4f6f80940f4": "Inbox",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "No unresolved comments",
   "bcc9d5522b4692de": [
     [
@@ -14616,7 +14631,6 @@
   "15a560968264b0ed": "Open",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "synced",
     " ",
@@ -15301,7 +15315,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Model",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "Model and effort for the bot's main chat and new tasks.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -17106,7 +17120,6 @@
   "4da9ab93c5161448": "Pause recording",
   "69ec1271f1d3fabd": "Play recording",
   "ff2669e4562b9ec4": "Recording playback position",
-  "0be6b2546df12f66": "Stop",
   "7dbd7e8943e8931f": "Opening microphone…",
   "efa31f38b611e912": "Could not play this recording. Try recording again.",
   "5e863511e8af63b1": "iPhone and iPad",
@@ -20683,8 +20696,6 @@
   "a294d1740aa48375": "Press shortcut…",
   "9648647691fbd9e4": "Change shortcut",
   "5d79960ab601b701": "Choose shortcut",
-  "bee1014e0d05ca62": "Started by another thread",
-  "9387a8ef7971f6fa": ["Started by ", ["title"]],
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
   "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "0c87009eb7a34e58": ["Hide the threads under ", ["title"]],
@@ -21448,7 +21459,6 @@
   "e5f0a740f34abf81": "open run",
   "b64bad46b0393fcc": "read the run",
   "8779da9f65deb1b4": "filter",
-  "115c69de3202f664": "Open",
   "a7cada74ffde72c4": [
     [
       "count",

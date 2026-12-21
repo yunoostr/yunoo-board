@@ -10606,6 +10606,28 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vous attend"],
+        "other": [["count"], " vous attendent"]
+      }
+    ]
+  ],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
+  "24f90de74cbd64d9": "Ouvre les fils du bot, ce qui vous attend et ses tickets",
   "3c2d6f3b86ba92fd": "Fermer les projets",
   "e13121c85b52f04a": "Projet inconnu",
   "9a7160012020a576": "Mémoire",
@@ -10614,6 +10636,7 @@
   "923f23c203c37117": "Tâches",
   "7029d57eeac98d5e": [["name"], " n’a pas encore de tâche."],
   "84b4c39968a9a040": "Voir les tâches plus anciennes",
+  "b568cf1130ccdef9": "Synchronisation…",
   "008a6f8430141787": [["name"], " n’a aucun projet sur ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " n’a aucun modèle disponible."],
   "603ab89187c5371d": [["machine"], " ne répond pas."],
@@ -10651,6 +10674,15 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "Fils",
+  "69a244084699bb97": ["Pour vous ", ["count"]],
+  "a395164627414bbc": "Pour vous",
+  "9dd25eaeecf40fcf": "Tickets",
+  "473079e2f7108687": [["name"], " n’a pas encore d’autre fil."],
+  "4c31b35ec1fb2f38": ["Plus de fils sur la page de ", ["name"]],
+  "0a760591ba03dbcf": ["Rien de ", ["name"], " ne vous attend."],
+  "9e9120ff8e567da3": ["Aucun ticket pour ", ["name"], "."],
+  "63542324dd86c2c8": "Réglages du bot",
   "355c1fda8a1cc178": "Impossible de mettre la tâche en file d’attente",
   "5ed58f4bd714f5b2": "La tâche n’a pas pu être enregistrée dans la boîte d’envoi.",
   "55c1f1fbda09abfe": ["Projet : ", ["project"]],
@@ -11022,6 +11054,7 @@
       }
     ]
   ],
+  "e72fde0355deef79": "Envoyer la réponse",
   "82b21c8ffa2b1762": "Répondez aussi aux autres questions.",
   "d7d74ac6a9f96f6a": "Arrêter",
   "1da28759a8a75f98": "Cette question ne peut plus recevoir de réponse ici. Ouvrez le fil pour continuer.",
@@ -11050,8 +11083,6 @@
   "fdadfcfa3810f5b1": ["Non lu, ", ["ticket"], " : ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " n’a pas répondu."],
   "7ba5dab93031dad2": [["machine"], " est hors ligne. Ses éléments peuvent ne plus être à jour."],
-  "69a244084699bb97": ["Pour vous ", ["count"]],
-  "a395164627414bbc": "Pour vous",
   "5fa918e13bdbb817": "Fait",
   "66963f6aaf3a478f": "Aucune décision prise pour l’instant.",
   "2123dddf2aee48a0": "Rien en attente sur les machines joignables.",
@@ -12153,6 +12184,11 @@
       "v": "v"
     }
   ],
+  "1c3a3b1e66f6a803": [["title"], " vous attend"],
+  "76e9951ca6cbb607": [["title"], " vous attendait"],
+  "c330893fdf28e9a1": [["title"], " a échoué"],
+  "ab3334726d49d9c4": [["title"], " a fini"],
+  "7b0aa21dde485b57": "Ouvrir",
   "43c5fbd02c6f330a": "Afficher moins",
   "918cd5477d0c0e9b": "Afficher le message complet",
   "4be158f9c86c2b99": "Aucune mention correspondante.",
@@ -12585,6 +12621,7 @@
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
+  "9ce9596e5ba3cd0d": "Fils, pour vous, tickets",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Audio · ", ["size"]],

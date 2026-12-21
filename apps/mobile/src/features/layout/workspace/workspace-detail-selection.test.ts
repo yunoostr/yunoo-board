@@ -106,6 +106,14 @@ describe("selectWorkspaceDetail", () => {
     expect(other.routes[1]?.params).toEqual(botB.params);
   });
 
+  it("puts a task opened from a bot's page on a screen of its own when its row is selected", () => {
+    const task = push(select(home(), botA), "Thread", threadA.params);
+    const selected = select(task, threadA);
+    expect(page(selected)).toEqual({ names: ["Home", "Thread"], index: 1 });
+    // UIKit pops only the top screen, so the task's screen cannot stay over the bot's leaving one.
+    expect(selected.routes.map((route) => route.key)).not.toContain(task.routes[2]?.key);
+  });
+
   it("swaps an inbox item for the next one and for a thread", () => {
     const item = select(home(), inboxItem);
     const next = select(item, { ...inboxItem, params: { environmentId: "env", itemId: "j" } });

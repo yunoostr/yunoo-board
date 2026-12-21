@@ -157,6 +157,12 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsImportSkill,
       concurrency,
     }),
+    /** The bot's main chat; the server creates it in the bot's folder the first time. */
+    openMainThread: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:open-main-thread",
+      tag: WS_METHODS.botsOpenMainThread,
+      concurrency,
+    }),
     remove: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:delete",
       tag: WS_METHODS.botsDelete,

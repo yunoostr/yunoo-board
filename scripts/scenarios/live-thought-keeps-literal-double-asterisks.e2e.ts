@@ -63,7 +63,10 @@ test(
     await browser.addInitScript(() => {
       localStorage.setItem(
         "yunoo:client-settings:v1",
-        JSON.stringify({ toolCallVisibility: "zen" }),
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem("yunoo:client-settings:v1") ?? "{}"),
+          toolCallVisibility: "zen",
+        }),
       );
     });
     const replayAgent = await NodeFSP.readFile(

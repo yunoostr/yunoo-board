@@ -54,7 +54,8 @@ vp run scenarios                                                  # run all
 vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main --upload-command "ghdrop upload"
 ```
 
-- One test per file (`WEB` from `./yunoo.ts` or `IOS` from `./yunoo-mobile.ts`). Seed projects and threads via `yunoo.project` / `yunoo.thread` before calling `yunoo.open(...)` so the app does not land on first-run setup.
+- One test per file (`WEB` from `./yunoo.ts` or `IOS` from `./yunoo-mobile.ts`). Seed projects and threads via `yunoo.project` / `yunoo.thread` before calling `yunoo.open(...)` so the app does not land on first-run setup. The web target marks the welcome screen seen and onboarding done in every browser (`initScripts` in `scripts/e2e.config.ts`); a scenario that sets `yunoo:client-settings:v1` itself merges into the stored value. The home screen opens no draft, so a scenario that needs one starts it.
+- The server outlives each test. A project the test creates outside `yunoo.project` (a clone, an added folder) goes through `yunoo.trackProject(id)` so cleanup deletes it.
 - In web scenarios, navigate directly with `yunoo.open(thread)` or `yunoo.open("/settings/...")` unless the scenario exercises sidebar navigation.
 - Put `expect` assertions only on the behavior the bug breaks, and take `app.screenshot("label")` where the bug shows so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert` (no model is configured).
 - The app starts with a minimal env (`PATH`, `HOME`, temp dir); pass extra env vars via `YUNOO_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout.

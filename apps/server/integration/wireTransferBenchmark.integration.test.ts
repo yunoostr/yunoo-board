@@ -121,6 +121,7 @@ import * as Bots from "../src/bots/Bots.ts";
 import * as Inbox from "../src/inbox/Inbox.ts";
 import * as PushDevices from "../src/push/PushDevices.ts";
 import * as IssueWork from "../src/issues/IssueWork.ts";
+import * as BotMainThread from "../src/bots/BotMainThread.ts";
 import * as YunooIssues from "../src/issues/YunooIssues.ts";
 import * as AgentMcpServers from "../src/mcp/AgentMcpServers.ts";
 import * as McpAppRequests from "../src/mcpApps/McpAppRequests.ts";
@@ -1076,6 +1077,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(BotMail.BotMail)({}),
         Layer.mock(YunooIssues.YunooIssues)({}),
         Layer.mock(IssueWork.IssueWork)({}),
+        Layer.mock(BotMainThread.BotMainThread)({}),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
         ServerLifecycleEvents.layer,

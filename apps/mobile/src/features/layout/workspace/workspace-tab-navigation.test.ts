@@ -161,4 +161,44 @@ describe("opening a workspace tab", () => {
       ),
     ).toEqual(["Home", "Settings", "SettingsEnvironments"]);
   });
+
+  // UIKit pops only the top screen: a screen that stays cannot have one that leaves under it.
+  const keepsOnlyAPrefix = (
+    shown: readonly { readonly key?: string }[],
+    next: readonly { readonly key?: string }[],
+  ) =>
+    next.every(
+      (route, index) =>
+        !shown.some((old) => old.key === route.key) ||
+        shown.slice(0, index + 1).every((old, below) => next[below]?.key === old.key),
+    );
+
+  it("reopens a task opened from a bot's page on a screen of its own", () => {
+    const bot = { key: "bot", name: "Bot", params: { environmentId: "env", botId: "b" } };
+    const overBot = [home, bot, thread];
+    const selections = workspaceSelectionsIn(overBot, {});
+    // The hidden tab keeps its screens while another tab shows, so going back meets them again.
+    const away = workspaceTabNavigationState({ routes: overBot }, "inbox", selections, columns);
+    const back = workspaceTabNavigationState(away, "bots", selections, columns);
+    expect(names(back)).toEqual(["Home", "Thread"]);
+    expect(back.routes.at(-1)).toMatchObject({ params: thread.params });
+    expect(keepsOnlyAPrefix(overBot, back.routes)).toBe(true);
+    // Chats pressed again over the task.
+    const again = workspaceTabNavigationState({ routes: overBot }, "bots", selections, columns);
+    expect(keepsOnlyAPrefix(overBot, again.routes)).toBe(true);
+    // The task's own screen, once it is the page above the list, is kept from then on.
+    const alone = workspaceSelectionsIn(back.routes, selections);
+    expect(workspaceTabNavigationState(back, "bots", alone, columns).routes).toEqual(back.routes);
+    // A pull request opened from a chat, reopened from the pull requests list.
+    const overThread = [home, thread, pullRequest];
+    const fromChat = workspaceSelectionsIn(overThread, {});
+    const list = workspaceTabNavigationState(
+      { routes: overThread },
+      "pullRequests",
+      fromChat,
+      columns,
+    );
+    expect(names(list)).toEqual(["Home", "PullRequest"]);
+    expect(keepsOnlyAPrefix(overThread, list.routes)).toBe(true);
+  });
 });

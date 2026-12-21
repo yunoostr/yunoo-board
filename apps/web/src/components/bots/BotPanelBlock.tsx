@@ -45,7 +45,10 @@ function BotPanelContent({
             type="button"
             className={`${LINK_CLASS} block max-w-full truncate font-medium`}
             onClick={() =>
-              void navigate({ to: "/bots/$environmentId/$botId", params: { environmentId, botId } })
+              void navigate({
+                to: "/bots/$environmentId/$botId/profile",
+                params: { environmentId, botId },
+              })
             }
           >
             {bot.name}
@@ -72,7 +75,7 @@ function BotPanelContent({
             className={`${LINK_CLASS} w-fit text-xs text-muted-foreground`}
             onClick={() =>
               void navigate({
-                to: "/bots/$environmentId/$botId",
+                to: "/bots/$environmentId/$botId/profile",
                 params: { environmentId, botId },
                 search: { tab: "memory" },
               })

@@ -2,6 +2,7 @@ import {
   type EnvironmentInboxItem,
   type InboxBotName,
   type InboxItemRef,
+  inboxRowText,
   isInboxItemRef,
 } from "@yunoo/client-runtime/state/inbox";
 import type { Bot, EnvironmentId } from "@yunoo/contracts";
@@ -27,6 +28,7 @@ function InboxRow(props: {
   const ask = useInboxAskText(item, props.botName);
   const decision = useInboxDecisionText(item, props.botName);
   const unread = !props.done && item.readAt === null;
+  const text = inboxRowText(item, props.done ? (decision ?? ask.question) : ask.question);
   const ticket = item.ticket;
   return (
     <li>
@@ -61,9 +63,10 @@ function InboxRow(props: {
               <InboxAge createdAt={item.createdAt} />
             </span>
           </span>
-          <span className={cn("block", unread && "font-semibold")}>
-            {props.done ? (decision ?? ask.question) : ask.question}
-          </span>
+          <span className={cn("line-clamp-2", unread && "font-semibold")}>{text.title}</span>
+          {text.excerpt === "" ? null : (
+            <span className="line-clamp-2 text-xs text-muted-foreground">{text.excerpt}</span>
+          )}
           {props.showEnvironment ? (
             <span className="flex items-center gap-2 text-xs">
               <EnvironmentContextChip record={{ environmentId, label: environmentId }} />

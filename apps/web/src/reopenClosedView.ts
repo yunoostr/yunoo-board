@@ -165,6 +165,10 @@ export async function reopenClosedView(
       break;
     case "workflow-run":
       return false;
+    case "bot":
+      panels.syncBotTab(ref, { id: surface.botId, name: surface.title }, false);
+      panels.revealSurface(ref, surface.id);
+      break;
     default:
       panels.open(ref, surface.kind);
   }
