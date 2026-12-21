@@ -9713,7 +9713,17 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " 个等你处理"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个等你处理"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "打开机器人的线程、等你处理的事项和它的议题",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

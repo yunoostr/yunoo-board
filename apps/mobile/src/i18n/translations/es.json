@@ -10587,7 +10587,18 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " te espera"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " te espera"],
+        "other": [["count"], " te esperan"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "Abre los hilos del bot, lo que te espera y sus incidencias",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

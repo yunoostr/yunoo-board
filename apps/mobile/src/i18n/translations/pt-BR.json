@@ -10574,7 +10574,18 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " esperando você"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " esperando você"],
+        "other": [["count"], " esperando você"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "Abre as conversas do bot, o que espera por você e as issues dele",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

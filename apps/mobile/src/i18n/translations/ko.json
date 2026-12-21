@@ -9952,7 +9952,17 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], "개가 기다리는 중"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개가 기다리는 중"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "봇의 스레드, 나를 기다리는 항목, 이슈를 엽니다",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

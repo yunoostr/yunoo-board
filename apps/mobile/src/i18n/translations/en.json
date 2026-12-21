@@ -10464,7 +10464,18 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " waiting for you"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " waiting for you"],
+        "other": [["count"], " waiting for you"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "Opens the bot's threads, what waits for you and its issues",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

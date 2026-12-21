@@ -10583,7 +10583,18 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " wartet auf dich"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartet auf dich"],
+        "other": [["count"], " warten auf dich"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "Öffnet die Threads des Bots, was auf dich wartet, und seine Issues",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

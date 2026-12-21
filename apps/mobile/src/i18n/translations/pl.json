@@ -11565,7 +11565,20 @@
       }
     ]
   ],
-  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " czeka na Ciebie"],
+  "fe78a513fb06b5c2": [
+    ["threads"],
+    " · ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " czeka na Ciebie"],
+        "other": [["count"], " czeka na Ciebie"],
+        "few": [["count"], " czekają na Ciebie"],
+        "many": [["count"], " czeka na Ciebie"]
+      }
+    ]
+  ],
   "24f90de74cbd64d9": "Otwiera wątki bota, to, co na Ciebie czeka, i jego zgłoszenia",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",

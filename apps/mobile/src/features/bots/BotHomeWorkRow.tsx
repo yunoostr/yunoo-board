@@ -42,7 +42,13 @@ function BotHomeWorkRowOf(props: {
       ? threads
       : gt({ context: "how many threads the bot runs, then how many decisions wait for you" })`${{
           threads,
-        }} · ${{ waiting }} waiting for you`;
+        }} · ${plural(
+          { count: waiting },
+          {
+            one: part`${{ count: waiting }} waiting for you`,
+            other: part`${{ count: waiting }} waiting for you`,
+          },
+        )}`;
   return (
     <View className="shrink-0 px-3 pb-2">
       <Pressable
