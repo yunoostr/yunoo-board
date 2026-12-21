@@ -88,26 +88,28 @@ function OptionCard(props: {
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={option.label}
-      accessibilityState={{ selected: option.selected, disabled: props.disabled }}
+      accessibilityState={{ checked: option.selected, disabled: props.disabled }}
       disabled={props.disabled}
       onPress={props.onPress}
+      // As the thread's question card draws its options.
       className={cn(
-        "flex-row items-start gap-3 rounded-2xl border px-4 py-3 active:opacity-70",
-        option.selected ? "border-primary" : "border-border",
+        "min-h-12 rounded-2xl border px-3.5 py-3 active:opacity-70",
+        option.selected ? "border-primary bg-primary/10" : "border-border bg-input",
         props.disabled && "opacity-50",
       )}
     >
-      <View
-        className={cn(
-          "mt-0.5 size-5 rounded-full border",
-          option.selected ? "border-[6px] border-primary" : "border-border",
-        )}
-      />
       <View className="min-w-0 flex-1 gap-0.5">
         <View className="flex-row flex-wrap items-center gap-x-2">
-          <AppText className="font-yunoo-semibold text-base">{option.label}</AppText>
+          <AppText
+            className={cn(
+              "font-yunoo-bold text-sm",
+              option.selected ? "text-foreground" : "text-foreground-secondary",
+            )}
+          >
+            {option.label}
+          </AppText>
           {option.recommended ? (
-            <AppText className="text-sm text-success-foreground">{gt`Recommended`}</AppText>
+            <AppText className="text-sm text-primary-text">{gt`Recommended`}</AppText>
           ) : null}
         </View>
         {option.description === "" ? null : (
