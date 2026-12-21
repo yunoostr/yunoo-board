@@ -1,0 +1,62 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { breadcrumbJsonLd } from "../../lib/seo";
+import { messagesFor } from "../../i18n";
+import { localeStaticPaths, localizedHref } from "../../i18n/locales";
+
+export const getStaticPaths = localeStaticPaths;
+
+const { locale } = Astro.props;
+const t = messagesFor(locale).privacy;
+---
+
+<Layout
+  title={t.title}
+  description={t.description}
+  jsonLd={[
+    breadcrumbJsonLd([
+      { name: "Yunoo", path: localizedHref(locale, "/") },
+      { name: t.breadcrumb, path: localizedHref(locale, "/privacy") },
+    ]),
+  ]}
+  locale={locale}
+  localizedPath="/privacy"
+>
+  <div class="site-wrap legal">
+    <header class="section-head">
+      <h1>{t.heading}</h1>
+      <div>
+        <p class="say"><b>{t.lead}</b> {t.leadBody}</p>
+        <p class="say updated">{t.updated}</p>
+      </div>
+    </header>
+
+    <div class="body">
+      {t.sections.map((section) => (
+        <section>
+          <h2>{section.title}</h2>
+          {section.paragraphs.map((paragraph) => <p>{paragraph}</p>)}
+          {section.bullets.length > 0 && <ul>{section.bullets.map((bullet) => <li>{bullet}</li>)}</ul>}
+        </section>
+      ))}
+      <p class="more"><a class="pill pill-lg" href={localizedHref(locale, "/support")}>{t.supportLink}</a></p>
+    </div>
+  </div>
+</Layout>
+
+<style>
+  .legal { padding-bottom: 140px; }
+  .updated { font-size: 15px; color: var(--dim); }
+  .body { max-width: 760px; margin: 72px 0 0 auto; }
+  section + section { margin-top: 48px; }
+  h2 { font-size: 27px; font-weight: 550; letter-spacing: -0.03em; }
+  p, li { color: var(--mute); font-size: 17px; line-height: 1.6; }
+  section p { margin-top: 14px; }
+  ul { margin: 14px 0 0; padding-left: 22px; }
+  li + li { margin-top: 10px; }
+  .more { margin-top: 56px; }
+
+  @media (max-width: 720px) {
+    .body { margin-top: 40px; }
+  }
+</style>

@@ -9,8 +9,8 @@ export type Locale = (typeof LOCALES)[number]["code"];
 
 export const DEFAULT_LOCALE: Locale = "en";
 
-/** Pages that exist in every locale. Legal pages, and the 404 stay English-only. */
-export const LOCALIZED_PATHS = ["/", "/download"] as const;
+/** Pages that exist in every locale. The 404 stays English-only. */
+export const LOCALIZED_PATHS = ["/", "/download", "/privacy", "/support"] as const;
 
 export type LocalizedPath = (typeof LOCALIZED_PATHS)[number];
 

@@ -16,6 +16,8 @@ export const en = {
     navTeam: "The team",
     changelog: "Changelog",
     releases: "Releases",
+    privacy: "Privacy",
+    support: "Support",
     license: "License",
     product: "Product",
     bots: "Bots",
@@ -262,6 +264,124 @@ export const en = {
     missingBody: "Every build, its checksums and the changelog live on the GitHub releases page.",
     githubReleases: "GitHub releases",
     readDocs: "Read the docs",
+  },
+  privacy: {
+    title: "Privacy | Yunoo",
+    description:
+      "What the Yunoo apps keep on your device, what stays on your own computer or server, and the little that goes to Expo, Apple and Google for notifications.",
+    breadcrumb: "Privacy",
+    heading: "Privacy",
+    lead: "Yunoo has no account, no analytics and no ads.",
+    leadBody:
+      "This page covers the Yunoo mobile app (Yunoo Bots on the App Store) and the Yunoo desktop app and server. Yunoo is open source, so every claim here can be checked in the repository.",
+    updated: "Last updated December 21, 2026.",
+    sections: [
+      {
+        title: "How it works",
+        paragraphs: [
+          "Yunoo is a team of coding bots that runs on your own computer or server. The mobile app is a remote control for it. It connects to the Yunoo servers you pair with, over Tailscale, your local network or the address you gave it, and to nothing run by Yunoo.",
+          "There is no Yunoo account and no Yunoo cloud. We do not receive your messages, your code, your files or any information about you or your use of the app.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "What stays on your phone",
+        paragraphs: [],
+        bullets: [
+          "The list of machines you paired with, and the session credential each one gave the app, in the system's secure storage (the Keychain on iPhone, the Android Keystore on Android).",
+          "A local database with your app preferences and an offline copy of threads and server details from your machines, so the app opens without waiting. Settings → About → Client Storage shows it and clears it.",
+          "Deleting the app deletes all of it.",
+        ],
+      },
+      {
+        title: "Camera, microphone and photos",
+        paragraphs: [],
+        bullets: [
+          "The camera scans the QR code that pairs the app with a machine, and takes photos you attach to a message. The app does not ask for access to your whole photo library: it uses the system picker, and only asks to save images you choose to save.",
+          "The microphone is used only for voice input. Speech is turned into text on your phone when it supports it; otherwise the recording goes to your own machine to be transcribed there.",
+          "If you switch on cloud transcription in Settings → Voice, your own machine (not the app, and not Yunoo) sends the recording to the provider whose API key you entered: OpenAI, xAI, OpenRouter or ElevenLabs. The Voice settings say so where you switch it on.",
+        ],
+      },
+      {
+        title: "What goes to your computer or server",
+        paragraphs: [
+          "Everything you do in the app goes to the machine you chose: your messages, the images you attach, your decisions and your settings. That machine is yours. From there, the coding agent you installed (Claude Code, Codex and others) talks to its own provider, under that provider's terms. Yunoo does not sit in between.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "What goes to third parties: notifications",
+        paragraphs: [
+          "If you allow notifications, the app tells you when a bot needs a decision or a pull request is ready. These go through Expo's push service, then Apple (APNs) on iPhone or Google (FCM) on Android. This is the only data that leaves your devices for a company other than your own machines and your providers.",
+        ],
+        bullets: [
+          "Your push token. The app gets it from Expo, Apple or Google, and stores it on each of your machines with your phone's platform (iOS or Android), the language of the app (English or French) and the kinds of notification you chose.",
+          "In each notification, sent by your machine to Expo: the bot's name, the headline of the decision (the question the bot asks you, cut to 150 characters) or the title of the pull request, the number of items waiting, and the identifiers the app needs to open the right screen.",
+          "Expo passes the notification to Apple or Google, which deliver it. Their privacy policies apply to what they receive.",
+          "No other message text, thread title or code is in a notification.",
+          "Turn them off in your phone's system settings, or choose the kinds you want in Settings → Notifications. Removing a machine from the app asks that machine to forget your phone.",
+        ],
+      },
+      {
+        title: "What does not exist",
+        paragraphs: [],
+        bullets: [
+          "No analytics or usage tracking, in the apps or on the server.",
+          "No crash reporting service. The app does not send crash reports. Apple and Google may offer you their own diagnostics sharing in your phone's settings, which is separate from Yunoo.",
+          "No advertising, no advertising identifier, and no sale or sharing of data.",
+          "No over-the-air code updates. The mobile app only changes when you update it from the App Store or Google Play.",
+        ],
+      },
+      {
+        title: "The desktop app and the server",
+        paragraphs: [
+          "The same applies: no analytics, no account. Two things reach the network on their own. The desktop app asks GitHub whether a new version exists, 30 seconds after launch and every 4 hours, with no identifier; Settings → About → Updates turns the periodic check off. The server reads a list of known models from GitHub, also with no identifier, and falls back to a bundled copy.",
+          "You can also send diagnostics (OpenTelemetry) to a receiver of your own, from Settings → Maintenance → Diagnostics. It is off until you set it up.",
+        ],
+        bullets: [],
+      },
+      {
+        title: "Changes and questions",
+        paragraphs: [
+          "When this page changes, the date above changes with it, and the history is in the repository. For a question, open an issue on GitHub from the support page. To report a security problem, use GitHub's private vulnerability reporting.",
+        ],
+        bullets: [],
+      },
+    ],
+    supportLink: "Support",
+  },
+  support: {
+    title: "Support | Yunoo",
+    description: "How to get help with Yunoo: GitHub issues, the docs and the community.",
+    breadcrumb: "Support",
+    heading: "Support",
+    lead: "Open an issue on GitHub.",
+    leadBody:
+      "Yunoo is built in the open and its maintainers read the issues. It is the fastest way to reach them, for the desktop app, the server and the mobile app.",
+    cards: [
+      {
+        title: "Ask for help or report a bug",
+        text: "Open an issue. Tell us what you did, what you expected, what happened, and your Yunoo version (Settings → About on mobile and desktop). Do not paste secrets or private code.",
+        button: "Open an issue",
+      },
+      {
+        title: "Read the docs",
+        text: "Installing a server, pairing a phone, Tailscale, notifications and the usual questions are covered in the user guide.",
+        button: "Read the docs",
+      },
+      {
+        title: "Talk to other users",
+        text: "The Discord server is where users and maintainers chat.",
+        button: "Join the Discord",
+      },
+      {
+        title: "Report a security problem",
+        text: "Please do not open a public issue. Use GitHub's private vulnerability reporting, so it can be fixed before it is public.",
+        button: "Report privately",
+      },
+    ],
+    noEmail: "There is no support email address: GitHub issues are the support channel.",
+    privacyNote: "Questions about your data? Read the privacy page.",
   },
 };
 

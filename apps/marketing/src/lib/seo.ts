@@ -1,4 +1,4 @@
-import { GITHUB_REPOSITORY_URL } from "./site";
+import { DISCORD_URL, GITHUB_REPOSITORY_URL } from "./site";
 import { SITE_ORIGIN } from "./siteOrigin";
 
 export const SITE_NAME = "Yunoo";
@@ -6,7 +6,7 @@ export const SITE_TAGLINE = "A team of coding bots with names, jobs and skills";
 
 // The canonical set of official properties. Search engines and AI answer engines read `sameAs`
 // to tie an entity to its real homes, which is the signal a look-alike domain cannot copy.
-export const OFFICIAL_PROFILES = [GITHUB_REPOSITORY_URL, "https://discord.gg/jn4EGJjrvv"] as const;
+export const OFFICIAL_PROFILES = [GITHUB_REPOSITORY_URL, DISCORD_URL] as const;
 
 export type JsonLd = Record<string, unknown>;
 
@@ -67,4 +67,6 @@ export const jsonLdGraph = (nodes: ReadonlyArray<JsonLd>): string =>
 export const STATIC_PAGES = [
   { path: "/", priority: "1.0" },
   { path: "/download", priority: "0.9" },
+  { path: "/privacy", priority: "0.5" },
+  { path: "/support", priority: "0.5" },
 ] as const;

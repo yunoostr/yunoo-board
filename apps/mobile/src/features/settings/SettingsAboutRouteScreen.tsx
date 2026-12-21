@@ -5,11 +5,15 @@ import Constants from "expo-constants";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
+
+const PRIVACY_URL = "https://code.yunoo.dev/privacy";
+const SUPPORT_URL = "https://code.yunoo.dev/support";
 
 export function SettingsAboutRouteScreen() {
   const gt = useGT();
@@ -48,6 +52,16 @@ function AppSettingsSection() {
         icon="doc.on.doc"
         label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
+      />
+      <SettingsRow
+        icon="eye"
+        label={gt`Privacy`}
+        onPress={() => void tryOpenExternalUrl(PRIVACY_URL)}
+      />
+      <SettingsRow
+        icon="questionmark.bubble"
+        label={gt`Support`}
+        onPress={() => void tryOpenExternalUrl(SUPPORT_URL)}
       />
       <View className="flex-row items-center gap-4 p-4">
         <SymbolView

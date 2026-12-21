@@ -25,6 +25,10 @@
   <a href="https://code.yunoo.dev">Website</a>
   &nbsp;-&nbsp;
   <a href="https://github.com/yunoostr/yunoo-board/releases">Releases</a>
+  &nbsp;-&nbsp;
+  <a href="https://code.yunoo.dev/privacy">Privacy</a>
+  &nbsp;-&nbsp;
+  <a href="https://code.yunoo.dev/support">Support</a>
 </p>
 
 </div>
