@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   AuthOrchestrationOperateScope,
   type Bot,
+  type BotId,
   type EnvironmentId,
   type ScopedThreadRef,
   type ServerProviderSkill,
@@ -25,13 +26,18 @@ import { useComposerMenuState } from "./useComposerMenuState";
 
 const NO_BOT = "";
 
+/** The id of the bot a draft goes to, as the draft keeps it: known before the bot list arrives. */
+export function useDraftBotId(draftId: DraftId | null): BotId | null {
+  return useComposerDraftStore((store) =>
+    draftId === null ? null : (store.getDraftThread(draftId)?.botId ?? null),
+  );
+}
+
 /** The bot a new thread's draft goes to; null once that bot is deleted. */
 export function useDraftBot(environmentId: EnvironmentId, draftId: DraftId | null): Bot | null {
   const { bots } = useBotsOf(environmentId);
-  const botId = useComposerDraftStore((store) =>
-    draftId === null ? undefined : store.getDraftThread(draftId)?.botId,
-  );
-  if (botId === undefined) return null;
+  const botId = useDraftBotId(draftId);
+  if (botId === null) return null;
   return bots.find((bot) => bot.id === botId) ?? null;
 }
 

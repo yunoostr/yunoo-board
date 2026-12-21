@@ -4,10 +4,14 @@ import {
   type BotMessage,
   type EnvironmentId,
   isListedThreadLineage,
+  threadIssueKeyOf,
   type ThreadId,
+  type ThreadIssueLink,
+  type YunooIssue,
 } from "@yunoo/contracts";
 
 import { unansweredMessagesFrom } from "./botMail.ts";
+import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
@@ -71,7 +75,7 @@ export interface BotTask {
   readonly orphan: { readonly parentTitle: string | null } | null;
 }
 
-export const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
+const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
   thread.lineage.relationshipToParent === "subagent" && thread.lineage.sideChat !== true;
 
 function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentId | null) {
@@ -96,12 +100,14 @@ function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentI
         : null;
 
   /**
-   * Where a thread goes: under `top`, its first ancestor with no parent of its own or, when the chain
-   * breaks, the topmost child still reachable, which then stays at the root as an orphan. `bot` is the
-   * bot it is filed under: the top's, or for an orphan with none, the bot it was opened from.
+   * Where a thread goes, following `link` up: under `top`, its first ancestor with no parent of its
+   * own or, when the chain breaks, the topmost child still reachable, which then stays at the root as
+   * an orphan. `bot` is the bot it is filed under: the top's, or for an orphan with none, the bot it
+   * was opened from.
    */
-  const placeOf = (
+  const climb = (
     thread: BotThread,
+    link: (thread: BotThread) => ThreadId | null,
   ): { top: BotThread; orphan: BotTask["orphan"]; bot: BotId | undefined } => {
     const at = (top: BotThread, orphan: BotTask["orphan"]) => ({
       top,
@@ -110,26 +116,30 @@ function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentI
     });
     let child = thread;
     for (let hop = 0; hop < MAX_PARENT_HOPS; hop += 1) {
-      const parentId = parentOf(child);
+      const parentId = link(child);
       // A thread with no parent link is a task of its own.
       if (parentId === null) return at(child, null);
       const parent = byId.get(parentId);
       if (parent === undefined || !isTask(parent)) {
         return at(child, { parentTitle: everyone.get(parentId)?.title ?? null });
       }
-      if (parentOf(parent) === null) return at(parent, null);
+      if (link(parent) === null) return at(parent, null);
       child = parent;
     }
     // A cycle, or a chain too long to follow.
     return at(thread, { parentTitle: null });
   };
-  return { live, isTask, placeOf };
+  /** The bot a thread is filed under: a worker follows its launcher, even to another bot. */
+  const placeOf = (thread: BotThread) => climb(thread, parentOf);
+  /** The row a thread goes under: a subagent under its parent, a worker at the root of its own. */
+  const taskOf = (thread: BotThread) =>
+    climb(thread, (child) => (isSubagentThread(child) ? child.lineage.parentThreadId : null));
+  return { live, isTask, placeOf, taskOf };
 }
 
 /**
- * The bot's tasks as the sidebar shows them: subagents and workers (threads an agent opened with
- * `create_threads`) under the thread they belong to, two levels at most (a deeper descendant goes
- * under its top ancestor). Side chats and workflow steps are left out.
+ * The bot's tasks as the sidebar shows them: subagents under their top ancestor, workers (threads an
+ * agent opened with `create_threads`) at the root next to their launcher. No side chats or workflow steps.
  * `shells` is every visible thread: a child follows its parent even when that one moved to another bot.
  */
 export function botTasks(
@@ -137,12 +147,12 @@ export function botTasks(
   environmentId: EnvironmentId | null,
   botId: BotId,
 ): ReadonlyArray<BotTask> {
-  const { live, isTask, placeOf } = placement(shells, environmentId);
+  const { live, isTask, placeOf, taskOf } = placement(shells, environmentId);
   const roots = new Map<ThreadId, { children: Array<BotThread>; orphan: BotTask["orphan"] }>();
   for (const thread of live) {
     if (!isTask(thread)) continue;
-    const { top, orphan, bot } = placeOf(thread);
-    if (bot !== botId) continue;
+    if (placeOf(thread).bot !== botId) continue;
+    const { top, orphan } = taskOf(thread);
     const entry = roots.get(top.id) ?? { children: [], orphan };
     roots.set(top.id, entry);
     if (top !== thread && thread.settledAt === null) entry.children.push(thread);
@@ -173,6 +183,74 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
       // A worker handed to a bot of its own is that bot's task.
       (thread.source.spawnedBy === undefined || thread.source.botId !== undefined),
   );
+
+/**
+ * The bot's chat: the thread you started last with it from an app, by creation date (writing in an
+ * older thread does not make it the chat), or null when there is none.
+ * Mail, automations and the threads its agents open are not chats.
+ */
+// ponytail: stand-in until the server names a main thread per bot; replace with that field then.
+export function botHomeThread(
+  shells: ReadonlyArray<BotThread>,
+  environmentId: EnvironmentId,
+  botId: BotId,
+): BotThread | null {
+  let home: BotThread | null = null;
+  for (const thread of shells) {
+    if (
+      thread.environmentId !== environmentId ||
+      thread.source.botId !== botId ||
+      thread.archivedAt !== null ||
+      thread.deletedAt !== null ||
+      !isListedThreadLineage(thread.lineage) ||
+      thread.source.spawnedBy !== undefined ||
+      (thread.source.creationSource !== "web" && thread.source.creationSource !== "mobile")
+    ) {
+      continue;
+    }
+    if (home === null || thread.createdAt.localeCompare(home.createdAt) > 0) home = thread;
+  }
+  return home;
+}
+
+/**
+ * What the bot's panel lists, from data the client already has: the threads filed under the bot
+ * besides its chat (subagents and side chats left out), the inbox items of the bot or of any of
+ * its threads, the Yunoo issues assigned to it and the issues linked to its threads.
+ */
+export function botPanelContent<
+  Item extends EnvironmentInboxItem,
+  Issue extends Pick<YunooIssue, "assignee"> & { readonly environmentId: EnvironmentId },
+>(input: {
+  readonly shells: ReadonlyArray<BotThread>;
+  readonly inbox: ReadonlyArray<Item>;
+  readonly issues: ReadonlyArray<Issue>;
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+  readonly home: BotThread | null;
+}) {
+  const { environmentId, botId } = input;
+  const all = botThreads(input.shells, environmentId, botId);
+  const ids = new Set<ThreadId>(all.map((thread) => thread.id));
+  const linked = new Map<string, ThreadIssueLink>();
+  for (const thread of all) {
+    for (const link of thread.issues ?? []) linked.set(threadIssueKeyOf(link), link);
+  }
+  return {
+    threads: all.filter((thread) => thread !== input.home && isListedThreadLineage(thread.lineage)),
+    inbox: input.inbox.filter(
+      ({ environmentId: itemEnvironmentId, item }) =>
+        itemEnvironmentId === environmentId && (item.botId === botId || ids.has(item.threadId)),
+    ),
+    issues: input.issues.filter(
+      (issue) =>
+        issue.environmentId === environmentId &&
+        issue.assignee?.type === "bot" &&
+        issue.assignee.botId === botId,
+    ),
+    linkedIssues: [...linked.values()],
+  };
+}
 
 export const needsDecision = (thread: BotThreadStatus) =>
   thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest;

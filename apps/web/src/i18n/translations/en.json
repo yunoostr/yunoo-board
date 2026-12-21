@@ -8793,6 +8793,16 @@
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": [["name"], " sections"],
+  "750719b4fba923d2": ["Nothing from ", ["name"], " waits for you."],
+  "300c91ffdacca1b7": ["No issues for ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Threads",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Settings",
+  "1c9293df659a2cad": [["label"], " is disconnected. ", ["name"], "'s chat opens once it is back."],
+  "b6363a52eb8619d8": "Bots",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8845,7 +8855,6 @@
   ],
   "6c305ab014718905": ["Folder: ", ["folder"], " on ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8874,7 +8883,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automations",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Web dev",
   "2c889b0f3d127e5f": "Front end, accessibility",
   "638f736034fd91fa": "Reviewer",
@@ -9069,8 +9077,8 @@
   "bb5a5ea74c0d66a4": "Fast and Ultrafast are unavailable with this ChatGPT connection. Use an existing Codex CLI login for speed options your account supports.",
   "5c0eb4217bb673bd": "Using ChatGPT plan",
   "5ccdfad88d67abce": "Thread breadcrumb",
-  "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "8db02b98d4297404": ["Thread actions for ", ["title"]],
+  "e250dd3ecc9f364a": ["Open parent thread: ", ["title"]],
   "6776c8c65bce6d94": [
     "New thread in ",
     {
@@ -11971,7 +11979,6 @@
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
   "05871c78886ca013": "Decisions you take appear here with what you decided.",
   "3159c4f6f80940f4": "Inbox",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "No unresolved comments",
   "bcc9d5522b4692de": [
     [
@@ -14616,7 +14623,6 @@
   "15a560968264b0ed": "Open",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "synced",
     " ",
@@ -20683,8 +20689,6 @@
   "a294d1740aa48375": "Press shortcut…",
   "9648647691fbd9e4": "Change shortcut",
   "5d79960ab601b701": "Choose shortcut",
-  "bee1014e0d05ca62": "Started by another thread",
-  "9387a8ef7971f6fa": ["Started by ", ["title"]],
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
   "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "0c87009eb7a34e58": ["Hide the threads under ", ["title"]],

@@ -152,7 +152,21 @@ export default {
   targets: [
     {
       name: "web",
-      engine: web({ viewport: { width: 1280, height: 800 } }),
+      engine: web({
+        viewport: { width: 1280, height: 800 },
+        // Scenarios seed projects, not bots, so a fresh browser would open on the welcome screen
+        // over the page under test. Mark it seen like a returning user, as the desktop smoke does.
+        // A scenario of that screen removes the key in its own init script, which runs after this.
+        initScripts: [
+          () => {
+            try {
+              localStorage.setItem("yunoo:welcome-seen", "true");
+            } catch {
+              // Opaque origins (about:blank, sandboxed frames) have no storage.
+            }
+          },
+        ],
+      }),
       app: {
         url: `http://${LOOPBACK}:0`,
         // Lets a scenario put an image on the clipboard for a real keyboard paste.

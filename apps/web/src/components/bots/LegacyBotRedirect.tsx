@@ -40,7 +40,7 @@ export function LegacyBotRedirect(props: {
     <Navigate to="/settings/bots/$environmentId/$botId" params={params} replace />
   ) : (
     <Navigate
-      to="/bots/$environmentId/$botId"
+      to="/bots/$environmentId/$botId/profile"
       params={params}
       search={props.tab === undefined ? {} : { tab: props.tab }}
       replace
