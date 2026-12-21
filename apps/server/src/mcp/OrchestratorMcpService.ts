@@ -95,6 +95,8 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import * as IdAllocator from "@yunoo/provider-core/server/IdAllocator";
+import * as BotMail from "../bots/BotMail.ts";
 import * as Bots from "../bots/Bots.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
@@ -1484,6 +1486,22 @@ const make = Effect.gen(function* () {
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
   // Optional like in ScheduledTaskService: without bots on this server, a bot is named by its id.
   const bots = yield* Effect.serviceOption(Bots.Bots);
+  const botMail = yield* Effect.serviceOption(BotMail.BotMail);
+
+  /**
+   * A thread an agent opens joins the bot mail chain its opener is in, so what it sends to a bot
+   * counts there. Called before the thread exists, so a failure leaves none and a retry writes it.
+   */
+  const inheritChain = (parentThreadId: ThreadId, threadId: ThreadId) =>
+    Option.isNone(botMail)
+      ? Effect.void
+      : botMail.value
+          .inheritChain({ parentThreadId, threadId })
+          .pipe(
+            Effect.mapError((error) =>
+              failure("orchestration_error", `Unable to read the bot mail chain: ${error.message}`),
+            ),
+          );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -3322,6 +3340,10 @@ const make = Effect.gen(function* () {
         };
       }
       const parentNodeId = parentRun.rootNodeId;
+      yield* inheritChain(
+        scope.thread.threadId,
+        IdAllocator.derive.delegatedTaskThread({ commandId }),
+      );
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
       return yield* Effect.uninterruptibleMask((restore) =>
@@ -3635,11 +3657,10 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
-        // A thread opened from a bot's work keeps that bot's automation limits, not its memory.
-        const originBot =
-          parent.thread.botId === undefined
-            ? parent.thread.originBot
-            : { botId: parent.thread.botId };
+        // A bot's thread opens threads that run as that bot, with its instructions and memory. A
+        // thread opened from a bot's work keeps that bot's automation limits, not its memory.
+        const botId = parent.thread.botId;
+        const originBot = botId === undefined ? parent.thread.originBot : { botId };
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -3685,6 +3706,7 @@ const make = Effect.gen(function* () {
                 request.interactionMode,
               );
               yield* assertTargetEnabledForProject(parent, commandId, target);
+              yield* inheritChain(scope.thread.threadId, threadId);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
                 prompt: request.prompt,
@@ -3722,6 +3744,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
+                  ...(botId === undefined ? {} : { botId }),
                   ...(originBot === undefined ? {} : { originBot }),
                   spawnedBy: { threadId: scope.thread.threadId },
                   ...(parent.thread.linkOrigin === undefined
