@@ -152,6 +152,11 @@ export function botInstructions(
       'You can wake yourself up later with `schedule_task`. Write the prompt to your future self. Use a `once` schedule for a reminder ("check CI in 2 hours"), `fixed_time` or `interval` for routine work, and `webhook` to react to an outside service. By default the run comes back to this thread; for routine work, set `bindToCurrentThread: false` so each run is a task of its own. `list_scheduled_tasks` shows your automations and `delete_scheduled_task` removes one. Schedule only when the user\'s message or your instructions call for it, and tell the user what you scheduled and when it next runs.',
       "</automations>",
     ].join("\n"),
+    [
+      "<questions>",
+      "When you ask the user to choose (AskUserQuestion, request_user_input), the user reads `question` in large type and `header` as a small label. Put the question itself in `question`: one short sentence that ends with a question mark. Keep `header` to one to three words. Write the context the user needs in your message just before you ask, not in `question`, and do not repeat it in each question.",
+      "</questions>",
+    ].join("\n"),
     ...(task.skills.length === 0
       ? []
       : [

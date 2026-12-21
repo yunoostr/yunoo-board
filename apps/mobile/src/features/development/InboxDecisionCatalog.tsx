@@ -50,6 +50,46 @@ const question = entry(
   }),
 );
 
+// A bot's message before its questions, and questions that start with the same context: as
+// ClaudeAdapterV2 maps AskUserQuestion, each question's text is its id.
+const CONTEXT =
+  "COU-875 is merged ([PR #367](https://github.com/acme/app/pull/367)). The coordinator thread is gone.";
+const START = `${CONTEXT} Do I start the remaining tickets?`;
+const REPORT = `${CONTEXT} Do I send the final report to Hugo?`;
+const questionsWithContext = entry(
+  decode({
+    ...base,
+    id: "catalog-questions-context",
+    kind: "question",
+    requestId: "catalog-request-context",
+    responseCapability: "live",
+    summary:
+      "Where things stand:\n\n- **COU-876** and **COU-873** have no thread\n- No Firefox ticket is running",
+    questions: [
+      {
+        id: START,
+        header: "Tickets",
+        question: START,
+        multiSelect: true,
+        options: [
+          { label: "COU-876", description: "COU-876" },
+          { label: "COU-873", description: "COU-873" },
+        ],
+      },
+      {
+        id: REPORT,
+        header: "Report",
+        question: REPORT,
+        options: [
+          { label: "Once the Firefox tickets ship", description: "Once the Firefox tickets ship" },
+          { label: "No report", description: "No report" },
+        ],
+      },
+    ],
+    ask: { type: "answer" },
+  }),
+);
+
 const approval = entry(
   decode({
     ...base,
@@ -142,6 +182,9 @@ export function InboxDecisionCatalog() {
       <Fiche title="Question">
         <InboxDecision entry={question} layout="stack" botName={botName} />
       </Fiche>
+      <Fiche title="Questions with context">
+        <InboxDecision entry={questionsWithContext} layout="stack" botName={botName} />
+      </Fiche>
       <Fiche title="Approval">
         <InboxDecision entry={approval} layout="stack" botName={botName} />
       </Fiche>
@@ -161,6 +204,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}
@@ -179,6 +223,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}

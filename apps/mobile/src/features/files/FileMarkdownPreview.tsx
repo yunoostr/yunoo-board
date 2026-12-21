@@ -49,6 +49,10 @@ import { SourceFileSurface } from "./SourceFileSurface";
 
 interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
+  /** Smaller and muted: the context around a question, under what it asks. */
+  readonly contextTextStyle: NativeMarkdownTextStyle;
+  /** Larger and bold: what a question asks. */
+  readonly titleTextStyle: NativeMarkdownTextStyle;
 }
 
 export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
@@ -65,26 +69,43 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
   const regularFontFamily = fontFamilies.regular;
   const boldFontFamily = fontFamilies.bold;
 
+  const nativeTextStyle: NativeMarkdownTextStyle = {
+    color: body,
+    strongColor: strong,
+    mutedColor: body,
+    linkColor: link,
+    inlineCodeColor: codeText,
+    codeColor: codeText,
+    codeBackgroundColor: codeBackground,
+    codeBlockBackgroundColor: codeBackground,
+    fileTextColor: codeText,
+    quoteMarkerColor: blockquoteBorder,
+    dividerColor: horizontalRule,
+    fontSize: nativeMarkdownTypography.fontSize,
+    lineHeight: nativeMarkdownTypography.lineHeight,
+    headingFontSizes: nativeMarkdownTypography.headingFontSizes,
+    fontFamily: regularFontFamily,
+    headingFontFamily: boldFontFamily,
+    boldFontFamily,
+    monoFontFamily,
+  };
+  const muted = theme["--color-foreground-muted"];
   return {
-    nativeTextStyle: {
-      color: body,
-      strongColor: strong,
-      mutedColor: body,
-      linkColor: link,
-      inlineCodeColor: codeText,
-      codeColor: codeText,
-      codeBackgroundColor: codeBackground,
-      codeBlockBackgroundColor: codeBackground,
-      fileTextColor: codeText,
-      quoteMarkerColor: blockquoteBorder,
-      dividerColor: horizontalRule,
-      fontSize: nativeMarkdownTypography.fontSize,
-      lineHeight: nativeMarkdownTypography.lineHeight,
-      headingFontSizes: nativeMarkdownTypography.headingFontSizes,
-      fontFamily: regularFontFamily,
-      headingFontFamily: boldFontFamily,
-      boldFontFamily,
-      monoFontFamily,
+    nativeTextStyle,
+    contextTextStyle: {
+      ...nativeTextStyle,
+      color: muted,
+      strongColor: muted,
+      mutedColor: muted,
+      fontSize: Math.round(nativeTextStyle.fontSize * 0.875),
+      lineHeight: Math.round(nativeTextStyle.lineHeight * 0.875),
+    },
+    titleTextStyle: {
+      ...nativeTextStyle,
+      color: strong,
+      fontFamily: boldFontFamily,
+      fontSize: Math.round(nativeTextStyle.fontSize * 1.125),
+      lineHeight: Math.round(nativeTextStyle.lineHeight * 1.125),
     },
   };
 }
