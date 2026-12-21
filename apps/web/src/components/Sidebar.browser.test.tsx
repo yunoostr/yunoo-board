@@ -251,6 +251,7 @@ describe("sidebar bot threads in the list", () => {
     loaded = true,
     // The Bots section lists Arthur's threads too, so only tests of its rows lay it out.
     botRows = false,
+    botThreadFields: Partial<EnvironmentThreadShell> = {},
   ) {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
@@ -259,7 +260,10 @@ describe("sidebar bot threads in the list", () => {
       sidebarBotThreadsInListEnabled: enabled,
     });
     const web = project("web");
-    const botThread = ofArthur(threadShell(web.id, 0), "Bot work");
+    const botThread = {
+      ...ofArthur(threadShell(web.id, 0), "Bot work"),
+      ...botThreadFields,
+    };
     const plain = { ...threadShell(web.id, 1), title: "Plain work" };
     const arthur = {
       id: BotId.make("arthur"),
@@ -383,6 +387,40 @@ describe("sidebar bot threads in the list", () => {
         .element(screen.getByRole("textbox", { name: "Thread title" }))
         .toHaveValue("Bot work");
       expect(screen.container.querySelectorAll("input[aria-label='Thread title']")).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    [
+      "snoozed",
+      { snoozedAt: "2026-01-01T00:00:00.000Z", snoozedUntil: "2999-01-01T00:00:00.000Z" },
+      "unsnooze",
+    ],
+    [
+      "settled",
+      { settledOverride: "settled" as const, settledAt: "2026-01-01T00:00:00.000Z" },
+      "unsettle",
+    ],
+  ])(
+    "reads a %s bot thread the list hides on the thread itself",
+    async (_state, fields, expected) => {
+      await using stack = new AsyncDisposableStack();
+      vi.mocked(useServerConfigs).mockReturnValue(
+        new Map([
+          [
+            EnvironmentId.make("local"),
+            { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+          ],
+        ]),
+      );
+      stack.defer(() => {
+        vi.mocked(useServerConfigs).mockReset();
+      });
+      const screen = await setup(stack, false, true, true, fields);
+      const row = screen.getByTestId("sidebar-bot-thread-thread-0");
+      await expect.element(row).toBeInTheDocument();
+      const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
+      expect(ids).toContain(expected);
     },
   );
 

@@ -1846,7 +1846,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     wrap = true,
   ): (() => void) | null => {
     if (readRouteThreadKey(router) !== threadKey) return null;
-    const shell = threadByKeyRef.current.get(threadKey);
+    // The route thread may be one the list leaves out, such as a bot's thread.
+    const shell =
+      threadByKeyRef.current.get(threadKey) ??
+      (routeThreadRef ? readThreadShell(routeThreadRef) : null);
     const orderedKeys = orderedThreadKeysRef.current;
     const settledKeys = settledThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
@@ -3135,10 +3138,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         }
         // Search results reach threads in collapsed shelves, and bot rows threads the list leaves
         // out (subagents, or every bot thread when the list hides them): none is a rendered row.
-        const thread =
+        const listed =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
-          readThreadShell(threadRef);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+        const thread = listed ?? readThreadShell(threadRef);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3149,8 +3152,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           serverConfigs.get(thread.environmentId)?.environment.capabilities
             .threadAutoSettleOptOut === true;
         const isRegeneratingTitle = thread.titleRegeneration != null;
-        const isSettled = settledThreadKeysRef.current.has(threadKey);
-        const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
+        // A thread the list leaves out is in none of its sets: read the state on the thread, as the
+        // header menu does.
+        const isSettled = listed
+          ? settledThreadKeysRef.current.has(threadKey)
+          : thread.settledOverride === "settled";
+        const isSnoozed = listed
+          ? snoozedThreadKeysRef.current.has(threadKey)
+          : effectiveSnoozed(thread, { now: new Date().toISOString() });
         const isPinned = thread.pinnedAt != null;
         const snoozePresets = resolveSnoozePresets(
           new Date(),
