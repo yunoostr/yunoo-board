@@ -3,6 +3,7 @@ import {
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
+  type OrchestrationV2Run,
   ProviderRequestKind,
   type ThreadId,
 } from "@yunoo/contracts";
@@ -61,7 +62,7 @@ const make = Effect.gen(function* () {
    * Whether a finish or failure report is due: the main chat wrote to the thread (its first
    * prompt, or a message since), and no finish or failure was reported for a run that ended after
    * that. Only the main chat's messages set it, only such a report clears it: the user's messages,
-   * answers to questions, approvals and automatic wakes do neither.
+   * answers to questions, approvals and automatic wakes do neither, but a usage-limit resume does.
    */
   const reportDue = Effect.fnUntraced(function* (threadId: ThreadId, mainThreadId: ThreadId) {
     const { messages, runs } = yield* projections.getThreadRecords(threadId, ["messages", "runs"], {
@@ -81,7 +82,16 @@ const make = Effect.gen(function* () {
     const reported = yield* projections.getThreadRecords(mainThreadId, ["messages"], {
       messageIds: ended.map((run) => Orchestrator.botChildReportMessageId(threadId, run.id)),
     });
-    return reported.messages.length === 0;
+    const reportedIds = new Set(reported.messages.map((message) => message.id));
+    const last = ended
+      .filter((run) => reportedIds.has(Orchestrator.botChildReportMessageId(threadId, run.id)))
+      .reduce<OrchestrationV2Run | undefined>(
+        (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+        undefined,
+      );
+    if (last === undefined) return true;
+    // The automatic resume after a usage limit carries on the run whose failure was reported.
+    return runs.some((run) => run.usageLimitContinuationOfRunId === last.id);
   });
 
   const report = (input: {

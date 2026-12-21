@@ -18,6 +18,7 @@ import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapt
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
@@ -25,6 +26,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import { limitRecoveryCommand } from "../orchestration-v2/UsageLimitRecoveryWorker.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as BotChildReports from "./BotChildReports.ts";
 import * as Bots from "./Bots.ts";
@@ -518,5 +520,86 @@ it.effect("an automatic wake in the thread reports no second finish", () =>
     assert.notEqual(wake.id, first.id);
     yield* play(yield* runEnded(wake, "completed"));
     assert.lengthOf(yield* reports, 1);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a thread that resumes on its own after a usage limit reports its finish", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const limited = ThreadId.make("thread:limited");
+    const first = yield* createThread(limited, "Limited", main, "Clamp the years");
+    const now = yield* DateTime.now;
+    const failed = yield* runEnded(first, "failed");
+    yield* play(failed, {
+      id: EventId.make("event:limited-error"),
+      type: "turn-item.updated",
+      threadId: limited,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make("item:limited-error"),
+        type: "error",
+        threadId: limited,
+        runId: first.id,
+        nodeId: first.rootNodeId!,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "failed",
+        title: "Usage limit reached",
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        failure: {
+          class: "usage_limit",
+          message: "Plan limit reached.",
+          code: "usageLimitExceeded",
+          retryable: null,
+          resetAt: DateTime.formatIso(DateTime.add(now, { minutes: 1 })),
+        },
+      },
+    });
+    assert.deepEqual(
+      (yield* reports).map((message) => message.notification?.outcome),
+      ["failed"],
+    );
+
+    // The usage limit recovery arms, then resumes the thread once the limit resets.
+    const shell = Effect.map(orchestrator.getShellSnapshot(), (snapshot) =>
+      snapshot.threads.find((thread) => thread.id === limited),
+    );
+    const arm = limitRecoveryCommand((yield* shell)!, true, DateTime.toEpochMillis(now));
+    assert(arm?.type === "thread.metadata.update" && arm.limitRecovery != null);
+    yield* orchestrator.autoArmLimitRecovery({
+      commandId: arm.commandId,
+      threadId: arm.threadId,
+      limitRecovery: arm.limitRecovery,
+    });
+    yield* TestClock.adjust("1 minute");
+    const resume = limitRecoveryCommand(
+      (yield* shell)!,
+      true,
+      DateTime.toEpochMillis(yield* DateTime.now),
+    );
+    assert(resume?.type === "message.dispatch");
+    yield* orchestrator.dispatch(resume);
+    const resumed = (yield* projections.getThreadRecords(limited, ["runs"])).runs.find(
+      (run) => run.userMessageId === resume.messageId,
+    )!;
+    assert.equal(resumed.usageLimitContinuationOfRunId, first.id);
+
+    // Its finish reports once.
+    const finished = yield* runEnded(resumed, "completed");
+    yield* play(finished);
+    yield* play({ ...finished, id: EventId.make("event:limited-finished-again") });
+    // A replay of the failure does not report it twice.
+    yield* play({ ...failed, id: EventId.make("event:limited-failed-again") });
+    assert.deepEqual(
+      (yield* reports).map((message) => message.notification?.outcome),
+      ["failed", "completed"],
+    );
   }).pipe(Effect.provide(layerTest)),
 );
