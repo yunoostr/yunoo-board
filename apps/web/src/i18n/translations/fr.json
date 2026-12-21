@@ -8918,6 +8918,15 @@
   "7de6cc7b1fe0d9e6": "Fils",
   "a185c7ec9f758c9d": "For you",
   "24303a7d08e18647": "Tickets",
+  "f0e90fac269930df": "Fil d’Ariane du bot",
+  "cab015213cc09107": "Réglages",
+  "1c9293df659a2cad": [
+    ["label"],
+    " est déconnecté. Le chat de ",
+    ["name"],
+    " s’ouvrira à son retour."
+  ],
+  "b6363a52eb8619d8": "Bots",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8970,7 +8979,6 @@
   ],
   "6c305ab014718905": ["Dossier : ", ["folder"], " sur ", ["label"]],
   "432cf3bbd70355be": "Sections du bot",
-  "f0e90fac269930df": "Fil d’Ariane du bot",
   "f4bf89ed2fa788be": "Bot introuvable",
   "a63e7446c4f333b2": "Ce bot n’existe plus.",
   "a87212dee280b4c9": "Aucun",
@@ -8999,7 +9007,6 @@
   "fb976abe5b22bbe6": "Tâches",
   "a3bf9c945c7318bb": "Automatisations",
   "051acc34eaf9d1df": "Activité",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Le front, l'accessibilité",
   "638f736034fd91fa": "Relecteur",
@@ -9195,7 +9202,6 @@
   "5c0eb4217bb673bd": "Forfait ChatGPT utilisé",
   "5ccdfad88d67abce": "Fil d’Ariane du fil",
   "8db02b98d4297404": ["Actions du fil ", ["title"]],
-  "cab015213cc09107": "Réglages",
   "e250dd3ecc9f364a": ["Ouvrir le fil parent : ", ["title"]],
   "6776c8c65bce6d94": [
     "Nouveau fil dans ",

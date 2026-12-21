@@ -147,9 +147,9 @@ describe("botHomeThread", () => {
       ...fields,
     }) as never;
 
-  it("picks the latest thread you started with the bot", () => {
+  it("picks the thread you started last with the bot, not the one you wrote in last", () => {
     const shells = [
-      thread("old", { latestUserMessageAt: "2026-12-11T10:00:00.000Z" }),
+      thread("old", { latestUserMessageAt: "2026-12-20T10:00:00.000Z" }),
       thread("recent", { createdAt: "2026-12-12T10:00:00.000Z" }),
       thread("from mobile", {}, { creationSource: "mobile" }),
     ];
