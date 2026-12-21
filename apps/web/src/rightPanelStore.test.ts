@@ -42,19 +42,24 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
-  it("keeps the bot's tab first, opening the panel on it only the first time", async () => {
+  it("keeps the bot's tab first, opens the panel on it only the first time it may, and takes it away", async () => {
     const store = useRightPanelStore.getState();
     const hugo = { id: BotId.make("hugo"), name: "Hugo" };
-    const state = () =>
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
-    store.showBotTab(refA, hugo);
+    const state = (ref = refA) =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref);
+    store.syncBotTab(refA, hugo, true);
     expect(state()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" });
     expect(state().surfaces).toEqual([{ id: "bot", kind: "bot", botId: hugo.id, title: "Hugo" }]);
+
+    // A narrow window or proactive panels off: the tab is there, the panel stays shut.
+    store.syncBotTab(refB, hugo, false);
+    expect(state(refB)).toMatchObject({ isOpen: false, activeSurfaceId: null });
+    expect(state(refB).surfaces.map((surface) => surface.id)).toEqual(["bot"]);
 
     store.openFile(refA, "src/app.ts");
     store.closeSurface(refA, "bot");
     store.close(refA);
-    store.showBotTab(refA, { ...hugo, name: "Hugo B." });
+    store.syncBotTab(refA, { ...hugo, name: "Hugo B." }, true);
     expect(state()).toMatchObject({ isOpen: false, activeSurfaceId: "file:src/app.ts" });
     expect(state().surfaces.map((surface) => surface.id)).toEqual(["bot", "file:src/app.ts"]);
     expect(state().surfaces[0]).toMatchObject({ title: "Hugo B." });
@@ -66,6 +71,18 @@ describe("rightPanelStore", () => {
       botId: hugo.id,
       title: "Hugo B.",
     });
+
+    // A panel that had tabs before still opens on the bot the first time the tab is offered.
+    const refC = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-C"));
+    store.openFile(refC, "README.md");
+    store.close(refC);
+    store.syncBotTab(refC, hugo, true);
+    expect(state(refC)).toMatchObject({ isOpen: true, activeSurfaceId: "bot" });
+
+    store.activateSurface(refA, "bot");
+    useRightPanelStore.getState().syncBotTab(refA, null, true);
+    expect(state()).toMatchObject({ activeSurfaceId: "file:src/app.ts" });
+    expect(state().surfaces.map((surface) => surface.id)).toEqual(["file:src/app.ts"]);
   });
 
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {

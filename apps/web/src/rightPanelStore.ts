@@ -187,6 +187,8 @@ export interface ThreadRightPanelState {
   maximized?: true;
   proactiveDiffTurnId?: RunId;
   proactiveSubagentsKey?: string;
+  /** The bot's tab was offered here once: later visits never open the panel for it. */
+  botTabOffered?: true;
 }
 
 export interface ThreadPanelVisibility {
@@ -233,10 +235,15 @@ interface RightPanelStoreState {
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
   /**
-   * Keeps the bot's tab first in its chat's panel, and opens the panel on it the first time the
-   * chat has one. A closed tab comes back on the next visit, closed.
+   * Keeps the bot's tab first in its chat's panel, or takes it away when `bot` is null. With
+   * `autoOpen`, the first time the tab is offered in this panel opens the panel on it. A closed tab
+   * comes back on the next visit, closed.
    */
-  showBotTab: (ref: ScopedThreadRef, bot: Pick<Bot, "id" | "name">) => void;
+  syncBotTab: (
+    ref: ScopedThreadRef,
+    bot: Pick<Bot, "id" | "name"> | null,
+    autoOpen: boolean,
+  ) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -563,7 +570,8 @@ const updateThreadStateMap = (
     next.surfaces.length === 0 &&
     !next.dismissedDeviceSurfaceIds?.length &&
     next.proactiveDiffTurnId === undefined &&
-    next.proactiveSubagentsKey === undefined
+    next.proactiveSubagentsKey === undefined &&
+    next.botTabOffered === undefined
   ) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
@@ -965,6 +973,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   ...(typeof validThreadState?.proactiveSubagentsKey === "string"
                     ? { proactiveSubagentsKey: validThreadState.proactiveSubagentsKey }
                     : {}),
+                  ...(validThreadState?.botTabOffered === true
+                    ? { botTabOffered: true as const }
+                    : {}),
                   ...(Array.isArray(validThreadState?.dismissedDeviceSurfaceIds)
                     ? {
                         dismissedDeviceSurfaceIds:
@@ -1141,12 +1152,25 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 upsertSurface(current, threadSurface(threadId)),
               ),
         ),
-      showBotTab: (ref, bot) =>
+      syncBotTab: (ref, bot, autoOpen) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
-          const known = state.byThreadKey[threadKey];
+          const shown = state.byThreadKey[threadKey]?.surfaces.find((entry) => entry.id === "bot");
+          if (bot === null) {
+            if (shown === undefined) return state;
+            return automaticUpdate(state, threadKey, (current) => {
+              const surfaces = current.surfaces.filter((entry) => entry.id !== "bot");
+              return current.activeSurfaceId === "bot"
+                ? {
+                    ...current,
+                    surfaces,
+                    activeSurfaceId: surfaces[0]?.id ?? null,
+                    isOpen: current.isOpen && surfaces.length > 0,
+                  }
+                : { ...current, surfaces };
+            });
+          }
           const surface: BotSurface = { id: "bot", kind: "bot", botId: bot.id, title: bot.name };
-          const shown = known?.surfaces.find((entry) => entry.id === "bot");
           if (shown?.kind === "bot" && shown.botId === bot.id && shown.title === bot.name) {
             return state;
           }
@@ -1159,7 +1183,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               : {
                   ...current,
                   surfaces: [surface, ...current.surfaces],
-                  ...(known === undefined ? { isOpen: true, activeSurfaceId: surface.id } : {}),
+                  ...(autoOpen && current.botTabOffered !== true
+                    ? { isOpen: true, activeSurfaceId: surface.id }
+                    : {}),
+                  botTabOffered: true,
                 },
           );
         }),

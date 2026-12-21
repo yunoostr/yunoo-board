@@ -3945,6 +3945,11 @@ export default function ChatView(props: ChatViewProps) {
               threadBotId={
                 isServerThread ? (activeThreadShell?.source.botId ?? null) : (draftBot?.id ?? null)
               }
+              autoOpenBotTab={
+                clientSettingsHydrated
+                  ? settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !embedded
+                  : null
+              }
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}

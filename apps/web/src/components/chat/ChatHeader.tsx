@@ -24,6 +24,7 @@ import { ChevronDownIcon } from "lucide-react";
 import {
   memo,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -72,23 +73,31 @@ interface ChatHeaderProps {
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   /** The thread's bot, or the bot picked for a draft. */
   threadBotId: BotId | null;
+  /**
+   * Whether the bot's tab may open the panel by itself: wide layout, proactive panels on. Null
+   * while the settings load: the tab waits for them.
+   */
+  autoOpenBotTab: boolean | null;
 }
 
 /**
  * The bot whose chat this is: a draft's bot, or the bot of a thread that is its latest chat
- * (`botHomeThread`). Null on any other thread.
+ * (`botHomeThread`); null on any other thread. `tab`: the bot's panel tab belongs here, on its
+ * chat or on the draft of a bot that has no chat yet.
  */
 function useHomeBot(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   botId: BotId | null,
   isServerThread: boolean,
-): Bot | null {
+): { readonly bot: Bot | null; readonly tab: boolean } {
   const { bots } = useBotsOf(botId === null ? null : environmentId);
   const bot = bots.find((candidate) => candidate.id === botId) ?? null;
-  const shells = useVisibleThreadShells(bot !== null && isServerThread);
-  if (bot === null || !isServerThread) return bot;
-  return botHomeThread(shells, environmentId, bot.id)?.id === threadId ? bot : null;
+  const shells = useVisibleThreadShells(bot !== null);
+  if (bot === null) return { bot: null, tab: false };
+  const home = botHomeThread(shells, environmentId, bot.id);
+  if (!isServerThread) return { bot, tab: home === null };
+  return home?.id === threadId ? { bot, tab: true } : { bot: null, tab: false };
 }
 
 function resolveRenameCommit(input: {
@@ -115,23 +124,34 @@ export const ChatHeader = memo(function ChatHeader({
   onOpenProjectSettings,
   onFindInThread,
   threadBotId,
+  autoOpenBotTab,
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
-  const homeBot = useHomeBot(
+  const { bot: homeBot, tab: botTab } = useHomeBot(
     activeThreadEnvironmentId,
     activeThreadId,
     threadBotId,
     isServerThread,
   );
-  const homeBotTab = isServerThread && homeBot !== null ? homeBot : null;
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- puts the bot's tab first in the panel of its chat, an external store
-  useEffect(() => {
-    if (homeBotTab === null) return;
+  const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
+  const botTabReady = autoOpenBotTab !== null;
+  // The name and the open rule are read when the tab is placed, so a resize or a renamed bot
+  // never brings back a tab closed on this chat.
+  const syncBotTab = useEffectEvent((threadRef: ScopedThreadRef, botId: BotId | null) => {
     useRightPanelStore
       .getState()
-      .showBotTab(scopeThreadRef(activeThreadEnvironmentId, activeThreadId), homeBotTab);
-  }, [activeThreadEnvironmentId, activeThreadId, homeBotTab]);
+      .syncBotTab(
+        threadRef,
+        botId === null || homeBot === null ? null : { id: botId, name: homeBot.name },
+        autoOpenBotTab === true,
+      );
+  });
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- places or removes the bot's tab in this chat's panel, an external store
+  useEffect(() => {
+    if (!botTabReady) return;
+    syncBotTab(scopeThreadRef(activeThreadEnvironmentId, activeThreadId), tabBotId);
+  }, [activeThreadEnvironmentId, activeThreadId, tabBotId, botTabReady]);
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject

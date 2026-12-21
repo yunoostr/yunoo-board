@@ -36,7 +36,8 @@ vi.mock(import("../../state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useBotsOf: (environmentId: EnvironmentId | null) => ({
     environmentId,
-    bots: environmentId === null ? [] : [hugo],
+    // A copy on every call, as a refetched list gives: the tab must not follow object identity.
+    bots: environmentId === null ? [] : [{ ...hugo }],
     loaded: true,
   }),
 }));
@@ -48,18 +49,25 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
   useThreadActionMenu: () => ({ openMenu, closeMenu: () => {}, readMenu: () => null }),
 }));
 
+import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { render } from "../../../test/render";
+import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { ChatHeader } from "./ChatHeader";
 
-function header(title: string, threadBotId: BotId | null = null) {
+function header(
+  title: string,
+  threadBotId: BotId | null = null,
+  options: { autoOpenBotTab?: boolean; isServerThread?: boolean } = {},
+) {
   return (
     <>
       <ChatHeader
         threadBotId={threadBotId}
+        autoOpenBotTab={options.autoOpenBotTab ?? true}
         activeThreadEnvironmentId={EnvironmentId.make("environment")}
         activeThreadId={ThreadId.make("thread")}
         activeThreadTitle={title}
-        isServerThread
+        isServerThread={options.isServerThread ?? true}
         activeProject={null}
         parentThreadLink={null}
         onOpenThread={() => {}}
@@ -144,4 +152,68 @@ it("shows the bot and its Settings on the bot's chat only", async () => {
   await screen.rerender(header("Fix the year tab", hugo.id));
   await expect.element(screen.getByRole("link", { name: "Bots" })).not.toBeInTheDocument();
   await expect.element(screen.getByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+});
+
+const panel = () =>
+  selectThreadRightPanelState(
+    useRightPanelStore.getState().byThreadKey,
+    scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread")),
+  );
+const chatAt = (id: string, createdAt: string) => ({
+  id,
+  environmentId: "environment",
+  archivedAt: null,
+  deletedAt: null,
+  createdAt,
+  lineage: {},
+  source: { botId: hugo.id, creationSource: "web" },
+});
+const resetPanel = () => useRightPanelStore.setState({ byThreadKey: {} });
+
+it("puts the bot's tab first without opening the panel when it may not open by itself", async () => {
+  resetPanel();
+  shells.list = [chatAt("thread", "2026-12-12T00:00:00.000Z")];
+  await using screen = await render(header("Year tab", hugo.id, { autoOpenBotTab: false }));
+  await vi.waitFor(() => expect(panel().surfaces.map((surface) => surface.id)).toEqual(["bot"]));
+  expect(panel().isOpen).toBe(false);
+  await screen.unmount();
+
+  resetPanel();
+  await using wide = await render(header("Year tab", hugo.id));
+  await vi.waitFor(() => expect(panel()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" }));
+  void wide;
+});
+
+it("keeps a closed bot tab closed while the chat stays open", async () => {
+  resetPanel();
+  shells.list = [chatAt("thread", "2026-12-12T00:00:00.000Z")];
+  await using screen = await render(header("Year tab", hugo.id));
+  await vi.waitFor(() => expect(panel().surfaces).toHaveLength(1));
+  useRightPanelStore
+    .getState()
+    .closeSurface(
+      scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread")),
+      "bot",
+    );
+  // A rerender brings a new bot object and another open rule, as a refetch and a resize do.
+  await screen.rerender(header("Year tab", hugo.id, { autoOpenBotTab: false }));
+  await screen.rerender(header("Year tab renamed", hugo.id));
+  expect(panel().surfaces).toEqual([]);
+});
+
+it("shows the bot's tab on the draft of a bot without a chat, and drops it once the thread is not the chat", async () => {
+  resetPanel();
+  shells.list = [];
+  await using draft = await render(header("New thread", hugo.id, { isServerThread: false }));
+  await vi.waitFor(() => expect(panel().surfaces.map((surface) => surface.id)).toEqual(["bot"]));
+  await draft.unmount();
+
+  shells.list = [chatAt("thread", "2026-12-12T00:00:00.000Z")];
+  await using chat = await render(header("Year tab", hugo.id));
+  shells.list = [
+    chatAt("thread", "2026-12-12T00:00:00.000Z"),
+    chatAt("newer", "2026-12-13T00:00:00.000Z"),
+  ];
+  await chat.rerender(header("Year tab", hugo.id));
+  await vi.waitFor(() => expect(panel().surfaces).toEqual([]));
 });
