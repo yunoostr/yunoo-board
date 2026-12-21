@@ -47,7 +47,7 @@ export function TryDemoButton(props: {
       disabled={adding}
       onPress={() => void onPress()}
     >
-      <Text className="text-lg text-foreground-muted">
+      <Text className="text-center text-lg text-foreground-muted">
         <T>Try with demo data</T>
       </Text>
     </Pressable>
