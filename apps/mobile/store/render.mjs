@@ -188,6 +188,11 @@ const CAPTURES = [
 // Each face is [bot, state, size, left, top, rotation].
 const IPAD_LAYOUT = {
   "01-bots": {
+    // An iPad does not go in a pocket.
+    titles: {
+      en: "Your coding bots, wherever you are.",
+      fr: "Vos bots de code, partout avec vous.",
+    },
     deco: (c) => blob(pastel(c, 0.6), "width:2400px;left:-380px;bottom:-560px"),
     faces: [
       [MILO, "working", 400, -240, 1500, -14],
@@ -252,7 +257,10 @@ function slideHtml(capture, lang) {
   const layout = IPAD ? IPAD_LAYOUT[capture.name] : capture;
   // At the iPad's width, a balanced title would break a hyphenated word in two.
   const title = IPAD
-    ? capture.titles[lang].replace(/\S+-\S+/g, '<span style="white-space:nowrap">$&</span>')
+    ? (layout.titles ?? capture.titles)[lang].replace(
+        /\S+-\S+/g,
+        '<span style="white-space:nowrap">$&</span>',
+      )
     : capture.titles[lang];
   const logo = capture.logo ? `<div class="logo">${PASTILLE}Yunoo</div>` : "";
   const faces = layout.faces

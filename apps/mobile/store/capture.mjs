@@ -1,7 +1,7 @@
-// Takes the six raw captures of the store series on an iOS simulator (iPhone, or iPad with --device ipad), from a running stage.mjs and
-// a running `vp run showcase` Metro. It reinstalls the dev client (no saved connections), pairs
-// both staged machines, and walks the app with agent-device.
-// Usage: node apps/mobile/store/capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081] [--device iphone|ipad]
+// Takes the six raw captures on an iOS simulator, from a running stage.mjs and showcase Metro.
+// It reinstalls the dev client, pairs both staged machines, and walks the app with agent-device.
+// Usage: node apps/mobile/store/capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081]
+// [--device iphone|ipad] (--device ipad is required with an iPad).
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -20,10 +20,31 @@ const flag = (name, fallback) => {
 const STAGE_DIR = process.argv[2] && NodePath.resolve(process.argv[2]);
 const UDID = flag("--udid");
 const METRO_PORT = flag("--metro", "8081");
-if (!STAGE_DIR || !UDID) throw new Error("usage: capture.mjs <stage-out-dir> --udid <simulator>");
+const USAGE =
+  "usage: capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081] [--device iphone|ipad]";
+if (!STAGE_DIR || !UDID) throw new Error(USAGE);
 const stage = JSON.parse(NodeFS.readFileSync(NodePath.join(STAGE_DIR, "stage.json"), "utf8"));
 const { lang } = stage;
-const IPAD = flag("--device", "iphone") === "ipad";
+const env = {
+  ...process.env,
+  DEVELOPER_DIR: process.env.DEVELOPER_DIR ?? "/Applications/Xcode.app/Contents/Developer",
+};
+// A wrong --device would write one device's captures over the other's.
+const simulator = Object.values(
+  JSON.parse(
+    NodeChildProcess.execFileSync("xcrun", ["simctl", "list", "devices", "-j"], {
+      encoding: "utf8",
+      env,
+    }),
+  ).devices,
+)
+  .flat()
+  .find((candidate) => candidate.udid === UDID);
+if (!simulator) throw new Error(`No simulator ${UDID}.`);
+const IPAD = simulator.deviceTypeIdentifier.includes(".iPad");
+if (flag("--device", "iphone") !== (IPAD ? "ipad" : "iphone")) {
+  throw new Error(`${simulator.name} needs --device ${IPAD ? "ipad" : "iphone"}. ${USAGE}`);
+}
 const OUT = NodePath.join(HERE, "raw", lang, ...(IPAD ? ["ipad"] : []));
 NodeFS.mkdirSync(OUT, { recursive: true });
 
@@ -34,6 +55,8 @@ const LABELS = {
     addEnvironment: "Add environment",
     notifications: "Turn on",
     close: "Close",
+    details: "Details",
+    hideOneHour: "1 hour",
     tasks: { decision: ["Juno,", "Review PR #42"], working: ["Milo,", "Date picker years"] },
   },
   fr: {
@@ -41,6 +64,8 @@ const LABELS = {
     addEnvironment: "Ajouter un environnement",
     notifications: "Activer",
     close: "Fermer",
+    details: "Détails",
+    hideOneHour: "1 heure",
     tasks: {
       decision: ["Juno,", "Relire la PR #42"],
       working: ["Milo,", "Années du sélecteur de date"],
@@ -51,10 +76,6 @@ const LABELS = {
 // iOS's own "Open in …?" and permission alerts.
 const ALERT_BUTTONS = ["Open", "Allow", "Ouvrir", "Autoriser"];
 
-const env = {
-  ...process.env,
-  DEVELOPER_DIR: process.env.DEVELOPER_DIR ?? "/Applications/Xcode.app/Contents/Developer",
-};
 const run = (command, args, options = {}) =>
   NodeChildProcess.execFileSync(command, args, { encoding: "utf8", env, ...options });
 const simctl = (...args) => run("xcrun", ["simctl", ...args]);
@@ -111,8 +132,30 @@ async function backToBots() {
   }
 }
 
+// The load notice, which appears when a staged server finds this Mac overloaded.
+const LOAD_NOTICE =
+  /overloaded|low on memory|disk space|need attention|surchargé|de mémoire|d’espace disque|presque plein|votre attention/i;
+
+const loadNotice = () =>
+  nodes()
+    .map(labelOf)
+    .find((label) => LOAD_NOTICE.test(label));
+
+/** The demo servers report this Mac's real load: dismiss the notice as a user would. */
+async function dismissLoadNotice() {
+  for (let i = 0; i < 3 && loadNotice(); i++) {
+    await press(LABELS.details, isButton);
+    await press(LABELS.hideOneHour, isButton);
+    await sleep(2000);
+  }
+}
+
 async function capture(name, settleMs = 3000) {
   await sleep(settleMs);
+  // Behind a sheet the notice is out of reach: environments() dismisses it before opening one.
+  await dismissLoadNotice();
+  const notice = loadNotice();
+  if (notice) throw new Error(`Not capturing ${name} over "${notice}".`);
   simctl("io", UDID, "screenshot", NodePath.join(OUT, `${name}.png`));
   console.log(`captured ${lang}/${name}.png`);
 }
@@ -146,7 +189,12 @@ simctl("status_bar", UDID, "override", "--time", "9:41", "--batteryState", "char
 try {
   simctl("uninstall", UDID, APP);
 } catch {}
-run("vp", ["run", "mobile:install", "ios", UDID], { cwd: REPO, stdio: "inherit" });
+run("vp", ["run", "mobile:install", "ios", UDID], {
+  cwd: REPO,
+  stdio: "inherit",
+  // As in scripts/mobile-showcase.ts: full screen only, so iPadOS draws no window handle.
+  env: IPAD ? { ...env, YUNOO_SHOWCASE_CAPTURE_BUILD: "1" } : env,
+});
 simctl(
   "launch",
   UDID,
@@ -226,6 +274,7 @@ async function inbox() {
   await capture("04-inbox", 5000);
 }
 async function environments() {
+  await dismissLoadNotice();
   await press(LABELS.environment, isButton);
   await capture("05-environments");
   await press(LABELS.addEnvironment, isButton);
