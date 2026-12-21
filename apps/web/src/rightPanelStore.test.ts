@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, RunId, ThreadId } from "@yunoo/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
@@ -42,6 +42,32 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("keeps the bot's tab first, opening the panel on it only the first time", async () => {
+    const store = useRightPanelStore.getState();
+    const hugo = { id: BotId.make("hugo"), name: "Hugo" };
+    const state = () =>
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    store.showBotTab(refA, hugo);
+    expect(state()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" });
+    expect(state().surfaces).toEqual([{ id: "bot", kind: "bot", botId: hugo.id, title: "Hugo" }]);
+
+    store.openFile(refA, "src/app.ts");
+    store.closeSurface(refA, "bot");
+    store.close(refA);
+    store.showBotTab(refA, { ...hugo, name: "Hugo B." });
+    expect(state()).toMatchObject({ isOpen: false, activeSurfaceId: "file:src/app.ts" });
+    expect(state().surfaces.map((surface) => surface.id)).toEqual(["bot", "file:src/app.ts"]);
+    expect(state().surfaces[0]).toMatchObject({ title: "Hugo B." });
+
+    await reloadRightPanelStore();
+    expect(state().surfaces[0]).toEqual({
+      id: "bot",
+      kind: "bot",
+      botId: hugo.id,
+      title: "Hugo B.",
+    });
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);

@@ -8793,6 +8793,12 @@
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": [["name"], " sections"],
+  "750719b4fba923d2": ["Nothing from ", ["name"], " waits for you."],
+  "300c91ffdacca1b7": ["No issues for ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Threads",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -11972,7 +11978,6 @@
   "f0e3133bccf7e0fa": "Nothing is waiting for your decision.",
   "05871c78886ca013": "Decisions you take appear here with what you decided.",
   "3159c4f6f80940f4": "Inbox",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "No unresolved comments",
   "bcc9d5522b4692de": [
     [
@@ -14617,7 +14622,6 @@
   "15a560968264b0ed": "Open",
   "a4e0e1e0bad3dcd8": "No linked pull requests",
   "973b668999e33451": "Pull requests the agent opens from this thread land here. Link one yourself from a URL or a number.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "synced",
     " ",

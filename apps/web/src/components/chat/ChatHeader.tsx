@@ -37,6 +37,7 @@ import { StillBotAvatar } from "../bots/BotAvatar";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { readLocalApi } from "~/localApi";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useBotsOf } from "../../state/bots";
@@ -123,6 +124,14 @@ export const ChatHeader = memo(function ChatHeader({
     threadBotId,
     isServerThread,
   );
+  const homeBotTab = isServerThread && homeBot !== null ? homeBot : null;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- puts the bot's tab first in the panel of its chat, an external store
+  useEffect(() => {
+    if (homeBotTab === null) return;
+    useRightPanelStore
+      .getState()
+      .showBotTab(scopeThreadRef(activeThreadEnvironmentId, activeThreadId), homeBotTab);
+  }, [activeThreadEnvironmentId, activeThreadId, homeBotTab]);
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject

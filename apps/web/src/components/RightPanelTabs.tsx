@@ -131,6 +131,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { BotTabIcon } from "./bots/BotPanel";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -684,6 +685,7 @@ function surfaceTitle(
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
     case "workflow-run":
+    case "bot":
       return surface.title;
     case "linked-thread":
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
@@ -800,6 +802,12 @@ function SurfaceIcon({
       return <MessagesSquare className="size-3 shrink-0" />;
     case "workflow-run":
       return <WorkflowIcon className="size-3 shrink-0" />;
+    case "bot":
+      return environmentId === null ? (
+        <Bot className="size-3 shrink-0" />
+      ) : (
+        <BotTabIcon environmentId={environmentId} botId={surface.botId} />
+      );
     case "device":
       return surface.target?.platform === "ios" ? (
         <AppleIcon className="size-3 shrink-0" />

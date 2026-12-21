@@ -13,6 +13,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botMood,
   botHomeThread,
+  botPanelContent,
   botMoodExpiresAt,
   botsWaitedOn,
   botTasks,
@@ -163,6 +164,90 @@ describe("botHomeThread", () => {
     ];
     expect(botHomeThread(shells, environmentId, arthur)).toMatchObject({ id: "chat" });
     expect(botHomeThread(shells.slice(1), environmentId, arthur)).toBeNull();
+  });
+});
+
+describe("botPanelContent", () => {
+  const environmentId = EnvironmentId.make("local");
+  const remote = EnvironmentId.make("remote");
+  const hugo = BotId.make("hugo");
+  const camille = BotId.make("camille");
+  const thread = (id: string, source: object, fields: object = {}) =>
+    ({
+      id,
+      environmentId,
+      settledAt: null,
+      archivedAt: null,
+      deletedAt: null,
+      lineage: {},
+      source,
+      ...fields,
+    }) as never;
+  const link = (key: string) => ({
+    tracker: "linear",
+    host: "linear.app",
+    scope: "acme",
+    key,
+    projectId: "project",
+    url: `https://linear.app/acme/issue/${key}`,
+    source: "agent",
+    linkedAt: "2026-12-21T10:00:00.000Z",
+    displayKey: key,
+    title: key,
+  });
+  const home = thread("home", { botId: hugo }, { issues: [link("ACME-1")] });
+  const shells = [
+    home,
+    thread(
+      "worker",
+      { originBot: { botId: hugo }, spawnedBy: { threadId: "home" } },
+      {
+        issues: [link("ACME-1"), link("ACME-2")],
+      },
+    ),
+    thread(
+      "sub",
+      { originBot: { botId: hugo } },
+      {
+        lineage: { parentThreadId: "worker", relationshipToParent: "subagent" },
+      },
+    ),
+    thread("theirs", { botId: camille }, { issues: [link("ACME-3")] }),
+  ];
+  const item = (id: string, threadId: string, botId: string | null, at = environmentId) => ({
+    environmentId: at,
+    item: { id, threadId, botId } as never,
+  });
+
+  it("keeps what belongs to the bot and its threads, in its environment", () => {
+    const content = botPanelContent({
+      shells,
+      inbox: [
+        item("worker question", "worker", null),
+        item("sub approval", "sub", null),
+        item("own", "elsewhere", hugo),
+        item("theirs", "theirs", camille),
+        item("other environment", "worker", hugo, remote),
+      ],
+      issues: [
+        { id: "mine", environmentId, assignee: { type: "bot", botId: hugo } },
+        { id: "owner", environmentId, assignee: { type: "owner" } },
+        { id: "unassigned", environmentId, assignee: null },
+        { id: "theirs", environmentId, assignee: { type: "bot", botId: camille } },
+        { id: "remote", environmentId: remote, assignee: { type: "bot", botId: hugo } },
+      ] as const,
+      environmentId,
+      botId: hugo,
+      home,
+    });
+    expect(content.threads.map((entry) => entry.id)).toEqual(["worker"]);
+    expect(content.inbox.map((entry) => entry.item.id)).toEqual([
+      "worker question",
+      "sub approval",
+      "own",
+    ]);
+    expect(content.issues.map((issue) => issue.id)).toEqual(["mine"]);
+    expect(content.linkedIssues.map((entry) => entry.key)).toEqual(["ACME-1", "ACME-2"]);
   });
 });
 

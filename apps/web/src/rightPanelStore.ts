@@ -3,7 +3,14 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@yunoo/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts";
+import {
+  type Bot,
+  type BotId,
+  EnvironmentId,
+  RunId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@yunoo/contracts";
 import { msg } from "gt-react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -35,6 +42,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "bot",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -124,7 +132,11 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
-    };
+    }
+  /** The bot of a bot's chat, first in its panel; titled with the bot's name for its tab. */
+  | { id: "bot"; kind: "bot"; botId: BotId; title: string };
+
+export type BotSurface = Extract<RightPanelSurface, { kind: "bot" }>;
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -208,11 +220,23 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "bot"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
+  /**
+   * Keeps the bot's tab first in its chat's panel, and opens the panel on it the first time the
+   * chat has one. A closed tab comes back on the next visit, closed.
+   */
+  showBotTab: (ref: ScopedThreadRef, bot: Pick<Bot, "id" | "name">) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -306,7 +330,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "bot"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -345,6 +376,7 @@ const singletonSurface = (
     | "thread"
     | "linked-thread"
     | "workflow-run"
+    | "bot"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -1109,6 +1141,28 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 upsertSurface(current, threadSurface(threadId)),
               ),
         ),
+      showBotTab: (ref, bot) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          const known = state.byThreadKey[threadKey];
+          const surface: BotSurface = { id: "bot", kind: "bot", botId: bot.id, title: bot.name };
+          const shown = known?.surfaces.find((entry) => entry.id === "bot");
+          if (shown?.kind === "bot" && shown.botId === bot.id && shown.title === bot.name) {
+            return state;
+          }
+          return automaticUpdate(state, threadKey, (current) =>
+            shown !== undefined
+              ? {
+                  ...current,
+                  surfaces: current.surfaces.map((entry) => (entry.id === "bot" ? surface : entry)),
+                }
+              : {
+                  ...current,
+                  surfaces: [surface, ...current.surfaces],
+                  ...(known === undefined ? { isOpen: true, activeSurfaceId: surface.id } : {}),
+                },
+          );
+        }),
       openLinkedThread: (ref, target) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {

@@ -9802,6 +9802,12 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": ["Sekcje: ", ["name"]],
+  "750719b4fba923d2": ["Nic od ", ["name"], " nie czeka na Ciebie."],
+  "300c91ffdacca1b7": ["Brak zgłoszeń dla ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Wątki",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Zgłoszenia",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -13151,7 +13157,6 @@
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",
   "05871c78886ca013": "Podjęte decyzje pojawiają się tutaj razem z wynikiem.",
   "3159c4f6f80940f4": "Skrzynka odbiorcza",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Brak nierozwiązanych komentarzy",
   "bcc9d5522b4692de": [
     [
@@ -16029,7 +16034,6 @@
   "15a560968264b0ed": "Otwarte",
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "973b668999e33451": "Pull requesty otwierane przez agenta z tego wątku trafiają tutaj. Powiąż sam któryś z adresu URL albo numeru.",
-  "24303a7d08e18647": "Zgłoszenia",
   "c90f05b0ffda7189": [
     "zsynchronizowano",
     " ",

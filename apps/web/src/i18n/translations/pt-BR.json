@@ -8914,6 +8914,12 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": ["Seções de ", ["name"]],
+  "750719b4fba923d2": ["Nada de ", ["name"], " está esperando por você."],
+  "300c91ffdacca1b7": ["Nenhuma issue para ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Threads",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -12140,7 +12146,6 @@
   "f0e3133bccf7e0fa": "Nada aguarda sua decisão.",
   "05871c78886ca013": "As decisões que você toma aparecem aqui com o que foi decidido.",
   "3159c4f6f80940f4": "Caixa de entrada",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Nenhum comentário pendente",
   "bcc9d5522b4692de": [
     [
@@ -14773,7 +14778,6 @@
   "15a560968264b0ed": "Abrir",
   "a4e0e1e0bad3dcd8": "Nenhum pull request vinculado",
   "973b668999e33451": "Os pull requests que o agente abrir a partir desta thread aparecem aqui. Vincule um você mesmo por URL ou número.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "sincronizado",
     " ",
