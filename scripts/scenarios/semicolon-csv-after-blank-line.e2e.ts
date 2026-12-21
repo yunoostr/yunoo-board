@@ -12,7 +12,7 @@ test(
     const thread = await yunoo.thread({ project, title: "Check inventory", messages: ["Start"] });
     await yunoo.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("inventory.csv");
     await screen.getByRole("option", "inventory.csv", { exact: false }).tap();
 

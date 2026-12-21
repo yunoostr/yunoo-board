@@ -24,7 +24,7 @@ test(
     await yunoo.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
 
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("backup.gz");
     await screen.getByRole("option", "backup.gz", { exact: false }).tap();
     const listing = screen.getByRole("table", "Archive entries");
