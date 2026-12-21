@@ -7,7 +7,10 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
+  InboxItem,
+  type YunooIssueActor,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -24,6 +27,8 @@ import {
   taskStatusThread,
   withoutBotThreads,
 } from "./botStatus.ts";
+
+const decodeInboxItem = Schema.decodeSync(InboxItem);
 
 const idle = {
   hasActionableProposedPlan: false,
@@ -214,9 +219,27 @@ describe("botPanelContent", () => {
     ),
     thread("theirs", { botId: camille }, { issues: [link("ACME-3")] }),
   ];
+  const issue = (id: string, at: EnvironmentId, assignee: YunooIssueActor | null) => ({
+    id,
+    environmentId: at,
+    assignee,
+  });
   const item = (id: string, threadId: string, botId: string | null, at = environmentId) => ({
     environmentId: at,
-    item: { id, threadId, botId } as never,
+    item: decodeInboxItem({
+      id,
+      threadId,
+      botId,
+      projectId: "project",
+      title: id,
+      summary: "",
+      createdAt: "2026-12-21T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "question",
+      requestId: `request-${id}`,
+      questions: [],
+    }),
   });
 
   it("keeps what belongs to the bot and its threads, in its environment", () => {
@@ -230,12 +253,12 @@ describe("botPanelContent", () => {
         item("other environment", "worker", hugo, remote),
       ],
       issues: [
-        { id: "mine", environmentId, assignee: { type: "bot", botId: hugo } },
-        { id: "owner", environmentId, assignee: { type: "owner" } },
-        { id: "unassigned", environmentId, assignee: null },
-        { id: "theirs", environmentId, assignee: { type: "bot", botId: camille } },
-        { id: "remote", environmentId: remote, assignee: { type: "bot", botId: hugo } },
-      ] as const,
+        issue("mine", environmentId, { type: "bot", botId: hugo }),
+        issue("owner", environmentId, { type: "owner" }),
+        issue("unassigned", environmentId, null),
+        issue("theirs", environmentId, { type: "bot", botId: camille }),
+        issue("remote", remote, { type: "bot", botId: hugo }),
+      ],
       environmentId,
       botId: hugo,
       home,
