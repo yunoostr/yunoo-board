@@ -1847,9 +1847,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ): (() => void) | null => {
     if (readRouteThreadKey(router) !== threadKey) return null;
     // The route thread may be one the list leaves out, such as a bot's thread.
+    const threadRef = parseScopedThreadKey(threadKey);
     const shell =
-      threadByKeyRef.current.get(threadKey) ??
-      (routeThreadRef ? readThreadShell(routeThreadRef) : null);
+      threadByKeyRef.current.get(threadKey) ?? (threadRef ? readThreadShell(threadRef) : null);
     const orderedKeys = orderedThreadKeysRef.current;
     const settledKeys = settledThreadKeysRef.current;
     const snoozedKeys = snoozedThreadKeysRef.current;
