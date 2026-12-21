@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- One App Store capture, 1320×2868. render.mjs fills the slots for each capture and language. -->
+<!-- One App Store capture, 1320×2868 (iPhone) or 2064×2752 (iPad). render.mjs fills the slots for each capture and language. -->
 <html>
   <head>
     <meta charset="utf-8" />
@@ -15,15 +15,15 @@
       }
       html,
       body {
-        width: 1320px;
-        height: 2868px;
+        width: var(--w, 1320px);
+        height: var(--h, 2868px);
         overflow: hidden;
         -webkit-font-smoothing: antialiased;
       }
       .slide {
         position: relative;
-        width: 1320px;
-        height: 2868px;
+        width: var(--w, 1320px);
+        height: var(--h, 2868px);
         overflow: hidden;
         color: #121318;
         font-family: "Inter", sans-serif;
@@ -84,6 +84,35 @@
       .bouille {
         position: absolute;
         z-index: 4;
+      }
+      .slide.ipad .top {
+        padding: 150px 200px 0;
+      }
+      .slide.ipad .logo {
+        gap: 36px;
+        margin-bottom: 36px;
+        font-size: 92px;
+      }
+      .slide.ipad .logo svg {
+        width: 120px;
+        height: 120px;
+      }
+      .slide.ipad h1 {
+        font-size: 168px;
+      }
+      .slide.ipad .phone {
+        /* The whole screen shows: 24px of bezel around a 3:4 picture. */
+        bottom: 52px;
+        width: 1467px;
+        height: 1940px;
+        border-radius: 64px;
+        padding: 24px;
+        box-shadow:
+          0 0 0 12px #2a2a2e,
+          0 100px 220px -66px rgba(18, 19, 24, 0.35);
+      }
+      .slide.ipad .phone img {
+        border-radius: 40px;
       }
     </style>
   </head>
