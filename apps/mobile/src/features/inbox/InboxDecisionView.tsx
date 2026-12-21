@@ -1,3 +1,4 @@
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -220,7 +221,7 @@ export function InboxDecisionView(props: {
           accessibilityRole="header"
           className={cn("font-yunoo-bold", stack ? "text-3xl" : "text-xl")}
         >
-          {props.question}
+          {markdownExcerpt(props.question)}
         </AppText>
       ) : null}
       {props.context === null ? null : (
@@ -243,7 +244,7 @@ export function InboxDecisionView(props: {
             accessibilityRole="header"
             className={cn("font-yunoo-bold", stack ? "text-2xl" : "text-lg")}
           >
-            {question.title}
+            {markdownExcerpt(question.title)}
           </AppText>
           {question.options.map((option, index) => (
             <OptionCard

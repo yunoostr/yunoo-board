@@ -20,6 +20,7 @@ import {
   userInputQuestionParts,
 } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxQuestionItem } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T, useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
@@ -108,7 +109,7 @@ function QuestionBlock(props: {
       {props.context === null ? null : (
         <QuestionContext text={props.context} environmentId={props.environmentId} />
       )}
-      <h2 className="text-lg font-semibold">{props.title}</h2>
+      <h2 className="text-lg font-semibold">{markdownExcerpt(props.title)}</h2>
       <div className="flex flex-col gap-2">
         {question.options.map((option) => (
           <OptionCard
