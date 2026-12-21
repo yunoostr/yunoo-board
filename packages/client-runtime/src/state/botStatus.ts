@@ -190,20 +190,20 @@ export function summarizeBotThreads(threads: ReadonlyArray<BotThreadStatus>) {
   return { running, needsDecision: decisions };
 }
 
-/** Names of the bots this thread wrote to that have not answered yet. */
-export function botsWaitedOn(
+/** The bots this thread wrote to that have not answered yet. */
+export function botsWaitedOn<B extends Pick<Bot, "id">>(
   messages: ReadonlyArray<BotMessage>,
-  bots: ReadonlyArray<Pick<Bot, "id" | "name">>,
+  bots: ReadonlyArray<B>,
   threadId: ThreadId,
-): ReadonlyArray<string> {
-  const names = unansweredMessagesFrom(messages, threadId).flatMap(
-    (message) => bots.find((bot) => bot.id === message.toBotId)?.name ?? [],
+): ReadonlyArray<B> {
+  const waited = unansweredMessagesFrom(messages, threadId).flatMap(
+    (message) => bots.find((bot) => bot.id === message.toBotId) ?? [],
   );
-  return [...new Set(names)];
+  return [...new Set(waited)];
 }
 
 /** A thread that is working, or waits for you, is not waiting on a bot: the bot may still be writing, or its answer can't matter until you decide. */
-export const isWaiting = (thread: BotThreadStatus, waitedOn: ReadonlyArray<string>) =>
+export const isWaiting = (thread: BotThreadStatus, waitedOn: ReadonlyArray<Pick<Bot, "id">>) =>
   waitedOn.length > 0 && !needsDecision(thread) && !isBusy(thread);
 
 export type BotMood = "idle" | "working" | "waiting" | "done" | "error";
