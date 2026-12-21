@@ -8912,6 +8912,12 @@
   "2a387d9b2eb2c654": [["label"], " est déconnecté. Ses bots sont masqués jusqu’à sa reconnexion."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": ["Sections de ", ["name"]],
+  "750719b4fba923d2": ["Rien de ", ["name"], " ne vous attend."],
+  "300c91ffdacca1b7": ["Aucun ticket pour ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Fils",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Tickets",
   "f0e90fac269930df": "Fil d’Ariane du bot",
   "cab015213cc09107": "Réglages",
   "1c9293df659a2cad": [
@@ -12164,7 +12170,6 @@
   "f0e3133bccf7e0fa": "Rien n’attend votre décision.",
   "05871c78886ca013": "Les décisions que vous prenez apparaissent ici avec ce que vous avez décidé.",
   "3159c4f6f80940f4": "Boîte de réception",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Aucun commentaire non résolu",
   "bcc9d5522b4692de": [
     [
@@ -14796,7 +14801,6 @@
   "15a560968264b0ed": "Ouvrir",
   "a4e0e1e0bad3dcd8": "Aucune pull request associée",
   "973b668999e33451": "Les pull requests que l’agent ouvre depuis ce fil arrivent ici. Associez-en une vous-même à partir d’une URL ou d’un numéro.",
-  "24303a7d08e18647": "Tickets",
   "c90f05b0ffda7189": [
     "synchronisé",
     " ",

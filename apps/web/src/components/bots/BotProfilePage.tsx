@@ -250,7 +250,7 @@ function TaskGroup({
   );
 }
 
-function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
+export function TasksTab({ threads }: { readonly threads: ReadonlyArray<BotThread> }) {
   const { inProgress, done } = splitBotTasks(threads);
   if (threads.length === 0) {
     return (

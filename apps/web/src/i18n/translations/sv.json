@@ -8825,6 +8825,12 @@
   "2a387d9b2eb2c654": [["label"], " är frånkopplad. Dess botar är dolda tills den återansluter."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": ["Avsnitt för ", ["name"]],
+  "750719b4fba923d2": ["Inget från ", ["name"], " väntar på dig."],
+  "300c91ffdacca1b7": ["Inga ärenden för ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Trådar",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Ärenden",
   "f0e90fac269930df": "Bot breadcrumb",
   "cab015213cc09107": "Inställningar",
   "1c9293df659a2cad": [
@@ -12057,7 +12063,6 @@
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",
   "05871c78886ca013": "Beslut du fattar visas här med vad du bestämde.",
   "3159c4f6f80940f4": "Inkorg",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Inga olösta kommentarer",
   "bcc9d5522b4692de": [
     [
@@ -14670,7 +14675,6 @@
   "15a560968264b0ed": "Öppna",
   "a4e0e1e0bad3dcd8": "Inga länkade pull requests",
   "973b668999e33451": "Pull requests som agenten öppnar från den här tråden hamnar här. Länka en själv från en URL eller ett nummer.",
-  "24303a7d08e18647": "Ärenden",
   "c90f05b0ffda7189": [
     "synkad",
     " ",

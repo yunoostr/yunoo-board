@@ -8923,6 +8923,12 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "b4e318ac99322e2a": ["Bereiche von ", ["name"]],
+  "750719b4fba923d2": ["Nichts von ", ["name"], " wartet auf Sie."],
+  "300c91ffdacca1b7": ["Keine Issues für ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Threads",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
   "f0e90fac269930df": "Bot breadcrumb",
   "cab015213cc09107": "Einstellungen",
   "1c9293df659a2cad": [
@@ -12207,7 +12213,6 @@
   "f0e3133bccf7e0fa": "Nichts wartet auf deine Entscheidung.",
   "05871c78886ca013": "Entscheidungen, die du triffst, erscheinen hier mit dem Ergebnis.",
   "3159c4f6f80940f4": "Posteingang",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Keine offenen Kommentare",
   "bcc9d5522b4692de": [
     [
@@ -14766,7 +14771,6 @@
   "15a560968264b0ed": "Öffnen",
   "a4e0e1e0bad3dcd8": "Keine verknüpften Pull Requests",
   "973b668999e33451": "Pull Requests, die der Agent aus diesem Thread öffnet, landen hier. Verknüpfe selbst einen über URL oder Nummer.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "synchronisiert",
     " ",

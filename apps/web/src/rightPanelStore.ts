@@ -3,7 +3,14 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@yunoo/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId, type ScopedThreadRef } from "@yunoo/contracts";
+import {
+  type Bot,
+  type BotId,
+  EnvironmentId,
+  RunId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@yunoo/contracts";
 import { msg } from "gt-react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -35,6 +42,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "bot",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -124,7 +132,11 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
-    };
+    }
+  /** The bot of a bot's chat, first in its panel; titled with the bot's name for its tab. */
+  | { id: "bot"; kind: "bot"; botId: BotId; title: string };
+
+export type BotSurface = Extract<RightPanelSurface, { kind: "bot" }>;
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -175,6 +187,8 @@ export interface ThreadRightPanelState {
   maximized?: true;
   proactiveDiffTurnId?: RunId;
   proactiveSubagentsKey?: string;
+  /** The bot's tab was offered here once: later visits never open the panel for it. */
+  botTabOffered?: true;
 }
 
 export interface ThreadPanelVisibility {
@@ -208,11 +222,28 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "bot"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
+  /**
+   * Keeps the bot's tab first in its chat's panel, or takes it away when `bot` is null. With
+   * `autoOpen`, the first time the tab is offered in this panel opens the panel on it. A closed tab
+   * comes back on the next visit, closed.
+   */
+  syncBotTab: (
+    ref: ScopedThreadRef,
+    bot: Pick<Bot, "id" | "name"> | null,
+    autoOpen: boolean,
+  ) => void;
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
@@ -306,7 +337,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "bot"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -345,6 +383,7 @@ const singletonSurface = (
     | "thread"
     | "linked-thread"
     | "workflow-run"
+    | "bot"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -531,7 +570,8 @@ const updateThreadStateMap = (
     next.surfaces.length === 0 &&
     !next.dismissedDeviceSurfaceIds?.length &&
     next.proactiveDiffTurnId === undefined &&
-    next.proactiveSubagentsKey === undefined
+    next.proactiveSubagentsKey === undefined &&
+    next.botTabOffered === undefined
   ) {
     if (!(threadKey in byThreadKey)) return byThreadKey;
     const { [threadKey]: _removed, ...rest } = byThreadKey;
@@ -720,6 +760,16 @@ const withoutTerminal = (
     ),
   };
 };
+
+/** A panel opened by hand with no tab chosen opens on the bot's tab when it has one. */
+const openedByHand = (current: ThreadRightPanelState): ThreadRightPanelState => ({
+  ...current,
+  isOpen: true,
+  ...(current.surfaces.some((surface) => surface.id === current.activeSurfaceId) ||
+  !current.surfaces.some((surface) => surface.id === "bot")
+    ? {}
+    : { activeSurfaceId: "bot" }),
+});
 
 const activated = (current: ThreadRightPanelState, surfaceId: string): ThreadRightPanelState =>
   current.surfaces.some((surface) => surface.id === surfaceId)
@@ -933,6 +983,9 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                   ...(typeof validThreadState?.proactiveSubagentsKey === "string"
                     ? { proactiveSubagentsKey: validThreadState.proactiveSubagentsKey }
                     : {}),
+                  ...(validThreadState?.botTabOffered === true
+                    ? { botTabOffered: true as const }
+                    : {}),
                   ...(Array.isArray(validThreadState?.dismissedDeviceSurfaceIds)
                     ? {
                         dismissedDeviceSurfaceIds:
@@ -1109,6 +1162,44 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 upsertSurface(current, threadSurface(threadId)),
               ),
         ),
+      syncBotTab: (ref, bot, autoOpen) =>
+        set((state) => {
+          const threadKey = scopedThreadKey(ref);
+          const shown = state.byThreadKey[threadKey]?.surfaces.find((entry) => entry.id === "bot");
+          if (bot === null) {
+            if (shown === undefined) return state;
+            return automaticUpdate(state, threadKey, (current) => {
+              const surfaces = current.surfaces.filter((entry) => entry.id !== "bot");
+              return current.activeSurfaceId === "bot"
+                ? {
+                    ...current,
+                    surfaces,
+                    activeSurfaceId: surfaces[0]?.id ?? null,
+                    isOpen: current.isOpen && surfaces.length > 0,
+                  }
+                : { ...current, surfaces };
+            });
+          }
+          const surface: BotSurface = { id: "bot", kind: "bot", botId: bot.id, title: bot.name };
+          if (shown?.kind === "bot" && shown.botId === bot.id && shown.title === bot.name) {
+            return state;
+          }
+          return automaticUpdate(state, threadKey, (current) =>
+            shown !== undefined
+              ? {
+                  ...current,
+                  surfaces: current.surfaces.map((entry) => (entry.id === "bot" ? surface : entry)),
+                }
+              : {
+                  ...current,
+                  surfaces: [surface, ...current.surfaces],
+                  ...(autoOpen && current.botTabOffered !== true
+                    ? { isOpen: true, activeSurfaceId: surface.id }
+                    : {}),
+                  botTabOffered: true,
+                },
+          );
+        }),
       openLinkedThread: (ref, target) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
@@ -1619,7 +1710,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       show: (ref) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
-            current.isOpen ? current : { ...current, isOpen: true },
+            current.isOpen ? current : openedByHand(current),
           ),
         ),
       close: (ref) =>
@@ -1638,10 +1729,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       toggleVisibility: (ref) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => ({
-            ...current,
-            isOpen: !current.isOpen,
-          })),
+          userAction(state, scopedThreadKey(ref), (current) =>
+            current.isOpen ? { ...current, isOpen: false } : openedByHand(current),
+          ),
         ),
       toggle: (ref, kind) =>
         set((state) =>
