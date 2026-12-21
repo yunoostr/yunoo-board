@@ -200,6 +200,28 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
   }),
 );
 
+it.effect("a fork of a delegated task answers to the task's parent, so it never merges alone", () =>
+  Effect.gen(function* () {
+    const parentThreadId = ThreadId.make("delegating-parent");
+    const sourceRun = makeSourceRun("completed");
+    const result = yield* planFork(sourceRun, {
+      ...makeSourceProjection(sourceRun),
+      thread: {
+        ...makeSourceThread(),
+        creationSource: "mcp",
+        lineage: {
+          parentThreadId,
+          relationshipToParent: "subagent",
+          rootThreadId: parentThreadId,
+        },
+      },
+    });
+
+    assert.deepEqual(result.targetThread.spawnedBy, { threadId: parentThreadId });
+    assert.equal(result.targetThread.lineage.relationshipToParent, "fork");
+  }),
+);
+
 it.effect("rejects in-progress and rolled-back fork sources", () =>
   Effect.gen(function* () {
     for (const status of ["running", "rolled_back"] as const) {
