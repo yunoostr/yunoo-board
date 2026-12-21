@@ -9704,6 +9704,17 @@
   "28c0be74dd5fad3b": "刷新已归档的会话",
   "ef5fd3138f95f318": "无法加载全部归档",
   "26a8e439cedbce61": "正在加载归档...",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个线程"]
+      }
+    ]
+  ],
+  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], " 个等你处理"],
+  "24f90de74cbd64d9": "打开机器人的线程、等你处理的事项和它的议题",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -9749,6 +9760,14 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "线程",
+  "69a244084699bb97": ["给你 ", ["count"]],
+  "a395164627414bbc": "给你",
+  "9dd25eaeecf40fcf": "议题",
+  "473079e2f7108687": [["name"], " 还没有其他线程。"],
+  "0a760591ba03dbcf": [["name"], " 没有等你处理的事项。"],
+  "9e9120ff8e567da3": [["name"], " 没有议题。"],
+  "63542324dd86c2c8": "机器人设置",
   "355c1fda8a1cc178": "无法将任务排队",
   "5ed58f4bd714f5b2": "无法将任务保存到发件箱。",
   "55c1f1fbda09abfe": ["项目：", ["project"]],
@@ -10136,8 +10155,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -11585,6 +11602,7 @@
   "f174b5d3c91658f9": "会话会连同对话和代码一起移动，包括尚未推送的提交和未提交的更改。此副本将变为只读。",
   "a87c05459518cd4a": "此设备上还有一条消息等待发送。请先发送或丢弃它。",
   "7fa8a4d836b4d075": "这台机器没有已关联的机器。请在桌面端或网页端的设置中关联一台。",
+  "9ce9596e5ba3cd0d": "线程、给你、议题",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["音频 · ", ["size"]],

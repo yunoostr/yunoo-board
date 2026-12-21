@@ -4,10 +4,14 @@ import {
   type BotMessage,
   type EnvironmentId,
   isListedThreadLineage,
+  threadIssueKeyOf,
   type ThreadId,
+  type ThreadIssueLink,
+  type YunooIssue,
 } from "@yunoo/contracts";
 
 import { unansweredMessagesFrom } from "./botMail.ts";
+import type { EnvironmentInboxItem } from "./inbox.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 import { resolveThreadStatusPillState, type ThreadStatusPillInput } from "./threadStatus.ts";
 
@@ -173,6 +177,74 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
       // A worker handed to a bot of its own is that bot's task.
       (thread.source.spawnedBy === undefined || thread.source.botId !== undefined),
   );
+
+/**
+ * The bot's chat: the latest thread you started with it from an app, or null when there is none.
+ * Mail, automations and the threads its agents open are not chats.
+ */
+// ponytail: stand-in until the server names a main thread per bot; replace with that field then.
+export function botHomeThread(
+  shells: ReadonlyArray<BotThread>,
+  environmentId: EnvironmentId,
+  botId: BotId,
+): BotThread | null {
+  const at = (thread: BotThread) => thread.latestUserMessageAt ?? thread.createdAt;
+  let home: BotThread | null = null;
+  for (const thread of shells) {
+    if (
+      thread.environmentId !== environmentId ||
+      thread.source.botId !== botId ||
+      thread.archivedAt !== null ||
+      thread.deletedAt !== null ||
+      !isListedThreadLineage(thread.lineage) ||
+      thread.source.spawnedBy !== undefined ||
+      (thread.source.creationSource !== "web" && thread.source.creationSource !== "mobile")
+    ) {
+      continue;
+    }
+    if (home === null || at(thread).localeCompare(at(home)) > 0) home = thread;
+  }
+  return home;
+}
+
+/**
+ * What the bot's panel lists, from data the client already has: the threads filed under the bot
+ * besides its chat (subagents and side chats left out), the inbox items of the bot or of any of
+ * its threads, the Yunoo issues assigned to it and the issues linked to its threads.
+ */
+export function botPanelContent<
+  Item extends EnvironmentInboxItem,
+  Issue extends Pick<YunooIssue, "assignee"> & { readonly environmentId: EnvironmentId },
+>(input: {
+  readonly shells: ReadonlyArray<BotThread>;
+  readonly inbox: ReadonlyArray<Item>;
+  readonly issues: ReadonlyArray<Issue>;
+  readonly environmentId: EnvironmentId;
+  readonly botId: BotId;
+  readonly home: BotThread | null;
+}) {
+  const { environmentId, botId } = input;
+  const all = botThreads(input.shells, environmentId, botId);
+  const ids = new Set<ThreadId>(all.map((thread) => thread.id));
+  const linked = new Map<string, ThreadIssueLink>();
+  for (const thread of all) {
+    for (const link of thread.issues ?? []) linked.set(threadIssueKeyOf(link), link);
+  }
+  return {
+    threads: all.filter((thread) => thread !== input.home && isListedThreadLineage(thread.lineage)),
+    inbox: input.inbox.filter(
+      ({ environmentId: itemEnvironmentId, item }) =>
+        itemEnvironmentId === environmentId && (item.botId === botId || ids.has(item.threadId)),
+    ),
+    issues: input.issues.filter(
+      (issue) =>
+        issue.environmentId === environmentId &&
+        issue.assignee?.type === "bot" &&
+        issue.assignee.botId === botId,
+    ),
+    linkedIssues: [...linked.values()],
+  };
+}
 
 export const needsDecision = (thread: BotThreadStatus) =>
   thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest;

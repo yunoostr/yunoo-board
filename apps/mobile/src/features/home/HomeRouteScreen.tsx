@@ -30,6 +30,7 @@ import { openSettings } from "../settings/settings-navigation";
 import { buildHomeListFilterMenuItems } from "./home-list-filter-menu";
 import { runWhenHomeCovered, useHomeRouteVisible } from "./home-route-visibility";
 import { useThreadSearchHistory } from "./useThreadSearchHistory";
+import { useOpenBotChat } from "../bots/bot-home";
 
 export function HomeRouteScreen() {
   const gt = useGT();
@@ -38,6 +39,7 @@ export function HomeRouteScreen() {
   const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
   const selectDetail = useSelectWorkspaceDetail();
+  const openBotChat = useOpenBotChat();
   const workspace = useWorkspaceTabControls();
   const botsTab = useWorkspaceTabsSelector((state) => state.tabs.bots);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
@@ -119,7 +121,7 @@ export function HomeRouteScreen() {
         selection={effectiveSelection}
         onSelectionChange={setSelection}
         onHasSelectableThreadsChange={setHasSelectableThreads}
-        onOpenBot={(params) => selectDetail({ name: "Bot", params })}
+        onOpenBot={openBotChat}
         onOpenThread={openThread}
       />
     </>

@@ -7,11 +7,16 @@ import {
   ProviderInstanceId,
   RunId,
   ThreadId,
+  InboxItem,
+  type YunooIssueActor,
 } from "@yunoo/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   botMood,
+  botHomeThread,
+  botPanelContent,
   botMoodExpiresAt,
   botsWaitedOn,
   botTasks,
@@ -22,6 +27,8 @@ import {
   taskStatusThread,
   withoutBotThreads,
 } from "./botStatus.ts";
+
+const decodeInboxItem = Schema.decodeSync(InboxItem);
 
 const idle = {
   hasActionableProposedPlan: false,
@@ -121,6 +128,149 @@ describe("botThreads", () => {
     expect(botMood(mine)).toBe("waiting");
     expect(rootBotThreads(mine).map((entry) => entry.id)).toEqual(["task"]);
     expect(botThreads(shells, environmentId, BotId.make("camille"))).toEqual([]);
+  });
+});
+
+describe("botHomeThread", () => {
+  const environmentId = EnvironmentId.make("local");
+  const arthur = BotId.make("arthur");
+  const thread = (id: string, fields: object = {}, source: object = {}) =>
+    ({
+      id,
+      environmentId,
+      archivedAt: null,
+      deletedAt: null,
+      createdAt: "2026-12-10T10:00:00.000Z",
+      latestUserMessageAt: null,
+      lineage: {},
+      source: { botId: arthur, creationSource: "web", ...source },
+      ...fields,
+    }) as never;
+
+  it("picks the latest thread you started with the bot", () => {
+    const shells = [
+      thread("old", { latestUserMessageAt: "2026-12-11T10:00:00.000Z" }),
+      thread("recent", { createdAt: "2026-12-12T10:00:00.000Z" }),
+      thread("from mobile", {}, { creationSource: "mobile" }),
+    ];
+    expect(botHomeThread(shells, environmentId, arthur)).toMatchObject({ id: "recent" });
+  });
+
+  it("leaves out mail, automations, workers, subagents and gone threads", () => {
+    const later = { createdAt: "2026-12-20T10:00:00.000Z" };
+    const shells = [
+      thread("chat"),
+      thread("mail", later, { creationSource: "server" }),
+      thread("worker", later, { spawnedBy: { threadId: "chat" } }),
+      thread("sub", { ...later, lineage: { relationshipToParent: "subagent" } }),
+      thread("archived", { ...later, archivedAt: later.createdAt }),
+      thread("other bot", later, { botId: BotId.make("camille") }),
+      thread("elsewhere", { ...later, environmentId: EnvironmentId.make("remote") }),
+    ];
+    expect(botHomeThread(shells, environmentId, arthur)).toMatchObject({ id: "chat" });
+    expect(botHomeThread(shells.slice(1), environmentId, arthur)).toBeNull();
+  });
+});
+
+describe("botPanelContent", () => {
+  const environmentId = EnvironmentId.make("local");
+  const remote = EnvironmentId.make("remote");
+  const hugo = BotId.make("hugo");
+  const camille = BotId.make("camille");
+  const thread = (id: string, source: object, fields: object = {}) =>
+    ({
+      id,
+      environmentId,
+      settledAt: null,
+      archivedAt: null,
+      deletedAt: null,
+      lineage: {},
+      source,
+      ...fields,
+    }) as never;
+  const link = (key: string) => ({
+    tracker: "linear",
+    host: "linear.app",
+    scope: "acme",
+    key,
+    projectId: "project",
+    url: `https://linear.app/acme/issue/${key}`,
+    source: "agent",
+    linkedAt: "2026-12-21T10:00:00.000Z",
+    displayKey: key,
+    title: key,
+  });
+  const home = thread("home", { botId: hugo }, { issues: [link("ACME-1")] });
+  const shells = [
+    home,
+    thread(
+      "worker",
+      { originBot: { botId: hugo }, spawnedBy: { threadId: "home" } },
+      {
+        issues: [link("ACME-1"), link("ACME-2")],
+      },
+    ),
+    thread(
+      "sub",
+      { originBot: { botId: hugo } },
+      {
+        lineage: { parentThreadId: "worker", relationshipToParent: "subagent" },
+      },
+    ),
+    thread("theirs", { botId: camille }, { issues: [link("ACME-3")] }),
+  ];
+  const issue = (id: string, at: EnvironmentId, assignee: YunooIssueActor | null) => ({
+    id,
+    environmentId: at,
+    assignee,
+  });
+  const item = (id: string, threadId: string, botId: string | null, at = environmentId) => ({
+    environmentId: at,
+    item: decodeInboxItem({
+      id,
+      threadId,
+      botId,
+      projectId: "project",
+      title: id,
+      summary: "",
+      createdAt: "2026-12-21T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "question",
+      requestId: `request-${id}`,
+      questions: [],
+    }),
+  });
+
+  it("keeps what belongs to the bot and its threads, in its environment", () => {
+    const content = botPanelContent({
+      shells,
+      inbox: [
+        item("worker question", "worker", null),
+        item("sub approval", "sub", null),
+        item("own", "elsewhere", hugo),
+        item("theirs", "theirs", camille),
+        item("other environment", "worker", hugo, remote),
+      ],
+      issues: [
+        issue("mine", environmentId, { type: "bot", botId: hugo }),
+        issue("owner", environmentId, { type: "owner" }),
+        issue("unassigned", environmentId, null),
+        issue("theirs", environmentId, { type: "bot", botId: camille }),
+        issue("remote", remote, { type: "bot", botId: hugo }),
+      ],
+      environmentId,
+      botId: hugo,
+      home,
+    });
+    expect(content.threads.map((entry) => entry.id)).toEqual(["worker"]);
+    expect(content.inbox.map((entry) => entry.item.id)).toEqual([
+      "worker question",
+      "sub approval",
+      "own",
+    ]);
+    expect(content.issues.map((issue) => issue.id)).toEqual(["mine"]);
+    expect(content.linkedIssues.map((entry) => entry.key)).toEqual(["ACME-1", "ACME-2"]);
   });
 });
 

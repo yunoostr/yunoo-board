@@ -46,3 +46,11 @@ it("puts a transient status before everything else", () => {
     "Syncing…",
   );
 });
+
+it("names the bot's role on the bot's chat, after a decision it waits for", () => {
+  expect(threadHeaderSubtitle({ ...base, botRole: "Team lead" })).toBe("Team lead");
+  expect(threadHeaderSubtitle({ ...base, botRole: "" })).toBe("COU-859 · Date picker");
+  expect(threadHeaderSubtitle({ ...base, botRole: "Team lead", needsDecision: true })).toBe(
+    "Waiting for your decision",
+  );
+});

@@ -9943,6 +9943,17 @@
   "28c0be74dd5fad3b": "보관된 스레드 새로 고침",
   "ef5fd3138f95f318": "일부 보관함을 불러올 수 없습니다",
   "26a8e439cedbce61": "보관함 불러오는 중...",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 스레드"]
+      }
+    ]
+  ],
+  "69ba07d287ce19ab": [["threads"], " · ", ["waiting"], "개가 기다리는 중"],
+  "24f90de74cbd64d9": "봇의 스레드, 나를 기다리는 항목, 이슈를 엽니다",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -9988,6 +9999,14 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "스레드",
+  "69a244084699bb97": ["나에게 ", ["count"]],
+  "a395164627414bbc": "나에게",
+  "9dd25eaeecf40fcf": "이슈",
+  "473079e2f7108687": [["name"], "에게 아직 다른 스레드가 없습니다."],
+  "0a760591ba03dbcf": [["name"], "에게서 기다리는 항목이 없습니다."],
+  "9e9120ff8e567da3": [["name"], "의 이슈가 없습니다."],
+  "63542324dd86c2c8": "봇 설정",
   "355c1fda8a1cc178": "작업을 대기열에 넣을 수 없습니다",
   "5ed58f4bd714f5b2": "작업을 보낼 편지함에 저장할 수 없습니다.",
   "55c1f1fbda09abfe": ["프로젝트: ", ["project"]],
@@ -10380,8 +10399,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -11833,6 +11850,7 @@
   "f174b5d3c91658f9": "스레드는 대화와 코드와 함께 이동하며, 푸시하지 않은 커밋과 커밋하지 않은 변경 사항도 포함됩니다. 이 사본은 읽기 전용이 됩니다.",
   "a87c05459518cd4a": "이 기기에 전송 대기 중인 메시지가 있습니다. 먼저 보내거나 삭제하세요.",
   "7fa8a4d836b4d075": "이 머신에는 연결된 머신이 없습니다. 데스크톱 또는 웹의 설정에서 연결하세요.",
+  "9ce9596e5ba3cd0d": "스레드, 나에게, 이슈",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["오디오 · ", ["size"]],
