@@ -313,7 +313,7 @@ it.effect("reports a failure, and nothing for a thread the user stopped", () =>
     assert.include(["interrupted", "cancelled"], stoppedRun.status);
     for (const { event } of stop.storedEvents) yield* reactor.handle(event);
 
-    yield* reactor.handle(yield* runEnded(brokenRun, "failed"));
+    yield* play(yield* runEnded(brokenRun, "failed"));
     assert.deepEqual(
       (yield* reports).map((message) => message.notification),
       [
@@ -434,5 +434,89 @@ it.effect("cancels a queued waiting report once its question is answered", () =>
       threadId: main,
     });
     assert.equal((yield* queued())?.status, "cancelled");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("reports the finish once the user answers its question in the thread", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const keys = ThreadId.make("thread:keys");
+    const first = yield* createThread(keys, "Keys", main, "Wire the keys");
+    const requestId = RuntimeRequestId.make("request:keys");
+    yield* play(...(yield* asked(first, requestId)));
+    // The turn ends on its question, which reports; no finish yet.
+    yield* play(yield* runEnded(first, "completed"));
+    // Answered from the thread or the inbox (or by the bot with yunoo_pending_request): the answer
+    // reaches the thread as a message from the user.
+    yield* orchestrator.dispatch({
+      type: "runtime-request.respond",
+      commandId: CommandId.make("respond:keys"),
+      threadId: keys,
+      requestId,
+      answers: { step: "10 years" },
+    });
+    const runs = (yield* projections.getThreadRecords(keys, ["runs"])).runs;
+    assert.lengthOf(runs, 2);
+    yield* play(yield* runEnded(runs[1]!, "completed"));
+    assert.deepEqual((yield* reports).map((message) => message.notification?.outcome).toSorted(), [
+      "completed",
+      "updated",
+    ]);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a message the user queues during the first turn delays the finish, not loses it", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const tab = ThreadId.make("thread:tab");
+    const first = yield* createThread(tab, "Tab", main, "Clamp the years");
+    yield* send(tab, "Also check 9999");
+    yield* play(yield* runEnded(first, "completed"));
+    assert.lengthOf(yield* reports, 0);
+    yield* orchestrator.dispatch({
+      type: "queue.resume",
+      commandId: CommandId.make("resume:tab"),
+      threadId: tab,
+    });
+    const userRun = (yield* projections.getThreadRecords(tab, ["runs"])).runs.at(-1)!;
+    assert.notEqual(userRun.id, first.id);
+    yield* play(yield* runEnded(userRun, "completed"));
+    assert.deepEqual(
+      (yield* reports).map((message) => message.notification?.outcome),
+      ["completed"],
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("an automatic wake in the thread reports no second finish", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const pr = ThreadId.make("thread:pr");
+    const first = yield* createThread(pr, "Pull request", main, "Open the pull request");
+    yield* play(yield* runEnded(first, "completed"));
+    assert.lengthOf(yield* reports, 1);
+    // A pull request watch wakes the thread later.
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make("wake:pr"),
+      threadId: pr,
+      messageId: MessageId.make("message:wake:pr"),
+      text: "Checks finished on pull request #42.",
+      notification: { source: { kind: "monitor" }, outcome: "completed", summary: "Checks done" },
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "agent",
+      creationSource: "server",
+    });
+    const wake = (yield* projections.getThreadRecords(pr, ["runs"])).runs.at(-1)!;
+    assert.notEqual(wake.id, first.id);
+    yield* play(yield* runEnded(wake, "completed"));
+    assert.lengthOf(yield* reports, 1);
   }).pipe(Effect.provide(layerTest)),
 );

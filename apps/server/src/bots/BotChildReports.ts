@@ -58,23 +58,30 @@ const make = Effect.gen(function* () {
   });
 
   /**
-   * Whether the main chat leads the thread's work: its latest message from a person or a thread
-   * came from the main chat. A turn the user leads in the thread itself, after opening it, does
-   * not wake the bot.
+   * Whether a finish or failure report is due: the main chat wrote to the thread (its first
+   * prompt, or a message since), and no finish or failure was reported for a run that ended after
+   * that. Only the main chat's messages set it, only such a report clears it: the user's messages,
+   * answers to questions, approvals and automatic wakes do neither.
    */
-  const ledByMainChat = Effect.fnUntraced(function* (threadId: ThreadId, mainThreadId: ThreadId) {
-    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+  const reportDue = Effect.fnUntraced(function* (threadId: ThreadId, mainThreadId: ThreadId) {
+    const { messages, runs } = yield* projections.getThreadRecords(threadId, ["messages", "runs"], {
       messageRoles: ["user"],
     });
-    const lead = messages
-      .filter(
-        (message) =>
-          message.senderThreadId === mainThreadId ||
-          (message.senderThreadId === undefined && message.createdBy === "user"),
-      )
+    const asked = messages
+      .filter((message) => message.senderThreadId === mainThreadId)
       .toSorted((a, b) => DateTime.toEpochMillis(a.createdAt) - DateTime.toEpochMillis(b.createdAt))
       .at(-1);
-    return lead?.senderThreadId === mainThreadId;
+    if (asked === undefined) return false;
+    // The run that took the main chat's latest message, as its own or as a steer.
+    const since = runs.find((run) => run.id === asked.runId || run.userMessageId === asked.id);
+    if (since === undefined) return true;
+    // ponytail: reads every run of the thread; filter by ordinal in the store if threads grow long.
+    const ended = runs.filter((run) => run.ordinal >= since.ordinal && run.completedAt !== null);
+    if (ended.length === 0) return true;
+    const reported = yield* projections.getThreadRecords(mainThreadId, ["messages"], {
+      messageIds: ended.map((run) => Orchestrator.botChildReportMessageId(threadId, run.id)),
+    });
+    return reported.messages.length === 0;
   });
 
   const report = (input: {
@@ -113,7 +120,10 @@ const make = Effect.gen(function* () {
         if (status !== "completed" && status !== "failed") return;
         const child = yield* projections.getThread(event.threadId);
         const mainThreadId = yield* mainChatOf(child);
-        if (mainThreadId === null || !(yield* ledByMainChat(child.id, mainThreadId))) return;
+        if (mainThreadId === null || !(yield* reportDue(child.id, mainThreadId))) return;
+        // A queued message, a task or a command still at work: the thread has not finished, as
+        // delegate_task reads it.
+        if (yield* engine.delegatedTaskResultPending(child.id)) return;
         const title = child.title;
         const link = `Read it with yunoo_thread_read, threadId ${child.id}`;
         if (status === "failed") {
@@ -135,9 +145,6 @@ const make = Effect.gen(function* () {
           { runtimeRequestStatuses: ["pending"] },
         );
         if (runtimeRequests.length > 0) return;
-        // A queued message, a task or a command still at work: the thread has not finished, as
-        // delegate_task reads it.
-        if (yield* engine.delegatedTaskResultPending(child.id)) return;
         const { messages } = yield* projections.getThreadRecords(child.id, ["messages"], {
           messageRoles: ["assistant"],
           recentMessageLimit: 1,
