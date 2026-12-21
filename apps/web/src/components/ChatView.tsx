@@ -73,7 +73,7 @@ import { isScratchProject } from "@yunoo/client-runtime/state/projects";
 import { resolveWorktreeRepositorySelection } from "@yunoo/client-runtime/state/thread-repositories";
 import { visibleThreadPullRequests } from "@yunoo/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@yunoo/contracts";
-import { useDraftBot } from "./chat/ComposerBotPicker";
+import { useDraftBot, useDraftBotId } from "./chat/ComposerBotPicker";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
@@ -595,6 +595,8 @@ export default function ChatView(props: ChatViewProps) {
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const draftBot = useDraftBot(environmentId, draftId);
+  // The header needs the id before the bot list arrives, or a reload reads "no bot" and drops its tab.
+  const draftBotId = useDraftBotId(draftId);
   const handleNewThread = useNewThreadHandler();
   const routeThreadRef = scopeThreadRef(environmentId, threadId);
   const routeThreadKey = scopedThreadKey(routeThreadRef);
@@ -3942,9 +3944,7 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
-              threadBotId={
-                isServerThread ? (activeThreadShell?.source.botId ?? null) : (draftBot?.id ?? null)
-              }
+              threadBotId={isServerThread ? (activeThreadShell?.source.botId ?? null) : draftBotId}
               autoOpenBotTab={
                 clientSettingsHydrated
                   ? settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !embedded

@@ -60,7 +60,9 @@ vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { render } from "../../../test/render";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
+import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { ChatHeader } from "./ChatHeader";
+import { useDraftBotId } from "./ComposerBotPicker";
 
 function header(
   title: string,
@@ -248,4 +250,31 @@ it("leaves the bot's tab alone until the bots and the threads have arrived", asy
   await screen.rerender(header("Year tab", hugo.id));
   await vi.waitFor(() => expect(panel()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" }));
   expect(panel().surfaces.map((surface) => surface.id)).toEqual(["bot"]);
+});
+
+/** The header as ChatView feeds it on a draft: the bot's id as the draft keeps it. */
+function DraftHeader(props: { readonly draftId: DraftId }) {
+  return header("New thread", useDraftBotId(props.draftId), { isServerThread: false });
+}
+
+it("keeps a bot draft's tab through a reload, before the bot list arrives", async () => {
+  resetPanel();
+  shells.list = [];
+  const draftId = "draft-1" as DraftId;
+  useComposerDraftStore.setState({
+    draftThreadsByThreadKey: { [draftId]: { environmentId: "environment", botId: hugo.id } },
+  } as never);
+  const ref = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
+  useRightPanelStore.getState().syncBotTab(ref, hugo, true);
+  const restored = panel();
+  shells.botsLoaded = false;
+  await using screen = await render(<DraftHeader draftId={draftId} />);
+  await screen.rerender(<DraftHeader draftId={draftId} />);
+  expect(panel()).toBe(restored);
+
+  shells.botsLoaded = true;
+  await screen.rerender(<DraftHeader draftId={draftId} />);
+  await vi.waitFor(() => expect(panel()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" }));
+  expect(panel().surfaces.map((surface) => surface.id)).toEqual(["bot"]);
+  useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
 });
