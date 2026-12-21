@@ -8,8 +8,10 @@ import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   isProviderAvailable,
-  type ThreadId,
+  type ProviderInstanceId,
+  ThreadId,
 } from "@yunoo/contracts";
+import { modelSelectionsEqual } from "@yunoo/shared/model";
 import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -31,9 +33,10 @@ export class BotMainThread extends Context.Service<
   BotMainThread,
   {
     /**
-     * The bot's main chat, unarchived if it was archived. The first time, or once that thread is
-     * deleted, a new empty one: a No project thread that runs in `chat/` in the bot's folder,
-     * with no worktree, and the bot's model, effort and permissions.
+     * The bot's main chat, unarchived if it was archived, with the bot's permissions, model and
+     * effort as they are now. The first time, or once that thread is gone, belongs to another bot
+     * or runs elsewhere, a new empty one: a No project thread that runs in `chat/` in the bot's
+     * folder, with no worktree. The main chat never settles by itself.
      */
     readonly open: (
       id: BotId,
@@ -75,12 +78,37 @@ const make = Effect.gen(function* () {
             Effect.map((uuid) => CommandId.make(`bot-main-thread-${kind}:${id}:${uuid}`)),
             Effect.mapError(failed("no command id")),
           );
-        const current =
+        const { projectId } = yield* folders.ensureScratchProject.pipe(
+          Effect.mapError((cause) => failed(cause.message)(cause)),
+        );
+        const ready = yield* providers.getProviders;
+        const keepUnsettled = (threadId: ThreadId) =>
+          commandId("auto-settle").pipe(
+            Effect.flatMap((id) =>
+              threads.dispatch({
+                type: "thread.auto-settle.set",
+                commandId: id,
+                threadId,
+                enabled: false,
+              }),
+            ),
+            Effect.mapError(failed("its thread could not be kept unsettled")),
+          );
+        const found =
           bot.mainThreadId === undefined
             ? null
             : yield* threads
                 .getThreadShell(bot.mainThreadId)
                 .pipe(Effect.mapError(failed("its thread could not be read")));
+        // A thread given to another bot, or moved to a project or another folder, is no longer the chat.
+        const current =
+          found !== null &&
+          found.botId === bot.id &&
+          found.projectId === projectId &&
+          found.worktreePath !== null &&
+          path.resolve(found.worktreePath) === path.resolve(folder)
+            ? found
+            : null;
         if (current !== null) {
           if (current.archivedAt !== null) {
             yield* threads
@@ -91,14 +119,33 @@ const make = Effect.gen(function* () {
               })
               .pipe(Effect.mapError(failed("its thread could not be unarchived")));
           }
+          if (current.autoSettleDisabledAt == null) yield* keepUnsettled(current.id);
+          // The bot's rights as they are now, as giving a thread to the bot sets them.
+          const modelSelection = yield* botModelSelection(bot, current.modelSelection, ready).pipe(
+            Effect.mapError((cause) => failed(cause.message)(cause)),
+          );
+          if (
+            current.runtimeMode !== bot.permissions ||
+            !modelSelectionsEqual(current.modelSelection, modelSelection)
+          ) {
+            yield* threads
+              .dispatch({
+                type: "thread.bot.set",
+                commandId: yield* commandId("rights"),
+                threadId: current.id,
+                botId: bot.id,
+                modelSelection,
+                runtimeMode: bot.permissions,
+              })
+              .pipe(Effect.mapError(failed("its thread could not take the bot's settings")));
+          }
           return current.id;
         }
 
-        const { projectId } = yield* folders.ensureScratchProject.pipe(
-          Effect.mapError((cause) => failed(cause.message)(cause)),
-        );
-        const ready = yield* providers.getProviders;
-        // A bot with no model takes the default model, else a provider it can run on.
+        const runsBots = (instanceId: ProviderInstanceId) =>
+          ready.some(
+            (provider) => provider.instanceId === instanceId && BOT_DRIVERS.has(provider.driver),
+          );
         const runnable = ready.find(
           (provider) =>
             BOT_DRIVERS.has(provider.driver) &&
@@ -107,30 +154,38 @@ const make = Effect.gen(function* () {
             provider.auth.status !== "unauthenticated" &&
             isProviderAvailable(provider),
         );
+        const defaultSelection = resolveProjectSettings(
+          yield* settings.getSettings.pipe(Effect.mapError(failed("settings unreadable"))),
+          projectId,
+        ).settings.defaultModelSelection;
+        // A bot with no model takes the default model when a bot can run on it, else a ready provider.
         const fallback =
           bot.model ??
-          resolveProjectSettings(
-            yield* settings.getSettings.pipe(Effect.mapError(failed("settings unreadable"))),
-            projectId,
-          ).settings.defaultModelSelection ??
-          (runnable === undefined
-            ? null
-            : {
-                instanceId: runnable.instanceId,
-                model:
-                  DEFAULT_MODEL_BY_PROVIDER[runnable.driver] ??
-                  runnable.models[0]?.slug ??
-                  DEFAULT_MODEL,
-              });
+          (defaultSelection !== null && runsBots(defaultSelection.instanceId)
+            ? defaultSelection
+            : runnable === undefined
+              ? null
+              : {
+                  instanceId: runnable.instanceId,
+                  model:
+                    DEFAULT_MODEL_BY_PROVIDER[runnable.driver] ??
+                    runnable.models[0]?.slug ??
+                    DEFAULT_MODEL,
+                });
         if (fallback === null) {
           return yield* failed(`${bot.name} has no model, and no provider it runs on is ready.`)();
         }
         const modelSelection = yield* botModelSelection(bot, fallback, ready).pipe(
           Effect.mapError((cause) => failed(cause.message)(cause)),
         );
-        const launched = yield* launches
+        const uuid = yield* random.uuidV4().pipe(Effect.mapError(failed("no thread id")));
+        const threadId = ThreadId.make(`bot-main:${bot.id}:${uuid}`);
+        // Named first: a launch cut short leaves no thread the next open would not find again.
+        yield* bots.setMainThread(bot.id, threadId);
+        yield* launches
           .launch({
-            commandId: yield* commandId("create"),
+            commandId: CommandId.make(`bot-main-thread-create:${threadId}`),
+            threadId,
             projectId,
             title: bot.name,
             titleRenamed: true,
@@ -144,8 +199,8 @@ const make = Effect.gen(function* () {
             creationSource: "server",
           })
           .pipe(Effect.mapError(failed("its thread could not be created")));
-        yield* bots.setMainThread(bot.id, launched.threadId);
-        return launched.threadId;
+        yield* keepUnsettled(threadId);
+        return threadId;
       }),
     );
 

@@ -5,12 +5,15 @@ import {
   BotId,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_SERVER_SETTINGS,
+  type ModelSelection,
   type OrchestrationV2ServerCommand,
+  type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
-  ThreadId,
+  type ServerSettings as Settings,
+  type ThreadId,
 } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -31,12 +34,14 @@ import * as BotMainThread from "./BotMainThread.ts";
 import * as Bots from "./Bots.ts";
 
 const claude = ProviderInstanceId.make("claude");
+const gemini = ProviderInstanceId.make("gemini");
 const scratch = ProjectId.make("project:scratch");
 const hugo = BotId.make("hugo");
+const haiku: ModelSelection = { instanceId: claude, model: "claude-haiku-4-5" };
 
-const provider: ServerProvider = {
-  instanceId: claude,
-  driver: ProviderDriverKind.make("claudeAgent"),
+const provider = (instanceId: ProviderInstanceId, driver: string): ServerProvider => ({
+  instanceId,
+  driver: ProviderDriverKind.make(driver),
   status: "ready",
   enabled: true,
   installed: true,
@@ -46,12 +51,14 @@ const provider: ServerProvider = {
   slashCommands: [],
   skills: [],
   models: [],
-};
+});
+const claudeProvider = provider(claude, "claudeAgent");
 
 /**
- * A fake server: one bot in memory, threads that exist or not, launches and commands recorded.
- * `slow` launches wait on the test clock, so a second open made meanwhile would launch a second
- * thread; it runs on an in-memory file system, as a real one would let the clock move first.
+ * A fake server: one bot in memory and an orchestrator that keeps thread shells and applies the
+ * commands the service sends. `slow` launches wait on the test clock, so a second open made
+ * meanwhile would launch a second thread; it runs on an in-memory file system, as a real one would
+ * let the clock move first.
  */
 function setup(folder: string, model: BotDetails["model"], slow = false) {
   let bot: BotDetails = {
@@ -70,9 +77,15 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
     instructions: "",
     folder,
   };
-  const shells = new Map<ThreadId, { readonly archived: boolean }>();
+  let settings: Settings = DEFAULT_SERVER_SETTINGS;
+  const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const commands: Array<OrchestrationV2ServerCommand> = [];
+  const fail = { launch: false, keepUnsettled: false };
+  const update = (threadId: ThreadId, patch: Partial<OrchestrationV2ThreadShell>) => {
+    const shell = shells.get(threadId);
+    if (shell !== undefined) shells.set(threadId, { ...shell, ...patch });
+  };
   const layer = BotMainThread.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -85,29 +98,53 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
             }),
         }),
         Layer.mock(ThreadManagementService.ThreadManagementService)({
-          getThreadShell: (threadId) =>
-            Effect.sync(() => {
-              const shell = shells.get(threadId);
-              return shell === undefined
-                ? null
-                : {
-                    ...liveThreadShell(threadId),
-                    archivedAt: shell.archived ? DateTime.makeUnsafe(0) : null,
-                  };
-            }),
+          getThreadShell: (threadId) => Effect.sync(() => shells.get(threadId) ?? null),
           dispatch: (command) =>
-            Effect.sync(() => {
+            Effect.suspend(() => {
+              if (command.type === "thread.auto-settle.set" && fail.keepUnsettled) {
+                return Effect.die("cut short");
+              }
               commands.push(command);
-              return { sequence: commands.length, storedEvents: [] };
+              if (command.type === "thread.unarchive") {
+                update(command.threadId, { archivedAt: null });
+              } else if (command.type === "thread.auto-settle.set") {
+                update(command.threadId, {
+                  autoSettleDisabledAt: command.enabled ? null : DateTime.makeUnsafe(0),
+                });
+              } else if (command.type === "thread.bot.set") {
+                update(command.threadId, {
+                  ...(command.botId === null ? {} : { botId: command.botId }),
+                  ...(command.modelSelection === undefined
+                    ? {}
+                    : { modelSelection: command.modelSelection }),
+                  ...(command.runtimeMode === undefined
+                    ? {}
+                    : { runtimeMode: command.runtimeMode }),
+                });
+              }
+              return Effect.succeed({ sequence: commands.length, storedEvents: [] });
             }),
         }),
         Layer.mock(ThreadLaunchService.ThreadLaunchService)({
           launch: (input) =>
             (slow ? Effect.sleep("10 millis") : Effect.void).pipe(
               Effect.andThen(() => {
+                if (fail.launch) return Effect.die("cut short");
                 launches.push(input);
-                const threadId = ThreadId.make(`main:${launches.length}`);
-                shells.set(threadId, { archived: false });
+                const threadId = input.threadId;
+                if (threadId === undefined) return Effect.die("the main thread names its id");
+                shells.set(threadId, {
+                  ...liveThreadShell(threadId),
+                  projectId: input.projectId,
+                  botId: hugo,
+                  worktreePath:
+                    input.workspaceStrategy.type === "existing_worktree"
+                      ? input.workspaceStrategy.worktreePath
+                      : null,
+                  modelSelection: input.modelSelection,
+                  runtimeMode: input.runtimeMode,
+                  autoSettleDisabledAt: null,
+                });
                 return Effect.succeed({ threadId, projection: {} as never, resumed: false });
               }),
             ),
@@ -117,10 +154,10 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
           namedProjectsRoot: "/home/me/.yunoo/projects",
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([provider]),
+          getProviders: Effect.succeed([provider(gemini, "gemini"), claudeProvider]),
         }),
         Layer.mock(ServerSettings.ServerSettingsService)({
-          getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+          getSettings: Effect.sync(() => settings),
         }),
         SecureRandom.layerWebCrypto,
         slow
@@ -129,7 +166,22 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
       ),
     ),
   );
-  return { layer, folder, launches, commands, shells, bot: () => bot };
+  return {
+    layer,
+    folder,
+    launches,
+    commands,
+    shells,
+    fail,
+    update,
+    bot: () => bot,
+    setBot: (patch: Partial<BotDetails>) => {
+      bot = { ...bot, ...patch };
+    },
+    setSettings: (next: Settings) => {
+      settings = next;
+    },
+  };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -137,7 +189,7 @@ type Setup = ReturnType<typeof setup>;
 /** Runs `body` against a bot whose folder is a real temporary one, holding its bot.json. */
 const withBot = <A, E>(
   body: (test: Setup) => Effect.Effect<A, E, BotMainThread.BotMainThread | FileSystem.FileSystem>,
-  model: BotDetails["model"] = { instanceId: claude, model: "claude-haiku-4-5" },
+  model: BotDetails["model"] = haiku,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -148,13 +200,16 @@ const withBot = <A, E>(
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 const open = BotMainThread.BotMainThread.use((service) => service.open(hugo));
+const typesOf = (commands: ReadonlyArray<OrchestrationV2ServerCommand>) =>
+  commands.map((command) => command.type);
 
-it.effect("creates the main thread in chat/ of the bot's folder, then reopens it", () => {
-  return withBot((test) =>
+it.effect("creates the main thread in chat/ of the bot's folder, then reopens it", () =>
+  withBot((test) =>
     Effect.gen(function* () {
       const first = yield* open;
       assert.strictEqual(test.bot().mainThreadId, first);
       const launch = test.launches[0];
+      assert.strictEqual(launch?.threadId, first);
       assert.strictEqual(launch?.projectId, scratch);
       // bot.json sets the bot's rights: the chat's own folder must not hold it.
       const chat = `${test.folder}/chat`;
@@ -173,11 +228,25 @@ it.effect("creates the main thread in chat/ of the bot's folder, then reopens it
       assert.strictEqual(yield* open, first);
       assert.lengthOf(test.launches, 1);
     }),
-  );
-});
+  ),
+);
+
+it.effect("never lets the main thread settle by itself", () =>
+  withBot((test) =>
+    Effect.gen(function* () {
+      const first = yield* open;
+      assert.deepStrictEqual(typesOf(test.commands), ["thread.auto-settle.set"]);
+      assert.isNotNull(test.shells.get(first)?.autoSettleDisabledAt ?? null);
+      // A chat whose auto-settle was turned back on gets it off again at the next open.
+      test.update(first, { autoSettleDisabledAt: null });
+      yield* open;
+      assert.isNotNull(test.shells.get(first)?.autoSettleDisabledAt ?? null);
+    }),
+  ),
+);
 
 it.effect("opens one thread for two clicks at once", () => {
-  const test = setup("/bots/hugo", { instanceId: claude, model: "claude-haiku-4-5" }, true);
+  const test = setup("/bots/hugo", haiku, true);
   return Effect.gen(function* () {
     const a = yield* Effect.forkChild(open);
     const b = yield* Effect.forkChild(open);
@@ -187,45 +256,119 @@ it.effect("opens one thread for two clicks at once", () => {
   }).pipe(Effect.provide(test.layer));
 });
 
-it.effect("unarchives an archived main thread", () => {
-  return withBot((test) =>
+it.effect("unarchives an archived main thread", () =>
+  withBot((test) =>
     Effect.gen(function* () {
       const first = yield* open;
-      test.shells.set(first, { archived: true });
+      test.update(first, { archivedAt: DateTime.makeUnsafe(0) });
       assert.strictEqual(yield* open, first);
-      assert.deepStrictEqual(
-        test.commands.map((command) => [command.type, "threadId" in command && command.threadId]),
-        [["thread.unarchive", first]],
-      );
+      assert.isNull(test.shells.get(first)?.archivedAt);
       assert.lengthOf(test.launches, 1);
     }),
-  );
-});
+  ),
+);
 
-it.effect("opens a new thread once the main one is deleted", () => {
-  return withBot((test) =>
+it.effect("gives the main thread the bot's current permissions and model when reopened", () =>
+  withBot((test) =>
     Effect.gen(function* () {
       const first = yield* open;
-      test.shells.delete(first);
-      const second = yield* open;
-      assert.notStrictEqual(second, first);
-      assert.strictEqual(test.bot().mainThreadId, second);
-      assert.lengthOf(test.launches, 2);
+      test.setBot({ permissions: "approval-required" });
+      assert.strictEqual(yield* open, first);
+      assert.strictEqual(test.shells.get(first)?.runtimeMode, "approval-required");
+      const botSets = () => test.commands.filter((command) => command.type === "thread.bot.set");
+      assert.lengthOf(botSets(), 1);
+      // Nothing changed since: no other command.
+      yield* open;
+      assert.lengthOf(botSets(), 1);
+      test.setBot({ model: { instanceId: claude, model: "claude-sonnet-5-5" } });
+      yield* open;
+      assert.strictEqual(test.shells.get(first)?.modelSelection.model, "claude-sonnet-5-5");
+      assert.lengthOf(test.launches, 1);
     }),
-  );
-});
+  ),
+);
 
-it.effect("gives a bot with no model a provider it runs on when no default model is set", () => {
-  return withBot(
+it.effect(
+  "opens a new main thread once the old one is deleted, given to another bot or moved",
+  () =>
+    withBot((test) =>
+      Effect.gen(function* () {
+        const first = yield* open;
+        test.shells.delete(first);
+        const second = yield* open;
+        assert.notStrictEqual(second, first);
+        assert.strictEqual(test.bot().mainThreadId, second);
+
+        test.update(second, { botId: BotId.make("camille") });
+        const third = yield* open;
+        assert.notStrictEqual(third, second);
+        assert.strictEqual(test.bot().mainThreadId, third);
+
+        test.update(third, { projectId: ProjectId.make("project:app"), worktreePath: "/work/app" });
+        const fourth = yield* open;
+        assert.notStrictEqual(fourth, third);
+        assert.strictEqual(test.bot().mainThreadId, fourth);
+        assert.lengthOf(test.launches, 4);
+      }),
+    ),
+);
+
+it.effect("makes no second thread when an open is cut short after the launch", () =>
+  withBot((test) =>
+    Effect.gen(function* () {
+      test.fail.keepUnsettled = true;
+      yield* open.pipe(Effect.exit);
+      assert.lengthOf(test.launches, 1);
+      test.fail.keepUnsettled = false;
+      assert.strictEqual(yield* open, test.launches[0]?.threadId);
+      assert.lengthOf(test.launches, 1);
+
+      // A launch that never happened leaves a name with no thread: the next open makes one.
+      test.shells.clear();
+      test.fail.launch = true;
+      yield* open.pipe(Effect.exit);
+      test.fail.launch = false;
+      const replaced = yield* open;
+      assert.strictEqual(test.bot().mainThreadId, replaced);
+      assert.isTrue(test.shells.has(replaced));
+    }),
+  ),
+);
+
+it.effect("gives a bot with no model a provider it runs on when no default model is set", () =>
+  withBot(
     (test) =>
       Effect.gen(function* () {
         yield* open;
         assert.strictEqual(test.launches[0]?.modelSelection.instanceId, claude);
         assert.strictEqual(
           test.launches[0]?.modelSelection.model,
-          DEFAULT_MODEL_BY_PROVIDER[provider.driver],
+          DEFAULT_MODEL_BY_PROVIDER[claudeProvider.driver],
         );
       }),
     null,
-  );
-});
+  ),
+);
+
+it.effect("skips a default model no bot runs on, and keeps one a bot runs on", () =>
+  withBot(
+    (test) =>
+      Effect.gen(function* () {
+        test.setSettings({
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: { instanceId: gemini, model: "gemini-3-pro" },
+        });
+        yield* open;
+        assert.strictEqual(test.launches[0]?.modelSelection.instanceId, claude);
+
+        test.shells.clear();
+        test.setSettings({
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: { instanceId: claude, model: "claude-sonnet-5-5" },
+        });
+        yield* open;
+        assert.strictEqual(test.launches[1]?.modelSelection.model, "claude-sonnet-5-5");
+      }),
+    null,
+  ),
+);

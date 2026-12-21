@@ -24,7 +24,7 @@ const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
 
-const botsState = vi.hoisted(() => ({ loaded: true }));
+const botsState = vi.hoisted(() => ({ loaded: true, arthurMain: null as string | null }));
 const layoutState = vi.hoisted(() => ({
   loaded: true,
   status: "ready" as "ready" | "loading" | "unsupported",
@@ -43,7 +43,13 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useEnvironmentBots: () => ({
     entries: [
       { environmentId: ENV, bot: camille },
-      { environmentId: ENV, bot: arthur },
+      {
+        environmentId: ENV,
+        bot:
+          botsState.arthurMain === null
+            ? arthur
+            : { ...arthur, mainThreadId: botsState.arthurMain as ThreadId },
+      },
       { environmentId: ENV, bot: bob },
     ],
     loaded: botsState.loaded,
@@ -111,6 +117,7 @@ const reset = () => {
   shells.current = [];
   mail.current = [];
   botsState.loaded = true;
+  botsState.arthurMain = null;
   layoutState.loaded = true;
   layoutState.status = "ready";
   layoutState.save.mockClear();
@@ -589,4 +596,25 @@ it("lists only the tasks of the chosen project under a bot linked to several", a
   );
   await expect.element(screen.getByTestId("sidebar-bot-thread-in-p1")).toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
+});
+
+it("counts the bot's main chat on its row, and opens it from the row with bot threads off the list", async () => {
+  reset();
+  menu.enabled = false;
+  props.onOpenBot.mockClear();
+  botsState.arthurMain = "main";
+  // The chat is in no project, and is not one of the bot's tasks.
+  shells.current = [task("main", { projectId: "scratch", hasPendingApprovals: true })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByRole("status", { name: "1 waiting for you" }))
+    .toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-main]")).toBeNull();
+  await screen.getByTestId("sidebar-bot-arthur").click();
+  expect(props.onOpenBot).toHaveBeenCalledWith(ENV, expect.objectContaining({ id: arthur.id }));
+  menu.enabled = true;
 });

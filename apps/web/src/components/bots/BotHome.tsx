@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { isElectron } from "~/env";
 import { botEnvironment, useEnvironmentBots } from "~/state/bots";
-import { useVisibleThreadShells } from "~/state/entities";
 import { useEnvironment } from "~/state/environments";
 import { environmentUnreachableAtom } from "~/state/presentation";
 import { useEnvironmentShellStatus } from "~/state/shell";
@@ -84,39 +83,28 @@ function BotHomeWaiting(props: {
 
 /**
  * A bot's page is its main chat, which the server names and creates in the bot's folder the first
- * time (`bots.openMainThread`). A bot this app cannot find goes to its profile, which says why.
- * Until the chat's thread has arrived, the page shows the bot and waits.
+ * time (`bots.openMainThread`), and opens with the bot's rights as they are now. A bot this app
+ * cannot find goes to its profile, which says why. Until the server answers, the page shows the
+ * bot and waits.
  */
 export function BotHome(props: { readonly environmentId: string; readonly botId: string }) {
   const { entries, loaded } = useEnvironmentBots();
   const found = findEnvironmentBot(entries, props.environmentId, props.botId);
   const environmentId = found?.environmentId ?? null;
-  const shells = useVisibleThreadShells();
   const live = isThreadRouteSnapshotAuthoritative(useEnvironmentShellStatus(environmentId));
   const unreachable = useAtomValue(environmentUnreachableAtom(environmentId));
   const openMainThread = useAtomCommand(botEnvironment.openMainThread);
-  // The thread the server answered with, for the moment before the bot's own field catches up.
+  // The thread the server answered with. It opens even when it is not among the loaded threads.
   const [opened, setOpened] = useState<{ readonly key: string; readonly id: ThreadId } | null>(
     null,
   );
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
-  const mainThreadId =
-    found?.bot.mainThreadId ?? (opened !== null && opened.key === botKey ? opened.id : undefined);
-  const home =
-    mainThreadId === undefined
-      ? undefined
-      : shells.find(
-          (thread) =>
-            thread.environmentId === environmentId &&
-            thread.id === mainThreadId &&
-            thread.archivedAt === null,
-        );
   // The bot the server was asked for, so each bot is asked once even when the page stays mounted.
   const askedForRef = useRef<string | null>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat when it is not here yet; the thread route then replaces this one
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat, which also brings its rights up to date; the thread route then replaces this one
   useEffect(() => {
-    if (found === undefined || botKey === null || !live || home !== undefined) return;
+    if (found === undefined || botKey === null || !live) return;
     if (askedForRef.current === botKey) return;
     askedForRef.current = botKey;
     void openMainThread({
@@ -126,12 +114,12 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
       if (result._tag === "Success") setOpened({ key: botKey, id: result.value.threadId });
       else setFailedFor(botKey);
     });
-  }, [botKey, found, home, live, openMainThread]);
-  if (home !== undefined) {
+  }, [botKey, found, live, openMainThread]);
+  if (found !== undefined && opened !== null && opened.key === botKey) {
     return (
       <Navigate
         to="/$environmentId/$threadId"
-        params={{ environmentId: home.environmentId, threadId: home.id }}
+        params={{ environmentId: found.environmentId, threadId: opened.id }}
         replace
       />
     );

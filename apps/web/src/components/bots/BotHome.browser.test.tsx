@@ -23,7 +23,6 @@ const hugo = bot("hugo", "Hugo");
 const milo = bot("milo", "Milo");
 
 const state = vi.hoisted(() => ({
-  shells: [] as ReadonlyArray<object>,
   status: "live" as string,
   unreachable: false,
   // Each bot's main chat as the server knows it; `open` names one for a bot that has none.
@@ -50,14 +49,8 @@ vi.mock(import("~/state/use-atom-command"), () => ({
       if (state.failOpen) return { _tag: "Failure" };
       const threadId = state.mainThreads.get(input.id) ?? `main-${input.id}`;
       state.mainThreads.set(input.id, threadId);
-      // The new thread arrives with the next shell update.
-      state.shells = [...state.shells, chat(threadId)];
       return { _tag: "Success", value: { threadId } };
     }) as never,
-}));
-vi.mock(import("~/state/entities"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useVisibleThreadShells: (() => state.shells) as never,
 }));
 vi.mock(import("~/state/shell"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -79,21 +72,8 @@ vi.mock(import("~/state/presentation"), async (importOriginal) => {
 
 import { BotHome } from "./BotHome";
 
-function chat(id: string) {
-  return {
-    id,
-    environmentId,
-    archivedAt: null,
-    deletedAt: null,
-    createdAt: "2026-12-12T00:00:00.000Z",
-    lineage: {},
-    source: { botId: "hugo", creationSource: "server" },
-  };
-}
-
 /** Each test starts from a live machine where no bot has a main chat yet. */
 function reset() {
-  state.shells = [];
   state.status = "live";
   state.unreachable = false;
   state.mainThreads = new Map();
@@ -101,25 +81,25 @@ function reset() {
   state.open.mockClear();
 }
 
-it("opens the bot's main chat when it has one, without asking the server", async () => {
+it("opens the main chat the server names, even when it is not among the loaded threads", async () => {
   reset();
+  // A chat settled long ago: the app loaded none of the bot's threads.
   state.mainThreads.set("hugo", "chat-1");
-  state.shells = [chat("chat-1"), chat("newer")];
   await using screen = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/chat-1"));
-  expect(state.open).not.toHaveBeenCalled();
+  expect(state.open.mock.calls).toEqual([["hugo"]]);
 });
 
-it("asks the server for a new bot's main chat, then opens the same one again", async () => {
+it("asks the server on each visit, which creates a new bot's chat once and opens it again", async () => {
   reset();
   await using first = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(first.router?.state.location.pathname).toBe("/env/main-hugo"));
-  expect(state.open.mock.calls).toEqual([["hugo"]]);
   await first.unmount();
 
   await using again = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(again.router?.state.location.pathname).toBe("/env/main-hugo"));
-  expect(state.open).toHaveBeenCalledTimes(1);
+  // Each visit brings the chat's rights up to date on the server.
+  expect(state.open.mock.calls).toEqual([["hugo"], ["hugo"]]);
 });
 
 it("asks for each bot once, even when the page stays mounted", async () => {
