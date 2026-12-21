@@ -8668,6 +8668,13 @@
     "에서 승인이 필요합니다"
   ],
   "1b1131295f62c44c": "제공자 프로세스가 종료되었습니다. 응답하려면 하위 스레드를 중단하거나 다시 시작하세요.",
+  "1c3a3b1e66f6a803": [["title"], "이(가) 기다리고 있습니다"],
+  "c330893fdf28e9a1": [["title"], "이(가) 실패했습니다"],
+  "ab3334726d49d9c4": [["title"], "이(가) 끝났습니다"],
+  "c93a9e02cc5ca579": [["title"], " 중지"],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "열기",
+  "0be6b2546df12f66": "중지",
   "410ca2b79a82f31f": [
     "출력을 불러올 수 없습니다: ",
     {
@@ -11405,7 +11412,6 @@
   "889dc706634b035f": "폴더를 불러올 수 없습니다.",
   "5b1c5de444b1e917": "파일을 다운로드할 수 없습니다",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "이유",
   "7366f3d6b2488efc": "권한 모드",
@@ -14600,7 +14606,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "모델",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "봇의 메인 채팅과 새 작업에 쓰는 모델과 추론 강도.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -16354,7 +16360,6 @@
   "4da9ab93c5161448": "녹음 일시 중지",
   "69ec1271f1d3fabd": "녹음 재생",
   "ff2669e4562b9ec4": "녹음 재생 위치",
-  "0be6b2546df12f66": "중지",
   "7dbd7e8943e8931f": "마이크 여는 중…",
   "efa31f38b611e912": "이 녹음을 재생할 수 없습니다. 다시 녹음해 보세요.",
   "5e863511e8af63b1": "iPhone 및 iPad",
@@ -20594,7 +20599,6 @@
   "e5f0a740f34abf81": "실행 열기",
   "b64bad46b0393fcc": "실행 읽기",
   "8779da9f65deb1b4": "필터",
-  "115c69de3202f664": "열기",
   "a7cada74ffde72c4": [
     [
       "count",

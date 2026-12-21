@@ -9214,6 +9214,13 @@
     }
   ],
   "1b1131295f62c44c": "El proceso del proveedor ya no existe. Interrumpe o reinicia el hilo secundario para responder.",
+  "1c3a3b1e66f6a803": [["title"], " te está esperando"],
+  "c330893fdf28e9a1": [["title"], " falló"],
+  "ab3334726d49d9c4": [["title"], " terminó"],
+  "c93a9e02cc5ca579": ["Detener ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "Abrir",
+  "0be6b2546df12f66": "Detener",
   "410ca2b79a82f31f": [
     "No se pudo cargar la salida: ",
     {
@@ -12049,7 +12056,6 @@
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Por qué",
   "7366f3d6b2488efc": "Modo de permisos",
@@ -15436,7 +15442,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Modelo",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "Modelo y esfuerzo para el chat principal del bot y sus nuevas tareas.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -17254,7 +17260,6 @@
   "4da9ab93c5161448": "Pausar grabación",
   "69ec1271f1d3fabd": "Reproducir grabación",
   "ff2669e4562b9ec4": "Posición de reproducción de la grabación",
-  "0be6b2546df12f66": "Detener",
   "7dbd7e8943e8931f": "Abriendo micrófono…",
   "efa31f38b611e912": "No se pudo reproducir esta grabación. Vuelve a grabar.",
   "5e863511e8af63b1": "iPhone y iPad",
@@ -21669,7 +21674,6 @@
   "e5f0a740f34abf81": "abrir ejecución",
   "b64bad46b0393fcc": "leer la ejecución",
   "8779da9f65deb1b4": "filtrar",
-  "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
     [
       "count",

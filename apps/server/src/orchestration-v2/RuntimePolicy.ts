@@ -256,7 +256,10 @@ export const layerFromProjectStore: Layer.Layer<
                     task,
                     team.bots.filter((other) => other.id !== botId),
                     botProjects,
-                    { sharedSkills: instance?.driverKind === "claudeAgent" },
+                    {
+                      sharedSkills: instance?.driverKind === "claudeAgent",
+                      mainChat: task.bot.mainThreadId === input.thread.id,
+                    },
                   ),
                   soulPath: task.soulPath,
                   memoryDir: task.memoryDir,

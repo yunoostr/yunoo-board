@@ -20,6 +20,11 @@ type BotThreadStatus = ThreadStatusPillInput;
 
 const isBusy = (thread: BotThreadStatus) => resolveThreadStatusPillState(thread)?.pulse === true;
 
+const ACTIVE_RUN_STATUSES = new Set(["preparing", "queued", "starting", "running", "waiting"]);
+/** Whether the thread has a run under way: what Stop on a bot's launched thread stops. */
+export const hasActiveRun = (thread: Pick<BotThread, "runtime">): boolean =>
+  thread.runtime != null && ACTIVE_RUN_STATUSES.has(thread.runtime.status);
+
 /**
  * The bot's threads in this environment, settled ones included; archived and deleted ones are out.
  * Besides its own, a bot has the threads with no bot of their own that the sidebar files under it:

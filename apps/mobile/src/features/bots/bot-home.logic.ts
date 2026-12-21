@@ -4,7 +4,7 @@ import {
   botPanelContent,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
-import { BotId, EnvironmentId } from "@yunoo/contracts";
+import { BotId, EnvironmentId, type ThreadId } from "@yunoo/contracts";
 
 import { botTaskIsDone, sortBotTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
 
@@ -33,7 +33,7 @@ export function botChatDestination(shells: ReadonlyArray<BotThread>, params: Bot
 /**
  * What the bot's sheet and work row show: its threads besides its chat in the bot page's order
  * (a page of them), the inbox items of the bot and its threads, the issues linked to its threads,
- * and whether `threadId` is its chat.
+ * and whether `threadId` is its chat: the server's `bot.mainThreadId`, else the stand-in rule.
  */
 export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly shells: ReadonlyArray<BotThread>;
@@ -41,15 +41,22 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly environmentId: EnvironmentId;
   readonly botId: BotId;
   readonly threadId: string | null;
+  readonly mainThreadId?: ThreadId | undefined;
 }) {
-  const home = botHomeThread(input.shells, input.environmentId, input.botId);
+  const home =
+    input.mainThreadId === undefined
+      ? botHomeThread(input.shells, input.environmentId, input.botId)
+      : (input.shells.find(
+          (thread) =>
+            thread.environmentId === input.environmentId && thread.id === input.mainThreadId,
+        ) ?? null);
   // ponytail: the mobile app has no Yunoo issues yet, so the issues assigned to the bot are left out.
   const content = botPanelContent({ ...input, issues: NO_ISSUES, home });
   return {
     ...content,
     threads: sortBotTasks(content.threads).slice(0, TASK_PAGE_SIZE),
     moreThreads: content.threads.length > TASK_PAGE_SIZE,
-    isHome: home !== null && input.threadId === String(home.id),
+    isHome: input.threadId !== null && input.threadId === (input.mainThreadId ?? home?.id),
     atWork: content.threads.filter((thread) => !botTaskIsDone(thread)).length,
     waiting: content.inbox.length,
   };

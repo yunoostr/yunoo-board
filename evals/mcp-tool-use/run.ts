@@ -350,6 +350,8 @@ export const McpToolUseCase = Schema.Struct({
         name: Schema.String,
         role: Schema.optional(Schema.String),
         soul: Schema.optional(Schema.String),
+        /** The thread is the bot's main chat, which hands its work out (`<main_chat>`). */
+        mainChat: Schema.optional(Schema.Boolean),
       }),
     ),
     /** The Linked environments beta is on, so yunoo lists its link tools. */
@@ -630,7 +632,7 @@ const botRuntime = (setup: NonNullable<McpToolUseCase["setup"]["bot"]>) => {
     sharedSkills: [],
   };
   return {
-    instructions: botInstructions(task, []),
+    instructions: botInstructions(task, [], [], { mainChat: setup.mainChat === true }),
     soulPath: task.soulPath,
     memoryDir: task.memoryDir,
     memoryIndexPath: task.memoryIndexPath,

@@ -1,0 +1,194 @@
+import {
+  CommandId,
+  MessageId,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Notification,
+  ProviderRequestKind,
+  type ThreadId,
+} from "@yunoo/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import { forkParked } from "../serverActivation.ts";
+import * as Bots from "./Bots.ts";
+
+/**
+ * Reports the threads a bot's main chat started (`create_threads`) back to that chat: when one
+ * finishes, fails or waits for the user, a notice lands in the chat and wakes the bot, as a
+ * delegated task wakes its parent. A run the user stopped reports nothing.
+ */
+export class BotChildReports extends Context.Service<
+  BotChildReports,
+  {
+    readonly start: () => Effect.Effect<void, never, Scope.Scope>;
+    readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
+  }
+>()("yunoo/bots/BotChildReports") {}
+
+const isProviderRequestKind = Schema.is(ProviderRequestKind);
+const DETAIL_LIMIT = 2000;
+const clip = (text: string) =>
+  text.length > DETAIL_LIMIT ? `${text.slice(0, DETAIL_LIMIT - 1)}…` : text;
+
+const make = Effect.gen(function* () {
+  const engine = yield* Orchestrator.OrchestratorV2;
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const bots = yield* Bots.Bots;
+
+  /** The main chat that started `thread`, or null when no bot's main chat did. */
+  const mainChatOf = Effect.fnUntraced(function* (thread: OrchestrationV2AppThread) {
+    const parentId = thread.spawnedBy?.threadId;
+    if (parentId === undefined || thread.botId === undefined || thread.deletedAt !== null) {
+      return null;
+    }
+    const bot = yield* bots.get(thread.botId);
+    return bot.mainThreadId === parentId ? parentId : null;
+  });
+
+  const report = (input: {
+    readonly mainThreadId: ThreadId;
+    readonly child: OrchestrationV2AppThread;
+    /** The run or request this report is about: one report each. */
+    readonly key: string;
+    readonly outcome: OrchestrationV2Notification["outcome"];
+    readonly summary: string;
+    readonly detail: string;
+    readonly text: string;
+  }) => {
+    const key = `${input.child.id}:${input.key}`;
+    return engine.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`server:bot-child-report:${key}`),
+      threadId: input.mainThreadId,
+      messageId: MessageId.make(`message:bot-child-report:${key}`),
+      text: input.text,
+      notification: {
+        source: { kind: "subagent", childThreadId: input.child.id },
+        outcome: input.outcome,
+        summary: input.summary,
+        ...(input.detail === "" ? {} : { detail: clip(input.detail) }),
+      },
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: "agent",
+      creationSource: "server",
+    });
+  };
+
+  const handle: BotChildReports["Service"]["handle"] = Effect.fnUntraced(
+    function* (event) {
+      if (event.type === "run.updated") {
+        const status = event.payload.status;
+        if (status !== "completed" && status !== "failed") return;
+        const child = yield* projections.getThread(event.threadId);
+        const mainThreadId = yield* mainChatOf(child);
+        if (mainThreadId === null) return;
+        const title = child.title;
+        const link = `Read it with yunoo_thread_read, threadId ${child.id}`;
+        if (status === "failed") {
+          yield* report({
+            mainThreadId,
+            child,
+            key: event.payload.id,
+            outcome: "failed",
+            summary: `"${title}" failed`,
+            detail: "",
+            text: `The thread "${title}" you started failed. ${link}, then tell the user what went wrong and what you will do about it.`,
+          });
+          return;
+        }
+        // A run that ended on a question reports the question, not a finish.
+        const { runtimeRequests } = yield* projections.getThreadRecords(
+          child.id,
+          ["runtimeRequests"],
+          { runtimeRequestStatuses: ["pending"] },
+        );
+        if (runtimeRequests.length > 0) return;
+        const { messages } = yield* projections.getThreadRecords(child.id, ["messages"], {
+          messageRoles: ["assistant"],
+          recentMessageLimit: 1,
+        });
+        yield* report({
+          mainThreadId,
+          child,
+          key: event.payload.id,
+          outcome: "completed",
+          summary: `"${title}" finished`,
+          detail: messages.at(-1)?.text.trim() ?? "",
+          text: `The thread "${title}" you started finished. ${link}, then tell the user where the work stands.`,
+        });
+        return;
+      }
+      if (event.type !== "runtime-request.updated") return;
+      const request = event.payload;
+      if (
+        request.status !== "pending" ||
+        (request.kind !== "user_input" && !isProviderRequestKind(request.kind))
+      ) {
+        return;
+      }
+      const child = yield* projections.getThread(event.threadId);
+      const mainThreadId = yield* mainChatOf(child);
+      if (mainThreadId === null) return;
+      const { turnItems } = yield* projections.getThreadRecords(child.id, ["turnItems"], {
+        turnItemRequestIds: [request.id],
+      });
+      const card = turnItems.find(
+        (item) =>
+          (item.type === "user_input_request" || item.type === "approval_request") &&
+          item.requestId === request.id,
+      );
+      const detail =
+        card?.type === "user_input_request"
+          ? card.questions.map((question) => question.question).join("\n")
+          : card?.type === "approval_request"
+            ? (card.reason ?? card.prompt ?? "")
+            : "";
+      const title = child.title;
+      yield* report({
+        mainThreadId,
+        child,
+        key: request.id,
+        outcome: "updated",
+        summary: `"${title}" is waiting for the user`,
+        detail,
+        text:
+          request.kind === "user_input"
+            ? `The thread "${title}" you started asks a question and waits. Read it with yunoo_pending_request action read, threadId ${child.id}, requestId ${request.id}. Answer it with action respond only when the answer follows from the user's instructions; otherwise tell the user it waits for them. If it is no longer pending, it was answered.`
+            : `The thread "${title}" you started waits for the user to approve a ${request.kind} request. You cannot approve it: tell the user it waits for them.`,
+      });
+    },
+    (effect, event) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("reporting a bot's thread to its main chat failed", {
+            threadId: event.threadId,
+            cause,
+          }),
+        ),
+      ),
+  );
+
+  const start: BotChildReports["Service"]["start"] = Effect.fn("BotChildReports.start")(
+    function* () {
+      yield* forkParked(
+        Stream.runForEach(engine.streamDomainEvents, handle).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("bot child report event stream failed", { cause }),
+          ),
+        ),
+      );
+    },
+  );
+
+  return BotChildReports.of({ start, handle });
+});
+
+export const layer = Layer.effect(BotChildReports, make);

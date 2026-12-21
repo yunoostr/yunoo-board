@@ -151,6 +151,12 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.notInclude(botInstructions(task, []), "<team>");
       assert.notInclude(botInstructions(task, []), "<projects>");
       assert.notInclude(prompt, "<shared_skills>");
+      assert.notInclude(prompt, "<main_chat>");
+      // Only the bot's main chat hands its work out to threads, without asking.
+      assert.include(
+        botInstructions(task, [], [], { mainChat: true }),
+        "start one thread for each with `create_threads`, without asking the user first",
+      );
       // Codex and omp load those folders themselves.
       assert.notInclude(
         botInstructions({ ...task, sharedSkills: [{ name: "x", path: "/x/SKILL.md" }] }, []),

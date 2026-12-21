@@ -8743,6 +8743,13 @@
     " からの承認が必要です"
   ],
   "1b1131295f62c44c": "プロバイダーのプロセスが終了しています。応答するには子スレッドを中断または再起動してください。",
+  "1c3a3b1e66f6a803": [["title"], "があなたを待っています"],
+  "c330893fdf28e9a1": [["title"], "が失敗しました"],
+  "ab3334726d49d9c4": [["title"], "が完了しました"],
+  "c93a9e02cc5ca579": [["title"], "を停止"],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "開く",
+  "0be6b2546df12f66": "停止",
   "410ca2b79a82f31f": [
     "出力を読み込めませんでした: ",
     {
@@ -11526,7 +11533,6 @@
   "889dc706634b035f": "フォルダーを読み込めません。",
   "5b1c5de444b1e917": "ファイルをダウンロードできませんでした",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "理由",
   "7366f3d6b2488efc": "権限モード",
@@ -14652,7 +14658,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "モデル",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "ボットのメインチャットと新しいタスクのモデルと推論量。",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -16423,7 +16429,6 @@
   "4da9ab93c5161448": "録音を一時停止",
   "69ec1271f1d3fabd": "録音を再生",
   "ff2669e4562b9ec4": "録音の再生位置",
-  "0be6b2546df12f66": "停止",
   "7dbd7e8943e8931f": "マイクを起動しています…",
   "efa31f38b611e912": "この録音を再生できませんでした。もう一度録音してください。",
   "5e863511e8af63b1": "iPhone と iPad",
@@ -20703,7 +20708,6 @@
   "e5f0a740f34abf81": "実行を開く",
   "b64bad46b0393fcc": "実行を読む",
   "8779da9f65deb1b4": "絞り込み",
-  "115c69de3202f664": "開く",
   "a7cada74ffde72c4": [
     [
       "count",

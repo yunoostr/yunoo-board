@@ -121,6 +121,7 @@ import Animated, {
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+import { ChildThreadReportRow, ChildThreadStop } from "./ChildThreadReport";
 import { useThreadShell } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -512,23 +513,41 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       },
     });
   };
-  const renderRow = (row: ThreadFeedActivity) => (
-    <ThreadWorkLogRow
-      key={row.id}
-      row={row}
-      anchorKey={props.anchorKey}
-      copied={props.copiedRowId === row.id}
-      expanded={props.expandedRows[row.id] ?? false}
-      environmentId={props.environmentId}
-      iconSubtleColor={props.iconSubtleColor}
-      onCopyRow={handleCopyRow}
-      onToggleRow={props.onToggleRow}
-      renderImage={props.renderImage}
-      renderReasoning={props.renderReasoning}
-      onPressPreview={props.onPressPreview}
-      themeAppearance={props.themeAppearance}
-    />
-  );
+  const renderRow = (row: ThreadFeedActivity) => {
+    const notice = row.projectedItem.item;
+    const childThreadId =
+      notice.type === "notification" ? notificationChildThreadId(notice.source) : undefined;
+    const workRow = (
+      <ThreadWorkLogRow
+        key={row.id}
+        row={row}
+        anchorKey={props.anchorKey}
+        copied={props.copiedRowId === row.id}
+        expanded={props.expandedRows[row.id] ?? false}
+        environmentId={props.environmentId}
+        iconSubtleColor={props.iconSubtleColor}
+        onCopyRow={handleCopyRow}
+        onToggleRow={props.onToggleRow}
+        renderImage={props.renderImage}
+        renderReasoning={props.renderReasoning}
+        onPressPreview={props.onPressPreview}
+        themeAppearance={props.themeAppearance}
+      />
+    );
+    return notice.type === "notification" && childThreadId !== undefined ? (
+      <ChildThreadReportRow
+        key={row.id}
+        environmentId={props.environmentId}
+        parentThreadId={notice.threadId}
+        childThreadId={childThreadId}
+        outcome={notice.outcome}
+        detail={notice.detail}
+        fallback={workRow}
+      />
+    ) : (
+      workRow
+    );
+  };
 
   if (props.activities.length === 0) {
     return null;
@@ -1397,6 +1416,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         )}
 
         <View className="shrink-0 flex-row items-center gap-px">
+          {notice.type === "thread_created" ? (
+            <ChildThreadStop environmentId={props.environmentId} threadId={notice.targetThreadId} />
+          ) : null}
           {props.copied ? (
             <Text className="pr-1 font-yunoo-medium text-3xs text-adaptive-emerald-600-400">
               <T>Copied</T>
