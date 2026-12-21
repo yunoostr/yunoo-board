@@ -8,12 +8,19 @@ import {
   inboxAskText,
   inboxReadyContext,
   inboxReplyPlaceholder,
+  isRecommendedOption,
+  optionTitle,
   recommendedUserInputDrafts,
+  userInputQuestionParts,
 } from "@yunoo/client-runtime/state/inbox";
 import {
   buildPendingUserInputAnswers,
+  isPendingUserInputOptionSelected,
   setPendingUserInputCustomAnswer,
+  togglePendingUserInputOptionSelection,
+  type PendingUserInputDraftAnswer,
 } from "@yunoo/client-runtime/state/pending-user-input";
+import { seedUserInputDraftAnswers } from "@yunoo/client-runtime/state/thread-requests";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -54,6 +61,7 @@ import { resolveMergeMethod } from "../pull-requests/pullRequestActions";
 import {
   type InboxDecisionAction,
   type InboxDecisionLayout,
+  type InboxDecisionQuestion,
   type InboxDecisionReply,
   InboxDecisionView,
 } from "./InboxDecisionView";
@@ -89,16 +97,23 @@ function useQuestionDecision(
   primaryLabel: string | null,
   send: Send,
   fail: (message: string) => void,
-): Decision {
+): Decision & { readonly questions: ReadonlyArray<InboxDecisionQuestion> } {
   const gt = useGT();
   const respond = useAtomCommand(threadEnvironment.respondToUserInput, { reportFailure: false });
   const interrupt = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
+  const [edits, setEdits] = useState<Record<string, PendingUserInputDraftAnswer>>({});
+  const drafts = seedUserInputDraftAnswers(item.questions, edits);
   const recommended = recommendedUserInputDrafts(
     item.questions,
     item.ask?.type === "answer" ? item.ask.recommended : undefined,
   );
+  // Picks, completed by the recommended option of each question left untouched.
+  const withRecommended = { ...recommended, ...drafts };
   const recommendedAnswers = buildPendingUserInputAnswers(item.questions, recommended);
+  const pickedAnswers = buildPendingUserInputAnswers(item.questions, withRecommended);
+  const touched = Object.keys(edits).length > 0;
   const [first] = item.questions;
+  const parts = userInputQuestionParts(item.questions);
   const answer = (answers: NonNullable<typeof recommendedAnswers>, text?: string) =>
     send("answered", text === undefined ? undefined : { text }, () =>
       respond({
@@ -107,18 +122,48 @@ function useQuestionDecision(
       }),
     );
   return {
-    primary:
-      recommendedAnswers === null || primaryLabel === null
+    questions: item.questions.map((question, index) => ({
+      id: question.id,
+      title: parts.questions[index]?.title ?? question.question,
+      context: parts.questions[index]?.context ?? null,
+      options: question.options.map((option) => ({
+        label: optionTitle(option.label),
+        description: option.description === option.label ? "" : option.description,
+        recommended: isRecommendedOption(option.label),
+        selected: isPendingUserInputOptionSelected(
+          question,
+          drafts[question.id],
+          option.value ?? option.label,
+        ),
+      })),
+      onSelect: (optionIndex: number) => {
+        const option = question.options[optionIndex];
+        if (option === undefined) return;
+        setEdits({
+          ...edits,
+          [question.id]: togglePendingUserInputOptionSelection(
+            question,
+            drafts[question.id],
+            option.value ?? option.label,
+          ),
+        });
+      },
+    })),
+    primary: touched
+      ? pickedAnswers === null
+        ? null
+        : { label: gt`Send answer`, onPress: () => void answer(pickedAnswers) }
+      : recommendedAnswers === null || primaryLabel === null
         ? null
         : { label: primaryLabel, onPress: () => void answer(recommendedAnswers) },
-    // The text answers the first question; the others keep what is recommended.
+    // The text answers the first question; the others keep what is picked or recommended.
     reply:
       first === undefined || first.allowCustomAnswer === false
         ? null
         : {
             onSend: (text) => {
               const answers = buildPendingUserInputAnswers(item.questions, {
-                ...recommended,
+                ...withRecommended,
                 [first.id]: setPendingUserInputCustomAnswer(first, undefined, text),
               });
               if (answers !== null) return answer(answers, text);
@@ -379,12 +424,15 @@ function DecisionBody(props: {
   readonly frame: Frame;
   readonly decision: Decision;
   readonly layout: InboxDecisionLayout;
+  /** A bot's questions: they title the decision and carry their options. */
+  readonly questions?: ReadonlyArray<InboxDecisionQuestion>;
 }) {
   const { frame, decision } = props;
   return (
     <InboxDecisionView
       layout={props.layout}
       question={frame.ask.question}
+      questions={props.questions ?? null}
       context={frame.context}
       onOpenLink={(href) => void frame.openLink(href)}
       primary={decision.primary}
@@ -423,7 +471,14 @@ function QuestionDecision({ entry, item, layout, botName, onSent }: KindProps<In
     frame.send,
     frame.fail,
   );
-  return <DecisionBody frame={frame} decision={decision} layout={layout} />;
+  return (
+    <DecisionBody
+      frame={{ ...frame, context: userInputQuestionParts(item.questions).context }}
+      decision={decision}
+      layout={layout}
+      questions={decision.questions}
+    />
+  );
 }
 
 function ApprovalDecision({ entry, item, layout, botName, onSent }: KindProps<InboxApprovalItem>) {

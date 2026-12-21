@@ -79,3 +79,60 @@ it("turns the main button into Send answer once an option is picked, and sends t
   // The pick for the first question, the recommended option for the untouched second.
   expect(sentAnswers()).toEqual({ q1: "In SQLite", q2: "LRU" });
 });
+
+it("asks each question in large type and hides a header that is only a label", async () => {
+  await using screen = await renderQuestion();
+  const headings = screen.getByRole("heading", { level: 2 });
+  expect(headings.elements().map((heading) => heading.textContent)).toEqual([
+    "Where to cache?",
+    "How to evict?",
+  ]);
+  expect(screen.getByText("Cache", { exact: true }).elements()).toEqual([]);
+});
+
+const decodeQuestionItem = Schema.decodeSync(InboxQuestionItem);
+
+const CONTEXT =
+  "COU-875 is merged (PR #367). The coordinator thread is gone, and no Firefox ticket is running.";
+
+it("shows the context every question repeats once, above the questions the agent put in header", async () => {
+  await using screen = await render(
+    <InboxQuestionDetail
+      item={decodeQuestionItem({
+        ...item,
+        ask: { type: "answer" },
+        questions: [
+          {
+            id: "q1",
+            header: "Do I start the remaining tickets?",
+            question: CONTEXT,
+            options: [{ label: "Yes, both", description: "Yes, both" }],
+          },
+          {
+            id: "q2",
+            header: "Final report to Hugo",
+            question: CONTEXT,
+            options: [{ label: "No report", description: "No report" }],
+          },
+        ],
+      })}
+      environmentId={"env" as EnvironmentId}
+      answered={false}
+      primaryLabel={null}
+      replyPlaceholder="Your reply"
+      onSent={() => undefined}
+    />,
+  );
+  expect(
+    screen
+      .getByRole("heading", { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent),
+  ).toEqual(["Do I start the remaining tickets?", "Final report to Hugo"]);
+  expect(screen.getByText(CONTEXT).elements()).toHaveLength(1);
+  const context = screen.getByText(CONTEXT).element();
+  const firstHeading = screen.getByRole("heading", { level: 2 }).first().element();
+  expect(context.compareDocumentPosition(firstHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});

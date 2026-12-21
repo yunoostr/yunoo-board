@@ -1,4 +1,4 @@
-import { type BotId, type InboxItem } from "@yunoo/contracts";
+import { type BotId, type InboxItem, type InboxQuestionItem } from "@yunoo/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -8,6 +8,57 @@ export const isRecommendedOption = (label: string) => RECOMMENDED_MARK.test(labe
 
 /** The label without the "(Recommended)" mark the agent appends. */
 export const optionTitle = (label: string) => label.replace(RECOMMENDED_MARK, "").trim();
+
+type UserInputQuestion = InboxQuestionItem["questions"][number];
+
+/**
+ * Agents often fill AskUserQuestion backwards: the question in `header`, a paragraph of context in
+ * `question`. `header` then ends with a question mark, and `question` does not read as one line.
+ */
+const asksInHeader = (question: UserInputQuestion) =>
+  question.header.trim().endsWith("?") &&
+  (!question.question.trim().endsWith("?") || question.question.includes("\n"));
+
+/** What a question asks, in large type, and the context it came with, shown small. */
+export interface UserInputQuestionPart {
+  readonly id: string;
+  readonly title: string;
+  /** Context of this question alone; null when it has none or shares the item's context. */
+  readonly context: string | null;
+}
+
+export interface UserInputQuestionParts {
+  /** Context every question shares, shown once above them. */
+  readonly context: string | null;
+  readonly questions: ReadonlyArray<UserInputQuestionPart>;
+}
+
+/**
+ * Which text of each question is the question and which is context. Several questions with the
+ * same `question` text share it as context and ask their `header`. A `header` that is only a label
+ * ("Logs") is never shown.
+ */
+export function userInputQuestionParts(
+  questions: ReadonlyArray<UserInputQuestion>,
+): UserInputQuestionParts {
+  const [first] = questions;
+  const shared =
+    first !== undefined &&
+    questions.length > 1 &&
+    questions.every((question) => question.question === first.question)
+      ? first.question
+      : null;
+  return {
+    context: shared,
+    questions: questions.map((question) =>
+      shared !== null
+        ? { id: question.id, title: question.header, context: null }
+        : asksInHeader(question)
+          ? { id: question.id, title: question.header, context: question.question }
+          : { id: question.id, title: question.question, context: null },
+    ),
+  };
+}
 
 /** The bot's name, or null when it is unknown. */
 export type InboxBotName = (botId: BotId | null) => string | null;
@@ -29,7 +80,8 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
           ? first.options[recommended[first.id]?.[0] ?? -1]
           : undefined;
       return {
-        question: first?.question ?? (item.summary || item.title),
+        question:
+          userInputQuestionParts(questions).questions[0]?.title ?? (item.summary || item.title),
         primaryLabel: option === undefined ? null : optionTitle(option.label),
       };
     }

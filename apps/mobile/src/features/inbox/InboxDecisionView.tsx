@@ -23,6 +23,23 @@ export interface InboxDecisionReply {
   readonly onSend: (text: string) => Promise<boolean>;
 }
 
+export interface InboxDecisionOption {
+  readonly label: string;
+  readonly description: string;
+  readonly recommended: boolean;
+  readonly selected: boolean;
+}
+
+/** One question of a bot, in large type, with the context it came with and its options. */
+export interface InboxDecisionQuestion {
+  readonly id: string;
+  readonly title: string;
+  /** Markdown: context of this question alone. */
+  readonly context: string | null;
+  readonly options: ReadonlyArray<InboxDecisionOption>;
+  readonly onSelect: (index: number) => void;
+}
+
 type ButtonTone = "primary" | "outline" | "quiet";
 
 const TONE_CLASS_NAMES = {
@@ -56,6 +73,47 @@ function DecisionButton(props: {
       <AppText className={cn("text-center font-yunoo-semibold text-base", labelClassName)}>
         {props.label}
       </AppText>
+    </Pressable>
+  );
+}
+
+function OptionCard(props: {
+  readonly option: InboxDecisionOption;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { option } = props;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={option.label}
+      accessibilityState={{ selected: option.selected, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      className={cn(
+        "flex-row items-start gap-3 rounded-2xl border px-4 py-3 active:opacity-70",
+        option.selected ? "border-primary" : "border-border",
+        props.disabled && "opacity-50",
+      )}
+    >
+      <View
+        className={cn(
+          "mt-0.5 size-5 rounded-full border",
+          option.selected ? "border-[6px] border-primary" : "border-border",
+        )}
+      />
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row flex-wrap items-center gap-x-2">
+          <AppText className="font-yunoo-semibold text-base">{option.label}</AppText>
+          {option.recommended ? (
+            <AppText className="text-sm text-success-foreground">{gt`Recommended`}</AppText>
+          ) : null}
+        </View>
+        {option.description === "" ? null : (
+          <AppText className="text-sm text-foreground-muted">{option.description}</AppText>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -125,6 +183,8 @@ function ReplyField(props: {
 export function InboxDecisionView(props: {
   readonly layout: InboxDecisionLayout;
   readonly question: string;
+  /** A bot's questions. They replace `question` as the heading, under the context. */
+  readonly questions: ReadonlyArray<InboxDecisionQuestion> | null;
   /** Markdown: a pull request or a ticket in it opens its page. */
   readonly context: string | null;
   readonly onOpenLink: (href: string) => void;
@@ -150,12 +210,14 @@ export function InboxDecisionView(props: {
 
   return (
     <View className={cn("gap-3", stack ? "px-5" : "px-4")}>
-      <AppText
-        accessibilityRole="header"
-        className={cn("font-yunoo-bold", stack ? "text-3xl" : "text-xl")}
-      >
-        {props.question}
-      </AppText>
+      {props.questions === null ? (
+        <AppText
+          accessibilityRole="header"
+          className={cn("font-yunoo-bold", stack ? "text-3xl" : "text-xl")}
+        >
+          {props.question}
+        </AppText>
+      ) : null}
       {props.context === null ? null : (
         <SelectableMarkdownText
           markdown={props.context}
@@ -163,6 +225,31 @@ export function InboxDecisionView(props: {
           onLinkPress={props.onOpenLink}
         />
       )}
+      {(props.questions ?? []).map((question) => (
+        <View key={question.id} className="gap-2 pt-1">
+          {question.context === null ? null : (
+            <SelectableMarkdownText
+              markdown={question.context}
+              textStyle={styles.nativeTextStyle}
+              onLinkPress={props.onOpenLink}
+            />
+          )}
+          <AppText
+            accessibilityRole="header"
+            className={cn("font-yunoo-bold", stack ? "text-2xl" : "text-lg")}
+          >
+            {question.title}
+          </AppText>
+          {question.options.map((option, index) => (
+            <OptionCard
+              key={option.label}
+              option={option}
+              disabled={disabled}
+              onPress={() => question.onSelect(index)}
+            />
+          ))}
+        </View>
+      ))}
       {replying !== null && reply ? (
         <ReplyField
           reply={reply}

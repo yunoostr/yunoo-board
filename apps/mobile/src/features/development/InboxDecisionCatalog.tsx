@@ -50,6 +50,42 @@ const question = entry(
   }),
 );
 
+// Agents often put the question in `header` and repeat one paragraph of context in each `question`.
+const CONTEXT =
+  "COU-875 is merged ([PR #367](https://github.com/acme/app/pull/367)). The coordinator thread is gone, and no Firefox ticket is running.";
+const questionsBackwards = entry(
+  decode({
+    ...base,
+    id: "catalog-questions-backwards",
+    kind: "question",
+    requestId: "catalog-request-backwards",
+    responseCapability: "live",
+    summary: CONTEXT,
+    questions: [
+      {
+        id: "q1",
+        header: "Do I start the remaining tickets?",
+        question: CONTEXT,
+        options: [
+          { label: "Yes, one thread each", description: "Yes, one thread each" },
+          { label: "COU-876 only", description: "COU-876 only" },
+          { label: "No, I wait", description: "No, I wait" },
+        ],
+      },
+      {
+        id: "q2",
+        header: "Final report to Hugo",
+        question: CONTEXT,
+        options: [
+          { label: "Once the Firefox tickets ship", description: "Once the Firefox tickets ship" },
+          { label: "No report", description: "No report" },
+        ],
+      },
+    ],
+    ask: { type: "answer" },
+  }),
+);
+
 const approval = entry(
   decode({
     ...base,
@@ -142,6 +178,9 @@ export function InboxDecisionCatalog() {
       <Fiche title="Question">
         <InboxDecision entry={question} layout="stack" botName={botName} />
       </Fiche>
+      <Fiche title="Questions written backwards">
+        <InboxDecision entry={questionsBackwards} layout="stack" botName={botName} />
+      </Fiche>
       <Fiche title="Approval">
         <InboxDecision entry={approval} layout="stack" botName={botName} />
       </Fiche>
@@ -161,6 +200,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}
@@ -179,6 +219,7 @@ export function InboxDecisionCatalog() {
         <InboxDecisionView
           layout="stack"
           question="Merge PR #362?"
+          questions={null}
           context={null}
           onOpenLink={noop}
           primary={{ label: "Merge", onPress: noop }}
