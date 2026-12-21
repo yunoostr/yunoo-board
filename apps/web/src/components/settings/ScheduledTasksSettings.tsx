@@ -853,7 +853,7 @@ export function ScheduledTaskRow({
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">{task.title}</span>
             <Link
-              to="/bots/$environmentId/$botId"
+              to="/bots/$environmentId/$botId/profile"
               params={{ environmentId, botId: bot.id }}
               search={{ tab: "automations" }}
               className="flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground hover:text-foreground"

@@ -1,5 +1,7 @@
 import {
   AuthOrchestrationOperateScope,
+  type Bot,
+  type BotId,
   type EnvironmentId,
   type ScopedThreadRef,
   type ThreadId,
@@ -11,6 +13,8 @@ import {
   selectProjectGroupingSettings,
 } from "@yunoo/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
+import { botHomeThread } from "@yunoo/client-runtime/state/botStatus";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -28,11 +32,14 @@ import {
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { StillBotAvatar } from "../bots/BotAvatar";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
-import { useProjects } from "../../state/entities";
+import { useProjects, useVisibleThreadShells } from "../../state/entities";
+import { useBotsOf } from "../../state/bots";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -62,6 +69,25 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  /** The thread's bot, or the bot picked for a draft. */
+  threadBotId: BotId | null;
+}
+
+/**
+ * The bot whose chat this is: a draft's bot, or the bot of a thread that is its latest chat
+ * (`botHomeThread`). Null on any other thread.
+ */
+function useHomeBot(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  botId: BotId | null,
+  isServerThread: boolean,
+): Bot | null {
+  const { bots } = useBotsOf(botId === null ? null : environmentId);
+  const bot = bots.find((candidate) => candidate.id === botId) ?? null;
+  const shells = useVisibleThreadShells(bot !== null && isServerThread);
+  if (bot === null || !isServerThread) return bot;
+  return botHomeThread(shells, environmentId, bot.id)?.id === threadId ? bot : null;
 }
 
 function resolveRenameCommit(input: {
@@ -87,8 +113,16 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  threadBotId,
 }: ChatHeaderProps) {
   const gt = useGT();
+  const navigate = useNavigate();
+  const homeBot = useHomeBot(
+    activeThreadEnvironmentId,
+    activeThreadId,
+    threadBotId,
+    isServerThread,
+  );
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
@@ -161,7 +195,7 @@ export const ChatHeader = memo(function ChatHeader({
       stopObserving();
     };
   }, [
-    // Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Title, font and rename changes resize the breadcrumb text without resizing the list, so it re-measures.
     activeProjectName,
     activeThreadTitle,
     parentThreadLink,
@@ -264,6 +298,70 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
+  // A bot's chat is named after the bot, with a way to its profile.
+  if (homeBot !== null && renamingTitle === null) {
+    const name = (
+      <>
+        <StillBotAvatar environmentId={activeThreadEnvironmentId} bot={homeBot} size={16} />
+        <WorkspaceBreadcrumbText>{homeBot.name}</WorkspaceBreadcrumbText>
+      </>
+    );
+    return (
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+          rightPanelOpen ? "pr-10" : "pr-24",
+        )}
+        onContextMenu={handleHeaderContextMenu}
+      >
+        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="flex-1">
+          <WorkspaceBreadcrumbItem>
+            <Link
+              to="/bots"
+              className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <WorkspaceBreadcrumbText>
+                <T>Bots</T>
+              </WorkspaceBreadcrumbText>
+            </Link>
+          </WorkspaceBreadcrumbItem>
+          <WorkspaceBreadcrumbSeparator>
+            <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+          </WorkspaceBreadcrumbSeparator>
+          <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+            <h2 className="min-w-0">
+              {isServerThread ? (
+                <button
+                  ref={titleButtonRef}
+                  type="button"
+                  aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
+                  aria-haspopup="menu"
+                  onClick={openMenuFromTitle}
+                  className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  {name}
+                </button>
+              ) : (
+                <span className="inline-flex min-w-0 max-w-full items-center gap-2">{name}</span>
+              )}
+            </h2>
+          </WorkspaceBreadcrumbItem>
+        </WorkspaceBreadcrumb>
+        <Button
+          variant="outline"
+          size="compact"
+          onClick={() =>
+            void navigate({
+              to: "/bots/$environmentId/$botId/profile",
+              params: { environmentId: activeThreadEnvironmentId, botId: homeBot.id },
+            })
+          }
+        >
+          {gt({ context: "button, opens the bot's profile and settings" })`Settings`}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div
       ref={breadcrumbContainerRef}
