@@ -129,6 +129,7 @@ import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as BotChildReports from "./bots/BotChildReports.ts";
 import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
@@ -696,6 +697,11 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* service.start();
     }),
   ).pipe(Layer.provide(DelegatedTaskQuestionReactor.layer), Layer.provide(ProjectionStoreV2.layer)),
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* BotChildReports.BotChildReports).start();
+    }),
+  ).pipe(Layer.provide(BotChildReports.layer), Layer.provide(ProjectionStoreV2.layer)),
   Layer.effectDiscard(IssueWork.start).pipe(
     Layer.provideMerge(IssueWork.layer),
     Layer.provideMerge(BotMainThread.layer),

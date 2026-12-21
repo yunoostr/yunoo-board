@@ -8492,6 +8492,14 @@
     " 需要批准"
   ],
   "1b1131295f62c44c": "提供方进程已退出。请中断或重启子会话后再回应。",
+  "1c3a3b1e66f6a803": [["title"], " 在等你"],
+  "76e9951ca6cbb607": [["title"], " 曾在等你"],
+  "c330893fdf28e9a1": [["title"], " 失败了"],
+  "ab3334726d49d9c4": [["title"], " 已完成"],
+  "c93a9e02cc5ca579": ["停止 ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "打开",
+  "0be6b2546df12f66": "停止",
   "410ca2b79a82f31f": [
     "无法加载输出：",
     {
@@ -11174,7 +11182,6 @@
   "889dc706634b035f": "无法加载文件夹。",
   "5b1c5de444b1e917": "无法下载文件",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "原因",
   "7366f3d6b2488efc": "权限模式",
@@ -14354,7 +14361,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "模型",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "机器人主聊天和新任务使用的模型与推理强度。",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -16090,7 +16097,6 @@
   "4da9ab93c5161448": "暂停回放",
   "69ec1271f1d3fabd": "播放录音",
   "ff2669e4562b9ec4": "录音回放位置",
-  "0be6b2546df12f66": "停止",
   "7dbd7e8943e8931f": "正在打开麦克风…",
   "efa31f38b611e912": "无法播放此录音，请重新录音。",
   "5e863511e8af63b1": "iPhone 和 iPad",
@@ -20259,7 +20265,6 @@
   "e5f0a740f34abf81": "打开运行",
   "b64bad46b0393fcc": "阅读运行",
   "8779da9f65deb1b4": "筛选",
-  "115c69de3202f664": "打开",
   "a7cada74ffde72c4": [
     [
       "count",

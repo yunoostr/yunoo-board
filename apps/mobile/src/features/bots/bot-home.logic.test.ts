@@ -114,6 +114,21 @@ describe("botHomeContent", () => {
     ]);
   });
 
+  it("knows the bot's chat by the server's mainThreadId, even one the server started", () => {
+    const main = thread("main", "2026-12-19T07:00:00.000Z", { creationSource: "server" });
+    const onMain = botHomeContent({
+      shells: [main, ...shells],
+      inbox: [],
+      environmentId: atelier,
+      botId: arthur,
+      threadId: "main",
+      mainThreadId: ThreadId.make("main"),
+    });
+    expect(onMain.isHome).toBe(true);
+    // The chat the stand-in rule picked is one of the bot's threads again.
+    expect(onMain.threads.map((entry) => entry.id)).toContain("chat");
+  });
+
   it("counts no thread at work when only a decision waits", () => {
     expect(content({ shells: [chat], threadId: "chat" })).toMatchObject({
       isHome: true,

@@ -1,3 +1,4 @@
+import { notificationChildThreadId } from "@yunoo/client-runtime/state/thread-execution";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -4700,6 +4701,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           return undefined;
         }
         if (isContextCompactionActivityGroup(entry) || isContextHandoffActivityGroup(entry)) {
+          return undefined;
+        }
+        // A launched thread's report is a taller card than a work row.
+        if (
+          entry.activities.some(
+            ({ projectedItem: { item } }) =>
+              item.type === "notification" && notificationChildThreadId(item.source) !== undefined,
+          )
+        ) {
           return undefined;
         }
         if (

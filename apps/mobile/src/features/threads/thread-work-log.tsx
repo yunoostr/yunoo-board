@@ -121,6 +121,7 @@ import Animated, {
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
+import { ChildThreadReportRow, ChildThreadStop } from "./ChildThreadReport";
 import { useThreadShell } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -512,23 +513,41 @@ export function ThreadWorkLog(props: ThreadWorkLogProps) {
       },
     });
   };
-  const renderRow = (row: ThreadFeedActivity) => (
-    <ThreadWorkLogRow
-      key={row.id}
-      row={row}
-      anchorKey={props.anchorKey}
-      copied={props.copiedRowId === row.id}
-      expanded={props.expandedRows[row.id] ?? false}
-      environmentId={props.environmentId}
-      iconSubtleColor={props.iconSubtleColor}
-      onCopyRow={handleCopyRow}
-      onToggleRow={props.onToggleRow}
-      renderImage={props.renderImage}
-      renderReasoning={props.renderReasoning}
-      onPressPreview={props.onPressPreview}
-      themeAppearance={props.themeAppearance}
-    />
-  );
+  const renderRow = (row: ThreadFeedActivity) => {
+    const notice = row.projectedItem.item;
+    const childThreadId =
+      notice.type === "notification" ? notificationChildThreadId(notice.source) : undefined;
+    const workRow = (
+      <ThreadWorkLogRow
+        key={row.id}
+        row={row}
+        anchorKey={props.anchorKey}
+        copied={props.copiedRowId === row.id}
+        expanded={props.expandedRows[row.id] ?? false}
+        environmentId={props.environmentId}
+        iconSubtleColor={props.iconSubtleColor}
+        onCopyRow={handleCopyRow}
+        onToggleRow={props.onToggleRow}
+        renderImage={props.renderImage}
+        renderReasoning={props.renderReasoning}
+        onPressPreview={props.onPressPreview}
+        themeAppearance={props.themeAppearance}
+      />
+    );
+    return notice.type === "notification" && childThreadId !== undefined ? (
+      <ChildThreadReportRow
+        key={row.id}
+        environmentId={props.environmentId}
+        parentThreadId={notice.threadId}
+        childThreadId={childThreadId}
+        outcome={notice.outcome}
+        detail={notice.detail}
+        fallback={workRow}
+      />
+    ) : (
+      workRow
+    );
+  };
 
   if (props.activities.length === 0) {
     return null;
@@ -1011,7 +1030,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
   const openLinkedThread = useOpenLinkedThread();
   const readTarget = threadReadTarget(row.projectedItem.item, props.environmentId);
-  const readRef = readTarget?.ref ?? null;
+  const created = row.projectedItem.item;
+  // A created thread's row names it by its title, not its id.
+  const readRef =
+    readTarget?.ref ??
+    (created.type === "thread_created"
+      ? scopeThreadRef(props.environmentId, created.targetThreadId)
+      : null);
   const remoteRead = readRef !== null && readRef.environmentId !== props.environmentId;
   const targetConnectionPhase = useAtomValue(
     remoteRead
@@ -1275,14 +1300,22 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       <WorkLogPressable
         trailing={
           readRef && readTitle ? (
-            <ThreadReadWorkLogLink
-              target={readRef}
-              sourceEnvironmentId={props.environmentId}
-              title={readTitle}
-              linked={remoteRead && targetConnectionPhase === null}
-              checkLinked={remoteRead && !targetConnected}
-              iconColor={props.iconSubtleColor}
-            />
+            <View className="flex-row items-center gap-1">
+              {notice.type === "thread_created" ? (
+                <ChildThreadStop
+                  environmentId={props.environmentId}
+                  threadId={notice.targetThreadId}
+                />
+              ) : null}
+              <ThreadReadWorkLogLink
+                target={readRef}
+                sourceEnvironmentId={props.environmentId}
+                title={readTitle}
+                linked={remoteRead && targetConnectionPhase === null}
+                checkLinked={remoteRead && !targetConnected}
+                iconColor={props.iconSubtleColor}
+              />
+            </View>
           ) : row.projectedItem.visibility === "local" &&
             notice.type === "run_interrupt_result" &&
             notice.runId !== null ? (

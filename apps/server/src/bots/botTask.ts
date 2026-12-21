@@ -127,8 +127,12 @@ export function botInstructions(
   task: BotTask,
   teammates: ReadonlyArray<Pick<Bot, "id" | "name" | "role">>,
   projects: ReadonlyArray<{ readonly id: string; readonly title: string }> = [],
-  /** Only Claude Code needs the paths: Codex and omp load those folders themselves. */
-  options: { readonly sharedSkills?: boolean } = {},
+  options: {
+    /** Only Claude Code needs the paths: Codex and omp load those folders themselves. */
+    readonly sharedSkills?: boolean;
+    /** The thread is the bot's main chat, which hands the work out to threads of its own. */
+    readonly mainChat?: boolean;
+  } = {},
 ): string {
   const { bot, memoryDir, memoryIndexPath } = task;
   const soul = bot.instructions.trim();
@@ -147,6 +151,15 @@ export function botInstructions(
         : capText(memoryIndex, MEMORY_INDEX_MAX_BYTES, `read ${memoryIndexPath}`),
       "</memory>",
     ].join("\n"),
+    ...(options.mainChat !== true
+      ? []
+      : [
+          [
+            "<main_chat>",
+            "This thread is your main chat with the user. Answer quick questions here yourself. For real work, split the request into separate pieces and start one thread for each with `create_threads`, without asking the user first: give each a short title and a prompt that stands on its own. When one of them finishes, fails or waits for the user, a notice comes back here. Read that thread, then tell the user in a few lines where things stand.",
+            "</main_chat>",
+          ].join("\n"),
+        ]),
     [
       "<automations>",
       'You can wake yourself up later with `schedule_task`. Write the prompt to your future self. Use a `once` schedule for a reminder ("check CI in 2 hours"), `fixed_time` or `interval` for routine work, and `webhook` to react to an outside service. By default the run comes back to this thread; for routine work, set `bindToCurrentThread: false` so each run is a task of its own. `list_scheduled_tasks` shows your automations and `delete_scheduled_task` removes one. Schedule only when the user\'s message or your instructions call for it, and tell the user what you scheduled and when it next runs.',

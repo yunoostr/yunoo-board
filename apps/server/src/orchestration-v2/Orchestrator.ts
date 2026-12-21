@@ -347,6 +347,10 @@ export class OrchestratorThreadAboveModeLimitError extends Schema.TaggedError<Or
   }
 }
 
+/** The message of a report a bot's main chat gets about one of its threads, keyed by run or request. */
+export const botChildReportMessageId = (childThreadId: ThreadId, key: string): MessageId =>
+  MessageId.make(`message:bot-child-report:${childThreadId}:${key}`);
+
 export class OrchestratorProviderSelectionBusyError extends Schema.TaggedError<OrchestratorProviderSelectionBusyError>()(
   "OrchestratorProviderSelectionBusyError",
   { commandId: CommandId, threadId: ThreadId },
@@ -2632,6 +2636,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     messageId: MessageId,
     notification: OrchestrationV2ThreadProjection["messages"][number]["notification"],
   ) {
+    if (
+      notification?.source.kind === "subagent" &&
+      notification.outcome === "updated" &&
+      notification.source.childThreadId !== undefined
+    ) {
+      // A bot's main chat told its thread waits: stale once that request is no longer pending.
+      const childThreadId = notification.source.childThreadId;
+      const prefix = botChildReportMessageId(childThreadId, "");
+      if (!messageId.startsWith(prefix)) return false;
+      const child = yield* projectionStore
+        .getThreadRecords(childThreadId, ["runtimeRequests"])
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: childThreadId, cause }),
+          ),
+        );
+      const requestId = messageId.slice(prefix.length);
+      return !child.runtimeRequests.some(
+        (request) => request.id === requestId && request.status === "pending",
+      );
+    }
     if (notification?.source.kind !== "delegated_task" || notification.outcome !== "updated")
       return false;
     const source = notification.source;

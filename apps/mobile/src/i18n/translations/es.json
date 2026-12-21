@@ -12148,6 +12148,11 @@
       "v": "v"
     }
   ],
+  "1c3a3b1e66f6a803": [["title"], " te está esperando"],
+  "76e9951ca6cbb607": [["title"], " te estaba esperando"],
+  "c330893fdf28e9a1": [["title"], " falló"],
+  "ab3334726d49d9c4": [["title"], " terminó"],
+  "7b0aa21dde485b57": "Abrir",
   "43c5fbd02c6f330a": "Mostrar menos",
   "918cd5477d0c0e9b": "Mostrar el mensaje completo",
   "4be158f9c86c2b99": "No hay menciones coincidentes.",
