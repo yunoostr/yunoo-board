@@ -61,6 +61,7 @@ test(
       };
     });
     await yunoo.open();
+    await yunoo.draft("demo");
 
     await browser.evaluate(async () => {
       await window.workspaceDefaultHold.requested;

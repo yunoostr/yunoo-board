@@ -32,7 +32,7 @@ test(
       "shipments.ods": await zip.generateAsync({ type: "nodebuffer" }),
     });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo");
     await screen.getByRole("button", "Toggle right panel").tap();
     await screen.getByRole("button", "Files F").tap();
     await screen.getByRole("treeitem", "shipments.ods").tap();

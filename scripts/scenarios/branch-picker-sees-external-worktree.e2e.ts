@@ -47,6 +47,7 @@ test(
     });
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     const branchPicker = browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
       .first();

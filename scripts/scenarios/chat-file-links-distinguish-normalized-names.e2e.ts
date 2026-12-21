@@ -11,7 +11,7 @@ test(
       "published/Cafe\u0301.md": "Published coffee notes",
     });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).first().waitFor();
+    await yunoo.draft("demo");
     const thread = await yunoo.thread({
       project,
       title: "Coffee notes",

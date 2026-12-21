@@ -36,8 +36,7 @@ test(
       await screen.getByRole("dialog", { name: "Backend added" }).waitFor();
 
       await app.open("/");
-      await browser.locator("[data-draft-project-trigger]").tap();
-      await screen.getByRole("option", /^remote-demo\b/).tap();
+      await yunoo.draft(/^remote-demo\b/);
       const picker = screen.getByRole("combobox", /^Branch: (From )?main/).first();
       await browser.locator('[aria-label="Branch: main"]:enabled:visible').first().waitFor();
       // Fresh refs render only after they are saved, so `topic` listed online means it is persisted.

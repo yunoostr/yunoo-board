@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, browser }) => {
     await yunoo.project("ᨠ᩠ᨠ Alpha");
     await yunoo.open();
+    await yunoo.draft("ᨠ᩠ᨠ Alpha");
 
     // The monogram tile is aria-hidden, so it has no accessible role or name.
     const monogram = browser.locator("[data-slot=project-monogram] text").first();

@@ -8,7 +8,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     const project = await yunoo.project("demo");
     await yunoo.open("/");
-    await screen.getByRole("button", "New thread in demo", { exact: true }).first().waitFor();
+    await yunoo.draft("demo");
     const match = await yunoo.thread({ project, title: "Open Cafe today", messages: ["Start"] });
     const longer = "Open Cafe\u0301teria";
     await yunoo.thread({ project, title: longer, messages: ["Start"] });

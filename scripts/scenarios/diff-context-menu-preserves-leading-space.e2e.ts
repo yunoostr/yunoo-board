@@ -19,6 +19,7 @@ test(
       "notes.txt": "A different file\n",
     });
     await yunoo.open("/");
+    await yunoo.draft("demo");
     await screen.getByRole("textbox").waitFor();
     const thread = await yunoo.thread({
       project,
