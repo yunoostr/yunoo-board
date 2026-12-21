@@ -50,7 +50,7 @@ const recording = [
   .map((entry) => JSON.stringify(entry))
   .join("\n");
 
-test("omp's ask question shows in plain text", WEB, async ({ yunoo, app, browser, screen }) => {
+test("omp's ask question shows in plain text", WEB, async ({ yunoo, app, screen }) => {
   const replayAgent = await NodeFSP.readFile(
     new URL("../../apps/server/scripts/dev-replay-agent.ts", import.meta.url),
     "utf8",
@@ -107,9 +107,6 @@ test("omp's ask question shows in plain text", WEB, async ({ yunoo, app, browser
   );
   const { threadId } = JSON.parse(started.stdout) as { threadId: string };
   await yunoo.open({ threadId });
-  // A client that has not seen the welcome screen starts on it, over the thread.
-  await screen.getByRole("dialog", { name: "Welcome to yunoo" }).waitFor();
-  await browser.keyboard.press("Escape");
 
   await expect(screen.getByText("Which color do you prefer?")).toBeVisible();
   await app.screenshot("ask-question");
