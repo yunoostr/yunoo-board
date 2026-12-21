@@ -18,7 +18,7 @@ export class BotLaunchRejectedError extends Schema.TaggedError<BotLaunchRejected
 ) {}
 
 /** Only these drivers take the bot's prompt, skills and memory folder. */
-const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
+export const BOT_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set([
   ProviderDriverKind.make("claudeAgent"),
   ProviderDriverKind.make("codex"),
   ProviderDriverKind.make("omp"),

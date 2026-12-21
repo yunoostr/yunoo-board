@@ -16,6 +16,7 @@ const hugo = {
   permissions: "full-access",
   skills: [],
   mergesAlone: false,
+  mainThreadId: "home" as ThreadId,
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
 } satisfies Bot;
@@ -94,6 +95,8 @@ it("lists the bot's threads, what waits for you from them, and says when it has 
     <BotPanel threadRef={scopeThreadRef(environmentId, "home" as ThreadId)} botId={hugo.id} />,
   );
   await expect.element(screen.getByText("Keyboard in the year tab")).toBeInTheDocument();
+  // The main chat is where the panel is open, not one of its threads.
+  expect(screen.container.textContent).not.toContain("Year tab");
   expect(screen.container.textContent).not.toContain("Someone else's");
 
   await screen.getByRole("button", { name: /For you/ }).click();

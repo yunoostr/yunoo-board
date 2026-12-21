@@ -8912,12 +8912,6 @@
   "2a387d9b2eb2c654": [["label"], " est déconnecté. Ses bots sont masqués jusqu’à sa reconnexion."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
-  "b4e318ac99322e2a": ["Sections de ", ["name"]],
-  "750719b4fba923d2": ["Rien de ", ["name"], " ne vous attend."],
-  "300c91ffdacca1b7": ["Aucun ticket pour ", ["name"], "."],
-  "7de6cc7b1fe0d9e6": "Fils",
-  "a185c7ec9f758c9d": "For you",
-  "24303a7d08e18647": "Tickets",
   "f0e90fac269930df": "Fil d’Ariane du bot",
   "cab015213cc09107": "Réglages",
   "1c9293df659a2cad": [
@@ -8926,7 +8920,14 @@
     ["name"],
     " s’ouvrira à son retour."
   ],
+  "bd9cf4f7b55371f2": ["Impossible d’ouvrir le chat de ", ["name"], "."],
   "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": ["Sections de ", ["name"]],
+  "750719b4fba923d2": ["Rien de ", ["name"], " ne vous attend."],
+  "300c91ffdacca1b7": ["Aucun ticket pour ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Fils",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Tickets",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [

@@ -99,17 +99,22 @@ Only the skills you turned on are available to the bot. Any other skill Yunoo kn
 
 When a bot learns a preference, a decision or a lesson, it calls the `remember` tool with a topic and a note. Yunoo writes the note to `memory/<date>-<topic>.md` and adds a line at the top of `MEMORY.md`, the index the bot reads at the start of each task. A bot can hold 500 notes; past that it has to update an existing one. The **Memory** tab on the bot's page shows what it has kept.
 
+### Main chat
+
+Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. When you change those on the bot, its main chat takes them too; a mode you pick in the chat yourself stays until then. A bot with no model takes your default model when its provider is Claude, Codex or OhMyPi and is set up and ready, else the first of those that is. The main chat never settles by itself, and its approvals and questions count on the bot's row in the sidebar. An archived main chat comes back when you click the bot. A deleted one, one you gave to another bot or one moved to a project is replaced by a new, empty one.
+
 ### Where it lives
 
 A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
 
 ```text
 ~/.yunoo/bots/arthur/
-  bot.json     name, role, picture, model, permissions, projects, skills, mergesAlone
+  bot.json     name, role, picture, model, permissions, projects, skills, mergesAlone, mainThreadId
   SOUL.md      the instructions
   MEMORY.md    the index of the notes
   memory/      one file per note
   skills/      the bot's own skills
+  chat/        where its main chat runs
 ```
 
 `mergesAlone`, false unless set, lets the bot's ready pull requests on `risk:low` or `risk:medium` issues skip your [Inbox](./inbox.md). The app has no setting for it yet.

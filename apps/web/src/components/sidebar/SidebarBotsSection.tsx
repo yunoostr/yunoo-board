@@ -263,6 +263,8 @@ function BotRow(props: {
   showEnvironment: boolean;
   /** The bot's tasks still in progress, subagents under their parent, workers beside it. */
   tasks: ReadonlyArray<BotTask>;
+  /** The bot's main chat, which the row opens: its approvals and questions count on the row. */
+  main: BotThread | undefined;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
   /** The bots of the same environment: the only ones this bot can write to. */
@@ -335,10 +337,15 @@ function BotRow(props: {
   };
   const mail = useBotMail(props.environmentId);
   const waitedOn = (thread: BotThread) => botsWaitedOn(mail, props.team, thread.id);
-  const { running, needsDecision } = summarizeBotThreads(props.tasks.map(taskStatusThread));
-  const waiting = props.tasks
-    .flatMap((task) => [...(task.dimmed ? [] : [task.thread]), ...task.children])
-    .some((thread) => isWaiting(thread, waitedOn(thread)));
+  const main = props.main === undefined ? [] : [props.main];
+  const { running, needsDecision } = summarizeBotThreads([
+    ...main,
+    ...props.tasks.map(taskStatusThread),
+  ]);
+  const waiting = [
+    ...main,
+    ...props.tasks.flatMap((task) => [...(task.dimmed ? [] : [task.thread]), ...task.children]),
+  ].some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
   return (
     <li
@@ -481,7 +488,8 @@ function EnvironmentBotList(props: {
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded } = props;
-  const threads = threadsInScope(useVisibleThreadShells(), props.scope);
+  const shells = useVisibleThreadShells();
+  const threads = threadsInScope(shells, props.scope);
   const save = useSaveBotLayout();
   const collapsedGroups = useBotListStore((state) => state.collapsedGroups);
   const toggleGroup = useBotListStore((state) => state.toggleGroup);
@@ -503,7 +511,15 @@ function EnvironmentBotList(props: {
     shown(ids).map((id) => {
       const bot = byId.get(id);
       if (bot === undefined) return null;
-      const tasks = botTasks(threads, environmentId, bot.id);
+      const tasks = botTasks(threads, environmentId, bot.id, bot.mainThreadId);
+      // Whatever project is chosen: the chat is in none.
+      const main = shells.find(
+        (thread) =>
+          thread.environmentId === environmentId &&
+          thread.id === bot.mainThreadId &&
+          thread.archivedAt === null &&
+          thread.deletedAt === null,
+      );
       return (
         <BotRow
           key={bot.id}
@@ -512,6 +528,7 @@ function EnvironmentBotList(props: {
           showEnvironment={props.showEnvironment}
           allThreads={botThreads(threads, environmentId, bot.id)}
           tasks={tasks}
+          main={main}
           team={props.bots}
           groups={layout.groups}
           groupId={groupId}
