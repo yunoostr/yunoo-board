@@ -127,10 +127,10 @@ describe("botThreads", () => {
 describe("botsWaitedOn", () => {
   const arthur = ThreadId.make("arthur-task");
   const camille = BotId.make("camille");
-  const team = [
-    { id: BotId.make("arthur"), name: "Arthur" },
-    { id: camille, name: "Camille" },
-  ] satisfies ReadonlyArray<Pick<Bot, "id" | "name">>;
+  const camilleBot = { id: camille, name: "Camille" };
+  const team = [{ id: BotId.make("arthur"), name: "Arthur" }, camilleBot] satisfies ReadonlyArray<
+    Pick<Bot, "id" | "name">
+  >;
   const message = (fields: Partial<BotMessage>) =>
     ({
       id: BotMessageId.make("m1"),
@@ -142,7 +142,7 @@ describe("botsWaitedOn", () => {
       ...fields,
     }) as BotMessage;
 
-  it("names the bot a thread sent a request to until it replies", () => {
+  it("finds the bot a thread sent a request to until it replies", () => {
     const handoff = message({});
     const reply = message({
       id: BotMessageId.make("m2"),
@@ -151,7 +151,7 @@ describe("botsWaitedOn", () => {
       fromBotId: camille,
       toBotId: BotId.make("arthur"),
     });
-    expect(botsWaitedOn([handoff], team, arthur)).toEqual(["Camille"]);
+    expect(botsWaitedOn([handoff], team, arthur)).toEqual([camilleBot]);
     expect(botsWaitedOn([handoff, reply], team, arthur)).toEqual([]);
     expect(botsWaitedOn([handoff], team, ThreadId.make("other"))).toEqual([]);
     expect(botsWaitedOn([message({ toBotId: BotId.make("gone") })], team, arthur)).toEqual([]);
@@ -159,18 +159,18 @@ describe("botsWaitedOn", () => {
 
   it("lists each bot once, whatever the number of messages", () => {
     const sent = [message({}), message({ id: BotMessageId.make("m2"), type: "question" })];
-    expect(botsWaitedOn(sent, team, arthur)).toEqual(["Camille"]);
+    expect(botsWaitedOn(sent, team, arthur)).toEqual([camilleBot]);
   });
 
   it("does not call a working thread waiting", () => {
-    expect(isWaiting(idle, ["Camille"])).toBe(true);
-    expect(isWaiting(working, ["Camille"])).toBe(false);
+    expect(isWaiting(idle, [camilleBot])).toBe(true);
+    expect(isWaiting(working, [camilleBot])).toBe(false);
     expect(isWaiting(idle, [])).toBe(false);
   });
 
   it("shows the decision, not the wait on a bot, when you have to decide", () => {
-    expect(isWaiting({ ...idle, hasPendingApprovals: true }, ["Camille"])).toBe(false);
-    expect(isWaiting({ ...idle, hasPendingUserInput: true }, ["Camille"])).toBe(false);
+    expect(isWaiting({ ...idle, hasPendingApprovals: true }, [camilleBot])).toBe(false);
+    expect(isWaiting({ ...idle, hasPendingUserInput: true }, [camilleBot])).toBe(false);
   });
 });
 
