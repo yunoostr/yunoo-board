@@ -75,7 +75,7 @@ export interface BotTask {
   readonly orphan: { readonly parentTitle: string | null } | null;
 }
 
-export const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
+const isSubagentThread = (thread: Pick<BotThread, "lineage">) =>
   thread.lineage.relationshipToParent === "subagent" && thread.lineage.sideChat !== true;
 
 function placement(shells: ReadonlyArray<BotThread>, environmentId: EnvironmentId | null) {
