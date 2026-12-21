@@ -1030,7 +1030,13 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const serverIcon = useMcpServerIcon(row.workEntry.toolSource?.key);
   const openLinkedThread = useOpenLinkedThread();
   const readTarget = threadReadTarget(row.projectedItem.item, props.environmentId);
-  const readRef = readTarget?.ref ?? null;
+  const created = row.projectedItem.item;
+  // A created thread's row names it by its title, not its id.
+  const readRef =
+    readTarget?.ref ??
+    (created.type === "thread_created"
+      ? scopeThreadRef(props.environmentId, created.targetThreadId)
+      : null);
   const remoteRead = readRef !== null && readRef.environmentId !== props.environmentId;
   const targetConnectionPhase = useAtomValue(
     remoteRead
@@ -1294,14 +1300,22 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
       <WorkLogPressable
         trailing={
           readRef && readTitle ? (
-            <ThreadReadWorkLogLink
-              target={readRef}
-              sourceEnvironmentId={props.environmentId}
-              title={readTitle}
-              linked={remoteRead && targetConnectionPhase === null}
-              checkLinked={remoteRead && !targetConnected}
-              iconColor={props.iconSubtleColor}
-            />
+            <View className="flex-row items-center gap-1">
+              {notice.type === "thread_created" ? (
+                <ChildThreadStop
+                  environmentId={props.environmentId}
+                  threadId={notice.targetThreadId}
+                />
+              ) : null}
+              <ThreadReadWorkLogLink
+                target={readRef}
+                sourceEnvironmentId={props.environmentId}
+                title={readTitle}
+                linked={remoteRead && targetConnectionPhase === null}
+                checkLinked={remoteRead && !targetConnected}
+                iconColor={props.iconSubtleColor}
+              />
+            </View>
           ) : row.projectedItem.visibility === "local" &&
             notice.type === "run_interrupt_result" &&
             notice.runId !== null ? (
@@ -1416,9 +1430,6 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
         )}
 
         <View className="shrink-0 flex-row items-center gap-px">
-          {notice.type === "thread_created" ? (
-            <ChildThreadStop environmentId={props.environmentId} threadId={notice.targetThreadId} />
-          ) : null}
           {props.copied ? (
             <Text className="pr-1 font-yunoo-medium text-3xs text-adaptive-emerald-600-400">
               <T>Copied</T>
