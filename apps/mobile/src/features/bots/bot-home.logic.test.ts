@@ -14,10 +14,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
 import { botChatDestination, botHomeContent, settleSyncHandoff } from "./bot-home.logic";
+import { botPageTasks } from "./bot-page.logic";
 
 const atelier = EnvironmentId.make("atelier");
 const arthur = BotId.make("arthur");
-const params = { environmentId: String(atelier), botId: String(arthur) };
 const decodeInboxItem = Schema.decodeSync(InboxItem);
 
 const running = {
@@ -64,8 +64,9 @@ const question = (threadId: string): EnvironmentInboxItem => ({
   }),
 });
 
-// The chat Arthur was started in from the app, and the threads it opened.
-const chat = thread("chat", "2026-12-19T08:00:00.000Z");
+// Arthur's main chat (`bot.mainThreadId`), and the threads it opened.
+const chat = thread("chat", "2026-12-19T08:00:00.000Z", { creationSource: "server" });
+const mainThreadId = chat.id;
 const opened = (id: string, at: string, overrides: Partial<EnvironmentThreadShell> = {}) =>
   thread(id, at, { creationSource: "mcp" }, overrides);
 const shells = [
@@ -76,18 +77,22 @@ const shells = [
 ];
 
 describe("botChatDestination", () => {
-  it("opens the bot's chat when it has one", () => {
-    expect(botChatDestination(shells, params)).toEqual({
+  const bot = { environmentId: atelier, botId: arthur };
+
+  it("opens the bot's main chat when its thread is listed", () => {
+    expect(botChatDestination(shells, bot, mainThreadId)).toEqual({
       name: "Thread",
       params: { environmentId: "atelier", threadId: "chat" },
     });
   });
 
-  it("opens the bot's page, ready to start the chat, when it has none", () => {
-    expect(botChatDestination(shells.slice(1), params)).toEqual({
+  it("opens the bot's page, ready to start the chat, when it has none or it is not listed", () => {
+    const page = {
       name: "Bot",
-      params: { ...params, focusComposer: true, openChat: true },
-    });
+      params: { environmentId: "atelier", botId: "arthur", focusComposer: true, openChat: true },
+    };
+    expect(botChatDestination(shells, bot, undefined)).toEqual(page);
+    expect(botChatDestination(shells.slice(1), bot, mainThreadId)).toEqual(page);
   });
 });
 
@@ -98,6 +103,7 @@ describe("botHomeContent", () => {
       inbox: [question("waiting")],
       environmentId: atelier,
       botId: arthur,
+      mainThreadId,
     });
 
   it("counts the other threads at work and what waits for you, on the bot's chat only", () => {
@@ -114,19 +120,32 @@ describe("botHomeContent", () => {
     ]);
   });
 
-  it("knows the bot's chat by the server's mainThreadId, even one the server started", () => {
-    const main = thread("main", "2026-12-19T07:00:00.000Z", { creationSource: "server" });
-    const onMain = botHomeContent({
-      shells: [main, ...shells],
+  it("knows the bot's chat by mainThreadId only: the latest chat started from the app is a task", () => {
+    const started = thread("started", "2026-12-19T10:00:00.000Z", { creationSource: "mobile" });
+    const onStarted = botHomeContent({
+      shells: [started, ...shells],
       inbox: [],
       environmentId: atelier,
       botId: arthur,
-      threadId: "main",
-      mainThreadId: ThreadId.make("main"),
+      threadId: "started",
+      mainThreadId,
     });
-    expect(onMain.isHome).toBe(true);
-    // The chat the stand-in rule picked is one of the bot's threads again.
-    expect(onMain.threads.map((entry) => entry.id)).toContain("chat");
+    expect(onStarted.isHome).toBe(false);
+    expect(onStarted.threads.map((entry) => entry.id)).toContain("started");
+    expect(onStarted.threads.map((entry) => entry.id)).not.toContain("chat");
+  });
+
+  it("lists the threads the bot launched, as its page does", () => {
+    const launched = opened("launched", "2026-12-19T10:00:00.000Z", {
+      source: { ...chat.source, originBot: { botId: arthur }, spawnedBy: { threadId: chat.id } },
+    });
+    const onChat = content({ shells: [...shells, launched], threadId: "chat" });
+    expect(onChat.threads.map((entry) => entry.id)).toEqual(
+      botPageTasks([...shells, launched], atelier, arthur, false, mainThreadId).map(
+        (entry) => entry.id,
+      ),
+    );
+    expect(onChat.threads.map((entry) => entry.id)).toContain("launched");
   });
 
   it("counts no thread at work when only a decision waits", () => {
@@ -141,6 +160,7 @@ describe("botHomeContent", () => {
       environmentId: atelier,
       botId: arthur,
       threadId: "chat",
+      mainThreadId,
     });
     expect(asked).toMatchObject({ atWork: 0, waiting: 1 });
   });
@@ -173,6 +193,7 @@ describe("botHomeContent, past a page of threads", () => {
       environmentId: atelier,
       botId: arthur,
       threadId: "chat",
+      mainThreadId,
     });
     expect(content.threads).toHaveLength(50);
     expect(content.moreThreads).toBe(true);

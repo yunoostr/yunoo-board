@@ -219,35 +219,6 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
   );
 
 /**
- * The bot's chat: the thread you started last with it from an app, by creation date (writing in an
- * older thread does not make it the chat), or null when there is none.
- * Mail, automations and the threads its agents open are not chats.
- */
-// ponytail: the web reads the server's `bot.mainThreadId`; this rule stays for mobile until it does.
-export function botHomeThread(
-  shells: ReadonlyArray<BotThread>,
-  environmentId: EnvironmentId,
-  botId: BotId,
-): BotThread | null {
-  let home: BotThread | null = null;
-  for (const thread of shells) {
-    if (
-      thread.environmentId !== environmentId ||
-      thread.source.botId !== botId ||
-      thread.archivedAt !== null ||
-      thread.deletedAt !== null ||
-      !isListedThreadLineage(thread.lineage) ||
-      thread.source.spawnedBy !== undefined ||
-      (thread.source.creationSource !== "web" && thread.source.creationSource !== "mobile")
-    ) {
-      continue;
-    }
-    if (home === null || thread.createdAt.localeCompare(home.createdAt) > 0) home = thread;
-  }
-  return home;
-}
-
-/**
  * What the bot's panel lists, from data the client already has: the threads filed under the bot
  * besides its chat (subagents and side chats left out), the inbox items of the bot or of any of
  * its threads, the Yunoo issues assigned to it and the issues linked to its threads.

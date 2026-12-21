@@ -1,39 +1,47 @@
-import {
-  type BotThread,
-  botHomeThread,
-  botPanelContent,
-} from "@yunoo/client-runtime/state/botStatus";
+import { type BotThread, botPanelContent } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentInboxItem } from "@yunoo/client-runtime/state/inbox";
-import { BotId, EnvironmentId, type ThreadId } from "@yunoo/contracts";
+import type { BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
 
-import { botTaskIsDone, sortBotTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
+import { botPageTasks, botTaskIsDone, TASK_PAGE_SIZE } from "./bot-page.logic";
 
 const NO_ISSUES: ReadonlyArray<never> = [];
 
-type BotParams = { readonly environmentId: string; readonly botId: string };
+/** The bot's main chat, `bot.mainThreadId`, when its thread is listed; else null. */
+export const botMainThread = (
+  shells: ReadonlyArray<BotThread>,
+  environmentId: EnvironmentId,
+  mainThreadId: ThreadId | undefined,
+): BotThread | null =>
+  mainThreadId === undefined
+    ? null
+    : (shells.find(
+        (thread) => thread.environmentId === environmentId && thread.id === mainThreadId,
+      ) ?? null);
 
 /**
- * Where a tap on a bot goes: its chat, or its page with the composer up when it has none yet,
- * which hands over to the chat if one shows once its machine has synced.
+ * Where a tap on a bot goes when the server could not open its main chat: the chat when it is
+ * listed, else the bot's page with the composer up, which hands over to the chat if one shows
+ * once its machine has synced.
  */
-export function botChatDestination(shells: ReadonlyArray<BotThread>, params: BotParams) {
-  const home = botHomeThread(
-    shells,
-    EnvironmentId.make(params.environmentId),
-    BotId.make(params.botId),
-  );
-  return home === null
-    ? ({ name: "Bot", params: { ...params, focusComposer: true, openChat: true } } as const)
+export function botChatDestination(
+  shells: ReadonlyArray<BotThread>,
+  params: { readonly environmentId: EnvironmentId; readonly botId: BotId },
+  mainThreadId: ThreadId | undefined,
+) {
+  const main = botMainThread(shells, params.environmentId, mainThreadId);
+  const route = { environmentId: String(params.environmentId), botId: String(params.botId) };
+  return main === null
+    ? ({ name: "Bot", params: { ...route, focusComposer: true, openChat: true } } as const)
     : ({
         name: "Thread",
-        params: { environmentId: String(home.environmentId), threadId: String(home.id) },
+        params: { environmentId: route.environmentId, threadId: String(main.id) },
       } as const);
 }
 
 /**
- * What the bot's sheet and work row show: its threads besides its chat in the bot page's order
- * (a page of them), the inbox items of the bot and its threads, the issues linked to its threads,
- * and whether `threadId` is its chat: the server's `bot.mainThreadId`, else the stand-in rule.
+ * What the bot's sheet and work row show: the threads of its page (a page of them), the inbox
+ * items of the bot and its threads, the issues linked to its threads, and whether `threadId` is
+ * its main chat (`bot.mainThreadId`).
  */
 export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly shells: ReadonlyArray<BotThread>;
@@ -41,24 +49,25 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   readonly environmentId: EnvironmentId;
   readonly botId: BotId;
   readonly threadId: string | null;
-  readonly mainThreadId?: ThreadId | undefined;
+  readonly mainThreadId: ThreadId | undefined;
 }) {
-  const home =
-    input.mainThreadId === undefined
-      ? botHomeThread(input.shells, input.environmentId, input.botId)
-      : (input.shells.find(
-          (thread) =>
-            thread.environmentId === input.environmentId && thread.id === input.mainThreadId,
-        ) ?? null);
+  const threads = botPageTasks(
+    input.shells,
+    input.environmentId,
+    input.botId,
+    false,
+    input.mainThreadId,
+  );
   // ponytail: the mobile app has no Yunoo issues yet, so the issues assigned to the bot are left out.
-  const content = botPanelContent({ ...input, issues: NO_ISSUES, home });
+  const { inbox, linkedIssues } = botPanelContent({ ...input, issues: NO_ISSUES, home: null });
   return {
-    ...content,
-    threads: sortBotTasks(content.threads).slice(0, TASK_PAGE_SIZE),
-    moreThreads: content.threads.length > TASK_PAGE_SIZE,
-    isHome: input.threadId !== null && input.threadId === (input.mainThreadId ?? home?.id),
-    atWork: content.threads.filter((thread) => !botTaskIsDone(thread)).length,
-    waiting: content.inbox.length,
+    inbox,
+    linkedIssues,
+    threads: threads.slice(0, TASK_PAGE_SIZE),
+    moreThreads: threads.length > TASK_PAGE_SIZE,
+    isHome: input.threadId !== null && input.threadId === input.mainThreadId,
+    atWork: threads.filter((thread) => !botTaskIsDone(thread)).length,
+    waiting: inbox.length,
   };
 }
 

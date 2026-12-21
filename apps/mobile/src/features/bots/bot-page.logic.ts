@@ -2,11 +2,16 @@ import {
   type BotThread,
   botThreads,
   needsDecision,
-  rootBotThreads,
   summarizeBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentProject } from "@yunoo/client-runtime/state/shell";
-import type { BotId, EnvironmentId, ProjectId } from "@yunoo/contracts";
+import {
+  type BotId,
+  type EnvironmentId,
+  isListedThreadLineage,
+  type ProjectId,
+  type ThreadId,
+} from "@yunoo/contracts";
 
 import { lastKnown } from "../../state/bot-directory.logic";
 
@@ -26,9 +31,9 @@ export const botTaskIsDone = (thread: BotThread) => {
 };
 
 /**
- * The bot's tasks as the desktop's profile page lists them: its own threads, no subagents or
- * workers, the pinned ones first, then those at work or waiting, then the finished ones, each
- * group newest first.
+ * The bot's threads besides its main chat, those it launched included, as its page and its sheet
+ * list them: no subagents or side chats, the pinned ones first, then those at work or waiting,
+ * then the finished ones, each group newest first.
  * An environment that is not connected shows each task as it was last seen.
  */
 export function botPageTasks(
@@ -36,8 +41,11 @@ export function botPageTasks(
   environmentId: EnvironmentId,
   botId: BotId,
   offline: boolean,
+  mainThreadId: ThreadId | undefined,
 ): ReadonlyArray<BotThread> {
-  const own = rootBotThreads(botThreads(shells, environmentId, botId));
+  const own = botThreads(shells, environmentId, botId).filter(
+    (thread) => thread.id !== mainThreadId && isListedThreadLineage(thread.lineage),
+  );
   return sortBotTasks(offline ? own.map(lastKnown) : own);
 }
 

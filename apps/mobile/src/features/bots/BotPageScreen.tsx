@@ -5,7 +5,7 @@ import {
   useNavigation,
   useRoute,
 } from "@react-navigation/native";
-import { type BotThread, botHomeThread } from "@yunoo/client-runtime/state/botStatus";
+import type { BotThread } from "@yunoo/client-runtime/state/botStatus";
 import {
   IDLE_THREAD_SELECTION,
   type ThreadSelectionState,
@@ -43,7 +43,7 @@ import { ThreadScreenHost } from "../threads/ThreadScreenHost";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
 import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
-import { settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
+import { botMainThread, settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
 import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
 import {
@@ -140,7 +140,13 @@ function Header(props: { readonly entry: DirectoryBot; readonly onNewTask: (() =
 function useBotPageTasks(entry: DirectoryBot) {
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   const [showAll, setShowAll] = useState(false);
-  const allTasks = botPageTasks(shells, entry.environmentId, entry.bot.id, entry.offline);
+  const allTasks = botPageTasks(
+    shells,
+    entry.environmentId,
+    entry.bot.id,
+    entry.offline,
+    entry.bot.mainThreadId,
+  );
   const tasks = showAll ? allTasks : allTasks.slice(0, TASK_PAGE_SIZE);
   return {
     tasks,
@@ -363,7 +369,7 @@ function BotPage(props: {
   );
   const [home, setHome] = useState<BotThread | null>(null);
   const next = settleSyncHandoff(handoff, synced, () =>
-    botHomeThread(shells, props.entry.environmentId, props.entry.bot.id),
+    botMainThread(shells, props.entry.environmentId, props.entry.bot.mainThreadId),
   );
   if (next.state !== handoff) {
     setHandoff(next.state);
