@@ -48,8 +48,25 @@ export function botHomeContent<Item extends EnvironmentInboxItem>(input: {
   return {
     ...content,
     threads: sortBotTasks(content.threads).slice(0, TASK_PAGE_SIZE),
+    moreThreads: content.threads.length > TASK_PAGE_SIZE,
     isHome: home !== null && input.threadId === String(home.id),
     atWork: content.threads.filter((thread) => !botTaskIsDone(thread)).length,
     waiting: content.inbox.length,
   };
+}
+
+/** Whether a bot page opened before its machine synced still has to look for the bot's chat. */
+export type SyncHandoff = "waiting" | "settled";
+
+/**
+ * Decides once, when the sync arrives, whether the bot's chat takes the page's place. A chat that
+ * shows later, such as the one the page's first message starts, does not.
+ */
+export function settleSyncHandoff<Thread>(
+  state: SyncHandoff,
+  synced: boolean,
+  findChat: () => Thread | null,
+): { readonly state: SyncHandoff; readonly chat: Thread | null } {
+  if (state === "settled" || !synced) return { state, chat: null };
+  return { state: "settled", chat: findChat() };
 }

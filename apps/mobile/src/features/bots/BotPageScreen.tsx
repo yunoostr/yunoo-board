@@ -43,6 +43,7 @@ import { ThreadScreenHost } from "../threads/ThreadScreenHost";
 import { BotTaskComposer } from "./BotTaskComposer";
 import { EnvironmentBadge } from "./BotRows";
 import { BotTaskReadOnlyRow, BotTaskRow } from "./BotTaskRow";
+import { settleSyncHandoff, type SyncHandoff } from "./bot-home.logic";
 import { botPageTasks, TASK_PAGE_SIZE } from "./bot-page.logic";
 import { botFaceIsStale } from "./bots-list.logic";
 import {
@@ -290,9 +291,25 @@ function BotPageReadOnly(props: {
   );
 }
 
+/** In place of the composer while the bot's machine sends its threads: sending could start a second chat. */
+function BotPageSyncBar(props: { readonly bottomInset: number }) {
+  const gt = useGT();
+  return (
+    <View className="px-3 pt-1.5" style={{ paddingBottom: props.bottomInset + 6 }}>
+      <ReadOnlyComposerBar>
+        <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
+          {gt({
+            context: "the bot's machine is sending its threads; sending waits for it",
+          })`Syncing…`}
+        </Text>
+      </ReadOnlyComposerBar>
+    </View>
+  );
+}
+
 function BotPageComposerNotice(props: {
   readonly entry: DirectoryBot;
-  readonly reason: "project" | "model" | "sync";
+  readonly reason: "project" | "model";
 }) {
   const gt = useGT();
   const bottomInset = useComposerBottomInset();
@@ -322,11 +339,7 @@ function BotPageComposerNotice(props: {
           <Text accessible className="min-w-0 flex-1 py-1 text-sm text-foreground-secondary">
             {props.reason === "project"
               ? gt`${{ name }} has no project to work in on ${{ machine }}.`
-              : props.reason === "model"
-                ? gt`${{ machine }} has no model available.`
-                : gt({
-                    context: "the bot's machine is sending its threads; sending waits for it",
-                  })`Syncing…`}
+              : gt`${{ machine }} has no model available.`}
           </Text>
         </ReadOnlyComposerBar>
       </View>
@@ -345,12 +358,18 @@ function BotPage(props: {
   const { synced } = useEnvironmentShellReadiness(props.entry.environmentId);
   const shells = useAtomValue(environmentThreadShells.visibleThreadShellsAtom);
   // Sending before the threads are known could start a second chat with the bot.
-  const [openedBeforeSync] = useState(!synced);
-  const home =
-    props.openChat && openedBeforeSync && synced
-      ? botHomeThread(shells, props.entry.environmentId, props.entry.bot.id)
-      : null;
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot's chat, found once the machine has synced, takes the place of the page the tap opened
+  const [handoff, setHandoff] = useState<SyncHandoff>(
+    props.openChat && !synced ? "waiting" : "settled",
+  );
+  const [home, setHome] = useState<BotThread | null>(null);
+  const next = settleSyncHandoff(handoff, synced, () =>
+    botHomeThread(shells, props.entry.environmentId, props.entry.bot.id),
+  );
+  if (next.state !== handoff) {
+    setHandoff(next.state);
+    setHome(next.chat);
+  }
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the bot's chat, found when the machine synced, takes the place of the page the tap opened
   useEffect(() => {
     if (home === null) return;
     navigation.dispatch(
@@ -385,10 +404,11 @@ function BotPage(props: {
   }
   if (!synced) {
     return (
-      <View className="flex-1 bg-screen">
-        {props.header}
-        <BotPageComposerNotice entry={entry} reason="sync" />
-      </View>
+      <BotPageReadOnly
+        entry={entry}
+        header={props.header}
+        bar={<BotPageSyncBar bottomInset={bottomInset} />}
+      />
     );
   }
   return (

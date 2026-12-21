@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../test-fixtures";
-import { botChatDestination, botHomeContent } from "./bot-home.logic";
+import { botChatDestination, botHomeContent, settleSyncHandoff } from "./bot-home.logic";
 
 const atelier = EnvironmentId.make("atelier");
 const arthur = BotId.make("arthur");
@@ -128,5 +128,38 @@ describe("botHomeContent", () => {
       threadId: "chat",
     });
     expect(asked).toMatchObject({ atWork: 0, waiting: 1 });
+  });
+});
+
+describe("settleSyncHandoff", () => {
+  const found = () => "chat";
+  const none = () => null;
+
+  it("waits for the sync, then hands over to the chat found then", () => {
+    expect(settleSyncHandoff("waiting", false, found)).toEqual({ state: "waiting", chat: null });
+    expect(settleSyncHandoff("waiting", true, found)).toEqual({ state: "settled", chat: "chat" });
+  });
+
+  it("does not hand over to a chat that shows after the sync, like the one a first message starts", () => {
+    const atSync = settleSyncHandoff("waiting", true, none);
+    expect(atSync).toEqual({ state: "settled", chat: null });
+    expect(settleSyncHandoff(atSync.state, true, found)).toEqual({ state: "settled", chat: null });
+  });
+});
+
+describe("botHomeContent, past a page of threads", () => {
+  it("says there are more threads than the sheet lists", () => {
+    const many = Array.from({ length: 51 }, (_, index) =>
+      opened(`thread-${index}`, "2026-12-19T09:00:00.000Z"),
+    );
+    const content = botHomeContent({
+      shells: [chat, ...many],
+      inbox: [],
+      environmentId: atelier,
+      botId: arthur,
+      threadId: "chat",
+    });
+    expect(content.threads).toHaveLength(50);
+    expect(content.moreThreads).toBe(true);
   });
 });

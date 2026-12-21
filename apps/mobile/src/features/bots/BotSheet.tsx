@@ -85,22 +85,40 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
           content.threads.length === 0 ? (
             <Empty text={gt`${{ name }} has no other thread yet.`} />
           ) : (
-            content.threads.map((thread) => (
-              <BotTaskReadOnlyRow
-                key={thread.id}
-                thread={thread}
-                now={now}
-                onPress={() =>
-                  open({
-                    name: "Thread",
-                    params: {
-                      environmentId: String(thread.environmentId),
-                      threadId: String(thread.id),
-                    },
-                  })
-                }
-              />
-            ))
+            <>
+              {content.threads.map((thread) => (
+                <BotTaskReadOnlyRow
+                  key={thread.id}
+                  thread={thread}
+                  now={now}
+                  onPress={() =>
+                    open({
+                      name: "Thread",
+                      params: {
+                        environmentId: String(thread.environmentId),
+                        threadId: String(thread.id),
+                      },
+                    })
+                  }
+                />
+              ))}
+              {content.moreThreads ? (
+                <Pressable
+                  accessibilityRole="link"
+                  className="py-3 active:opacity-60"
+                  onPress={() =>
+                    open({
+                      name: "Bot",
+                      params: { environmentId: String(environmentId), botId: String(entry.bot.id) },
+                    })
+                  }
+                >
+                  <Text className="text-base text-primary-text">
+                    {gt`More threads on the page of ${{ name }}`}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </>
           )
         ) : tab === "for-you" ? (
           content.inbox.length === 0 ? (
