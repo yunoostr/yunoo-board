@@ -93,6 +93,7 @@ const props = {
   onOpenAll: vi.fn(),
   onOpenBot: vi.fn(),
   onOpenThread: vi.fn(),
+  onThreadContextMenu: vi.fn(),
   onCreateBot: vi.fn(),
   projectScope: null,
 };
@@ -377,6 +378,26 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
 
 const rightClick = (element: Element) =>
   element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+it("opens the thread list's menu on a right-click on a bot thread", async () => {
+  reset();
+  props.onThreadContextMenu.mockReset();
+  menu.show.mockReset();
+  shells.current = [task("parent")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
+  rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
+  expect(props.onThreadContextMenu).toHaveBeenCalledWith(
+    { environmentId: ENV, threadId: "parent" },
+    expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+    expect.anything(),
+  );
+  expect(menu.show).not.toHaveBeenCalled();
+});
 
 it("offers the bot threads checkbox on the Bots header, even folded, and writes the inverse", async () => {
   reset();

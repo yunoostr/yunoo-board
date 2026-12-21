@@ -3457,7 +3457,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       })();
     },
   );
-  const handleSearchResultContextMenu = useStableCallback(
+  // Search results and bot threads are not selectable rows: they always act on their own thread.
+  const handleOwnThreadContextMenu = useStableCallback(
     (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>
       handleThreadContextMenu(threadRef, position, source, true),
   );
@@ -3882,6 +3883,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 });
               }}
               onOpenThread={(threadRef) => void navigateToThread(threadRef)}
+              onThreadContextMenu={handleOwnThreadContextMenu}
             />
           </SidebarGroup>
         }
@@ -3951,7 +3953,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           setActiveSearchResultIndex(index);
                         }}
                         onSelect={() => selectThreadSearchResult(thread)}
-                        onContextMenu={handleSearchResultContextMenu}
+                        onContextMenu={handleOwnThreadContextMenu}
                         onFileDropThreads={handleThreadFileDrop}
                       />
                     );

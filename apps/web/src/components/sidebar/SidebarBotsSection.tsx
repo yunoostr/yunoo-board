@@ -65,6 +65,13 @@ import {
   visibleGroups,
 } from "./botProjectScope.logic";
 
+/** The thread list's own right-click menu, the one the thread header shows too. */
+type ThreadContextMenu = (
+  threadRef: ScopedThreadRef,
+  position: { x: number; y: number },
+  source: ContextMenuSource,
+) => void;
+
 function BotThreadButton(props: {
   thread: BotThread;
   /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
@@ -73,6 +80,7 @@ function BotThreadButton(props: {
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const { thread, status } = props;
@@ -82,6 +90,14 @@ function BotThreadButton(props: {
       type="button"
       data-testid={`sidebar-bot-thread-${thread.id}`}
       onClick={() => props.onOpenThread(scopeThreadRef(thread.environmentId, thread.id))}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        props.onThreadContextMenu(
+          scopeThreadRef(thread.environmentId, thread.id),
+          { x: event.clientX, y: event.clientY },
+          contextMenuSourceOf(event),
+        );
+      }}
       className={cn(
         "flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         props.dimmed === true && "opacity-60",
@@ -135,6 +151,7 @@ function BotTaskRow(props: {
   task: BotTask;
   waitedOn: (thread: BotThread) => ReadonlyArray<string>;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const { thread, children, dimmed, orphan } = props.task;
@@ -153,6 +170,7 @@ function BotTaskRow(props: {
             orphanOf={orphan}
             dimmed={dimmed}
             onOpenThread={props.onOpenThread}
+            onThreadContextMenu={props.onThreadContextMenu}
           />
         </div>
         {children.length === 0 ? null : (
@@ -194,6 +212,7 @@ function BotTaskRow(props: {
                 status={child}
                 waitedOn={props.waitedOn}
                 onOpenThread={props.onOpenThread}
+                onThreadContextMenu={props.onThreadContextMenu}
               />
             </li>
           ))}
@@ -229,6 +248,7 @@ function BotRow(props: {
   onNewGroup: () => void;
   onOpen: () => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const [collapsed, setCollapsed] = useState(false);
@@ -406,6 +426,7 @@ function BotRow(props: {
               task={task}
               waitedOn={waitedOn}
               onOpenThread={props.onOpenThread}
+              onThreadContextMenu={props.onThreadContextMenu}
             />
           ))}
         </ul>
@@ -425,6 +446,7 @@ function EnvironmentBotList(props: {
   scope: BotProjectScope | null;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded } = props;
@@ -476,6 +498,7 @@ function EnvironmentBotList(props: {
           onNewGroup={() => setNaming(bot.id)}
           onOpen={() => props.onOpenBot(environmentId, bot)}
           onOpenThread={props.onOpenThread}
+          onThreadContextMenu={props.onThreadContextMenu}
         />
       );
     });
@@ -540,6 +563,7 @@ export function SidebarBotsSection(props: {
   onOpenAll: () => void;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  onThreadContextMenu: ThreadContextMenu;
   onCreateBot: () => void;
   /** The project chosen in the sidebar's selector; null for all projects. */
   projectScope: BotProjectScope | null;
@@ -719,6 +743,7 @@ export function SidebarBotsSection(props: {
               scope={scope}
               onOpenBot={props.onOpenBot}
               onOpenThread={props.onOpenThread}
+              onThreadContextMenu={props.onThreadContextMenu}
             />
           ))}
         </div>
