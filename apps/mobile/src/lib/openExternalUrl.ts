@@ -1,5 +1,9 @@
 import * as Schema from "effect/Schema";
+import { msg } from "gt-react-native";
 import { Linking } from "react-native";
+
+import { alert } from "../components/ui/Dialog";
+import { m } from "../i18n/messages";
 
 const ExternalUrlTarget = Schema.Literals([
   "file-preview",
@@ -45,8 +49,12 @@ export async function tryOpenExternalUrl(
   url: string,
   target: ExternalUrlTarget = "external-link",
 ): Promise<boolean> {
-  // `.invalid` never resolves (RFC 2606): the demo environment's links stay inside the app.
-  if (/\.invalid$/i.test(externalUrlMetadata(url).host ?? "")) return false;
+  // `.invalid` never resolves (RFC 2606): the demo environment's links stay inside the app,
+  // and say so rather than look dead.
+  if (/\.invalid$/i.test(externalUrlMetadata(url).host ?? "")) {
+    alert(m(msg("Link not available in the demo")));
+    return false;
+  }
   try {
     await Linking.openURL(url);
     return true;

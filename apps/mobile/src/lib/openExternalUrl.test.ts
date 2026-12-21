@@ -1,13 +1,15 @@
-import { Linking } from "react-native";
+import { Alert, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { tryOpenExternalUrl, tryOpenWebLink } from "./openExternalUrl";
 
 vi.mock("react-native", () => ({
   Linking: { openURL: vi.fn() },
+  Alert: { alert: vi.fn() },
 }));
 
 const openURL = vi.mocked(Linking.openURL);
+const showAlert = vi.mocked(Alert.alert);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,6 +43,7 @@ describe("tryOpenWebLink", () => {
       false,
     );
     expect(openURL).not.toHaveBeenCalled();
+    expect(showAlert).toHaveBeenCalledWith("Link not available in the demo");
   });
 
   it("opens web, mail and phone links only", async () => {
