@@ -154,13 +154,20 @@ export default {
       name: "web",
       engine: web({
         viewport: { width: 1280, height: 800 },
-        // Scenarios seed projects, not bots, so a fresh browser would open on the welcome screen
-        // over the page under test. Mark it seen like a returning user, as the desktop smoke does.
-        // A scenario of that screen removes the key in its own init script, which runs after this.
+        // Scenarios seed projects, not bots: mark the welcome screen seen and onboarding done like
+        // a returning user, or a fresh browser opens on them (the first-run gate redirects to
+        // `/welcome` when a loaded machine shows no project yet). Merged so saved settings survive
+        // a reload; a scenario of either screen overrides it in its own, later init script.
         initScripts: [
           () => {
             try {
               localStorage.setItem("yunoo:welcome-seen", "true");
+              const key = "yunoo:client-settings:v1";
+              const settings: { onboardingCompletedAt?: string | null } = JSON.parse(
+                localStorage.getItem(key) ?? "{}",
+              );
+              settings.onboardingCompletedAt ??= "2026-01-01T00:00:00.000Z";
+              localStorage.setItem(key, JSON.stringify(settings));
             } catch {
               // Opaque origins (about:blank, sandboxed frames) have no storage.
             }
