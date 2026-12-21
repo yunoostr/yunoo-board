@@ -174,7 +174,8 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isNull(result.targetThread.autoSettleDisabledAt);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.isUndefined(result.targetThread.handoff);
-    assert.isUndefined(result.targetThread.spawnedBy);
+    // A copy of a launched thread still answers to its launcher, so it never merges alone.
+    assert.deepEqual(result.targetThread.spawnedBy, { threadId: ThreadId.make("launcher") });
     assert.equal(result.targetThread.historyOrigin, "v1_import");
     assert.deepEqual(result.targetThread.linkOrigin, linkOrigin);
     assert.deepEqual(result.targetThread.tags, ["private"]);

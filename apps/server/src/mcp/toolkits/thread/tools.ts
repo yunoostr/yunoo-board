@@ -26,6 +26,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as BotMail from "../../../bots/BotMail.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
@@ -186,6 +187,7 @@ const ThreadConfigureTool = Tool.make("yunoo_thread_configure", {
 
 const ThreadTransferTool = Tool.make("yunoo_thread_transfer", {
   ...commandTool,
+  dependencies: [...commandTool.dependencies, BotMail.BotMail],
   description:
     "Move context between threads. Omit `threadId` for this thread. fork: copy it from `sourcePoint` (default latest stable run) into a new thread with the same setup; no turn runs yet. merge_back: merge it from `sourcePoint` into a related `targetThreadId` in the same project. status: its context transfers.",
   parameters: Schema.Struct({

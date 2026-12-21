@@ -1021,6 +1021,9 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(BotMail, make);
 
+/** For tests of code that needs bot mail but sends none: no thread joins a chain. */
+export const layerWithoutChains = Layer.mock(BotMail)({ inheritChain: () => Effect.void });
+
 const FOLLOW_RETRY_DELAY = "5 seconds";
 
 /** Catches up, then follows every domain event from where the catch-up started, like the inbox. */

@@ -1486,22 +1486,21 @@ const make = Effect.gen(function* () {
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
   // Optional like in ScheduledTaskService: without bots on this server, a bot is named by its id.
   const bots = yield* Effect.serviceOption(Bots.Bots);
-  const botMail = yield* Effect.serviceOption(BotMail.BotMail);
+  // Required, so a change in the wiring cannot let new threads leave their chain unnoticed.
+  const botMail = yield* BotMail.BotMail;
 
   /**
    * A thread an agent opens joins the bot mail chain its opener is in, so what it sends to a bot
    * counts there. Called before the thread exists, so a failure leaves none and a retry writes it.
    */
   const inheritChain = (parentThreadId: ThreadId, threadId: ThreadId) =>
-    Option.isNone(botMail)
-      ? Effect.void
-      : botMail.value
-          .inheritChain({ parentThreadId, threadId })
-          .pipe(
-            Effect.mapError((error) =>
-              failure("orchestration_error", `Unable to read the bot mail chain: ${error.message}`),
-            ),
-          );
+    botMail
+      .inheritChain({ parentThreadId, threadId })
+      .pipe(
+        Effect.mapError((error) =>
+          failure("orchestration_error", `Unable to read the bot mail chain: ${error.message}`),
+        ),
+      );
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -4368,4 +4367,5 @@ export const layer: Layer.Layer<
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
   | RemoteDelegation.RemoteDelegation
+  | BotMail.BotMail
 > = Layer.effect(OrchestratorMcpService, make);
