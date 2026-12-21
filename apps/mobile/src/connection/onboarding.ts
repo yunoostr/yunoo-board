@@ -48,3 +48,13 @@ export const reachesEnvironment = createRuntimeCommand(connectionAtomRuntime, {
       Effect.flatMap((onboarding) => onboarding.reaches(input)),
     ),
 });
+
+export const connectDemo = createRuntimeCommand(connectionAtomRuntime, {
+  label: "mobile:connection:connect-demo",
+  scheduler: onboardingScheduler,
+  concurrency: { mode: "singleFlight", key: () => "demo" },
+  execute: (input: { readonly label: string }) =>
+    ConnectionOnboarding.ConnectionOnboarding.pipe(
+      Effect.flatMap((onboarding) => onboarding.registerDemo(input)),
+    ),
+});

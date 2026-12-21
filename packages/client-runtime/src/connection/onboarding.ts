@@ -36,6 +36,8 @@ import * as Persistence from "../platform/persistence.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
 import { connectionRoutes, routeEntry, sshTargetKey } from "./routes.ts";
+import { DEMO_ENVIRONMENT_ID, demoRegistration } from "../demo/environment.ts";
+import * as DemoSession from "../demo/session.ts";
 
 export interface PairingConnectionInput {
   readonly pairingUrl?: string;
@@ -73,6 +75,16 @@ export class ConnectionOnboarding extends Context.Service<
     readonly updateBearer: (
       input: BearerConnectionUpdateInput,
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    /**
+     * Adds the demo environment, named `label`, which the app answers itself. Adding it again
+     * after a removal starts its scenario over.
+     */
+    readonly registerDemo: (input: {
+      readonly label: string;
+    }) => Effect.Effect<
+      EnvironmentId,
+      Persistence.ConnectionPersistenceError | ConnectionBlockedError
+    >;
     /** Whether `host` answers this device as `environmentId`. Nothing is sent but the question. */
     readonly reaches: (input: {
       readonly host: string;
@@ -181,6 +193,21 @@ const registerPairingConnection = Effect.fn(
     .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
   return registration.target.environmentId;
 });
+
+const registerDemoConnection = Effect.fn("clientRuntime.connection.onboarding.registerDemo")(
+  function* (input: { readonly label: string }) {
+    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+    const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
+    if (!(yield* SubscriptionRef.get(registry.entries)).has(DEMO_ENVIRONMENT_ID)) {
+      if (Option.isSome(demo)) yield* demo.value.reset;
+      yield* registry.register(demoRegistration(input.label));
+    }
+    yield* registry
+      .setEnabled(DEMO_ENVIRONMENT_ID, true)
+      .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
+    return DEMO_ENVIRONMENT_ID;
+  },
+);
 
 const REACHABILITY_TIMEOUT_MS = 6_000;
 
@@ -363,6 +390,7 @@ export const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
+  const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
 
   // Provisioning retains the delegated onboarding operation spans.
   return ConnectionOnboarding.of({
@@ -387,6 +415,15 @@ export const make = Effect.gen(function* () {
       },
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ConnectionCredentialStore.ConnectionCredentialStore, credentials),
+    ),
+    registerDemo: Effect.fnUntraced(
+      function* (input) {
+        return yield* registerDemoConnection(input);
+      },
+      Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
+      Option.isSome(demo)
+        ? Effect.provideService(DemoSession.DemoEnvironment, demo.value)
+        : (effect) => effect,
     ),
     reaches: Effect.fnUntraced(
       function* (input) {

@@ -9,6 +9,7 @@ import * as ConnectionOnboarding from "./onboarding.ts";
 import * as PlatformConnectionSource from "../platform/source.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
+import * as DemoSession from "../demo/session.ts";
 
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
@@ -22,6 +23,7 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       Layer.mergeAll(
         ConnectionResolver.layer,
         RpcSession.layer(options),
+        DemoSession.layer,
         Layer.succeed(ConnectionDriver.ConnectionRouteOrder, options.routeOrder ?? "responsive"),
       ),
     ),
@@ -29,7 +31,9 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
   const layerRegistry = EnvironmentRegistry.layerWithOptions(
     options.retryMaxDelayMs === undefined ? {} : { retryMaxDelayMs: options.retryMaxDelayMs },
   ).pipe(Layer.provide(layerDriver));
-  const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
+  const layerOnboarding = ConnectionOnboarding.layer.pipe(
+    Layer.provide(Layer.merge(layerRegistry, DemoSession.layer)),
+  );
   const layerConnectionServices = Layer.mergeAll(
     layerRegistry,
     layerOnboarding,

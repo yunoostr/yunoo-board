@@ -10075,6 +10075,7 @@
     ["provider"],
     " pela web ou pelo desktop, ou escolha outro modelo."
   ],
+  "90c5fc900eb0ac58": "Link not available in the demo",
   "76dd7a460d949bda": "O servidor não retornou um PDF. Verifique a conexão e tente novamente.",
   "aba2fe3ecdb4e1ed": [
     [
@@ -10778,11 +10779,12 @@
   "4bd35765a78a3771": ["Gerenciar ", ["environment"]],
   "561f8e3097bf9636": ["Recolher detalhes de ", ["environment"]],
   "e3bd74271920fc48": ["Expandir detalhes de ", ["environment"]],
+  "0e82f8b0016da8cf": "Demo data, on this device",
   "5ad6230195833b32": ["Desafixar ", ["environment"]],
   "d386d27d93fd803a": ["Fixar ", ["environment"]],
   "607d719bf7cd6933": ["Ativar ", ["environment"]],
-  "e5d7d7bfda837f88": "Reconectar ambiente",
   "c799e4f42463451c": "Remover ambiente",
+  "e5d7d7bfda837f88": "Reconectar ambiente",
   "9eb2dbf6073def42": "Salvar",
   "2b9745f9017f252d": "Mantenha pressionado para copiar o ID do trace",
   "ce40c21be0818962": "Copia o ID do trace",
@@ -10875,6 +10877,9 @@
   "db1e3734340dd332": "Não foi possível salvar a permissão de roteamento de pull requests",
   "f7b7925a1f069786": "Tente novamente antes de sair desta tela.",
   "126e9cbfa92cec84": "Escolha os ambientes em que você confia para compartilhar dados de PRs e usar o acesso ao controle de versão uns dos outros. Ative nos dois ambientes. Isso vale só para este cliente.",
+  "70155d53a3c83329": "Try with demo data",
+  "1f3515cfd73fa3e5": "Demo",
+  "a28d0af425fcddef": "Try with demo data",
   "98ea6718b81be04d": ["As permissões de ", ["environment"], " mudaram"],
   "84e3d9146dd3e79f": "Esta conexão ainda usa as permissões antigas, então algumas ações podem não estar mais disponíveis. Pareie novamente usando um novo link com as permissões de que você precisa.",
   "c3aeaa45820bf6e8": "Entendi",

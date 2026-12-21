@@ -8,6 +8,7 @@ import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
 import type { ConnectionTarget, SupervisorConnectionState } from "./model.ts";
 import { connectionRouteId, connectionRoutes, routeHttpBaseUrl } from "./routes.ts";
+import { isDemoEnvironment } from "../demo/environment.ts";
 
 export type EnvironmentConnectionPhase =
   | "available"
@@ -178,6 +179,8 @@ function mcpUrlFromBase(httpBaseUrl: string): string | null {
 }
 
 export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): string | null {
+  // The demo's address is a placeholder nobody can reach.
+  if (isDemoEnvironment(entry.target.environmentId)) return null;
   switch (entry.target._tag) {
     case "PrimaryConnectionTarget":
       return entry.target.httpBaseUrl;
