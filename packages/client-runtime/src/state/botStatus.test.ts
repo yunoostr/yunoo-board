@@ -12,6 +12,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   botMood,
+  botHomeThread,
   botMoodExpiresAt,
   botsWaitedOn,
   botTasks,
@@ -121,6 +122,47 @@ describe("botThreads", () => {
     expect(botMood(mine)).toBe("waiting");
     expect(rootBotThreads(mine).map((entry) => entry.id)).toEqual(["task"]);
     expect(botThreads(shells, environmentId, BotId.make("camille"))).toEqual([]);
+  });
+});
+
+describe("botHomeThread", () => {
+  const environmentId = EnvironmentId.make("local");
+  const arthur = BotId.make("arthur");
+  const thread = (id: string, fields: object = {}, source: object = {}) =>
+    ({
+      id,
+      environmentId,
+      archivedAt: null,
+      deletedAt: null,
+      createdAt: "2026-12-10T10:00:00.000Z",
+      latestUserMessageAt: null,
+      lineage: {},
+      source: { botId: arthur, creationSource: "web", ...source },
+      ...fields,
+    }) as never;
+
+  it("picks the latest thread you started with the bot", () => {
+    const shells = [
+      thread("old", { latestUserMessageAt: "2026-12-11T10:00:00.000Z" }),
+      thread("recent", { createdAt: "2026-12-12T10:00:00.000Z" }),
+      thread("from mobile", {}, { creationSource: "mobile" }),
+    ];
+    expect(botHomeThread(shells, environmentId, arthur)).toMatchObject({ id: "recent" });
+  });
+
+  it("leaves out mail, automations, workers, subagents and gone threads", () => {
+    const later = { createdAt: "2026-12-20T10:00:00.000Z" };
+    const shells = [
+      thread("chat"),
+      thread("mail", later, { creationSource: "server" }),
+      thread("worker", later, { spawnedBy: { threadId: "chat" } }),
+      thread("sub", { ...later, lineage: { relationshipToParent: "subagent" } }),
+      thread("archived", { ...later, archivedAt: later.createdAt }),
+      thread("other bot", later, { botId: BotId.make("camille") }),
+      thread("elsewhere", { ...later, environmentId: EnvironmentId.make("remote") }),
+    ];
+    expect(botHomeThread(shells, environmentId, arthur)).toMatchObject({ id: "chat" });
+    expect(botHomeThread(shells.slice(1), environmentId, arthur)).toBeNull();
   });
 });
 
