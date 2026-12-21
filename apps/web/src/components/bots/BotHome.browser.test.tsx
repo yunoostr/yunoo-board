@@ -98,7 +98,7 @@ it("asks the server on each visit, which creates a new bot's chat once and opens
 
   await using again = await render(<BotHome environmentId={environmentId} botId="hugo" />);
   await vi.waitFor(() => expect(again.router?.state.location.pathname).toBe("/env/main-hugo"));
-  // Each visit brings the chat's rights up to date on the server.
+  // Each visit asks: the server replaces a chat that was deleted or moved.
   expect(state.open.mock.calls).toEqual([["hugo"], ["hugo"]]);
 });
 

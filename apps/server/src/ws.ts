@@ -3135,7 +3135,8 @@ export const layerWsRpc = (
         [WS_METHODS.botsCreateSkill]: (input) => bots.createSkill(input),
         [WS_METHODS.botsImportSkill]: (input) => bots.importSkill(input),
         [WS_METHODS.botsCreate]: (input) => bots.create(input),
-        [WS_METHODS.botsUpdate]: (input) => bots.update(input),
+        // The main chat takes the bot's new permissions, model and effort.
+        [WS_METHODS.botsUpdate]: (input) => botMainThread.updateBot(input),
         [WS_METHODS.botsSetPicture]: (input) => bots.setPicture(input),
         // Only an explicit delete removes a bot's automations. If this cleanup fails,
         // their next runs find no bot and pause the task.

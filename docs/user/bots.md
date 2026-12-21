@@ -101,7 +101,7 @@ When a bot learns a preference, a decision or a lesson, it calls the `remember` 
 
 ### Main chat
 
-Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions, which it takes again each time you open it after you change them. A bot with no model takes your default model when the bot can run on it, else Claude, Codex or OhMyPi, whichever is ready. The main chat never settles by itself, and its approvals and questions count on the bot's row in the sidebar. An archived main chat comes back when you click the bot. A deleted one, one you gave to another bot or one moved to a project is replaced by a new, empty one.
+Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. When you change those on the bot, its main chat takes them too; a mode you pick in the chat yourself stays until then. A bot with no model takes your default model when its provider is Claude, Codex or OhMyPi and is set up and ready, else the first of those that is. The main chat never settles by itself, and its approvals and questions count on the bot's row in the sidebar. An archived main chat comes back when you click the bot. A deleted one, one you gave to another bot or one moved to a project is replaced by a new, empty one.
 
 ### Where it lives
 

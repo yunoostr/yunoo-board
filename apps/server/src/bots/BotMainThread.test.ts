@@ -35,6 +35,7 @@ import * as Bots from "./Bots.ts";
 
 const claude = ProviderInstanceId.make("claude");
 const gemini = ProviderInstanceId.make("gemini");
+const codex = ProviderInstanceId.make("codex");
 const scratch = ProjectId.make("project:scratch");
 const hugo = BotId.make("hugo");
 const haiku: ModelSelection = { instanceId: claude, model: "claude-haiku-4-5" };
@@ -81,7 +82,12 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
   const shells = new Map<ThreadId, OrchestrationV2ThreadShell>();
   const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
   const commands: Array<OrchestrationV2ServerCommand> = [];
-  const fail = { launch: false, keepUnsettled: false };
+  const fail = { launch: false, afterLaunch: false, keepUnsettled: false };
+  let providers: ReadonlyArray<ServerProvider> = [
+    provider(gemini, "gemini"),
+    claudeProvider,
+    provider(codex, "codex"),
+  ];
   const update = (threadId: ThreadId, patch: Partial<OrchestrationV2ThreadShell>) => {
     const shell = shells.get(threadId);
     if (shell !== undefined) shells.set(threadId, { ...shell, ...patch });
@@ -111,16 +117,6 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
                 update(command.threadId, {
                   autoSettleDisabledAt: command.enabled ? null : DateTime.makeUnsafe(0),
                 });
-              } else if (command.type === "thread.bot.set") {
-                update(command.threadId, {
-                  ...(command.botId === null ? {} : { botId: command.botId }),
-                  ...(command.modelSelection === undefined
-                    ? {}
-                    : { modelSelection: command.modelSelection }),
-                  ...(command.runtimeMode === undefined
-                    ? {}
-                    : { runtimeMode: command.runtimeMode }),
-                });
               }
               return Effect.succeed({ sequence: commands.length, storedEvents: [] });
             }),
@@ -145,6 +141,8 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
                   runtimeMode: input.runtimeMode,
                   autoSettleDisabledAt: null,
                 });
+                // The server stops right after the launch, before anything else.
+                if (fail.afterLaunch) return Effect.die("cut short");
                 return Effect.succeed({ threadId, projection: {} as never, resumed: false });
               }),
             ),
@@ -154,7 +152,7 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
           namedProjectsRoot: "/home/me/.yunoo/projects",
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([provider(gemini, "gemini"), claudeProvider]),
+          getProviders: Effect.sync(() => providers),
         }),
         Layer.mock(ServerSettings.ServerSettingsService)({
           getSettings: Effect.sync(() => settings),
@@ -180,6 +178,9 @@ function setup(folder: string, model: BotDetails["model"], slow = false) {
     },
     setSettings: (next: Settings) => {
       settings = next;
+    },
+    setProviders: (next: ReadonlyArray<ServerProvider>) => {
+      providers = next;
     },
   };
 }
@@ -268,22 +269,16 @@ it.effect("unarchives an archived main thread", () =>
   ),
 );
 
-it.effect("gives the main thread the bot's current permissions and model when reopened", () =>
+it.effect("leaves the chat's own permissions and model alone when it opens", () =>
   withBot((test) =>
     Effect.gen(function* () {
       const first = yield* open;
-      test.setBot({ permissions: "approval-required" });
+      // Only an update of the bot changes them (see BotMainThread.orchestrator.test.ts).
+      test.setBot({ permissions: "approval-required", model: null });
       assert.strictEqual(yield* open, first);
-      assert.strictEqual(test.shells.get(first)?.runtimeMode, "approval-required");
-      const botSets = () => test.commands.filter((command) => command.type === "thread.bot.set");
-      assert.lengthOf(botSets(), 1);
-      // Nothing changed since: no other command.
-      yield* open;
-      assert.lengthOf(botSets(), 1);
-      test.setBot({ model: { instanceId: claude, model: "claude-sonnet-5-5" } });
-      yield* open;
-      assert.strictEqual(test.shells.get(first)?.modelSelection.model, "claude-sonnet-5-5");
-      assert.lengthOf(test.launches, 1);
+      assert.strictEqual(test.shells.get(first)?.runtimeMode, "auto-accept-edits");
+      assert.strictEqual(test.shells.get(first)?.modelSelection.model, "claude-haiku-4-5");
+      assert.deepStrictEqual(typesOf(test.commands), ["thread.auto-settle.set"]);
     }),
   ),
 );
@@ -316,10 +311,10 @@ it.effect(
 it.effect("makes no second thread when an open is cut short after the launch", () =>
   withBot((test) =>
     Effect.gen(function* () {
-      test.fail.keepUnsettled = true;
+      test.fail.afterLaunch = true;
       yield* open.pipe(Effect.exit);
       assert.lengthOf(test.launches, 1);
-      test.fail.keepUnsettled = false;
+      test.fail.afterLaunch = false;
       assert.strictEqual(yield* open, test.launches[0]?.threadId);
       assert.lengthOf(test.launches, 1);
 
@@ -331,6 +326,17 @@ it.effect("makes no second thread when an open is cut short after the launch", (
       const replaced = yield* open;
       assert.strictEqual(test.bot().mainThreadId, replaced);
       assert.isTrue(test.shells.has(replaced));
+    }),
+  ),
+);
+
+it.effect("opens the chat even when it can't be kept unsettled", () =>
+  withBot((test) =>
+    Effect.gen(function* () {
+      test.fail.keepUnsettled = true;
+      const first = yield* open;
+      assert.strictEqual(yield* open, first);
+      assert.lengthOf(test.launches, 1);
     }),
   ),
 );
@@ -368,6 +374,32 @@ it.effect("skips a default model no bot runs on, and keeps one a bot runs on", (
         });
         yield* open;
         assert.strictEqual(test.launches[1]?.modelSelection.model, "claude-sonnet-5-5");
+      }),
+    null,
+  ),
+);
+
+it.effect("keeps the default model only when its provider is enabled and ready", () =>
+  withBot(
+    (test) =>
+      Effect.gen(function* () {
+        test.setSettings({
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: { instanceId: claude, model: "claude-sonnet-5-5" },
+        });
+        test.setProviders([{ ...claudeProvider, enabled: false }, provider(codex, "codex")]);
+        yield* open;
+        assert.strictEqual(test.launches[0]?.modelSelection.instanceId, codex);
+
+        test.shells.clear();
+        test.setProviders([{ ...claudeProvider, status: "error" }, provider(codex, "codex")]);
+        yield* open;
+        assert.strictEqual(test.launches[1]?.modelSelection.instanceId, codex);
+
+        test.shells.clear();
+        test.setProviders([claudeProvider, provider(codex, "codex")]);
+        yield* open;
+        assert.strictEqual(test.launches[2]?.modelSelection.model, "claude-sonnet-5-5");
       }),
     null,
   ),

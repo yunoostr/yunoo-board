@@ -1,14 +1,16 @@
 import {
+  type Bot,
   type BotFileInvalidError,
   type BotId,
   BotMainThreadError,
   type BotNotFoundError,
   type BotStorageError,
+  type BotUpdateInput,
   CommandId,
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   isProviderAvailable,
-  type ProviderInstanceId,
+  type ServerProvider,
   ThreadId,
 } from "@yunoo/contracts";
 import { modelSelectionsEqual } from "@yunoo/shared/model";
@@ -33,10 +35,10 @@ export class BotMainThread extends Context.Service<
   BotMainThread,
   {
     /**
-     * The bot's main chat, unarchived if it was archived, with the bot's permissions, model and
-     * effort as they are now. The first time, or once that thread is gone, belongs to another bot
-     * or runs elsewhere, a new empty one: a No project thread that runs in `chat/` in the bot's
-     * folder, with no worktree. The main chat never settles by itself.
+     * The bot's main chat, unarchived if it was archived. The first time, or once that thread is
+     * gone, belongs to another bot or runs elsewhere, a new empty one with the bot's permissions,
+     * model and effort: a No project thread that runs in `chat/` in the bot's folder, with no
+     * worktree. The main chat never settles by itself.
      */
     readonly open: (
       id: BotId,
@@ -44,6 +46,14 @@ export class BotMainThread extends Context.Service<
       ThreadId,
       BotMainThreadError | BotNotFoundError | BotFileInvalidError | BotStorageError
     >;
+    /**
+     * `Bots.update`, then, when the bot's permissions, model or effort changed, the same change on
+     * its main chat. A mode picked by hand in the chat stays until then. Failing to apply them is
+     * logged: the update itself holds.
+     */
+    readonly updateBot: (
+      input: BotUpdateInput,
+    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
   }
 >()("yunoo/bots/BotMainThread") {}
 
@@ -59,6 +69,18 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   // ponytail: one lock for every bot, so two quick clicks open one thread; per-bot if it contends.
   const lock = yield* Semaphore.make(1);
+  // Enabled, installed, signed in and ready, on a driver that takes a bot's prompt.
+  const runsBots = (provider: ServerProvider) =>
+    BOT_DRIVERS.has(provider.driver) &&
+    provider.enabled &&
+    provider.installed &&
+    provider.status === "ready" &&
+    provider.auth.status !== "unauthenticated" &&
+    isProviderAvailable(provider);
+  const newCommandId = (kind: string, id: BotId) =>
+    random
+      .uuidV4()
+      .pipe(Effect.map((uuid) => CommandId.make(`bot-main-thread-${kind}:${id}:${uuid}`)));
 
   const open: BotMainThread["Service"]["open"] = (id) =>
     lock.withPermits(1)(
@@ -74,14 +96,11 @@ const make = Effect.gen(function* () {
           .makeDirectory(folder, { recursive: true })
           .pipe(Effect.mapError(failed("its folder could not be created")));
         const commandId = (kind: string) =>
-          random.uuidV4().pipe(
-            Effect.map((uuid) => CommandId.make(`bot-main-thread-${kind}:${id}:${uuid}`)),
-            Effect.mapError(failed("no command id")),
-          );
+          newCommandId(kind, id).pipe(Effect.mapError(failed("no command id")));
         const { projectId } = yield* folders.ensureScratchProject.pipe(
           Effect.mapError((cause) => failed(cause.message)(cause)),
         );
-        const ready = yield* providers.getProviders;
+        // Logged, not failed: the chat opens all the same.
         const keepUnsettled = (threadId: ThreadId) =>
           commandId("auto-settle").pipe(
             Effect.flatMap((id) =>
@@ -92,7 +111,13 @@ const make = Effect.gen(function* () {
                 enabled: false,
               }),
             ),
-            Effect.mapError(failed("its thread could not be kept unsettled")),
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not keep a bot's main chat unsettled.", {
+                botId: id,
+                threadId,
+                cause,
+              }),
+            ),
           );
         const found =
           bot.mainThreadId === undefined
@@ -120,48 +145,23 @@ const make = Effect.gen(function* () {
               .pipe(Effect.mapError(failed("its thread could not be unarchived")));
           }
           if (current.autoSettleDisabledAt == null) yield* keepUnsettled(current.id);
-          // The bot's rights as they are now, as giving a thread to the bot sets them.
-          const modelSelection = yield* botModelSelection(bot, current.modelSelection, ready).pipe(
-            Effect.mapError((cause) => failed(cause.message)(cause)),
-          );
-          if (
-            current.runtimeMode !== bot.permissions ||
-            !modelSelectionsEqual(current.modelSelection, modelSelection)
-          ) {
-            yield* threads
-              .dispatch({
-                type: "thread.bot.set",
-                commandId: yield* commandId("rights"),
-                threadId: current.id,
-                botId: bot.id,
-                modelSelection,
-                runtimeMode: bot.permissions,
-              })
-              .pipe(Effect.mapError(failed("its thread could not take the bot's settings")));
-          }
           return current.id;
         }
 
-        const runsBots = (instanceId: ProviderInstanceId) =>
-          ready.some(
-            (provider) => provider.instanceId === instanceId && BOT_DRIVERS.has(provider.driver),
-          );
-        const runnable = ready.find(
-          (provider) =>
-            BOT_DRIVERS.has(provider.driver) &&
-            provider.enabled &&
-            provider.installed &&
-            provider.auth.status !== "unauthenticated" &&
-            isProviderAvailable(provider),
-        );
+        const ready = yield* providers.getProviders;
+        const runnable = ready.find(runsBots);
         const defaultSelection = resolveProjectSettings(
           yield* settings.getSettings.pipe(Effect.mapError(failed("settings unreadable"))),
           projectId,
         ).settings.defaultModelSelection;
-        // A bot with no model takes the default model when a bot can run on it, else a ready provider.
+        // A bot with no model takes the default model when its provider is ready for a bot, else
+        // the first provider that is.
         const fallback =
           bot.model ??
-          (defaultSelection !== null && runsBots(defaultSelection.instanceId)
+          (defaultSelection !== null &&
+          ready.some(
+            (provider) => provider.instanceId === defaultSelection.instanceId && runsBots(provider),
+          )
             ? defaultSelection
             : runnable === undefined
               ? null
@@ -204,7 +204,62 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  return BotMainThread.of({ open });
+  /** The bot's permissions, model and effort on its main chat, without a "bot changed" line. */
+  const applyBotSettings = Effect.fn("BotMainThread.applyBotSettings")(
+    function* (bot: Bot) {
+      if (bot.mainThreadId === undefined) return;
+      const shell = yield* threads.getThreadShell(bot.mainThreadId);
+      if (shell === null || shell.botId !== bot.id) return;
+      if (shell.runtimeMode !== bot.permissions) {
+        yield* threads.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: yield* newCommandId("permissions", bot.id),
+          threadId: shell.id,
+          runtimeMode: bot.permissions,
+        });
+      }
+      const modelSelection = yield* botModelSelection(
+        bot,
+        shell.modelSelection,
+        yield* providers.getProviders,
+      );
+      if (!modelSelectionsEqual(shell.modelSelection, modelSelection)) {
+        yield* threads.dispatch({
+          type: "thread.model-selection.set",
+          commandId: yield* newCommandId("model", bot.id),
+          threadId: shell.id,
+          modelSelection,
+        });
+      }
+    },
+    (effect, bot) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Could not give a bot's main chat its new settings.", {
+            botId: bot.id,
+            cause,
+          }),
+        ),
+      ),
+  );
+
+  const updateBot: BotMainThread["Service"]["updateBot"] = Effect.fn("BotMainThread.updateBot")(
+    function* (input) {
+      const before = yield* bots.get(input.id);
+      const bot = yield* bots.update(input);
+      if (
+        before.permissions !== bot.permissions ||
+        before.effort !== bot.effort ||
+        before.model?.instanceId !== bot.model?.instanceId ||
+        before.model?.model !== bot.model?.model
+      ) {
+        yield* applyBotSettings(bot);
+      }
+      return bot;
+    },
+  );
+
+  return BotMainThread.of({ open, updateBot });
 });
 
 export const layer = Layer.effect(BotMainThread, make);

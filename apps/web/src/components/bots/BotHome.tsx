@@ -83,7 +83,7 @@ function BotHomeWaiting(props: {
 
 /**
  * A bot's page is its main chat, which the server names and creates in the bot's folder the first
- * time (`bots.openMainThread`), and opens with the bot's rights as they are now. A bot this app
+ * time (`bots.openMainThread`), or again once its thread is gone or moved. A bot this app
  * cannot find goes to its profile, which says why. Until the server answers, the page shows the
  * bot and waits.
  */
@@ -102,7 +102,7 @@ export function BotHome(props: { readonly environmentId: string; readonly botId:
   const botKey = found === undefined ? null : `${found.environmentId}:${found.bot.id}`;
   // The bot the server was asked for, so each bot is asked once even when the page stays mounted.
   const askedForRef = useRef<string | null>(null);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat, which also brings its rights up to date; the thread route then replaces this one
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- asks the server once for the bot's chat, which may make a new one; the thread route then replaces this one
   useEffect(() => {
     if (found === undefined || botKey === null || !live) return;
     if (askedForRef.current === botKey) return;
