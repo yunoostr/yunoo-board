@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, screen, browser }) => {
     await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
 
     const composer = screen.getByRole("textbox");
     await composer.fill("Save for later");

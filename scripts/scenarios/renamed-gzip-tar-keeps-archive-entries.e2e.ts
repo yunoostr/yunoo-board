@@ -22,7 +22,7 @@ test(
     })();
     await yunoo.project("demo", { "backup.gz": bytes });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo");
 
     await browser.keyboard.press("Control+p");
     await screen.getByPlaceholder("Search files…").fill("backup.gz");

@@ -5,6 +5,7 @@ import { test, WEB } from "./yunoo.ts";
 test("A new thread title does not split a joined emoji", WEB, async ({ yunoo, app, screen }) => {
   await yunoo.project("demo");
   await yunoo.open();
+  await yunoo.draft("demo");
 
   const prefix = "Please review the changes we made in this module";
   const composer = screen.getByRole("textbox");

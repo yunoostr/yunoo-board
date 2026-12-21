@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, screen, browser }) => {
     await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
     await screen.getByTestId("composer-editor").waitFor();
     const palette = screen.getByRole("dialog", "Command palette");
     await browser.keyboard.press("Control+k");

@@ -9,6 +9,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
 
     const input = '[data-chat-composer-form] input[type="file"]';
     await browser.locator(input).waitFor({ state: "attached" });

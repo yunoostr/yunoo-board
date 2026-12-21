@@ -10,9 +10,9 @@ test(
       "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
     });
     await yunoo.open();
+    await yunoo.draft("checkout-project");
     const picker = browser.locator("[data-draft-project-trigger]");
     const workspace = browser.locator('[data-composer-shortcut="composer.workspace"]');
-    await picker.filter({ hasText: "checkout-project" }).waitFor();
     await screen.getByRole("textbox").fill("Plan the implementation");
 
     await yunoo.project("worktree-project", {

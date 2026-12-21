@@ -27,7 +27,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     await yunoo.project("demo", { "installer.dmg": await diskImage() });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo");
     await browser.keyboard.press("Control+p");
     await screen.getByPlaceholder("Search files…").fill("installer.dmg");
     await screen.getByRole("option", "installer.dmg", { exact: false }).tap();

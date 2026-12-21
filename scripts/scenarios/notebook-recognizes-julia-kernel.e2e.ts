@@ -23,7 +23,7 @@ test(
     };
     await yunoo.project("demo", { "calculations.ipynb": JSON.stringify(notebook) });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo");
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
     await screen.getByPlaceholder("Search files…").fill("calculations.ipynb");

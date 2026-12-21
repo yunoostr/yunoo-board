@@ -67,6 +67,12 @@ export interface yunoo extends YunooState {
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
    */
   readonly open: (target?: string | YunooThread) => Promise<void>;
+  /**
+   * Starts a draft in `project` from the home screen the app shows, as a user does since the home
+   * screen opens no draft (YB-218): its prompt opens one in the default project, and the draft's
+   * project picker moves it. A string matches the project's title exactly.
+   */
+  readonly draft: (project: string | RegExp) => Promise<void>;
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -343,7 +349,7 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
 });
 
 export const test = base.extend<{ yunoo: yunoo }>({
-  yunoo: async ({ app, browser }, use) => {
+  yunoo: async ({ app, browser, screen }, use) => {
     const { state, cleanup, trackProject } = makeState(YUNOO_HOME);
     await use({
       ...state,
@@ -356,6 +362,18 @@ export const test = base.extend<{ yunoo: yunoo }>({
             ? target
             : `/${await runPromise(environmentId(baseUrl))}/${target.threadId}`,
         );
+      },
+      draft: async (project) => {
+        await screen.getByRole("button", "Ask your team something…").tap();
+        // The draft's project picker has no accessible name of its own.
+        const picker = browser.locator("[data-draft-project-trigger]");
+        await picker.waitFor();
+        const current = (await picker.textContent())?.trim() ?? "";
+        if (typeof project === "string" ? current !== project : !project.test(current)) {
+          await picker.tap();
+          await screen.getByRole("option", project, { exact: true }).tap();
+        }
+        await picker.filter({ hasText: project }).waitFor();
       },
     });
     await runPromise(cleanup);

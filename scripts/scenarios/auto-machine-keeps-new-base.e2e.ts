@@ -63,6 +63,7 @@ test(
       );
 
       await yunoo.open();
+      await yunoo.draft("demo");
       await screen
         .getByRole("combobox", /^Branch: (From )?main/)
         .first()

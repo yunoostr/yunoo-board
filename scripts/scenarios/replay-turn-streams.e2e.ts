@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, screen }) => {
     await yunoo.project("demo", { "src/math.ts": "export const sum = 1 + 1;\n" });
     await yunoo.open();
+    await yunoo.draft("demo");
 
     await screen.getByRole("textbox").fill("Give me a short tour");
     await screen.getByRole("textbox").press("Enter");

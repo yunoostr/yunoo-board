@@ -10,6 +10,7 @@ test(
     const source = await yunoo.project("Source");
     await yunoo.project("Destination");
     await yunoo.open();
+    await yunoo.draft("Source");
     await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");

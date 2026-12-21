@@ -12,7 +12,7 @@ test(
   async ({ yunoo, app, screen, browser }) => {
     await yunoo.project("demo", { "chapters.rtf": CHAPTERS });
     await yunoo.open();
-    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo");
     await browser.keyboard.press("Control+p");
     await screen.getByPlaceholder("Search files…").fill("chapters.rtf");
     await screen.getByRole("option", "chapters.rtf", { exact: false }).tap();

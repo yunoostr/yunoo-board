@@ -66,6 +66,7 @@ test(
     });
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     await browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
       .first()

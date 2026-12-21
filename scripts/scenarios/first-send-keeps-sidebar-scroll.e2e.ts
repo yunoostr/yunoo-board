@@ -13,6 +13,7 @@ test(
     // Short enough that the Working shelf, below the listed threads, starts out of view.
     await browser.setViewport({ width: 1280, height: 520 });
     await yunoo.open();
+    await yunoo.draft("demo");
     await expect(screen.getByRole("button", "Earlier work 12", { exact: false })).toBeVisible();
     const sidebarScrollTop = () =>
       browser.evaluate(

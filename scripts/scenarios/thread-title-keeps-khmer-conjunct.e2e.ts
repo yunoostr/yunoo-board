@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, screen }) => {
     await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
     const prefix = "a".repeat(47);
     const composer = screen.getByRole("textbox");
     await composer.waitFor({ timeout: 120_000 });
