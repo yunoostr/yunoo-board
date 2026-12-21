@@ -3,7 +3,11 @@ import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ConnectionTraceId } from "./ConnectionTraceId";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { hasSavedBearerRoute, hostFreezeNotice } from "@yunoo/client-runtime/connection";
+import {
+  hasSavedBearerRoute,
+  hostFreezeNotice,
+  isDemoEnvironment,
+} from "@yunoo/client-runtime/connection";
 import type { AtomCommandResult } from "@yunoo/client-runtime/state/runtime";
 import { type EnvironmentId, resolveEnvironmentMachineKind } from "@yunoo/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -85,6 +89,8 @@ export function ConnectionEnvironmentRow(props: {
     presentation,
   );
   const enabled = props.environment.isEnabled && !unsupported;
+  // The demo lives in the app: it has no address, route or connection to diagnose.
+  const demo = isDemoEnvironment(props.environment.environmentId);
   const statusLabel = connectionStatusLabel(props.environment, m);
   const statusTraceId = enabled ? props.environment.connectionErrorTraceId : null;
   const hasConnectionFailure = enabled && props.environment.connectionError !== null;
@@ -148,7 +154,11 @@ export function ConnectionEnvironmentRow(props: {
               {props.environment.environmentLabel}
             </Text>
           </View>
-          {props.environment.displayUrl.trim() ? (
+          {demo ? (
+            <Text className="text-xs text-foreground-muted" numberOfLines={1}>
+              {gt`Demo data, on this device`}
+            </Text>
+          ) : props.environment.displayUrl.trim() ? (
             <Text className="text-xs text-foreground-muted" numberOfLines={1}>
               {props.environment.displayUrl}
             </Text>
@@ -248,7 +258,17 @@ export function ConnectionEnvironmentRow(props: {
 
       {/* Opens in place without a resize or fade: those animations held the details back for
           about half a second on slower Android phones. */}
-      {props.expanded ? (
+      {props.expanded && demo ? (
+        <View className="px-4 pb-4">
+          <Button
+            label={gt`Remove environment`}
+            icon="trash"
+            tone="danger"
+            fullWidth
+            onPress={() => props.onRemove(props.environment.environmentId)}
+          />
+        </View>
+      ) : props.expanded ? (
         <View className="gap-3 px-4 pb-4">
           {diagnosis ? (
             <ConnectionDiagnosisDetails

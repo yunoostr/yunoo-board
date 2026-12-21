@@ -1,3 +1,4 @@
+import { isDemoEnvironment } from "@yunoo/client-runtime/connection";
 import { errorDisplayMessage } from "@yunoo/client-runtime/errors";
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
@@ -74,6 +75,8 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
   const [notice, setNotice] = useState<string | null>(null);
 
   const connected = environment?.isEnabled === true && environment.connectionState === "connected";
+  // The demo has no route, server version or providers to manage.
+  const demo = isDemoEnvironment(environmentId);
   const allowed =
     !AsyncResult.isFailure(sessionResult) && canMaintainEnvironment(session, connected);
   const providerBusy =
@@ -179,14 +182,16 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 }
               />
             </SettingsSection>
-            <EnvironmentRoutesSection
-              environmentId={environmentId}
-              connected={connected}
-              onAddRoute={() =>
-                navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
-              }
-            />
-            {outdated ? (
+            {demo ? null : (
+              <EnvironmentRoutesSection
+                environmentId={environmentId}
+                connected={connected}
+                onAddRoute={() =>
+                  navigation.navigate("SettingsEnvironmentNew", { routeFor: environmentId })
+                }
+              />
+            )}
+            {demo ? null : outdated ? (
               <Text className="px-2 text-sm text-foreground-muted">
                 <T>This server is older than this app. Update it from source and rebuild it.</T>
               </Text>
@@ -215,7 +220,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
               </Text>
             ) : null}
             {notice ? <Text className="px-2 text-sm text-foreground-muted">{notice}</Text> : null}
-            {config && !outdated ? (
+            {config && !outdated && !demo ? (
               <>
                 <SettingsSection title="Yunoo">
                   <View className="gap-1 p-4">
