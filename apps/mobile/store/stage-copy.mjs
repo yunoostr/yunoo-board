@@ -72,7 +72,10 @@ function machines(t) {
         { bot: null, ...t.readme.task },
       ],
       // A message in a bot's main chat, the screen a tap on the bot opens.
-      chats: [{ bot: "Milo", prompt: t.miloChat.prompt }],
+      chats: [
+        { bot: "Milo", prompt: t.miloPlan.prompt },
+        { bot: "Milo", prompt: t.miloChat.prompt },
+      ],
       turns: [
         ...branchTurns([t.otto, t.kiki, t.juno, t.milo, t.readme]),
         { match: t.otto.match, steps: t.otto.steps },
@@ -80,6 +83,7 @@ function machines(t) {
         { match: t.juno.match, steps: t.juno.steps },
         { match: t.milo.match, steps: t.milo.steps },
         { match: t.readme.match, steps: t.readme.steps },
+        { match: t.miloPlan.match, steps: t.miloPlan.steps },
         { match: t.miloChat.match, steps: t.miloChat.steps },
       ],
     },
@@ -132,6 +136,15 @@ const en = {
       { text: "Found it: `clampYear` only bounds the low end. I'm fixing it and adding a test." },
       { write: "src/DatePicker.tsx", content: DATE_PICKER },
       { bash: "pnpm test DatePicker", description: "Run the date picker tests", ms: HELD_MS },
+    ],
+  },
+  miloPlan: {
+    match: "on your list today",
+    prompt: "What's on your list today?",
+    steps: [
+      {
+        text: "Two things in pastry-shop: the Year tab of the date picker, and my PR #42, which Juno reviewed and which waits for a decision.",
+      },
     ],
   },
   miloChat: {
@@ -251,6 +264,15 @@ const fr = {
       },
       { write: "src/DatePicker.tsx", content: DATE_PICKER },
       { bash: "pnpm test DatePicker", description: "Lance les tests du sélecteur", ms: HELD_MS },
+    ],
+  },
+  miloPlan: {
+    match: "au programme aujourd'hui",
+    prompt: "Qu'est-ce que tu as au programme aujourd'hui ?",
+    steps: [
+      {
+        text: "Deux choses dans pastry-shop : l'onglet Année du sélecteur de date, et ma PR #42, que Juno a relue et qui attend une décision.",
+      },
     ],
   },
   miloChat: {

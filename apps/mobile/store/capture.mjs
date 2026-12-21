@@ -1,4 +1,4 @@
-// Takes the six raw captures on an iOS simulator, from a running stage.mjs and showcase Metro.
+// Takes the raw captures on an iOS simulator, from a running stage.mjs and showcase Metro.
 // It reinstalls the dev client, pairs both staged machines, and walks the app with agent-device.
 // Usage: node apps/mobile/store/capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081]
 // [--device iphone|ipad] (--device ipad is required with an iPad).
@@ -106,6 +106,15 @@ async function waitFor(prefix, where = () => true, timeoutMs = 30_000) {
   throw new Error(`Nothing labelled "${prefix}…" appeared on screen. Shown: ${shown}`);
 }
 const press = async (prefix, where, timeoutMs) => {
+  try {
+    await pressOnce(prefix, where, timeoutMs);
+  } catch {
+    // A ref moving in a transition is refused: look again once it has settled.
+    await sleep(2000);
+    await pressOnce(prefix, where, timeoutMs);
+  }
+};
+const pressOnce = async (prefix, where, timeoutMs) => {
   const node = await waitFor(prefix, where, timeoutMs);
   // A card with its own chevron button has no tappable spot of its own: tap its left part by coordinates.
   if (IPAD) {
@@ -129,7 +138,10 @@ async function backToBots() {
   for (let i = 0; i < 4; i++) {
     const screen = nodes();
     if (screen.some((node) => labelOf(node).startsWith(LABELS.environment))) return;
-    const back = screen.find((node) => node.kind === "button" && node.rect.y < 150);
+    // The leftmost button of the header: the bot's face and name are buttons too.
+    const back = screen
+      .filter((node) => node.kind === "button" && node.rect.y < 150)
+      .sort((a, b) => a.rect.x - b.rect.x)[0];
     if (back) device("press", `@${back.ref}`);
     await sleep(2000);
   }
@@ -240,46 +252,28 @@ for (const machine of stage.machines) {
   await acceptAlerts();
 }
 
-// 1 · the bots of both machines.
+// 1 · the bots of both machines. A tap on a bot opens its main chat: on the iPad it shows on the
+// right of the list, so the iPad's first capture waits for it.
 await waitFor(LABELS.environment, isButton, 60_000);
-if (IPAD) {
-  // The iPad shows the list and, on the right, the main chat a tap on a bot opens.
-  await sleep(3000);
-  await press(LABELS.tasks.working[0], isButton);
-  await waitFor(LABELS.workRow);
-  await capture("01-bots", 5000);
-  // 7 · the bot's sheet, from the work row over the composer.
-  await press(LABELS.workRow);
-  await waitFor(LABELS.tasks.working[1]);
-  await capture("07-bot-sheet");
-  // 3 and 2 · a thread at work, then one waiting for a merge decision, each from its bot's sheet.
-  await press(LABELS.tasks.working[1], isRow);
-  await capture("03-working", 6000);
-  await press(LABELS.tasks.decision[0], isButton);
-  await press(LABELS.workRow);
-  await press(LABELS.tasks.decision[1], isRow);
-  await capture("02-decision", 6000);
-} else {
-  await capture("01-bots", 5000);
-}
-
-// 2 and 3 · a bot waiting for a merge decision, then one at work.
-for (const [name, [bot, task]] of IPAD
-  ? []
-  : [
-      ["02-decision", LABELS.tasks.decision],
-      ["03-working", LABELS.tasks.working],
-    ]) {
-  await press(bot, isButton);
-  await press(task, isRow);
-  // A tap during the bot page's entry animation can be lost: tap again while the row still shows.
-  await sleep(3000);
-  if (nodes().some((node) => labelOf(node).startsWith(task) && isRow(node))) {
-    await press(task, isRow);
-  }
-  await capture(name, 6000);
-  await backToBots();
-}
+await sleep(3000);
+if (!IPAD) await capture("01-bots", 2000);
+await press(LABELS.tasks.working[0], isButton);
+await waitFor(LABELS.workRow);
+// 8 · on the iPhone, the main chat has its own capture: the bot's sheet covers it.
+await capture(IPAD ? "01-bots" : "08-main-chat", 5000);
+// 7 · the bot's sheet, from the work row over the composer.
+await press(LABELS.workRow);
+await waitFor(LABELS.tasks.working[1]);
+await capture("07-bot-sheet");
+// 3 and 2 · a thread at work, then one waiting for a merge decision, each from its bot's sheet.
+await press(LABELS.tasks.working[1], isRow);
+await capture("03-working", 6000);
+await backToBots();
+await press(LABELS.tasks.decision[0], isButton);
+await press(LABELS.workRow);
+await press(LABELS.tasks.decision[1], isRow);
+await capture("02-decision", 6000);
+await backToBots();
 
 async function inbox() {
   await sleep(2000);

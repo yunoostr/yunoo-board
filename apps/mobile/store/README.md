@@ -1,8 +1,8 @@
 # App Store captures
 
-The six captures of the App Store listing, in English and French, for the iPhone (1320×2868, 6.9")
-and for the iPad (2064×2752, 13"). Each one is a real screen of the app, in the dark theme, with
-made-up data. The iPad ones show its split view: the list on the left, the page on the right.
+The captures of the App Store listing, in English and French, for the iPhone (1320×2868, 6.9",
+eight captures) and for the iPad (2064×2752, 13", seven). Each one is a real screen of the app, in
+the dark theme, with made-up data. The iPad ones show its split view: the list on the left, the page on the right.
 
 - `raw/<lang>/` and `raw/<lang>/ipad/`: the simulator captures.
 - `final/<lang>/` and `final/<lang>/ipad/`: the captures to upload to App Store Connect.
@@ -41,7 +41,7 @@ Needs Xcode with an iPhone 6.9" simulator (iPhone 17 Pro Max), booted.
    vp run showcase
    ```
 
-3. Walk the app and take the six captures. This reinstalls the dev client (`vp run mobile:install`),
+3. Walk the app and take the captures. This reinstalls the dev client (`vp run mobile:install`),
    sets the simulator's language, dark mode and the 9:41 status bar, pairs both machines and uses
    `agent-device` to reach each screen:
 
@@ -69,9 +69,19 @@ node apps/mobile/store/capture.mjs /tmp/store-stage-en --udid <ipad simulator> -
 node apps/mobile/store/render.mjs --ipad en
 ```
 
-The iPad series has a seventh capture, `07-bot-sheet`: a tap on a bot opens its main chat (Milo's,
-staged with one message), and its work row opens the bot's sheet. The decision and the working
-thread are opened from their bot's sheet.
+## The walk
+
+A tap on a bot opens its main chat (Milo's, staged with two exchanges), and its work row opens the
+bot's sheet (`07-bot-sheet`). The decision and the working thread are opened from their bot's sheet.
+On the iPhone the sheet covers the chat, so the chat has its own capture, `08-main-chat`; the iPad
+shows it in `01-bots`, next to the list, and has no `08`.
+
+Suggested order in App Store Connect:
+
+- iPhone: 01-bots, 08-main-chat, 07-bot-sheet, 02-decision, 03-working, 04-inbox,
+  05-environments, 06-add-environment.
+- iPad: 01-bots, 07-bot-sheet, 02-decision, 03-working, 04-inbox, 05-environments,
+  06-add-environment.
 
 The demo servers report this Mac's real load: when the app shows its "machines are overloaded"
 notice, `capture.mjs` dismisses it for an hour, as a user would, before capturing.
