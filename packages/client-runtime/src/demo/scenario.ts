@@ -159,28 +159,58 @@ function stepItems(threadId: string, steps: ReadonlyArray<DemoStep>, start: numb
   return items;
 }
 
+/** Each bot's main chat (`bot.mainThreadId`), there from the start: the server makes it on first open. */
+export const demoMainThreadId = (botId: string) => `demo-main-${botId}`;
+
 export function initialDemoState(locale: DemoLocale, now: number): DemoState {
   const content = demoContent(locale);
   return {
     content,
     sequence: 1,
     startedAt: now,
-    threads: content.threads.map((thread) => {
-      const createdAt = now - thread.minutesAgo * MINUTE;
-      const items = stepItems(thread.id, thread.steps, createdAt);
-      return {
-        id: thread.id,
-        botId: thread.botId,
-        projectId: thread.projectId,
-        title: thread.title,
-        createdAt,
-        updatedAt: items.at(-1)?.at ?? createdAt,
-        items,
-        working: false,
-        lastVisitedAt: null,
-        ...(thread.pullRequest === undefined ? {} : { pullRequest: thread.pullRequest }),
-      };
-    }),
+    threads: content.threads
+      .map((thread): DemoThread => {
+        const createdAt = now - thread.minutesAgo * MINUTE;
+        const items = stepItems(thread.id, thread.steps, createdAt);
+        return {
+          id: thread.id,
+          botId: thread.botId,
+          projectId: thread.projectId,
+          title: thread.title,
+          createdAt,
+          updatedAt: items.at(-1)?.at ?? createdAt,
+          items,
+          working: false,
+          lastVisitedAt: null,
+          ...(thread.pullRequest === undefined ? {} : { pullRequest: thread.pullRequest }),
+        };
+      })
+      .concat(
+        content.bots.map((bot): DemoThread => {
+          const id = demoMainThreadId(bot.id);
+          const createdAt = now - 14 * 24 * 60 * MINUTE;
+          return {
+            id,
+            botId: bot.id,
+            projectId: bot.projects[0]!,
+            title: bot.name,
+            createdAt,
+            updatedAt: createdAt,
+            items: [
+              {
+                id: `${id}:item:1`,
+                at: createdAt,
+                body: {
+                  type: "assistant",
+                  text: content.mainChatGreeting({ botName: bot.name, role: bot.role }),
+                },
+              },
+            ],
+            working: false,
+            lastVisitedAt: createdAt,
+          };
+        }),
+      ),
     inbox: {},
   };
 }
@@ -227,7 +257,13 @@ export function sendDemoMessage(
       ...appendItem(current, { type: "user", text: input.text, messageId: input.messageId }, now),
       working: true,
     })),
-    followUp: reply(input.threadId, state.content.followUpReply),
+    // A bot's main chat answers as to a new task: the user talks to the bot, not to a task.
+    followUp: reply(
+      input.threadId,
+      thread.id === demoMainThreadId(thread.botId)
+        ? state.content.taskReply({ botName: thread.title })
+        : state.content.followUpReply,
+    ),
   };
 }
 
@@ -779,6 +815,7 @@ function demoBot(state: DemoState, bot: DemoContent["bots"][number]): Bot {
     permissions: "approval-required",
     skills: [],
     mergesAlone: false,
+    mainThreadId: ThreadId.make(demoMainThreadId(bot.id)),
     createdAt: iso(state.startedAt - 14 * 24 * 60 * MINUTE),
     updatedAt: iso(state.startedAt - 14 * 24 * 60 * MINUTE),
   };

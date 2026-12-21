@@ -9,6 +9,7 @@ import {
   type OrchestrationV2Command,
   type ServerConfig,
   type ServerConfigStreamEvent,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -42,6 +43,7 @@ import {
   demoBotLayout,
   demoBotList,
   demoInboxList,
+  demoMainThreadId,
   demoShellSnapshot,
   demoThreadOfPullRequest,
   demoThreadProjection,
@@ -78,6 +80,8 @@ const DEMO_METHODS = [
   WS_METHODS.botsList,
   WS_METHODS.botsGet,
   WS_METHODS.botsListSkills,
+  WS_METHODS.botsOpenMainThread,
+  WS_METHODS.botsReadMemory,
   WS_METHODS.botsSubscribe,
   WS_METHODS.botsLayoutSubscribe,
   WS_METHODS.botMailSubscribe,
@@ -333,6 +337,10 @@ const layerHandlers = (store: DemoStore, config: ServerConfig) =>
           }),
         ),
       [WS_METHODS.botsListSkills]: () => Effect.succeed([]),
+      [WS_METHODS.botsOpenMainThread]: ({ id }) =>
+        Effect.succeed({ threadId: ThreadId.make(demoMainThreadId(id)) }),
+      // The demo bots remember nothing yet: their memory reads as an empty file.
+      [WS_METHODS.botsReadMemory]: () => Effect.succeed(""),
       [WS_METHODS.botsSubscribe]: () =>
         changes(store).pipe(
           Stream.map((state) => ({ type: "snapshot" as const, list: demoBotList(state) })),

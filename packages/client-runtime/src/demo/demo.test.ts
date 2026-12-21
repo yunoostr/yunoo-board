@@ -1,4 +1,5 @@
 import {
+  BotId,
   CommandId,
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
@@ -166,8 +167,20 @@ describe("demo session", () => {
         Stream.take(1),
         Stream.runCollect,
       );
-      expect(shell[0]?.kind === "snapshot" ? shell[0].snapshot.threads : []).toHaveLength(6);
+      expect(shell[0]?.kind === "snapshot" ? shell[0].snapshot.threads : []).toHaveLength(12);
       expect((yield* session.client[WS_METHODS.inboxList]({})).badgeCount).toBe(3);
+
+      // A tap on a bot opens its main chat, which the bot's list names and the shell lists.
+      const { threadId: mainThreadId } = yield* session.client[WS_METHODS.botsOpenMainThread]({
+        id: BotId.make("pixel"),
+      });
+      const { bots } = yield* session.client[WS_METHODS.botsList]({});
+      expect(bots.find((bot) => bot.id === "pixel")?.mainThreadId).toBe(mainThreadId);
+      expect(
+        (yield* session.client[ORCHESTRATION_V2_WS_METHODS.getThreadProjection]({
+          threadId: mainThreadId,
+        })).messages[0]?.text,
+      ).toContain("Pixel");
 
       const threadId = ThreadId.make("demo-thread-release-notes");
       yield* session.client[ORCHESTRATION_V2_WS_METHODS.dispatchCommand]({

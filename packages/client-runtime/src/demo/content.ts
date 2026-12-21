@@ -79,6 +79,8 @@ export interface DemoContent {
   readonly taskReply: (input: { readonly botName: string }) => string;
   /** The bot's answer to a message in a thread it already works in. */
   readonly followUpReply: string;
+  /** The first message of a bot's main chat, the one a tap on the bot opens. */
+  readonly mainChatGreeting: (input: { readonly botName: string; readonly role: string }) => string;
 }
 
 const PROJECTS = { storefront: "demo-storefront", api: "demo-orders-api" } as const;
@@ -412,6 +414,12 @@ const EN: DemoContent = {
     "",
     "This is a demo environment: on your own machine, the bot would now act on your message.",
   ].join("\n"),
+  mainChatGreeting: ({ botName, role }) =>
+    [
+      `Hi, I'm **${botName}** (${role.toLowerCase()}). This is my chat: ask me anything, or give me a task and I'll start a thread for it.`,
+      "",
+      "Tap my name at the top for my threads and what waits for you.",
+    ].join("\n"),
 };
 
 const FR: DemoContent = {
@@ -746,6 +754,12 @@ const FR: DemoContent = {
     "",
     "Ceci est un environnement de démonstration : sur votre machine, le bot agirait maintenant sur votre message.",
   ].join("\n"),
+  mainChatGreeting: ({ botName, role }) =>
+    [
+      `Bonjour, je suis **${botName}** (${role.toLowerCase()}). Ceci est mon chat : posez-moi une question, ou confiez-moi une tâche et j'ouvrirai un fil pour elle.`,
+      "",
+      "Touchez mon nom, en haut, pour voir mes fils et ce qui vous attend.",
+    ].join("\n"),
 };
 
 export function demoContent(locale: DemoLocale): DemoContent {
