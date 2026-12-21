@@ -42,22 +42,7 @@ export function selectWorkspaceDetail(
   return { type: SELECT_WORKSPACE_DETAIL, payload: sheet ? { detail, sheet } : { detail } };
 }
 
-const IDENTITY = {
-  Thread: ["environmentId", "threadId"],
-  PullRequest: ["environmentId", "projectId", "repository", "number", "host"],
-  Issue: ["environmentId", "projectId", "tracker", "host", "scope", "issueKey"],
-  Bot: ["environmentId", "botId"],
-  InboxItem: ["environmentId", "itemId"],
-} as const;
-
 type RouteLike = { readonly name: string; readonly key?: string; readonly params?: object };
-
-function showsDetail(route: RouteLike, detail: WorkspaceDetail) {
-  if (route.name !== detail.name) return false;
-  const current = route.params as Readonly<Record<string, unknown>> | undefined;
-  const target = detail.params as Readonly<Record<string, unknown>> | undefined;
-  return IDENTITY[detail.name].every((key) => current?.[key] === target?.[key]);
-}
 
 // UIKit pops a card by native Back before the router hears of it, so a row tapped meanwhile
 // must not reuse the card on its way out.
@@ -68,9 +53,9 @@ export function setNativelyPoppingWorkspaceRoute(key: string | null) {
 }
 
 /**
- * The root stack after selecting `detail`: Home, then the detail alone. The route already showing
- * it, or else the detail column's current page of the same kind, keeps its key, so the column
- * updates in place instead of pushing.
+ * The root stack after selecting `detail`: Home, then the detail alone. The detail column's first
+ * page keeps its key when it is of the same kind, so the column updates in place instead of
+ * pushing.
  */
 function workspaceDetailState<
   State extends { readonly index: number; readonly routes: readonly RouteLike[] },
@@ -80,9 +65,8 @@ function workspaceDetailState<
   const live = leaving < 0 ? workspace : workspace.slice(0, leaving);
   const home = live.find((route) => route.name === "Home") ?? { name: "Home" };
   const page = live.find((route) => route.name !== "Home" && route.name !== "Settings");
-  const reused =
-    live.findLast((route) => showsDetail(route, detail)) ??
-    (page?.name === detail.name ? page : undefined);
+  // UIKit pops only the top screen, so a page over another one cannot stay once that one leaves.
+  const reused = page?.name === detail.name ? page : undefined;
   const routes = [
     home,
     reused ? { ...reused, params: detail.params } : { name: detail.name, params: detail.params },
@@ -108,7 +92,13 @@ export function workspaceDetailRouter<Action extends NavigationAction>(
   };
 }
 
-const DETAIL_NAMES: ReadonlySet<string> = new Set(Object.keys(IDENTITY));
+const DETAIL_NAMES: ReadonlySet<string> = new Set<WorkspaceDetail["name"]>([
+  "Thread",
+  "PullRequest",
+  "Issue",
+  "Bot",
+  "InboxItem",
+]);
 
 /** A link to a single page of the detail column selects it, like its list row would. */
 export function workspaceDetailLinkAction(

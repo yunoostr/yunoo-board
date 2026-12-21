@@ -153,6 +153,21 @@ function sameIssue(left: IssueSelection | undefined, right: Omit<IssueSelection,
   );
 }
 
+/** The page right above the list: the detail column's first screen. */
+function pageAboveList(routes: readonly RouteLike[]) {
+  return routes.find((route) => route.name !== "Home" && route.name !== "Settings");
+}
+
+/**
+ * The key a tab reopens `route` under. UIKit pops only the top screen, so a page shown over
+ * another one, like a task opened from a bot's page, cannot keep its screen once the page under
+ * it leaves: it reopens on a screen of its own.
+ */
+function reopenKey(routes: readonly RouteLike[], route: RouteLike | undefined) {
+  if (route?.key === undefined) return undefined;
+  return pageAboveList(routes) === route ? route.key : `${route.key}-alone`;
+}
+
 /**
  * The page each tab shows in a root route chain: the newest chat, pull request and issue, and
  * the Settings page directly above the Settings route. Returns `previous` when nothing changed.
@@ -163,6 +178,7 @@ export function workspaceSelectionsIn(
 ): WorkspaceSelections {
   let next = previous;
   const thread = routes.findLast((route) => route.name === "Thread");
+  const threadKey = reopenKey(routes, thread);
   const environmentId = stringParam(thread?.params, "environmentId");
   const threadId = stringParam(thread?.params, "threadId");
   if (
@@ -170,31 +186,32 @@ export function workspaceSelectionsIn(
     threadId &&
     (next.threads?.environmentId !== environmentId ||
       next.threads.threadId !== threadId ||
-      next.threads.key !== thread?.key ||
+      next.threads.key !== threadKey ||
       next.threadsDraft)
   ) {
     const { threadsDraft: _, ...rest } = next;
-    next = { ...rest, threads: { environmentId, threadId, key: thread?.key } };
+    next = { ...rest, threads: { environmentId, threadId, key: threadKey } };
   } else if (
-    thread?.key !== undefined &&
+    threadKey !== undefined &&
     !threadId &&
-    (next.threadsDraft?.key !== thread.key || next.threadsDraft.params !== thread.params)
+    (next.threadsDraft?.key !== threadKey || next.threadsDraft.params !== thread?.params)
   ) {
-    next = { ...next, threadsDraft: { key: thread.key, params: thread.params } };
+    next = { ...next, threadsDraft: { key: threadKey, params: thread?.params } };
   }
   const pullRequestRoute = routes.findLast((route) => route.name === "PullRequest");
   const pullRequest = pullRequestSelection(pullRequestRoute?.params);
+  const pullRequestKey = reopenKey(routes, pullRequestRoute);
   if (
     pullRequest &&
-    (!samePullRequest(next.pullRequests, pullRequest) ||
-      next.pullRequests?.key !== pullRequestRoute?.key)
+    (!samePullRequest(next.pullRequests, pullRequest) || next.pullRequests?.key !== pullRequestKey)
   ) {
-    next = { ...next, pullRequests: { ...pullRequest, key: pullRequestRoute?.key } };
+    next = { ...next, pullRequests: { ...pullRequest, key: pullRequestKey } };
   }
   const issueRoute = routes.findLast((route) => route.name === "Issue");
   const issue = issueSelection(issueRoute?.params);
-  if (issue && (!sameIssue(next.issues, issue) || next.issues?.key !== issueRoute?.key)) {
-    next = { ...next, issues: { ...issue, key: issueRoute?.key } };
+  const issueKey = reopenKey(routes, issueRoute);
+  if (issue && (!sameIssue(next.issues, issue) || next.issues?.key !== issueKey)) {
+    next = { ...next, issues: { ...issue, key: issueKey } };
   }
   const list = routes.findIndex((route) => route.name === "Settings");
   const page = list < 0 ? undefined : routes[list + 1];
@@ -238,11 +255,15 @@ function detailRoute(
   check: WorkspaceSelectionCheck,
   seedPullRequest?: (identity: Omit<PullRequestSelection, "key">) => object,
 ): RouteLike | undefined {
+  // Only the page above the list can stay on screen: see `reopenKey`.
+  const page = pageAboveList(state.routes);
+  const onScreen = (matches: (route: RouteLike) => boolean) =>
+    page && matches(page) ? page : undefined;
   if (tab === "bots") {
     const draft = selections.threadsDraft;
     if (draft) {
       return (
-        state.routes.find((route) => route.key === draft.key) ?? {
+        onScreen((route) => route.key === draft.key) ?? {
           key: draft.key,
           name: "Thread",
           params: draft.params as object | undefined,
@@ -252,7 +273,7 @@ function detailRoute(
     const thread = selections.threads;
     if (!thread || !check.thread(thread)) return undefined;
     return (
-      state.routes.find((route) => showsThread(route, thread)) ?? {
+      onScreen((route) => showsThread(route, thread)) ?? {
         key: thread.key,
         name: "Thread",
         params: { environmentId: thread.environmentId, threadId: thread.threadId },
@@ -263,7 +284,7 @@ function detailRoute(
     const issue = selections.issues;
     if (!issue || !check.issue(issue)) return undefined;
     return (
-      state.routes.find((route) => {
+      onScreen((route) => {
         const shown = route.name === "Issue" ? issueSelection(route.params) : undefined;
         return shown !== undefined && sameIssue(issue, shown);
       }) ?? { key: issue.key, name: "Issue", params: identityOf(issue) }
@@ -272,7 +293,7 @@ function detailRoute(
   const pullRequest = selections.pullRequests;
   if (!pullRequest || !check.pullRequest(pullRequest)) return undefined;
   return (
-    state.routes.find(
+    onScreen(
       (route) =>
         route.name === "PullRequest" &&
         samePullRequest(pullRequestSelection(route.params), pullRequest),
