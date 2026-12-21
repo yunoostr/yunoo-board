@@ -3,6 +3,7 @@ import {
   type BotId,
   type BotMessage,
   type EnvironmentId,
+  type OrchestrationV2Notification,
   isListedThreadLineage,
   threadIssueKeyOf,
   type ThreadId,
@@ -24,6 +25,19 @@ const ACTIVE_RUN_STATUSES = new Set(["preparing", "queued", "starting", "running
 /** Whether the thread has a run under way: what Stop on a bot's launched thread stops. */
 export const hasActiveRun = (thread: Pick<BotThread, "runtime">): boolean =>
   thread.runtime != null && ACTIVE_RUN_STATUSES.has(thread.runtime.status);
+
+/**
+ * What a report from a thread a bot's main chat started says: it finished, failed, or waits for
+ * you; once nothing waits in it any more, that it was waiting.
+ */
+export function childThreadReport(
+  outcome: OrchestrationV2Notification["outcome"],
+  thread: Pick<BotThread, "hasPendingUserInput" | "hasPendingApprovals">,
+): "finished" | "failed" | "waiting" | "waited" {
+  if (outcome === "failed") return "failed";
+  if (outcome !== "updated") return "finished";
+  return thread.hasPendingUserInput || thread.hasPendingApprovals ? "waiting" : "waited";
+}
 
 /**
  * The bot's threads in this environment, settled ones included; archived and deleted ones are out.

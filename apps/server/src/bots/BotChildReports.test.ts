@@ -112,6 +112,7 @@ const createThread = (
       threadId,
       messageId: MessageId.make(`message:${threadId}`),
       text: prompt,
+      ...(spawnedBy === undefined ? {} : { senderThreadId: spawnedBy }),
       attachments: [],
       dispatchMode: { type: "start_immediately" },
       createdBy: spawnedBy === undefined ? "user" : "agent",
@@ -133,43 +134,19 @@ const runEnded = (run: OrchestrationV2Run, status: "completed" | "failed" | "int
     } satisfies OrchestrationV2DomainEvent;
   });
 
-const reports = Effect.gen(function* () {
-  const projections = yield* ProjectionStore.ProjectionStoreV2;
-  return (yield* projections.getThreadRecords(main, ["messages"])).messages.filter(
-    (message) => message.notification !== undefined,
-  );
-});
-
-it.effect("reports a question and a finish from the main chat's threads, and wakes the bot", () =>
+/** A pending question in `run`, then its card. */
+const asked = (run: OrchestrationV2Run, requestId: RuntimeRequestId) =>
   Effect.gen(function* () {
-    const projections = yield* ProjectionStore.ProjectionStoreV2;
-    const eventSink = yield* EventSink.EventSinkV2;
-    const reactor = yield* BotChildReports.BotChildReports;
     const now = yield* DateTime.now;
-    const mainRun = yield* createThread(main, "Hugo", undefined, "Split BOU-12");
-    const clamp = ThreadId.make("thread:clamp");
-    const keyboard = ThreadId.make("thread:keyboard");
-    const clampRun = yield* createThread(clamp, "Clamp the year tab", main, "Clamp the years");
-    const keyboardRun = yield* createThread(keyboard, "Keyboard in the year tab", main, "Keys");
-    // A thread Hugo opened from another of his threads does not report to his main chat.
-    const elsewhere = yield* createThread(
-      ThreadId.make("thread:elsewhere"),
-      "Elsewhere",
-      clamp,
-      "Other work",
-    );
-
-    // Keyboard asks a question.
-    const requestId = RuntimeRequestId.make("request:keyboard");
     const question = {
-      id: EventId.make("event:keyboard-question"),
+      id: EventId.make(`event:${requestId}`),
       type: "runtime-request.updated",
-      threadId: keyboard,
-      runId: keyboardRun.id,
+      threadId: run.threadId,
+      runId: run.id,
       occurredAt: now,
       payload: {
         id: requestId,
-        nodeId: keyboardRun.rootNodeId!,
+        nodeId: run.rootNodeId!,
         providerTurnId: null,
         nativeRequestRef: null,
         kind: "user_input",
@@ -180,17 +157,17 @@ it.effect("reports a question and a finish from the main chat's threads, and wak
       },
     } satisfies OrchestrationV2DomainEvent;
     const card = {
-      id: EventId.make("event:keyboard-card"),
+      id: EventId.make(`event:${requestId}:card`),
       type: "turn-item.updated",
-      threadId: keyboard,
-      runId: keyboardRun.id,
-      nodeId: keyboardRun.rootNodeId!,
+      threadId: run.threadId,
+      runId: run.id,
+      nodeId: run.rootNodeId!,
       occurredAt: now,
       payload: {
-        id: TurnItemId.make("item:keyboard-card"),
-        threadId: keyboard,
-        runId: keyboardRun.id,
-        nodeId: keyboardRun.rootNodeId!,
+        id: TurnItemId.make(`item:${requestId}`),
+        threadId: run.threadId,
+        runId: run.id,
+        nodeId: run.rootNodeId!,
         providerThreadId: null,
         providerTurnId: null,
         nativeItemRef: null,
@@ -213,6 +190,63 @@ it.effect("reports a question and a finish from the main chat's threads, and wak
         ],
       },
     } satisfies OrchestrationV2DomainEvent;
+    return [question, card] as const;
+  });
+
+/** Writes `events` and hands them to the reactor, as the event stream would. */
+const play = (...events: ReadonlyArray<OrchestrationV2DomainEvent>) =>
+  Effect.gen(function* () {
+    yield* (yield* EventSink.EventSinkV2).write({ events });
+    const reactor = yield* BotChildReports.BotChildReports;
+    for (const event of events) yield* reactor.handle(event);
+  });
+
+/** A message to `threadId`, from the main chat or, without `from`, from the user. */
+const send = (threadId: ThreadId, text: string, from?: ThreadId) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`send:${threadId}:${text}`),
+      threadId,
+      messageId: MessageId.make(`message:${threadId}:${text}`),
+      text,
+      ...(from === undefined ? {} : { senderThreadId: from }),
+      attachments: [],
+      dispatchMode: { type: "queue_after_active" },
+      createdBy: from === undefined ? "user" : "agent",
+      creationSource: from === undefined ? "web" : "mcp",
+    });
+  });
+
+const reports = Effect.gen(function* () {
+  const projections = yield* ProjectionStore.ProjectionStoreV2;
+  return (yield* projections.getThreadRecords(main, ["messages"])).messages.filter(
+    (message) => message.notification !== undefined,
+  );
+});
+
+it.effect("reports a question and a finish from the main chat's threads, and wakes the bot", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const eventSink = yield* EventSink.EventSinkV2;
+    const reactor = yield* BotChildReports.BotChildReports;
+    const mainRun = yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const clamp = ThreadId.make("thread:clamp");
+    const keyboard = ThreadId.make("thread:keyboard");
+    const clampRun = yield* createThread(clamp, "Clamp the year tab", main, "Clamp the years");
+    const keyboardRun = yield* createThread(keyboard, "Keyboard in the year tab", main, "Keys");
+    // A thread Hugo opened from another of his threads does not report to his main chat.
+    const elsewhere = yield* createThread(
+      ThreadId.make("thread:elsewhere"),
+      "Elsewhere",
+      clamp,
+      "Other work",
+    );
+
+    // Keyboard asks a question.
+    const requestId = RuntimeRequestId.make("request:keyboard");
+    const [question, card] = yield* asked(keyboardRun, requestId);
     // The request comes before its card: the report waits for the card, to show the question.
     yield* eventSink.write({ events: [question] });
     yield* reactor.handle(question);
@@ -290,5 +324,115 @@ it.effect("reports a failure, and nothing for a thread the user stopped", () =>
         },
       ],
     );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("reports no finish while the thread has work left, and nothing to an archived chat", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const busy = ThreadId.make("thread:busy");
+    const busyRun = yield* createThread(busy, "Busy", main, "First part");
+    // A second message waits behind the first turn: the thread has not finished.
+    yield* send(busy, "Second part", main);
+    assert.isTrue(
+      (yield* projections.getThreadRecords(busy, ["runs"])).runs.some(
+        (run) => run.status === "queued",
+      ),
+    );
+    yield* play(yield* runEnded(busyRun, "completed"));
+    assert.lengthOf(yield* reports, 0);
+
+    const late = ThreadId.make("thread:late");
+    const lateRun = yield* createThread(late, "Late", main, "Work");
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("archive:main"),
+      threadId: main,
+    });
+    yield* play(...(yield* asked(lateRun, RuntimeRequestId.make("request:late"))));
+    yield* play(yield* runEnded(lateRun, "completed"));
+    assert.lengthOf(yield* reports, 0);
+    assert.lengthOf(
+      (yield* projections.getThreadRecords(main, ["runs"])).runs.filter(
+        (run) => run.status === "queued",
+      ),
+      0,
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("a turn the user leads in the thread wakes no one, but its question still does", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const worker = ThreadId.make("thread:worker");
+    const first = yield* createThread(worker, "Worker", main, "Work");
+    yield* play(yield* runEnded(first, "completed"));
+    assert.lengthOf(yield* reports, 1);
+
+    // The user opens the thread and leads a turn there.
+    yield* send(worker, "Also rename the tab");
+    const userRun = (yield* projections.getThreadRecords(worker, ["runs"])).runs.at(-1)!;
+    const [question, card] = yield* asked(userRun, RuntimeRequestId.make("request:worker"));
+    yield* play(question, card);
+    yield* play({
+      ...question,
+      id: EventId.make("event:worker-answered"),
+      payload: { ...question.payload, status: "resolved", resolvedAt: yield* DateTime.now },
+    });
+    yield* play(yield* runEnded(userRun, "completed"));
+    yield* play(yield* runEnded(userRun, "failed"));
+    assert.deepEqual((yield* reports).map((message) => message.notification?.outcome).toSorted(), [
+      "completed",
+      "updated",
+    ]);
+
+    // The main chat writes to it again: its turn reports.
+    yield* send(worker, "Now the tests", main);
+    const botRun = (yield* projections.getThreadRecords(worker, ["runs"])).runs.at(-1)!;
+    yield* play(yield* runEnded(botRun, "completed"));
+    assert.lengthOf(yield* reports, 3);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("cancels a queued waiting report once its question is answered", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const mainRun = yield* createThread(main, "Hugo", undefined, "Split BOU-12");
+    const asking = ThreadId.make("thread:asking");
+    const askingRun = yield* createThread(asking, "Asking", main, "Work");
+    const requestId = RuntimeRequestId.make("request:asking");
+    const [question, card] = yield* asked(askingRun, requestId);
+    yield* play(question, card);
+    const report = (yield* reports)[0]!;
+    const queued = () =>
+      projections
+        .getThreadRecords(main, ["runs"])
+        .pipe(Effect.map(({ runs }) => runs.find((run) => run.userMessageId === report.id)));
+    // Hugo is still at work, so the report waits in line.
+    assert.equal((yield* queued())?.status, "queued");
+
+    const now = yield* DateTime.now;
+    yield* play({
+      ...question,
+      id: EventId.make("event:asking-answered"),
+      payload: { ...question.payload, status: "resolved", resolvedAt: now },
+    });
+    yield* orchestrator.dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("interrupt:main"),
+      threadId: main,
+      runId: mainRun.id,
+    });
+    // Hugo's turn ends; the queue moves on, as the run-end reaction starts it.
+    yield* orchestrator.dispatch({
+      type: "queue.resume",
+      commandId: CommandId.make("resume:main"),
+      threadId: main,
+    });
+    assert.equal((yield* queued())?.status, "cancelled");
   }).pipe(Effect.provide(layerTest)),
 );

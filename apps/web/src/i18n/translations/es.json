@@ -9215,6 +9215,7 @@
   ],
   "1b1131295f62c44c": "El proceso del proveedor ya no existe. Interrumpe o reinicia el hilo secundario para responder.",
   "1c3a3b1e66f6a803": [["title"], " te está esperando"],
+  "76e9951ca6cbb607": [["title"], " te estaba esperando"],
   "c330893fdf28e9a1": [["title"], " falló"],
   "ab3334726d49d9c4": [["title"], " terminó"],
   "c93a9e02cc5ca579": ["Detener ", ["title"]],

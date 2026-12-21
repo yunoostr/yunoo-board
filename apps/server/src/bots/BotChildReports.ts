@@ -1,6 +1,5 @@
 import {
   CommandId,
-  MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
@@ -8,6 +7,7 @@ import {
   type ThreadId,
 } from "@yunoo/contracts";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -42,14 +42,39 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const bots = yield* Bots.Bots;
 
-  /** The main chat that started `thread`, or null when no bot's main chat did. */
+  /**
+   * The main chat that started `thread`, or null when no bot's main chat did or that chat is
+   * archived or deleted: nothing is posted to it then, and the bot is not woken.
+   */
   const mainChatOf = Effect.fnUntraced(function* (thread: OrchestrationV2AppThread) {
     const parentId = thread.spawnedBy?.threadId;
     if (parentId === undefined || thread.botId === undefined || thread.deletedAt !== null) {
       return null;
     }
     const bot = yield* bots.get(thread.botId);
-    return bot.mainThreadId === parentId ? parentId : null;
+    if (bot.mainThreadId !== parentId) return null;
+    const main = yield* projections.getThreadShell(parentId);
+    return main === null || main.archivedAt !== null || main.deletedAt !== null ? null : parentId;
+  });
+
+  /**
+   * Whether the main chat leads the thread's work: its latest message from a person or a thread
+   * came from the main chat. A turn the user leads in the thread itself, after opening it, does
+   * not wake the bot.
+   */
+  const ledByMainChat = Effect.fnUntraced(function* (threadId: ThreadId, mainThreadId: ThreadId) {
+    const { messages } = yield* projections.getThreadRecords(threadId, ["messages"], {
+      messageRoles: ["user"],
+    });
+    const lead = messages
+      .filter(
+        (message) =>
+          message.senderThreadId === mainThreadId ||
+          (message.senderThreadId === undefined && message.createdBy === "user"),
+      )
+      .toSorted((a, b) => DateTime.toEpochMillis(a.createdAt) - DateTime.toEpochMillis(b.createdAt))
+      .at(-1);
+    return lead?.senderThreadId === mainThreadId;
   });
 
   const report = (input: {
@@ -62,12 +87,11 @@ const make = Effect.gen(function* () {
     readonly detail: string;
     readonly text: string;
   }) => {
-    const key = `${input.child.id}:${input.key}`;
     return engine.dispatch({
       type: "message.dispatch",
-      commandId: CommandId.make(`server:bot-child-report:${key}`),
+      commandId: CommandId.make(`server:bot-child-report:${input.child.id}:${input.key}`),
       threadId: input.mainThreadId,
-      messageId: MessageId.make(`message:bot-child-report:${key}`),
+      messageId: Orchestrator.botChildReportMessageId(input.child.id, input.key),
       text: input.text,
       notification: {
         source: { kind: "subagent", childThreadId: input.child.id },
@@ -89,7 +113,7 @@ const make = Effect.gen(function* () {
         if (status !== "completed" && status !== "failed") return;
         const child = yield* projections.getThread(event.threadId);
         const mainThreadId = yield* mainChatOf(child);
-        if (mainThreadId === null) return;
+        if (mainThreadId === null || !(yield* ledByMainChat(child.id, mainThreadId))) return;
         const title = child.title;
         const link = `Read it with yunoo_thread_read, threadId ${child.id}`;
         if (status === "failed") {
@@ -111,6 +135,9 @@ const make = Effect.gen(function* () {
           { runtimeRequestStatuses: ["pending"] },
         );
         if (runtimeRequests.length > 0) return;
+        // A queued message, a task or a command still at work: the thread has not finished, as
+        // delegate_task reads it.
+        if (yield* engine.delegatedTaskResultPending(child.id)) return;
         const { messages } = yield* projections.getThreadRecords(child.id, ["messages"], {
           messageRoles: ["assistant"],
           recentMessageLimit: 1,

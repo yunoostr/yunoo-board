@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@yunoo/client-runtime/environment";
-import { hasActiveRun } from "@yunoo/client-runtime/state/botStatus";
+import { childThreadReport, hasActiveRun } from "@yunoo/client-runtime/state/botStatus";
 import type { EnvironmentId, OrchestrationV2Notification, ThreadId } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
@@ -29,14 +29,23 @@ export function ChildThreadReportRow(props: {
   const shell = useThreadShell(scopeThreadRef(props.environmentId, props.childThreadId));
   if (shell?.source.spawnedBy?.threadId !== props.parentThreadId) return props.fallback;
   const title = shell.title;
-  const waiting = props.outcome === "updated";
-  const failed = props.outcome === "failed";
-  const label = waiting
-    ? gt`${{ title }} is waiting for you`
-    : failed
-      ? gt`${{ title }} failed`
-      : gt`${{ title }} finished`;
-  const Icon = waiting ? MessageCircleQuestionIcon : failed ? CircleAlertIcon : CircleCheckIcon;
+  const report = childThreadReport(props.outcome, shell);
+  const waiting = report === "waiting";
+  const failed = report === "failed";
+  const label =
+    report === "waiting"
+      ? gt`${{ title }} is waiting for you`
+      : report === "waited"
+        ? gt`${{ title }} was waiting for you`
+        : failed
+          ? gt`${{ title }} failed`
+          : gt`${{ title }} finished`;
+  const Icon =
+    waiting || report === "waited"
+      ? MessageCircleQuestionIcon
+      : failed
+        ? CircleAlertIcon
+        : CircleCheckIcon;
   const detail = props.detail?.trim().split("\n", 1)[0];
   return (
     <div

@@ -9260,6 +9260,7 @@
   ],
   "1b1131295f62c44c": "O processo do provedor não existe mais. Interrompa ou reinicie a thread filha para responder.",
   "1c3a3b1e66f6a803": [["title"], " está esperando por você"],
+  "76e9951ca6cbb607": [["title"], " estava esperando por você"],
   "c330893fdf28e9a1": [["title"], " falhou"],
   "ab3334726d49d9c4": [["title"], " terminou"],
   "c93a9e02cc5ca579": ["Parar ", ["title"]],
