@@ -59,17 +59,19 @@ Message times in the app are the Mac's clock when the data was staged.
 
 Same chain, with an iPad Pro 13" simulator (M4 or M5, iOS 26) instead of the iPhone, and
 `--device ipad`, which `capture.mjs` requires there so that it never writes over the iPhone
-captures. It installs the capture build (`YUNOO_SHOWCASE_CAPTURE_BUILD=1`, full screen only), so
-iPadOS draws no window handle. Before each language, so the app starts with no leftover state, reset
-the simulator (`xcrun simctl shutdown`, `erase`, then `boot`) and restart `stage.mjs`, so the
-"Working for …" durations stay short:
+captures. It installs the capture build (`YUNOO_SHOWCASE_CAPTURE_BUILD=1`, full screen only) and
+turns off iPadOS's windowed apps, so no window handle shows in the corner. Before each language, so
+the app starts with no leftover state, reset the simulator (`xcrun simctl shutdown`, `erase`, then
+`boot`) and restart `stage.mjs`, so the "Working for …" durations stay short:
 
 ```sh
 node apps/mobile/store/capture.mjs /tmp/store-stage-en --udid <ipad simulator> --metro 8081 --device ipad
 node apps/mobile/store/render.mjs --ipad en
 ```
 
-The iPad walk takes the inbox last: going back to the Bots tab after the inbox crashes the iPad build.
+The iPad series has a seventh capture, `07-bot-sheet`: a tap on a bot opens its main chat (Milo's,
+staged with one message), and its work row opens the bot's sheet. The decision and the working
+thread are opened from their bot's sheet.
 
 The demo servers report this Mac's real load: when the app shows its "machines are overloaded"
 notice, `capture.mjs` dismisses it for an hour, as a user would, before capturing.

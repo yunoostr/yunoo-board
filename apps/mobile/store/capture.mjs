@@ -58,6 +58,7 @@ const LABELS = {
     details: "Details",
     hideOneHour: "1 hour",
     tasks: { decision: ["Juno,", "Review PR #42"], working: ["Milo,", "Date picker years"] },
+    workRow: "1 thread",
   },
   fr: {
     environment: "Environnement :",
@@ -70,6 +71,7 @@ const LABELS = {
       decision: ["Juno,", "Relire la PR #42"],
       working: ["Milo,", "Années du sélecteur de date"],
     },
+    workRow: "1 fil",
   },
 }[lang];
 
@@ -100,7 +102,8 @@ async function waitFor(prefix, where = () => true, timeoutMs = 30_000) {
     if (found) return found;
     await sleep(1000);
   }
-  throw new Error(`Nothing labelled "${prefix}…" appeared on screen.`);
+  const shown = nodes().map(labelOf).filter(Boolean).join(" | ");
+  throw new Error(`Nothing labelled "${prefix}…" appeared on screen. Shown: ${shown}`);
 }
 const press = async (prefix, where, timeoutMs) => {
   const node = await waitFor(prefix, where, timeoutMs);
@@ -174,6 +177,12 @@ async function acceptAlerts(rounds = 4) {
 // A fresh app in the capture's language, dark, with Apple's status bar.
 simctl("spawn", UDID, "defaults", "write", "-g", "AppleLanguages", "-array", lang);
 simctl("spawn", UDID, "defaults", "write", "-g", "AppleLocale", lang === "fr" ? "fr_FR" : "en_US");
+if (IPAD) {
+  // iPadOS 26 draws a window handle in the corner of a windowed app: use full screen apps instead.
+  for (const key of ["SBChamoisWindowingEnabled", "SBMedusaMultitaskingEnabled"]) {
+    simctl("spawn", UDID, "defaults", "write", "com.apple.springboard", key, "-bool", "false");
+  }
+}
 // iOS reads its language at boot.
 try {
   device("close");
@@ -192,7 +201,7 @@ try {
 run("vp", ["run", "mobile:install", "ios", UDID], {
   cwd: REPO,
   stdio: "inherit",
-  // As in scripts/mobile-showcase.ts: full screen only, so iPadOS draws no window handle.
+  // As in scripts/mobile-showcase.ts: full screen only, in portrait.
   env: IPAD ? { ...env, YUNOO_SHOWCASE_CAPTURE_BUILD: "1" } : env,
 });
 simctl(
@@ -231,23 +240,37 @@ for (const machine of stage.machines) {
   await acceptAlerts();
 }
 
-// 1 · the bots of both machines. The iPad shows the list and the bot's page side by side.
+// 1 · the bots of both machines.
 await waitFor(LABELS.environment, isButton, 60_000);
 if (IPAD) {
+  // The iPad shows the list and, on the right, the main chat a tap on a bot opens.
   await sleep(3000);
+  await press(LABELS.tasks.working[0], isButton);
+  await waitFor(LABELS.workRow);
+  await capture("01-bots", 5000);
+  // 7 · the bot's sheet, from the work row over the composer.
+  await press(LABELS.workRow);
+  await waitFor(LABELS.tasks.working[1]);
+  await capture("07-bot-sheet");
+  // 3 and 2 · a thread at work, then one waiting for a merge decision, each from its bot's sheet.
+  await press(LABELS.tasks.working[1], isRow);
+  await capture("03-working", 6000);
   await press(LABELS.tasks.decision[0], isButton);
-  await waitFor(LABELS.tasks.decision[1], isRow);
-  await capture("01-bots", 3000);
+  await press(LABELS.workRow);
+  await press(LABELS.tasks.decision[1], isRow);
+  await capture("02-decision", 6000);
 } else {
   await capture("01-bots", 5000);
 }
 
 // 2 and 3 · a bot waiting for a merge decision, then one at work.
-for (const [name, [bot, task]] of [
-  ["02-decision", LABELS.tasks.decision],
-  ["03-working", LABELS.tasks.working],
-]) {
-  if (!IPAD || name === "03-working") await press(bot, isButton);
+for (const [name, [bot, task]] of IPAD
+  ? []
+  : [
+      ["02-decision", LABELS.tasks.decision],
+      ["03-working", LABELS.tasks.working],
+    ]) {
+  await press(bot, isButton);
   await press(task, isRow);
   // A tap during the bot page's entry animation can be lost: tap again while the row still shows.
   await sleep(3000);
@@ -255,7 +278,7 @@ for (const [name, [bot, task]] of [
     await press(task, isRow);
   }
   await capture(name, 6000);
-  if (!IPAD) await backToBots();
+  await backToBots();
 }
 
 async function inbox() {
@@ -278,6 +301,11 @@ async function environments() {
   await press(LABELS.environment, isButton);
   await capture("05-environments");
   await press(LABELS.addEnvironment, isButton);
+  // The iPad's sheet cuts its end: scroll it to show the Tailscale note under the address.
+  if (IPAD) {
+    await sleep(2000);
+    device("scroll", "down", "--pixels", "300");
+  }
   await capture("06-add-environment");
   if (IPAD) {
     // Both sheets stack: close the top one, then the picker under it.
@@ -296,7 +324,6 @@ async function environments() {
 }
 
 if (IPAD) {
-  // Going back to the Bots tab after the inbox crashes the iPad build (RNScreens "pop non-top screen"), so the inbox comes last.
   await environments();
   await inbox();
 } else {

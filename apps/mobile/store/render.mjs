@@ -45,7 +45,7 @@ const WIDTH = IPAD ? 2064 : 1320;
 const HEIGHT = IPAD ? 2752 : 2868;
 const SUBDIR = IPAD ? "ipad" : "";
 
-const [BLUE, TEAL, ORANGE, PINK, VIOLET, GREEN, , CREAM] = YUNOO_COLORS;
+const [BLUE, TEAL, ORANGE, PINK, VIOLET, GREEN, RED, CREAM] = YUNOO_COLORS;
 
 const kebab = (key) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const attrs = (props) =>
@@ -182,6 +182,16 @@ const CAPTURES = [
       [MILO, "idle", 300, -90, 2300, -12],
     ],
   },
+  {
+    // The bot's sheet over its main chat: only the iPad series has it, in its layout below.
+    name: "07-bot-sheet",
+    ipadOnly: true,
+    color: RED,
+    titles: {
+      en: "A bot's threads, at a glance.",
+      fr: "Les fils d'un bot, d'un coup d'œil.",
+    },
+  },
 ];
 
 // The iPad's layout: the same titles and colours, the tablet frame lower, faces on the side margins.
@@ -241,6 +251,15 @@ const IPAD_LAYOUT = {
       [NOVA, "idle", 280, 1776, 900, 12],
     ],
   },
+  "07-bot-sheet": {
+    deco: (c) =>
+      blob(pastel(c, 0.55), "width:1500px;left:-520px;top:1100px;transform:rotate(-12deg)") +
+      blob(pastel(c, 0.45), "width:1100px;right:-450px;bottom:-200px;transform:rotate(18deg)"),
+    faces: [
+      [MILO, "working", 430, -260, 1500, -10],
+      [JUNO, "waiting", 250, 1880, 2150, 12],
+    ],
+  },
   "06-add-environment": {
     deco: (c) =>
       `<div class="deco" style="left:-20%;right:-20%;top:1500px;bottom:-300px;border-radius:900px 900px 0 0;background:${pastel(c, 0.5)}"></div>`,
@@ -293,7 +312,7 @@ try {
   for (const lang of langs) {
     const out = NodePath.join(HERE, "final", lang, SUBDIR);
     NodeFS.mkdirSync(out, { recursive: true });
-    for (const capture of CAPTURES) {
+    for (const capture of CAPTURES.filter((entry) => IPAD || !entry.ipadOnly)) {
       if (!NodeFS.existsSync(NodePath.join(HERE, "raw", lang, SUBDIR, `${capture.name}.png`))) {
         console.warn(`skipped ${lang}/${capture.name}: no raw capture`);
         continue;
