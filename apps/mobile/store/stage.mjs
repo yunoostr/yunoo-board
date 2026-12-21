@@ -123,6 +123,8 @@ async function stageMachine(machine) {
       attachments: [],
       dispatchMode: { type: "start_immediately" },
     });
+    // Let the fake CLI answer before the next message.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
   }
   return { environment, project };
 }

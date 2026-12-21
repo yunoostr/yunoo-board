@@ -183,14 +183,34 @@ const CAPTURES = [
     ],
   },
   {
-    // The bot's sheet over its main chat: only the iPad series has it, in its layout below.
+    // A bot's main chat: the iPad shows it in 01-bots, next to the list.
+    name: "08-main-chat",
+    color: BLUE,
+    titles: {
+      en: "Talk to each bot in its own chat.",
+      fr: "Parlez à chaque bot dans son chat.",
+    },
+    deco: (c) => disc(pastel(c, 0.55), "left:-260px;top:1150px;width:1840px;height:1840px"),
+    faces: [
+      [MILO, "working", 480, -270, 1400, 10],
+      [OTTO, "done", 220, 1095, 2250, -10],
+    ],
+  },
+  {
+    // The bot's sheet over its main chat.
     name: "07-bot-sheet",
-    ipadOnly: true,
     color: RED,
     titles: {
       en: "A bot's threads, at a glance.",
       fr: "Les fils d'un bot, d'un coup d'œil.",
     },
+    deco: (c) =>
+      blob(pastel(c, 0.55), "width:1100px;left:-385px;top:880px;transform:rotate(-12deg)") +
+      blob(pastel(c, 0.45), "width:880px;right:-330px;bottom:-165px;transform:rotate(18deg)"),
+    faces: [
+      [MILO, "working", 480, -260, 1450, -10],
+      [JUNO, "waiting", 230, 1090, 2200, 12],
+    ],
   },
 ];
 
@@ -312,7 +332,7 @@ try {
   for (const lang of langs) {
     const out = NodePath.join(HERE, "final", lang, SUBDIR);
     NodeFS.mkdirSync(out, { recursive: true });
-    for (const capture of CAPTURES.filter((entry) => IPAD || !entry.ipadOnly)) {
+    for (const capture of CAPTURES) {
       if (!NodeFS.existsSync(NodePath.join(HERE, "raw", lang, SUBDIR, `${capture.name}.png`))) {
         console.warn(`skipped ${lang}/${capture.name}: no raw capture`);
         continue;
