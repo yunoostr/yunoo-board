@@ -46,7 +46,6 @@ import {
   type BotThread,
   type BotTask,
   botTasks,
-  isSubagentThread,
   botThreads,
   botsWaitedOn,
   isWaiting,
@@ -144,13 +143,9 @@ function BotThreadButton(props: {
             <CornerDownRightIcon aria-hidden className="size-3 shrink-0" />
             {/* A flex row ellipsizes no bare text: the label needs its own box. */}
             <span className="truncate">
-              {!isSubagentThread(thread)
-                ? props.orphanOf.parentTitle === null
-                  ? gt`Started by another thread`
-                  : gt`Started by ${{ title: props.orphanOf.parentTitle }}`
-                : props.orphanOf.parentTitle === null
-                  ? gt`Subagent`
-                  : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
+              {props.orphanOf.parentTitle === null
+                ? gt`Subagent`
+                : gt`Subagent of ${{ title: props.orphanOf.parentTitle }}`}
             </span>
           </span>
         )}
@@ -188,7 +183,7 @@ function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
   );
 }
 
-/** A task and its subagents and workers: folded unless one of them waits for you, or the user opened it. */
+/** A task and its subagents: folded unless one of them waits for you, or the user opened it. */
 function BotTaskRow(props: {
   task: BotTask;
   waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
@@ -266,7 +261,7 @@ function BotRow(props: {
   bot: Bot;
   /** True when the bots span several environments: the row then names its own. */
   showEnvironment: boolean;
-  /** The bot's tasks still in progress, subagents and workers under their parent. */
+  /** The bot's tasks still in progress, subagents under their parent, workers beside it. */
   tasks: ReadonlyArray<BotTask>;
   /** All the bot's threads, settled ones too: a run that just ended still moves its face. */
   allThreads: ReadonlyArray<BotThread>;
