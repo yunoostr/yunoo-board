@@ -69,9 +69,26 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
  * both as plain text. The excerpt is empty when the bot wrote nothing more than the question.
  */
 export function inboxRowText(item: InboxItem, question: string) {
+  if (item.kind === "task-done" && item.result.trim() !== "" && question === item.summary) {
+    // The server cuts a long first line, maybe inside a link: read the report itself.
+    const report = item.result.trim();
+    const lineEnd = report.indexOf("\n");
+    return {
+      title: markdownExcerpt(lineEnd === -1 ? report : report.slice(0, lineEnd)),
+      excerpt: lineEnd === -1 ? "" : markdownExcerpt(report.slice(lineEnd + 1)),
+    };
+  }
   const title = markdownExcerpt(question);
-  // A report's summary is its first line: the excerpt goes on with the rest.
-  const body = markdownExcerpt(item.kind === "task-done" ? item.result : item.summary);
-  const excerpt = body.startsWith(title) ? body.slice(title.length).trim() : body;
-  return { title, excerpt };
+  const body = markdownExcerpt(item.summary);
+  return { title, excerpt: body === title ? "" : body };
+}
+
+/**
+ * The heading of an item's page, in plain text. A report reads under its title: its summary is
+ * its first line, cut by the server, and the report below shows it whole.
+ */
+export function inboxReportHeading(item: InboxItem, question: string) {
+  return item.kind === "task-done" && item.result.trim() !== ""
+    ? item.title
+    : markdownExcerpt(question);
 }

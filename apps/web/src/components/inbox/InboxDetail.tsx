@@ -1,4 +1,5 @@
 import type { Bot, BotId, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T } from "gt-react";
 
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
@@ -169,10 +170,10 @@ export function InboxDetail(props: {
   // An item without an ask keeps its title as the heading and its summary as the context.
   const heading =
     decision !== null ? `${decision}.` : item.ask === undefined ? item.title : ask.question;
-  // A report's summary is the first line of the report shown below it.
+  // A report's summary is its first line, cut by the server: the report below shows it whole.
   const showContext =
     item.doneAt === null &&
-    !(item.kind === "task-done" && item.result.trim().startsWith(context.trim())) &&
+    !(item.kind === "task-done" && item.result.trim() !== "") &&
     context.trim() !== "" &&
     context.trim() !== heading.trim();
   const bots =
@@ -221,7 +222,7 @@ export function InboxDetail(props: {
               <T>Open thread</T>
             </TooltipPopup>
           </Tooltip>
-          <h2 className="text-lg font-semibold">{heading}</h2>
+          <h2 className="text-lg font-semibold">{markdownExcerpt(heading)}</h2>
           {showContext ? (
             <ChatMarkdown
               text={context}

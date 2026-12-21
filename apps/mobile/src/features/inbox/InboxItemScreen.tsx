@@ -1,5 +1,9 @@
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { inboxAskText, inboxDecisionText } from "@yunoo/client-runtime/state/inbox";
+import {
+  inboxAskText,
+  inboxDecisionText,
+  inboxReportHeading,
+} from "@yunoo/client-runtime/state/inbox";
 import {
   type EnvironmentId,
   type InboxItem,
@@ -81,11 +85,11 @@ function DoneState(props: { readonly environmentId: EnvironmentId; readonly item
   return (
     <View className={`gap-2 ${PAGE_PADDING}`}>
       <Text accessibilityRole="header" className="font-yunoo-bold text-3xl">
-        {decision ?? question}
+        {markdownExcerpt(decision ?? question)}
       </Text>
       {decision === null ? null : (
         <Text textRole="body" className="text-foreground-muted">
-          {question}
+          {markdownExcerpt(question)}
         </Text>
       )}
       {item.doneAt === null ? null : (
@@ -97,7 +101,6 @@ function DoneState(props: { readonly environmentId: EnvironmentId; readonly item
   );
 }
 
-/** An update tells what happened: the heading, then what the bot reported. */
 /** What a bot reports, or what changed: its first line in large type, then the whole text. */
 export function InboxReport(props: {
   readonly environmentId: EnvironmentId;
@@ -114,10 +117,7 @@ export function InboxReport(props: {
   return (
     <View className={`gap-2 ${PAGE_PADDING}`}>
       <Text accessibilityRole="header" className="font-yunoo-bold text-3xl">
-        {/* A report's summary is its first line, shown in the report below. */}
-        {item.kind === "task-done" && item.summary !== "" && item.result.startsWith(item.summary)
-          ? item.title
-          : markdownExcerpt(inboxAskText(item, botName, m).question)}
+        {inboxReportHeading(item, inboxAskText(item, botName, m).question)}
       </Text>
       {detail.trim() === "" ? null : (
         <SelectableMarkdownText

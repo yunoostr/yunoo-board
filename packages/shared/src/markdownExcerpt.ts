@@ -26,11 +26,16 @@ function nodeText(node: Nodes): string {
     case "image":
       return node.alt ?? "";
     case "html":
-      return "";
+      // "Promise<void>" or "<Foo>" in a sentence reads as written.
+      return node.value;
     case "link": {
       const label = node.children.map(nodeText).join("");
-      // A bare URL is its own label: the domain says enough in one line.
-      return label === node.url || `mailto:${label}` === node.url ? urlDomain(node.url) : label;
+      // A bare URL, with or without its protocol ("www.acme.dev/a"), is its own label: the
+      // domain says enough in one line.
+      const bare =
+        label === node.url ||
+        [`http://${label}`, `https://${label}`, `mailto:${label}`].includes(node.url);
+      return bare ? urlDomain(node.url) : label;
     }
     case "break":
       return " ";

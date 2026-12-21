@@ -2,7 +2,9 @@ import { InboxItem } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { expect, it } from "vite-plus/test";
 
-import { inboxRowText } from "./inboxAsk.ts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
+
+import { inboxReportHeading, inboxRowText } from "./inboxAsk.ts";
 
 const decode = Schema.decodeSync(InboxItem);
 const base = {
@@ -55,4 +57,41 @@ it("gives the context of a question as its excerpt", () => {
   });
   expect(inboxRowText(item, "Je publie **B004** ?").title).toBe("Je publie B004 ?");
   expect(inboxRowText(item, "Je publie B004 ?").excerpt).toContain("Aperçu : countact.fr Angle");
+});
+
+it("reads a report whose first line the server cut, even inside a link", () => {
+  const first = `Article neuf B004 : ${"les vérifications périodiques d'un ERP, ".repeat(4)}voir [l'aperçu](https://countact.fr/fr/blog/preview/erp).`;
+  expect(first.length).toBeGreaterThan(200);
+  const item = decode({
+    ...base,
+    kind: "task-done",
+    // As the server clips the summary: 199 characters and an ellipsis.
+    summary: `${first.slice(0, 199)}…`,
+    result: `${first}\n\n- Angle : la SERP donne déjà le tableau.`,
+  });
+  const row = inboxRowText(item, item.summary);
+  expect(row.title).toBe(markdownExcerpt(first));
+  expect(row.title).toContain("voir l'aperçu.");
+  expect(row.title).not.toContain("](");
+  expect(row.excerpt).toBe("Angle : la SERP donne déjà le tableau.");
+});
+
+it("heads a report's page with its title and any other page with its question in plain text", () => {
+  const report = decode({
+    ...base,
+    kind: "task-done",
+    summary: "**B004**…",
+    result: "**B004** is out.",
+  });
+  const question = decode({
+    ...base,
+    kind: "question",
+    summary: "",
+    requestId: "r1",
+    questions: [],
+  });
+  expect(inboxReportHeading(report, report.summary)).toBe("Bilan 2026-12-21");
+  expect(inboxReportHeading(question, "Do I publish **B004** on www.acme.dev?")).toBe(
+    "Do I publish B004 on acme.dev?",
+  );
 });
