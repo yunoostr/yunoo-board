@@ -197,16 +197,22 @@ export function inboxRowText(item: InboxItem, question: string) {
     // The server cuts a long first line, maybe inside a link: read the report itself.
     const report = item.result.trim();
     const lineEnd = report.indexOf("\n");
+    const title = markdownExcerpt(lineEnd === -1 ? report : report.slice(0, lineEnd));
+    // A report that opens with a code block or a rule has no first line to read.
+    if (title === "") return { title: item.title, excerpt: markdownExcerpt(report) };
     return {
-      title: markdownExcerpt(lineEnd === -1 ? report : report.slice(0, lineEnd)),
+      title,
       excerpt: lineEnd === -1 ? "" : markdownExcerpt(report.slice(lineEnd + 1)),
     };
   }
-  const title = markdownExcerpt(question);
-  // A question's excerpt is the context its page shows above the questions.
+  const title = markdownExcerpt(question) || item.title;
+  // A question's excerpt is the context its page shows: around all questions, then the first's own.
+  const parts = item.kind === "question" ? userInputQuestionParts(item.questions) : null;
   const context =
-    item.kind === "question"
-      ? (inboxQuestionContext(item, userInputQuestionParts(item.questions)) ?? "")
+    item.kind === "question" && parts !== null
+      ? [inboxQuestionContext(item, parts), parts.questions[0]?.context ?? null]
+          .filter((text) => text !== null)
+          .join("\n\n")
       : item.summary;
   const body = markdownExcerpt(context);
   return { title, excerpt: body === title ? "" : body };

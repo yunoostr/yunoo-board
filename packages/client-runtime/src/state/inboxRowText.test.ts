@@ -1,6 +1,6 @@
 import { InboxItem } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
-import { expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 
@@ -117,6 +117,51 @@ it("lists a question as the real question, then the context its page shows", () 
   });
   expect(inboxRowText(item, inboxAskText(item, () => null).question)).toEqual({
     title: "Do I start the remaining tickets?",
-    excerpt: "Where things stand: COU-876 has no thread.",
+    // The bot's message, then the context the question carries before it.
+    excerpt:
+      "Where things stand: COU-876 has no thread. COU-875 is merged (PR #367). No Firefox ticket is running.",
   });
 });
+
+describe("a question whose context sits in its text", () => {
+  const ask = (header: string, text: string) =>
+    decode({
+      ...base,
+      kind: "question",
+      summary: "",
+      requestId: "r1",
+      ask: { type: "answer" },
+      // As ClaudeAdapterV2 maps AskUserQuestion: the question text is its id.
+      questions: [
+        { id: text, header, question: text, options: [{ label: "Oui", description: "Oui" }] },
+      ],
+    });
+  const row = (item: InboxItem) => inboxRowText(item, inboxAskText(item, () => null).question);
+
+  it("lists the question at the end of the report, then the report", () => {
+    expect(row(ask("Publication", `${REPORT}\n\nJe publie B004 ?`))).toEqual({
+      title: "Je publie B004 ?",
+      excerpt: markdownExcerpt(REPORT),
+    });
+  });
+
+  it("lists the question in header, then the report in its text", () => {
+    expect(row(ask("Je publie B004 ?", REPORT))).toEqual({
+      title: "Je publie B004 ?",
+      excerpt: markdownExcerpt(REPORT),
+    });
+  });
+});
+
+it.each(["```\nnpm run build\n```\n\nThe build passes.", "---\n\nThe build passes."])(
+  "titles a report that opens with no line to read with the item's title: %s",
+  (result) => {
+    const item = decode({
+      ...base,
+      kind: "task-done",
+      summary: result.split("\n")[0] ?? "",
+      result,
+    });
+    expect(inboxRowText(item, item.summary).title).toBe("Bilan 2026-12-21");
+  },
+);
