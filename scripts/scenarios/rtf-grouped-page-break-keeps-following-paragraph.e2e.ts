@@ -13,7 +13,7 @@ test(
     await yunoo.project("demo", { "chapters.rtf": CHAPTERS });
     await yunoo.open();
     await yunoo.draft("demo");
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("chapters.rtf");
     await screen.getByRole("option", "chapters.rtf", { exact: false }).tap();
 

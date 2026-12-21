@@ -31,7 +31,7 @@ test(
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {
-      await browser.keyboard.press("Control+p");
+      await browser.keyboard.press("ControlOrMeta+p");
       await screen.getByPlaceholder("Search files…").fill(name);
       await screen.getByRole("option", name, { exact: false }).tap();
       await screen

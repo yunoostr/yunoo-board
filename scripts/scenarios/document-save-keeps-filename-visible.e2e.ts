@@ -19,7 +19,7 @@ test(
     await yunoo.open();
     await yunoo.draft("demo");
 
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill(filename);
     await screen.getByRole("option", filename, { exact: false }).tap();
     await screen.getByRole("button", "Save file", { exact: true }).waitFor();

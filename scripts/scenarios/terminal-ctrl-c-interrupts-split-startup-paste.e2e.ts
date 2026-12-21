@@ -118,8 +118,12 @@ test(
         return null;
       });
       await terminal.focus();
-      await browser.keyboard.press("Control+Shift+A");
-      await browser.keyboard.press("Control+Shift+C");
+      await browser.keyboard.press(
+        (await browser.evaluate(() => navigator.platform.startsWith("Mac")))
+          ? "Meta+a"
+          : "Control+Shift+A",
+      );
+      await browser.keyboard.press("ControlOrMeta+Shift+C");
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };
 

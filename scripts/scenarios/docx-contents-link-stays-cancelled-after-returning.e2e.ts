@@ -72,7 +72,7 @@ test(
     });
     await yunoo.open();
     await yunoo.draft("demo");
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("guide.docx");
     await screen.getByRole("option", "guide.docx", { exact: false }).tap();
     await browser.locator('html[data-docx-layout-held="true"]').waitFor({

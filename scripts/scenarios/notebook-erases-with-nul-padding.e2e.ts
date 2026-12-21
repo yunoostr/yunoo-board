@@ -31,7 +31,7 @@ test(
     await yunoo.open();
     await yunoo.draft("demo");
     await screen.getByTestId("composer-editor").waitFor();
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     const readme = screen.getByRole("option", /^README\.md/);
     await readme.waitFor();
     await screen.getByPlaceholder("Search files…").fill("results.ipynb");

@@ -32,7 +32,7 @@ test(
     await yunoo.project("demo", { "budget.xlsx": await workbook() });
     await yunoo.open();
     await yunoo.draft("demo");
-    await browser.keyboard.press("Control+p");
+    await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
     await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
     const grid = screen.getByRole("grid", "Overview");
