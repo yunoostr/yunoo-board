@@ -47,7 +47,7 @@ const DEMO_SESSION_ID = ProviderSessionId.make("demo-session");
 /** How long a bot "works" before its scripted answer lands. */
 export const DEMO_REPLY_DELAY_MS = 2_500;
 /** Where the demo's pull requests live: `.invalid` never resolves, so no link reaches a real site. */
-export const DEMO_GIT_HOST = "git.yunoo.invalid";
+const DEMO_GIT_HOST = "git.yunoo.invalid";
 
 type DemoItemBody =
   /** `messageId` is the client's own id for a message it sent, so its draft row resolves. */

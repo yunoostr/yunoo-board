@@ -283,20 +283,20 @@ describe("ConnectionDriver", () => {
       });
       const layerStores = Layer.mergeAll(
         Layer.succeed(ConnectionProfileStore.ConnectionProfileStore, {
-          get: () => Effect.succeed(Option.none()),
+          get: () => Effect.succeedNone,
           put: () => Effect.void,
           remove: () => Effect.void,
         }),
         Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
-          get: () => Effect.succeed(Option.none()),
+          get: () => Effect.succeedNone,
           put: () => Effect.void,
           remove: () => Effect.void,
         }),
         Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
-          bearerToken: Effect.succeed(Option.none()),
+          bearerToken: Effect.succeedNone,
         }),
         Layer.succeed(ClientCapabilities.ClientPresentation, {
-          metadata: { label: "Test Client", deviceType: "mobile", surface: "native" },
+          metadata: { label: "Test Client", deviceType: "mobile", surface: "mobile" },
         }),
         Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
           provision: () => Effect.die("unused"),
