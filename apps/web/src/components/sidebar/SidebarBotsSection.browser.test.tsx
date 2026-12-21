@@ -94,7 +94,14 @@ const props = {
   onOpenAll: vi.fn(),
   onOpenBot: vi.fn(),
   onOpenThread: vi.fn(),
-  onThreadContextMenu: vi.fn(),
+  threadActions: {
+    onContextMenu: vi.fn(),
+    renamingThreadKey: null,
+    renamingTitle: "",
+    onRenameTitleChange: vi.fn(),
+    onCommitRename: vi.fn(),
+    onCancelRename: vi.fn(),
+  },
   onCreateBot: vi.fn(),
   projectScope: null,
 };
@@ -411,7 +418,7 @@ const rightClick = (element: Element) =>
 
 it("opens the thread list's menu on a right-click on a bot thread", async () => {
   reset();
-  props.onThreadContextMenu.mockReset();
+  props.threadActions.onContextMenu.mockReset();
   menu.show.mockReset();
   shells.current = [task("parent")];
   await using screen = await render(
@@ -421,7 +428,7 @@ it("opens the thread list's menu on a right-click on a bot thread", async () => 
   );
   await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
   rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
-  expect(props.onThreadContextMenu).toHaveBeenCalledWith(
+  expect(props.threadActions.onContextMenu).toHaveBeenCalledWith(
     { environmentId: ENV, threadId: "parent" },
     expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
     expect.anything(),

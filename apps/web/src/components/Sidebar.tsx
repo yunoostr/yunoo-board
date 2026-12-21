@@ -1160,6 +1160,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       ? scopedThreadKey(renamingThreadRef)
       : null;
   const [renamingTitle, setRenamingTitle] = useState("");
+  const [renamingInBots, setRenamingInBots] = useState(false);
   const renamingOriginalTitleRef = useRef("");
   const settlingThreadKeysRef = useRef(new Set<string>());
   const threadListRef = useRef<HTMLUListElement | null>(null);
@@ -1771,12 +1772,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
 
   // The ref write stops the compiler memoizing this, and every row receives it.
-  const startThreadRename = useStableCallback((threadRef: ScopedThreadRef, title: string) => {
-    if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
-    setRenamingThreadRef(threadRef);
-    setRenamingTitle(title);
-    renamingOriginalTitleRef.current = title;
-  });
+  const startThreadRename = useStableCallback(
+    (threadRef: ScopedThreadRef, title: string, inBots?: boolean) => {
+      if (!readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope)) return;
+      setRenamingThreadRef(threadRef);
+      // A bot thread can show in both lists: only the row the rename started from edits.
+      setRenamingInBots(inBots === true);
+      setRenamingTitle(title);
+      renamingOriginalTitleRef.current = title;
+    },
+  );
   const cancelThreadRename = () => setRenamingThreadRef(null);
   const commitThreadRename = (threadRef: ScopedThreadRef, title: string) => {
     const originalTitle = renamingOriginalTitleRef.current;
@@ -3112,26 +3117,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threadRef: ScopedThreadRef,
       position: { x: number; y: number },
       source: ContextMenuSource,
-      fromSearch = false,
+      /** Search results and bot threads are not selectable rows: they act on their own thread. */
+      row: "list" | "search" | "bot" = "list",
     ) => {
       void (async () => {
         const api = readLocalApi();
         if (!api) return;
         const threadKey = scopedThreadKey(threadRef);
         const selectionState = useThreadSelectionStore.getState();
-        // Search results are not selectable rows, so they always act on their own thread.
         if (
-          !fromSearch &&
+          row === "list" &&
           selectionState.hasSelection() &&
           selectionState.selectedThreadKeys.has(threadKey)
         ) {
           await handleMultiSelectContextMenu(position, source);
           return;
         }
-        // Search results also reach threads in collapsed shelves, which are not rendered rows.
+        // Search results reach threads in collapsed shelves, and bot rows threads the list leaves
+        // out (subagents, or every bot thread when the list hides them): none is a rendered row.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          readThreadShell(threadRef);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3200,7 +3207,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 threadCanStartHandoff(thread.handoff) &&
                 readCanMoveThreads(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
-              canRename: !fromSearch,
+              canRename: row !== "search",
               canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
               isPoppedOut: wasPoppedOut,
               supports: {
@@ -3348,7 +3355,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           }
           case "rename":
-            startThreadRename(threadRef, thread.title);
+            startThreadRename(threadRef, thread.title, row === "bot");
             return;
           case "move-workspace":
             openThreadWorkspaceDialog(threadRef, "project");
@@ -3457,10 +3464,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       })();
     },
   );
-  // Search results and bot threads are not selectable rows: they always act on their own thread.
-  const handleOwnThreadContextMenu = useStableCallback(
+  const handleSearchResultContextMenu = useStableCallback(
     (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>
-      handleThreadContextMenu(threadRef, position, source, true),
+      handleThreadContextMenu(threadRef, position, source, "search"),
+  );
+  const handleBotThreadContextMenu = useStableCallback(
+    (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>
+      handleThreadContextMenu(threadRef, position, source, "bot"),
   );
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
@@ -3883,7 +3893,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 });
               }}
               onOpenThread={(threadRef) => void navigateToThread(threadRef)}
-              onThreadContextMenu={handleOwnThreadContextMenu}
+              threadActions={{
+                onContextMenu: handleBotThreadContextMenu,
+                renamingThreadKey: renamingInBots ? renamingThreadKey : null,
+                renamingTitle,
+                onRenameTitleChange: setRenamingTitle,
+                onCommitRename: commitThreadRename,
+                onCancelRename: cancelThreadRename,
+              }}
             />
           </SidebarGroup>
         }
@@ -3953,7 +3970,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           setActiveSearchResultIndex(index);
                         }}
                         onSelect={() => selectThreadSearchResult(thread)}
-                        onContextMenu={handleOwnThreadContextMenu}
+                        onContextMenu={handleSearchResultContextMenu}
                         onFileDropThreads={handleThreadFileDrop}
                       />
                     );
@@ -4168,8 +4185,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onRenameTitleChange={setRenamingTitle}
                           onCommitRename={commitThreadRename}
                           onCancelRename={cancelThreadRename}
-                          isRenaming={renamingThreadKey === threadKey}
-                          renamingTitle={renamingThreadKey === threadKey ? renamingTitle : ""}
+                          isRenaming={!renamingInBots && renamingThreadKey === threadKey}
+                          renamingTitle={
+                            !renamingInBots && renamingThreadKey === threadKey ? renamingTitle : ""
+                          }
                           onContextMenu={handleThreadContextMenu}
                           onSettle={attemptSettleStable}
                           onActionSweepStart={startActionSweep}

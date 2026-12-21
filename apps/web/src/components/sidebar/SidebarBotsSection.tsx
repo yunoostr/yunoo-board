@@ -3,7 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
-import { type MouseEvent as ReactMouseEvent, useState } from "react";
+import { createContext, type MouseEvent as ReactMouseEvent, use, useState } from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -15,7 +15,7 @@ import {
   type EnvironmentId,
   type ScopedThreadRef,
 } from "@yunoo/contracts";
-import { scopeThreadRef } from "@yunoo/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
 
 import { botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
 import { contextMenuSourceOf } from "~/contextMenuSource";
@@ -56,6 +56,7 @@ import {
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { ThreadRenameInput } from "./SidebarThreadRow";
 import { useBotMood } from "./useBotMood";
 import {
   type BotProjectScope,
@@ -66,12 +67,21 @@ import {
   visibleGroups,
 } from "./botProjectScope.logic";
 
-/** The thread list's own right-click menu, the one the thread header shows too. */
-type ThreadContextMenu = (
-  threadRef: ScopedThreadRef,
-  position: { x: number; y: number },
-  source: ContextMenuSource,
-) => void;
+/** What a bot thread row borrows from the thread list: its right-click menu and its rename in place. */
+export interface BotThreadActions {
+  onContextMenu: (
+    threadRef: ScopedThreadRef,
+    position: { x: number; y: number },
+    source: ContextMenuSource,
+  ) => void;
+  /** The thread being renamed from a bot row, if any. */
+  renamingThreadKey: string | null;
+  renamingTitle: string;
+  onRenameTitleChange: (title: string) => void;
+  onCommitRename: (threadRef: ScopedThreadRef, title: string) => void;
+  onCancelRename: () => void;
+}
+const BotThreadActionsContext = createContext<BotThreadActions | null>(null);
 
 function BotThreadButton(props: {
   thread: BotThread;
@@ -81,24 +91,43 @@ function BotThreadButton(props: {
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
-  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
+  const actions = use(BotThreadActionsContext);
   const { thread, status } = props;
   const waited = props.waitedOn(status);
+  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  if (actions !== null && actions.renamingThreadKey === scopedThreadKey(threadRef)) {
+    return (
+      <div className="flex min-h-7 w-full items-center gap-2 rounded-md px-2 py-0.5 text-sm">
+        <ThreadRowLeadingStatus thread={status} compact />
+        <ThreadRenameInput
+          title={actions.renamingTitle}
+          onTitleChange={actions.onRenameTitleChange}
+          onCommit={() => actions.onCommitRename(threadRef, actions.renamingTitle)}
+          onCancel={actions.onCancelRename}
+          className="-mx-1"
+        />
+      </div>
+    );
+  }
   return (
     <button
       type="button"
       data-testid={`sidebar-bot-thread-${thread.id}`}
-      onClick={() => props.onOpenThread(scopeThreadRef(thread.environmentId, thread.id))}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        props.onThreadContextMenu(
-          scopeThreadRef(thread.environmentId, thread.id),
-          { x: event.clientX, y: event.clientY },
-          contextMenuSourceOf(event),
-        );
-      }}
+      onClick={() => props.onOpenThread(threadRef)}
+      onContextMenu={
+        actions === null
+          ? undefined
+          : (event) => {
+              event.preventDefault();
+              actions.onContextMenu(
+                threadRef,
+                { x: event.clientX, y: event.clientY },
+                contextMenuSourceOf(event),
+              );
+            }
+      }
       className={cn(
         "flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         props.dimmed === true && "opacity-60",
@@ -164,7 +193,6 @@ function BotTaskRow(props: {
   task: BotTask;
   waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
-  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const { thread, children, dimmed, orphan } = props.task;
@@ -183,7 +211,6 @@ function BotTaskRow(props: {
             orphanOf={orphan}
             dimmed={dimmed}
             onOpenThread={props.onOpenThread}
-            onThreadContextMenu={props.onThreadContextMenu}
           />
         </div>
         {children.length === 0 ? null : (
@@ -225,7 +252,6 @@ function BotTaskRow(props: {
                 status={child}
                 waitedOn={props.waitedOn}
                 onOpenThread={props.onOpenThread}
-                onThreadContextMenu={props.onThreadContextMenu}
               />
             </li>
           ))}
@@ -261,7 +287,6 @@ function BotRow(props: {
   onNewGroup: () => void;
   onOpen: () => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
-  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const [collapsed, setCollapsed] = useState(false);
@@ -439,7 +464,6 @@ function BotRow(props: {
               task={task}
               waitedOn={waitedOn}
               onOpenThread={props.onOpenThread}
-              onThreadContextMenu={props.onThreadContextMenu}
             />
           ))}
         </ul>
@@ -459,7 +483,6 @@ function EnvironmentBotList(props: {
   scope: BotProjectScope | null;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
-  onThreadContextMenu: ThreadContextMenu;
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded } = props;
@@ -511,7 +534,6 @@ function EnvironmentBotList(props: {
           onNewGroup={() => setNaming(bot.id)}
           onOpen={() => props.onOpenBot(environmentId, bot)}
           onOpenThread={props.onOpenThread}
-          onThreadContextMenu={props.onThreadContextMenu}
         />
       );
     });
@@ -576,10 +598,10 @@ export function SidebarBotsSection(props: {
   onOpenAll: () => void;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
-  onThreadContextMenu: ThreadContextMenu;
   onCreateBot: () => void;
   /** The project chosen in the sidebar's selector; null for all projects. */
   projectScope: BotProjectScope | null;
+  threadActions: BotThreadActions;
 }) {
   const gt = useGT();
   const scope = props.projectScope;
@@ -651,116 +673,117 @@ export function SidebarBotsSection(props: {
     });
   };
   return (
-    <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
-      <div
-        data-testid="sidebar-bots-header"
-        onContextMenu={(event) => {
-          event.preventDefault();
-          void showHeaderMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
-        }}
-        className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground"
-      >
-        <h2 className="flex items-center gap-1">
-          <button
-            type="button"
-            data-testid="sidebar-bots-toggle"
-            aria-expanded={!listCollapsed}
-            aria-label={listCollapsed ? gt`Show the bots` : gt`Hide the bots`}
-            onClick={toggleList}
-            className="flex size-4 cursor-pointer items-center justify-center rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-          >
-            <ChevronDownIcon
-              aria-hidden
-              className={cn("size-3 transition-transform", listCollapsed && "-rotate-90")}
-            />
-          </button>
-          <button
-            type="button"
-            data-testid="sidebar-bots-all"
-            onClick={props.onOpenAll}
-            className="cursor-pointer rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-          >
-            {gt`Bots`}
-          </button>
-        </h2>
-        {/* The "New bot" button keeps the native menu. */}
-        <span onContextMenu={(event) => event.stopPropagation()}>
-          <SidebarHeaderIconButton
-            label={gt`New bot`}
-            className="size-6"
-            onClick={props.onCreateBot}
-          >
-            <PlusIcon />
-          </SidebarHeaderIconButton>
-        </span>
-      </div>
-      {listCollapsed ? null : loaded && entries.length === 0 && draft === null ? (
-        <div className="flex items-center gap-2 px-2 py-1.5">
-          <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
-          <div className="flex min-w-0 flex-col items-start">
-            <span className="text-sm">{gt`Nobody here`}</span>
+    <BotThreadActionsContext value={props.threadActions}>
+      <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
+        <div
+          data-testid="sidebar-bots-header"
+          onContextMenu={(event) => {
+            event.preventDefault();
+            void showHeaderMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+          }}
+          className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground"
+        >
+          <h2 className="flex items-center gap-1">
             <button
               type="button"
-              disabled={!canCreate}
-              onClick={props.onCreateBot}
-              className="cursor-pointer text-xs text-sidebar-muted-foreground underline underline-offset-2 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50"
+              data-testid="sidebar-bots-toggle"
+              aria-expanded={!listCollapsed}
+              aria-label={listCollapsed ? gt`Show the bots` : gt`Hide the bots`}
+              onClick={toggleList}
+              className="flex size-4 cursor-pointer items-center justify-center rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             >
-              {gt`Create a bot`}
+              <ChevronDownIcon
+                aria-hidden
+                className={cn("size-3 transition-transform", listCollapsed && "-rotate-90")}
+              />
             </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
-          {draft === null ? null : (
-            <ul>
-              <li
-                data-testid="sidebar-bot-draft"
-                className="flex h-8 list-none items-center gap-2 px-2 text-sm"
-              >
-                <Bouille
-                  color={draft.color}
-                  accessory={draft.accessory ?? matchAccessory(draft.role) ?? "glasses"}
-                  state="idle"
-                  size={20}
-                />
-                <span className="min-w-0 truncate font-medium">
-                  {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
-                </span>
-                <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
-                {creation.showEnvironment && creation.environmentLabel !== null ? (
-                  <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
-                    {creation.environmentLabel}
-                  </span>
-                ) : null}
-              </li>
-            </ul>
-          )}
-          {loaded && scope !== null && visible !== null && visible.size === 0 ? (
-            <p
-              data-testid="sidebar-bots-no-match"
-              className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"
+            <button
+              type="button"
+              data-testid="sidebar-bots-all"
+              onClick={props.onOpenAll}
+              className="cursor-pointer rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             >
-              {gt`No bot in ${{ project: scope.name }}. Right-click Bots to add some.`}
-            </p>
-          ) : null}
-          {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
-            <EnvironmentBotList
-              key={environmentId}
-              environmentId={environmentId}
-              layout={layout}
-              loaded={layoutLoaded}
-              bots={entries
-                .filter((entry) => entry.environmentId === environmentId)
-                .map((entry) => entry.bot)}
-              showEnvironment={showEnvironment}
-              scope={scope}
-              onOpenBot={props.onOpenBot}
-              onOpenThread={props.onOpenThread}
-              onThreadContextMenu={props.onThreadContextMenu}
-            />
-          ))}
+              {gt`Bots`}
+            </button>
+          </h2>
+          {/* The "New bot" button keeps the native menu. */}
+          <span onContextMenu={(event) => event.stopPropagation()}>
+            <SidebarHeaderIconButton
+              label={gt`New bot`}
+              className="size-6"
+              onClick={props.onCreateBot}
+            >
+              <PlusIcon />
+            </SidebarHeaderIconButton>
+          </span>
         </div>
-      )}
-    </section>
+        {listCollapsed ? null : loaded && entries.length === 0 && draft === null ? (
+          <div className="flex items-center gap-2 px-2 py-1.5">
+            <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
+            <div className="flex min-w-0 flex-col items-start">
+              <span className="text-sm">{gt`Nobody here`}</span>
+              <button
+                type="button"
+                disabled={!canCreate}
+                onClick={props.onCreateBot}
+                className="cursor-pointer text-xs text-sidebar-muted-foreground underline underline-offset-2 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {gt`Create a bot`}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+            {draft === null ? null : (
+              <ul>
+                <li
+                  data-testid="sidebar-bot-draft"
+                  className="flex h-8 list-none items-center gap-2 px-2 text-sm"
+                >
+                  <Bouille
+                    color={draft.color}
+                    accessory={draft.accessory ?? matchAccessory(draft.role) ?? "glasses"}
+                    state="idle"
+                    size={20}
+                  />
+                  <span className="min-w-0 truncate font-medium">
+                    {draft.name.trim() === "" ? gt`New bot` : draft.name.trim()}
+                  </span>
+                  <span className="text-xs text-sidebar-muted-foreground">{gt`draft`}</span>
+                  {creation.showEnvironment && creation.environmentLabel !== null ? (
+                    <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
+                      {creation.environmentLabel}
+                    </span>
+                  ) : null}
+                </li>
+              </ul>
+            )}
+            {loaded && scope !== null && visible !== null && visible.size === 0 ? (
+              <p
+                data-testid="sidebar-bots-no-match"
+                className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"
+              >
+                {gt`No bot in ${{ project: scope.name }}. Right-click Bots to add some.`}
+              </p>
+            ) : null}
+            {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
+              <EnvironmentBotList
+                key={environmentId}
+                environmentId={environmentId}
+                layout={layout}
+                loaded={layoutLoaded}
+                bots={entries
+                  .filter((entry) => entry.environmentId === environmentId)
+                  .map((entry) => entry.bot)}
+                showEnvironment={showEnvironment}
+                scope={scope}
+                onOpenBot={props.onOpenBot}
+                onOpenThread={props.onOpenThread}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </BotThreadActionsContext>
   );
 }
