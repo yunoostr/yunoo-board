@@ -94,6 +94,14 @@ const props = {
   onOpenAll: vi.fn(),
   onOpenBot: vi.fn(),
   onOpenThread: vi.fn(),
+  threadActions: {
+    onContextMenu: vi.fn(),
+    renamingThreadKey: null,
+    renamingTitle: "",
+    onRenameTitleChange: vi.fn(),
+    onCommitRename: vi.fn(),
+    onCancelRename: vi.fn(),
+  },
   onCreateBot: vi.fn(),
   projectScope: null,
 };
@@ -407,6 +415,26 @@ it("shows a thread's status as one dot, and the face of the bot it waits on at t
 
 const rightClick = (element: Element) =>
   element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+it("opens the thread list's menu on a right-click on a bot thread", async () => {
+  reset();
+  props.threadActions.onContextMenu.mockReset();
+  menu.show.mockReset();
+  shells.current = [task("parent")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
+  rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
+  expect(props.threadActions.onContextMenu).toHaveBeenCalledWith(
+    { environmentId: ENV, threadId: "parent" },
+    expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+    expect.anything(),
+  );
+  expect(menu.show).not.toHaveBeenCalled();
+});
 
 it("offers the bot threads checkbox on the Bots header, even folded, and writes the inverse", async () => {
   reset();
