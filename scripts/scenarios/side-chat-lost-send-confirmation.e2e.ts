@@ -16,6 +16,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     const project = await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
     await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");

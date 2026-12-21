@@ -60,6 +60,7 @@ test(
         timeout: 60_000,
       });
       await app.open("/");
+      await yunoo.draft("demo");
       // Shift adds a model to the draft instead of replacing it.
       await screen.getByRole("button", "Showcase", { exact: false }).first().tap();
       await browser.keyboard.type("Plan and reads");

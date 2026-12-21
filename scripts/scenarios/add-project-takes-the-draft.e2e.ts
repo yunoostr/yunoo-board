@@ -8,12 +8,10 @@ test(
   async ({ yunoo, app, screen, browser }) => {
     const workspace = await yunoo.project("demo", { "next/README.md": "" });
     await yunoo.open();
-    // The home screen opens no draft by itself since YB-218: start one from its prompt.
-    await screen.getByRole("button", "Ask your team something…").tap();
+    await yunoo.draft("demo");
 
     const composer = screen.getByRole("textbox");
     await composer.fill("Plan the next project");
-    // The draft's project picker has no accessible name of its own.
     const projectPicker = browser.locator("[data-draft-project-trigger]");
     await projectPicker.tap();
     await screen.getByRole("option", "Add project").tap();

@@ -8,7 +8,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     const project = await yunoo.project("demo");
     await yunoo.open("/");
-    await screen.getByRole("button", "New thread in demo", { exact: true }).first().waitFor();
+    await yunoo.draft("demo");
     for (const [title, message] of [
       ["First notes", "Café install"],
       ["Second notes", "Cafe\u0301 install"],

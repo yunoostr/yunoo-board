@@ -74,6 +74,7 @@ test(
     });
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     const actions = screen.getByRole("button", "Git action options");
     await actions.tap();
     await screen.getByRole("menuitem", "Commit", { exact: true }).tap();

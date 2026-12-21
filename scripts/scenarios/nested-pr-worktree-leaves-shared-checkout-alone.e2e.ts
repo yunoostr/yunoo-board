@@ -80,10 +80,7 @@ test(
       );
     });
     await yunoo.open("/");
-    const projectPicker = browser.locator("[data-draft-project-trigger]");
-    await projectPicker.tap();
-    await screen.getByRole("option", "Nested package", { exact: true }).tap();
-    await projectPicker.filter({ hasText: "Nested package" }).waitFor();
+    await yunoo.draft("Nested package");
     await browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
       .first()

@@ -29,6 +29,7 @@ test(
       );
 
       await yunoo.open();
+      await yunoo.draft("demo");
       const workspace = screen.getByRole("combobox", "Workspace", { exact: true });
       await workspace.getByText("Current checkout").waitFor({ timeout: 60_000 });
       await screen.getByRole("textbox").fill("Plan the next change");

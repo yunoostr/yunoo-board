@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     await yunoo.project("demo");
     await yunoo.open("/");
+    await yunoo.draft("demo");
 
     const branchTrigger = browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')

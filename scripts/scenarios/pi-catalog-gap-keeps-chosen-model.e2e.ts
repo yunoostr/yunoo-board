@@ -35,6 +35,7 @@ test(
       await NodeFSP.writeFile(settingsPath, JSON.stringify(settings));
 
       await yunoo.open();
+      await yunoo.draft("demo");
       // The composer shows a Pi model once the settings watcher has enabled Pi.
       await expect(browser.locator("[data-chat-provider-model-picker-label]").first()).toHaveText(
         /sonnet|default/i,

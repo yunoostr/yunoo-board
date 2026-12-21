@@ -67,12 +67,8 @@ test(
     });
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     const projectPicker = browser.locator("[data-draft-project-trigger]");
-    await projectPicker.waitFor();
-    if ((await projectPicker.textContent())?.trim() !== "demo") {
-      await projectPicker.tap();
-      await screen.getByRole("option", "demo", { exact: true }).tap();
-    }
     await screen.getByRole("textbox").fill("Plan the next change");
     const draftPath = await browser.evaluate(() => location.pathname);
     const branchPicker = browser

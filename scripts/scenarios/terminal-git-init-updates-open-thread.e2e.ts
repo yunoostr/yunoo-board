@@ -23,7 +23,7 @@ test(
       if (!projectId) throw new Error("The fixture project was not added.");
       yunoo.trackProject(projectId);
       await yunoo.open();
-      await screen.getByRole("button", "New thread in demo", { exact: true }).first().tap();
+      await yunoo.draft("demo");
       const details = screen.getByRole("button", "Toggle thread details panel", { exact: true });
       if ((await details.getAttribute("aria-pressed")) !== "true") await details.tap();
       const initialize = screen.getByRole("button", "Initialize Git", { exact: true });

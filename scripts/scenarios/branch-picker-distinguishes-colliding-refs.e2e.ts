@@ -14,6 +14,7 @@ test(
     await git("update-ref", "refs/remotes/origin/topic", "HEAD");
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     await browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
       .first()
