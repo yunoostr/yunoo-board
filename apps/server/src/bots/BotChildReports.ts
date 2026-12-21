@@ -126,29 +126,42 @@ const make = Effect.gen(function* () {
         });
         return;
       }
-      if (event.type !== "runtime-request.updated") return;
-      const request = event.payload;
+      // A question reports once both it and its card are in, whichever event comes last.
+      const requestId =
+        event.type === "runtime-request.updated"
+          ? event.payload.status === "pending"
+            ? event.payload.id
+            : undefined
+          : event.type === "turn-item.updated" &&
+              (event.payload.type === "user_input_request" ||
+                event.payload.type === "approval_request")
+            ? event.payload.requestId
+            : undefined;
+      if (requestId === undefined) return;
+      const request = yield* projections.getRuntimeRequest(event.threadId, requestId);
       if (
-        request.status !== "pending" ||
+        request?.status !== "pending" ||
         (request.kind !== "user_input" && !isProviderRequestKind(request.kind))
       ) {
         return;
       }
-      const child = yield* projections.getThread(event.threadId);
-      const mainThreadId = yield* mainChatOf(child);
-      if (mainThreadId === null) return;
-      const { turnItems } = yield* projections.getThreadRecords(child.id, ["turnItems"], {
+      const { turnItems } = yield* projections.getThreadRecords(event.threadId, ["turnItems"], {
         turnItemRequestIds: [request.id],
       });
+      // ponytail: a provider that writes no card for its request reports nothing; none does today.
       const card = turnItems.find(
         (item) =>
           (item.type === "user_input_request" || item.type === "approval_request") &&
           item.requestId === request.id,
       );
+      if (card === undefined) return;
+      const child = yield* projections.getThread(event.threadId);
+      const mainThreadId = yield* mainChatOf(child);
+      if (mainThreadId === null) return;
       const detail =
-        card?.type === "user_input_request"
+        card.type === "user_input_request"
           ? card.questions.map((question) => question.question).join("\n")
-          : card?.type === "approval_request"
+          : card.type === "approval_request"
             ? (card.reason ?? card.prompt ?? "")
             : "";
       const title = child.title;

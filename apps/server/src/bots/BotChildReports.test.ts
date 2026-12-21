@@ -213,8 +213,12 @@ it.effect("reports a question and a finish from the main chat's threads, and wak
         ],
       },
     } satisfies OrchestrationV2DomainEvent;
-    yield* eventSink.write({ events: [question, card] });
+    // The request comes before its card: the report waits for the card, to show the question.
+    yield* eventSink.write({ events: [question] });
     yield* reactor.handle(question);
+    assert.lengthOf(yield* reports, 0);
+    yield* eventSink.write({ events: [card] });
+    yield* reactor.handle(card);
     yield* reactor.handle(question);
 
     // Clamp finishes.
