@@ -312,12 +312,13 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 className={cn("pt-0.5 text-xs text-muted-foreground", questionTextAlign)}
               />
             )}
-            <p
+            <ChatMarkdown
+              text={activeTitle}
+              cwd={cwd}
+              threadRef={threadRef}
+              lineBreaks
               className={cn("pt-0.5 text-base font-semibold text-foreground", questionTextAlign)}
-              dir={markdownProseDirection(activeTitle)}
-            >
-              {activeTitle}
-            </p>
+            />
             {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}
             <div className="-ms-2 mt-1.5 sm:-ms-1.5">
               {activeQuestion.options.map((option, index) => {

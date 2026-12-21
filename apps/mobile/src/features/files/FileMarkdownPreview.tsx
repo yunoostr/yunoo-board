@@ -51,6 +51,8 @@ interface MarkdownPreviewStyles {
   readonly nativeTextStyle: NativeMarkdownTextStyle;
   /** Smaller and muted: the context around a question, under what it asks. */
   readonly contextTextStyle: NativeMarkdownTextStyle;
+  /** Larger and bold: what a question asks. */
+  readonly titleTextStyle: NativeMarkdownTextStyle;
 }
 
 export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
@@ -97,6 +99,13 @@ export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
       mutedColor: muted,
       fontSize: Math.round(nativeTextStyle.fontSize * 0.875),
       lineHeight: Math.round(nativeTextStyle.lineHeight * 0.875),
+    },
+    titleTextStyle: {
+      ...nativeTextStyle,
+      color: strong,
+      fontFamily: boldFontFamily,
+      fontSize: Math.round(nativeTextStyle.fontSize * 1.125),
+      lineHeight: Math.round(nativeTextStyle.lineHeight * 1.125),
     },
   };
 }

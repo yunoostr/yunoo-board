@@ -2,7 +2,7 @@ import { InboxQuestionItem } from "@yunoo/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { inboxAskText, userInputQuestionParts } from "./inboxAsk.ts";
+import { inboxAskText, inboxQuestionContext, userInputQuestionParts } from "./inboxAsk.ts";
 
 type Question = InboxQuestionItem["questions"][number];
 
@@ -67,6 +67,27 @@ describe("userInputQuestionParts", () => {
     });
   });
 
+  it.each([
+    "Do you want to use a cache (e.g. Redis)?",
+    "Je garde les logs, p. ex. 14 jours ?",
+    "Should I compare Postgres vs. SQLite?",
+  ])("keeps a short question whole, abbreviations included: %s", (text) => {
+    expect(userInputQuestionParts([claude("Question", text)]).questions[0]).toEqual({
+      id: text,
+      title: text,
+      context: null,
+    });
+  });
+
+  it("does not end a sentence after an abbreviation in a long line", () => {
+    const text = `${CONTEXT} Do you want to use a cache (e.g. Redis), or compare Postgres vs. SQLite first?`;
+    expect(userInputQuestionParts([claude("Cache", text)]).questions[0]).toEqual({
+      id: text,
+      title: "Do you want to use a cache (e.g. Redis), or compare Postgres vs. SQLite first?",
+      context: CONTEXT,
+    });
+  });
+
   it("keeps a short request without a question mark", () => {
     expect(
       userInputQuestionParts([claude("Cache", "Pick a cache strategy")]).questions[0]?.title,
@@ -113,4 +134,37 @@ it("titles an item with the question, not the context the agent put before it", 
     questions: [claude("Tickets", start), claude("Rapport", `${CONTEXT} Un rapport à Hugo ?`)],
   });
   expect(inboxAskText(item, () => null).question).toBe("Je lance les tickets qui restent ?");
+});
+
+describe("inboxQuestionContext", () => {
+  const item = (summary: string, questions: ReadonlyArray<Question>) =>
+    decodeQuestionItem({
+      id: "i2",
+      threadId: "t1",
+      botId: null,
+      projectId: "p1",
+      title: "COU-875",
+      summary,
+      createdAt: "2026-01-01T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "question",
+      requestId: "r1",
+      ask: { type: "answer" },
+      questions,
+    });
+  const contextOf = (summary: string, questions: ReadonlyArray<Question>) => {
+    const value = item(summary, questions);
+    return inboxQuestionContext(value, userInputQuestionParts(value.questions));
+  };
+
+  it("drops the question the bot's message ends with, so it shows once", () => {
+    const question = claude("Tickets", "Je lance les tickets qui restent ?");
+    expect(contextOf(`${CONTEXT}\n\nJe lance les tickets qui restent ?`, [question])).toBe(CONTEXT);
+  });
+
+  it("keeps a message that ends with a header used as a label", () => {
+    const report = "Article neuf B004.\n\n- Aperçu : https://countact.fr/preview";
+    expect(contextOf("Voir les Logs", [claude("Logs", report)])).toBe("Voir les Logs");
+  });
 });

@@ -167,7 +167,8 @@ function buildThreadInboxItems(
         ...marks,
         id: itemId("question", thread.id, request.id),
         kind: "question",
-        summary: clip(context, RESULT_LIMIT),
+        // Keep the end: what the bot wrote right before its question.
+        summary: context.length > RESULT_LIMIT ? `…${context.slice(1 - RESULT_LIMIT)}` : context,
         createdAt,
         requestId: request.id,
         responseCapability:

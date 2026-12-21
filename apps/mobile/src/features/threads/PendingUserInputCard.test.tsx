@@ -42,7 +42,11 @@ vi.mock("../../native/SelectableMarkdownText", () => ({
 }));
 vi.mock("../../native/useOpenPullRequest", () => ({ useOpenPullRequest: () => vi.fn() }));
 vi.mock("../files/FileMarkdownPreview", () => ({
-  useMarkdownPreviewStyles: () => ({ nativeTextStyle: "body", contextTextStyle: "context" }),
+  useMarkdownPreviewStyles: () => ({
+    nativeTextStyle: "body",
+    contextTextStyle: "context",
+    titleTextStyle: "title",
+  }),
 }));
 vi.mock("../../state/entities", () => ({ useLiveThreadLinkLabels: (text: string) => text }));
 
@@ -115,10 +119,12 @@ it("asks each question in large type, under the context they share, small and on
       />,
     ),
   );
+  // The context small once, then each question as Markdown in large type.
   expect(
     Array.from(container.querySelectorAll("p"), (p) => [p.textContent, p.dataset.style]),
-  ).toEqual([[CONTEXT, "context"]]);
-  expect(
-    Array.from(container.querySelectorAll("[data-role='header']"), (title) => title.textContent),
-  ).toEqual(["Do I start the remaining tickets?", "Do I send the final report?"]);
+  ).toEqual([
+    [CONTEXT, "context"],
+    ["Do I start the remaining tickets?", "title"],
+    ["Do I send the final report?", "title"],
+  ]);
 });

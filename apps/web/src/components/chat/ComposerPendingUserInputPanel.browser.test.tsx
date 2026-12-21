@@ -200,7 +200,7 @@ it("lets active option digits answer the question before type-to-focus types int
 
 it("asks the question in large type, with the context the agent wrote before it small", async () => {
   const context = "COU-875 is merged (PR #367). No Firefox ticket is running.";
-  const text = `${context} Do I start the remaining tickets?`;
+  const text = `${context}\n\nDo I start the \`remaining\` tickets?`;
   await using screen = await render(
     <ComposerPendingUserInputPanel
       pendingUserInputs={[
@@ -228,11 +228,14 @@ it("asks the question in large type, with the context the agent wrote before it 
       onDismiss={vi.fn()}
     />,
   );
-  const title = screen.getByText("Do I start the remaining tickets?", { exact: true });
-  await expect.element(title).toHaveClass("font-semibold");
+  // The question renders as Markdown, as the thread does.
+  const code = screen.getByText("remaining", { exact: true });
+  await expect.element(code).toBeInTheDocument();
+  expect(code.element().tagName).toBe("CODE");
+  expect(code.element().closest(".font-semibold")).not.toBeNull();
   const small = screen.getByText(context).element();
   expect(small.closest(".text-muted-foreground")).not.toBeNull();
-  expect(small.compareDocumentPosition(title.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+  expect(small.compareDocumentPosition(code.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
   expect(screen.getByText(text).elements()).toEqual([]);

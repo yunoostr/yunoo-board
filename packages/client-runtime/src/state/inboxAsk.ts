@@ -30,9 +30,19 @@ export interface UserInputQuestionParts {
   readonly questions: ReadonlyArray<UserInputQuestionPart>;
 }
 
-/** Where each sentence of a text ends: after `.`, `!`, `?` or `…` and a space, or at a line break. */
 const SENTENCE_END = /[.!?…](?=\s)|\n/g;
+/** A word whose dot does not end a sentence: "e.g.", "i.e.", "vs.", "p. ex.", an initial. */
+const ABBREVIATION = /(?:^|[\s(])(?:\p{L}|e\.g|i\.e|vs|ex|etc|cf|approx|resp|env)$/iu;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+/** A last line this short that ends with "?" is the question as a whole. */
+const SHORT_QUESTION = 160;
+
+/** Where each sentence of a text ends: after `.`, `!`, `?` or `…` and a space, or at a line break. */
+function sentenceEnds(text: string): ReadonlyArray<number> {
+  return Array.from(text.matchAll(SENTENCE_END), (match) => match.index)
+    .filter((index) => text[index] !== "." || !ABBREVIATION.test(text.slice(0, index)))
+    .map((index) => index + 1);
+}
 
 /** The leading sentences all texts share, or "" when they share none. */
 function sharedLead(texts: ReadonlyArray<string>): string {
@@ -47,17 +57,14 @@ function sharedLead(texts: ReadonlyArray<string>): string {
   }
   if (others.every((text) => text.length === length) && length === first.length) return first;
   // Back to the end of the last whole sentence.
-  let end = 0;
-  for (const match of first.slice(0, length + 1).matchAll(SENTENCE_END)) {
-    if (match.index < length) end = match.index + 1;
-  }
-  return first.slice(0, end);
+  const end = sentenceEnds(first.slice(0, length + 1)).findLast((index) => index <= length);
+  return first.slice(0, end ?? 0);
 }
 
 /**
- * The question in a text and the context before it. The question is the text's last line, or its
- * last sentence, when it asks something and is not a list item. A text that asks nothing is
- * context, and the header names the question.
+ * The question in a text and the context before it. The question is the text's last line when it
+ * asks something and is not a list item; of a long line, only its last sentence. A text that asks
+ * nothing is context, and the header names the question.
  */
 function splitQuestion(
   text: string,
@@ -67,17 +74,17 @@ function splitQuestion(
   if (body === "") return { title: header, context: null };
   const lineStart = body.lastIndexOf("\n") + 1;
   const line = body.slice(lineStart);
-  let start = 0;
-  for (const match of line.matchAll(SENTENCE_END)) {
-    if (match.index < line.length - 1) start = match.index + 1;
-  }
+  const start =
+    line.length <= SHORT_QUESTION
+      ? 0
+      : (sentenceEnds(line).findLast((index) => index < line.length) ?? 0);
   const last = line.slice(start).trim();
   const before = (body.slice(0, lineStart) + line.slice(0, start)).trim();
   if (!LIST_ITEM.test(line) && last.endsWith("?")) {
     return { title: last, context: before === "" ? null : before };
   }
   // A short line that asks without a question mark ("Pick a cache strategy").
-  if (lineStart === 0 && start === 0 && body.length <= 160) return { title: body, context: null };
+  if (lineStart === 0 && body.length <= SHORT_QUESTION) return { title: body, context: null };
   return { title: header, context: body };
 }
 
@@ -108,10 +115,20 @@ export function inboxQuestionContext(
   item: InboxQuestionItem,
   parts: UserInputQuestionParts,
 ): string | null {
+  // A bot often ends its message with the question it then asks: it shows once, as the question.
+  const asked = [
+    ...parts.questions.map((part) => part.title),
+    ...item.questions.map((question) => question.question.trim()),
+  ].sort((a, b) => b.length - a.length);
   const summary = item.summary.trim();
-  // An item built before the server kept the bot's message has the first question as summary.
-  const message = summary === "" || summary === item.questions[0]?.question.trim() ? null : summary;
-  const context = [message, parts.context].filter((text) => text !== null).join("\n\n");
+  // Only a question: a header such as "Logs" may end a sentence of the message.
+  const repeated = asked.find((text) => text.endsWith("?") && summary.endsWith(text));
+  // An item built before the server kept the bot's message has the first question as summary:
+  // nothing of it stays.
+  const message = (repeated === undefined ? summary : summary.slice(0, -repeated.length)).trim();
+  const context = [message === "" ? null : message, parts.context]
+    .filter((text) => text !== null)
+    .join("\n\n");
   return context === "" ? null : context;
 }
 

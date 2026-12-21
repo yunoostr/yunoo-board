@@ -785,6 +785,22 @@ it.effect("takes a question's context from what its bot wrote just before asking
   }).pipe(Effect.provide(layerInbox())),
 );
 
+it.effect("keeps the end of a long message, right before the question", () =>
+  Effect.gen(function* () {
+    const ada = yield* createThread("long-context", { botId: BotId.make("ada") });
+    const message = `${"Early detail. ".repeat(200)}COU-875 is merged.`;
+    yield* say(ada, ada.runId, message);
+    yield* askQuestion(ada, "long-context");
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const summary = (yield* inbox.list).items[0]?.summary ?? "";
+    assert.strictEqual(summary.length, 2000);
+    assert.isTrue(summary.startsWith("…"));
+    assert.isTrue(summary.endsWith("COU-875 is merged."));
+  }).pipe(Effect.provide(layerInbox())),
+);
+
 const finishRun = Effect.fn(function* (
   { threadId, runId, thread }: TestThread,
   text: string,

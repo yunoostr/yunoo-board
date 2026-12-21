@@ -85,8 +85,8 @@ function QuestionText(props: {
   readonly workspaceRoot: string | null;
   readonly setDirection: TextDirection | undefined;
   readonly preserveSoftBreaks?: boolean;
-  /** Small and muted, for the context before a question. */
-  readonly context?: boolean;
+  /** "context": small and muted, before a question. "title": large and bold, what it asks. */
+  readonly variant?: "context" | "title";
 }) {
   const styles = useMarkdownPreviewStyles();
   const markdown = useLiveThreadLinkLabels(props.markdown, props.environmentId);
@@ -112,7 +112,13 @@ function QuestionText(props: {
   return (
     <SelectableMarkdownText
       markdown={markdown}
-      textStyle={props.context === true ? styles.contextTextStyle : styles.nativeTextStyle}
+      textStyle={
+        props.variant === "context"
+          ? styles.contextTextStyle
+          : props.variant === "title"
+            ? styles.titleTextStyle
+            : styles.nativeTextStyle
+      }
       writingDirection={markdownProseDirection(markdown)}
       // Android's renderer aligns relative to each paragraph's direction.
       textAlign={
@@ -295,7 +301,7 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
             workspaceRoot={props.workspaceRoot}
             setDirection={setDirection}
             preserveSoftBreaks
-            context
+            variant="context"
           />
         )}
         {props.pendingUserInput.questions.map((question, index) => {
@@ -320,16 +326,18 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
                   workspaceRoot={props.workspaceRoot}
                   setDirection={setDirection}
                   preserveSoftBreaks
-                  context
+                  variant="context"
                 />
               )}
-              <Text
-                accessibilityRole="header"
-                className="font-yunoo-bold text-lg text-foreground"
-                style={proseDirectionStyle(title, setDirection)}
-              >
-                {title}
-              </Text>
+              <QuestionText
+                markdown={title}
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+                workspaceRoot={props.workspaceRoot}
+                setDirection={setDirection}
+                preserveSoftBreaks
+                variant="title"
+              />
               <View className="gap-2">
                 {question.options.map((option) => {
                   const optionValue = option.value ?? option.label.trim();
