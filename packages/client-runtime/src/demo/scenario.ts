@@ -46,6 +46,8 @@ const DEMO_NODE_ID = NodeId.make("demo-node");
 const DEMO_SESSION_ID = ProviderSessionId.make("demo-session");
 /** How long a bot "works" before its scripted answer lands. */
 export const DEMO_REPLY_DELAY_MS = 2_500;
+/** Where the demo's pull requests live: `.invalid` never resolves, so no link reaches a real site. */
+export const DEMO_GIT_HOST = "git.yunoo.invalid";
 
 type DemoItemBody =
   /** `messageId` is the client's own id for a message it sent, so its draft row resolves. */
@@ -907,14 +909,15 @@ function inboxItems(state: DemoState): ReadonlyArray<InboxItem> {
     }
     if (thread.pullRequest !== undefined) {
       const pr = thread.pullRequest;
-      const repository = `yunoo-demo/${thread.projectId.replace(/^demo-/, "")}`;
+      const repository = `demo/${thread.projectId.replace(/^demo-/, "")}`;
+      const url = `https://${DEMO_GIT_HOST}/${repository}/pull/${pr.number}`;
       items.push({
         ...base("pr-ready", thread.updatedAt),
         kind: "pr-ready",
         summary: thread.title,
         pullRequest: {
-          url: `https://github.com/${repository}/pull/${pr.number}`,
-          host: "github.com",
+          url,
+          host: DEMO_GIT_HOST,
           repository,
           number: pr.number,
           title: thread.title,
@@ -927,10 +930,10 @@ function inboxItems(state: DemoState): ReadonlyArray<InboxItem> {
         },
         ticket: {
           source: "pull-request",
-          key: `github.com/${repository}#${pr.number}`,
+          key: `${DEMO_GIT_HOST}/${repository}#${pr.number}`,
           label: `#${pr.number}`,
           title: thread.title,
-          url: `https://github.com/${repository}/pull/${pr.number}`,
+          url,
         },
         ask: { type: "merge", number: pr.number },
       });

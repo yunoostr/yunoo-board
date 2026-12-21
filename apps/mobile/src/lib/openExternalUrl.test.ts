@@ -36,6 +36,13 @@ describe("tryOpenExternalUrl", () => {
 });
 
 describe("tryOpenWebLink", () => {
+  it("never opens a .invalid address, such as a demo pull request", async () => {
+    await expect(tryOpenWebLink("https://git.yunoo.invalid/demo/storefront/pull/42")).resolves.toBe(
+      false,
+    );
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
   it("opens web, mail and phone links only", async () => {
     openURL.mockResolvedValue(undefined);
     for (const url of ["https://example.com/a", "HTTP://example.com", "mailto:a@example.com"]) {

@@ -146,6 +146,14 @@ describe("demo scenario", () => {
     const merged = mergeDemoPullRequest(state, "demo-thread-dark-mode", NOW);
     expect(demoInboxList(merged).badgeCount).toBe(2);
   });
+
+  it("links its pull requests to an address that never resolves", () => {
+    const urls = demoInboxList(initialDemoState("en", NOW)).items.flatMap((item) =>
+      item.kind === "pr-ready" ? [item.pullRequest.url, item.ticket?.url ?? ""] : [],
+    );
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) expect(new URL(url).hostname).toMatch(/\.invalid$/);
+  });
 });
 
 const layerDemo = DemoSession.layer.pipe(

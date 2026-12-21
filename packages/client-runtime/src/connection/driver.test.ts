@@ -5,10 +5,21 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Socket from "effect/socket/Socket";
 import * as TestClock from "effect/testing/TestClock";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import {
+  DEMO_ENVIRONMENT_ID,
+  demoPreparedConnection,
+  demoRegistration,
+} from "../demo/environment.ts";
+import * as DemoSession from "../demo/session.ts";
+import * as ClientCapabilities from "../platform/capabilities.ts";
+import * as RpcHttp from "../rpc/http.ts";
 import * as RpcSession from "../rpc/session.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
+import * as ConnectionCredentialStore from "./credentialStore.ts";
+import * as ConnectionProfileStore from "./profileStore.ts";
 import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
@@ -255,5 +266,99 @@ describe("ConnectionDriver", () => {
         expect(fetchCalls).toEqual([]);
       }),
     );
+  });
+
+  describe("demo environment", () => {
+    /** The real driver, resolver and RPC session, over an HTTP client and sockets that only record. */
+    const makeRecordingLayer = () => {
+      const requests: Array<string> = [];
+      const sockets: Array<string> = [];
+      const layerHttp = RpcHttp.layerRemoteHttpClient(((input) => {
+        requests.push(input instanceof Request ? input.url : String(input));
+        return Promise.reject(new Error("no network in this test"));
+      }) satisfies typeof fetch);
+      const layerSockets = Layer.succeed(Socket.WebSocketConstructor, (url) => {
+        sockets.push(String(url));
+        throw new Error("no socket in this test");
+      });
+      const layerStores = Layer.mergeAll(
+        Layer.succeed(ConnectionProfileStore.ConnectionProfileStore, {
+          get: () => Effect.succeed(Option.none()),
+          put: () => Effect.void,
+          remove: () => Effect.void,
+        }),
+        Layer.succeed(ConnectionCredentialStore.ConnectionCredentialStore, {
+          get: () => Effect.succeed(Option.none()),
+          put: () => Effect.void,
+          remove: () => Effect.void,
+        }),
+        Layer.succeed(ClientCapabilities.PrimaryEnvironmentAuth, {
+          bearerToken: Effect.succeed(Option.none()),
+        }),
+        Layer.succeed(ClientCapabilities.ClientPresentation, {
+          metadata: { label: "Test Client", deviceType: "mobile", surface: "native" },
+        }),
+        Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
+          provision: () => Effect.die("unused"),
+          prepare: () => Effect.die("unused"),
+          disconnect: () => Effect.void,
+        }),
+      );
+      const layerRemote = RemoteEnvironmentAuthorization.layer.pipe(
+        Layer.provide(Layer.merge(layerHttp, layerStores)),
+      );
+      const layer = ConnectionDriver.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ConnectionResolver.layer.pipe(Layer.provide(layerStores)),
+            RpcSession.layer({}).pipe(Layer.provide(layerSockets)),
+            DemoSession.layer,
+          ),
+        ),
+        Layer.provide(Layer.mergeAll(layerRemote, layerHttp)),
+      );
+      return { layer, requests, sockets };
+    };
+
+    const entryOf = (
+      registration: ReturnType<typeof demoRegistration>,
+    ): ConnectionCatalogEntry => ({
+      target: registration.target,
+      profile: Option.some(registration.profile),
+      enabled: true,
+    });
+
+    it.effect("connects, gets ready and checks its host without one request or socket", () => {
+      const { layer, requests, sockets } = makeRecordingLayer();
+      return Effect.gen(function* () {
+        const driver = yield* ConnectionDriver.ConnectionDriver;
+        const entry = entryOf(demoRegistration("Demo"));
+        const connection = yield* driver.connect(entry, () => Effect.void);
+        yield* connection.session.ready;
+        expect(yield* driver.checkHost(connection.prepared)).toBe("answered");
+
+        expect(requests).toEqual([]);
+        expect(sockets).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(layer));
+    });
+
+    it.effect("checks the host of a real environment at the same address over HTTP", () => {
+      const { layer, requests, sockets } = makeRecordingLayer();
+      return Effect.gen(function* () {
+        const driver = yield* ConnectionDriver.ConnectionDriver;
+        const demo = demoRegistration("Demo");
+        const target = new BearerConnectionTarget({
+          environmentId: EnvironmentId.make("environment-real"),
+          label: "Real",
+          connectionId: "real",
+        });
+        expect(DEMO_ENVIRONMENT_ID).not.toBe(target.environmentId);
+        const prepared = { ...demoPreparedConnection(target), target };
+
+        expect(yield* driver.checkHost(prepared)).toBe("silent");
+        expect(requests).toEqual([`${demo.profile.httpBaseUrl}/.well-known/yunoo/environment`]);
+        expect(sockets).toEqual([]);
+      }).pipe(Effect.scoped, Effect.provide(layer));
+    });
   });
 });

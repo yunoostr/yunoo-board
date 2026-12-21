@@ -45,6 +45,8 @@ export async function tryOpenExternalUrl(
   url: string,
   target: ExternalUrlTarget = "external-link",
 ): Promise<boolean> {
+  // `.invalid` never resolves (RFC 2606): the demo environment's links stay inside the app.
+  if (/\.invalid$/i.test(externalUrlMetadata(url).host ?? "")) return false;
   try {
     await Linking.openURL(url);
     return true;
