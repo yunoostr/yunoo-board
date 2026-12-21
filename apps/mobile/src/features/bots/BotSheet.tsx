@@ -1,4 +1,4 @@
-import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
+import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { BotId, EnvironmentId } from "@yunoo/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -15,7 +15,9 @@ import { useNowMinuteMs } from "../../lib/clock";
 import { useBotLookup } from "../../state/bot-directory";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { InboxRow } from "../inbox/InboxRow";
+import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import type { WorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 import { useBotHomeContent } from "./bot-home";
 import type { BotPageParams } from "./BotPageScreen";
 import { BotTaskReadOnlyRow } from "./BotTaskRow";
@@ -32,6 +34,13 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
   const gt = useGT();
   const now = useNowMinuteMs();
   const selectDetail = useSelectWorkspaceDetail();
+  const navigation = useNavigation();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  // On a phone the sheet gives way to the page, so Back returns to the bot's chat.
+  const open = (detail: WorkspaceDetail) => {
+    if (layout.usesSplitView) selectDetail(detail);
+    else navigation.dispatch(StackActions.replace(detail.name, detail.params));
+  };
   const { entry } = props;
   const { environmentId } = entry;
   const name = entry.bot.name;
@@ -82,7 +91,7 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
                 thread={thread}
                 now={now}
                 onPress={() =>
-                  selectDetail({
+                  open({
                     name: "Thread",
                     params: {
                       environmentId: String(thread.environmentId),
@@ -104,7 +113,7 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
                 item={item}
                 done={false}
                 onPress={() =>
-                  selectDetail({
+                  open({
                     name: "InboxItem",
                     params: { environmentId: itemEnvironmentId, itemId: item.id },
                   })
@@ -121,7 +130,7 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
               accessibilityRole="button"
               className="flex-row items-baseline gap-3 py-3 active:opacity-60"
               onPress={() =>
-                selectDetail({
+                open({
                   name: "Issue",
                   params: {
                     environmentId: String(environmentId),
@@ -148,7 +157,7 @@ function BotSheetContent(props: { readonly entry: DirectoryBot }) {
             context: "button, opens the bot's page: profile, projects, memory, tasks",
           })`Bot settings`}
           onPress={() =>
-            selectDetail({
+            open({
               name: "Bot",
               params: { environmentId: String(environmentId), botId: String(entry.bot.id) },
             })

@@ -30,6 +30,13 @@ function BotHomeWorkRowOf(props: {
     String(props.thread.id),
   );
   if (!isHome || (atWork === 0 && waiting === 0)) return null;
+  const waitingText = gt`${plural(
+    { count: waiting },
+    {
+      one: part`${{ count: waiting }} waiting for you`,
+      other: part`${{ count: waiting }} waiting for you`,
+    },
+  )}`;
   const threads = gt`${plural(
     { count: atWork },
     {
@@ -37,18 +44,15 @@ function BotHomeWorkRowOf(props: {
       other: part`${{ count: atWork }} threads`,
     },
   )}`;
+  // Only the parts that count: "1 waiting for you" alone when no other thread is at work.
   const label =
-    waiting === 0
-      ? threads
-      : gt({ context: "how many threads the bot runs, then how many decisions wait for you" })`${{
-          threads,
-        }} · ${plural(
-          { count: waiting },
-          {
-            one: part`${{ count: waiting }} waiting for you`,
-            other: part`${{ count: waiting }} waiting for you`,
-          },
-        )}`;
+    atWork === 0
+      ? waitingText
+      : waiting === 0
+        ? threads
+        : gt({ context: "how many threads the bot runs, then how many decisions wait for you" })`${{
+            threads,
+          }} · ${{ waiting: waitingText }}`;
   return (
     <View className="shrink-0 px-3 pb-2">
       <Pressable

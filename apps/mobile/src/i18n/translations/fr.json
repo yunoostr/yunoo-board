@@ -10606,6 +10606,16 @@
   "28c0be74dd5fad3b": "Actualiser les fils archivés",
   "ef5fd3138f95f318": "Impossible de charger toutes les archives",
   "26a8e439cedbce61": "Chargement des archives...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " vous attend"],
+        "other": [["count"], " vous attendent"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -10616,18 +10626,7 @@
       }
     ]
   ],
-  "fe78a513fb06b5c2": [
-    ["threads"],
-    " · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " vous attend"],
-        "other": [["count"], " vous attendent"]
-      }
-    ]
-  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
   "24f90de74cbd64d9": "Ouvre les fils du bot, ce qui vous attend et ses tickets",
   "3c2d6f3b86ba92fd": "Fermer les projets",
   "e13121c85b52f04a": "Projet inconnu",
@@ -10639,6 +10638,7 @@
   "84b4c39968a9a040": "Voir les tâches plus anciennes",
   "008a6f8430141787": [["name"], " n’a aucun projet sur ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " n’a aucun modèle disponible."],
+  "b568cf1130ccdef9": "Synchronisation…",
   "603ab89187c5371d": [["machine"], " ne répond pas."],
   "514f2f7cffe6eb2f": "Cet environnement est désactivé.",
   "bccdf22bdb40394c": "Ce bot n’existe plus.",

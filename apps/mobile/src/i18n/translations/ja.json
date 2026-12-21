@@ -10006,6 +10006,15 @@
   "28c0be74dd5fad3b": "アーカイブ済みのスレッドを更新",
   "ef5fd3138f95f318": "一部のアーカイブを読み込めませんでした",
   "26a8e439cedbce61": "アーカイブを読み込んでいます...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 件があなた待ち"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -10015,17 +10024,7 @@
       }
     ]
   ],
-  "fe78a513fb06b5c2": [
-    ["threads"],
-    " · ",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], " 件があなた待ち"]
-      }
-    ]
-  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
   "24f90de74cbd64d9": "ボットのスレッド、あなた待ちの項目、課題を開きます",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
@@ -10037,6 +10036,7 @@
   "84b4c39968a9a040": "See older tasks",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
+  "b568cf1130ccdef9": "同期中…",
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",

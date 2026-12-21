@@ -10573,6 +10573,16 @@
   "28c0be74dd5fad3b": "Archivierte Threads aktualisieren",
   "ef5fd3138f95f318": "Nicht alle Archive konnten geladen werden",
   "26a8e439cedbce61": "Archiv wird geladen...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartet auf dich"],
+        "other": [["count"], " warten auf dich"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -10583,18 +10593,7 @@
       }
     ]
   ],
-  "fe78a513fb06b5c2": [
-    ["threads"],
-    " · ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " wartet auf dich"],
-        "other": [["count"], " warten auf dich"]
-      }
-    ]
-  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
   "24f90de74cbd64d9": "Öffnet die Threads des Bots, was auf dich wartet, und seine Issues",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
@@ -10606,6 +10605,7 @@
   "84b4c39968a9a040": "See older tasks",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
+  "b568cf1130ccdef9": "Synchronisierung…",
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",

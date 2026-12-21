@@ -9943,6 +9943,15 @@
   "28c0be74dd5fad3b": "보관된 스레드 새로 고침",
   "ef5fd3138f95f318": "일부 보관함을 불러올 수 없습니다",
   "26a8e439cedbce61": "보관함 불러오는 중...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개가 기다리는 중"]
+      }
+    ]
+  ],
   "d95855c349d15cb6": [
     [
       "count",
@@ -9952,17 +9961,7 @@
       }
     ]
   ],
-  "fe78a513fb06b5c2": [
-    ["threads"],
-    " · ",
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], "개가 기다리는 중"]
-      }
-    ]
-  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
   "24f90de74cbd64d9": "봇의 스레드, 나를 기다리는 항목, 이슈를 엽니다",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
@@ -9974,6 +9973,7 @@
   "84b4c39968a9a040": "See older tasks",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
+  "b568cf1130ccdef9": "동기화 중…",
   "603ab89187c5371d": [["machine"], " is not answering."],
   "514f2f7cffe6eb2f": "This environment is disabled.",
   "bccdf22bdb40394c": "This bot no longer exists.",
