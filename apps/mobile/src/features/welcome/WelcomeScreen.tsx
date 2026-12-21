@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/Button";
 import { AppText as Text } from "../../components/ui/AppText";
 import { YunooWordmark } from "../../components/YunooWordmark";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { TryDemoButton } from "../connection/TryDemoButton";
 
 // The colors of the mockup, in the order of the accessories they wear.
 const BOUILLES: ReadonlyArray<{ readonly color: string; readonly accessory: YunooAccessory }> = [
@@ -124,6 +125,7 @@ export function WelcomeScreen() {
                 <T>Enter an address</T>
               </Text>
             </Pressable>
+            <TryDemoButton variant="link" />
           </View>
         </View>
       </ScrollView>

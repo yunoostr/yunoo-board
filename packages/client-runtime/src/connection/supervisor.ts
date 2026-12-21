@@ -35,6 +35,7 @@ import * as RpcSession from "../rpc/session.ts";
 import type { ConnectionPersistenceError } from "../platform/persistence.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
+import { isDemoEnvironment } from "../demo/environment.ts";
 import {
   connectionRouteId,
   connectionRouteKind,
@@ -364,8 +365,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   // The primary environment served this client or runs beside it on loopback,
   // so the device reporting offline (often wrongly) never parks it. The report
   // still probes its live session, like any other network change.
+  // The demo environment lives in the app, so it never waits for the network either.
+  const ignoresDeviceOffline =
+    target._tag === "PrimaryConnectionTarget" || isDemoEnvironment(target.environmentId);
   const targetNetwork = (network: NetworkStatus): NetworkStatus =>
-    network === "offline" && target._tag === "PrimaryConnectionTarget" ? "unknown" : network;
+    network === "offline" && ignoresDeviceOffline ? "unknown" : network;
   const initialIntent: SupervisorIntent = {
     desired: options?.initiallyDesired ?? false,
     network: targetNetwork(yield* connectivity.status),
@@ -912,7 +916,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           }
           break;
         case "NetworkChanged":
-          if (target._tag !== "PrimaryConnectionTarget") {
+          if (!ignoresDeviceOffline) {
             if (next.network === "offline" && !ignoreOffline) {
               return false;
             }
