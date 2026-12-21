@@ -1,7 +1,7 @@
-// Takes the six raw captures of the store series on an iOS simulator, from a running stage.mjs and
+// Takes the six raw captures of the store series on an iOS simulator (iPhone, or iPad with --device ipad), from a running stage.mjs and
 // a running `vp run showcase` Metro. It reinstalls the dev client (no saved connections), pairs
 // both staged machines, and walks the app with agent-device.
-// Usage: node apps/mobile/store/capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081]
+// Usage: node apps/mobile/store/capture.mjs <stage-out-dir> --udid <simulator> [--metro 8081] [--device iphone|ipad]
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -23,7 +23,8 @@ const METRO_PORT = flag("--metro", "8081");
 if (!STAGE_DIR || !UDID) throw new Error("usage: capture.mjs <stage-out-dir> --udid <simulator>");
 const stage = JSON.parse(NodeFS.readFileSync(NodePath.join(STAGE_DIR, "stage.json"), "utf8"));
 const { lang } = stage;
-const OUT = NodePath.join(HERE, "raw", lang);
+const IPAD = flag("--device", "iphone") === "ipad";
+const OUT = NodePath.join(HERE, "raw", lang, ...(IPAD ? ["ipad"] : []));
 NodeFS.mkdirSync(OUT, { recursive: true });
 
 // What the app and iOS call the controls this walk presses, by label prefix.
@@ -32,12 +33,14 @@ const LABELS = {
     environment: "Environment:",
     addEnvironment: "Add environment",
     notifications: "Turn on",
+    close: "Close",
     tasks: { decision: ["Juno,", "Review PR #42"], working: ["Milo,", "Date picker years"] },
   },
   fr: {
     environment: "Environnement :",
     addEnvironment: "Ajouter un environnement",
     notifications: "Activer",
+    close: "Fermer",
     tasks: {
       decision: ["Juno,", "Relire la PR #42"],
       working: ["Milo,", "Années du sélecteur de date"],
@@ -78,14 +81,27 @@ async function waitFor(prefix, where = () => true, timeoutMs = 30_000) {
   }
   throw new Error(`Nothing labelled "${prefix}…" appeared on screen.`);
 }
-const press = async (prefix, where, timeoutMs) =>
-  device("press", `@${(await waitFor(prefix, where, timeoutMs)).ref}`);
-const isButton = (node) => node.kind === "button";
-const isRow = (node) => node.kind === "button" || node.kind === "cell";
+const press = async (prefix, where, timeoutMs) => {
+  const node = await waitFor(prefix, where, timeoutMs);
+  // A card with its own chevron button has no tappable spot of its own: tap its left part by coordinates.
+  if (IPAD) {
+    device(
+      "press",
+      String(Math.round(node.rect.x + Math.min(60, node.rect.width / 2))),
+      String(Math.round(node.rect.y + node.rect.height / 2)),
+    );
+  } else {
+    device("press", `@${node.ref}`);
+  }
+};
+// The iPad's accessibility tree is not stable: the same control comes as a button, a cell or a plain element.
+const isButton = (node) => IPAD || node.kind === "button";
+const isRow = (node) => IPAD || node.kind === "button" || node.kind === "cell";
 const isTab = (node) => node.kind === "button" && node.rect.y > 850;
 
 /** Taps the header's back button until the Bots list shows. */
 async function backToBots() {
+  if (IPAD) return;
   for (let i = 0; i < 4; i++) {
     const screen = nodes();
     if (screen.some((node) => labelOf(node).startsWith(LABELS.environment))) return;
@@ -167,16 +183,23 @@ for (const machine of stage.machines) {
   await acceptAlerts();
 }
 
-// 1 · the bots of both machines.
+// 1 · the bots of both machines. The iPad shows the list and the bot's page side by side.
 await waitFor(LABELS.environment, isButton, 60_000);
-await capture("01-bots", 5000);
+if (IPAD) {
+  await sleep(3000);
+  await press(LABELS.tasks.decision[0], isButton);
+  await waitFor(LABELS.tasks.decision[1], isRow);
+  await capture("01-bots", 3000);
+} else {
+  await capture("01-bots", 5000);
+}
 
 // 2 and 3 · a bot waiting for a merge decision, then one at work.
 for (const [name, [bot, task]] of [
   ["02-decision", LABELS.tasks.decision],
   ["03-working", LABELS.tasks.working],
 ]) {
-  await press(bot, isButton);
+  if (!IPAD || name === "03-working") await press(bot, isButton);
   await press(task, isRow);
   // A tap during the bot page's entry animation can be lost: tap again while the row still shows.
   await sleep(3000);
@@ -184,23 +207,55 @@ for (const [name, [bot, task]] of [
     await press(task, isRow);
   }
   await capture(name, 6000);
+  if (!IPAD) await backToBots();
+}
+
+async function inbox() {
+  await sleep(2000);
+  await press("Inbox", isTab);
+  await sleep(2000);
+  if (nodes().some((node) => labelOf(node) === LABELS.notifications)) {
+    await press(LABELS.notifications, isButton);
+    await acceptAlerts(2);
+  }
+  if (IPAD)
+    await press(
+      "",
+      (node) => node.kind === "button" && labelOf(node).includes(LABELS.tasks.decision[1]),
+    );
+  await capture("04-inbox", 5000);
+}
+async function environments() {
+  await press(LABELS.environment, isButton);
+  await capture("05-environments");
+  await press(LABELS.addEnvironment, isButton);
+  await capture("06-add-environment");
+  if (IPAD) {
+    // Both sheets stack: close the top one, then the picker under it.
+    for (let round = 0; round < 2; round++) {
+      await sleep(3000);
+      const closers = nodes().filter((node) => labelOf(node).startsWith(LABELS.close));
+      const top = closers.at(-1);
+      if (top)
+        device(
+          "press",
+          String(Math.round(top.rect.x + top.rect.width / 2)),
+          String(Math.round(top.rect.y + top.rect.height / 2)),
+        );
+    }
+  }
+}
+
+if (IPAD) {
+  // Going back to the Bots tab after the inbox crashes the iPad build (RNScreens "pop non-top screen"), so the inbox comes last.
+  await environments();
+  await inbox();
+} else {
+  // 4 · the inbox, after the notification prompt has been answered.
+  await inbox();
+  // 5 and 6 · the environment picker, then adding one.
+  await press("Bots", isTab);
   await backToBots();
+  await environments();
 }
-
-// 4 · the inbox, after the notification prompt has been answered.
-await press("Inbox", isTab);
-await sleep(2000);
-if (nodes().some((node) => labelOf(node) === LABELS.notifications)) {
-  await press(LABELS.notifications, isButton);
-  await acceptAlerts(2);
-}
-await capture("04-inbox");
-
-// 5 and 6 · the environment picker, then adding one.
-await press("Bots", isTab);
-await backToBots();
-await press(LABELS.environment, isButton);
-await capture("05-environments");
-await press(LABELS.addEnvironment, isButton);
-await capture("06-add-environment");
 device("close");
