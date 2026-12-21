@@ -81,11 +81,11 @@ With **Merge risk:low and risk:medium pull requests alone** on, the bot squash-m
 
 Only you can turn it on, from this page: no tool of the bot changes it. Whether the bot can write its own `bot.json` depends on its permission mode:
 
-| Mode                                  | Can the bot write its `bot.json`?                                                                                                                                                                                                                                    |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Supervised**, **Auto-accept edits** | Only if you approve that write. Claude and Codex ask before writing outside the thread's folders, and OhMyPi asks before every action. In the bot's [main chat](#main-chat), the bot's folder is the thread's folder, so Auto-accept edits writes it without asking. |
-| **Auto**                              | Not blocked for sure. On Claude and Codex a model decides whether a write outside the worktree goes through. OhMyPi has no Auto and asks, as in Supervised.                                                                                                          |
-| **Full access**                       | Yes. Claude, Codex and OhMyPi run without a sandbox, as you, so the bot can write any file you can. It could already merge with your credentials, though.                                                                                                            |
+| Mode                                  | Can the bot write its `bot.json`?                                                                                                                           |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Supervised**, **Auto-accept edits** | Only if you approve that write. Claude and Codex ask before writing outside the thread's folders, and OhMyPi asks before every action.                      |
+| **Auto**                              | Not blocked for sure. On Claude and Codex a model decides whether a write outside the worktree goes through. OhMyPi has no Auto and asks, as in Supervised. |
+| **Full access**                       | Yes. Claude, Codex and OhMyPi run without a sandbox, as you, so the bot can write any file you can. It could already merge with your credentials, though.   |
 
 The issue's labels have a similar limit. The bot's tools can't change the labels of an existing issue, but they can file an issue with labels (`create_issue`, Yunoo issues) and link or unlink the issues of its thread. A bot could unlink its issue and link one it filed as `risk:low`, which then is the ticket's issue. A bot in Full access can also change labels with your tracker's command line.
 
@@ -101,7 +101,7 @@ When a bot learns a preference, a decision or a lesson, it calls the `remember` 
 
 ### Main chat
 
-Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in the bot's own folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. A bot with no model takes your default model, else Claude, Codex or OhMyPi, whichever is ready. An archived main chat comes back when you click the bot; a deleted one is replaced by a new, empty one.
+Clicking a bot opens its main chat: one thread per bot, that Yunoo creates the first time and opens again on every click after. It runs in `chat/` inside the bot's folder (see [Where it lives](#where-it-lives)), with no project, worktree or branch, on the bot's model, effort and permissions. A bot with no model takes your default model, else Claude, Codex or OhMyPi, whichever is ready. An archived main chat comes back when you click the bot; a deleted one is replaced by a new, empty one.
 
 ### Where it lives
 
@@ -114,6 +114,7 @@ A bot is a folder on its environment's host, in `~/.yunoo/bots/<id>/`:
   MEMORY.md    the index of the notes
   memory/      one file per note
   skills/      the bot's own skills
+  chat/        where its main chat runs
 ```
 
 `mergesAlone`, false unless set, lets the bot's ready pull requests on `risk:low` or `risk:medium` issues skip your [Inbox](./inbox.md). The app has no setting for it yet.

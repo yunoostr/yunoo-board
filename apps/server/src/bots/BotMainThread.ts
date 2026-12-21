@@ -14,7 +14,9 @@ import { resolveProjectSettings } from "@yunoo/shared/projectSettings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -30,8 +32,8 @@ export class BotMainThread extends Context.Service<
   {
     /**
      * The bot's main chat, unarchived if it was archived. The first time, or once that thread is
-     * deleted, a new empty one: a No project thread that runs in the bot's folder, with no
-     * worktree, and the bot's model, effort and permissions.
+     * deleted, a new empty one: a No project thread that runs in `chat/` in the bot's folder,
+     * with no worktree, and the bot's model, effort and permissions.
      */
     readonly open: (
       id: BotId,
@@ -50,6 +52,8 @@ const make = Effect.gen(function* () {
   const providers = yield* ProviderRegistry.ProviderRegistry;
   const settings = yield* ServerSettings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   // ponytail: one lock for every bot, so two quick clicks open one thread; per-bot if it contends.
   const lock = yield* Semaphore.make(1);
 
@@ -61,6 +65,11 @@ const make = Effect.gen(function* () {
           (cause?: unknown): BotMainThreadError =>
             new BotMainThreadError({ id, reason, ...(cause === undefined ? {} : { cause }) });
         const bot = yield* bots.get(id);
+        // A folder of its own in the bot's, so bot.json, which sets its rights, is outside it.
+        const folder = path.join(bot.folder, "chat");
+        yield* fs
+          .makeDirectory(folder, { recursive: true })
+          .pipe(Effect.mapError(failed("its folder could not be created")));
         const commandId = (kind: string) =>
           random.uuidV4().pipe(
             Effect.map((uuid) => CommandId.make(`bot-main-thread-${kind}:${id}:${uuid}`)),
@@ -128,8 +137,8 @@ const make = Effect.gen(function* () {
             modelSelection,
             runtimeMode: bot.permissions,
             interactionMode: "default",
-            // The bot's own folder: no project checkout, no worktree, no branch.
-            workspaceStrategy: { type: "existing_worktree", worktreePath: bot.folder },
+            // No project checkout, no worktree, no branch.
+            workspaceStrategy: { type: "existing_worktree", worktreePath: folder },
             botId: bot.id,
             createdBy: "user",
             creationSource: "server",
