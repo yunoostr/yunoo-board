@@ -35,7 +35,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
-import { BotAvatar } from "../bots/BotAvatar";
+import { BotAvatar, StillBotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
 import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
@@ -54,6 +54,7 @@ import {
   summarizeBotThreads,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 import { useBotMood } from "./useBotMood";
 import {
@@ -69,14 +70,14 @@ function BotThreadButton(props: {
   thread: BotThread;
   /** The thread whose status the row shows: a folded parent shows its most urgent subagent's. */
   status: BotThread;
-  waitedOn: (thread: BotThread) => ReadonlyArray<string>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
   const { thread, status } = props;
-  const waitedNames = props.waitedOn(status);
+  const waited = props.waitedOn(status);
   return (
     <button
       type="button"
@@ -87,7 +88,7 @@ function BotThreadButton(props: {
         props.dimmed === true && "opacity-60",
       )}
     >
-      <ThreadRowLeadingStatus thread={status} />
+      <ThreadRowLeadingStatus thread={status} compact />
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{thread.title}</span>
         {props.orphanOf == null ? null : (
@@ -108,32 +109,44 @@ function BotThreadButton(props: {
             </span>
           </span>
         )}
-        {threadNeedsDecision(status) ? (
-          <span
-            data-testid={`sidebar-bot-thread-decision-${thread.id}`}
-            className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
-          >
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-            {gt`Waiting for you`}
-          </span>
-        ) : isWaiting(status, waitedNames) ? (
-          <span
-            data-testid={`sidebar-bot-thread-waiting-${thread.id}`}
-            className="flex items-center gap-1.5 truncate text-xs text-sidebar-muted-foreground"
-          >
-            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-info" />
-            {gt`Waiting on ${{ names: waitedNames.join(", ") }}`}
-          </span>
-        ) : null}
       </span>
+      {isWaiting(status, waited) ? (
+        <span className="ms-auto flex shrink-0 items-center gap-0.5">
+          {waited.map((bot) => (
+            <WaitedBotFace key={bot.id} environmentId={thread.environmentId} bot={bot} />
+          ))}
+        </span>
+      ) : null}
     </button>
+  );
+}
+
+/** The face of a bot the thread waits on, moving with that bot's mood; its name on hover. */
+function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
+  const gt = useGT();
+  const mood = useBotMood(botThreads(useVisibleThreadShells(), props.environmentId, props.bot.id));
+  const label = gt`Waiting on ${{ names: props.bot.name }}`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          data-testid={`sidebar-bot-thread-waited-${props.bot.id}`}
+          className="flex shrink-0"
+        />
+      }
+      label={label}
+    >
+      <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={16} state={mood} />
+    </SharedTooltipTrigger>
   );
 }
 
 /** A task and its subagents and workers: folded unless one of them waits for you, or the user opened it. */
 function BotTaskRow(props: {
   task: BotTask;
-  waitedOn: (thread: BotThread) => ReadonlyArray<string>;
+  waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
