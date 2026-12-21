@@ -110,8 +110,10 @@ jobs:
         run: |
           echo "**Mobile $PLATFORM**: already submitted to ${{ matrix.store }} by [run $REUSE_RUN]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN)." >> "$GITHUB_STEP_SUMMARY"
 
-      # Without EXPO_TOKEN the mobile build is skipped and the job passes. With it, every other
-      # credential this platform needs must be set, or the job fails before anything is built.
+      # Without EXPO_TOKEN the mobile build is skipped and the job passes. Android is skipped the
+      # same way without GOOGLE_SERVICE_ACCOUNT_JSON (Google Play is not set up yet). With them,
+      # every other credential this platform needs must be set, or the job fails before anything
+      # is built.
       - name: Check EAS credentials
         id: credentials
         if: ${{ !env.REUSE_RUN }}
@@ -129,11 +131,15 @@ jobs:
             echo "⚠️ **Mobile $PLATFORM: not built** (no \`EXPO_TOKEN\` secret), nothing was sent to ${{ matrix.store }}." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          if [[ $PLATFORM == android && -z ${GOOGLE_SERVICE_ACCOUNT_JSON:-} ]]; then
+            echo "::warning::Mobile $PLATFORM was not built: the GOOGLE_SERVICE_ACCOUNT_JSON secret is not set."
+            echo "⚠️ **Mobile $PLATFORM: not built** (no \`GOOGLE_SERVICE_ACCOUNT_JSON\` secret), nothing was sent to ${{ matrix.store }}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           required=(YUNOO_EAS_PROJECT_ID)
-          case "$PLATFORM" in
-            ios) required+=(ASC_API_KEY ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID) ;;
-            android) required+=(GOOGLE_SERVICE_ACCOUNT_JSON) ;;
-          esac
+          if [[ $PLATFORM == ios ]]; then
+            required+=(ASC_API_KEY ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID)
+          fi
           missing=()
           for name in "${required[@]}"; do
             [[ -n ${!name:-} ]] || missing+=("$name")
