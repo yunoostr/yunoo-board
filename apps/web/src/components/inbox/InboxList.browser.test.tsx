@@ -101,3 +101,32 @@ it("shows the decision sentence and no dot in Done", async () => {
   expect(screen.container.querySelectorAll(".bg-info")).toHaveLength(0);
   expect(screen.container.textContent).not.toContain("moving without you");
 });
+
+it("shows a bot's report as its first line and an excerpt, without Markdown or full URLs", async () => {
+  const report = decode({
+    id: "r1",
+    threadId: "t-r1",
+    botId: null,
+    projectId: "p1",
+    title: "Daily report",
+    summary: "**New article** B004",
+    createdAt: "2026-01-01T10:00:00.000Z",
+    readAt: null,
+    doneAt: null,
+    kind: "task-done",
+    result:
+      "**New article** B004\n\n- Preview: https://acme.dev/blog/preview/b004\n- `GZ 30` is repealed.",
+  });
+  await using screen = await render(
+    <InboxList
+      {...props}
+      done={false}
+      othersCount={0}
+      entries={[{ environmentId, item: report }]}
+    />,
+  );
+  const text = screen.getByTestId("inbox-item-r1").element().textContent;
+  expect(text).toContain("New article B004");
+  expect(text).toContain("Preview: acme.dev GZ 30 is repealed.");
+  expect(text).not.toMatch(/\*\*|`|https:/);
+});

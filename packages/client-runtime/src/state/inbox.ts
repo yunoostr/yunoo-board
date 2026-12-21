@@ -413,5 +413,5 @@ export function createInboxEnvironmentAtoms<R, E>(
   };
 }
 
-export { inboxAskText, isRecommendedOption, optionTitle } from "./inboxAsk.ts";
+export { inboxAskText, inboxRowText, isRecommendedOption, optionTitle } from "./inboxAsk.ts";
 export type { InboxBotName } from "./inboxAsk.ts";

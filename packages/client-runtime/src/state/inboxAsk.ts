@@ -1,6 +1,7 @@
 import { type BotId, type InboxItem } from "@yunoo/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 
 const RECOMMENDED_MARK = /\s*\(recommended\)/i;
 
@@ -61,4 +62,16 @@ export function inboxAskText(item: InboxItem, botName: InboxBotName, resolve: M 
         primaryLabel: resolve(msg`Yes, let it continue`),
       };
   }
+}
+
+/**
+ * A row of the inbox list: what the item asks, then an excerpt of what the bot wrote around it,
+ * both as plain text. The excerpt is empty when the bot wrote nothing more than the question.
+ */
+export function inboxRowText(item: InboxItem, question: string) {
+  const title = markdownExcerpt(question);
+  // A report's summary is its first line: the excerpt goes on with the rest.
+  const body = markdownExcerpt(item.kind === "task-done" ? item.result : item.summary);
+  const excerpt = body.startsWith(title) ? body.slice(title.length).trim() : body;
+  return { title, excerpt };
 }

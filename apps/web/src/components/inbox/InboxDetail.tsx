@@ -21,7 +21,11 @@ import { inboxBouilleState } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { useEnvironmentBots } from "~/state/bots";
 
-function InboxTaskDoneBody({ result }: { readonly result: string }) {
+function InboxTaskDoneBody(props: {
+  readonly result: string;
+  readonly environmentId: EnvironmentId;
+}) {
+  const { result } = props;
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
       {result === "" ? (
@@ -29,16 +33,32 @@ function InboxTaskDoneBody({ result }: { readonly result: string }) {
           <T>The bot finished without a message.</T>
         </p>
       ) : (
-        <p className="whitespace-pre-wrap break-words">{result}</p>
+        <ChatMarkdown
+          text={result}
+          cwd={undefined}
+          environmentId={props.environmentId}
+          parseRawHtml={false}
+        />
       )}
     </div>
   );
 }
 
-function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem }) {
+function InboxPreviewReadyBody(props: {
+  readonly item: InboxPreviewReadyItem;
+  readonly environmentId: EnvironmentId;
+}) {
+  const { item } = props;
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
-      {item.summary === "" ? null : <p>{item.summary}</p>}
+      {item.summary === "" ? null : (
+        <ChatMarkdown
+          text={item.summary}
+          cwd={undefined}
+          environmentId={props.environmentId}
+          parseRawHtml={false}
+        />
+      )}
       <a
         href={item.url}
         target="_blank"
@@ -77,9 +97,9 @@ function InboxDetailBody(props: {
         />
       );
     case "task-done":
-      return <InboxTaskDoneBody result={item.result} />;
+      return <InboxTaskDoneBody result={item.result} environmentId={props.environmentId} />;
     case "preview-ready":
-      return <InboxPreviewReadyBody item={item} />;
+      return <InboxPreviewReadyBody item={item} environmentId={props.environmentId} />;
     case "pr-ready":
       return (
         <InboxPullRequestDetail
@@ -149,8 +169,12 @@ export function InboxDetail(props: {
   // An item without an ask keeps its title as the heading and its summary as the context.
   const heading =
     decision !== null ? `${decision}.` : item.ask === undefined ? item.title : ask.question;
+  // A report's summary is the first line of the report shown below it.
   const showContext =
-    item.doneAt === null && context.trim() !== "" && context.trim() !== heading.trim();
+    item.doneAt === null &&
+    !(item.kind === "task-done" && item.result.trim().startsWith(context.trim())) &&
+    context.trim() !== "" &&
+    context.trim() !== heading.trim();
   const bots =
     item.ask?.type === "let-continue"
       ? [botById(item.ask.fromBotId), botById(item.ask.toBotId)]

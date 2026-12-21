@@ -24,6 +24,7 @@ import { useState } from "react";
 
 import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
+import ChatMarkdown from "../ChatMarkdown";
 import { inboxDecision } from "~/state/inbox";
 import { threadEnvironment } from "~/state/threads";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
@@ -79,6 +80,7 @@ function OptionCard(props: {
 
 function QuestionBlock(props: {
   question: Question;
+  environmentId: EnvironmentId;
   draft: PendingUserInputDraftAnswer | undefined;
   disabled: boolean;
   onChange: (draft: PendingUserInputDraftAnswer) => void;
@@ -88,7 +90,12 @@ function QuestionBlock(props: {
     <section className="flex flex-col gap-3">
       <div>
         <p className="text-xs font-medium text-muted-foreground">{question.header}</p>
-        <p className="text-base font-medium">{question.question}</p>
+        <ChatMarkdown
+          text={question.question}
+          cwd={undefined}
+          environmentId={props.environmentId}
+          parseRawHtml={false}
+        />
       </div>
       <div className="flex flex-col gap-2">
         {question.options.map((option) => (
@@ -205,6 +212,7 @@ export function InboxQuestionDetail(props: {
         <QuestionBlock
           key={question.id}
           question={question}
+          environmentId={props.environmentId}
           draft={drafts[question.id]}
           disabled={sending || !resumable}
           onChange={(draft) => setEdits({ ...edits, [question.id]: draft })}

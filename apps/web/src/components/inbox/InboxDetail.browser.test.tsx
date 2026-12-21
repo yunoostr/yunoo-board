@@ -115,6 +115,36 @@ it("keeps the title as heading and the summary as context for an item without as
   await expect.element(screen.getByText("Details of the old decision")).toBeInTheDocument();
 });
 
+const report = Schema.decodeSync(InboxItem)({
+  id: "i4",
+  threadId: "t4",
+  botId: null,
+  projectId: "p1",
+  title: "Daily report",
+  summary: "**2 articles** to update:",
+  createdAt: "2026-01-01T10:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+  kind: "task-done",
+  result:
+    "**2 articles** to update:\n\n- [Fire safety](https://acme.dev/fire): the date changed.\n- `GZ 30` is repealed.",
+});
+
+it("renders a bot's report in Markdown, its first line once", async () => {
+  await using screen = await renderDetail(report);
+  await expect
+    .element(screen.getByRole("listitem").first())
+    .toHaveTextContent("Fire safety: the date changed.");
+  expect(
+    screen
+      .getByRole("link", { name: /Fire safety/ })
+      .element()
+      .getAttribute("href"),
+  ).toBe("https://acme.dev/fire");
+  expect(screen.getByText("2 articles").elements()).toHaveLength(1);
+  expect(screen.container.textContent).not.toContain("**");
+});
+
 it("shows the ticket line, the question as title and the pull request link in the context", async () => {
   const onOpenThread = vi.fn();
   await using screen = await render(

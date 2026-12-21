@@ -6,6 +6,7 @@ import {
   type InboxItemId,
   isInboxUpdate,
 } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { Option } from "effect";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef } from "react";
@@ -20,6 +21,7 @@ import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { inboxEnvironment, useInbox, useInboxBotName, useInboxItem } from "../../state/inbox";
 import { useEnvironmentPresentation } from "../../state/presentation";
@@ -27,6 +29,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRetryEnvironment } from "../connection/useRetryEnvironment";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useOpenThread } from "../threads/thread-inspector-navigation";
+import { useMarkdownPreviewStyles } from "../files/FileMarkdownPreview";
 import { InboxBotExchange } from "./InboxBotExchange";
 import { InboxDecision } from "./InboxDecision";
 import { InboxFaces } from "./InboxRow";
@@ -95,20 +98,33 @@ function DoneState(props: { readonly environmentId: EnvironmentId; readonly item
 }
 
 /** An update tells what happened: the heading, then what the bot reported. */
-function UpdateState(props: { readonly environmentId: EnvironmentId; readonly item: InboxItem }) {
+/** What a bot reports, or what changed: its first line in large type, then the whole text. */
+export function InboxReport(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: InboxItem;
+}) {
   const { environmentId, item } = props;
   const m = useMessages();
   const botName = useInboxBotName(environmentId);
+  const styles = useMarkdownPreviewStyles();
+  const openLink = useOpenPullRequest({
+    context: { environmentId: String(environmentId), projectId: String(item.projectId) },
+  });
   const detail = item.kind === "task-done" ? item.result : item.summary;
   return (
     <View className={`gap-2 ${PAGE_PADDING}`}>
       <Text accessibilityRole="header" className="font-yunoo-bold text-3xl">
-        {inboxAskText(item, botName, m).question}
+        {/* A report's summary is its first line, shown in the report below. */}
+        {item.kind === "task-done" && item.summary !== "" && item.result.startsWith(item.summary)
+          ? item.title
+          : markdownExcerpt(inboxAskText(item, botName, m).question)}
       </Text>
       {detail.trim() === "" ? null : (
-        <Text textRole="body" className="text-foreground-muted">
-          {detail}
-        </Text>
+        <SelectableMarkdownText
+          markdown={detail}
+          textStyle={styles.nativeTextStyle}
+          onLinkPress={(href) => void openLink(href)}
+        />
       )}
     </View>
   );
@@ -202,7 +218,7 @@ function InboxItemPage(props: { readonly environmentId: EnvironmentId; readonly 
         <TicketLine environmentId={environmentId} item={item} done={done} />
       </View>
       {isInboxUpdate(item) ? (
-        <UpdateState environmentId={environmentId} item={item} />
+        <InboxReport environmentId={environmentId} item={item} />
       ) : done ? (
         <DoneState environmentId={environmentId} item={item} />
       ) : (
