@@ -48,6 +48,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as BotMail from "../bots/BotMail.ts";
+import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -83,9 +84,13 @@ import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapt
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
-const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
+/** Leaves bot mail to the test, for one that reads which chain a thread joins. */
+const layerOrchestratorServiceNeedingMail = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+);
+const layerOrchestratorService = layerOrchestratorServiceNeedingMail.pipe(
+  Layer.provide(BotMailTestkit.layerWithoutChains),
 );
 
 describe("OrchestratorMcpService", () => {
@@ -2322,6 +2327,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             detail: "fatal: not a git repository (or any of the parent directories): .git",
           });
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
               isNonGitProject: () => Effect.succeed(true),
@@ -2449,7 +2455,14 @@ describe("OrchestratorMcpService provider resolution", () => {
             "release",
             "the child's workspace names only the parent's commit, so other repositories fall back to their default branch",
           );
-        }).pipe(Effect.provide(OrchestratorMcpService.layer.pipe(Layer.provide(dependencies))));
+        }).pipe(
+          Effect.provide(
+            OrchestratorMcpService.layer.pipe(
+              Layer.provide(BotMailTestkit.layerWithoutChains),
+              Layer.provide(dependencies),
+            ),
+          ),
+        );
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -2654,6 +2667,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           ServerSettings.layerTest(),
         );
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
               prepareRun: (input) =>
@@ -2957,7 +2971,7 @@ describe("OrchestratorMcpService provider resolution", () => {
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
         Layer.provideMerge(layerSettings),
       );
-      const layerTest = layerOrchestratorService.pipe(
+      const layerTest = layerOrchestratorServiceNeedingMail.pipe(
         Layer.provideMerge(layerThreads),
         Layer.provide(
           Layer.mergeAll(
@@ -3506,6 +3520,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       created?: Ref.Ref<ReadonlyArray<ScheduledTask>>,
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(
           Layer.mock(GitVcsDriver.GitVcsDriver)({
@@ -3680,6 +3695,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       } = { project: existing.modelSelection },
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
         Layer.provide(

@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import { modelSelectionCommandType } from "@yunoo/shared/model";
 import { topOfPinnedRunOrderKey } from "@yunoo/shared/pinOrderKey";
 
+import * as BotMail from "../../../bots/BotMail.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import {
@@ -218,6 +219,10 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
             return { sequence: result.sequence, targetThreadId };
           }
           const targetThreadId = ThreadId.make(`${commandId}:fork`);
+          // A copy writes in the copied thread's bot mail chain, so it cannot restart its count.
+          yield* (yield* BotMail.BotMail)
+            .inheritChain({ parentThreadId: projection.thread.id, threadId: targetThreadId })
+            .pipe(Effect.mapError(unavailable));
           const title = firstLineTitle(input.title);
           const result = yield* threads
             .dispatch({

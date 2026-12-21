@@ -1,4 +1,6 @@
 import * as AssetSigner from "../../assets/AssetSigner.ts";
+import * as BotMail from "../../bots/BotMail.ts";
+import * as BotMailTestkit from "../../bots/BotMail.testkit.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -61,6 +63,7 @@ import * as PeerLinkRequests from "../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../peer/PeerLinks.ts";
 
 const layerOrchestratorToolkit = McpHttpServer.layerOrchestratorToolkit.pipe(
+  Layer.provide(BotMailTestkit.layerWithoutChains),
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
 );
@@ -74,7 +77,8 @@ import { htmlRenderFromToolItem } from "@yunoo/shared/toolOutput";
 const decodeMcpAttachmentInput = Schema.decodeUnknownEffect(McpAttachmentInput);
 const decodeThreadReadResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadResult);
 
-const layerThreadToolkit = McpHttpServer.layerThreadToolkit.pipe(
+/** Leaves bot mail to the test, for one that reads which chain a thread joins. */
+const layerThreadToolkitNeedingMail = McpHttpServer.layerThreadToolkit.pipe(
   Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
   Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
   Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
@@ -84,6 +88,9 @@ const layerThreadToolkit = McpHttpServer.layerThreadToolkit.pipe(
   Layer.provide(
     Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
   ),
+);
+const layerThreadToolkit = layerThreadToolkitNeedingMail.pipe(
+  Layer.provide(BotMailTestkit.layerWithoutChains),
 );
 
 const threadId = ThreadId.make("mcp-core-thread");
@@ -462,6 +469,59 @@ const clientScope = (
   client: { sessionId: "session-1", label: "Claude Code", access },
   issuedAt: 0,
   capabilities: new Set(["orchestration", "worktree", "pull-requests", "issues"]),
+});
+
+it.effect("a fork joins the bot mail chain of the thread it copies, before it exists", () => {
+  const calls: Array<string> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const source = ThreadId.make("launched-source");
+    const result = yield* server
+      .callTool({
+        name: "yunoo_thread_transfer",
+        arguments: { action: "fork", threadId: source },
+      })
+      .pipe(
+        Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope("auto")),
+        Effect.provideService(McpSchema.McpServerClient, client),
+      );
+    expect(result.isError).toBe(false);
+    const { targetThreadId } = result.structuredContent as { targetThreadId: string };
+    expect(calls).toEqual([
+      `inherit ${source} -> ${targetThreadId}`,
+      `fork ${source} -> ${targetThreadId}`,
+    ]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkitNeedingMail.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(
+          Layer.mock(BotMail.BotMail)({
+            inheritChain: ({ parentThreadId, threadId }) =>
+              Effect.sync(() => calls.push(`inherit ${parentThreadId} -> ${threadId}`)),
+          }),
+        ),
+        Layer.provide(
+          Layer.mock(ThreadManagement.ThreadManagementService)({
+            getThreadShell: (id) =>
+              Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { runtimeMode: "auto" })),
+            getProjectThreadRecords: ({ threadId }) =>
+              Effect.succeed({
+                thread: { id: threadId, runtimeMode: "auto", deletedAt: null },
+              } as never),
+            dispatch: (command) =>
+              Effect.sync(() => {
+                if (command.type === "thread.fork") {
+                  calls.push(`fork ${command.sourceThreadId} -> ${command.targetThreadId}`);
+                }
+                return { sequence: 1, storedEvents: [] };
+              }),
+          }),
+        ),
+      ),
+    ),
+  );
 });
 
 it.effect("a client caller targets any thread within its ceiling and cannot act as a thread", () =>

@@ -110,12 +110,18 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         handoff: _handoff,
         // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
         group: _group,
-        // A fork is a conversation of its own, not a thread the source's launcher opened.
-        spawnedBy: _spawnedBy,
         ...inherited
       } = input.sourceProjection.thread;
+      // A copy of a launched thread answers to the same launcher, so it never merges alone. A
+      // delegated task's launcher is its parent, which the fork's own lineage no longer names.
+      const spawnedBy =
+        inherited.spawnedBy ??
+        (sourceLineage.relationshipToParent === "subagent" && sourceLineage.parentThreadId !== null
+          ? { threadId: sourceLineage.parentThreadId }
+          : undefined);
       const targetThread: OrchestrationV2AppThread = {
         ...inherited,
+        ...(spawnedBy === undefined ? {} : { spawnedBy }),
         ...(input.group === undefined ? {} : { group: input.group }),
         // PR context follows the conversation; watching remains the source thread's responsibility.
         pullRequests: input.sourceProjection.thread.pullRequests?.map(
