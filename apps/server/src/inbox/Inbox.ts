@@ -126,6 +126,10 @@ interface Decision {
  * What waits for the owner in one thread, before read and done are applied. `busyPullRequests`
  * holds the `threadPullRequestKeyOf` keys of pull requests a bot works on, in any thread.
  */
+/** A thread an agent opened, with `create_threads` or `delegate_task`: it answers to that agent. */
+const isLaunchedThread = (thread: OrchestrationV2AppThread) =>
+  thread.spawnedBy !== undefined || isDelegatedAppThread(thread);
+
 function buildThreadInboxItems(
   thread: OrchestrationV2AppThread,
   pendingRequests: ReadonlyArray<OrchestrationV2RuntimeRequest>,
@@ -183,7 +187,8 @@ function buildThreadInboxItems(
     }
   }
   if (thread.botId === undefined) return items;
-  if (finished !== null && !delegated) {
+  // A launched thread's result goes back to the thread that launched it.
+  if (finished !== null && !isLaunchedThread(thread)) {
     items.push({
       ...base,
       ...marks,
@@ -580,6 +585,8 @@ const make = Effect.gen(function* () {
   const readRisk = Effect.fn("Inbox.readRisk")(function* (threadId: ThreadId) {
     const thread = yield* projections.findThread(threadId);
     if (thread === null || thread.botId === undefined || thread.archivedAt !== null) return false;
+    // The merge is left to the bot's own thread or to the one that launched this one.
+    if (isLaunchedThread(thread)) return false;
     const issue = ticketIssue(thread);
     if (issue === undefined) return false;
     const pullRequests = (thread.pullRequests ?? [])
@@ -665,6 +672,7 @@ const make = Effect.gen(function* () {
       if (thread === null || thread.botId === undefined || link?.source !== "created") {
         return "This thread did not open the pull request.";
       }
+      if (isLaunchedThread(thread)) return "A launched thread never merges alone.";
       if (!(yield* bots.get(thread.botId)).mergesAlone) return "The bot may no longer merge alone.";
       const issue = ticketIssue(thread);
       if (issue === undefined) return "The ticket has no issue with a risk label.";
