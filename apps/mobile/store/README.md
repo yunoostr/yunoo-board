@@ -1,16 +1,18 @@
 # App Store captures
 
-The six iPhone captures of the App Store listing, in English and French, at 1320×2868 (iPhone 6.9").
-Each one is a real screen of the app, in the dark theme, with made-up data.
+The six captures of the App Store listing, in English and French, for the iPhone (1320×2868, 6.9")
+and for the iPad (2064×2752, 13"). Each one is a real screen of the app, in the dark theme, with
+made-up data. The iPad ones show its split view: the list on the left, the page on the right.
 
-- `raw/<lang>/`: the simulator captures.
-- `final/<lang>/`: the captures to upload to App Store Connect.
+- `raw/<lang>/` and `raw/<lang>/ipad/`: the simulator captures.
+- `final/<lang>/` and `final/<lang>/ipad/`: the captures to upload to App Store Connect.
 - `template.html`: the layout. `render.mjs` holds the titles, the colours and where the bot faces go.
 
 ## Render the finals
 
 ```sh
 node apps/mobile/store/render.mjs        # both languages; or: render.mjs en
+node apps/mobile/store/render.mjs --ipad # the iPad ones, from raw/<lang>/ipad/
 ```
 
 It reads `raw/<lang>/*.png` and writes `final/<lang>/*.png` with headless Chromium (`playwright-core`
@@ -52,3 +54,24 @@ Needs Xcode with an iPhone 6.9" simulator (iPhone 17 Pro Max), booted.
 
 Look at every final before uploading: the title reads, nothing is cut, no face hides the screen.
 Message times in the app are the Mac's clock when the data was staged.
+
+## The iPad captures
+
+Same chain, with an iPad Pro 13" simulator (M4 or M5, iOS 26) instead of the iPhone, and
+`--device ipad`, which `capture.mjs` requires there so that it never writes over the iPhone
+captures. It installs the capture build (`YUNOO_SHOWCASE_CAPTURE_BUILD=1`, full screen only) and
+turns off iPadOS's windowed apps, so no window handle shows in the corner. Before each language, so
+the app starts with no leftover state, reset the simulator (`xcrun simctl shutdown`, `erase`, then
+`boot`) and restart `stage.mjs`, so the "Working for …" durations stay short:
+
+```sh
+node apps/mobile/store/capture.mjs /tmp/store-stage-en --udid <ipad simulator> --metro 8081 --device ipad
+node apps/mobile/store/render.mjs --ipad en
+```
+
+The iPad series has a seventh capture, `07-bot-sheet`: a tap on a bot opens its main chat (Milo's,
+staged with one message), and its work row opens the bot's sheet. The decision and the working
+thread are opened from their bot's sheet.
+
+The demo servers report this Mac's real load: when the app shows its "machines are overloaded"
+notice, `capture.mjs` dismisses it for an hour, as a user would, before capturing.
