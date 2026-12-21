@@ -8869,6 +8869,15 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Ajustes",
+  "1c9293df659a2cad": [
+    ["label"],
+    " está desconectado. El chat de ",
+    ["name"],
+    " se abrirá cuando vuelva."
+  ],
+  "b6363a52eb8619d8": "Bots",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8921,7 +8930,6 @@
   ],
   "6c305ab014718905": ["Carpeta: ", ["folder"], " en ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8950,7 +8958,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automatizaciones",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Front end, accesibilidad",
   "638f736034fd91fa": "Revisor",
@@ -9145,8 +9152,8 @@
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
-  "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
+  "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "6776c8c65bce6d94": [
     "Nuevo hilo en ",
     {

@@ -174,6 +174,35 @@ export const rootBotThreads = <Thread extends Pick<BotThread, "lineage" | "sourc
       (thread.source.spawnedBy === undefined || thread.source.botId !== undefined),
   );
 
+/**
+ * The bot's chat: the thread you started last with it from an app, by creation date (writing in an
+ * older thread does not make it the chat), or null when there is none.
+ * Mail, automations and the threads its agents open are not chats.
+ */
+// ponytail: stand-in until the server names a main thread per bot; replace with that field then.
+export function botHomeThread(
+  shells: ReadonlyArray<BotThread>,
+  environmentId: EnvironmentId,
+  botId: BotId,
+): BotThread | null {
+  let home: BotThread | null = null;
+  for (const thread of shells) {
+    if (
+      thread.environmentId !== environmentId ||
+      thread.source.botId !== botId ||
+      thread.archivedAt !== null ||
+      thread.deletedAt !== null ||
+      !isListedThreadLineage(thread.lineage) ||
+      thread.source.spawnedBy !== undefined ||
+      (thread.source.creationSource !== "web" && thread.source.creationSource !== "mobile")
+    ) {
+      continue;
+    }
+    if (home === null || thread.createdAt.localeCompare(home.createdAt) > 0) home = thread;
+  }
+  return home;
+}
+
 export const needsDecision = (thread: BotThreadStatus) =>
   thread.hasPendingApprovals || thread.hasPendingUserInput || thread.pendingSubagentRequest;
 
