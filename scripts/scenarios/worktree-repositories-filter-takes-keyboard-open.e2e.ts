@@ -46,6 +46,7 @@ test(
     yunoo.trackProject(projectId);
 
     await yunoo.open();
+    await yunoo.draft("services");
     await screen.getByRole("button", /^Repositories in the new worktree/).focus();
     await browser.keyboard.press("Enter");
     const filter = browser.locator('[placeholder="Filter repositories"]');

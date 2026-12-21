@@ -37,6 +37,7 @@ test(
       }),
     );
     await yunoo.open("/");
+    await yunoo.draft("demo");
     await screen.getByRole("textbox").waitFor();
     await runPromise(
       Effect.gen(function* () {

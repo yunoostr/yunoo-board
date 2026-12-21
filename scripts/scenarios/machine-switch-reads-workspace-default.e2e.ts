@@ -23,6 +23,7 @@ test(
       await runPromise(run("git", ["branch", "-m", "remote-base"], { cwd: remoteProject }));
 
       await yunoo.open();
+      await yunoo.draft("demo");
       const workspace = screen.getByRole("combobox", "Workspace", { exact: true });
       await workspace.getByText("Current checkout").waitFor();
       await screen.getByRole("combobox", "Branch: main", { exact: true }).first().waitFor();

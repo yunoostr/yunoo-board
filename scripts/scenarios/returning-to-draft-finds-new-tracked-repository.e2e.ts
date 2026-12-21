@@ -43,6 +43,7 @@ test(
     yunoo.trackProject(projectId);
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     const workspacePicker = browser
       .locator('[data-composer-shortcut~="composer.workspace"]:visible')
       .first();

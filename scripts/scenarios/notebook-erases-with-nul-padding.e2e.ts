@@ -29,6 +29,7 @@ test(
     };
     await yunoo.project("demo", { "results.ipynb": JSON.stringify(notebook) });
     await yunoo.open();
+    await yunoo.draft("demo");
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("ControlOrMeta+p");
     const readme = screen.getByRole("option", /^README\.md/);

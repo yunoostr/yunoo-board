@@ -85,6 +85,7 @@ test(
     });
 
     await yunoo.open();
+    await yunoo.draft("demo");
     const composer = screen.getByRole("textbox");
     const draftText = "Plan the next project";
     await composer.fill(draftText);

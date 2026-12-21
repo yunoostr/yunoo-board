@@ -44,6 +44,7 @@ test(
     });
 
     await yunoo.open("/");
+    await yunoo.draft("demo");
     const picker = browser
       .locator('[data-slot="combobox-trigger"][aria-label="Branch: main"]:visible')
       .first();

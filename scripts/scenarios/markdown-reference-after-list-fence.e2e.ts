@@ -12,6 +12,7 @@ test(
       "\n\n## Appendix\n\n1. Example\n   ```text\n   sample\n[release]: https://example.com/releases\n";
     await yunoo.project("documentation", { "release.md": markdown });
     await yunoo.open();
+    await yunoo.draft("documentation");
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("ControlOrMeta+p");
     const readme = screen.getByRole("option", /^README\.md/);

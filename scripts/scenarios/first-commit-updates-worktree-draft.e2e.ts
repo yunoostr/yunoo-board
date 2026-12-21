@@ -60,6 +60,7 @@ test(
     });
 
     await yunoo.open();
+    await yunoo.draft(/^services-/);
     await browser.locator('html[data-worktree-folders-read="true"]').waitFor();
     const workspace = screen.getByRole("combobox", "Workspace", { exact: true });
     await workspace.waitFor();

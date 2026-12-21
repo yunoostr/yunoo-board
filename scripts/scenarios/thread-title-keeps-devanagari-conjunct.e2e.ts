@@ -8,6 +8,7 @@ test(
   async ({ yunoo, app, screen }) => {
     await yunoo.project("demo");
     await yunoo.open();
+    await yunoo.draft("demo");
 
     const prefix = "Please review the changes we made in the module";
     const composer = screen.getByRole("textbox");

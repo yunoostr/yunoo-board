@@ -8,7 +8,7 @@ test(
   async ({ yunoo, app, screen }) => {
     const project = await yunoo.project("demo");
     await yunoo.open("/");
-    await screen.getByRole("button", "New thread in demo", { exact: true }).first().waitFor();
+    await yunoo.draft("demo");
     const composed = "Open résumé";
     const decomposed = "Open re\u0301sume\u0301";
     await yunoo.thread({ project, title: decomposed, messages: ["Start"] });

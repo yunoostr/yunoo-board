@@ -90,6 +90,7 @@ test(
       await screen.getByRole("button", "More actions for Scenario").waitFor();
 
       await app.open("/");
+      await yunoo.draft("first-repository");
       const projectPicker = browser.locator("[data-draft-project-trigger]");
       const dialog = screen.getByRole("dialog", "Add to another machine");
       const openFor = async (name: string) => {

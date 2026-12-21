@@ -13,6 +13,7 @@ test(
   async ({ yunoo, app, browser, screen }) => {
     await yunoo.project("Image work");
     await yunoo.open();
+    await yunoo.draft("Image work");
 
     const input = '[data-chat-composer-form] input[type="file"]';
     await browser.locator(input).waitFor({ state: "attached" });
