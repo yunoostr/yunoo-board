@@ -1019,6 +1019,32 @@ it.effect("keeps read and done across a restart, and done items leave the badge"
   }).pipe(Effect.provide(layerStore)),
 );
 
+it.effect("files the questions of the threads a bot opened under that bot", () =>
+  Effect.gen(function* () {
+    const hugo = BotId.make("hugo");
+    const home = ThreadId.make("thread:hugo");
+    // Two threads Hugo opened with create_threads.
+    const opened = yield* Effect.forEach(["year", "keyboard"], (name) =>
+      createThread(name, {
+        botId: hugo,
+        originBot: { botId: hugo },
+        spawnedBy: { threadId: home },
+      }),
+    );
+    yield* Effect.forEach(opened, (thread) => askQuestion(thread, `${thread.threadId}-question`));
+    const inbox = yield* Inbox.Inbox;
+    yield* Effect.forEach(opened, (thread) => inbox.refreshThread(thread.threadId));
+
+    const { items } = yield* inbox.list;
+    assert.deepStrictEqual(kinds(items), ["question", "question"]);
+    assert.deepStrictEqual(
+      items.map((item) => item.threadId).toSorted(),
+      opened.map((thread) => thread.threadId).toSorted(),
+    );
+    assert.isTrue(items.every((item) => item.botId === hugo));
+  }).pipe(Effect.provide(layerInbox())),
+);
+
 it.effect("leaves out a delegated thread's questions but keeps its approvals", () =>
   Effect.gen(function* () {
     const parentId = ThreadId.make("thread:parent");

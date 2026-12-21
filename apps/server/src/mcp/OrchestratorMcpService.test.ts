@@ -2926,6 +2926,112 @@ describe("OrchestratorMcpService provider resolution", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  it.effect("threads a bot opens run as that bot", () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("codex");
+      const hugo = BotId.make("hugo");
+      const cwd = yield* checkpointWorkspace("mcp-bot-identity");
+      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+        {
+          instanceId: codexInstanceId,
+          driver,
+          getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+          planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+          openSession: () =>
+            Effect.die("These tests exercise committed commands before provider execution."),
+        },
+      ]);
+      const layerDatabase = SqlitePersistence.layerMemory;
+      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+        { name: "mcp-bot-identity", runtimePolicyOverride: { cwd } },
+        layerRegistry,
+        { databaseLayer: layerDatabase, runEffectWorker: false },
+      );
+      const layerSettings = ServerSettings.layerTest({
+        providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
+      });
+      const layerThreads = ThreadManagementService.layer.pipe(
+        Layer.provideMerge(layerOrchestrator),
+        Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+        Layer.provideMerge(layerSettings),
+      );
+      const layerTest = layerOrchestratorService.pipe(
+        Layer.provideMerge(layerThreads),
+        Layer.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            layerRegistry,
+            layerSettings,
+            providerRegistryLayer([
+              providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.5" }),
+            ]),
+            Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+          ),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        // Hugo's thread runs with his model, as a launch with him does.
+        const hugoModel = { instanceId: codexInstanceId, model: "gpt-5.5" };
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("hugo:create"),
+          threadId: parentThreadId,
+          projectId,
+          title: "Hugo",
+          modelSelection: hugoModel,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          botId: hugo,
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("hugo:start"),
+          threadId: parentThreadId,
+          messageId: MessageId.make("hugo:message"),
+          text: "Split the work in two threads.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+
+        const created = yield* service.createThreads(scope, {
+          threads: [{ prompt: "Bound the year tab." }, { prompt: "Add keyboard support." }],
+          clientRequestId: "hugo-threads",
+        });
+        assert.equal(created.threads.length, 2);
+        for (const { threadId } of created.threads) {
+          const { thread, runs } = yield* orchestrator.getThreadProjection(threadId);
+          // His instructions, memory and Inbox face follow `botId`.
+          assert.equal(thread.botId, hugo);
+          assert.deepEqual(thread.originBot, { botId: hugo });
+          assert.deepEqual(thread.spawnedBy, { threadId: parentThreadId });
+          assert.deepEqual(thread.modelSelection, hugoModel);
+          assert.deepEqual(runs[0]?.modelSelection, hugoModel);
+        }
+
+        const delegated = yield* service.delegateTask(scope, {
+          task: "Check the year tab.",
+          mode: "async",
+          clientRequestId: "hugo-task",
+        });
+        const child = yield* orchestrator.getThreadProjection(delegated.childThreadId!);
+        assert.equal(child.thread.botId, hugo);
+        assert.deepEqual(child.thread.modelSelection, hugoModel);
+      }).pipe(Effect.provide(layerTest));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it.effect.each(["local", "remote"] as const)(
     "a blocking %s delegation cancelled mid-wait wakes its parent like an async task",
     (placement) =>

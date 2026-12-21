@@ -507,6 +507,19 @@ describe("botTasks", () => {
     expect(tasks([shell("p"), handed], camille).map((task) => task.id)).toEqual(["w"]);
   });
 
+  it("nests a worker that runs as its launcher's bot under the launcher", () => {
+    const own = worker("w", "p", {
+      source: {
+        botId: arthur,
+        originBot: { botId: arthur },
+        spawnedBy: { threadId: ThreadId.make("p") },
+      },
+    });
+    expect(tasks([shell("p"), own])).toEqual([
+      { id: "p", children: ["w"], dimmed: false, orphan: null },
+    ]);
+  });
+
   it("shows a settled parent dimmed while a subagent runs, and hides it otherwise", () => {
     const settled = shell("p", { settledAt: "2026-12-10T10:00:00.000Z" });
     expect(tasks([settled, sub("a", "p")])).toEqual([
@@ -543,6 +556,8 @@ describe("rootBotThreads", () => {
       thread({}, { spawnedBy }),
       // A worker handed to a bot of its own is that bot's task.
       thread({}, { spawnedBy, botId: BotId.make("arthur") }),
+      // A worker that runs as the bot it was opened from stays a worker.
+      thread({}, { spawnedBy, botId: BotId.make("arthur"), originBot: { botId: "arthur" } }),
     ]);
     expect(roots).toHaveLength(3);
     expect(summarizeBotThreads(roots)).toEqual({ running: 3, needsDecision: 0 });

@@ -3635,11 +3635,10 @@ const make = Effect.gen(function* () {
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
         const key = yield* requestKey(input.clientRequestId);
-        // A thread opened from a bot's work keeps that bot's automation limits, not its memory.
-        const originBot =
-          parent.thread.botId === undefined
-            ? parent.thread.originBot
-            : { botId: parent.thread.botId };
+        // A bot's thread opens threads that run as that bot, with its instructions and memory. A
+        // thread opened from a bot's work keeps that bot's automation limits, not its memory.
+        const botId = parent.thread.botId;
+        const originBot = botId === undefined ? parent.thread.originBot : { botId };
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
@@ -3722,6 +3721,7 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
+                  ...(botId === undefined ? {} : { botId }),
                   ...(originBot === undefined ? {} : { originBot }),
                   spawnedBy: { threadId: scope.thread.threadId },
                   ...(parent.thread.linkOrigin === undefined
