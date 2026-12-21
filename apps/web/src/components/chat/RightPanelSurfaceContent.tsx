@@ -31,6 +31,7 @@ import {
 } from "../PersistentThreadTerminals";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
+import { BotPanel } from "../bots/BotPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import {
@@ -262,6 +263,8 @@ export function RightPanelSurfaceContent(props: {
       );
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
+    case "bot":
+      return <BotPanel threadRef={threadRef} botId={surface.botId} />;
     case "thread":
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (

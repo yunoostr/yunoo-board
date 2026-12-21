@@ -124,7 +124,7 @@ export function NewBotPage(props: {
         }
       }
       await navigate({
-        to: "/bots/$environmentId/$botId",
+        to: "/bots/$environmentId/$botId/profile",
         params: { environmentId, botId: result.value.id },
       });
       return;
