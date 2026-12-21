@@ -20689,8 +20689,6 @@
   "a294d1740aa48375": "Press shortcut…",
   "9648647691fbd9e4": "Change shortcut",
   "5d79960ab601b701": "Choose shortcut",
-  "bee1014e0d05ca62": "Started by another thread",
-  "9387a8ef7971f6fa": ["Started by ", ["title"]],
   "4e7c2a355bae7758": ["Subagent of ", ["title"]],
   "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "0c87009eb7a34e58": ["Hide the threads under ", ["title"]],

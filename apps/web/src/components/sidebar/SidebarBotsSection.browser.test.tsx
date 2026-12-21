@@ -335,41 +335,33 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
     .toHaveTextContent("Subagent of parent");
 });
 
-it("nests a worker with the subagents of its launcher", async () => {
+it("lists the threads a bot's task opened with create_threads right under the bot", async () => {
   reset();
+  const worker = (id: string, fields: object = {}) =>
+    task(id, {
+      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "launcher" } },
+      ...fields,
+    });
   shells.current = [
-    task("parent"),
-    task("worker", {
-      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
-    }),
-    subagent("child", "parent"),
+    task("launcher", { settledAt: "2026-12-10T10:00:00.000Z" }),
+    worker("bound", { runtime: { status: "running" } }),
+    worker("keyboard", { hasPendingUserInput: true }),
   ];
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  await expect
-    .element(screen.getByTestId("sidebar-bot-thread-toggle-parent"))
-    .toHaveTextContent("2");
-});
-
-it("keeps a worker at the root, naming its launcher, when the launcher is archived", async () => {
-  reset();
-  shells.current = [
-    task("parent", { archivedAt: "2026-12-10T10:00:00.000Z" }),
-    task("worker", {
-      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
-    }),
-  ];
-  await using screen = await render(
-    <SidebarProvider>
-      <SidebarBotsSection {...props} />
-    </SidebarProvider>,
-  );
-  await expect
-    .element(screen.getByTestId("sidebar-bot-thread-orphan-worker"))
-    .toHaveTextContent("Started by parent");
+  const bound = screen.getByTestId("sidebar-bot-thread-bound");
+  await expect.element(bound).toBeInTheDocument();
+  const keyboard = screen.getByTestId("sidebar-bot-thread-keyboard");
+  await expect.element(keyboard.getByRole("img")).toHaveAccessibleName("Awaiting Input");
+  // Both at the level of the bot's tasks, not under the settled task that opened them.
+  const list = bound.element().closest("li")?.parentElement;
+  expect(keyboard.element().closest("li")?.parentElement).toBe(list);
+  expect(list?.closest("li")?.querySelector("[data-testid=sidebar-bot-arthur]")).not.toBeNull();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-launcher]")).toBeNull();
+  expect(screen.container.querySelector("[data-testid^=sidebar-bot-thread-toggle-]")).toBeNull();
 });
 
 it("shows a decision of a subagent on its parent the user folded", async () => {
