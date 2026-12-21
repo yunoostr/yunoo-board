@@ -9,7 +9,7 @@ test("Semicolon CSV keeps commas in names", WEB, async ({ yunoo, app, browser, s
   const thread = await yunoo.thread({ project, title: "Check people", messages: ["Start"] });
   await yunoo.open(thread);
   await screen.getByText("fixture turn complete", { exact: false }).waitFor();
-  await browser.keyboard.press("Control+p");
+  await browser.keyboard.press("ControlOrMeta+p");
   await screen.getByPlaceholder("Search files…").fill("people.csv");
   await screen.getByRole("option", "people.csv", { exact: false }).tap();
 
