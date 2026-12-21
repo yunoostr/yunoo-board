@@ -79,6 +79,12 @@ describe("rightPanelStore", () => {
     store.syncBotTab(refC, hugo, true);
     expect(state(refC)).toMatchObject({ isOpen: true, activeSurfaceId: "bot" });
 
+    // Opened by hand with no tab chosen, the panel opens on the bot's tab.
+    const refD = scopeThreadRef("env-1" as EnvironmentId, ThreadId.make("thread-D"));
+    store.syncBotTab(refD, hugo, false);
+    store.toggleVisibility(refD);
+    expect(state(refD)).toMatchObject({ isOpen: true, activeSurfaceId: "bot" });
+
     store.activateSurface(refA, "bot");
     useRightPanelStore.getState().syncBotTab(refA, null, true);
     expect(state()).toMatchObject({ activeSurfaceId: "file:src/app.ts" });

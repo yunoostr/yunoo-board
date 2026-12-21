@@ -31,15 +31,23 @@ const hugo = {
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
 } satisfies Bot;
-const shells = vi.hoisted(() => ({ list: [] as ReadonlyArray<object> }));
+const shells = vi.hoisted(() => ({
+  list: [] as ReadonlyArray<object>,
+  botsLoaded: true,
+  status: "live",
+}));
 vi.mock(import("../../state/bots"), async (importOriginal) => ({
   ...(await importOriginal()),
   useBotsOf: (environmentId: EnvironmentId | null) => ({
     environmentId,
     // A copy on every call, as a refetched list gives: the tab must not follow object identity.
-    bots: environmentId === null ? [] : [{ ...hugo }],
-    loaded: true,
+    bots: environmentId === null || !shells.botsLoaded ? [] : [{ ...hugo }],
+    loaded: environmentId !== null && shells.botsLoaded,
   }),
+}));
+vi.mock(import("../../state/shell"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useEnvironmentShellStatus: (() => shells.status) as never,
 }));
 vi.mock(import("../../state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -168,7 +176,11 @@ const chatAt = (id: string, createdAt: string) => ({
   lineage: {},
   source: { botId: hugo.id, creationSource: "web" },
 });
-const resetPanel = () => useRightPanelStore.setState({ byThreadKey: {} });
+const resetPanel = () => {
+  shells.botsLoaded = true;
+  shells.status = "live";
+  useRightPanelStore.setState({ byThreadKey: {} });
+};
 
 it("puts the bot's tab first without opening the panel when it may not open by itself", async () => {
   resetPanel();
@@ -216,4 +228,24 @@ it("shows the bot's tab on the draft of a bot without a chat, and drops it once 
   ];
   await chat.rerender(header("Year tab", hugo.id));
   await vi.waitFor(() => expect(panel().surfaces).toEqual([]));
+});
+
+it("leaves the bot's tab alone until the bots and the threads have arrived", async () => {
+  resetPanel();
+  shells.list = [chatAt("thread", "2026-12-12T00:00:00.000Z")];
+  const ref = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("thread"));
+  // The panel as a reload restores it: open on the bot's tab.
+  useRightPanelStore.getState().syncBotTab(ref, hugo, true);
+  const restored = panel();
+  shells.botsLoaded = false;
+  await using screen = await render(header("Year tab", hugo.id));
+  shells.status = "connecting";
+  shells.botsLoaded = true;
+  await screen.rerender(header("Year tab", hugo.id));
+  expect(panel()).toBe(restored);
+
+  shells.status = "live";
+  await screen.rerender(header("Year tab", hugo.id));
+  await vi.waitFor(() => expect(panel()).toMatchObject({ isOpen: true, activeSurfaceId: "bot" }));
+  expect(panel().surfaces.map((surface) => surface.id)).toEqual(["bot"]);
 });

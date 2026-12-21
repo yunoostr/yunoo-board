@@ -761,6 +761,16 @@ const withoutTerminal = (
   };
 };
 
+/** A panel opened by hand with no tab chosen opens on the bot's tab when it has one. */
+const openedByHand = (current: ThreadRightPanelState): ThreadRightPanelState => ({
+  ...current,
+  isOpen: true,
+  ...(current.surfaces.some((surface) => surface.id === current.activeSurfaceId) ||
+  !current.surfaces.some((surface) => surface.id === "bot")
+    ? {}
+    : { activeSurfaceId: "bot" }),
+});
+
 const activated = (current: ThreadRightPanelState, surfaceId: string): ThreadRightPanelState =>
   current.surfaces.some((surface) => surface.id === surfaceId)
     ? { ...current, isOpen: true, activeSurfaceId: surfaceId }
@@ -1700,7 +1710,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
       show: (ref) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
-            current.isOpen ? current : { ...current, isOpen: true },
+            current.isOpen ? current : openedByHand(current),
           ),
         ),
       close: (ref) =>
@@ -1719,10 +1729,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         ),
       toggleVisibility: (ref) =>
         set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => ({
-            ...current,
-            isOpen: !current.isOpen,
-          })),
+          userAction(state, scopedThreadKey(ref), (current) =>
+            current.isOpen ? { ...current, isOpen: false } : openedByHand(current),
+          ),
         ),
       toggle: (ref, kind) =>
         set((state) =>

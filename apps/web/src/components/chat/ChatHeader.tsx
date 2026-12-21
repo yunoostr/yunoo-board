@@ -42,6 +42,8 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { readLocalApi } from "~/localApi";
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { useBotsOf } from "../../state/bots";
+import { useEnvironmentShellStatus } from "../../state/shell";
+import { isThreadRouteSnapshotAuthoritative } from "../../threadRoutes";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -90,14 +92,19 @@ function useHomeBot(
   threadId: ThreadId,
   botId: BotId | null,
   isServerThread: boolean,
-): { readonly bot: Bot | null; readonly tab: boolean } {
-  const { bots } = useBotsOf(botId === null ? null : environmentId);
+): { readonly bot: Bot | null; readonly tab: boolean; readonly known: boolean } {
+  const { bots, loaded } = useBotsOf(botId === null ? null : environmentId);
   const bot = bots.find((candidate) => candidate.id === botId) ?? null;
   const shells = useVisibleThreadShells(bot !== null);
-  if (bot === null) return { bot: null, tab: false };
+  const live = isThreadRouteSnapshotAuthoritative(
+    useEnvironmentShellStatus(botId === null ? null : environmentId),
+  );
+  // Until the bots and the threads have arrived, nothing says whether this is the bot's chat.
+  const known = botId === null || (loaded && live);
+  if (bot === null) return { bot: null, tab: false, known };
   const home = botHomeThread(shells, environmentId, bot.id);
-  if (!isServerThread) return { bot, tab: home === null };
-  return home?.id === threadId ? { bot, tab: true } : { bot: null, tab: false };
+  if (!isServerThread) return { bot, tab: home === null, known };
+  return home?.id === threadId ? { bot, tab: true, known } : { bot: null, tab: false, known };
 }
 
 function resolveRenameCommit(input: {
@@ -128,14 +135,14 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { bot: homeBot, tab: botTab } = useHomeBot(
-    activeThreadEnvironmentId,
-    activeThreadId,
-    threadBotId,
-    isServerThread,
-  );
+  const {
+    bot: homeBot,
+    tab: botTab,
+    known: botKnown,
+  } = useHomeBot(activeThreadEnvironmentId, activeThreadId, threadBotId, isServerThread);
   const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
-  const botTabReady = autoOpenBotTab !== null;
+  // The settings decide whether the tab may open the panel; the bots and threads, where it goes.
+  const botTabReady = autoOpenBotTab !== null && botKnown;
   // The name and the open rule are read when the tab is placed, so a resize or a renamed bot
   // never brings back a tab closed on this chat.
   const syncBotTab = useEffectEvent((threadRef: ScopedThreadRef, botId: BotId | null) => {
