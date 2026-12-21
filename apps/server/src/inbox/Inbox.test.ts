@@ -1019,7 +1019,7 @@ it.effect("keeps read and done across a restart, and done items leave the badge"
   }).pipe(Effect.provide(layerStore)),
 );
 
-it.effect("files the questions of the threads a bot opened under that bot", () =>
+it.effect("files the questions of the threads a bot opened under it, and not their result", () =>
   Effect.gen(function* () {
     const hugo = BotId.make("hugo");
     const home = ThreadId.make("thread:hugo");
@@ -1034,6 +1034,11 @@ it.effect("files the questions of the threads a bot opened under that bot", () =
     yield* Effect.forEach(opened, (thread) => askQuestion(thread, `${thread.threadId}-question`));
     const inbox = yield* Inbox.Inbox;
     yield* Effect.forEach(opened, (thread) => inbox.refreshThread(thread.threadId));
+
+    // Their result goes back to Hugo's thread, not to the Inbox.
+    const [first] = opened;
+    if (first !== undefined) yield* finishRun(first, "Bounded the year tab.");
+    yield* inbox.refreshThread(first?.threadId ?? home);
 
     const { items } = yield* inbox.list;
     assert.deepStrictEqual(kinds(items), ["question", "question"]);
@@ -1492,6 +1497,33 @@ it.effect("keeps a risk:low pull request for the owner unless its bot may merge 
         layerMerges(log),
       ),
     ),
+  );
+});
+
+it.effect("leaves the merge of a launched thread's pull request to the owner", () => {
+  const reads: Array<string> = [];
+  return Effect.gen(function* () {
+    // bea may merge alone, but not from a thread an agent of hers launched.
+    yield* createThread(
+      "launched-bea",
+      {
+        botId: BotId.make("bea"),
+        originBot: { botId: BotId.make("bea") },
+        spawnedBy: { threadId: ThreadId.make("thread:bea-home") },
+        issues: [issueLink("YB-62", "Low from a launched thread")],
+        pullRequests: [pullRequest(62, "passing")],
+      },
+      "interrupted",
+    );
+    const inbox = yield* Inbox.Inbox;
+    yield* inbox.rebuild;
+
+    const list = yield* inbox.list;
+    assert.deepStrictEqual(readyNumbers(list.items), [62]);
+    assert.strictEqual(list.othersCount, 0);
+    assert.deepStrictEqual(reads, []);
+  }).pipe(
+    Effect.provide(layerInbox(layerTracker({ "YB-62": ["risk:low"] }, reads), layerBots(["bea"]))),
   );
 });
 

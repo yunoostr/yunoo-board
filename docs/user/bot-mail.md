@@ -31,7 +31,7 @@ A restart doesn't lose mail: Yunoo delivers what was still waiting and sends the
 Two bots can keep asking each other things forever, and each answer costs tokens. Yunoo counts, and stops to ask you.
 
 - **The exchange counter.** An exchange is a message and the replies that follow it, between two bots. Four messages go through. The fifth is held.
-- **The chain counter.** A chain starts with the first message a task you started sends, and takes in every task opened by mail after it. Replies stay in the chain of what they answer, and a task in a chain writes in that chain, whichever bots are involved. Eight messages go through. The ninth is held.
+- **The chain counter.** A chain starts with the first message a task you started sends, and takes in every task opened by mail after it. Replies stay in the chain of what they answer, and a task in a chain writes in that chain, whichever bots are involved, as do the threads and subagents it opens. Eight messages go through. The ninth is held.
 
 Whichever limit is reached first holds the message. A held message isn't delivered, and the bot that sent it is told it waits for you, so it ends its turn instead of retrying.
 

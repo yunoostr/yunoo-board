@@ -47,6 +47,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as BotMail from "../bots/BotMail.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -2926,10 +2927,11 @@ describe("OrchestratorMcpService provider resolution", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
-  it.effect("threads a bot opens run as that bot", () =>
+  it.effect("threads a bot opens run as that bot and write in its launcher's chain", () =>
     Effect.gen(function* () {
       const driver = ProviderDriverKind.make("codex");
       const hugo = BotId.make("hugo");
+      const inherited: Array<readonly [ThreadId, ThreadId]> = [];
       const cwd = yield* checkpointWorkspace("mcp-bot-identity");
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
         {
@@ -2970,6 +2972,12 @@ describe("OrchestratorMcpService provider resolution", () => {
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
             Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            Layer.mock(BotMail.BotMail)({
+              inheritChain: ({ parentThreadId, threadId }) =>
+                Effect.sync(() => {
+                  inherited.push([parentThreadId, threadId]);
+                }),
+            }),
           ),
         ),
       );
@@ -3028,6 +3036,12 @@ describe("OrchestratorMcpService provider resolution", () => {
         const child = yield* orchestrator.getThreadProjection(delegated.childThreadId!);
         assert.equal(child.thread.botId, hugo);
         assert.deepEqual(child.thread.modelSelection, hugoModel);
+
+        // What they send to a bot counts in the mail chain Hugo's thread is in.
+        assert.deepEqual(inherited, [
+          ...created.threads.map(({ threadId }) => [parentThreadId, threadId] as const),
+          [parentThreadId, child.thread.id],
+        ]);
       }).pipe(Effect.provide(layerTest));
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
