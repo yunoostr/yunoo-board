@@ -48,7 +48,10 @@ import {
   useProjects,
   useQuietThreadShells,
   useServerConfigs,
+  useVisibleThreadShells,
 } from "../state/entities";
+import { readLocalApi } from "../localApi";
+import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
@@ -89,7 +92,11 @@ vi.mock("../commandPaletteBus", () => ({
   openCommandPalette: vi.fn(),
   isCommandPaletteOpen: () => false,
 }));
-const botsState = vi.hoisted(() => ({ entries: [] as ReadonlyArray<unknown>, loaded: true }));
+const botsState = vi.hoisted(() => ({
+  entries: [] as ReadonlyArray<unknown>,
+  loaded: true,
+  layouts: [] as ReadonlyArray<object>,
+}));
 vi.mock(import("../state/bots"), async (original) => ({
   ...(await original()),
   useEnvironmentBots: () =>
@@ -98,6 +105,7 @@ vi.mock(import("../state/bots"), async (original) => ({
       loaded: botsState.loaded,
       answered: [],
     }) as unknown as ReturnType<Awaited<ReturnType<typeof original>>["useEnvironmentBots"]>,
+  useBotLayouts: () => botsState.layouts as never,
 }));
 vi.mock("./sidebar/SidebarChrome", () => ({
   SidebarChromeHeader: () => null,
@@ -230,7 +238,21 @@ describe("sidebar numbered jumps", () => {
 });
 
 describe("sidebar bot threads in the list", () => {
-  async function setup(stack: AsyncDisposableStack, enabled: boolean, loaded = true) {
+  /** `source` is the thread itself: a bot's thread keeps every field of it, plus the bot. */
+  const ofArthur = (thread: EnvironmentThreadShell, title: string) =>
+    ({
+      ...thread,
+      title,
+      source: { ...thread.source, botId: BotId.make("arthur") },
+    }) as EnvironmentThreadShell;
+  async function setup(
+    stack: AsyncDisposableStack,
+    enabled: boolean,
+    loaded = true,
+    // The Bots section lists Arthur's threads too, so only tests of its rows lay it out.
+    botRows = false,
+    botThreadFields: Partial<EnvironmentThreadShell> = {},
+  ) {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
@@ -239,21 +261,59 @@ describe("sidebar bot threads in the list", () => {
     });
     const web = project("web");
     const botThread = {
-      ...threadShell(web.id, 0),
-      title: "Bot work",
-      source: { botId: BotId.make("arthur") },
-    } as EnvironmentThreadShell;
+      ...ofArthur(threadShell(web.id, 0), "Bot work"),
+      ...botThreadFields,
+    };
     const plain = { ...threadShell(web.id, 1), title: "Plain work" };
-    botsState.entries = loaded
-      ? [{ environmentId: web.environmentId, bot: { id: BotId.make("arthur"), name: "Arthur" } }]
-      : [];
+    const arthur = {
+      id: BotId.make("arthur"),
+      name: "Arthur",
+      role: "",
+      picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+      projects: [],
+    };
+    botsState.entries = loaded ? [{ environmentId: web.environmentId, bot: arthur }] : [];
     botsState.loaded = loaded;
+    botsState.layouts = !botRows
+      ? []
+      : [
+          {
+            environmentId: web.environmentId,
+            loaded: true,
+            status: "ready",
+            layout: { ungrouped: [arthur.id], groups: [] },
+          },
+        ];
     stack.defer(() => {
       botsState.entries = [];
       botsState.loaded = true;
+      botsState.layouts = [];
     });
+    // A subagent of the bot's thread: the thread list never shows it, the Bots section does.
+    const subagent = ofArthur(
+      makeThreadFixture({
+        environmentId: EnvironmentId.make("local"),
+        id: ThreadId.make("thread-sub"),
+        projectId: web.id,
+        lineage: {
+          rootThreadId: botThread.id,
+          parentThreadId: botThread.id,
+          relationshipToParent: "subagent",
+        },
+      }),
+      "Sub work",
+    );
+    const shells = [botThread, plain, subagent];
     vi.mocked(useProjects).mockReturnValue([web]);
     vi.mocked(useQuietThreadShells).mockReturnValue([botThread, plain]);
+    vi.mocked(useVisibleThreadShells).mockReturnValue(shells);
+    vi.mocked(readThreadShell).mockImplementation(
+      (ref) => shells.find((thread) => thread.id === ref.threadId) ?? null,
+    );
+    stack.defer(() => {
+      vi.mocked(useVisibleThreadShells).mockReset();
+      vi.mocked(readThreadShell).mockReset();
+    });
     vi.mocked(useThreadRouteTarget).mockReset();
     vi.mocked(SortableThreadRow).mockClear();
     const screen = await render(
@@ -288,6 +348,90 @@ describe("sidebar bot threads in the list", () => {
     await userEvent.type(screen.getByRole("combobox", { name: "Search threads" }), "Bot work");
     await expect.element(screen.getByText("Bot work")).toBeInTheDocument();
     expect(screen.container.textContent).not.toContain("Plain work");
+  });
+
+  /** Right-clicks a row of the Bots section and returns the menu the app showed, then picks `pick`. */
+  async function botRowMenu(stack: AsyncDisposableStack, row: Element, pick: string | null = null) {
+    const show = vi.fn((_items: ReadonlyArray<{ id: string; disabled?: boolean }>) =>
+      Promise.resolve(pick),
+    );
+    vi.mocked(readLocalApi).mockReturnValue({ contextMenu: { show } } as never);
+    stack.defer(() => {
+      vi.mocked(readLocalApi).mockReset();
+    });
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    row.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
+    return show.mock.calls[0]![0];
+  }
+
+  it.each([true, false])(
+    "opens the thread menu on a bot's thread, with the setting %s, and renames it in place",
+    async (enabled) => {
+      await using stack = new AsyncDisposableStack();
+      // The user may operate the environment, so Rename is on.
+      vi.mocked(readEnvironmentScope).mockReturnValue(true);
+      vi.mocked(useEnvironmentScope).mockReturnValue(true);
+      stack.defer(() => {
+        vi.mocked(readEnvironmentScope).mockReset();
+        vi.mocked(useEnvironmentScope).mockReset();
+      });
+      const screen = await setup(stack, enabled, true, true);
+      const row = screen.getByTestId("sidebar-bot-thread-thread-0");
+      await expect.element(row).toBeInTheDocument();
+      const items = await botRowMenu(stack, row.element(), "rename");
+      expect(items.find((item) => item.id === "rename")?.disabled).toBe(false);
+      // Only the bot row edits, also when the thread list shows the same thread.
+      await expect
+        .element(screen.getByRole("textbox", { name: "Thread title" }))
+        .toHaveValue("Bot work");
+      expect(screen.container.querySelectorAll("input[aria-label='Thread title']")).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    [
+      "snoozed",
+      { snoozedAt: "2026-01-01T00:00:00.000Z", snoozedUntil: "2999-01-01T00:00:00.000Z" },
+      "unsnooze",
+    ],
+    [
+      "settled",
+      { settledOverride: "settled" as const, settledAt: "2026-01-01T00:00:00.000Z" },
+      "unsettle",
+    ],
+  ])(
+    "reads a %s bot thread the list hides on the thread itself",
+    async (_state, fields, expected) => {
+      await using stack = new AsyncDisposableStack();
+      vi.mocked(useServerConfigs).mockReturnValue(
+        new Map([
+          [
+            EnvironmentId.make("local"),
+            { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+          ],
+        ]),
+      );
+      stack.defer(() => {
+        vi.mocked(useServerConfigs).mockReset();
+      });
+      const screen = await setup(stack, false, true, true, fields);
+      const row = screen.getByTestId("sidebar-bot-thread-thread-0");
+      await expect.element(row).toBeInTheDocument();
+      const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
+      expect(ids).toContain(expected);
+    },
+  );
+
+  it("opens the thread menu on a subagent row under a bot's task", async () => {
+    await using stack = new AsyncDisposableStack();
+    const screen = await setup(stack, true, true, true);
+    await screen.getByTestId("sidebar-bot-thread-toggle-thread-0").click();
+    const row = screen.getByTestId("sidebar-bot-thread-thread-sub");
+    await expect.element(row).toBeInTheDocument();
+    const items = await botRowMenu(stack, row.element());
+    expect(items.some((item) => item.id === "rename")).toBe(true);
   });
 });
 
