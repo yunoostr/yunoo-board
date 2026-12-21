@@ -146,6 +146,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       }
       assert.include(prompt, "`bindToCurrentThread: false`");
       assert.include(prompt, "the `send_to_bot` tool");
+      assert.include(prompt, "Put the question itself in `question`");
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
       assert.notInclude(botInstructions(task, []), "<projects>");
