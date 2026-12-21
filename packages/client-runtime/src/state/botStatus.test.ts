@@ -431,9 +431,12 @@ describe("botTasks", () => {
   });
 
   it("follows the parent to another bot", () => {
-    const shells = [shell("p", { source: { botId: camille } }), sub("a", "p")];
+    const shells = [shell("p", { source: { botId: camille } }), sub("a", "p"), worker("w", "p")];
     expect(tasks(shells, arthur)).toEqual([]);
-    expect(tasks(shells, camille).map((task) => task.children)).toEqual([["a"]]);
+    expect(tasks(shells, camille).map((task) => [task.id, task.children])).toEqual([
+      ["p", ["a"]],
+      ["w", []],
+    ]);
   });
 
   it("keeps a subagent at the root when its parent is archived or unknown", () => {
@@ -470,10 +473,22 @@ describe("botTasks", () => {
     expect(new Set(placed).size).toBe(21);
   });
 
-  it("nests workers and subagents under the same parent, two levels at most", () => {
+  it("puts workers at the root next to their launcher, each with its own subagents", () => {
     expect(
       tasks([shell("p"), worker("w", "p"), sub("a", "p"), sub("b", "w"), worker("v", "b")]),
-    ).toEqual([{ id: "p", children: ["w", "a", "b", "v"], dimmed: false, orphan: null }]);
+    ).toEqual([
+      { id: "p", children: ["a"], dimmed: false, orphan: null },
+      { id: "w", children: ["b"], dimmed: false, orphan: null },
+      { id: "v", children: [], dimmed: false, orphan: null },
+    ]);
+  });
+
+  it("shows the workers of a settled launcher without it", () => {
+    const settled = shell("p", { settledAt: "2026-12-10T10:00:00.000Z" });
+    expect(tasks([settled, worker("w", "p"), worker("v", "p")])).toEqual([
+      { id: "w", children: [], dimmed: false, orphan: null },
+      { id: "v", children: [], dimmed: false, orphan: null },
+    ]);
   });
 
   it("leaves workers of a thread with no bot, and old workers with no link, off the bot", () => {
@@ -484,7 +499,7 @@ describe("botTasks", () => {
   it("keeps a worker at the root of its launcher's bot when the launcher is archived", () => {
     const archived = shell("p", { archivedAt: "2026-12-10T10:00:00.000Z" });
     expect(tasks([archived, worker("w", "p"), sub("a", "w")])).toEqual([
-      { id: "w", children: ["a"], dimmed: false, orphan: { parentTitle: "p" } },
+      { id: "w", children: ["a"], dimmed: false, orphan: null },
     ]);
     expect(tasks([worker("w", "gone")], camille)).toEqual([]);
   });
