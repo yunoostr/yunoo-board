@@ -73,7 +73,7 @@ const sameEnvironments = (
   });
 
 /** The enabled environments in the order of the catalog, each with its bots, live or cached. */
-const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment> =>
+export const botEnvironmentsAtom = Atom.make((get): ReadonlyArray<DirectoryEnvironment> =>
   [...get(environmentPresentations.presentationsAtom)].flatMap(([environmentId, presentation]) => {
     if (!presentation.entry.enabled) return [];
     const live = get(liveBotsAtom(environmentId));

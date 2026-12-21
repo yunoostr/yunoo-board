@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -165,7 +166,7 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
       Effect.flatMap((mcp) =>
         mcp.updateScheduledTask(client, { scheduledTaskId: id, enabled: false }),
       ),
-      Effect.provide(Mcp.layer),
+      Effect.provide(Mcp.layer.pipe(Layer.provide(BotMailTestkit.layerWithoutChains))),
       Effect.provideService(Schedules.ScheduledTaskService, editing),
       Effect.result,
     );
@@ -217,7 +218,10 @@ const seed = (input: {
   );
 
 const withMcp = <A, E>(use: (mcp: Mcp.OrchestratorMcpService["Service"]) => Effect.Effect<A, E>) =>
-  Mcp.OrchestratorMcpService.pipe(Effect.flatMap(use), Effect.provide(Mcp.layer));
+  Mcp.OrchestratorMcpService.pipe(
+    Effect.flatMap(use),
+    Effect.provide(Mcp.layer.pipe(Layer.provide(BotMailTestkit.layerWithoutChains))),
+  );
 
 const storedBot = (id: string) =>
   Schedules.ScheduledTaskService.pipe(

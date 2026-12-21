@@ -70,6 +70,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { BotSwitchRow, SubagentNotificationLink } from "./V2LifecycleRow";
+import { ChildThreadReportRow } from "./ChildThreadReport";
 import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
@@ -362,7 +363,17 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
       createdAt={props.workEntry.createdAt}
       timestampFormat={ctx.timestampFormat}
       onOpenThread={ctx.onOpenThread}
-      fallback={<WorkEntryLogRow {...props} />}
+      fallback={
+        <ChildThreadReportRow
+          environmentId={ctx.activeThreadEnvironmentId}
+          parentThreadId={item.threadId}
+          childThreadId={childThreadId}
+          outcome={item.outcome}
+          detail={item.detail}
+          onOpenThread={(threadId) => ctx.onOpenThread(threadId)}
+          fallback={<WorkEntryLogRow {...props} />}
+        />
+      }
     />
   );
 });

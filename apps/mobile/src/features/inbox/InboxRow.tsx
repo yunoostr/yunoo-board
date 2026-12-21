@@ -1,4 +1,4 @@
-import { inboxAskText, inboxDecisionText } from "@yunoo/client-runtime/state/inbox";
+import { inboxAskText, inboxDecisionText, inboxRowText } from "@yunoo/client-runtime/state/inbox";
 import type { EnvironmentId, InboxItem } from "@yunoo/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
@@ -105,7 +105,8 @@ export function InboxRow(props: {
   const locale = useFormattingLocale();
   const botName = useInboxBotName(environmentId);
   const question = inboxAskText(item, botName, m).question;
-  const text = (done ? inboxDecisionText(item, botName, m) : null) ?? question;
+  const row = inboxRowText(item, (done ? inboxDecisionText(item, botName, m) : null) ?? question);
+  const text = row.title;
   const unread = !done && item.readAt === null;
   const ticketLine = inboxTicketLine(item);
   return (
@@ -153,6 +154,17 @@ export function InboxRow(props: {
         >
           {text}
         </Text>
+        {row.excerpt === "" ? null : (
+          <Text
+            textRole="caption"
+            numberOfLines={2}
+            className={
+              props.selected ? "text-thread-selected-foreground-muted" : "text-foreground-muted"
+            }
+          >
+            {row.excerpt}
+          </Text>
+        )}
       </View>
     </Pressable>
   );

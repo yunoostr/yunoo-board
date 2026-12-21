@@ -74,6 +74,7 @@ import { TimelineSystemDivider } from "./TimelineSystemDivider";
 import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { YunooMark } from "../YunooMark";
+import { ChildThreadControls } from "./ChildThreadReport";
 
 export type { HandoffTimelineRun } from "@yunoo/client-runtime/handoff";
 
@@ -144,6 +145,7 @@ export function V2LifecycleRow(props: {
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
             {item.title ?? gt`Created thread`}
           </span>
+          <ChildThreadControls environmentId={props.environmentId} threadId={item.targetThreadId} />
           <Button
             size="xs"
             variant="outline"
@@ -171,14 +173,20 @@ export function V2LifecycleRow(props: {
           )
         }
         trailing={
-          <InlineButton
-            aria-label={
-              item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
-            }
-            onClick={() => props.onOpenThread(item.targetThreadId)}
-          >
-            <T>Open chat</T>
-          </InlineButton>
+          <span className="flex items-center gap-2">
+            <ChildThreadControls
+              environmentId={props.environmentId}
+              threadId={item.targetThreadId}
+            />
+            <InlineButton
+              aria-label={
+                item.title != null ? gt`Open ${{ title: item.title }}` : gt`Open created thread`
+              }
+              onClick={() => props.onOpenThread(item.targetThreadId)}
+            >
+              <T>Open chat</T>
+            </InlineButton>
+          </span>
         }
       />
     );

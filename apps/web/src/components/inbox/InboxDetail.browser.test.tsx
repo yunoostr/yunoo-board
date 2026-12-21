@@ -101,18 +101,102 @@ const agentQuestion = Schema.decodeSync(InboxItem)({
   ],
 });
 
-it("shows an agent question once, not again as its context", async () => {
+it("shows an agent question once, without its label", async () => {
   await using screen = await renderDetail(agentQuestion);
   await expect
     .element(screen.getByRole("heading", { level: 2 }))
     .toHaveTextContent("Which fix should I apply?");
-  expect(screen.getByRole("heading", { level: 2 }).element().nextElementSibling).toBeNull();
+  expect(screen.getByText("Which fix should I apply?").elements()).toHaveLength(1);
+  expect(screen.getByText("Fix", { exact: true }).elements()).toEqual([]);
 });
 
 it("keeps the title as heading and the summary as context for an item without ask", async () => {
   await using screen = await renderDetail(taskDone);
   await expect.element(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Old decision");
   await expect.element(screen.getByText("Details of the old decision")).toBeInTheDocument();
+});
+
+const report = Schema.decodeSync(InboxItem)({
+  id: "i4",
+  threadId: "t4",
+  botId: null,
+  projectId: "p1",
+  title: "Daily report",
+  summary: "**2 articles** to update:",
+  createdAt: "2026-01-01T10:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+  kind: "task-done",
+  result:
+    "**2 articles** to update:\n\n- [Fire safety](https://acme.dev/fire): the date changed.\n- `GZ 30` is repealed.",
+});
+
+it("renders a bot's report in Markdown, its first line once", async () => {
+  await using screen = await renderDetail(report);
+  await expect
+    .element(screen.getByRole("listitem").first())
+    .toHaveTextContent("Fire safety: the date changed.");
+  expect(
+    screen
+      .getByRole("link", { name: /Fire safety/ })
+      .element()
+      .getAttribute("href"),
+  ).toBe("https://acme.dev/fire");
+  expect(screen.getByText("2 articles").elements()).toHaveLength(1);
+  expect(screen.container.textContent).not.toContain("**");
+});
+
+const LONG_LINE = `New article B004: ${"the periodic checks of a public building, ".repeat(4)}see [the preview](https://acme.dev/preview).`;
+const longReport = Schema.decodeSync(InboxItem)({
+  id: "i5",
+  threadId: "t5",
+  botId: null,
+  projectId: "p1",
+  title: "Daily report",
+  // As the server clips it: 199 characters and an ellipsis, here inside the link.
+  summary: `${LONG_LINE.slice(0, 199)}…`,
+  createdAt: "2026-01-01T10:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+  kind: "task-done",
+  result: `${LONG_LINE}\n\n- Angle: the labour code.`,
+});
+
+it("shows a report with a long first line once, without the cut summary", async () => {
+  await using screen = await renderDetail(longReport);
+  await expect.element(screen.getByRole("link", { name: /the preview/ })).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("…");
+  expect(screen.getByText("New article B004:", { exact: false }).elements()).toHaveLength(1);
+});
+
+const markdownQuestion = Schema.decodeSync(InboxItem)({
+  id: "i6",
+  threadId: "t6",
+  botId: null,
+  projectId: "p1",
+  title: "Pick a fix",
+  summary: "Which **fix** should I apply?",
+  createdAt: "2026-01-01T10:00:00.000Z",
+  readAt: null,
+  doneAt: null,
+  kind: "question",
+  requestId: "r6",
+  ask: { type: "answer" },
+  questions: [
+    {
+      id: "Which **fix** should I apply?",
+      header: "Fix",
+      question: "Which **fix** should I apply?",
+      options: [{ label: "Retry", description: "Smallest change" }],
+    },
+  ],
+});
+
+it("titles an item in plain text, without Markdown", async () => {
+  await using screen = await renderDetail(markdownQuestion);
+  await expect
+    .element(screen.getByRole("heading", { level: 2 }))
+    .toHaveTextContent("Which fix should I apply?");
 });
 
 it("shows the ticket line, the question as title and the pull request link in the context", async () => {

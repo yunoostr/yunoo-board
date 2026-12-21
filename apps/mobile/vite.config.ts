@@ -6,6 +6,9 @@ import "vite-plus/test/config";
 const reactTests = [
   "src/features/connection/useConnectionController.test.tsx",
   "src/features/inbox/ThreadInboxDecision.test.tsx",
+  "src/features/inbox/InboxDecision.test.tsx",
+  "src/features/inbox/InboxDecisionView.test.tsx",
+  "src/features/threads/PendingUserInputCard.test.tsx",
   "src/state/thread-inbox-decision.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
   "src/features/settings/ReadAloudSection.test.tsx",
@@ -44,6 +47,7 @@ const reactTests = [
   "src/features/threads/ThreadMarkdownImage.test.tsx",
   "src/components/ui/FilePreviewSession.test.tsx",
   "src/features/threads/UsageLimitRecoveryCard.test.tsx",
+  "src/features/threads/ChildThreadReport.test.tsx",
   "src/features/threads/NewTaskDraftRouteScreen.test.tsx",
   "src/native/NativeHeaderToolbar.test.tsx",
   "src/components/ComposerEditor.ios.test.tsx",

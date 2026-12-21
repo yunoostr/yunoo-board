@@ -1,3 +1,4 @@
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -21,6 +22,25 @@ export interface InboxDecisionReply {
   readonly restored: string | undefined;
   /** Resolves true once the text is sent. */
   readonly onSend: (text: string) => Promise<boolean>;
+}
+
+export interface InboxDecisionOption {
+  readonly label: string;
+  readonly description: string;
+  readonly recommended: boolean;
+  readonly selected: boolean;
+}
+
+/** One question of a bot, in large type, with the context it came with and its options. */
+export interface InboxDecisionQuestion {
+  readonly id: string;
+  readonly title: string;
+  /** Markdown: context of this question alone. */
+  readonly context: string | null;
+  readonly options: ReadonlyArray<InboxDecisionOption>;
+  /** Several options can be picked: each option is a checkbox, not a radio. */
+  readonly multiSelect: boolean;
+  readonly onSelect: (index: number) => void;
 }
 
 type ButtonTone = "primary" | "outline" | "quiet";
@@ -56,6 +76,50 @@ function DecisionButton(props: {
       <AppText className={cn("text-center font-yunoo-semibold text-base", labelClassName)}>
         {props.label}
       </AppText>
+    </Pressable>
+  );
+}
+
+function OptionCard(props: {
+  readonly option: InboxDecisionOption;
+  readonly multiSelect: boolean;
+  readonly disabled: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const { option } = props;
+  return (
+    <Pressable
+      accessibilityRole={props.multiSelect ? "checkbox" : "radio"}
+      accessibilityLabel={option.label}
+      accessibilityState={{ checked: option.selected, disabled: props.disabled }}
+      disabled={props.disabled}
+      onPress={props.onPress}
+      // As the thread's question card draws its options.
+      className={cn(
+        "min-h-12 rounded-2xl border px-3.5 py-3 active:opacity-70",
+        option.selected ? "border-primary bg-primary/10" : "border-border bg-input",
+        props.disabled && "opacity-50",
+      )}
+    >
+      <View className="min-w-0 flex-1 gap-0.5">
+        <View className="flex-row flex-wrap items-center gap-x-2">
+          <AppText
+            className={cn(
+              "font-yunoo-bold text-sm",
+              option.selected ? "text-foreground" : "text-foreground-secondary",
+            )}
+          >
+            {option.label}
+          </AppText>
+          {option.recommended ? (
+            <AppText className="text-sm text-primary-text">{gt`Recommended`}</AppText>
+          ) : null}
+        </View>
+        {option.description === "" ? null : (
+          <AppText className="text-sm text-foreground-muted">{option.description}</AppText>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -125,6 +189,8 @@ function ReplyField(props: {
 export function InboxDecisionView(props: {
   readonly layout: InboxDecisionLayout;
   readonly question: string;
+  /** A bot's questions. They replace `question` as the heading, under the context. */
+  readonly questions: ReadonlyArray<InboxDecisionQuestion> | null;
   /** Markdown: a pull request or a ticket in it opens its page. */
   readonly context: string | null;
   readonly onOpenLink: (href: string) => void;
@@ -150,19 +216,47 @@ export function InboxDecisionView(props: {
 
   return (
     <View className={cn("gap-3", stack ? "px-5" : "px-4")}>
-      <AppText
-        accessibilityRole="header"
-        className={cn("font-yunoo-bold", stack ? "text-3xl" : "text-xl")}
-      >
-        {props.question}
-      </AppText>
+      {props.questions === null ? (
+        <AppText
+          accessibilityRole="header"
+          className={cn("font-yunoo-bold", stack ? "text-3xl" : "text-xl")}
+        >
+          {markdownExcerpt(props.question)}
+        </AppText>
+      ) : null}
       {props.context === null ? null : (
         <SelectableMarkdownText
           markdown={props.context}
-          textStyle={styles.nativeTextStyle}
+          textStyle={styles.contextTextStyle}
           onLinkPress={props.onOpenLink}
         />
       )}
+      {(props.questions ?? []).map((question) => (
+        <View key={question.id} className="gap-2 pt-1">
+          {question.context === null ? null : (
+            <SelectableMarkdownText
+              markdown={question.context}
+              textStyle={styles.contextTextStyle}
+              onLinkPress={props.onOpenLink}
+            />
+          )}
+          <AppText
+            accessibilityRole="header"
+            className={cn("font-yunoo-bold", stack ? "text-2xl" : "text-lg")}
+          >
+            {markdownExcerpt(question.title)}
+          </AppText>
+          {question.options.map((option, index) => (
+            <OptionCard
+              key={option.label}
+              option={option}
+              multiSelect={question.multiSelect}
+              disabled={disabled}
+              onPress={() => question.onSelect(index)}
+            />
+          ))}
+        </View>
+      ))}
       {replying !== null && reply ? (
         <ReplyField
           reply={reply}

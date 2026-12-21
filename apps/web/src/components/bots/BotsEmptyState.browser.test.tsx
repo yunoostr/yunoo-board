@@ -36,6 +36,14 @@ it("shows nothing in the sidebar until the bots are loaded", async () => {
     onOpenAll: vi.fn(),
     onOpenBot: vi.fn(),
     onOpenThread: vi.fn(),
+    threadActions: {
+      onContextMenu: vi.fn(),
+      renamingThreadKey: null,
+      renamingTitle: "",
+      onRenameTitleChange: vi.fn(),
+      onCommitRename: vi.fn(),
+      onCancelRename: vi.fn(),
+    },
     onCreateBot: vi.fn(),
     projectScope: null,
   };

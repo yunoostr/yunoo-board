@@ -197,3 +197,46 @@ it("lets active option digits answer the question before type-to-focus types int
   expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
   expect(composerKeys).toEqual(["2", "a", "1"]);
 });
+
+it("asks the question in large type, with the context the agent wrote before it small", async () => {
+  const context = "COU-875 is merged (PR #367). No Firefox ticket is running.";
+  const text = `${context}\n\nDo I start the \`remaining\` tickets?`;
+  await using screen = await render(
+    <ComposerPendingUserInputPanel
+      pendingUserInputs={[
+        {
+          ...prompt,
+          // As ClaudeAdapterV2 maps AskUserQuestion: the question text is its id.
+          questions: [
+            {
+              id: text,
+              header: "Tickets",
+              question: text,
+              multiSelect: false,
+              options: [{ label: "Yes", description: "Yes" }],
+            },
+          ],
+        },
+      ]}
+      cwd={undefined}
+      threadRef={threadRef}
+      respondingRequestIds={[]}
+      answers={{}}
+      questionIndex={0}
+      onToggleOption={vi.fn(() => true)}
+      onAdvance={vi.fn()}
+      onDismiss={vi.fn()}
+    />,
+  );
+  // The question renders as Markdown, as the thread does.
+  const code = screen.getByText("remaining", { exact: true });
+  await expect.element(code).toBeInTheDocument();
+  expect(code.element().tagName).toBe("CODE");
+  expect(code.element().closest(".font-semibold")).not.toBeNull();
+  const small = screen.getByText(context).element();
+  expect(small.closest(".text-muted-foreground")).not.toBeNull();
+  expect(small.compareDocumentPosition(code.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(screen.getByText(text).elements()).toEqual([]);
+});

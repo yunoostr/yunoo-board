@@ -47,6 +47,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as BotMail from "../bots/BotMail.ts";
+import * as BotMailTestkit from "../bots/BotMail.testkit.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -82,9 +84,13 @@ import type * as ProviderAdapter from "@yunoo/provider-core/server/ProviderAdapt
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
 
-const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
+/** Leaves bot mail to the test, for one that reads which chain a thread joins. */
+const layerOrchestratorServiceNeedingMail = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
   Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
+);
+const layerOrchestratorService = layerOrchestratorServiceNeedingMail.pipe(
+  Layer.provide(BotMailTestkit.layerWithoutChains),
 );
 
 describe("OrchestratorMcpService", () => {
@@ -2321,6 +2327,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             detail: "fatal: not a git repository (or any of the parent directories): .git",
           });
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
               isNonGitProject: () => Effect.succeed(true),
@@ -2448,7 +2455,14 @@ describe("OrchestratorMcpService provider resolution", () => {
             "release",
             "the child's workspace names only the parent's commit, so other repositories fall back to their default branch",
           );
-        }).pipe(Effect.provide(OrchestratorMcpService.layer.pipe(Layer.provide(dependencies))));
+        }).pipe(
+          Effect.provide(
+            OrchestratorMcpService.layer.pipe(
+              Layer.provide(BotMailTestkit.layerWithoutChains),
+              Layer.provide(dependencies),
+            ),
+          ),
+        );
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -2653,6 +2667,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           ServerSettings.layerTest(),
         );
         const layerService = OrchestratorMcpService.layer.pipe(
+          Layer.provide(BotMailTestkit.layerWithoutChains),
           Layer.provide(
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({
               prepareRun: (input) =>
@@ -2924,6 +2939,125 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.equal(untouched.runs.length, 0);
         }).pipe(Effect.provide(layerTest));
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.effect("threads a bot opens run as that bot and write in its launcher's chain", () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("codex");
+      const hugo = BotId.make("hugo");
+      const inherited: Array<readonly [ThreadId, ThreadId]> = [];
+      const cwd = yield* checkpointWorkspace("mcp-bot-identity");
+      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+        {
+          instanceId: codexInstanceId,
+          driver,
+          getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+          planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+          openSession: () =>
+            Effect.die("These tests exercise committed commands before provider execution."),
+        },
+      ]);
+      const layerDatabase = SqlitePersistence.layerMemory;
+      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+        { name: "mcp-bot-identity", runtimePolicyOverride: { cwd } },
+        layerRegistry,
+        { databaseLayer: layerDatabase, runEffectWorker: false },
+      );
+      const layerSettings = ServerSettings.layerTest({
+        providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
+      });
+      const layerThreads = ThreadManagementService.layer.pipe(
+        Layer.provideMerge(layerOrchestrator),
+        Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+        Layer.provideMerge(layerSettings),
+      );
+      const layerTest = layerOrchestratorServiceNeedingMail.pipe(
+        Layer.provideMerge(layerThreads),
+        Layer.provide(
+          Layer.mergeAll(
+            NodeServices.layer,
+            NodeCrypto.layer,
+            layerRegistry,
+            layerSettings,
+            providerRegistryLayer([
+              providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.5" }),
+            ]),
+            Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            Layer.mock(BotMail.BotMail)({
+              inheritChain: ({ parentThreadId, threadId }) =>
+                Effect.sync(() => {
+                  inherited.push([parentThreadId, threadId]);
+                }),
+            }),
+          ),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        // Hugo's thread runs with his model, as a launch with him does.
+        const hugoModel = { instanceId: codexInstanceId, model: "gpt-5.5" };
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("hugo:create"),
+          threadId: parentThreadId,
+          projectId,
+          title: "Hugo",
+          modelSelection: hugoModel,
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: cwd,
+          botId: hugo,
+        });
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("hugo:start"),
+          threadId: parentThreadId,
+          messageId: MessageId.make("hugo:message"),
+          text: "Split the work in two threads.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+
+        const created = yield* service.createThreads(scope, {
+          threads: [{ prompt: "Bound the year tab." }, { prompt: "Add keyboard support." }],
+          clientRequestId: "hugo-threads",
+        });
+        assert.equal(created.threads.length, 2);
+        for (const { threadId } of created.threads) {
+          const { thread, runs } = yield* orchestrator.getThreadProjection(threadId);
+          // His instructions, memory and Inbox face follow `botId`.
+          assert.equal(thread.botId, hugo);
+          assert.deepEqual(thread.originBot, { botId: hugo });
+          assert.deepEqual(thread.spawnedBy, { threadId: parentThreadId });
+          assert.deepEqual(thread.modelSelection, hugoModel);
+          assert.deepEqual(runs[0]?.modelSelection, hugoModel);
+        }
+
+        const delegated = yield* service.delegateTask(scope, {
+          task: "Check the year tab.",
+          mode: "async",
+          clientRequestId: "hugo-task",
+        });
+        const child = yield* orchestrator.getThreadProjection(delegated.childThreadId!);
+        assert.equal(child.thread.botId, hugo);
+        assert.deepEqual(child.thread.modelSelection, hugoModel);
+
+        // What they send to a bot counts in the mail chain Hugo's thread is in.
+        assert.deepEqual(inherited, [
+          ...created.threads.map(({ threadId }) => [parentThreadId, threadId] as const),
+          [parentThreadId, child.thread.id],
+        ]);
+      }).pipe(Effect.provide(layerTest));
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect.each(["local", "remote"] as const)(
@@ -3386,6 +3520,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       created?: Ref.Ref<ReadonlyArray<ScheduledTask>>,
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(
           Layer.mock(GitVcsDriver.GitVcsDriver)({
@@ -3560,6 +3695,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       } = { project: existing.modelSelection },
     ) =>
       OrchestratorMcpService.layer.pipe(
+        Layer.provide(BotMailTestkit.layerWithoutChains),
         Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)(git)),
         Layer.provide(

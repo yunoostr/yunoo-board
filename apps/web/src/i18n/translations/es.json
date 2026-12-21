@@ -8869,6 +8869,22 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Ajustes",
+  "1c9293df659a2cad": [
+    ["label"],
+    " está desconectado. El chat de ",
+    ["name"],
+    " se abrirá cuando vuelva."
+  ],
+  "bd9cf4f7b55371f2": ["No se pudo abrir el chat de ", ["name"], "."],
+  "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": ["Secciones de ", ["name"]],
+  "750719b4fba923d2": ["Nada de ", ["name"], " le espera."],
+  "300c91ffdacca1b7": ["No hay issues para ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Hilos",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Issues",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8921,7 +8937,6 @@
   ],
   "6c305ab014718905": ["Carpeta: ", ["folder"], " en ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8950,7 +8965,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automatizaciones",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Front end, accesibilidad",
   "638f736034fd91fa": "Revisor",
@@ -9145,8 +9159,8 @@
   "bb5a5ea74c0d66a4": "Fast y Ultrafast no están disponibles con esta conexión de ChatGPT. Usa un inicio de sesión existente de Codex CLI para las opciones de velocidad que admita tu cuenta.",
   "5c0eb4217bb673bd": "Usando el plan de ChatGPT",
   "5ccdfad88d67abce": "Ruta de navegación del hilo",
-  "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "8db02b98d4297404": ["Acciones del hilo ", ["title"]],
+  "e250dd3ecc9f364a": ["Abrir el hilo principal: ", ["title"]],
   "6776c8c65bce6d94": [
     "Nuevo hilo en ",
     {
@@ -9200,6 +9214,14 @@
     }
   ],
   "1b1131295f62c44c": "El proceso del proveedor ya no existe. Interrumpe o reinicia el hilo secundario para responder.",
+  "1c3a3b1e66f6a803": [["title"], " te está esperando"],
+  "76e9951ca6cbb607": [["title"], " te estaba esperando"],
+  "c330893fdf28e9a1": [["title"], " falló"],
+  "ab3334726d49d9c4": [["title"], " terminó"],
+  "c93a9e02cc5ca579": ["Detener ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "Abrir",
+  "0be6b2546df12f66": "Detener",
   "410ca2b79a82f31f": [
     "No se pudo cargar la salida: ",
     {
@@ -12035,7 +12057,6 @@
   "889dc706634b035f": "No se puede cargar la carpeta.",
   "5b1c5de444b1e917": "No se pudo descargar el archivo",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Por qué",
   "7366f3d6b2488efc": "Modo de permisos",
@@ -12096,7 +12117,6 @@
   "f0e3133bccf7e0fa": "Nada espera tu decisión.",
   "05871c78886ca013": "Las decisiones que tomes aparecen aquí con lo que decidiste.",
   "3159c4f6f80940f4": "Bandeja de entrada",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Sin comentarios pendientes",
   "bcc9d5522b4692de": [
     [
@@ -12168,7 +12188,7 @@
     },
     "?"
   ],
-  "e72fde0355deef79": "Send answer",
+  "e72fde0355deef79": "Enviar respuesta",
   "d7d74ac6a9f96f6a": "Detener",
   "25f457f910ba96b7": "Recommended",
   "7d40793b2ec54d9a": "Esta pregunta ya no se puede responder aquí. Abre el hilo para continuar.",
@@ -14736,7 +14756,6 @@
   "15a560968264b0ed": "Abrir",
   "a4e0e1e0bad3dcd8": "No hay pull requests vinculadas",
   "973b668999e33451": "Aquí llegan las pull requests que el agente abre desde este hilo. Vincula una tú mismo desde una URL o un número.",
-  "24303a7d08e18647": "Issues",
   "c90f05b0ffda7189": [
     "sincronizado",
     " ",
@@ -15424,7 +15443,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Modelo",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "Modelo y esfuerzo para el chat principal del bot y sus nuevas tareas.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -17242,7 +17261,6 @@
   "4da9ab93c5161448": "Pausar grabación",
   "69ec1271f1d3fabd": "Reproducir grabación",
   "ff2669e4562b9ec4": "Posición de reproducción de la grabación",
-  "0be6b2546df12f66": "Detener",
   "7dbd7e8943e8931f": "Abriendo micrófono…",
   "efa31f38b611e912": "No se pudo reproducir esta grabación. Vuelve a grabar.",
   "5e863511e8af63b1": "iPhone y iPad",
@@ -20879,8 +20897,6 @@
   "a294d1740aa48375": "Pulsa el atajo…",
   "9648647691fbd9e4": "Cambiar atajo",
   "5d79960ab601b701": "Elegir atajo",
-  "bee1014e0d05ca62": "Iniciado por otro hilo",
-  "9387a8ef7971f6fa": ["Iniciado por ", ["title"]],
   "4e7c2a355bae7758": ["Subagente de ", ["title"]],
   "30926fb78ab7cdc4": ["Esperando a ", ["names"]],
   "0c87009eb7a34e58": ["Ocultar los hilos bajo ", ["title"]],
@@ -21659,7 +21675,6 @@
   "e5f0a740f34abf81": "abrir ejecución",
   "b64bad46b0393fcc": "leer la ejecución",
   "8779da9f65deb1b4": "filtrar",
-  "115c69de3202f664": "Abrir",
   "a7cada74ffde72c4": [
     [
       "count",

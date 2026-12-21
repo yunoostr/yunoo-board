@@ -482,6 +482,8 @@ import {
   BotIdInput,
   BotImportSkillInput,
   BotList,
+  BotMainThreadError,
+  BotOpenMainThreadResult,
   BotMailEvent,
   BotReadMemoryInput,
   BotSetPictureInput,
@@ -750,6 +752,7 @@ export const WS_METHODS = {
   botsUpdate: "bots.update",
   botsSetPicture: "bots.setPicture",
   botsDelete: "bots.delete",
+  botsOpenMainThread: "bots.openMainThread",
   botsSubscribe: "bots.subscribe",
   botsLayoutSubscribe: "bots.layoutSubscribe",
   botsSetLayout: "bots.setLayout",
@@ -2777,6 +2780,13 @@ const WsBotsDeleteRpc = Rpc.make(WS_METHODS.botsDelete, {
   error: BotRpcError,
 });
 
+/** The bot's main chat, created in the bot's folder the first time. */
+const WsBotsOpenMainThreadRpc = Rpc.make(WS_METHODS.botsOpenMainThread, {
+  payload: BotIdInput,
+  success: BotOpenMainThreadResult,
+  error: Schema.Union([BotError, BotMainThreadError, EnvironmentAuthorizationError]),
+});
+
 const WsBotsSubscribeRpc = Rpc.make(WS_METHODS.botsSubscribe, {
   payload: Schema.Struct({}),
   success: BotEvent,
@@ -3068,6 +3078,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,
+  WsBotsOpenMainThreadRpc,
   WsBotsReadMemoryRpc,
   WsBotsListSkillsRpc,
   WsBotsCreateSkillRpc,

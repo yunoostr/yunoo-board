@@ -9802,6 +9802,22 @@
   ],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Ustawienia",
+  "1c9293df659a2cad": [
+    ["label"],
+    " jest rozłączony. Czat ",
+    ["name"],
+    " otworzy się po ponownym połączeniu."
+  ],
+  "bd9cf4f7b55371f2": ["Nie udało się otworzyć czatu: ", ["name"], "."],
+  "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": ["Sekcje: ", ["name"]],
+  "750719b4fba923d2": ["Nic od ", ["name"], " nie czeka na Ciebie."],
+  "300c91ffdacca1b7": ["Brak zgłoszeń dla ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Wątki",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Zgłoszenia",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -9854,7 +9870,6 @@
   ],
   "6c305ab014718905": ["Folder: ", ["folder"], " na ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -9883,7 +9898,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automatyzacje",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Front end, dostępność",
   "638f736034fd91fa": "Recenzent",
@@ -10086,8 +10100,8 @@
   "bb5a5ea74c0d66a4": "Opcje Fast i Ultrafast są niedostępne przy tym połączeniu ChatGPT. Użyj istniejącego loginu Codex CLI, aby korzystać z opcji prędkości obsługiwanych przez Twoje konto.",
   "5c0eb4217bb673bd": "Użycie planu ChatGPT",
   "5ccdfad88d67abce": "Ścieżka nawigacyjna wątku",
-  "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "8db02b98d4297404": ["Działania wątku dla ", ["title"]],
+  "e250dd3ecc9f364a": ["Otwórz nadrzędny wątek: ", ["title"]],
   "6776c8c65bce6d94": [
     "Nowy wątek w ",
     {
@@ -10141,6 +10155,14 @@
     }
   ],
   "1b1131295f62c44c": "Proces dostawcy zniknął. Przerwij albo uruchom ponownie wątek podrzędny, aby odpowiedzieć.",
+  "1c3a3b1e66f6a803": [["title"], " czeka na ciebie"],
+  "76e9951ca6cbb607": [["title"], " czekał na ciebie"],
+  "c330893fdf28e9a1": [["title"], " nie powiódł się"],
+  "ab3334726d49d9c4": [["title"], " zakończony"],
+  "c93a9e02cc5ca579": ["Zatrzymaj ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "Otwórz",
+  "0be6b2546df12f66": "Zatrzymaj",
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
     {
@@ -13089,7 +13111,6 @@
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
@@ -13150,7 +13171,6 @@
   "f0e3133bccf7e0fa": "Nic nie czeka na Twoją decyzję.",
   "05871c78886ca013": "Podjęte decyzje pojawiają się tutaj razem z wynikiem.",
   "3159c4f6f80940f4": "Skrzynka odbiorcza",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Brak nierozwiązanych komentarzy",
   "bcc9d5522b4692de": [
     [
@@ -13223,7 +13243,7 @@
     },
     "?"
   ],
-  "e72fde0355deef79": "Send answer",
+  "e72fde0355deef79": "Wyślij odpowiedź",
   "d7d74ac6a9f96f6a": "Zatrzymaj",
   "25f457f910ba96b7": "Recommended",
   "7d40793b2ec54d9a": "Na to pytanie nie można już odpowiedzieć tutaj. Otwórz wątek, aby kontynuować.",
@@ -16028,7 +16048,6 @@
   "15a560968264b0ed": "Otwarte",
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "973b668999e33451": "Pull requesty otwierane przez agenta z tego wątku trafiają tutaj. Powiąż sam któryś z adresu URL albo numeru.",
-  "24303a7d08e18647": "Zgłoszenia",
   "c90f05b0ffda7189": [
     "zsynchronizowano",
     " ",
@@ -16744,7 +16763,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Model",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "Model i wysiłek dla głównego czatu bota i jego nowych zadań.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -18642,7 +18661,6 @@
   "4da9ab93c5161448": "Wstrzymaj nagrywanie",
   "69ec1271f1d3fabd": "Odtwórz nagranie",
   "ff2669e4562b9ec4": "Pozycja odtwarzania nagrania",
-  "0be6b2546df12f66": "Zatrzymaj",
   "7dbd7e8943e8931f": "Otwieranie mikrofonu…",
   "efa31f38b611e912": "Nie udało się odtworzyć tego nagrania. Spróbuj nagrać ponownie.",
   "5e863511e8af63b1": "iPhone i iPad",
@@ -22369,8 +22387,6 @@
   "a294d1740aa48375": "Naciśnij skrót…",
   "9648647691fbd9e4": "Zmień skrót",
   "5d79960ab601b701": "Wybierz skrót",
-  "bee1014e0d05ca62": "Uruchomiony przez inny wątek",
-  "9387a8ef7971f6fa": ["Uruchomiony przez ", ["title"]],
   "4e7c2a355bae7758": ["Subagent zadania ", ["title"]],
   "30926fb78ab7cdc4": ["Czeka na ", ["names"]],
   "0c87009eb7a34e58": ["Ukryj wątki pod ", ["title"]],
@@ -23204,7 +23220,6 @@
   "e5f0a740f34abf81": "otwórz uruchomienie",
   "b64bad46b0393fcc": "czytaj uruchomienie",
   "8779da9f65deb1b4": "filtruj",
-  "115c69de3202f664": "Otwórz",
   "a7cada74ffde72c4": [
     [
       "count",

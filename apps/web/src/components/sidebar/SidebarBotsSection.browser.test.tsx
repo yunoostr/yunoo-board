@@ -24,7 +24,7 @@ const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
 
-const botsState = vi.hoisted(() => ({ loaded: true }));
+const botsState = vi.hoisted(() => ({ loaded: true, arthurMain: null as string | null }));
 const layoutState = vi.hoisted(() => ({
   loaded: true,
   status: "ready" as "ready" | "loading" | "unsupported",
@@ -32,6 +32,7 @@ const layoutState = vi.hoisted(() => ({
 }));
 
 const update = vi.hoisted(() => vi.fn());
+const mail = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
 vi.mock(import("~/state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
   useAtomCommand: (() => update) as never,
@@ -42,7 +43,13 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useEnvironmentBots: () => ({
     entries: [
       { environmentId: ENV, bot: camille },
-      { environmentId: ENV, bot: arthur },
+      {
+        environmentId: ENV,
+        bot:
+          botsState.arthurMain === null
+            ? arthur
+            : { ...arthur, mainThreadId: botsState.arthurMain as ThreadId },
+      },
       { environmentId: ENV, bot: bob },
     ],
     loaded: botsState.loaded,
@@ -60,7 +67,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
       },
     },
   ],
-  useBotMail: () => [],
+  useBotMail: () => mail.current as never,
   useCanCreateBot: () => true,
 }));
 const menu = vi.hoisted(() => ({
@@ -93,6 +100,14 @@ const props = {
   onOpenAll: vi.fn(),
   onOpenBot: vi.fn(),
   onOpenThread: vi.fn(),
+  threadActions: {
+    onContextMenu: vi.fn(),
+    renamingThreadKey: null,
+    renamingTitle: "",
+    onRenameTitleChange: vi.fn(),
+    onCommitRename: vi.fn(),
+    onCancelRename: vi.fn(),
+  },
   onCreateBot: vi.fn(),
   projectScope: null,
 };
@@ -100,7 +115,9 @@ const props = {
 const reset = () => {
   useBotListStore.setState({ listCollapsed: false, collapsedGroups: [], openTasks: {} });
   shells.current = [];
+  mail.current = [];
   botsState.loaded = true;
+  botsState.arthurMain = null;
   layoutState.loaded = true;
   layoutState.status = "ready";
   layoutState.save.mockClear();
@@ -304,7 +321,9 @@ it("opens the subagents of a task on its own once one asks for approval", async 
     </SidebarProvider>,
   );
   await expect.element(screen.getByTestId("sidebar-bot-thread-child")).toBeInTheDocument();
-  await expect.element(screen.getByTestId("sidebar-bot-thread-decision-child")).toBeInTheDocument();
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-child").getByRole("img"))
+    .toHaveAccessibleName("Pending Approval");
 });
 
 it("keeps a subagent at the root, naming its parent, when the parent is archived", async () => {
@@ -323,41 +342,33 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
     .toHaveTextContent("Subagent of parent");
 });
 
-it("nests a worker with the subagents of its launcher", async () => {
+it("lists the threads a bot's task opened with create_threads right under the bot", async () => {
   reset();
+  const worker = (id: string, fields: object = {}) =>
+    task(id, {
+      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "launcher" } },
+      ...fields,
+    });
   shells.current = [
-    task("parent"),
-    task("worker", {
-      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
-    }),
-    subagent("child", "parent"),
+    task("launcher", { settledAt: "2026-12-10T10:00:00.000Z" }),
+    worker("bound", { runtime: { status: "running" } }),
+    worker("keyboard", { hasPendingUserInput: true }),
   ];
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  await expect
-    .element(screen.getByTestId("sidebar-bot-thread-toggle-parent"))
-    .toHaveTextContent("2");
-});
-
-it("keeps a worker at the root, naming its launcher, when the launcher is archived", async () => {
-  reset();
-  shells.current = [
-    task("parent", { archivedAt: "2026-12-10T10:00:00.000Z" }),
-    task("worker", {
-      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "parent" } },
-    }),
-  ];
-  await using screen = await render(
-    <SidebarProvider>
-      <SidebarBotsSection {...props} />
-    </SidebarProvider>,
-  );
-  await expect
-    .element(screen.getByTestId("sidebar-bot-thread-orphan-worker"))
-    .toHaveTextContent("Started by parent");
+  const bound = screen.getByTestId("sidebar-bot-thread-bound");
+  await expect.element(bound).toBeInTheDocument();
+  const keyboard = screen.getByTestId("sidebar-bot-thread-keyboard");
+  await expect.element(keyboard.getByRole("img")).toHaveAccessibleName("Awaiting Input");
+  // Both at the level of the bot's tasks, not under the settled task that opened them.
+  const list = bound.element().closest("li")?.parentElement;
+  expect(keyboard.element().closest("li")?.parentElement).toBe(list);
+  expect(list?.closest("li")?.querySelector("[data-testid=sidebar-bot-arthur]")).not.toBeNull();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-launcher]")).toBeNull();
+  expect(screen.container.querySelector("[data-testid^=sidebar-bot-thread-toggle-]")).toBeNull();
 });
 
 it("shows a decision of a subagent on its parent the user folded", async () => {
@@ -370,13 +381,59 @@ it("shows a decision of a subagent on its parent the user folded", async () => {
     </SidebarProvider>,
   );
   await expect
-    .element(screen.getByTestId("sidebar-bot-thread-decision-parent"))
-    .toBeInTheDocument();
+    .element(screen.getByTestId("sidebar-bot-thread-parent").getByRole("img"))
+    .toHaveAccessibleName("Pending Approval");
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
+});
+
+it("shows a thread's status as one dot, and the face of the bot it waits on at the end", async () => {
+  reset();
+  shells.current = [task("asking")];
+  mail.current = [
+    {
+      id: "m1",
+      type: "question",
+      fromBotId: arthur.id,
+      fromThreadId: "asking",
+      toBotId: camille.id,
+      inReplyTo: null,
+    },
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = screen.getByTestId("sidebar-bot-thread-asking");
+  await expect
+    .element(row.getByTestId("sidebar-bot-thread-waited-camille"))
+    .toHaveAccessibleName("Waiting on Camille");
+  // One line: the title, no status word beside or under it.
+  expect(row.element().textContent).toBe("asking");
 });
 
 const rightClick = (element: Element) =>
   element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+
+it("opens the thread list's menu on a right-click on a bot thread", async () => {
+  reset();
+  props.threadActions.onContextMenu.mockReset();
+  menu.show.mockReset();
+  shells.current = [task("parent")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
+  rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
+  expect(props.threadActions.onContextMenu).toHaveBeenCalledWith(
+    { environmentId: ENV, threadId: "parent" },
+    expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+    expect.anything(),
+  );
+  expect(menu.show).not.toHaveBeenCalled();
+});
 
 it("offers the bot threads checkbox on the Bots header, even folded, and writes the inverse", async () => {
   reset();
@@ -539,4 +596,25 @@ it("lists only the tasks of the chosen project under a bot linked to several", a
   );
   await expect.element(screen.getByTestId("sidebar-bot-thread-in-p1")).toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
+});
+
+it("counts the bot's main chat on its row, and opens it from the row with bot threads off the list", async () => {
+  reset();
+  menu.enabled = false;
+  props.onOpenBot.mockClear();
+  botsState.arthurMain = "main";
+  // The chat is in no project, and is not one of the bot's tasks.
+  shells.current = [task("main", { projectId: "scratch", hasPendingApprovals: true })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByRole("status", { name: "1 waiting for you" }))
+    .toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-main]")).toBeNull();
+  await screen.getByTestId("sidebar-bot-arthur").click();
+  expect(props.onOpenBot).toHaveBeenCalledWith(ENV, expect.objectContaining({ id: arthur.id }));
+  menu.enabled = true;
 });

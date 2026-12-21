@@ -8825,6 +8825,22 @@
   "2a387d9b2eb2c654": [["label"], " är frånkopplad. Dess botar är dolda tills den återansluter."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
+  "f0e90fac269930df": "Bot breadcrumb",
+  "cab015213cc09107": "Inställningar",
+  "1c9293df659a2cad": [
+    ["label"],
+    " är frånkopplad. Chatten med ",
+    ["name"],
+    " öppnas när den är tillbaka."
+  ],
+  "bd9cf4f7b55371f2": ["Det gick inte att öppna chatten med ", ["name"], "."],
+  "b6363a52eb8619d8": "Bots",
+  "b4e318ac99322e2a": ["Avsnitt för ", ["name"]],
+  "750719b4fba923d2": ["Inget från ", ["name"], " väntar på dig."],
+  "300c91ffdacca1b7": ["Inga ärenden för ", ["name"], "."],
+  "7de6cc7b1fe0d9e6": "Trådar",
+  "a185c7ec9f758c9d": "For you",
+  "24303a7d08e18647": "Ärenden",
   "fdb07d6509f37d90": "Bot",
   "b89c81e6756456f6": [
     [
@@ -8877,7 +8893,6 @@
   ],
   "6c305ab014718905": ["Mapp: ", ["folder"], " på ", ["label"]],
   "432cf3bbd70355be": "Bot sections",
-  "f0e90fac269930df": "Bot breadcrumb",
   "f4bf89ed2fa788be": "Bot not found",
   "a63e7446c4f333b2": "This bot no longer exists.",
   "a87212dee280b4c9": "None",
@@ -8906,7 +8921,6 @@
   "fb976abe5b22bbe6": "Tasks",
   "a3bf9c945c7318bb": "Automatiseringar",
   "051acc34eaf9d1df": "Activity",
-  "b6363a52eb8619d8": "Bots",
   "955f3e9f7ccccc6d": "Webbutvecklare",
   "2c889b0f3d127e5f": "Frontend, tillgänglighet",
   "638f736034fd91fa": "Granskare",
@@ -9101,8 +9115,8 @@
   "bb5a5ea74c0d66a4": "Snabb och Ultrasnabb är inte tillgängliga med den här ChatGPT-anslutningen. Använd en befintlig Codex CLI-inloggning för de hastighetsalternativ ditt konto stöder.",
   "5c0eb4217bb673bd": "Använder ChatGPT-abonnemang",
   "5ccdfad88d67abce": "Trådens sökväg",
-  "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
   "8db02b98d4297404": ["Trådåtgärder för ", ["title"]],
+  "e250dd3ecc9f364a": ["Öppna överordnad tråd: ", ["title"]],
   "6776c8c65bce6d94": [
     "Ny tråd i ",
     {
@@ -9156,6 +9170,14 @@
     }
   ],
   "1b1131295f62c44c": "Leverantörsprocessen finns inte längre. Avbryt eller starta om undertråden för att svara.",
+  "1c3a3b1e66f6a803": [["title"], " väntar på dig"],
+  "76e9951ca6cbb607": [["title"], " väntade på dig"],
+  "c330893fdf28e9a1": [["title"], " misslyckades"],
+  "ab3334726d49d9c4": [["title"], " är klar"],
+  "c93a9e02cc5ca579": ["Stoppa ", ["title"]],
+  "8dd1af28f77c440a": "Reply",
+  "115c69de3202f664": "Öppna",
+  "0be6b2546df12f66": "Stoppa",
   "410ca2b79a82f31f": [
     "Kunde inte läsa in utdata: ",
     {
@@ -11989,7 +12011,6 @@
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
   "5b1c5de444b1e917": "Det gick inte att ladda ned filen",
   "653405e4ed498d9f": "Send",
-  "8dd1af28f77c440a": "Reply",
   "f9069de91ef70184": "The answer was not sent",
   "5e258cadc58568b4": "Varför",
   "7366f3d6b2488efc": "Behörighetsläge",
@@ -12050,7 +12071,6 @@
   "f0e3133bccf7e0fa": "Inget väntar på ditt beslut.",
   "05871c78886ca013": "Beslut du fattar visas här med vad du bestämde.",
   "3159c4f6f80940f4": "Inkorg",
-  "a185c7ec9f758c9d": "For you",
   "9289a7073069737f": "Inga olösta kommentarer",
   "bcc9d5522b4692de": [
     [
@@ -12121,7 +12141,7 @@
     },
     "?"
   ],
-  "e72fde0355deef79": "Send answer",
+  "e72fde0355deef79": "Skicka svar",
   "d7d74ac6a9f96f6a": "Stoppa",
   "25f457f910ba96b7": "Recommended",
   "7d40793b2ec54d9a": "Den här frågan kan inte längre besvaras här. Öppna tråden för att fortsätta.",
@@ -14663,7 +14683,6 @@
   "15a560968264b0ed": "Öppna",
   "a4e0e1e0bad3dcd8": "Inga länkade pull requests",
   "973b668999e33451": "Pull requests som agenten öppnar från den här tråden hamnar här. Länka en själv från en URL eller ett nummer.",
-  "24303a7d08e18647": "Ärenden",
   "c90f05b0ffda7189": [
     "synkad",
     " ",
@@ -15340,7 +15359,7 @@
   "114f752343c9b127": [["_gt_1"], " (suggested)"],
   "e7c5095532619ab5": "Suggested",
   "c64ab020a8d1c210": "Modell",
-  "4995e95129a5bf16": "Model and effort for the bot's new tasks.",
+  "293ec09a36549ea3": "Modell och ansträngning för botens huvudchatt och nya uppgifter.",
   "147afff1a6eba96e": "Claude, Codex and OhMyPi are not set up.",
   "385b8dd75c6d4c5d": "How much the bot may do without asking.",
   "565d2854e79800c3": "Merge risk:low and risk:medium pull requests alone",
@@ -17137,7 +17156,6 @@
   "4da9ab93c5161448": "Pausa inspelningen",
   "69ec1271f1d3fabd": "Spela upp inspelningen",
   "ff2669e4562b9ec4": "Uppspelningsposition för inspelningen",
-  "0be6b2546df12f66": "Stoppa",
   "7dbd7e8943e8931f": "Öppnar mikrofonen…",
   "efa31f38b611e912": "Kunde inte spela upp inspelningen. Försök spela in igen.",
   "5e863511e8af63b1": "iPhone och iPad",
@@ -20768,8 +20786,6 @@
   "a294d1740aa48375": "Tryck på kortkommando…",
   "9648647691fbd9e4": "Ändra kortkommando",
   "5d79960ab601b701": "Välj kortkommando",
-  "bee1014e0d05ca62": "Startad av en annan tråd",
-  "9387a8ef7971f6fa": ["Startad av ", ["title"]],
   "4e7c2a355bae7758": ["Underagent till ", ["title"]],
   "30926fb78ab7cdc4": ["Väntar på ", ["names"]],
   "0c87009eb7a34e58": ["Dölj trådarna under ", ["title"]],
@@ -21509,7 +21525,6 @@
   "e5f0a740f34abf81": "öppna körning",
   "b64bad46b0393fcc": "läs körningen",
   "8779da9f65deb1b4": "filtrera",
-  "115c69de3202f664": "Öppna",
   "a7cada74ffde72c4": [
     [
       "count",

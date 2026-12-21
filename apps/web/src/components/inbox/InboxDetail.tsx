@@ -1,4 +1,5 @@
 import type { Bot, BotId, EnvironmentId, InboxItem, InboxPreviewReadyItem } from "@yunoo/contracts";
+import { markdownExcerpt } from "@yunoo/shared/markdownExcerpt";
 import { T } from "gt-react";
 
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
@@ -21,7 +22,11 @@ import { inboxBouilleState } from "./inboxKind";
 import { InboxQuestionDetail } from "./InboxQuestionDetail";
 import { useEnvironmentBots } from "~/state/bots";
 
-function InboxTaskDoneBody({ result }: { readonly result: string }) {
+function InboxTaskDoneBody(props: {
+  readonly result: string;
+  readonly environmentId: EnvironmentId;
+}) {
+  const { result } = props;
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
       {result === "" ? (
@@ -29,16 +34,32 @@ function InboxTaskDoneBody({ result }: { readonly result: string }) {
           <T>The bot finished without a message.</T>
         </p>
       ) : (
-        <p className="whitespace-pre-wrap break-words">{result}</p>
+        <ChatMarkdown
+          text={result}
+          cwd={undefined}
+          environmentId={props.environmentId}
+          parseRawHtml={false}
+        />
       )}
     </div>
   );
 }
 
-function InboxPreviewReadyBody({ item }: { readonly item: InboxPreviewReadyItem }) {
+function InboxPreviewReadyBody(props: {
+  readonly item: InboxPreviewReadyItem;
+  readonly environmentId: EnvironmentId;
+}) {
+  const { item } = props;
   return (
     <div className="rounded-xl border bg-card px-4 py-3 text-sm">
-      {item.summary === "" ? null : <p>{item.summary}</p>}
+      {item.summary === "" ? null : (
+        <ChatMarkdown
+          text={item.summary}
+          cwd={undefined}
+          environmentId={props.environmentId}
+          parseRawHtml={false}
+        />
+      )}
       <a
         href={item.url}
         target="_blank"
@@ -77,9 +98,9 @@ function InboxDetailBody(props: {
         />
       );
     case "task-done":
-      return <InboxTaskDoneBody result={item.result} />;
+      return <InboxTaskDoneBody result={item.result} environmentId={props.environmentId} />;
     case "preview-ready":
-      return <InboxPreviewReadyBody item={item} />;
+      return <InboxPreviewReadyBody item={item} environmentId={props.environmentId} />;
     case "pr-ready":
       return (
         <InboxPullRequestDetail
@@ -149,8 +170,15 @@ export function InboxDetail(props: {
   // An item without an ask keeps its title as the heading and its summary as the context.
   const heading =
     decision !== null ? `${decision}.` : item.ask === undefined ? item.title : ask.question;
+  // An open question titles and frames itself: its questions are the headings, its context sits above.
+  const asksQuestions = item.kind === "question" && item.doneAt === null && !props.answered;
+  // A report's summary is its first line, cut by the server: the report below shows it whole.
   const showContext =
-    item.doneAt === null && context.trim() !== "" && context.trim() !== heading.trim();
+    !asksQuestions &&
+    item.doneAt === null &&
+    !(item.kind === "task-done" && item.result.trim() !== "") &&
+    context.trim() !== "" &&
+    context.trim() !== heading.trim();
   const bots =
     item.ask?.type === "let-continue"
       ? [botById(item.ask.fromBotId), botById(item.ask.toBotId)]
@@ -197,7 +225,9 @@ export function InboxDetail(props: {
               <T>Open thread</T>
             </TooltipPopup>
           </Tooltip>
-          <h2 className="text-lg font-semibold">{heading}</h2>
+          {asksQuestions ? null : (
+            <h2 className="text-lg font-semibold">{markdownExcerpt(heading)}</h2>
+          )}
           {showContext ? (
             <ChatMarkdown
               text={context}

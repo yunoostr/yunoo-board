@@ -129,6 +129,11 @@ export const Bot = Schema.Struct({
    * older `bot.json` files, which read as false.
    */
   mergesAlone: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /**
+   * The bot's main chat: a No project thread that runs in the bot's folder. Set by the server
+   * when the chat is first opened (`bots.openMainThread`); absent until then.
+   */
+  mainThreadId: Schema.optionalKey(ThreadId),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -338,6 +343,19 @@ export class BotStorageError extends Schema.TaggedError<BotStorageError>()("BotS
       : `Could not ${this.operation} bot ${this.id}.`;
   }
 }
+
+/** The bot's main chat could not be opened: its thread could not be created or brought back. */
+export class BotMainThreadError extends Schema.TaggedError<BotMainThreadError>()(
+  "BotMainThreadError",
+  { id: Schema.String, reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return `Could not open the chat of bot ${this.id}: ${this.reason}`;
+  }
+}
+
+export const BotOpenMainThreadResult = Schema.Struct({ threadId: ThreadId });
+export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
 export const BotError = Schema.Union([
   BotNotFoundError,

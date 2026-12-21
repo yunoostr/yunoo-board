@@ -10454,6 +10454,28 @@
   "28c0be74dd5fad3b": "Refresh archived threads",
   "ef5fd3138f95f318": "Could not load every archive",
   "26a8e439cedbce61": "Loading archive...",
+  "25a5f752be33f3ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " waiting for you"],
+        "other": [["count"], " waiting for you"]
+      }
+    ]
+  ],
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread"],
+        "other": [["count"], " threads"]
+      }
+    ]
+  ],
+  "b2639c8c4aec9bad": [["threads"], " · ", ["waiting"]],
+  "24f90de74cbd64d9": "Opens the bot's threads, what waits for you and its issues",
   "3c2d6f3b86ba92fd": "Close projects",
   "e13121c85b52f04a": "Unknown project",
   "9a7160012020a576": "Memory",
@@ -10462,6 +10484,7 @@
   "923f23c203c37117": "Tasks",
   "7029d57eeac98d5e": [["name"], " has no task yet."],
   "84b4c39968a9a040": "See older tasks",
+  "b568cf1130ccdef9": "Syncing…",
   "008a6f8430141787": [["name"], " has no project to work in on ", ["machine"], "."],
   "397ac18da198ca7e": [["machine"], " has no model available."],
   "603ab89187c5371d": [["machine"], " is not answering."],
@@ -10499,6 +10522,15 @@
       }
     ]
   ],
+  "67dd79ff316fd266": "Threads",
+  "69a244084699bb97": ["For you ", ["count"]],
+  "a395164627414bbc": "For you",
+  "9dd25eaeecf40fcf": "Issues",
+  "473079e2f7108687": [["name"], " has no other thread yet."],
+  "4c31b35ec1fb2f38": ["More threads on the page of ", ["name"]],
+  "0a760591ba03dbcf": ["Nothing from ", ["name"], " is waiting for you."],
+  "9e9120ff8e567da3": ["No issue for ", ["name"], "."],
+  "63542324dd86c2c8": "Bot settings",
   "355c1fda8a1cc178": "Could not queue task",
   "5ed58f4bd714f5b2": "The task could not be saved to the outbox.",
   "55c1f1fbda09abfe": ["Project: ", ["project"]],
@@ -10875,6 +10907,7 @@
       }
     ]
   ],
+  "e72fde0355deef79": "Send answer",
   "82b21c8ffa2b1762": "Answer the other questions too.",
   "d7d74ac6a9f96f6a": "Stop",
   "1da28759a8a75f98": "This question can no longer be answered here. Open the thread to continue.",
@@ -10899,8 +10932,6 @@
   "fdadfcfa3810f5b1": ["Unread, ", ["ticket"], ": ", ["text"]],
   "deeb3f46ecd00700": [["machine"], " did not answer."],
   "7ba5dab93031dad2": [["machine"], " is offline. Its items may be out of date."],
-  "69a244084699bb97": ["For you ", ["count"]],
-  "a395164627414bbc": "For you",
   "5fa918e13bdbb817": "Done",
   "66963f6aaf3a478f": "No decision taken yet.",
   "2123dddf2aee48a0": "Nothing is waiting on the machines that can be reached.",
@@ -12002,6 +12033,11 @@
       "v": "v"
     }
   ],
+  "1c3a3b1e66f6a803": [["title"], " is waiting for you"],
+  "76e9951ca6cbb607": [["title"], " was waiting for you"],
+  "c330893fdf28e9a1": [["title"], " failed"],
+  "ab3334726d49d9c4": [["title"], " finished"],
+  "7b0aa21dde485b57": "Open",
   "43c5fbd02c6f330a": "Show less",
   "918cd5477d0c0e9b": "Show full message",
   "4be158f9c86c2b99": "No matching mentions.",
@@ -12432,6 +12468,7 @@
   "f174b5d3c91658f9": "The thread moves with its conversation and its code, including commits you have not pushed and uncommitted changes. This copy becomes read-only.",
   "a87c05459518cd4a": "A message is still waiting to send from this device. Send or discard it first.",
   "7fa8a4d836b4d075": "This machine has no linked machines. Link one in Settings on desktop or web.",
+  "9ce9596e5ba3cd0d": "Threads, for you, issues",
   "f3a2a928169c154f": "Diffs",
   "c367eebfba5f8a58": "Git",
   "895fa5806e9d7771": ["Audio · ", ["size"]],

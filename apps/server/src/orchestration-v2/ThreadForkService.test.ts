@@ -174,7 +174,8 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isNull(result.targetThread.autoSettleDisabledAt);
     assert.isUndefined(result.targetThread.delegatedFrom);
     assert.isUndefined(result.targetThread.handoff);
-    assert.isUndefined(result.targetThread.spawnedBy);
+    // A copy of a launched thread still answers to its launcher, so it never merges alone.
+    assert.deepEqual(result.targetThread.spawnedBy, { threadId: ThreadId.make("launcher") });
     assert.equal(result.targetThread.historyOrigin, "v1_import");
     assert.deepEqual(result.targetThread.linkOrigin, linkOrigin);
     assert.deepEqual(result.targetThread.tags, ["private"]);
@@ -196,6 +197,28 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
       threadId: sourceThreadId,
       runId: sourceRunId,
     });
+  }),
+);
+
+it.effect("a fork of a delegated task answers to the task's parent, so it never merges alone", () =>
+  Effect.gen(function* () {
+    const parentThreadId = ThreadId.make("delegating-parent");
+    const sourceRun = makeSourceRun("completed");
+    const result = yield* planFork(sourceRun, {
+      ...makeSourceProjection(sourceRun),
+      thread: {
+        ...makeSourceThread(),
+        creationSource: "mcp",
+        lineage: {
+          parentThreadId,
+          relationshipToParent: "subagent",
+          rootThreadId: parentThreadId,
+        },
+      },
+    });
+
+    assert.deepEqual(result.targetThread.spawnedBy, { threadId: parentThreadId });
+    assert.equal(result.targetThread.lineage.relationshipToParent, "fork");
   }),
 );
 

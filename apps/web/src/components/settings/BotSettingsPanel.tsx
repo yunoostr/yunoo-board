@@ -279,7 +279,7 @@ function BotModelRow(props: { environmentId: EnvironmentId; bot: Bot; save: BotS
   return (
     <SettingsRow
       title={gt`Model`}
-      description={gt`Model and effort for the bot's new tasks.`}
+      description={gt`Model and effort for the bot's main chat and new tasks.`}
       status={<BotFieldError message={error} />}
       control={
         entry === undefined ? (
