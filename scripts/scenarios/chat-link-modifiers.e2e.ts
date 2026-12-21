@@ -13,7 +13,10 @@ test(
     await browser.addInitScript(() => {
       localStorage.setItem(
         "yunoo:client-settings:v1",
-        JSON.stringify({ browserLinkTarget: "app" }),
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem("yunoo:client-settings:v1") ?? "{}"),
+          browserLinkTarget: "app",
+        }),
       );
     });
     const project = await yunoo.project("demo");
