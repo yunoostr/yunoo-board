@@ -1,6 +1,7 @@
 import type { Bot, BotGroupId, BotId, EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 
@@ -108,7 +109,7 @@ const props = {
 };
 
 const reset = () => {
-  useBotListStore.setState({ collapsedGroups: [], openTasks: {} });
+  useBotListStore.setState({ collapsedGroups: [], collapsedBots: [], openTasks: {} });
   shells.current = [];
   mail.current = [];
   botsState.loaded = true;
@@ -752,4 +753,30 @@ it("marks the row of the bot whose chat is open, and shows a bot's shortcut whil
   await expect
     .poll(() => screen.getByTestId("sidebar-bot-camille").element().textContent)
     .toContain("⌘1");
+});
+
+it("folds a bot's threads under the chevron by its name, kept, without opening the bot", async () => {
+  reset();
+  props.onOpenBot.mockClear();
+  shells.current = [task("asking", { hasPendingUserInput: true })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-asking")).toBeInTheDocument();
+  // A bot with no thread under it has no chevron.
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-fold-camille]")).toBeNull();
+  const fold = screen.getByRole("button", { name: "Hide Arthur's tasks" });
+  await fold.click();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-asking]")).toBeNull();
+  expect(props.onOpenBot).not.toHaveBeenCalled();
+  expect(useBotListStore.getState().collapsedBots).toEqual([`${ENV}\u0000${arthur.id}`]);
+  // From the keyboard too; folded, the face still says the question waits.
+  const unfold = screen.getByRole("button", { name: "Show Arthur's tasks" });
+  await expect.element(unfold).toHaveAttribute("aria-expanded", "false");
+  unfold.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(screen.getByTestId("sidebar-bot-thread-asking")).toBeInTheDocument();
+  expect(props.onOpenBot).not.toHaveBeenCalled();
 });

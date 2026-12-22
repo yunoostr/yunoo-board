@@ -23,7 +23,7 @@ import {
 } from "@yunoo/contracts";
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
 
-import { botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
+import { botFoldKey, botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
@@ -278,6 +278,29 @@ function BotTaskRow(props: {
   );
 }
 
+/** A bot row's first line: the name, a slot right after it, and the time or shortcut at the end. */
+function BotRowTopLine(props: {
+  name: string;
+  trailing: ReactNode;
+  slot: ReactNode;
+  /** The unseen copy that only places the slot: its text is not read twice. */
+  ghost?: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span aria-hidden={props.ghost} className="min-w-0 truncate text-sm font-semibold">
+        {props.name}
+      </span>
+      {props.slot}
+      {props.trailing === null ? null : (
+        <span aria-hidden={props.ghost} className="ms-auto flex shrink-0 ps-1">
+          {props.trailing}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** The colored state that leads a bot's second line; null for a bot at rest. */
 function useBotLead(mood: BotMood) {
   const gt = useGT();
@@ -338,6 +361,9 @@ function BotRow(props: {
 }) {
   const gt = useGT();
   const [showDone, setShowDone] = useState(false);
+  const foldKey = botFoldKey(props.environmentId, props.bot.id);
+  const collapsed = useBotListStore((state) => state.collapsedBots.includes(foldKey));
+  const toggleBot = useBotListStore((state) => state.toggleBot);
   const locale = useFormattingLocale();
   const nowMinute = useNowMinute();
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -438,6 +464,12 @@ function BotRow(props: {
     isTaskOngoing(task, isWaiting(taskStatusThread(task), waitedOn(taskStatusThread(task)))),
   );
   const done = props.tasks.filter((task) => !ongoing.includes(task));
+  const trailing =
+    props.jumpLabel !== null ? (
+      <JumpHintBadge label={props.jumpLabel} />
+    ) : time === "" ? null : (
+      <span className="text-xs tabular-nums text-sidebar-muted-foreground">{time}</span>
+    );
   return (
     <li
       ref={setNodeRef}
@@ -465,7 +497,7 @@ function BotRow(props: {
             "flex h-15 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-left text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
             props.selected
               ? "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70"
-              : "hover:bg-sidebar-row-hover",
+              : "group-hover/bot:bg-sidebar-row-hover",
           )}
         >
           <span role="img" aria-label={statusLabel} className="flex shrink-0">
@@ -488,18 +520,14 @@ function BotRow(props: {
             )}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-px">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 truncate text-sm font-semibold">{props.bot.name}</span>
-              {props.jumpLabel !== null ? (
-                <span className="ms-auto flex shrink-0">
-                  <JumpHintBadge label={props.jumpLabel} />
-                </span>
-              ) : time === "" ? null : (
-                <span className="ms-auto shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
-                  {time}
-                </span>
-              )}
-            </span>
+            <BotRowTopLine
+              name={props.bot.name}
+              trailing={trailing}
+              // Room for the chevron, which sits over the row: a button cannot hold another.
+              slot={
+                props.tasks.length === 0 ? null : <span aria-hidden className="size-5 shrink-0" />
+              }
+            />
             <span className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground">
               {props.showEnvironment && props.environmentId !== null ? (
                 <span className="flex shrink-0 text-xs">
@@ -519,6 +547,41 @@ function BotRow(props: {
             </span>
           </span>
         </button>
+        {props.tasks.length === 0 ? null : (
+          // The same first line, unseen, puts the chevron right after the name.
+          <span className="pointer-events-none invisible absolute inset-0 flex items-center gap-2.5 ps-3 pe-2">
+            <span className="w-9 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <BotRowTopLine
+                ghost
+                name={props.bot.name}
+                trailing={trailing}
+                slot={
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    aria-label={
+                      collapsed
+                        ? gt`Show ${{ name: props.bot.name }}'s tasks`
+                        : gt`Hide ${{ name: props.bot.name }}'s tasks`
+                    }
+                    data-testid={`sidebar-bot-fold-${props.bot.id}`}
+                    onClick={() => toggleBot(foldKey)}
+                    className="pointer-events-auto visible flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+                  >
+                    <ChevronDownIcon
+                      aria-hidden
+                      className={cn("size-3.5 transition-transform", collapsed && "-rotate-90")}
+                    />
+                  </button>
+                }
+              />
+              <span aria-hidden className="text-xs">
+                {"\u00a0"}
+              </span>
+            </span>
+          </span>
+        )}
         {/* Says a new count once, as the old counter did: the text only changes with the count. */}
         <span role="status" className="sr-only">
           {needsDecision > 0
@@ -526,7 +589,7 @@ function BotRow(props: {
             : ""}
         </span>
       </div>
-      {props.tasks.length === 0 ? null : (
+      {collapsed || props.tasks.length === 0 ? null : (
         <ul className="flex flex-col gap-px ps-11">
           {[...ongoing, ...(showDone ? done : [])].map((task) => (
             <BotTaskRow

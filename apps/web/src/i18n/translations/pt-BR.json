@@ -20932,6 +20932,8 @@
   "6eea0cf876fe5637": ["Erro, ", ["count"], " aguardando você"],
   "98dcbd6627771439": [["count"], " aguardando você"],
   "df4c0c75da49309b": "Ontem",
+  "c5c0b8034990687e": ["Mostrar tarefas de ", ["name"]],
+  "1d0b50b4adbb1bce": ["Ocultar tarefas de ", ["name"]],
   "392d55c0263a56fb": [["name"], ": ", ["count"], " aguardando você"],
   "903ca3dbf374acf1": [
     [

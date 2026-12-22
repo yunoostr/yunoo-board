@@ -22401,6 +22401,8 @@
   "6eea0cf876fe5637": ["Błąd, ", ["count"], " czeka na Ciebie"],
   "98dcbd6627771439": [["count"], " czeka na Ciebie"],
   "df4c0c75da49309b": "Wczoraj",
+  "c5c0b8034990687e": ["Pokaż zadania: ", ["name"]],
+  "1d0b50b4adbb1bce": ["Ukryj zadania: ", ["name"]],
   "392d55c0263a56fb": [["name"], ": ", ["count"], " czeka na Ciebie"],
   "903ca3dbf374acf1": [
     [
