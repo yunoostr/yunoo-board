@@ -290,7 +290,7 @@ function BotRowTopLine(props: {
     <span className="flex min-w-0 items-center gap-1">
       <span aria-hidden={props.ghost} className="min-w-0 truncate text-sm font-semibold">
         {props.name}
-      </span>
+      </span>{" "}
       {props.slot}
       {props.trailing === null ? null : (
         <span aria-hidden={props.ghost} className="ms-auto flex shrink-0 ps-1">
@@ -518,7 +518,7 @@ function BotRow(props: {
                 />
               </BadgedPicture>
             )}
-          </span>
+          </span>{" "}
           <span className="flex min-w-0 flex-1 flex-col gap-px">
             <BotRowTopLine
               name={props.bot.name}
@@ -527,7 +527,7 @@ function BotRow(props: {
               slot={
                 props.tasks.length === 0 ? null : <span aria-hidden className="size-5 shrink-0" />
               }
-            />
+            />{" "}
             <span className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground">
               {props.showEnvironment && props.environmentId !== null ? (
                 <span className="flex shrink-0 text-xs">

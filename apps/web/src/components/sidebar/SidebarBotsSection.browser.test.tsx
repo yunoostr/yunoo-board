@@ -780,3 +780,41 @@ it("folds a bot's threads under the chevron by its name, kept, without opening t
   await expect.element(screen.getByTestId("sidebar-bot-thread-asking")).toBeInTheDocument();
   expect(props.onOpenBot).not.toHaveBeenCalled();
 });
+
+// regression: the row's name read "1 waiting for youArthur", the state glued to the name
+it("names a bot's row with spaces between the state, the name, the time and the message", async () => {
+  reset();
+  botsState.arthurMain = "main";
+  shells.current = [task("main", { projectId: "scratch", hasPendingApprovals: true })];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-arthur"))
+    .toHaveAccessibleName("1 waiting for you Arthur");
+  shells.current = [
+    task("main", {
+      projectId: "scratch",
+      hasPendingApprovals: true,
+      source: {
+        botId: arthur.id,
+        latestVisibleMessage: {
+          text: "Which branch?",
+          role: "assistant",
+          updatedAt: DateTime.makeUnsafe("2026-12-22T09:41:00.000Z"),
+        },
+      },
+    }),
+  ];
+  await screen.rerender(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  // The time follows the browser's zone and language: only its place is checked.
+  await expect
+    .element(screen.getByTestId("sidebar-bot-arthur"))
+    .toHaveAccessibleName(/^1 waiting for you Arthur \S.* Which branch\?$/);
+});

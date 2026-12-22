@@ -150,15 +150,23 @@ export function botLineMessage(input: {
   return written || (input.hasLead ? "" : input.role.trim());
 }
 
-/** The local calendar day of a time, as the UTC midnight of that date: days apart stay whole across DST. */
-// ponytail: the zone is read once; a machine that changes time zone gets it at the next start.
-const localZone = DateTime.zoneMakeLocal();
-const localDay = (time: number) =>
-  Date.parse(DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(time), localZone)));
+const timeZones = new Map<string, DateTime.TimeZone>();
+const timeZoneNamed = (name: string) => {
+  let zone = timeZones.get(name);
+  if (zone === undefined) {
+    zone = DateTime.zoneMakeNamedUnsafe(name);
+    timeZones.set(name, zone);
+  }
+  return zone;
+};
+
+/** The calendar day of a time in a zone, as the UTC midnight of that date: days apart stay whole across DST. */
+const dayIn = (time: number, zone: DateTime.TimeZone) =>
+  Date.parse(DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(time), zone)));
 
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-/** "10:42" today, then yesterday, the weekday for the last week, the date beyond. */
+/** "10:42" today, then yesterday, the weekday for the last week, the date beyond, in the zone of now. */
 export function formatBotTime(input: {
   readonly at: string;
   readonly now: number;
@@ -167,13 +175,16 @@ export function formatBotTime(input: {
 }): string {
   const at = Date.parse(input.at);
   if (Number.isNaN(at)) return "";
-  const days = Math.round((localDay(input.now) - localDay(at)) / 86_400_000);
+  // Read on each call: a phone or a laptop that travels changes zone while the app runs.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = timeZoneNamed(timeZone);
+  const days = Math.round((dayIn(input.now, zone) - dayIn(at, zone)) / 86_400_000);
   const format = (options: Intl.DateTimeFormatOptions) => {
-    // A sidebar formats a time per bot on each render: one formatter per locale and shape.
-    const key = `${input.locale ?? ""}|${JSON.stringify(options)}`;
+    // A sidebar formats a time per bot on each render: one formatter per locale, zone and shape.
+    const key = `${input.locale ?? ""}|${timeZone}|${JSON.stringify(options)}`;
     let formatter = dateFormatters.get(key);
     if (formatter === undefined) {
-      formatter = new Intl.DateTimeFormat(input.locale, options);
+      formatter = new Intl.DateTimeFormat(input.locale, { ...options, timeZone });
       dateFormatters.set(key, formatter);
     }
     return formatter.format(at);

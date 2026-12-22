@@ -725,6 +725,26 @@ describe("formatBotTime", () => {
   it("shows nothing for a date it cannot read", () => {
     expect(format("")).toBe("");
   });
+
+  // regression: the zone was read once at load, so a machine that travelled kept the old "yesterday"
+  it("follows the zone the machine is in now, not the one it started in", () => {
+    const previous = process.env.TZ;
+    const at = "2026-12-20T03:00:00.000Z";
+    const now = Date.parse("2026-12-20T12:00:00.000Z");
+    const read = () => formatBotTime({ at, now, locale: "fr", yesterday: "hier" });
+    try {
+      process.env.TZ = "Europe/Paris";
+      expect(read()).toBe("4:00");
+      // The same instants, 9 hours west: the thread spoke the evening before.
+      process.env.TZ = "America/Los_Angeles";
+      expect(read()).toBe("hier");
+      process.env.TZ = "Europe/Paris";
+      expect(read()).toBe("4:00");
+    } finally {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    }
+  });
 });
 
 describe("isTaskOngoing", () => {
