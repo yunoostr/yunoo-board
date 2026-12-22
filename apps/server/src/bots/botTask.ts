@@ -195,7 +195,10 @@ export function botInstructions(
       : [
           [
             "<projects>",
-            "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
+            // The main chat hands work out with `create_threads`, whose threads report back to it.
+            options.mainChat === true
+              ? "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, start that work with `create_threads` and its projectId; the thread gets a worktree of its own."
+              : "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
             capText(
               projects.map((project) => `- ${project.title} (${project.id})`).join("\n"),
               PROJECTS_MAX_BYTES,
