@@ -91,7 +91,7 @@ export function holdIssuePages(
   return next;
 }
 
-/** Applies settled continuations against the first pages available at the time of the write. */
+/** Applies settled continuations that still continue the first page shown; stale ones are dropped. */
 export function applyIssueContinuations(
   pages: ReadonlyMap<EnvironmentId, HeldIssuePage>,
   answers: ReadonlyArray<readonly [EnvironmentId, IssueListResult]>,
@@ -115,17 +115,9 @@ export function applyIssueContinuations(
     ) {
       updated ??= new Map(pages);
       updated.set(environmentId, continueIssuePage(current, result, cursors));
-    } else if (
-      current?.list === page.list &&
-      current.answer !== page.answer &&
-      current.rereading === null &&
-      !("failure" in result)
-    ) {
-      // A refresh replaced the first page before "Load more" answered: keep the page under the
-      // first page it continued, so `holdIssuePages` reads as deep again under the new one.
-      updated ??= new Map(pages);
-      updated.set(environmentId, continueIssuePage(page, result, cursors));
     }
+    // A continuation of a first page a refresh replaced is dropped: laying it over the old page
+    // would bring back rows the refresh removed.
   }
   return updated ?? pages;
 }
