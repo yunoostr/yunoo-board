@@ -32,7 +32,7 @@ it("draws every accessory in every state at 20, 24 and 80 px", async () => {
 
 it("exposes the eyes by id, has no brows and drops the badge symbol when small", async () => {
   await using small = await render(
-    <Bouille color="#38a8f5" accessory="beret" state="working" size={20} />,
+    <Bouille color="#38a8f5" accessory="beret" state="working" size={16} />,
   );
   await using large = await render(
     <Bouille color="#38a8f5" accessory="beret" state="working" size={80} />,
@@ -118,4 +118,46 @@ it("keeps animating after a switch from done to working and back", async () => {
   await vi.waitFor(() =>
     expect(svg.querySelector<SVGElement>('[data-part="joy"]')!.style.opacity).toBe("1"),
   );
+});
+
+it("cuts the face around the badge and shows a waiting bot's count instead of its ?", async () => {
+  await using screen = await render(
+    <div style={{ display: "flex", gap: 8 }}>
+      <Bouille still color="#38a8f5" accessory="beret" state="idle" size={20} />
+      <Bouille still color="#38a8f5" accessory="beret" state="waiting" size={20} count={3} />
+      <Bouille still color="#38a8f5" accessory="beret" state="waiting" size={20} count={12} />
+      <Bouille still color="#38a8f5" accessory="beret" state="working" size={20} count={3} />
+      <Bouille still color="#38a8f5" accessory="beret" state="waiting" size={16} count={3} />
+    </div>,
+  );
+  const [idle, three, many, working, small] = [...screen.container.querySelectorAll("svg")];
+  expect(idle!.querySelector("mask, [mask]")).toBeNull();
+  const masked = three!.querySelector("[mask]")!;
+  expect(masked.getAttribute("mask")).toBe(`url(#${three!.querySelector("mask")!.id})`);
+  expect(masked.querySelector('[data-part="body"]')).not.toBeNull();
+  expect(three!.querySelector("mask")!.id).not.toBe(many!.querySelector("mask")!.id);
+  expect(three!.querySelector("text")?.textContent).toBe("3");
+  expect(many!.querySelector("text")?.textContent).toBe("9+");
+  expect(working!.querySelector("text")).toBeNull();
+  expect(small!.querySelector("[data-testid=bouille-badge]")!.children).toHaveLength(1);
+});
+
+it("pops the badge in on a change of state, never on first mount nor with reduced motion", async () => {
+  const face = (state: "idle" | "working" | "waiting") => (
+    <Bouille still color="#38a8f5" accessory="beret" state={state} size={48} />
+  );
+  await using screen = await render(face("working"));
+  const badge = () => screen.container.querySelector<SVGGElement>("[data-testid=bouille-badge]");
+  expect(badge()!.hasAttribute("data-pop")).toBe(false);
+  await screen.rerender(face("waiting"));
+  expect(badge()!.hasAttribute("data-pop")).toBe(true);
+  // The animation is in index.css, under `prefers-reduced-motion: no-preference` only.
+  const css = await import("../../index.css?raw");
+  expect(css.default).toMatch(
+    /@media \(prefers-reduced-motion: no-preference\) \{\s*\.bouille-badge\[data-pop\] \{\s*animation: bouille-badge-pop/,
+  );
+  await screen.rerender(face("idle"));
+  expect(badge()).toBeNull();
+  await screen.rerender(face("working"));
+  expect(badge()!.hasAttribute("data-pop")).toBe(true);
 });

@@ -2408,6 +2408,21 @@ code {
   }
 }
 
+/* A bouille's status badge pops in when the bot's state changes (Bouille.tsx
+   sets data-pop, never on first mount). */
+@media (prefers-reduced-motion: no-preference) {
+  .bouille-badge[data-pop] {
+    animation: bouille-badge-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+
+@keyframes bouille-badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
 /* Diagnostics-style tables: row separators only, and a scroll-fade container
    for horizontal overflow. Cells wrap and the table fits its lane. The root
    chat-markdown wrapping rules (overflow-wrap: anywhere) would let columns

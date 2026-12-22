@@ -1,9 +1,11 @@
 import {
   ACCESSORY_SHAPES,
   BADGE_CIRCLE,
-  BADGE_RING,
+  BADGE_COUNT,
+  BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
+  badgeCount,
   BODY,
   type BouilleAccessory,
   type BouilleShape,
@@ -24,14 +26,17 @@ import {
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
 import { Image } from "expo-image";
-import { type ComponentType, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
+  Easing,
+  ReduceMotion,
   type SharedValue,
   useAnimatedProps,
   useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Ellipse, G, type GProps, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Ellipse, G, type GProps, Mask, Path, Rect, Text } from "react-native-svg";
 
 import { bouilleEngine, createNativeBouille } from "./bouilleEngine";
 
@@ -58,12 +63,69 @@ function Shapes(props: { shapes: ReadonlyArray<BouilleShape> }) {
   });
 }
 
-function Badge(props: { state: Exclude<BouilleState, "idle">; size: number }) {
+const BADGE_POP = {
+  duration: 300,
+  easing: Easing.bezier(0.3, 1.5, 0.5, 1),
+  // Jumps to the end with the system's reduced motion on.
+  reduceMotion: ReduceMotion.System,
+};
+
+/**
+ * The status badge; nothing while idle. Stays mounted across states so a change of state can pop
+ * it in (scale 0.4 to 1 with an overshoot); a bouille appears in its state as is.
+ */
+function Badge(props: { state: BouilleState; size: number; count: number | undefined }) {
+  const { state } = props;
+  const pop = useSharedValue(1);
+  const previous = useRef(state);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts a Reanimated animation on a change of state
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = state;
+    if (from === state || state === "idle") return;
+    pop.set(0);
+    pop.set(withTiming(1, BADGE_POP));
+  }, [pop, state]);
+  const animatedProps = useAnimatedProps(() => {
+    const p = pop.get();
+    const scale = 0.4 + 0.6 * p;
+    return {
+      matrix: around(BADGE_CIRCLE.cx, BADGE_CIRCLE.cy, scale, scale),
+      opacity: Math.min(1, p),
+    };
+  });
+  if (state === "idle") return null;
+  const count = badgeCount(state, props.count);
   return (
-    <G>
-      <Circle {...BADGE_CIRCLE} fill={BADGES[props.state]} {...BADGE_RING} />
-      {props.size >= SYMBOL_MIN_SIZE ? <Shapes shapes={BADGE_SYMBOLS[props.state]} /> : null}
-    </G>
+    <AnimatedG animatedProps={animatedProps}>
+      <Circle {...BADGE_CIRCLE} fill={BADGES[state]} />
+      {props.size < SYMBOL_MIN_SIZE ? null : count === null ? (
+        <Shapes shapes={BADGE_SYMBOLS[state]} />
+      ) : (
+        <Text {...BADGE_COUNT}>{count}</Text>
+      )}
+    </AnimatedG>
+  );
+}
+
+/**
+ * The face, cut around the badge so the background shows through. Kept outside the animated body
+ * so the gap stays round the badge.
+ */
+function CutFace(props: { state: BouilleState; children: ReactNode }) {
+  const id = `${useId()}-cut`;
+  // The group stays across states so the face below it never remounts.
+  const cut = props.state !== "idle";
+  return (
+    <>
+      {cut ? (
+        <Mask id={id} maskUnits="userSpaceOnUse" {...BADGE_CUTOUT.area}>
+          <Rect {...BADGE_CUTOUT.area} fill="#fff" />
+          <Circle {...BADGE_CUTOUT.circle} fill="#000" />
+        </Mask>
+      ) : null}
+      <G {...(cut ? { mask: `url(#${id})` } : {})}>{props.children}</G>
+    </>
   );
 }
 
@@ -74,6 +136,8 @@ type BouilleProps = {
   readonly accessory: BouilleAccessory;
   readonly state: BouilleState;
   readonly size: number;
+  /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
+  readonly count?: number;
   /** Draws the picture without arming the engine: no breathing, blinking or hopping. */
   readonly still?: boolean;
   readonly imageUri?: string;
@@ -104,7 +168,7 @@ function StillBouille(props: BouilleProps) {
   const shape = EYE_SHAPES[state];
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const closed = state === "done";
-  const badge = state === "idle" ? null : <Badge state={state} size={size} />;
+  const badge = <Badge state={state} size={size} count={props.count} />;
 
   if (props.imageUri !== undefined) {
     return (
@@ -118,16 +182,14 @@ function StillBouille(props: BouilleProps) {
           accessibilityIgnoresInvertColors
           style={{ width: size, height: size, borderRadius: size / 2 }}
         />
-        {badge ? (
-          <Svg
-            viewBox="0 0 100 100"
-            width={size}
-            height={size}
-            style={{ position: "absolute", ...OVERFLOW_VISIBLE }}
-          >
-            {badge}
-          </Svg>
-        ) : null}
+        <Svg
+          viewBox="0 0 100 100"
+          width={size}
+          height={size}
+          style={{ position: "absolute", ...OVERFLOW_VISIBLE }}
+        >
+          {badge}
+        </Svg>
       </View>
     );
   }
@@ -141,7 +203,7 @@ function StillBouille(props: BouilleProps) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <G>
+      <CutFace state={state}>
         <Path d={BODY} fill={color} />
         {EYES.map(({ side, x }) =>
           closed ? (
@@ -158,7 +220,7 @@ function StillBouille(props: BouilleProps) {
         ))}
         <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
         {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
-      </G>
+      </CutFace>
       {badge}
     </Svg>
   );
@@ -269,27 +331,29 @@ function LiveBouille(props: BouilleProps) {
       importantForAccessibility="no-hide-descendants"
     >
       <AnimatedG animatedProps={root}>
-        <AnimatedG animatedProps={body}>
-          <Path d={BODY} fill={color} />
-          <AnimatedG animatedProps={eyes}>
-            {EYES.map(({ side, x }) => (
-              <LiveEye
-                key={side}
-                pose={pose}
-                shape={shape}
-                side={side}
-                x={x}
-                closed={state === "done"}
-              />
+        <CutFace state={state}>
+          <AnimatedG animatedProps={body}>
+            <Path d={BODY} fill={color} />
+            <AnimatedG animatedProps={eyes}>
+              {EYES.map(({ side, x }) => (
+                <LiveEye
+                  key={side}
+                  pose={pose}
+                  shape={shape}
+                  side={side}
+                  x={x}
+                  closed={state === "done"}
+                />
+              ))}
+            </AnimatedG>
+            {CHEEKS.map((cheek) => (
+              <LiveCheek key={cheek.cx} pose={pose} cheek={cheek} />
             ))}
+            <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
+            {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
           </AnimatedG>
-          {CHEEKS.map((cheek) => (
-            <LiveCheek key={cheek.cx} pose={pose} cheek={cheek} />
-          ))}
-          <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-          {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
-        </AnimatedG>
-        {state === "idle" ? null : <Badge state={state} size={size} />}
+        </CutFace>
+        <Badge state={state} size={size} count={props.count} />
       </AnimatedG>
     </Svg>
   );

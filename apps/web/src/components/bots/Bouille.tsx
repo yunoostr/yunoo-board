@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
 
@@ -6,9 +6,11 @@ import { bouilleEngine, domNode } from "./bouilleEngine";
 import {
   ACCESSORY_SHAPES,
   BADGE_CIRCLE,
-  BADGE_RING,
+  BADGE_COUNT,
+  BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
+  badgeCount,
   BODY,
   BOUILLE_ACCESSORIES,
   BOUILLE_STATES,
@@ -74,8 +76,15 @@ export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
  * `prefers-reduced-motion` it draws the same still picture.
  */
 export function Bouille(props: BouilleProps) {
+  // The badge pops in when the state changes to a shown one; a bouille appears in its state as is.
+  const [shown, setShown] = useState(props.state);
+  const [pop, setPop] = useState(false);
+  if (shown !== props.state) {
+    setShown(props.state);
+    setPop(props.state !== "idle");
+  }
   // The "done" face has no open/joy parts: remount so the engine looks its parts up again.
-  return <BouilleFace key={props.state === "done" ? "closed" : "open"} {...props} />;
+  return <BouilleFace key={props.state === "done" ? "closed" : "open"} {...props} pop={pop} />;
 }
 
 type BouilleProps = {
@@ -83,12 +92,19 @@ type BouilleProps = {
   accessory: BouilleAccessory;
   state: BouilleState;
   size: number;
+  /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
+  count?: number;
   className?: string;
   /** Draws the picture without arming the engine: no gaze, blink or breathing. */
   still?: boolean;
 };
 
-function BouilleFace(props: BouilleProps) {
+const BADGE_ORIGIN = {
+  transformBox: "view-box",
+  transformOrigin: `${BADGE_CIRCLE.cx}px ${BADGE_CIRCLE.cy}px`,
+} as const;
+
+function BouilleFace(props: BouilleProps & { pop: boolean }) {
   const uid = useId();
   const { state } = props;
   const shape = EYE_SHAPES[state];
@@ -96,6 +112,8 @@ function BouilleFace(props: BouilleProps) {
   const closed = state === "done";
   const ref = useRef<SVGSVGElement>(null);
   const { size, still } = props;
+  const badged = state !== "idle";
+  const count = badgeCount(state, props.count);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
   useEffect(() => {
@@ -120,51 +138,71 @@ function BouilleFace(props: BouilleProps) {
       data-state={state}
       style={{ transformOrigin: "50% 85%" }}
     >
-      <g data-part="body">
-        <path d={BODY} fill={color} />
-        <g id={`${uid}-eyes`} data-part="eyes">
-          {EYES.map(({ side, x }) => (
-            <g key={side} id={`${uid}-eye-${side}`} data-part={`eye-${side}`} style={PART}>
-              {closed ? (
-                <path d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
-              ) : (
-                <>
-                  <g
-                    data-part="open"
-                    transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}
-                  >
-                    <ellipse rx={EYE_OPEN.rx} ry={EYE_OPEN.ry} fill={INK} />
-                    <circle {...EYE_OPEN.glint} fill="#fff" />
-                  </g>
-                  <path
-                    data-part="joy"
-                    opacity="0"
-                    d={closedEyePath(x)}
-                    fill="none"
-                    {...CLOSED_EYE_STROKE}
-                  />
-                </>
-              )}
-            </g>
+      {badged ? (
+        <mask id={`${uid}-cut`} maskUnits="userSpaceOnUse" {...BADGE_CUTOUT.area}>
+          <rect {...BADGE_CUTOUT.area} fill="#fff" />
+          <circle {...BADGE_CUTOUT.circle} fill="#000" />
+        </mask>
+      ) : null}
+      {/* The mask sits outside the animated body so the gap stays round the badge. */}
+      <g mask={badged ? `url(#${uid}-cut)` : undefined}>
+        <g data-part="body">
+          <path d={BODY} fill={color} />
+          <g id={`${uid}-eyes`} data-part="eyes">
+            {EYES.map(({ side, x }) => (
+              <g key={side} id={`${uid}-eye-${side}`} data-part={`eye-${side}`} style={PART}>
+                {closed ? (
+                  <path d={closedEyePath(x)} fill="none" {...CLOSED_EYE_STROKE} />
+                ) : (
+                  <>
+                    <g
+                      data-part="open"
+                      transform={`translate(${x} ${55 + shape.lift}) scale(1 ${shape.scaleY})`}
+                    >
+                      <ellipse rx={EYE_OPEN.rx} ry={EYE_OPEN.ry} fill={INK} />
+                      <circle {...EYE_OPEN.glint} fill="#fff" />
+                    </g>
+                    <path
+                      data-part="joy"
+                      opacity="0"
+                      d={closedEyePath(x)}
+                      fill="none"
+                      {...CLOSED_EYE_STROKE}
+                    />
+                  </>
+                )}
+              </g>
+            ))}
+          </g>
+          {CHEEKS.map((cheek) => (
+            <ellipse
+              key={cheek.cx}
+              data-part="cheek"
+              style={PART}
+              {...cheek}
+              fill={CHEEK}
+              opacity={CHEEK_OPACITY}
+            />
           ))}
+          <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
+          {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
         </g>
-        {CHEEKS.map((cheek) => (
-          <ellipse
-            key={cheek.cx}
-            data-part="cheek"
-            style={PART}
-            {...cheek}
-            fill={CHEEK}
-            opacity={CHEEK_OPACITY}
-          />
-        ))}
-        <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-        {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
       </g>
       {state === "idle" ? null : (
-        <g data-testid="bouille-badge">
-          <circle {...BADGE_CIRCLE} fill={BADGES[state]} {...BADGE_RING} />
-          {props.size >= SYMBOL_MIN_SIZE ? <Shapes shapes={BADGE_SYMBOLS[state]} /> : null}
+        // Keyed on the state so a new state replays the pop (index.css, off with reduced motion).
+        <g
+          key={state}
+          data-testid="bouille-badge"
+          data-pop={props.pop ? "" : undefined}
+          className="bouille-badge"
+          style={BADGE_ORIGIN}
+        >
+          <circle {...BADGE_CIRCLE} fill={BADGES[state]} />
+          {size < SYMBOL_MIN_SIZE ? null : count === null ? (
+            <Shapes shapes={BADGE_SYMBOLS[state]} />
+          ) : (
+            <text {...BADGE_COUNT}>{count}</text>
+          )}
         </g>
       )}
     </svg>

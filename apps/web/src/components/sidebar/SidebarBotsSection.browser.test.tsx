@@ -610,9 +610,11 @@ it("counts the bot's main chat on its row, and opens it from the row with bot th
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  await expect
-    .element(screen.getByRole("status", { name: "1 waiting for you" }))
-    .toBeInTheDocument();
+  // The count sits in the bouille's badge, which carries the row's status.
+  const face = screen.getByRole("img", { name: "1 waiting for you" });
+  await expect.element(face).toBeInTheDocument();
+  expect(face.element().querySelector("text")?.textContent).toBe("1");
+  expect(screen.container.querySelector("[role=status][aria-label]")).toBeNull();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-main]")).toBeNull();
   await screen.getByTestId("sidebar-bot-arthur").click();
   expect(props.onOpenBot).toHaveBeenCalledWith(ENV, expect.objectContaining({ id: arthur.id }));

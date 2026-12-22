@@ -13,7 +13,7 @@ export function SidebarThreadBotFace(props: { environmentId: EnvironmentId; botI
   const bot = useThreadBot(props.environmentId, props.botId);
   return bot === null ? null : (
     <span aria-label={bot.name} role="img" className="inline-flex shrink-0">
-      <StillBotAvatar environmentId={props.environmentId} bot={bot} size={16} />
+      <StillBotAvatar environmentId={props.environmentId} bot={bot} size={20} />
     </span>
   );
 }
