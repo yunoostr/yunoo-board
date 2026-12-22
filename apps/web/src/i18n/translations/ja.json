@@ -8470,8 +8470,7 @@
       "count",
       "plural",
       {
-        "one": [["count"], " task done"],
-        "other": [["count"], " tasks done"]
+        "other": ["完了したタスク ", ["count"], " 件"]
       }
     ]
   ],
@@ -8487,9 +8486,9 @@
   "8257030da7a4ad4e": "モデル",
   "affaa9baf4210546": "Default",
   "4ebad3a0708124a9": "Skills",
-  "adfac3e40001bb46": "No tasks yet",
-  "796da1566fe7622c": "Tasks this bot works on appear here.",
-  "d253c334a4c485bf": "In progress",
+  "adfac3e40001bb46": "タスクはまだありません",
+  "796da1566fe7622c": "このボットが取り組むタスクがここに表示されます。",
+  "d253c334a4c485bf": "進行中",
   "fb4516dffeebe159": "完了",
   "43555442634d50a3": "新しい自動化",
   "09cc0b4b5cb9b64b": "メモリ",

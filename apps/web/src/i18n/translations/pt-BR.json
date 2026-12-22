@@ -8976,8 +8976,9 @@
       "count",
       "plural",
       {
-        "one": [["count"], " task done"],
-        "other": [["count"], " tasks done"]
+        "one": [["count"], " tarefa concluída"],
+        "many": [["count"], " tarefas concluídas"],
+        "other": [["count"], " tarefas concluídas"]
       }
     ]
   ],
@@ -8993,9 +8994,9 @@
   "8257030da7a4ad4e": "Modelo",
   "affaa9baf4210546": "Default",
   "4ebad3a0708124a9": "Skills",
-  "adfac3e40001bb46": "No tasks yet",
-  "796da1566fe7622c": "Tasks this bot works on appear here.",
-  "d253c334a4c485bf": "In progress",
+  "adfac3e40001bb46": "Ainda não há tarefas",
+  "796da1566fe7622c": "As tarefas em que este bot trabalha aparecem aqui.",
+  "d253c334a4c485bf": "Em andamento",
   "fb4516dffeebe159": "Concluído",
   "43555442634d50a3": "Nova automação",
   "09cc0b4b5cb9b64b": "Memória",
