@@ -25,14 +25,16 @@ test("Find highlights a row with 200,000 matches", WEB, async ({ yunoo, app, scr
   })()`);
   await find.fill("e");
   try {
+    // Find paints only the matches within a screen of the viewport (`matchesInZone`), so the row
+    // registers some of its 200,000 matches, and the active one, without hanging the page.
+    await expect
+      .poll(() => browser.evaluate<number>(`CSS.highlights.get("yunoo-thread-find")?.size ?? 0`))
+      .toBeGreaterThan(0);
     await expect
       .poll(() =>
-        browser.evaluate<number>(
-          `(CSS.highlights.get("yunoo-thread-find")?.size ?? 0) +
-         (CSS.highlights.get("yunoo-thread-find-active")?.size ?? 0)`,
-        ),
+        browser.evaluate<number>(`CSS.highlights.get("yunoo-thread-find-active")?.size ?? 0`),
       )
-      .toBe(200_000);
+      .toBe(1);
   } finally {
     await app.screenshot("large-row-find");
   }

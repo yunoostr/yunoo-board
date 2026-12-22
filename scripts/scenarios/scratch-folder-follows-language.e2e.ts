@@ -50,7 +50,8 @@ test(
               )
                 continue;
               for (const value of message.values) {
-                if (value.type === "snapshot") {
+                // Clients that ask for a compact encoding get a `compactSnapshot`, with the same config.
+                if (value.type === "snapshot" || value.type === "compactSnapshot") {
                   value.config.scratchWorkspaceRoot = scratchWorkspaceRoot;
                   changed = true;
                 }

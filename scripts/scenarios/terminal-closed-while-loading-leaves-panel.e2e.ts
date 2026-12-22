@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { YUNOO_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
 
-type Observed = { attached: string[]; closedEvents: number };
+type Observed = { attached: string[] };
 
 test(
   "A panel terminal closed by another client while it loads leaves the panel",
@@ -24,23 +24,14 @@ test(
     await browser.addInitScript(() => {
       const observed = window as unknown as Observed;
       observed.attached = [];
-      observed.closedEvents = 0;
-      const sockets = new WeakSet<WebSocket>();
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
         const attach =
           typeof data === "string"
-            ? /"terminal\.attach".*?"terminalId":"([^"]+)"/.exec(data)
+            ? // The panel opens its terminal before the renderer loads, and attaches after.
+              /"terminal\.(?:open|attach)".*?"terminalId":"([^"]+)"/.exec(data)
             : null;
         if (attach) observed.attached.push(attach[1]!);
-        if (!sockets.has(this)) {
-          sockets.add(this);
-          this.addEventListener("message", (event) => {
-            if (typeof event.data === "string" && event.data.includes('"type":"closed"')) {
-              observed.closedEvents += 1;
-            }
-          });
-        }
         return send.call(this, data);
       };
     });
@@ -74,9 +65,7 @@ test(
         yield* client["terminal.close"]({ threadId, terminalId, deleteHistory: true });
       }).pipe(Effect.scoped),
     );
-    await expect
-      .poll(() => browser.evaluate(() => (window as unknown as Observed).closedEvents))
-      .toBeGreaterThan(0);
+    // The panel attaches only once the renderer loads, so it learns of the close then.
     releaseRenderer();
 
     await app.screenshot("after-close-while-loading");

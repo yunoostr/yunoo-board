@@ -34,8 +34,6 @@ test(
           ),
         ),
       );
-      // Deleted after the test: its failed clone would otherwise show over every later scenario.
-      yunoo.trackProject(projectId);
       const name = "pending-clone";
       const origin = app.baseUrl ?? "";
       await yunoo.open(thread);
@@ -52,6 +50,9 @@ test(
             remoteUrl: `http://127.0.0.1:${address.port}/${name}.git`,
             destinationPath: `${project}/../${name}`,
           });
+          // Deleted after the test: its failed clone would otherwise show over every later
+          // scenario. Registered once the project exists, or cleanup fails on a missing one.
+          yunoo.trackProject(projectId);
         }).pipe(Effect.scoped),
       );
       const response = await gitRequest.promise;

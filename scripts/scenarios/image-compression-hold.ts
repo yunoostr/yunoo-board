@@ -48,6 +48,18 @@ export const holdImageCompression = (browser: Browser) =>
       }
     };
 
+    // The app compresses in a worker, out of this page's reach. Without one it compresses on the
+    // page, through the decode held below.
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes("imageCompression.worker")) {
+          throw new Error("The scenario holds image compression on the page.");
+        }
+        super(url, options);
+      }
+    };
+
     const decode = window.createImageBitmap.bind(window);
     window.createImageBitmap = ((source: ImageBitmapSource, ...rest: [ImageBitmapOptions?]) =>
       track(async () => {

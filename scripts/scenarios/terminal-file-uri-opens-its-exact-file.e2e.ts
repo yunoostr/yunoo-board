@@ -24,12 +24,18 @@ const removeEditorArgs = () =>
     Effect.flatMap(FileSystem.FileSystem, (fs) => fs.remove(EDITOR_ARGS, { force: true })),
   );
 
-// GNU ls, made hostless, for filenames that end like a position.
+/** Prints an OSC 8 hyperlink to `uri` labelled `label`. */
+const link = (uri: string, label: string) =>
+  `printf '\\033]8;;%s\\033\\\\%s\\033]8;;\\033\\\\\\n' "${uri}" '${label}'`;
+// What GNU `ls --hyperlink` prints, made hostless, for filenames that end like a position: the
+// absolute path with every byte outside [A-Za-z0-9._~-] percent-encoded. macOS ls has no such option.
 const listed = (name: string) =>
-  `command ls -d --hyperlink=always --color=never -1 --quoting-style=literal -- '${name}' | sed -E 's@file://[^/]+/@file:///@'`;
+  link(
+    `file://$PWD/${name.replace(/[^\w.~-]/g, (char) => `%${char.charCodeAt(0).toString(16)}`)}`,
+    name,
+  );
 // An opaque label, so only the URI can name the file.
-const hashed = (uriPath: string) =>
-  `printf '\\033]8;;file://%s\\033\\\\CLICKME\\033]8;;\\033\\\\\\n' "$PWD/${uriPath}"`;
+const hashed = (uriPath: string) => link(`file://$PWD/${uriPath}`, "CLICKME");
 
 const LINKS = [
   { print: listed("report.txt:12-64"), opens: ["report.txt:12-64"] },

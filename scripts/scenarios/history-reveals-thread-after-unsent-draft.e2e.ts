@@ -41,7 +41,8 @@ test(
 
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
-    await screen.getByRole("link", "yunoo home").click();
+    // The home screen opens no draft, so the draft starts from the thread: one step back.
+    await screen.getByRole("button", "New thread in first-project", { exact: true }).click();
     await browser.locator("[data-draft-project-trigger]").waitFor();
 
     await screen.getByRole("combobox", "Projects", { exact: true }).click();

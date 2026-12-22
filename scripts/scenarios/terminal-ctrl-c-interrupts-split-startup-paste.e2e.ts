@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import { rpcClient, runPromise, selectAllInTerminal, test, WEB } from "./yunoo.ts";
 
 const PROBE = String.raw`import { writeFileSync } from "node:fs";
 process.stdin.on("data", (chunk) => {
@@ -118,11 +118,7 @@ test(
         return null;
       });
       await terminal.focus();
-      await browser.keyboard.press(
-        (await browser.evaluate(() => navigator.platform.startsWith("Mac")))
-          ? "Meta+a"
-          : "Control+Shift+A",
-      );
+      await selectAllInTerminal(browser);
       await browser.keyboard.press("ControlOrMeta+Shift+C");
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };

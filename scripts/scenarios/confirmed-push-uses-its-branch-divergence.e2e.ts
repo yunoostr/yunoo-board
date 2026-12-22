@@ -5,12 +5,13 @@ import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { runPromise, test, WEB } from "./yunoo.ts";
+import { HOST_PLATFORM, FAKE_GIT_SKIPS_MACOS, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "A confirmed push checks for commits on the branch it names",
   WEB,
   async ({ yunoo, app, screen, browser }) => {
+    test.skip(HOST_PLATFORM === "darwin", FAKE_GIT_SKIPS_MACOS);
     const project = await yunoo.project("demo");
     const remote = `${project}/../remote.git`;
     const realGit = (await runPromise(run("sh", ["-c", "command -v git"]))).stdout.trim();

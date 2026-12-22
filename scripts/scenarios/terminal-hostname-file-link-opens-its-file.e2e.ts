@@ -35,9 +35,10 @@ test(
     // The input mounts before fonts and WASM finish loading and its handlers are installed.
     await expect(input).toHaveAttribute("data-workspace-focus-default", "");
     await input.focus();
-    // GNU ls writes `file://<hostname>/<path>`. Enough rows to scroll, so every row is the link.
+    // What GNU `ls --hyperlink` writes, `file://<hostname>/<path>`, printed by hand since macOS ls
+    // has no such option. Enough rows to scroll, so every row is the link.
     await browser.keyboard.type(
-      "for i in $(seq 1 100); do command ls --hyperlink=always --color=never -1 one.txt; done; touch ls.done\n",
+      'for i in $(seq 1 100); do printf \'\\033]8;;file://%s%s/one.txt\\033\\\\one.txt\\033]8;;\\033\\\\\\n\' "$(hostname)" "$PWD"; done; touch ls.done\n',
     );
     await expect.poll(() => readLines(`${project}/ls.done`), { timeout: 30_000 }).toEqual([""]);
     await browser.setViewport({ width: 1000, height: 700 });

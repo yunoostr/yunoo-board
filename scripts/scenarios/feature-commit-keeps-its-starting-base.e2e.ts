@@ -5,12 +5,13 @@ import * as FileSystem from "effect/FileSystem";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { runPromise, test, WEB } from "./yunoo.ts";
+import { HOST_PLATFORM, FAKE_GIT_SKIPS_MACOS, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "Committing on a new branch keeps the starting branch as its base",
   WEB,
   async ({ yunoo, app, screen }) => {
+    test.skip(HOST_PLATFORM === "darwin", FAKE_GIT_SKIPS_MACOS);
     const project = await yunoo.project("demo");
     const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
     await git("config", "user.name", "Scenario");

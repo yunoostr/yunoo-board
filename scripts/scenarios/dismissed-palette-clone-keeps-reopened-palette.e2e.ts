@@ -30,6 +30,9 @@ test(
             for (const request of [JSON.parse(data)].flat()) {
               if (request?._tag === "Request" && request.tag === "projectClone.start") {
                 starts.set(this, String(request.id));
+                document.documentElement.dataset.scenarioCloneProject = String(
+                  request.payload?.projectId,
+                );
               }
               if (
                 released &&
@@ -104,6 +107,10 @@ test(
       await palette.getByRole("combobox").fill(`${project}-copy`);
       await palette.getByRole("button", /^(?:Create & )?Clone \(/).tap();
       await browser.locator("html[data-scenario-clone-reply=ready]").waitFor();
+      // Deleted after the test: its failed clone would otherwise show over every later scenario.
+      yunoo.trackProject(
+        (await browser.locator("html").getAttribute("data-scenario-clone-project")) ?? "",
+      );
       await browser.keyboard.press("Escape");
       await palette.waitFor({ state: "hidden" });
       await browser.keyboard.press("ControlOrMeta+k");

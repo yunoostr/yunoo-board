@@ -15,7 +15,13 @@ test(
     const bytes = (() => {
       try {
         NodeFS.writeFileSync(NodePath.join(temp, "notes.txt"), "Backup notes\n");
-        return NodeChildProcess.execFileSync("tar", ["-czf", "-", "notes.txt"], { cwd: temp });
+        // To a file: bsdtar (macOS) pads what it writes to a pipe with zeros after the gzip data.
+        // COPYFILE_DISABLE keeps it from adding a `._notes.txt` entry for the file's attributes.
+        NodeChildProcess.execFileSync("tar", ["-czf", "backup.gz", "notes.txt"], {
+          cwd: temp,
+          env: { ...process.env, COPYFILE_DISABLE: "1" },
+        });
+        return NodeFS.readFileSync(NodePath.join(temp, "backup.gz"));
       } finally {
         NodeFS.rmSync(temp, { recursive: true, force: true });
       }
