@@ -2708,7 +2708,23 @@ describe("linked timeline resources", () => {
     ]);
     expect(collapsed.find((row) => row.id === "summary:created")).toMatchObject({
       resourceSummary: true,
+      resourceSummaryPlace: "only",
     });
+    const threeChats = deriveMessagesTimelineRows({
+      ...common,
+      timelineEntries: [
+        timelineEntries[0]!,
+        event("created", "thread_created"),
+        event("created-2", "thread_created"),
+        event("created-3", "thread_created"),
+        timelineEntries[2]!,
+      ],
+    });
+    expect(
+      threeChats.flatMap((row) =>
+        row.kind === "event" && row.resourceSummary ? [row.resourceSummaryPlace] : [],
+      ),
+    ).toEqual(["first", "middle", "last"]);
     const expanded = deriveMessagesTimelineRows({
       ...common,
       timelineEntries,

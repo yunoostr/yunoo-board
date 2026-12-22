@@ -136,7 +136,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --workspace-controls-right: calc(env(safe-area-inset-right) + 0.75rem);
   --workspace-native-controls-inset: 0px;
   --workspace-titlebar-scroll-fade-height: 1.5rem;
-  --chat-content-max-width: 46rem;
+  --chat-content-max-width: 45rem;
   --html-preview-max-width: var(--chat-content-max-width);
   --thread-details-panel-width: 17.5rem;
   /* The prompt on phones: iOS zooms into any input under 16px on focus. */
@@ -204,7 +204,10 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The composer's elevation: a soft drop pulled in under the surface, shared
      by the composer, its context strip and attached banners. */
-  --shadow-composer: 0 1px 2px rgb(0 0 0 / 5%);
+  --shadow-composer: 0 1px 2px rgb(0 0 0 / 6%), 0 10px 28px -16px rgb(0 0 0 / 22%);
+  /* The chat sheet on the frame: a soft lift in light, a darker fall in dark. */
+  --shadow-sheet: 0 1px 2px rgb(0 0 0 / 5%), 0 6px 24px -12px rgb(0 0 0 / 12%);
+  --shadow-sheet-dark: 0 8px 28px -14px rgb(0 0 0 / 60%);
   --shadow-composer-dark: 0 14px 32px -18px rgb(0 0 0 / 75%);
   /* Overlap the lower toolbar backdrop by one pixel to cover the composer seam. */
   --spacing-composer-seam: calc(var(--spacing) * 4 - 1px);
@@ -1457,13 +1460,19 @@ html[data-theme-id] [data-chat-header] {
   color: var(--contrast-toolbar-foreground);
 }
 
-html[data-theme-id] [data-chat-header] [data-slot="button"],
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"],
-html[data-theme-id] [data-chat-header] [data-toolbar-control] {
+[data-chat-header] [data-slot="button"],
+[data-chat-header] [data-slot="menu-trigger"],
+[data-chat-header] [data-toolbar-control] {
   --control-icon-color: var(--contrast-toolbar-control-foreground);
-  background-color: var(--toolbar-control);
-  border-color: var(--contrast-toolbar-border);
+  /* Header buttons have no frame: the hover tone shows them. */
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
   color: var(--contrast-toolbar-control-foreground);
+
+  &::before {
+    box-shadow: none;
+  }
 }
 
 /* The panel layout toggles stay ghost: they render both inside the header and
@@ -1491,12 +1500,12 @@ html[data-theme-id] [data-workspace-titlebar-controls] [data-slot="tooltip-trigg
   color: color-mix(in oklab, var(--contrast-toolbar-foreground) 55%, var(--toolbar-background));
 }
 
-html[data-theme-id] [data-chat-header] [data-slot="button"]:hover,
-html[data-theme-id] [data-chat-header] [data-slot="button"][data-pressed],
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"]:hover,
-html[data-theme-id] [data-chat-header] [data-slot="menu-trigger"][data-pressed],
-html[data-theme-id] [data-chat-header] [data-toolbar-control]:hover,
-html[data-theme-id] [data-chat-header] [data-toolbar-control][data-pressed] {
+[data-chat-header] [data-slot="button"]:hover,
+[data-chat-header] [data-slot="button"][data-pressed],
+[data-chat-header] [data-slot="menu-trigger"]:hover,
+[data-chat-header] [data-slot="menu-trigger"][data-pressed],
+[data-chat-header] [data-toolbar-control]:hover,
+[data-chat-header] [data-toolbar-control][data-pressed] {
   background-color: var(--toolbar-control-hover);
 }
 

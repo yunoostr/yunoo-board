@@ -75,6 +75,7 @@ import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { YunooMark } from "../YunooMark";
 import { ChildThreadControls } from "./ChildThreadReport";
+import type { ResourceSummaryPlace } from "./MessagesTimeline.logic";
 
 export type { HandoffTimelineRun } from "@yunoo/client-runtime/handoff";
 
@@ -82,6 +83,7 @@ export function V2LifecycleRow(props: {
   readonly item: OrchestrationV2TurnItem;
   readonly environmentId: EnvironmentId;
   readonly resourceSummary?: boolean | undefined;
+  readonly resourceSummaryPlace?: ResourceSummaryPlace | undefined;
   readonly runs: ReadonlyArray<HandoffTimelineRun>;
   readonly onRetryWorkspacePreparation?: (() => void) | undefined;
   readonly onOpenThread: (
@@ -134,12 +136,23 @@ export function V2LifecycleRow(props: {
   }
   if (item.type === "thread_created") {
     if (props.resourceSummary) {
+      const place = props.resourceSummaryPlace ?? "only";
+      // Threads one run launched read as one list; the timeline drops the gap between its rows.
+      const joinsPrevious = place === "middle" || place === "last";
+      const joinsNext = place === "first" || place === "middle";
       return (
         <div
           data-v2-item-type={item.type}
-          className="flex min-w-0 items-center gap-3 rounded-lg border border-border/60 p-3"
+          data-resource-summary-place={place}
+          className={cn(
+            "relative flex min-w-0 items-center gap-3 border border-border/60 bg-card p-3",
+            joinsPrevious
+              ? "rounded-t-none border-t-transparent before:absolute before:-top-px before:start-15 before:end-3 before:h-px before:bg-border/60"
+              : "rounded-t-xl",
+            joinsNext ? "rounded-b-none border-b-transparent" : "rounded-b-xl",
+          )}
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/60">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg">
             <MessageSquareIcon className="size-4 text-secondary-label" aria-hidden />
           </span>
           <span className="min-w-0 flex-1 truncate text-sm font-medium">
