@@ -14,7 +14,6 @@ import { serverEnvironment } from "../../state/server";
 import { botFaceIsStale, botLine, formatBotTime } from "./bots-list.logic";
 
 const ROW_FACE_SIZE = 40;
-const FEATURED_FACE_SIZE = 64;
 
 /** The machine a bot runs on, shown only once several environments are connected. */
 export function EnvironmentBadge(props: {
@@ -64,19 +63,15 @@ function useBotLead(entry: DirectoryBot) {
   }
 }
 
-/** What follows the state: the last message, or the bot's role when asked and there is nothing else. */
-function botLineMessage(entry: DirectoryBot, lead: object | null, roleFallback: boolean) {
+/** What follows the state: the last message, or the bot's role when there is nothing else. */
+function botLineMessage(entry: DirectoryBot, lead: object | null) {
   const written = entry.latestMessage?.text.trim().replace(/\s+/g, " ") ?? "";
-  return written || (lead === null && roleFallback ? entry.bot.role.trim() : "");
+  return written || (lead === null ? entry.bot.role.trim() : "");
 }
 
-function StatusLine(props: {
-  readonly entry: DirectoryBot;
-  /** Said when there is no state and no message: the bot's role. */
-  readonly roleFallback?: boolean;
-}) {
+function StatusLine(props: { readonly entry: DirectoryBot }) {
   const lead = useBotLead(props.entry);
-  const message = botLineMessage(props.entry, lead, props.roleFallback === true);
+  const message = botLineMessage(props.entry, lead);
   return (
     <Text numberOfLines={1} className="text-[15px] text-foreground-muted">
       {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
@@ -120,9 +115,6 @@ function useBotRowLabel(input: {
   readonly entry: DirectoryBot;
   readonly now: number;
   readonly showEnvironment: boolean;
-  readonly roleFallback: boolean;
-  /** Said right after the name. */
-  readonly description?: string;
 }) {
   const gt = useGT();
   const { entry } = input;
@@ -131,10 +123,9 @@ function useBotRowLabel(input: {
   const decisions = entry.waiting?.count ?? 0;
   const parts = [
     entry.bot.name,
-    input.description ?? "",
     input.showEnvironment ? entry.environmentLabel : "",
     lead?.text ?? "",
-    botLineMessage(entry, lead, input.roleFallback),
+    botLineMessage(entry, lead),
     time ?? "",
     entry.unread ? gt({ context: "a bot's last message was not read" })`Unread` : "",
     decisions > 0
@@ -186,7 +177,6 @@ export function BotRow(props: {
     entry,
     now: props.now,
     showEnvironment: props.showEnvironment,
-    roleFallback: true,
   });
   return (
     <Pressable
@@ -218,70 +208,12 @@ export function BotRow(props: {
             <EnvironmentBadge environmentId={entry.environmentId} label={entry.environmentLabel} />
           ) : null}
         </View>
-        <StatusLine entry={entry} roleFallback />
+        <StatusLine entry={entry} />
       </View>
       <View className="items-end gap-1.5 self-stretch justify-between py-0.5">
         <BotTime entry={entry} now={props.now} />
         <Marker entry={entry} />
       </View>
-    </Pressable>
-  );
-}
-
-/** The first bot of the order, large, above the groups. */
-export function FeaturedBotCard(props: {
-  readonly entry: DirectoryBot;
-  readonly visible: boolean;
-  readonly now: number;
-  readonly onPress: () => void;
-}) {
-  const gt = useGT();
-  const { entry } = props;
-  const stale = botFaceIsStale(entry);
-  const role = entry.bot.role.trim();
-  const label = useBotRowLabel({
-    entry,
-    now: props.now,
-    showEnvironment: false,
-    roleFallback: false,
-    description: role ? gt`Main bot, ${{ role }}` : gt`Main bot`,
-  });
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      className={cn(
-        "mx-4 mb-4 flex-row items-center gap-4 rounded-3xl bg-subtle p-4",
-        "active:opacity-70",
-        entry.offline && "opacity-55",
-      )}
-      onPress={props.onPress}
-    >
-      <View className={cn(stale && "opacity-50")}>
-        <BotFace
-          environmentId={entry.environmentId}
-          bot={entry.bot}
-          mood={entry.mood}
-          size={FEATURED_FACE_SIZE}
-          still={stale}
-          visible={props.visible}
-        />
-      </View>
-      <View className="min-w-0 flex-1 gap-0.5">
-        <Text numberOfLines={1} className="text-xl font-yunoo-bold text-foreground">
-          {entry.bot.name}
-        </Text>
-        <Text numberOfLines={1} className="text-base text-foreground-muted">
-          {role ? gt`Main bot · ${{ role }}` : gt`Main bot`}
-        </Text>
-        <StatusLine entry={entry} />
-      </View>
-      <SymbolView
-        name="chevron.right"
-        size={16}
-        tintColorClassName="accent-foreground-muted"
-        type="monochrome"
-      />
     </Pressable>
   );
 }

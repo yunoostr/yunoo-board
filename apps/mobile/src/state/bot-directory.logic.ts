@@ -79,8 +79,6 @@ export interface DirectoryBlock {
 
 export interface BotDirectory {
   readonly blocks: ReadonlyArray<DirectoryBlock>;
-  /** The first bot of the first block, taken out of its section. */
-  readonly featuredBot: DirectoryBot | null;
   /** Several environments are connected, so each bot names its own. */
   readonly showEnvironment: boolean;
   /** A shown environment that answers has no list yet, from the server or the cache. */
@@ -168,8 +166,7 @@ const blockBots = (block: DirectoryBlock): ReadonlyArray<DirectoryBot> => [
 
 /**
  * The bots of the chosen environment (null: all) as blocks in the order of `environments`, each
- * with its ungrouped bots then its groups, as the desktop orders them. The first bot of the first
- * block that has one is the featured bot and leaves its section.
+ * with its ungrouped bots then its groups, as the desktop orders them.
  */
 export function buildBotDirectory(input: {
   readonly environments: ReadonlyArray<DirectoryEnvironment>;
@@ -181,20 +178,8 @@ export function buildBotDirectory(input: {
     (environment) => input.selection === null || environment.environmentId === input.selection,
   );
   const blocks = shown.map((environment) => directoryBlock(environment, input.shells, input.now));
-  const featuredBot = blocks.flatMap(blockBots)[0] ?? null;
   return {
-    blocks:
-      featuredBot === null
-        ? blocks
-        : blocks.map((block) => ({
-            ...block,
-            ungrouped: block.ungrouped.filter((entry) => entry !== featuredBot),
-            groups: block.groups.map((group) => ({
-              ...group,
-              bots: group.bots.filter((entry) => entry !== featuredBot),
-            })),
-          })),
-    featuredBot,
+    blocks,
     showEnvironment: input.environments.length > 1,
     loading: shown.some((environment) => environment.bots === null && !environment.away),
     silent:
@@ -245,12 +230,9 @@ export function resolveBotLookup(input: {
   return input.ready ? { status: "missing" } : { status: "loading" };
 }
 
-/** Every bot of the directory, the featured one included. */
+/** Every bot of the directory. */
 export function directoryBots(directory: BotDirectory): ReadonlyArray<DirectoryBot> {
-  return [
-    ...(directory.featuredBot === null ? [] : [directory.featuredBot]),
-    ...directory.blocks.flatMap(blockBots),
-  ];
+  return directory.blocks.flatMap(blockBots);
 }
 
 /** The earliest moment a mood in the list lapses, or null when none will. */
