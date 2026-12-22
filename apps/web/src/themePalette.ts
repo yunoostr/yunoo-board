@@ -8,12 +8,11 @@ import { msg } from "gt-react";
 import "culori/css";
 import { converter, parse } from "culori/fn";
 import {
-  BUILT_IN_THEMES,
-  EMBER_THEME,
-  GROVE_THEME,
-  IRIS_THEME,
-  OCEAN_THEME,
-  YUNOO_CHAT_THEME,
+  EMBER_THEME as SHARED_EMBER_THEME,
+  GROVE_THEME as SHARED_GROVE_THEME,
+  IRIS_THEME as SHARED_IRIS_THEME,
+  OCEAN_THEME as SHARED_OCEAN_THEME,
+  YUNOO_CHAT_THEME as SHARED_YUNOO_CHAT_THEME,
   YUNOO_LIGHT_THEME_COLORS,
   YUNOO_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
@@ -37,7 +36,7 @@ import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 
-export { EMBER_THEME, GROVE_THEME, IRIS_THEME, OCEAN_THEME, YUNOO_CHAT_THEME, THEME_COLOR_ROLES };
+export { THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
 
 export const THEME_FILE_VERSION = 1 as const;
@@ -449,25 +448,118 @@ export function subscribeToCustomThemes(listener: () => void): () => void {
   };
 }
 
+/**
+ * The Ardoise grays that index.css paints for the standard theme, translucent tokens flattened
+ * onto their surface. The mobile app keeps the shared palette, so only the neutrals and the
+ * accent are replaced here.
+ */
+const ARDOISE_THEME_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
+  light: {
+    canvas: "#ffffff",
+    chrome: "#ffffff",
+    toolbar: "#ffffff",
+    toolbarForeground: "#18181c",
+    toolbarBorder: "#d2d2d9",
+    toolbarControl: "#ffffff",
+    toolbarControlForeground: "#18181c",
+    toolbarControlHover: "#f3f3f4",
+    surface: "#f5f5f7",
+    surfaceRaised: "#f5f5f7",
+    surfaceOverlay: "#ffffff",
+    text: "#18181c",
+    textMuted: "#5c5d66",
+    border: "#d2d2d9",
+    input: "#d2d2d9",
+    focus: "#2a5cda",
+    accent: "#2a5cda",
+    secondary: "#f5f5f7",
+    secondaryForeground: "#18181c",
+    muted: "#f5f5f7",
+    mutedForeground: "#5c5d66",
+    placeholder: "#63646d",
+    secondaryLabel: "#63646d",
+    iconMuted: "#63646d",
+    warningForeground: "#92400e",
+    update: "#2a5cda",
+    updateForeground: "#2a5cda",
+    accentSurface: "#f3f3f4",
+    accentSurfaceForeground: "#18181c",
+    messageSurface: "#ececf0",
+    messageForeground: "#18181c",
+    messageAction: "#2a5cda",
+    messageActionHover: "#3f6cde",
+    codeBackground: "#ffffff",
+    codeForeground: "#18181c",
+    sidebar: "#efeff2",
+    sidebarForeground: "#18181c",
+    sidebarMutedForeground: "#5c5d66",
+    sidebarControlSurface: "#e3e3e8",
+    sidebarRowHover: "#e4e4e8",
+    sidebarRowActive: "#ffffff",
+    sidebarRowSelected: "#ffffff",
+    sidebarBorder: "#e3e3e8",
+    terminalBackground: "#ffffff",
+    terminalForeground: "#18181c",
+  },
+  dark: {
+    canvas: "#212226",
+    chrome: "#212226",
+    toolbar: "#212226",
+    toolbarForeground: "#ececf0",
+    toolbarBorder: "#3c3d40",
+    toolbarControl: "#2f3036",
+    toolbarControlForeground: "#ececf0",
+    toolbarControlHover: "#2c2d31",
+    surface: "#2a2b30",
+    surfaceRaised: "#2a2b30",
+    surfaceOverlay: "#2f3036",
+    text: "#ececf0",
+    textMuted: "#a3a4ad",
+    border: "#3c3d40",
+    input: "#3c3d40",
+    focus: "#3266e4",
+    accent: "#3266e4",
+    secondary: "#2a2b30",
+    secondaryForeground: "#ececf0",
+    muted: "#2a2b30",
+    mutedForeground: "#a3a4ad",
+    placeholder: "#9a9ba5",
+    secondaryLabel: "#9a9ba5",
+    iconMuted: "#9a9ba5",
+    update: "#3266e4",
+    accentSurface: "#2c2d31",
+    accentSurfaceForeground: "#ececf0",
+    messageSurface: "#2f3036",
+    messageForeground: "#ececf0",
+    messageAction: "#3266e4",
+    messageActionHover: "#305fd1",
+    codeBackground: "#212226",
+    codeForeground: "#ececf0",
+    sidebar: "#18191c",
+    sidebarForeground: "#ececf0",
+    sidebarMutedForeground: "#a3a4ad",
+    sidebarControlSurface: "#141518",
+    sidebarRowHover: "#242527",
+    sidebarRowActive: "#212226",
+    sidebarRowSelected: "#212226",
+    sidebarBorder: "#28292c",
+    terminalBackground: "#212226",
+    terminalForeground: "#ececf0",
+  },
+};
+
+/** The standard theme as index.css paints it, for solves that measure the page. */
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
   if (appearance === "dark") {
     return (standardDarkThemeColors ??= decodeThemeColors({
       ...YUNOO_DARK_THEME_COLORS,
-      canvas: "#000000",
+      ...ARDOISE_THEME_COLORS.dark,
     }));
   }
-  return (standardLightThemeColors ??= decodeThemeColors(YUNOO_LIGHT_THEME_COLORS));
-}
-
-// index.css paints the light bubble a step darker than the shared palette mobile uses.
-const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
-  light: { messageSurface: "#ebebed" },
-  dark: { canvas: "#000000", messageSurface: "#1e1e1e" },
-};
-
-/** The standard theme as index.css paints it, for solves that measure the page. */
-function getStandardPaintedThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return { ...getStandardThemeColors(appearance), ...STANDARD_WEB_PAINTED_COLORS[appearance] };
+  return (standardLightThemeColors ??= decodeThemeColors({
+    ...YUNOO_LIGHT_THEME_COLORS,
+    ...ARDOISE_THEME_COLORS.light,
+  }));
 }
 
 type ThemeRgbColor = {
@@ -1040,7 +1132,9 @@ function standardMutedThemeText(
 }
 
 function getDefaultThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return appearance === "dark" ? YUNOO_CHAT_THEME.variants!.dark! : YUNOO_CHAT_THEME.colors;
+  return appearance === "dark"
+    ? SHARED_YUNOO_CHAT_THEME.variants!.dark!
+    : SHARED_YUNOO_CHAT_THEME.colors;
 }
 
 export function updateThemeColorFamily(
@@ -1241,11 +1335,207 @@ export function updateThemeColorFamily(
   }
 }
 
-const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
+const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "canvas",
+  "surface",
+  "surfaceRaised",
+  "surfaceOverlay",
+  "secondary",
+  "muted",
+  "accentSurface",
+  "messageSurface",
+];
+const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "sidebar",
+  "sidebarRowHover",
+  "sidebarRowActive",
+  "sidebarRowSelected",
+  "sidebarControlSurface",
+];
+
+/** Each text role and the surfaces it is read on. */
+export const THEME_TEXT_SURFACES: ReadonlyArray<
+  readonly [ThemeColorRole, ReadonlyArray<ThemeColorRole>]
+> = [
+  ...(
+    [
+      "text",
+      "textMuted",
+      "placeholder",
+      "secondaryLabel",
+      "mutedForeground",
+      "errorForeground",
+      "warningForeground",
+    ] as const
+  ).map((role) => [role, CONTENT_SURFACES] as const),
+  ["secondaryForeground", ["muted", "secondary"]],
+  ["updateForeground", ["muted", "secondary", "messageSurface"]],
+  ["sidebarForeground", SIDEBAR_SURFACES],
+  ["sidebarMutedForeground", SIDEBAR_SURFACES],
+];
+
+// Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
+const TEXT_CONTRAST_TARGET = 4.55;
+
+/** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
+function withReadableText(colors: ThemeColors): ThemeColors {
+  const readable: Record<ThemeColorRole, string> = { ...colors };
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
+    readable[role] = surfaces.reduce(
+      (color, surface) => readableThemeColorOn(color, colors[surface], TEXT_CONTRAST_TARGET),
+      colors[role],
+    );
+  }
+  return readable;
+}
+
+// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards,
+// and the hover tone 0.02 above menus so a highlighted menu item still shows.
+const DARK_CARD_STEP = 0.035;
+const DARK_MENU_STEP = 0.02;
+
+function withLightnessAtLeast(color: string, lightness: number): string {
+  const parsed = parseThemeColor(color);
+  if (!parsed || parsed.color.L >= lightness) return color;
+  return formatOklchThemeColor({ ...parsed.color, L: lightness }, parsed.alpha);
+}
+
+/** In dark, cards, menus and the hover tone never sit below the chat: no black card on gray. */
+function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  const surfaceRaised = withLightnessAtLeast(
+    colors.surfaceRaised,
+    canvasLightness + DARK_CARD_STEP,
+  );
+  const cardLightness = parseThemeColor(surfaceRaised)?.color.L ?? 0;
+  const surfaceOverlay = withLightnessAtLeast(
+    colors.surfaceOverlay,
+    cardLightness + DARK_MENU_STEP,
+  );
+  const menuLightness = parseThemeColor(surfaceOverlay)?.color.L ?? 0;
+  return {
+    ...colors,
+    surface: withLightnessAtLeast(colors.surface, canvasLightness + DARK_CARD_STEP),
+    surfaceRaised,
+    surfaceOverlay,
+    accentSurface: withLightnessAtLeast(colors.accentSurface, menuLightness + DARK_MENU_STEP),
+  };
+}
+
+const STATUS_TEXT_ROLES: ReadonlySet<ThemeColorRole> = new Set([
+  "errorForeground",
+  "warningForeground",
+]);
+const DARK_ELEVATED_SURFACES: ReadonlyArray<ThemeColorRole> = CONTENT_SURFACES.filter(
+  (role) => role !== "canvas",
+);
+
+/**
+ * Error and warning text keep their color: a red lightened to pass on a light card turns pink.
+ * In dark, the surfaces above the chat move closer to it instead, all by the same ratio so cards,
+ * menus and the bubble keep their order, just enough for that text to pass.
+ */
+function withStatusReadableDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  let ratio = 1;
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
+    const text = STATUS_TEXT_ROLES.has(role) ? parseThemeColor(colors[role]) : null;
+    if (!text) continue;
+    const textRgb = themeOklchToRgb(text.color);
+    for (const surfaceRole of surfaces) {
+      // The hover tone moves with the stack but does not set it: it ends a step above menus.
+      if (surfaceRole === "accentSurface") continue;
+      const surface = parseThemeColor(colors[surfaceRole])?.color;
+      if (!surface || surface.L <= canvasLightness) continue;
+      const surfaceRgb = themeOklchToRgb(surface);
+      if (
+        themeRelativeLuminance(surfaceRgb) >= themeRelativeLuminance(textRgb) ||
+        themeContrastRatio(textRgb, surfaceRgb) >= TEXT_CONTRAST_TARGET
+      ) {
+        continue;
+      }
+      const solved = solveOklchLightness(surface, [textRgb], TEXT_CONTRAST_TARGET, "darker");
+      ratio = Math.min(ratio, (solved.L - canvasLightness) / (surface.L - canvasLightness));
+    }
+  }
+  if (ratio >= 1) return colors;
+  const moved: Record<ThemeColorRole, string> = { ...colors };
+  for (const role of DARK_ELEVATED_SURFACES) {
+    const surface = parseThemeColor(colors[role]);
+    if (!surface || surface.color.L <= canvasLightness) continue;
+    const lightness = canvasLightness + (surface.color.L - canvasLightness) * Math.max(0, ratio);
+    moved[role] = formatOklchThemeColor({ ...surface.color, L: lightness }, surface.alpha);
+  }
+  return moved;
+}
+
+/**
+ * The web and desktop version of a shared palette: readable text, and in dark cards and menus
+ * above the chat. The mobile app keeps the shared palettes.
+ */
+function webTheme(
+  theme: ThemeDefinition,
+  darkOverrides: Partial<ThemeColors> = {},
+): ThemeDefinition {
+  const dark = theme.variants?.dark;
+  return {
+    ...theme,
+    colors: withReadableText(theme.colors),
+    variants: {
+      ...theme.variants,
+      ...(dark
+        ? {
+            dark: withReadableText(
+              withRaisedDarkSurfaces(withStatusReadableDarkSurfaces({ ...dark, ...darkOverrides })),
+            ),
+          }
+        : {}),
+    },
+  };
+}
+
+export const YUNOO_CHAT_THEME = webTheme(SHARED_YUNOO_CHAT_THEME);
+// In dark, the shared palettes put these sidebars above the chat; here they sit a step below.
+export const GROVE_THEME = webTheme(SHARED_GROVE_THEME, {
+  sidebar: "oklch(0.221865 0.032827 160.944)",
+  sidebarControlSurface: "oklch(0.344667 0.024549 163.654)",
+  sidebarRowHover: "oklch(0.286899 0.047124 159.686)",
+  sidebarRowActive: "oklch(0.32882 0.056069 159.165)",
+  sidebarRowSelected: "oklch(0.349406 0.060406 158.958)",
+});
+export const OCEAN_THEME = webTheme(SHARED_OCEAN_THEME, {
+  sidebar: "oklch(0.203641 0.032043 247.274)",
+  sidebarControlSurface: "oklch(0.331076 0.02535 250.162)",
+  sidebarRowHover: "oklch(0.266635 0.042285 245.043)",
+  sidebarRowActive: "oklch(0.307132 0.048778 244.179)",
+  sidebarRowSelected: "oklch(0.326998 0.051943 243.848)",
+});
+export const EMBER_THEME = webTheme(SHARED_EMBER_THEME, {
+  sidebar: "oklch(0.206899 0.029554 46.882)",
+  sidebarControlSurface: "oklch(0.333777 0.022893 43.226)",
+  sidebarRowHover: "oklch(0.269713 0.042933 49.385)",
+  sidebarRowActive: "oklch(0.310167 0.051353 50.201)",
+  sidebarRowSelected: "oklch(0.330027 0.055442 50.489)",
+});
+export const IRIS_THEME = webTheme(SHARED_IRIS_THEME, {
+  sidebar: "oklch(0.186975 0.044689 294.138)",
+  sidebarControlSurface: "oklch(0.320209 0.035678 297.031)",
+  sidebarRowHover: "oklch(0.24104 0.062152 294.23)",
+  sidebarRowActive: "oklch(0.275909 0.073167 294.217)",
+  sidebarRowSelected: "oklch(0.293038 0.078525 294.203)",
+});
+
+export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
+  YUNOO_CHAT_THEME,
+  GROVE_THEME,
+  OCEAN_THEME,
+  EMBER_THEME,
+  IRIS_THEME,
+];
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
   return (
-    BUILT_IN_THEME_DEFINITIONS.find((definition) => definition.id === theme) ??
+    BUILT_IN_THEMES.find((definition) => definition.id === theme) ??
     getCustomThemes().find((definition) => definition.id === theme) ??
     getEnvironmentThemes().find((definition) => definition.id === theme) ??
     null
@@ -1253,10 +1543,7 @@ export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | nu
 }
 
 export function themeAllowsSidebarArtwork(theme: ThemePreference): boolean {
-  return (
-    BUILT_IN_THEME_DEFINITIONS.find((definition) => definition.id === theme)?.sidebarArtwork ===
-    true
-  );
+  return BUILT_IN_THEMES.find((definition) => definition.id === theme)?.sidebarArtwork === true;
 }
 
 /** Every selection path must check single-appearance themes to keep mix and appearance tiles in sync. */
@@ -1378,7 +1665,7 @@ export function installCustomTheme(theme: ThemeDefinition): ThemeDefinition {
   }
   const library = getWritableCustomThemeLibrary();
   if (
-    BUILT_IN_THEME_DEFINITIONS.some((existing) => existing.id === theme.id) ||
+    BUILT_IN_THEMES.some((existing) => existing.id === theme.id) ||
     library.storedThemes.some((storedTheme) => storedThemeHasId(storedTheme, theme.id))
   ) {
     throw new Error(m(msg`A theme named "${{ label: theme.label }}" is already installed.`));
@@ -1445,7 +1732,7 @@ export function replaceCustomThemeCollection(
       m(msg("Your installed themes changed while this package was downloading. Try again.")),
     );
   }
-  const occupiedIds = new Set(BUILT_IN_THEME_DEFINITIONS.map((theme) => theme.id));
+  const occupiedIds = new Set(BUILT_IN_THEMES.map((theme) => theme.id));
   for (const storedTheme of library.storedThemes) {
     if (
       !storedThemeHasCollectionId(storedTheme, collectionId) &&
@@ -1768,7 +2055,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }
-  applyContextChipVariables(root, getStandardPaintedThemeColors(appearance ?? "light"));
+  applyContextChipVariables(root, getStandardThemeColors(appearance ?? "light"));
 }
 
 export function resolveThemeAppearance(

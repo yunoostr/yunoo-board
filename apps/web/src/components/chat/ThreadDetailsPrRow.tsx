@@ -338,7 +338,7 @@ export function ThreadDetailsPrRow({
       : ({
           align: "start",
           sideOffset: 4,
-          variant: "glass",
+          variant: "card",
           className: "max-w-80 text-left whitespace-normal",
           label: (
             <div className="flex min-w-0 max-w-80 flex-col gap-2 px-1 py-2">

@@ -71,10 +71,7 @@ export function WelcomeScreen() {
             }}
             className="absolute inset-0 flex flex-col items-center justify-center bg-background px-6 text-center outline-hidden"
           >
-            {isElectron ? (
-              // oxlint-disable-next-line shadcn/no-unknown-classes -- drag-region is plain CSS in index.css.
-              <div className="drag-region absolute inset-x-0 top-0 h-10" />
-            ) : null}
+            {isElectron ? <div className="drag-region absolute inset-x-0 top-0 h-10" /> : null}
             <h1 className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-5xl font-bold tracking-tighter text-foreground sm:text-6xl">
               <T>Welcome to</T>
               <span role="img" aria-label="Yunoo" className="inline-flex">

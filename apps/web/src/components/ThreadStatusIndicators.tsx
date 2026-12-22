@@ -674,7 +674,7 @@ export function ThreadLinkBadge({
       side={side}
       {...(side === "right" ? { align: "start" as const } : {})}
       sideOffset={0}
-      variant="glass"
+      variant="card"
       className="w-80 max-w-[calc(100vw-2rem)] text-left whitespace-normal"
       label={
         <div className="-mx-1 max-h-[calc(var(--available-height)-0.5rem-2px)] overflow-y-auto overscroll-contain">
