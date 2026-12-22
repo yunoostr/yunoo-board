@@ -170,6 +170,16 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       const withProjects = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }]);
       assert.include(withProjects, "- yunoo-board (p-1)");
       assert.include(withProjects, "Never edit a project's main checkout");
+      assert.include(withProjects, "call `yunoo_thread_launch` with its projectId");
+      // The main chat is never told to launch with `yunoo_thread_launch`, whose threads do not report back.
+      const mainChat = botInstructions(task, [], [{ id: "p-1", title: "yunoo-board" }], {
+        mainChat: true,
+      });
+      assert.include(
+        mainChat,
+        "names one as project:<id>, start that work with `create_threads` and its projectId",
+      );
+      assert.notInclude(mainChat, "call `yunoo_thread_launch`");
       assert.deepStrictEqual(botDisabledSkills(task, ["grill-me", "Review", "prepare-pr"]), [
         "prepare-pr",
       ]);

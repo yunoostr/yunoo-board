@@ -67,6 +67,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { buildUnavailableProviderSnapshot } from "../provider/unavailableProviderSnapshot.ts";
@@ -3058,6 +3059,265 @@ describe("OrchestratorMcpService provider resolution", () => {
         ]);
       }).pipe(Effect.provide(layerTest));
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.effect("a thread that names a project starts there, a bot's in a worktree of its own", () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("codex");
+      const hugo = BotId.make("hugo");
+      const siteId = ProjectId.make("project:site");
+      const plainThreadId = ThreadId.make("thread:mcp-providers-plain");
+      const plainScope: McpInvocationScope = {
+        ...scope,
+        thread: { ...scope.thread!, threadId: plainThreadId },
+      };
+      const fileSystem = yield* FileSystem.FileSystem;
+      const site = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "yunoo-create-in-project-",
+      });
+      const cwd = yield* checkpointWorkspace("mcp-create-in-project");
+      const inherited: Array<ThreadId> = [];
+      const prepared: Array<ThreadLaunchService.ThreadLaunchPreparationInput> = [];
+      let baseGone = false;
+      const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
+        {
+          instanceId: codexInstanceId,
+          driver,
+          getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+          planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+          openSession: () =>
+            Effect.die("These tests exercise committed commands before provider execution."),
+        },
+      ]);
+      const layerDatabase = SqlitePersistence.layerMemory;
+      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
+        { name: "mcp-create-in-project", runtimePolicyOverride: { cwd } },
+        layerRegistry,
+        { databaseLayer: layerDatabase, runEffectWorker: false },
+      );
+      const layerSettings = ServerSettings.layerTest({
+        providerInstances: { [codexInstanceId]: { driver: "codex", enabled: true } },
+      });
+      const layerThreads = ThreadManagementService.layer.pipe(
+        Layer.provideMerge(layerOrchestrator),
+        Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(layerDatabase))),
+        Layer.provideMerge(layerSettings),
+      );
+      const layerGit = GitVcsDriver.layer.pipe(
+        Layer.provideMerge(VcsProcess.layer),
+        Layer.provideMerge(
+          ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-create-in-project-" }).pipe(
+            Layer.provide(NodeServices.layer),
+          ),
+        ),
+        Layer.provideMerge(NodeServices.layer),
+      );
+      const layerTest = OrchestratorMcpService.layer.pipe(
+        Layer.provide(
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            checkWorktreeBase: ({ projectId }) =>
+              baseGone
+                ? Effect.fail(
+                    new ThreadLaunchService.ThreadLaunchBaseRefError({
+                      projectId,
+                      projectTitle: "site",
+                      workspaceRoot: site,
+                      baseRef: "main",
+                    }),
+                  )
+                : Effect.void,
+            prepareRun: (input) => Effect.sync(() => void prepared.push(input)),
+          }),
+        ),
+        Layer.provideMerge(layerThreads),
+        Layer.provideMerge(layerGit),
+        Layer.provide(
+          Layer.mergeAll(
+            NodeCrypto.layer,
+            layerRegistry,
+            layerSettings,
+            providerRegistryLayer([
+              providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.5" }),
+            ]),
+            Layer.mock(ProjectService.ProjectService)({
+              getById: (id) =>
+                id === siteId
+                  ? Effect.succeedSome({
+                      id,
+                      title: "site",
+                      workspaceRoot: site,
+                      defaultModelSelection: null,
+                      scripts: [],
+                      createdAt: "2026-12-22T00:00:00.000Z",
+                      updatedAt: "2026-12-22T00:00:00.000Z",
+                      deletedAt: null,
+                    })
+                  : Effect.succeedNone,
+              workspaceScanDirectory: Effect.succeed,
+            }),
+            Layer.mock(SecretRequests.SecretRequests)({}),
+            Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+            Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+            Layer.mock(BotMail.BotMail)({
+              inheritChain: ({ threadId }) => Effect.sync(() => void inherited.push(threadId)),
+            }),
+          ),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        for (const args of [
+          ["init", "-b", "main"],
+          ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
+        ]) {
+          yield* git.execute({ operation: "test.setupRepo", cwd: site, args });
+        }
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        for (const [threadId, botId] of [
+          [parentThreadId, hugo],
+          [plainThreadId, undefined],
+        ] as const) {
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`${threadId}:create`),
+            threadId,
+            projectId,
+            title: "Main chat",
+            modelSelection: { instanceId: codexInstanceId, model: "gpt-5.5" },
+            runtimeMode: "approval-required",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: cwd,
+            ...(botId === undefined ? {} : { botId }),
+          });
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make(`${threadId}:start`),
+            threadId,
+            messageId: MessageId.make(`${threadId}:message`),
+            text: "Hand the work out.",
+            attachments: [],
+            dispatchMode: { type: "start_immediately" },
+          });
+        }
+        const cards = (threadId: ThreadId) =>
+          orchestrator
+            .getThreadRecords(threadId, ["turnItems"])
+            .pipe(
+              Effect.map(
+                ({ turnItems }) =>
+                  turnItems.filter((item) => item.type === "thread_created").length,
+              ),
+            );
+
+        const created = yield* service.createThreads(scope, {
+          threads: [
+            { prompt: "Fix the pricing page.", projectId: siteId },
+            { prompt: "Write the weekly note." },
+          ],
+          clientRequestId: "hugo-in-projects",
+        });
+        const [inSite, note] = yield* Effect.forEach(created.threads, ({ threadId }) =>
+          orchestrator.getThreadProjection(threadId),
+        );
+        assert.equal(inSite!.thread.projectId, siteId);
+        assert.equal(inSite!.thread.botId, hugo);
+        // The main chat still hears back from it and shows its card.
+        assert.deepEqual(inSite!.thread.spawnedBy, { threadId: parentThreadId });
+        assert.equal(inSite!.runs[0]?.status, "preparing");
+        assert.deepInclude(inSite!.runs[0]?.workspacePreparation, {
+          type: "worktree",
+          baseRef: "main",
+        });
+        assert.deepEqual(prepared, [
+          {
+            commandId: prepared[0]!.commandId,
+            threadId: inSite!.thread.id,
+            runId: inSite!.runs[0]!.id,
+          },
+        ]);
+        // Without a project nothing changes: the main chat's project and checkout.
+        assert.equal(note!.thread.projectId, projectId);
+        assert.equal(note!.thread.worktreePath, cwd);
+        assert.equal(note!.runs[0]?.workspacePreparation, undefined);
+        assert.equal(yield* cards(parentThreadId), 2);
+
+        // Its base branch deleted since, a retry of the accepted call still replays it.
+        baseGone = true;
+        const retried = yield* service.createThreads(scope, {
+          threads: [
+            { prompt: "Fix the pricing page.", projectId: siteId },
+            { prompt: "Write the weekly note." },
+          ],
+          clientRequestId: "hugo-in-projects",
+        });
+        assert.deepEqual(
+          retried.threads.map(({ threadId }) => threadId),
+          created.threads.map(({ threadId }) => threadId),
+        );
+        assert.equal(yield* cards(parentThreadId), 2);
+        // A new call is refused.
+        const noBase = yield* service
+          .createThreads(scope, {
+            threads: [{ prompt: "Fix the pricing page.", projectId: siteId }],
+            clientRequestId: "hugo-no-base",
+          })
+          .pipe(Effect.flip);
+        assert.include(noBase.message, "No thread was created");
+        baseGone = false;
+
+        // Anyone else's thread starts in the project's own folder.
+        const plain = yield* service.createThreads(plainScope, {
+          threads: [{ prompt: "Fix the pricing page.", projectId: siteId }],
+          clientRequestId: "plain-in-project",
+        });
+        const plainChild = yield* orchestrator.getThreadProjection(plain.threads[0]!.threadId);
+        assert.equal(plainChild.thread.projectId, siteId);
+        assert.deepInclude(plainChild.runs[0]?.workspacePreparation, { type: "root" });
+        // A thread of another project that this one did not open gets no card in it.
+        const hugoRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs.at(-1)!;
+        const unrelated = yield* orchestrator
+          .dispatch({
+            type: "thread.created.record",
+            commandId: CommandId.make("record-unrelated"),
+            parentThreadId,
+            parentRunId: hugoRun.id,
+            parentNodeId: hugoRun.rootNodeId!,
+            targetThreadId: plainChild.thread.id,
+            targetRunId: null,
+          })
+          .pipe(Effect.flip);
+        assert.equal(unrelated._tag, "OrchestratorDispatchError");
+        assert.include(String(unrelated.cause), "belongs to another project");
+
+        // One refused thread starts none of the others.
+        for (const [request, why] of [
+          [
+            { prompt: "Fix it.", projectId: ProjectId.make("project:elsewhere") },
+            "not a project on this machine",
+          ],
+          [{ projectId: siteId }, "needs a prompt"],
+        ] as const) {
+          const before = inherited.length;
+          const refused = yield* service
+            .createThreads(scope, {
+              threads: [{ prompt: "Write the note." }, request],
+              clientRequestId: `refused-${why}`,
+            })
+            .pipe(Effect.flip);
+          assert.equal(refused.code, "invalid_request");
+          assert.include(refused.message, "Thread 2");
+          assert.include(refused.message, why);
+          assert.equal(inherited.length, before);
+          assert.equal(yield* cards(parentThreadId), 2);
+        }
+      }).pipe(Effect.provide(layerTest));
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect.each(["local", "remote"] as const)(
