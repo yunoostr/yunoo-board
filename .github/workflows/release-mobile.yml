@@ -124,6 +124,7 @@ jobs:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           if [[ -z ${EXPO_TOKEN:-} ]]; then
@@ -138,14 +139,14 @@ jobs:
           fi
           required=(YUNOO_EAS_PROJECT_ID)
           if [[ $PLATFORM == ios ]]; then
-            required+=(ASC_API_KEY ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID)
+            required+=(ASC_API_KEY ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID APPLE_TEAM_ID)
           fi
           missing=()
           for name in "${required[@]}"; do
             [[ -n ${!name:-} ]] || missing+=("$name")
           done
           if (( ${#missing[@]} )); then
-            echo "::error::Mobile $PLATFORM needs these secrets as well as EXPO_TOKEN: ${missing[*]}"
+            echo "::error::Mobile $PLATFORM needs these secrets or variables as well as EXPO_TOKEN: ${missing[*]}"
             exit 1
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -177,6 +178,9 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           YUNOO_EAS_PROJECT_ID: ${{ secrets.YUNOO_EAS_PROJECT_ID }}
+          # eas build loads app.config.ts once with only this env and the profile's, before the EAS
+          # variables, and the signed iOS check there needs the Team ID.
+          YUNOO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
         run: |
           id="$(../../.github/scripts/release-mobile-build.sh)"
           echo "id=$id" >> "$GITHUB_OUTPUT"

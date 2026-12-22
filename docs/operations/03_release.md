@@ -167,6 +167,8 @@ It runs in the `release` environment and reads these secrets. Set them as **`rel
 | `ASC_API_KEY_ISSUER_ID`       | its Issuer ID                                                                          | iOS      |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | the Play service account's JSON key, the one EAS holds as `GOOGLE_SERVICE_ACCOUNT_KEY` | Android  |
 
+iOS also needs the repository variable `APPLE_TEAM_ID`, the one the desktop release signs with. `eas build` loads `app.config.ts` once before it fetches the EAS variables, with only the step's environment and the profile's `env`, so the signed iOS check needs the Team ID on the runner as `YUNOO_APPLE_TEAM_ID`. Before `eas build`, `.github/scripts/release-mobile-build.sh` loads the config the same way with `expo config`, because eas-cli hides expo's error behind `expo config --json exited with non-zero code: 1`.
+
 And these variables of the EAS `preview` environment, which eas-cli loads on the runner (`sensitive` ones included, `secret` ones never):
 
 | EAS variable                 | Visibility | Used for                                                                  |
@@ -185,7 +187,7 @@ Reuse follows [reusing builds](#reusing-builds), with `WORKFLOW=.github/workflow
 
 A failed job ends with a red **Mobile ios** or **Mobile android** in the **Release mobile** run of that tag (`gh run list --workflow release-mobile.yml`), a `::error::` and a summary line saying that nothing new reached the store. It never touches the "main is red" issue of `main-alert.yml`; GitHub emails whoever published the release, as for any failed run they started. The cause is in the failed step:
 
-- **Check EAS credentials**: a secret of the `release` environment is missing; the error names it.
+- **Check EAS credentials**: a secret of the `release` environment, or the `APPLE_TEAM_ID` variable, is missing; the error names it.
 - **Build on EAS** or **Submit**: the EAS output, and the build's page on expo.dev.
 
 Retry with `gh run rerun <id> --failed`, which reruns only the platform that failed, or later with `gh workflow run release-mobile.yml --ref v<version> -f version=<version>`. Either way a build already submitted is not sent again, and a finished build whose submit failed is submitted without building again.

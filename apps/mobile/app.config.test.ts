@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off - reads release-mobile.yml from disk.
+import * as NodeFS from "node:fs";
+
 import { getConfig } from "expo/config";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -112,6 +115,24 @@ it("builds the preview app for the stores under the testflight profile", async (
   expect(config.name).toBe("Yunoo Preview");
   expect(config.ios?.bundleIdentifier).toBe("dev.yunoo.app.preview");
   expect(config.android?.package).toBe("dev.yunoo.app.preview");
+});
+
+// eas build loads the config on the release runner before it fetches the EAS variables, with
+// only the "Build on EAS" step's env and the testflight profile's: a signed iOS build needs both.
+it("loads the testflight iOS config with what the release runner gives eas build", async () => {
+  const workflow = NodeFS.readFileSync(
+    new URL("../../.github/workflows/release-mobile.yml", import.meta.url),
+    "utf8",
+  );
+  const step = workflow.slice(workflow.indexOf("      - name: Build on EAS"));
+  const stepEnv = step.slice(0, step.indexOf("        run: |")).matchAll(/^ {10}([A-Z_]+): /gmu);
+  const values: Record<string, string> = { YUNOO_APPLE_TEAM_ID: "ABCDE12345" };
+  for (const [, name = ""] of stepEnv) vi.stubEnv(name, values[name] ?? "set");
+  const { production, testflight } = easJson.build;
+  const profileEnv = { ...production.env, ...production.ios.env, ...testflight.env };
+  for (const [name, value] of Object.entries(profileEnv)) vi.stubEnv(name, value);
+  const config = await loadConfig(testflight.env.APP_VARIANT);
+  expect(config.ios?.appleTeamId).toBe("ABCDE12345");
 });
 
 it("keeps store account ids and keys out of the submit profiles", () => {
