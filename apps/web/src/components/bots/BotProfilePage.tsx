@@ -18,7 +18,9 @@ import {
 import { useEnvironment } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
-import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useProject, useProjects, useVisibleThreadShells } from "~/state/entities";
+import { scopeProjectRef } from "@yunoo/client-runtime/environment";
+import { ProjectFavicon } from "../ProjectFavicon";
 import ChatMarkdown from "../ChatMarkdown";
 import { runtimeModeConfig } from "../chat/runtimeModeConfig";
 import {
@@ -205,9 +207,8 @@ function ProfileTab({
 
 function TaskRow({ thread }: { readonly thread: BotThread }) {
   const navigate = useNavigate();
-  const projects = useProjects();
   const shortDate = useShortDate();
-  const project = projects.find((candidate) => candidate.id === thread.projectId);
+  const project = useProject(scopeProjectRef(thread.environmentId, thread.projectId));
   return (
     <li>
       <button
@@ -222,7 +223,15 @@ function TaskRow({ thread }: { readonly thread: BotThread }) {
       >
         <span className="min-w-0 truncate font-medium">{thread.title}</span>
         <span className="flex shrink-0 items-center gap-3 text-xs text-muted-foreground">
-          {project === undefined ? null : <span className="truncate">{project.title}</span>}
+          {/* A thread with no project says nothing here: no "No project". */}
+          {project === null || project.isScratch ? null : (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span aria-hidden className="flex shrink-0">
+                <ProjectFavicon project={project} className="size-3.5 shrink-0" />
+              </span>
+              <span className="truncate">{project.title}</span>
+            </span>
+          )}
           <span>{shortDate(thread.updatedAt)}</span>
         </span>
       </button>
