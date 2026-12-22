@@ -124,7 +124,7 @@ const directory = (
 const names = (bots: ReadonlyArray<{ readonly bot: Bot }>) => bots.map((entry) => entry.bot.name);
 
 describe("buildBotDirectory", () => {
-  it("features the first bot of the first block and takes it out of its section", () => {
+  it("keeps the first bot in its own section, the ungrouped bots first", () => {
     const result = directory([
       environment(
         atelier,
@@ -132,24 +132,22 @@ describe("buildBotDirectory", () => {
         layout([arthur, romane], [{ name: "Dev", bots: [camille] }]),
       ),
     ]);
-    expect(result.featuredBot?.bot.name).toBe("arthur");
-    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["romane"]);
+    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["arthur", "romane"]);
     expect(names(result.blocks[0]?.groups[0]?.bots ?? [])).toEqual(["camille"]);
   });
 
   it("follows the first bot of the desktop order, whichever bot was made first", () => {
     const first = directory([environment(atelier, [arthur, romane], layout([arthur, romane]))]);
     const moved = directory([environment(atelier, [arthur, romane], layout([romane, arthur]))]);
-    expect(first.featuredBot?.bot.name).toBe("arthur");
-    expect(moved.featuredBot?.bot.name).toBe("romane");
+    expect(names(directoryBots(first))).toEqual(["arthur", "romane"]);
+    expect(names(directoryBots(moved))).toEqual(["romane", "arthur"]);
   });
 
-  it("features the first bot of a group when nothing is ungrouped", () => {
+  it("keeps every bot of a group when nothing is ungrouped", () => {
     const result = directory([
       environment(atelier, [arthur, romane], layout([], [{ name: "Dev", bots: [romane, arthur] }])),
     ]);
-    expect(result.featuredBot?.bot.name).toBe("romane");
-    expect(names(result.blocks[0]?.groups[0]?.bots ?? [])).toEqual(["arthur"]);
+    expect(names(result.blocks[0]?.groups[0]?.bots ?? [])).toEqual(["romane", "arthur"]);
   });
 
   it("orders the blocks as the environments are given and each block as its own layout", () => {
@@ -158,8 +156,7 @@ describe("buildBotDirectory", () => {
       environment(atelier, [arthur, romane], layout([arthur], [{ name: "Dev", bots: [romane] }])),
     ]);
     expect(result.blocks.map((block) => block.environmentId)).toEqual([portable, atelier]);
-    expect(result.featuredBot?.bot.name).toBe("hugo");
-    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["camille"]);
+    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["hugo", "camille"]);
     expect(names(result.blocks[1]?.ungrouped ?? [])).toEqual(["arthur"]);
     expect(names(result.blocks[1]?.groups[0]?.bots ?? [])).toEqual(["romane"]);
   });
@@ -180,8 +177,7 @@ describe("buildBotDirectory", () => {
         layout([camille], [{ name: "Dev", bots: [arthur] }]),
       ),
     ]);
-    expect(result.featuredBot?.bot.name).toBe("camille");
-    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["romane"]);
+    expect(names(result.blocks[0]?.ungrouped ?? [])).toEqual(["camille", "romane"]);
   });
 
   it("keeps the order the bots were made in until a layout arrives", () => {
@@ -199,7 +195,7 @@ describe("buildBotDirectory", () => {
       portable,
     );
     expect(result.blocks.map((block) => block.environmentId)).toEqual([portable]);
-    expect(result.featuredBot?.bot.name).toBe("camille");
+    expect(names(directoryBots(result))).toEqual(["camille"]);
     expect(result.showEnvironment).toBe(true);
   });
 
@@ -243,17 +239,17 @@ describe("buildBotDirectory", () => {
     expect(silent([])).toEqual([]);
   });
 
-  it("skips an empty first block when featuring", () => {
+  it("lists the bots of a later block when the first one is empty", () => {
     const result = directory([
       environment(atelier, [], null),
       environment(portable, [camille], layout([camille])),
     ]);
-    expect(result.featuredBot?.bot.name).toBe("camille");
+    expect(names(directoryBots(result))).toEqual(["camille"]);
     expect(result.blocks).toHaveLength(2);
   });
 
-  it("gives no featured bot when there is no bot", () => {
-    expect(directory([environment(atelier, null, null)]).featuredBot).toBeNull();
+  it("lists no bot when there is none", () => {
+    expect(directoryBots(directory([environment(atelier, null, null)]))).toEqual([]);
   });
 });
 
@@ -264,9 +260,9 @@ describe("a bot of the directory", () => {
     fromCache = false,
   ) => {
     const result = directory([environment(atelier, [arthur], null, offline, fromCache)], shells);
-    const featured = result.featuredBot;
-    if (featured === null) throw new Error("no featured bot");
-    return featured;
+    const [bot] = directoryBots(result);
+    if (bot === undefined) throw new Error("no bot");
+    return bot;
   };
 
   it("starts working when one of its threads runs", () => {

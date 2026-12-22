@@ -89,8 +89,8 @@ const items = (
     buildBotDirectory({ environments, shells: [], selection: null, now: 0 }),
     new Set(collapsed),
   ).map((item) =>
-    item.type === "bot" || item.type === "featured"
-      ? `${item.type}:${item.bot.bot.name}`
+    item.type === "bot"
+      ? `bot:${item.bot.bot.name}`
       : item.type === "group"
         ? `group:${item.name}${item.collapsed ? ":collapsed" : ""}`
         : item.type,
@@ -103,9 +103,9 @@ describe("buildBotsListItems", () => {
     layout([hugo], { Dev: [arthur, romane], Design: [camille] }),
   );
 
-  it("puts the first bot large, the ungrouped bots before the groups", () => {
+  it("lists every bot once, the ungrouped bots before the groups", () => {
     expect(items([dev])).toEqual([
-      "featured:hugo",
+      "bot:hugo",
       "group:Dev",
       "bot:arthur",
       "bot:romane",
@@ -116,21 +116,34 @@ describe("buildBotsListItems", () => {
 
   it("keeps a folded group's heading and drops its bots", () => {
     expect(items([dev], [groupCollapseKey(atelier, "Dev")])).toEqual([
-      "featured:hugo",
+      "bot:hugo",
       "group:Dev:collapsed",
       "group:Design",
       "bot:camille",
     ]);
   });
 
-  it("lists ungrouped bots without a heading when the first one is featured", () => {
-    const flat = environment(atelier, [hugo, arthur], layout([hugo, arthur], {}));
-    expect(items([flat])).toEqual(["featured:hugo", "bot:arthur"]);
+  it("lists a single bot as a plain row", () => {
+    expect(items([environment(atelier, [hugo], layout([hugo], {}))])).toEqual(["bot:hugo"]);
   });
 
-  it("drops the heading of a group whose only bot is featured", () => {
+  it("lists ungrouped bots without a heading", () => {
+    const flat = environment(atelier, [hugo, arthur], layout([hugo, arthur], {}));
+    expect(items([flat])).toEqual(["bot:hugo", "bot:arthur"]);
+  });
+
+  it("keeps the heading of a group whose only bot is the first one", () => {
     const solo = environment(atelier, [hugo, arthur], layout([], { Lead: [hugo], Dev: [arthur] }));
-    expect(items([solo])).toEqual(["featured:hugo", "group:Dev", "bot:arthur"]);
+    expect(items([solo])).toEqual(["group:Lead", "bot:hugo", "group:Dev", "bot:arthur"]);
+  });
+
+  it("folds the group of the first bot like any other", () => {
+    const solo = environment(atelier, [hugo, arthur], layout([], { Lead: [hugo], Dev: [arthur] }));
+    expect(items([solo], [groupCollapseKey(atelier, "Lead")])).toEqual([
+      "group:Lead:collapsed",
+      "group:Dev",
+      "bot:arthur",
+    ]);
   });
 
   it("follows each environment's block with its own groups", () => {
@@ -139,7 +152,7 @@ describe("buildBotsListItems", () => {
       environment(portable, [camille], layout([], { Dev: [camille] })),
     ];
     expect(items(two, [groupCollapseKey(portable, "Dev")])).toEqual([
-      "featured:hugo",
+      "bot:hugo",
       "group:Dev",
       "bot:arthur",
       "group:Dev:collapsed",
@@ -214,8 +227,8 @@ describe("buildBotsListItems with threads without a bot", () => {
       section(collapsed),
       query === "" ? null : searchOf(query),
     ).map((item) =>
-      item.type === "bot" || item.type === "featured"
-        ? `${item.type}:${item.bot.bot.name}`
+      item.type === "bot"
+        ? `bot:${item.bot.bot.name}`
         : item.type === "thread"
           ? `thread:${item.thread.title}`
           : item.type === "threads-header"
@@ -225,7 +238,7 @@ describe("buildBotsListItems with threads without a bot", () => {
 
   it("ends the list with a heading and one row per thread, in the order given", () => {
     expect(labels()).toEqual([
-      "featured:hugo",
+      "bot:hugo",
       "bot:lea",
       "header:2",
       "thread:Corriger le build Android",
@@ -234,7 +247,7 @@ describe("buildBotsListItems with threads without a bot", () => {
   });
 
   it("keeps the heading of a folded section and drops its rows", () => {
-    expect(labels("", true)).toEqual(["featured:hugo", "bot:lea", "header:2:collapsed"]);
+    expect(labels("", true)).toEqual(["bot:hugo", "bot:lea", "header:2:collapsed"]);
   });
 
   it("has no heading when no thread is left without a bot", () => {
@@ -242,7 +255,7 @@ describe("buildBotsListItems with threads without a bot", () => {
       buildBotsListItems(directory, new Set(), { ...section(), threads: [] }).map(
         (item) => item.type,
       ),
-    ).toEqual(["featured", "bot"]);
+    ).toEqual(["bot", "bot"]);
   });
 
   it("still lists the threads when there is no bot to show", () => {
@@ -322,7 +335,7 @@ describe("buildBotsListItems with threads without a bot", () => {
       buildBotsListItems(directory, new Set(), emptied).map((item) =>
         item.type === "no-threads" ? item.project : item.type,
       ),
-    ).toEqual(["featured", "bot", "Boutique"]);
+    ).toEqual(["bot", "bot", "Boutique"]);
   });
 
   it("ends the section with Show more while older settled threads are left", () => {
