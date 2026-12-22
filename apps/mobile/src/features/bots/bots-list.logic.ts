@@ -16,7 +16,6 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/pending-new-tasks-model";
 
 export type BotsListItem =
-  | { readonly type: "featured"; readonly key: string; readonly bot: DirectoryBot }
   | {
       readonly type: "group";
       readonly key: string;
@@ -186,9 +185,6 @@ function browseItems(
   collapsedGroups: ReadonlySet<string>,
 ): Array<BotsListItem> {
   const items: Array<BotsListItem> = [];
-  if (directory.featuredBot !== null) {
-    items.push({ type: "featured", key: "featured", bot: directory.featuredBot });
-  }
   for (const block of directory.blocks) {
     for (const bot of block.ungrouped) items.push({ type: "bot", key: botKey(bot), bot });
     for (const group of block.groups) {
@@ -262,7 +258,7 @@ function sectionItems(input: {
 }
 
 /**
- * The rows of the Bots tab: the featured bot, each environment's bots and groups, then the threads
+ * The rows of the Bots tab: each environment's bots and groups, then the threads
  * without a bot. With a search: the bots that match by name or role, then every thread it found,
  * those of a bot included; the groups and the folded state do not apply.
  */

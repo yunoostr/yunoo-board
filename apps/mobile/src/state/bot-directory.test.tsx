@@ -70,6 +70,7 @@ vi.mock("../lib/runtime", () => ({
 vi.mock("./workspace", () => ({ useConnectionsReady: () => true }));
 
 import { useBot, useBotDirectory } from "./bot-directory";
+import { directoryBots } from "./bot-directory.logic";
 
 const atelier = EnvironmentId.make("atelier");
 const decodeBotId = Schema.decodeSync(BotId);
@@ -136,14 +137,15 @@ function setup(input: { readonly phase?: "connected" | "offline" } = {}) {
   const root = createRoot(container);
   function Probe() {
     const directory = useBotDirectory(null);
+    const first = directoryBots(directory)[0];
     const one = useBot(atelier, arthur.id);
     return (
       <output>
         {JSON.stringify({
-          featured: directory.featuredBot?.bot.name ?? null,
-          mood: directory.featuredBot?.mood ?? null,
-          offline: directory.featuredBot?.offline ?? null,
-          fromCache: directory.featuredBot?.fromCache ?? null,
+          first: first?.bot.name ?? null,
+          mood: first?.mood ?? null,
+          offline: first?.offline ?? null,
+          fromCache: first?.fromCache ?? null,
           sections: directory.blocks.flatMap((block) =>
             block.ungrouped.map((entry) => entry.bot.name),
           ),
@@ -168,7 +170,7 @@ function setup(input: { readonly phase?: "connected" | "offline" } = {}) {
     },
     read: () =>
       JSON.parse(container.querySelector("output")?.textContent ?? "{}") as {
-        featured: string | null;
+        first: string | null;
         mood: string | null;
         offline: boolean | null;
         fromCache: boolean | null;
@@ -197,13 +199,17 @@ describe("the bot directory hooks", () => {
   it("lists the bots the server sent in the desktop order", async () => {
     const h = start();
     await h.render();
-    expect(h.read().featured).toBeNull();
+    expect(h.read().first).toBeNull();
     await h.set(h.lists(atelier), AsyncResult.success([arthur, romane]));
     await h.set(
       h.layouts(atelier),
       AsyncResult.success({ ungrouped: [romane.id, arthur.id], groups: [] }),
     );
-    expect(h.read()).toMatchObject({ featured: "romane", sections: ["arthur"], offline: false });
+    expect(h.read()).toMatchObject({
+      first: "romane",
+      sections: ["romane", "arthur"],
+      offline: false,
+    });
   });
 
   it("turns a bot to working when it starts a task, without a reload", async () => {
@@ -221,7 +227,7 @@ describe("the bot directory hooks", () => {
     await h.set(h.lists(atelier), AsyncResult.success([arthur]));
     await h.set(fixture.shells!, [taskOf(arthur, working)]);
     await h.set(fixture.presentations!, new Map([[atelier, presentation("offline")]]));
-    expect(h.read()).toMatchObject({ featured: "arthur", mood: "working", offline: true });
+    expect(h.read()).toMatchObject({ first: "arthur", mood: "working", offline: true });
   });
 
   it("keeps the last list when the subscription fails", async () => {
@@ -237,7 +243,7 @@ describe("the bot directory hooks", () => {
         { previousSuccess: Option.some(success) },
       ),
     );
-    expect(h.read().featured).toBe("arthur");
+    expect(h.read().first).toBe("arthur");
   });
 
   it("starts from the saved bots while the machine has not answered", async () => {
@@ -250,7 +256,7 @@ describe("the bot directory hooks", () => {
       } satisfies BotCacheRecord),
     );
     await h.render();
-    expect(h.read()).toMatchObject({ featured: "arthur", offline: true, fromCache: true });
+    expect(h.read()).toMatchObject({ first: "arthur", offline: true, fromCache: true });
   });
 
   it("marks the saved bots as such while connected, until the server sends its list", async () => {
@@ -263,7 +269,7 @@ describe("the bot directory hooks", () => {
       } satisfies BotCacheRecord),
     );
     await h.render();
-    expect(h.read()).toMatchObject({ featured: "arthur", offline: false, fromCache: true });
+    expect(h.read()).toMatchObject({ first: "arthur", offline: false, fromCache: true });
     await h.set(h.lists(atelier), AsyncResult.success([arthur]));
     expect(h.read()).toMatchObject({ fromCache: false });
   });
@@ -279,12 +285,12 @@ describe("the bot directory hooks", () => {
     );
     await h.render();
     await h.set(h.lists(atelier), AsyncResult.success([arthur, romane]));
-    expect(h.read()).toMatchObject({ featured: "romane", sections: ["arthur"] });
+    expect(h.read()).toMatchObject({ first: "romane", sections: ["romane", "arthur"] });
     await h.set(
       h.layouts(atelier),
       AsyncResult.success({ ungrouped: [arthur.id, romane.id], groups: [] }),
     );
-    expect(h.read()).toMatchObject({ featured: "arthur", sections: ["romane"] });
+    expect(h.read()).toMatchObject({ first: "arthur", sections: ["arthur", "romane"] });
   });
 
   it("does not save over the saved layout when the list arrives before the layout", async () => {

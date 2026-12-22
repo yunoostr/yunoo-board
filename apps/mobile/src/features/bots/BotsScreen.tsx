@@ -37,7 +37,7 @@ import { useListScrollAnchor } from "../threads/thread-list-scroll-anchor";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { ThreadListV2ShowMoreRow } from "../threads/thread-list-v2-items";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
-import { BotGroupHeader, BotRow, FeaturedBotCard } from "./BotRows";
+import { BotGroupHeader, BotRow } from "./BotRows";
 import { EnvironmentDisconnectedBanners } from "./EnvironmentDisconnectedBanners";
 import { EnvironmentScopeBar } from "./EnvironmentScopeBar";
 import { buildBotsListItems, type BotsListItem, WITHOUT_BOT_COLLAPSE_KEY } from "./bots-list.logic";
@@ -127,8 +127,7 @@ export function BotsScreen(props: {
   const fabTop = use(FabTopContext);
   // A hidden list gets no layout, so it never reports its rows as laid out.
   const hasRowsToLayOut =
-    props.visible &&
-    items.some((item) => item.type === "bot" || item.type === "featured" || item.type === "thread");
+    props.visible && items.some((item) => item.type === "bot" || item.type === "thread");
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- holds the native launch splash, which is outside React, until the rows are laid out or this list unmounts; a layout effect runs before the splash hides in this commit
   useLayoutEffect(
     () => (hasRowsToLayOut ? holdLaunchSplashForHomeRows() : undefined),
@@ -189,15 +188,6 @@ export function BotsScreen(props: {
 
   const renderItem = ({ item }: { readonly item: BotsListItem }) => {
     switch (item.type) {
-      case "featured":
-        return (
-          <FeaturedBotCard
-            entry={item.bot}
-            visible={props.visible && viewableKeys.has(item.key)}
-            now={nowMs}
-            onPress={opener(item.bot)}
-          />
-        );
       case "bot":
         return (
           <BotRow
