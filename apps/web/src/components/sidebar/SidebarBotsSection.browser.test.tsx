@@ -1,4 +1,5 @@
 import type { Bot, BotGroupId, BotId, EnvironmentId, ProjectId, ThreadId } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -19,7 +20,11 @@ const bot = (id: string, name: string) =>
     createdAt: "2026-12-10T00:00:00.000Z",
     updatedAt: "2026-12-10T00:00:00.000Z",
   }) satisfies Bot;
-const arthur = { ...bot("arthur", "Arthur"), projects: ["p1" as ProjectId] };
+const arthur = {
+  ...bot("arthur", "Arthur"),
+  role: "Reviews pull requests",
+  projects: ["p1" as ProjectId],
+};
 const camille = bot("camille", "Camille");
 const bob = bot("bob", "Bob");
 const GROUP = "pole-dev" as BotGroupId;
@@ -240,7 +245,7 @@ it("shows a grip on each row once the layout is saved, without moving the rows",
   const grip = screen.container.querySelector("[data-testid=sidebar-grip-arthur]");
   expect(grip).not.toBeNull();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-arthur]")?.className).toContain(
-    "ps-4",
+    "ps-3",
   );
 });
 
@@ -255,7 +260,7 @@ it("shows no grip and no drag on a server too old to save a layout", async () =>
   );
   expect(screen.container.querySelector("[data-testid^=sidebar-grip-]")).toBeNull();
   const row = screen.container.querySelector("[data-testid=sidebar-bot-camille]")!;
-  expect(row.className).toContain("ps-4");
+  expect(row.className).toContain("ps-3");
   const { x, y } = pickUp(row);
   await expect(
     vi.waitFor(() => expect(dragged(row)).not.toBeNull(), { timeout: 300 }),
@@ -272,7 +277,7 @@ const task = (id: string, fields: object = {}) => ({
   settledAt: null,
   archivedAt: null,
   deletedAt: null,
-  source: { botId: arthur.id },
+  source: { latestVisibleMessage: null, botId: arthur.id },
   lineage: {},
   hasPendingApprovals: false,
   hasPendingUserInput: false,
@@ -281,6 +286,12 @@ const task = (id: string, fields: object = {}) => ({
   runtime: null,
   ...fields,
 });
+/** Unfolds the bot's finished tasks, which a row keeps behind "N done". */
+const showDone = async (screen: {
+  getByTestId: (id: string) => { click: () => Promise<void> };
+}) => {
+  await screen.getByTestId(`sidebar-bot-done-${arthur.id}`).click();
+};
 const subagent = (id: string, parent: string, fields: object = {}) =>
   task(id, { lineage: { parentThreadId: parent, relationshipToParent: "subagent" }, ...fields });
 
@@ -292,6 +303,7 @@ it("folds subagents under their parent, and opens them when one waits for you", 
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
+  await showDone(screen);
   await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-child]")).toBeNull();
   await screen.getByTestId("sidebar-bot-thread-toggle-parent").click();
@@ -323,6 +335,7 @@ it("keeps a subagent at the root, naming its parent, when the parent is archived
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
+  await showDone(screen);
   await expect
     .element(screen.getByTestId("sidebar-bot-thread-orphan-child"))
     .toHaveTextContent("Subagent of parent");
@@ -332,7 +345,11 @@ it("lists the threads a bot's task opened with create_threads right under the bo
   reset();
   const worker = (id: string, fields: object = {}) =>
     task(id, {
-      source: { originBot: { botId: arthur.id }, spawnedBy: { threadId: "launcher" } },
+      source: {
+        latestVisibleMessage: null,
+        originBot: { botId: arthur.id },
+        spawnedBy: { threadId: "launcher" },
+      },
       ...fields,
     });
   shells.current = [
@@ -411,6 +428,7 @@ it("opens the thread list's menu on a right-click on a bot thread", async () => 
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
+  await showDone(screen);
   await expect.element(screen.getByTestId("sidebar-bot-thread-parent")).toBeInTheDocument();
   rightClick(screen.getByTestId("sidebar-bot-thread-parent").element());
   expect(props.threadActions.onContextMenu).toHaveBeenCalledWith(
@@ -443,9 +461,15 @@ it("lists the pinned threads above the bots, one line each, with the face of the
   props.onOpenThread.mockClear();
   const pinned = [
     task("pinned-task", { pinnedAt: "2026-12-22T09:00:00.000Z" }),
-    task("pinned-plain", { source: {}, pinnedAt: "2026-12-22T08:00:00.000Z" }),
+    task("pinned-plain", {
+      source: { latestVisibleMessage: null },
+      pinnedAt: "2026-12-22T08:00:00.000Z",
+    }),
     // Its bot was deleted: the row stays, without a face.
-    task("pinned-orphan", { source: { botId: "ghost" }, pinnedAt: "2026-12-22T07:00:00.000Z" }),
+    task("pinned-orphan", {
+      source: { latestVisibleMessage: null, botId: "ghost" },
+      pinnedAt: "2026-12-22T07:00:00.000Z",
+    }),
   ];
   await using screen = await render(
     <SidebarProvider>
@@ -592,6 +616,7 @@ it("lists only the tasks of the chosen project under a bot linked to several", a
       <SidebarBotsSection {...scoped} />
     </SidebarProvider>,
   );
+  await showDone(screen);
   await expect.element(screen.getByTestId("sidebar-bot-thread-in-p1")).toBeInTheDocument();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
 });
@@ -642,4 +667,89 @@ it("keeps a failed bot's questions on its red badge and says both", async () => 
   expect(status?.textContent).toBe("Arthur: 1 waiting for you");
   expect(status?.closest("button")).toBeNull();
   vi.useRealTimers();
+});
+
+it("shows the bot's state, then its last message on one line, under its name", async () => {
+  reset();
+  botsState.arthurMain = "main";
+  shells.current = [
+    task("main", {
+      projectId: "scratch",
+      hasPendingApprovals: true,
+      source: {
+        botId: arthur.id,
+        latestVisibleMessage: {
+          text: "Which  branch\nshould I use?",
+          role: "assistant",
+          updatedAt: DateTime.makeUnsafe("2026-12-22T09:41:00.000Z"),
+        },
+      },
+    }),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  const row = screen.getByTestId("sidebar-bot-arthur");
+  await expect
+    .poll(() => row.element().textContent)
+    .toContain("Your turn · Which branch should I use?");
+  // The state is said once, by the face; the colored word is for the eyes.
+  expect(row.element().querySelector("[aria-hidden].text-warning-foreground")?.textContent).toBe(
+    "Your turn",
+  );
+});
+
+it("shows the bot's role when it has said nothing yet", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect
+    .poll(() => screen.getByTestId("sidebar-bot-arthur").element().textContent)
+    .toContain("Reviews pull requests");
+});
+
+it("keeps a bot's finished tasks behind one row that unfolds them in place", async () => {
+  reset();
+  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByTestId("sidebar-bot-thread-asking")).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-finished]")).toBeNull();
+  const toggle = screen.getByTestId(`sidebar-bot-done-${arthur.id}`);
+  await expect.element(toggle).toHaveTextContent("1 done thread");
+  await toggle.click();
+  await expect.element(screen.getByTestId("sidebar-bot-thread-finished")).toBeInTheDocument();
+  await expect.element(toggle).toHaveTextContent("Hide the 1 done thread");
+  await toggle.click();
+  expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-finished]")).toBeNull();
+});
+
+it("marks the row of the bot whose chat is open, and shows a bot's shortcut while asked", async () => {
+  reset();
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection
+        {...props}
+        selectedBotKey={`bot:${ENV}:${arthur.id}`}
+        jumpLabelByBotKey={new Map([[`bot:${ENV}:${camille.id}`, "⌘1"]])}
+      />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-arthur"))
+    .toHaveAttribute("aria-current", "page");
+  expect(screen.getByTestId("sidebar-bot-camille").element().hasAttribute("aria-current")).toBe(
+    false,
+  );
+  await expect
+    .poll(() => screen.getByTestId("sidebar-bot-camille").element().textContent)
+    .toContain("⌘1");
 });

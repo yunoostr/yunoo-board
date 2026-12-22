@@ -21,9 +21,7 @@ import {
 import { makeRawThreadShell } from "../../test-fixtures";
 import {
   botFaceIsStale,
-  botLine,
   buildBotsListItems,
-  formatBotTime,
   groupCollapseKey,
   inProjects,
   orderWithoutBotThreads,
@@ -424,43 +422,10 @@ describe("orderWithoutBotThreads", () => {
   });
 });
 
-describe("botLine", () => {
-  it("leads with the state, and says offline over any state once the machine is away", () => {
-    expect(botLine({ mood: "working", away: false })).toBe("working");
-    expect(botLine({ mood: "waiting", away: false })).toBe("waiting");
-    expect(botLine({ mood: "error", away: false })).toBe("error");
-    expect(botLine({ mood: "idle", away: false })).toBe("rest");
-    expect(botLine({ mood: "done", away: false })).toBe("rest");
-    expect(botLine({ mood: "working", away: true })).toBe("offline");
-  });
-
+describe("botFaceIsStale", () => {
   it("stops the face when the bot is offline or shown from the cache", () => {
     expect(botFaceIsStale({ offline: false, fromCache: false })).toBe(false);
     expect(botFaceIsStale({ offline: true, fromCache: false })).toBe(true);
     expect(botFaceIsStale({ offline: false, fromCache: true })).toBe(true);
-  });
-});
-
-describe("formatBotTime", () => {
-  const now = new Date(2026, 11, 20, 12, 0).getTime();
-  const at = (day: number, hour = 10, minute = 42) =>
-    new Date(2026, 11, day, hour, minute).toISOString();
-  const format = (when: string, locale = "fr") =>
-    formatBotTime({ at: when, now, locale, yesterday: "hier" });
-
-  it("shows the time today, then yesterday, the weekday, then the date", () => {
-    expect(format(at(20))).toBe("10:42");
-    expect(format(at(19, 23, 59))).toBe("hier");
-    expect(format(at(15))).toBe("mar.");
-    expect(format(at(1))).toBe("1 déc.");
-  });
-
-  it("follows the locale", () => {
-    expect(format(at(20), "en")).toBe("10:42 AM");
-    expect(format(at(15), "en")).toBe("Tue");
-  });
-
-  it("shows nothing for a date it cannot read", () => {
-    expect(format("")).toBe("");
   });
 });

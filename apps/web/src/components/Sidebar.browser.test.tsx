@@ -453,6 +453,8 @@ describe("sidebar modes", () => {
         vi.mocked(useEnvironmentScope).mockReset();
       });
       const screen = await setup(stack, mode, true, true);
+      // The thread has finished: it waits behind the bot's "1 done".
+      await screen.getByTestId("sidebar-bot-done-arthur").click();
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const items = await botRowMenu(stack, row.element(), "rename");
@@ -492,6 +494,8 @@ describe("sidebar modes", () => {
         vi.mocked(useServerConfigs).mockReset();
       });
       const screen = await setup(stack, "bots", true, true, fields);
+      // The thread has finished: it waits behind the bot's "1 done".
+      await screen.getByTestId("sidebar-bot-done-arthur").click();
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
@@ -499,9 +503,35 @@ describe("sidebar modes", () => {
     },
   );
 
+  it("gives Cmd 1 to the first bot in the bots mode, and shows it on the bot's row", async () => {
+    await using stack = new AsyncDisposableStack();
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    const screen = await setup(stack, "bots", true, true);
+    const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+    await userEvent.keyboard("{Control>}");
+    await expect
+      .element(screen.getByTestId("sidebar-bot-arthur").getByText("Ctrl+1"))
+      .toBeVisible();
+    await userEvent.keyboard("{/Control}");
+    await userEvent.keyboard("{Control>}1{/Control}");
+    await vi.waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: "/bots/$environmentId/$botId",
+          params: { environmentId: "local", botId: "arthur" },
+        }),
+      ),
+    );
+    // Arthur is the only bot: Cmd 2 opens no thread, shown or not.
+    navigate.mockClear();
+    await userEvent.keyboard("{Control>}2{/Control}");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("opens the thread menu on a subagent row under a bot's task", async () => {
     await using stack = new AsyncDisposableStack();
     const screen = await setup(stack, "bots", true, true);
+    await screen.getByTestId("sidebar-bot-done-arthur").click();
     await screen.getByTestId("sidebar-bot-thread-toggle-thread-0").click();
     const row = screen.getByTestId("sidebar-bot-thread-thread-sub");
     await expect.element(row).toBeInTheDocument();
@@ -523,6 +553,10 @@ describe("sidebar render isolation", () => {
   // regression: Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
     using stack = new DisposableStack();
+    // The bots mode gives Cmd 1 to 9 to the bots.
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(LIST_SETTINGS);
     const activeProject = project("active");
     const threads = Array.from({ length: 5 }, (_, index) => threadShell(activeProject.id, index));
     const routeThreadRef: ScopedThreadRef = {

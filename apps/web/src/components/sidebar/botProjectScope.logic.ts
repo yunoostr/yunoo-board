@@ -74,3 +74,41 @@ export function visibleGroups(
     ? layout.groups
     : layout.groups.filter((group) => group.botIds.some((id) => visible.has(id)));
 }
+
+/**
+ * The bots the sidebar shows, top to bottom: per environment, the ungrouped ones, then each open
+ * group, as far as the project scope lets them. What Cmd 1 to 9 open in the bots mode.
+ */
+export function shownSidebarBots(input: {
+  readonly layouts: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly layout: BotLayout;
+  }>;
+  readonly bots: ReadonlyArray<EnvironmentBot>;
+  readonly scope: BotProjectScope | null;
+  readonly isGroupCollapsed: (
+    environmentId: EnvironmentId,
+    groupId: BotLayout["groups"][number]["id"],
+  ) => boolean;
+}): ReadonlyArray<EnvironmentBot> {
+  return input.layouts.flatMap(({ environmentId, layout }) => {
+    const own = input.bots.filter((entry) => entry.environmentId === environmentId);
+    const byId = new Map(own.map((entry) => [entry.bot.id, entry]));
+    const visible = visibleBotIds(own, input.scope);
+    const pick = (ids: ReadonlyArray<BotId>) =>
+      ids.flatMap((id) => {
+        const entry = byId.get(id);
+        return entry === undefined || (visible !== null && !visible.has(id)) ? [] : [entry];
+      });
+    return [
+      ...pick(layout.ungrouped),
+      ...visibleGroups(layout, visible).flatMap((group) =>
+        input.isGroupCollapsed(environmentId, group.id) ? [] : pick(group.botIds),
+      ),
+    ];
+  });
+}
+
+/** The key of a bot's row in the sidebar, beside the thread and draft rows' own. */
+export const sidebarBotRowKey = (environmentId: string, botId: string) =>
+  `bot:${environmentId}:${botId}`;

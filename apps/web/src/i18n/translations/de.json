@@ -20937,13 +20937,35 @@
   "30926fb78ab7cdc4": ["Wartet auf ", ["names"]],
   "0c87009eb7a34e58": ["Threads unter ", ["title"], " ausblenden"],
   "896fb9661bf29a60": ["Threads unter ", ["title"], " anzeigen"],
+  "df477f3387ddf517": "In Arbeit",
+  "c7ea26b0260c41e1": "Du bist dran",
+  "f28b7cfb26d035da": "Fehler",
   "8e53f863bd2d81cd": ["Aus ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Fehler, ", ["count"], " warten auf dich"],
   "98dcbd6627771439": [["count"], " warten auf dich"],
+  "df4c0c75da49309b": "Gestern",
   "392d55c0263a56fb": [["name"], ": ", ["count"], " warten auf dich"],
-  "c5c0b8034990687e": ["Aufgaben von ", ["name"], " anzeigen"],
-  "1d0b50b4adbb1bce": ["Aufgaben von ", ["name"], " ausblenden"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fertigen Thread ausblenden"],
+        "other": [["count"], " fertige Threads ausblenden"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fertiger Thread"],
+        "other": [["count"], " fertige Threads"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Bots von ", ["project"]],
   "5d951bbad16901a1": "Angeheftet",
   "0eea71d7a78ba91a": "Noch niemand hier",

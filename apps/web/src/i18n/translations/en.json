@@ -20702,13 +20702,35 @@
   "30926fb78ab7cdc4": ["Waiting on ", ["names"]],
   "0c87009eb7a34e58": ["Hide the threads under ", ["title"]],
   "896fb9661bf29a60": ["Show the threads under ", ["title"]],
+  "df477f3387ddf517": "Working",
+  "c7ea26b0260c41e1": "Your turn",
+  "f28b7cfb26d035da": "Error",
   "8e53f863bd2d81cd": ["Remove from ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Error, ", ["count"], " waiting for you"],
   "98dcbd6627771439": [["count"], " waiting for you"],
+  "df4c0c75da49309b": "Yesterday",
   "392d55c0263a56fb": [["name"], ": ", ["count"], " waiting for you"],
-  "c5c0b8034990687e": ["Show ", ["name"], "'s tasks"],
-  "1d0b50b4adbb1bce": ["Hide ", ["name"], "'s tasks"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Hide the ", ["count"], " done thread"],
+        "other": ["Hide the ", ["count"], " done threads"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " done thread"],
+        "other": [["count"], " done threads"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Bots of ", ["project"]],
   "5d951bbad16901a1": "Pinned",
   "0eea71d7a78ba91a": "Nobody here",
