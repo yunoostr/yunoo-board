@@ -29,7 +29,8 @@ const EXTRA_OWNERS = [
   [/^native\/libghostty-vt\//, ["@yunoo/web", "@yunoo/mobile-nitro"]],
   // apps/mobile-nitro imports/bundles/symlinks shared catalogs, assets, browser streams, and native sources from apps/mobile.
   [/^apps\/mobile\/gt\.config\.json$/, ["@yunoo/mobile-nitro"]],
-  [/^apps\/mobile\/src\/i18n\/translations\//, ["@yunoo/mobile-nitro"]],
+  // The server's push tests read mobile's catalogs too.
+  [/^apps\/mobile\/src\/i18n\/translations\//, ["@yunoo/mobile-nitro", "yunoo"]],
   [/^apps\/mobile\/assets\//, ["@yunoo/mobile-nitro"]],
   [
     /^apps\/mobile\/src\/features\/(browser\/preview-stream|devices\/device-stream)\.browser\.ts$/,
