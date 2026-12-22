@@ -505,9 +505,15 @@ export function capClaudeCatalogEffort(
   sources: ReadonlyArray<ClaudeEffortCapSource>,
 ): ReadonlyArray<ServerProviderModel> {
   if (sources.length === 0) return models;
+  // A family alias such as `opus` names the newest listed model this Claude Code can run.
+  const listed = new Set(models.map((model) => model.slug));
+  const listedCatalog = { models: catalog.models.filter((entry) => listed.has(entry.model.slug)) };
   const resolvedSources = sources.map((source) => ({
     maxEffortLevel: source.maxEffortLevel,
-    modelMaxEffortLevels: resolveClaudeModelMaxEffortLevels(catalog, source.modelMaxEffortLevels),
+    modelMaxEffortLevels: resolveClaudeModelMaxEffortLevels(
+      listedCatalog,
+      source.modelMaxEffortLevels,
+    ),
   }));
   return models.map((model) => {
     // Custom model labels are user-authored, so they are left alone.

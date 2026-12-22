@@ -356,6 +356,50 @@ it.effect("gives a bot with no model a provider it runs on when no default model
   ),
 );
 
+it.effect("gives a bot with no model its provider's default model, but never a custom one", () =>
+  withBot(
+    (test) =>
+      Effect.gen(function* () {
+        const model = (slug: string, flags: { isDefault?: true; isCustom?: true } = {}) => ({
+          slug,
+          name: slug,
+          isCustom: flags.isCustom ?? false,
+          ...(flags.isDefault ? { isDefault: true } : {}),
+          capabilities: null,
+        });
+        const withModels = (models: ServerProvider["models"]) =>
+          test.setProviders([{ ...claudeProvider, models }]);
+
+        withModels([
+          model("claude-synthetic-first"),
+          model("claude-synthetic-default", { isDefault: true }),
+        ]);
+        yield* open;
+        assert.strictEqual(test.launches[0]?.modelSelection.model, "claude-synthetic-default");
+
+        test.shells.clear();
+        withModels([model("claude-synthetic-first"), model("claude-synthetic-second")]);
+        yield* open;
+        assert.strictEqual(
+          test.launches[1]?.modelSelection.model,
+          DEFAULT_MODEL_BY_PROVIDER[claudeProvider.driver],
+        );
+
+        test.shells.clear();
+        withModels([
+          model("claude-synthetic-first"),
+          model("claude-synthetic-custom", { isDefault: true, isCustom: true }),
+        ]);
+        yield* open;
+        assert.strictEqual(
+          test.launches[2]?.modelSelection.model,
+          DEFAULT_MODEL_BY_PROVIDER[claudeProvider.driver],
+        );
+      }),
+    null,
+  ),
+);
+
 it.effect("skips a default model no bot runs on, and keeps one a bot runs on", () =>
   withBot(
     (test) =>

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22T15:00:00Z",
+  "updatedAt": "2026-12-22T15:20:00Z",
   "compatibility": [
     {
       "driver": "codex",
@@ -903,49 +903,10 @@
         {
           "slug": "claude-opus-5-5",
           "name": "Claude Opus 5.5",
-          "aliases": ["opus-5.5", "claude-opus-5.5"],
+          "aliases": ["opus", "opus-5.5", "claude-opus-5.5"],
           "status": "legacy",
           "profile": "opus-5-5",
           "adapter": { "claudeCode": { "minVersion": "2.1.280" } }
-        },
-        {
-          "slug": "claude-sonnet-5-5",
-          "name": "Claude Sonnet 5.5",
-          "aliases": ["sonnet-5.5", "claude-sonnet-5.5"],
-          "status": "legacy",
-          "profile": "sonnet-5-5",
-          "adapter": { "claudeCode": { "minVersion": "2.1.284" } }
-        },
-        {
-          "slug": "claude-fable-5-2",
-          "name": "Claude Fable 5.2",
-          "aliases": ["fable", "fable-5.2", "claude-fable-5.2"],
-          "status": "current",
-          "profile": "fable-5-2",
-          "adapter": { "claudeCode": { "minVersion": "2.1.321" } }
-        },
-        {
-          "slug": "claude-fable-5-1",
-          "name": "Claude Fable 5.1",
-          "aliases": ["fable-5.1", "claude-fable-5.1"],
-          "status": "legacy",
-          "profile": "fable-5",
-          "adapter": {
-            "claudeCode": {
-              "minVersion": "2.1.257"
-            }
-          }
-        },
-        {
-          "slug": "claude-fable-5",
-          "name": "Claude Fable 5",
-          "status": "legacy",
-          "profile": "fable-5",
-          "adapter": {
-            "claudeCode": {
-              "minVersion": "2.1.169"
-            }
-          }
         },
         {
           "slug": "claude-opus-5",
@@ -997,6 +958,14 @@
           "profile": "opus-4-5"
         },
         {
+          "slug": "claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+          "aliases": ["sonnet", "sonnet-5.5", "claude-sonnet-5.5"],
+          "status": "legacy",
+          "profile": "sonnet-5-5",
+          "adapter": { "claudeCode": { "minVersion": "2.1.284" } }
+        },
+        {
           "slug": "claude-sonnet-5",
           "name": "Claude Sonnet 5",
           "aliases": ["sonnet-5", "claude-sonnet-5.0", "claude-sonnet-5-0"],
@@ -1009,6 +978,37 @@
           "aliases": ["sonnet-4.6", "claude-sonnet-4.6", "claude-sonnet-4-6-20251117"],
           "status": "legacy",
           "profile": "sonnet-4-6"
+        },
+        {
+          "slug": "claude-fable-5-2",
+          "name": "Claude Fable 5.2",
+          "aliases": ["fable", "fable-5.2", "claude-fable-5.2"],
+          "status": "current",
+          "profile": "fable-5-2",
+          "adapter": { "claudeCode": { "minVersion": "2.1.321" } }
+        },
+        {
+          "slug": "claude-fable-5-1",
+          "name": "Claude Fable 5.1",
+          "aliases": ["fable-5.1", "claude-fable-5.1"],
+          "status": "legacy",
+          "profile": "fable-5",
+          "adapter": {
+            "claudeCode": {
+              "minVersion": "2.1.257"
+            }
+          }
+        },
+        {
+          "slug": "claude-fable-5",
+          "name": "Claude Fable 5",
+          "status": "legacy",
+          "profile": "fable-5",
+          "adapter": {
+            "claudeCode": {
+              "minVersion": "2.1.169"
+            }
+          }
         },
         {
           "slug": "claude-haiku-5-5",
