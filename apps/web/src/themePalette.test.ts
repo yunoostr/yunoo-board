@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { BUILT_IN_THEMES as SHARED_BUILT_IN_THEMES } from "@yunoo/shared/themePalettes";
+import { converter } from "culori/fn";
 
 import {
   BUILT_IN_THEMES,
@@ -25,6 +27,8 @@ import {
   THEME_FILE_VERSION,
   themeIdFromName,
 } from "./themePalette";
+
+const toOklch = converter("oklch");
 
 function asHex(value: string): string {
   const hex = themeColorToHex(value);
@@ -401,6 +405,24 @@ describe("built-in palettes", () => {
       expect(lighter(colors.surface, colors.canvas)).toBe(true);
       expect(lighter(colors.surfaceRaised, colors.canvas)).toBe(true);
       expect(lighter(colors.surfaceOverlay, colors.canvas)).toBe(true);
+    },
+  );
+
+  // The shared palettes, as the mobile app paints them, against what this client paints.
+  const sharedDark = BUILT_IN_THEMES.map((theme, index) => ({
+    name: theme.id,
+    colors: getThemeColorsForMode(theme, "dark")!,
+    shared: getThemeColorsForMode(SHARED_BUILT_IN_THEMES[index]!, "dark")!,
+  }));
+
+  it.each(sharedDark)(
+    "keeps errors and warnings their own color in $name dark, and the hover above menus",
+    ({ colors, shared }) => {
+      const lightness = (value: string) => toOklch(asHex(value))!.l;
+      for (const role of ["errorForeground", "warningForeground"] as const) {
+        expect(lightness(colors[role]) - lightness(shared[role])).toBeLessThanOrEqual(0.04);
+      }
+      expect(lighter(colors.accentSurface, colors.surfaceOverlay)).toBe(true);
     },
   );
 });

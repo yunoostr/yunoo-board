@@ -529,7 +529,7 @@ const ARDOISE_THEME_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
     update: "#3266e4",
     accentSurface: "#2c2d31",
     accentSurfaceForeground: "#ececf0",
-    messageSurface: "#303137",
+    messageSurface: "#2f3036",
     messageForeground: "#ececf0",
     messageAction: "#3266e4",
     messageActionHover: "#305fd1",
@@ -1342,6 +1342,8 @@ const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
   "surfaceOverlay",
   "secondary",
   "muted",
+  "accentSurface",
+  "messageSurface",
 ];
 const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
   "sidebar",
@@ -1366,23 +1368,29 @@ export const THEME_TEXT_SURFACES: ReadonlyArray<
       "warningForeground",
     ] as const
   ).map((role) => [role, CONTENT_SURFACES] as const),
+  ["secondaryForeground", ["muted", "secondary"]],
+  ["updateForeground", ["muted", "secondary", "messageSurface"]],
   ["sidebarForeground", SIDEBAR_SURFACES],
   ["sidebarMutedForeground", SIDEBAR_SURFACES],
 ];
+
+// Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
+const TEXT_CONTRAST_TARGET = 4.55;
 
 /** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
 function withReadableText(colors: ThemeColors): ThemeColors {
   const readable: Record<ThemeColorRole, string> = { ...colors };
   for (const [role, surfaces] of THEME_TEXT_SURFACES) {
     readable[role] = surfaces.reduce(
-      (color, surface) => readableThemeColorOn(color, colors[surface], 4.5),
+      (color, surface) => readableThemeColorOn(color, colors[surface], TEXT_CONTRAST_TARGET),
       colors[role],
     );
   }
   return readable;
 }
 
-// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards.
+// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards,
+// and the hover tone 0.02 above menus so a highlighted menu item still shows.
 const DARK_CARD_STEP = 0.035;
 const DARK_MENU_STEP = 0.02;
 
@@ -1392,7 +1400,7 @@ function withLightnessAtLeast(color: string, lightness: number): string {
   return formatOklchThemeColor({ ...parsed.color, L: lightness }, parsed.alpha);
 }
 
-/** In dark, cards and menus never sit below the chat: no black card on a gray chat. */
+/** In dark, cards, menus and the hover tone never sit below the chat: no black card on gray. */
 function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
   const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
   const surfaceRaised = withLightnessAtLeast(
@@ -1400,12 +1408,65 @@ function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
     canvasLightness + DARK_CARD_STEP,
   );
   const cardLightness = parseThemeColor(surfaceRaised)?.color.L ?? 0;
+  const surfaceOverlay = withLightnessAtLeast(
+    colors.surfaceOverlay,
+    cardLightness + DARK_MENU_STEP,
+  );
+  const menuLightness = parseThemeColor(surfaceOverlay)?.color.L ?? 0;
   return {
     ...colors,
     surface: withLightnessAtLeast(colors.surface, canvasLightness + DARK_CARD_STEP),
     surfaceRaised,
-    surfaceOverlay: withLightnessAtLeast(colors.surfaceOverlay, cardLightness + DARK_MENU_STEP),
+    surfaceOverlay,
+    accentSurface: withLightnessAtLeast(colors.accentSurface, menuLightness + DARK_MENU_STEP),
   };
+}
+
+const STATUS_TEXT_ROLES: ReadonlySet<ThemeColorRole> = new Set([
+  "errorForeground",
+  "warningForeground",
+]);
+const DARK_ELEVATED_SURFACES: ReadonlyArray<ThemeColorRole> = CONTENT_SURFACES.filter(
+  (role) => role !== "canvas",
+);
+
+/**
+ * Error and warning text keep their color: a red lightened to pass on a light card turns pink.
+ * In dark, the surfaces above the chat move closer to it instead, all by the same ratio so cards,
+ * menus and the bubble keep their order, just enough for that text to pass.
+ */
+function withStatusReadableDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  let ratio = 1;
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
+    const text = STATUS_TEXT_ROLES.has(role) ? parseThemeColor(colors[role]) : null;
+    if (!text) continue;
+    const textRgb = themeOklchToRgb(text.color);
+    for (const surfaceRole of surfaces) {
+      // The hover tone moves with the stack but does not set it: it ends a step above menus.
+      if (surfaceRole === "accentSurface") continue;
+      const surface = parseThemeColor(colors[surfaceRole])?.color;
+      if (!surface || surface.L <= canvasLightness) continue;
+      const surfaceRgb = themeOklchToRgb(surface);
+      if (
+        themeRelativeLuminance(surfaceRgb) >= themeRelativeLuminance(textRgb) ||
+        themeContrastRatio(textRgb, surfaceRgb) >= TEXT_CONTRAST_TARGET
+      ) {
+        continue;
+      }
+      const solved = solveOklchLightness(surface, [textRgb], TEXT_CONTRAST_TARGET, "darker");
+      ratio = Math.min(ratio, (solved.L - canvasLightness) / (surface.L - canvasLightness));
+    }
+  }
+  if (ratio >= 1) return colors;
+  const moved: Record<ThemeColorRole, string> = { ...colors };
+  for (const role of DARK_ELEVATED_SURFACES) {
+    const surface = parseThemeColor(colors[role]);
+    if (!surface || surface.color.L <= canvasLightness) continue;
+    const lightness = canvasLightness + (surface.color.L - canvasLightness) * Math.max(0, ratio);
+    moved[role] = formatOklchThemeColor({ ...surface.color, L: lightness }, surface.alpha);
+  }
+  return moved;
 }
 
 /**
@@ -1423,7 +1484,11 @@ function webTheme(
     variants: {
       ...theme.variants,
       ...(dark
-        ? { dark: withReadableText(withRaisedDarkSurfaces({ ...dark, ...darkOverrides })) }
+        ? {
+            dark: withReadableText(
+              withRaisedDarkSurfaces(withStatusReadableDarkSurfaces({ ...dark, ...darkOverrides })),
+            ),
+          }
         : {}),
     },
   };

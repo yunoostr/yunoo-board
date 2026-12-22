@@ -1230,7 +1230,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
     --secondary-label: #9a9ba5;
     --icon-muted: #9a9ba5;
     --accent: rgb(255 255 255 / 5%);
-    --message-surface: #303137;
+    --message-surface: #2f3036;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
