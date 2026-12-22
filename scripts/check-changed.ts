@@ -309,6 +309,17 @@ export const splitTests = (tests: Iterable<string>) => {
     nodeTests: all.filter((file) => NODE_TEST.test(file)),
   };
 };
+// Catalogs are JSON, so no changed source selects the tests that read them. A test reads an
+// app's catalogs when it names their folder (the server's push tests read mobile's), or, inside
+// that app, imports one or renders in another language.
+export const catalogApps = (files: ReadonlyArray<string>) =>
+  new Set(
+    files.flatMap((file) => /^apps\/([^/]+)\/src\/i18n\/translations\//.exec(file)?.[1] ?? []),
+  );
+export const readsCatalog = (file: string, source: string, app: string) =>
+  source.includes(`${app}/src/i18n/translations/`) ||
+  (file.startsWith(`apps/${app}/`) &&
+    /translations\/[\w-]+\.json|\{ locale: "(?!en")[\w-]+" \}/.test(source));
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A flag wins over its environment variable; either must be a positive integer.
@@ -514,6 +525,13 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   }
   // It reads files other than the ones beside it, so no changed file selects it.
   if (affected.includes("yunoo")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
+  const catalogs = catalogApps(files);
+  if (catalogs.size > 0) {
+    for (const file of yield* lines("ls-files", "*.test.ts", "*.test.tsx")) {
+      const source = yield* fs.readFileString(inRoot(file));
+      if ([...catalogs].some((app) => readsCatalog(file, source, app))) tests.add(file);
+    }
+  }
   const { vitestTests, nodeTests } = splitTests(tests);
 
   // React Compiler coverage compiles every client source file, so run only the
