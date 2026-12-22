@@ -70,9 +70,19 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotsOf: () => ({ environmentId, bots: [hugo], loaded: true }),
   useBotMemory: () => ({ data: null, error: null }) as never,
 }));
+const projectState = vi.hoisted(() => ({ scratch: false }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
   ...(await importOriginal()),
   useVisibleThreadShells: (() => shells) as never,
+  useProject: (() => ({
+    environmentId: "env",
+    id: "project",
+    title: projectState.scratch ? "No project" : "site-vitrine",
+    workspaceRoot: "/work/site-vitrine",
+    faviconPath: null,
+    projectIcon: { kind: "monogram", text: "SV", color: "amber" },
+    isScratch: projectState.scratch,
+  })) as never,
 }));
 vi.mock(import("~/state/inbox"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -107,4 +117,24 @@ it("lists the bot's threads, what waits for you from them, and says when it has 
 
   await screen.getByRole("button", { name: /Issues/ }).click();
   await expect.element(screen.getByText("No issues for Hugo.")).toBeInTheDocument();
+});
+
+it("puts the project's icon before its name on each thread, and says nothing for no project", async () => {
+  projectState.scratch = false;
+  await using screen = await render(
+    <BotPanel threadRef={scopeThreadRef(environmentId, "home" as ThreadId)} botId={hugo.id} />,
+  );
+  const row = screen.getByRole("button", { name: /Keyboard in the year tab/ });
+  await expect.poll(() => row.element().textContent).toContain("site-vitrine");
+  const icon = row.element().querySelector("[data-slot=project-monogram]");
+  const name = screen.getByText("site-vitrine", { exact: true }).element();
+  expect(icon?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  projectState.scratch = true;
+  await screen.rerender(
+    <BotPanel threadRef={scopeThreadRef(environmentId, "home" as ThreadId)} botId={hugo.id} />,
+  );
+  await expect.element(screen.getByText("Keyboard in the year tab")).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("No project");
+  expect(screen.container.querySelector("[data-slot=project-monogram]")).toBeNull();
 });

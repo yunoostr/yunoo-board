@@ -5,15 +5,29 @@ import {
   inboxRowText,
   isInboxItemRef,
 } from "@yunoo/client-runtime/state/inbox";
-import type { Bot, EnvironmentId } from "@yunoo/contracts";
+import { scopeProjectRef } from "@yunoo/client-runtime/environment";
+import type { Bot, EnvironmentId, ProjectId } from "@yunoo/contracts";
 import { part, plural, useGT } from "gt-react";
 
 import { cn } from "~/lib/utils";
+import { useProject } from "~/state/entities";
+import { ProjectFavicon } from "../ProjectFavicon";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
 import { environmentKey } from "./inbox.logic";
 import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
 import { inboxBouilleState } from "./inboxKind";
+
+/** The icon of the project the item's thread works on, before its name; none for no project. */
+function InboxThreadProjectIcon(props: { environmentId: EnvironmentId; projectId: ProjectId }) {
+  const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
+  if (project === null || project.isScratch) return null;
+  return (
+    <span aria-hidden className="flex shrink-0 self-center">
+      <ProjectFavicon project={project} className="size-3.5 shrink-0" />
+    </span>
+  );
+}
 
 function InboxRow(props: {
   entry: EnvironmentInboxItem;
@@ -54,10 +68,15 @@ function InboxRow(props: {
         />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">
-              {ticket === undefined || ticket.label === null
-                ? (ticket?.title ?? item.title)
-                : `${ticket.label} · ${ticket.title}`}
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              {ticket === undefined ? (
+                <InboxThreadProjectIcon environmentId={environmentId} projectId={item.projectId} />
+              ) : null}
+              <span className="min-w-0 truncate">
+                {ticket === undefined || ticket.label === null
+                  ? (ticket?.title ?? item.title)
+                  : `${ticket.label} · ${ticket.title}`}
+              </span>
             </span>
             <span className="shrink-0">
               <InboxAge createdAt={item.createdAt} />

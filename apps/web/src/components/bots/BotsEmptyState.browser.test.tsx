@@ -43,6 +43,7 @@ it("shows nothing in the sidebar until the bots are loaded", async () => {
       onRenameTitleChange: vi.fn(),
       onCommitRename: vi.fn(),
       onCancelRename: vi.fn(),
+      projectOf: vi.fn(() => null),
     },
     onCreateBot: vi.fn(),
     projectScope: null,

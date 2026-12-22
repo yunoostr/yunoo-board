@@ -4,6 +4,7 @@ import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import {
+  cloneElement,
   createContext,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -41,6 +42,7 @@ import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar, StillBotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
@@ -93,6 +95,15 @@ export interface BotThreadActions {
   onRenameTitleChange: (title: string) => void;
   onCommitRename: (threadRef: ScopedThreadRef, title: string) => void;
   onCancelRename: () => void;
+  /** The thread's project as the thread list shows it; null for a thread with no project. */
+  projectOf: (thread: BotThread) => BotThreadProject | null;
+}
+
+/** A thread's project, found the way the thread list finds it: its icon and its full name. */
+export interface BotThreadProject {
+  readonly project: ProjectFaviconProject;
+  readonly fallbacks: ReadonlyArray<ProjectFaviconProject>;
+  readonly name: string;
 }
 const BotThreadActionsContext = createContext<BotThreadActions | null>(null);
 
@@ -127,7 +138,14 @@ function BotThreadButton(props: {
       </div>
     );
   }
-  return (
+  const project = actions?.projectOf(thread) ?? null;
+  const waits = isWaiting(status, waited);
+  // One tooltip per row, on hover and keyboard focus: the project, then whom the thread waits on.
+  const tooltip = [
+    ...(project === null ? [] : [project.name]),
+    ...(waits ? waited.map((bot) => gt`Waiting on ${{ names: bot.name }}`) : []),
+  ].join("\n");
+  const button = (
     <button
       type="button"
       data-testid={props.testId ?? `sidebar-bot-thread-${thread.id}`}
@@ -148,11 +166,14 @@ function BotThreadButton(props: {
         "flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-0.5 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
         props.dimmed === true && "opacity-60",
       )}
-    >
+    />
+  );
+  const content = (
+    <>
       {/* Keeps the title in line with its neighbors when the thread has no status to show. */}
       <span className="flex min-w-3.5 shrink-0">
         <ThreadRowLeadingStatus thread={status} compact />
-      </span>
+      </span>{" "}
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{thread.title}</span>
         {props.orphanOf == null ? null : (
@@ -169,39 +190,62 @@ function BotThreadButton(props: {
             </span>
           </span>
         )}
-      </span>
-      {isWaiting(status, waited) ? (
-        <span className="ms-auto flex shrink-0 items-center gap-0.5">
-          {waited.map((bot) => (
-            <WaitedBotFace key={bot.id} environmentId={thread.environmentId} bot={bot} />
-          ))}
+      </span>{" "}
+      {project === null && !waits && props.trailing === undefined ? null : (
+        <span className="ms-auto flex shrink-0 items-center gap-1">
+          {project === null ? null : (
+            <span data-testid={`sidebar-bot-thread-project-${thread.id}`} className="flex shrink-0">
+              <span aria-hidden className="flex">
+                <ProjectFavicon
+                  project={project.project}
+                  fallbackProjects={project.fallbacks}
+                  className="size-4 shrink-0"
+                />
+              </span>
+              {/* Two projects can share initials: the name tells them apart to a screen reader. */}
+              <span className="sr-only">{project.name}</span>
+            </span>
+          )}{" "}
+          {waits ? (
+            <span className="flex shrink-0 items-center gap-0.5">
+              {waited.map((bot) => (
+                <WaitedBotFace key={bot.id} environmentId={thread.environmentId} bot={bot} />
+              ))}
+            </span>
+          ) : (
+            props.trailing
+          )}
         </span>
-      ) : props.trailing === undefined ? null : (
-        <span className="ms-auto flex shrink-0">{props.trailing}</span>
       )}
-    </button>
+    </>
+  );
+  return tooltip === "" ? (
+    cloneElement(button, {}, content)
+  ) : (
+    <SharedTooltipTrigger
+      render={button}
+      label={tooltip}
+      side="right"
+      className="whitespace-pre-line"
+    >
+      {content}
+    </SharedTooltipTrigger>
   );
 }
 
-/** The face of a bot the thread waits on, moving with that bot's mood; its name on hover. */
+/** The face of a bot the thread waits on, moving with that bot's mood; the row's tooltip names it. */
 function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
   const gt = useGT();
   const mood = useBotMood(botThreads(useVisibleThreadShells(), props.environmentId, props.bot.id));
-  const label = gt`Waiting on ${{ names: props.bot.name }}`;
   return (
-    <SharedTooltipTrigger
-      render={
-        <span
-          role="img"
-          aria-label={label}
-          data-testid={`sidebar-bot-thread-waited-${props.bot.id}`}
-          className="flex shrink-0"
-        />
-      }
-      label={label}
+    <span
+      role="img"
+      aria-label={gt`Waiting on ${{ names: props.bot.name }}`}
+      data-testid={`sidebar-bot-thread-waited-${props.bot.id}`}
+      className="flex shrink-0"
     >
       <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={20} state={mood} />
-    </SharedTooltipTrigger>
+    </span>
   );
 }
 

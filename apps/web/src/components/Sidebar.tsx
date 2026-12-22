@@ -290,7 +290,7 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
-import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import { type BotThreadProject, SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
@@ -1031,6 +1031,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectIconFallbacksByKey,
     projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
+  // The bot rows show a thread's project as the thread rows do: the same maps, and no Scratch.
+  const botThreadProjectOf = (thread: EnvironmentThreadShell): BotThreadProject | null => {
+    const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+    if (project === undefined || project.isScratch) return null;
+    return {
+      project,
+      fallbacks: projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? [],
+      name:
+        projectDisplayNameByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? project.title,
+    };
+  };
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -4021,6 +4032,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 onRenameTitleChange: setRenamingTitle,
                 onCommitRename: commitThreadRename,
                 onCancelRename: cancelThreadRename,
+                projectOf: botThreadProjectOf,
               }}
             />
           ) : null}

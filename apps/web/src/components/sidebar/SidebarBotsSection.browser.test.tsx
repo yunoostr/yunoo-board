@@ -2,6 +2,7 @@ import type { Bot, BotGroupId, BotId, EnvironmentId, ProjectId, ThreadId } from 
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
 
 import { render } from "../../../test/render";
 
@@ -103,6 +104,7 @@ const props = {
     onRenameTitleChange: vi.fn(),
     onCommitRename: vi.fn(),
     onCancelRename: vi.fn(),
+    projectOf: vi.fn(() => null),
   },
   onCreateBot: vi.fn(),
   projectScope: null,
@@ -413,7 +415,7 @@ it("shows a thread's status as one dot, and the face of the bot it waits on at t
     .element(row.getByTestId("sidebar-bot-thread-waited-camille"))
     .toHaveAccessibleName("Waiting on Camille");
   // One line: the title, no status word beside or under it.
-  expect(row.element().textContent).toBe("asking");
+  expect(row.element().textContent?.trim()).toBe("asking");
 });
 
 const rightClick = (element: Element) =>
@@ -817,4 +819,109 @@ it("names a bot's row with spaces between the state, the name, the time and the 
   await expect
     .element(screen.getByTestId("sidebar-bot-arthur"))
     .toHaveAccessibleName(/^1 waiting for you Arthur \S.* Which branch\?$/);
+});
+
+const projectNamed = (name: string, text: string, color: "amber" | "blue") => ({
+  project: {
+    environmentId: ENV,
+    workspaceRoot: `/work/${name}`,
+    title: name,
+    faviconPath: null,
+    projectIcon: { kind: "monogram" as const, text, color },
+  },
+  fallbacks: [],
+  name,
+});
+
+it("shows each thread's project at the end of its row, its full name read aloud and on focus", async () => {
+  reset();
+  // Same initials, told apart by their names.
+  const vitrine = projectNamed("site-vitrine", "SV", "amber");
+  const ventes = projectNamed("suivi-ventes", "SV", "blue");
+  shells.current = [
+    task("tarifs", { hasPendingUserInput: true }),
+    task("export", { hasPendingUserInput: true }),
+    task("note", { hasPendingUserInput: true }),
+  ];
+  await using screen = await render(
+    <SidebarProvider>
+      <SharedTooltipProvider>
+        <SidebarBotsSection
+          {...props}
+          threadActions={{
+            ...props.threadActions,
+            projectOf: (thread) =>
+              thread.id === "tarifs" ? vitrine : thread.id === "export" ? ventes : null,
+          }}
+        />
+      </SharedTooltipProvider>
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-tarifs"))
+    .toHaveAccessibleName("Awaiting Input tarifs site-vitrine");
+  await expect
+    .element(screen.getByTestId("sidebar-bot-thread-export"))
+    .toHaveAccessibleName("Awaiting Input export suivi-ventes");
+  // A thread with no project shows no icon.
+  expect(
+    screen.container.querySelector("[data-testid=sidebar-bot-thread-project-note]"),
+  ).toBeNull();
+  // The icon is 16 px and does not shrink.
+  const icon = screen
+    .getByTestId("sidebar-bot-thread-project-tarifs")
+    .element()
+    .querySelector("[data-slot=project-monogram]");
+  expect(icon?.className).toContain("size-4");
+  expect(icon?.className).toContain("shrink-0");
+  // Keyboard focus shows the name in the row's tooltip.
+  screen.getByTestId("sidebar-bot-fold-arthur").element().focus();
+  await userEvent.keyboard("{Tab}");
+  await expect.element(screen.getByTestId("sidebar-bot-thread-tarifs")).toHaveFocus();
+  // The tooltip renders outside the list, in the app's one shared popup.
+  await vi.waitFor(() =>
+    expect(
+      [...document.body.querySelectorAll("*")].some(
+        (element) =>
+          element.childElementCount === 0 &&
+          element.textContent === "site-vitrine" &&
+          !screen.container.contains(element),
+      ),
+    ).toBe(true),
+  );
+});
+
+it("keeps every task title aligned, with or without a status dot", async () => {
+  reset();
+  shells.current = [task("asking", { hasPendingUserInput: true }), task("finished")];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection {...props} />
+    </SidebarProvider>,
+  );
+  await showDone(screen);
+  const titleLeft = (id: string) =>
+    screen.getByText(id, { exact: true }).element().getBoundingClientRect().left;
+  await expect.element(screen.getByTestId("sidebar-bot-thread-finished")).toBeInTheDocument();
+  expect(titleLeft("finished")).toBe(titleLeft("asking"));
+});
+
+it("puts a pinned thread's project before the face of its bot", async () => {
+  reset();
+  const vitrine = projectNamed("site-vitrine", "SV", "amber");
+  shells.current = [];
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarBotsSection
+        {...props}
+        pinned={[task("pinned-one", { pinnedAt: "2026-12-22T08:00:00.000Z" }) as never]}
+        threadActions={{ ...props.threadActions, projectOf: () => vitrine }}
+      />
+    </SidebarProvider>,
+  );
+  const row = screen.getByTestId("sidebar-pinned-thread-pinned-one");
+  await expect.element(row).toBeInTheDocument();
+  const project = row.getByTestId("sidebar-bot-thread-project-pinned-one").element();
+  const face = row.getByRole("img", { name: "Arthur" }).element();
+  expect(project.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

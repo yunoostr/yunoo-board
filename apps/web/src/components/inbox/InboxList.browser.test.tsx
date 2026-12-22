@@ -1,10 +1,26 @@
 import { InboxItem, type EnvironmentId } from "@yunoo/contracts";
 import { Schema } from "effect";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { render } from "../../../test/render";
 import { InboxList } from "./InboxList";
+
+vi.mock(import("~/state/entities"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useProject: ((ref: { projectId: string } | null) =>
+    ref?.projectId === "p1"
+      ? {
+          environmentId: "env",
+          id: "p1",
+          title: "site-vitrine",
+          workspaceRoot: "/work/site-vitrine",
+          faviconPath: null,
+          projectIcon: { kind: "monogram", text: "SV", color: "amber" },
+          isScratch: false,
+        }
+      : null) as never,
+}));
 
 const decode = Schema.decodeSync(InboxItem);
 const environmentId = "env" as EnvironmentId;
@@ -129,4 +145,43 @@ it("shows a bot's report as its first line and an excerpt, without Markdown or f
   expect(text).toContain("New article B004");
   expect(text).toContain("Preview: acme.dev GZ 30 is repealed.");
   expect(text).not.toMatch(/\*\*|`|https:/);
+});
+
+it("puts the project's icon before the thread's name; none without a project", async () => {
+  const question = (id: string, projectId: string) =>
+    decode({
+      id,
+      threadId: `t-${id}`,
+      botId: null,
+      projectId,
+      title: `Title ${id}`,
+      summary: "",
+      createdAt: "2026-01-01T10:00:00.000Z",
+      readAt: null,
+      doneAt: null,
+      kind: "question",
+      requestId: "request",
+      responseCapability: "live",
+      questions: [],
+    });
+  await using screen = await render(
+    <InboxList
+      {...props}
+      done={false}
+      othersCount={0}
+      entries={[
+        { environmentId, item: question("a", "p1") },
+        { environmentId, item: question("b", "scratch") },
+      ]}
+    />,
+  );
+  const first = screen.getByTestId("inbox-item-a").element();
+  await expect.element(screen.getByText("Title a").first()).toBeInTheDocument();
+  const icon = first.querySelector("[data-slot=project-monogram]");
+  expect(icon?.compareDocumentPosition(screen.getByText("Title a").first().element())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(
+    screen.getByTestId("inbox-item-b").element().querySelector("[data-slot=project-monogram]"),
+  ).toBeNull();
 });
