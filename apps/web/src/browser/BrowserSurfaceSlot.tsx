@@ -8,6 +8,27 @@ import {
 } from "./browserSurfaceStore";
 import { observeResize } from "../lib/observeResize";
 
+// The webview's fixed layer sits outside the chat sheet, so it rounds the corners it shares with it.
+function resolveSlotCornerRadius(element: Element, rect: DOMRect, radius: number): number | string {
+  const sheet = element.closest('[data-slot="sidebar-inset"]');
+  const sheetRadius = sheet
+    ? Number.parseFloat(getComputedStyle(sheet).borderBottomRightRadius)
+    : 0;
+  if (!sheet || !(sheetRadius > radius)) return radius;
+  const frame = sheet.getBoundingClientRect();
+  const left = Math.abs(rect.left - frame.left) < 1;
+  const right = Math.abs(rect.right - frame.right) < 1;
+  const top = Math.abs(rect.top - frame.top) < 1;
+  const bottom = Math.abs(rect.bottom - frame.bottom) < 1;
+  const corner = (shared: boolean) => `${shared ? sheetRadius : radius}px`;
+  return [
+    corner(top && left),
+    corner(top && right),
+    corner(bottom && right),
+    corner(bottom && left),
+  ].join(" ");
+}
+
 export function BrowserSurfaceSlot(props: {
   readonly tabId: string;
   readonly visible: boolean;
@@ -50,6 +71,7 @@ export function BrowserSurfaceSlot(props: {
       const rect = element.getBoundingClientRect();
       const presentation = presentationRef.current;
       const zIndex = Math.max(presentation.zIndex, minZIndex);
+      const cornerRadius = resolveSlotCornerRadius(element, rect, presentation.cornerRadius);
       const presented = lease.present(
         {
           x: Math.round(rect.x),
@@ -58,7 +80,7 @@ export function BrowserSurfaceSlot(props: {
           height: Math.max(1, Math.round(rect.height)),
         },
         presentation.visible && rect.width > 0 && rect.height > 0,
-        presentation.cornerRadius,
+        cornerRadius,
         zIndex,
       );
       if (presentation.visible && !presented) {
@@ -72,7 +94,7 @@ export function BrowserSurfaceSlot(props: {
             height: Math.max(1, Math.round(rect.height)),
           },
           rect.width > 0 && rect.height > 0,
-          presentation.cornerRadius,
+          cornerRadius,
           zIndex,
         );
       }

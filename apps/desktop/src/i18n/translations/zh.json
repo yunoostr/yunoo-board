@@ -16,38 +16,38 @@
   "c973a2d6de7e9f96": "本次启动 Yunoo 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "e10be1c620eea40e": "正在回退到 Windows 后端，以便打开 Yunoo。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
-  "0153bc4de0ad3d15": "Another Yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's Yunoo home to each command. Then reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "0153bc4de0ad3d15": "另一个 Yunoo 服务器（例如后台服务）正在使用此数据目录，或已为它设置了旧版后台服务。请停止该服务器或尝试 `yunoo update`。如果旧版启动器无法更新，请运行 `yunoo service uninstall`，并按需用最新 CLI 的 `yunoo service install` 重新安装。如果缺少 `yunoo` 或版本过旧，请从 https://code.yunoo.dev/download 安装最新 CLI，并在每条命令中用 `--base-dir` 传入该服务的 Yunoo home。然后重新打开 Yunoo。你也可以设置单独的 YUNOO_HOME，并与正在运行的服务器配对。",
   "c60fbb02fbc4149b": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Yunoo 后台服务正在使用此 Yunoo home（PID ",
     ["pid"],
-    ", port ",
+    "，端口 ",
     ["port"],
-    ", version ",
+    "，版本 ",
     ["version"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。请用 `yunoo service uninstall` 停止它，并通过 `--base-dir` 传入此 Yunoo home，然后重新打开 Yunoo。你也可以设置单独的 YUNOO_HOME，并与正在运行的服务器配对。"
   ],
   "e1f4a4ac8e91a7f6": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Yunoo 后台服务正在使用此 Yunoo home（PID ",
     ["pid"],
-    ", port ",
+    "，端口 ",
     ["port"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。请用 `yunoo service uninstall` 停止它，并通过 `--base-dir` 传入此 Yunoo home，然后重新打开 Yunoo。你也可以设置单独的 YUNOO_HOME，并与正在运行的服务器配对。"
   ],
   "4011b30694610d99": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "另一个 Yunoo 服务器（例如 `yunoo serve`，或通过 SSH 启动的服务器）正在使用此 Yunoo home（PID ",
     ["pid"],
-    ", port ",
+    "，端口 ",
     ["port"],
-    ", version ",
+    "，版本 ",
     ["version"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。如果另一台机器上的 Yunoo 应用通过 SSH 启动了它，该应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止服务器并重新打开 Yunoo。你也可以设置单独的 YUNOO_HOME，并与正在运行的服务器配对。"
   ],
   "9ff08b239732af18": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "另一个 Yunoo 服务器（例如 `yunoo serve`，或通过 SSH 启动的服务器）正在使用此 Yunoo home（PID ",
     ["pid"],
-    ", port ",
+    "，端口 ",
     ["port"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。如果另一台机器上的 Yunoo 应用通过 SSH 启动了它，该应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止服务器并重新打开 Yunoo。你也可以设置单独的 YUNOO_HOME，并与正在运行的服务器配对。"
   ],
   "90ccaf218f2b1927": "设置屏幕录制",
   "bec9cd92b8557fb9": "设置辅助功能",
@@ -90,9 +90,9 @@
   "5fc83e63e028cfed": "浏览器预览",
   "9a977b37cce7d9ea": "未命名通行密钥",
   "8cfcc2b2943aae3e": "选择通行密钥",
-  "f06deb69236da244": "You're up to date",
-  "1464654ee1e131b5": [["appName"], " ", ["version"], " is the latest version."],
-  "e712630fd31d1a06": "Check for Updates…",
+  "f06deb69236da244": "已是最新版本",
+  "1464654ee1e131b5": [["appName"], " ", ["version"], " 是最新版本。"],
+  "e712630fd31d1a06": "检查更新…",
   "461d2709ee66419a": ["关于 ", ["appName"]],
   "87111169e6f002e4": "设置…",
   "4a68edd86ac8138e": "服务",
@@ -133,7 +133,7 @@
   "8a377dbaf8e3aa33": "最小化",
   "e70c04e71faf3b55": "缩放",
   "212f81a832f97856": "前置全部窗口",
-  "b6cdad5a66a21f36": "Help",
+  "b6cdad5a66a21f36": "帮助",
   "cfbdf75fdb0c8102": "自定义前端",
   "d2253ccaebe88862": "Yunoo 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
   "8186594f19285dea": "开发服务器 URL 或构建目录",

@@ -1,4 +1,7 @@
+import "~/index.css";
+
 import { type Bot, type BotId, EnvironmentId, ThreadId } from "@yunoo/contracts";
+import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -33,6 +36,7 @@ const hugo = {
 } satisfies Bot;
 const shells = vi.hoisted(() => ({
   botsLoaded: true,
+  botName: "Hugo",
   // Hugo's main chat, as the server names it.
   mainThreadId: "thread" as string | undefined,
 }));
@@ -47,6 +51,7 @@ vi.mock(import("../../state/bots"), async (importOriginal) => ({
         : [
             {
               ...hugo,
+              name: shells.botName,
               ...(shells.mainThreadId === undefined
                 ? {}
                 : { mainThreadId: shells.mainThreadId as ThreadId }),
@@ -63,18 +68,26 @@ import { scopeThreadRef } from "@yunoo/client-runtime/environment";
 import { render } from "../../../test/render";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
-import { ChatHeader } from "./ChatHeader";
+import { ChatHeader, useDetailsCardInline } from "./ChatHeader";
 import { useDraftBotId } from "./ComposerBotPicker";
 
 function header(
   title: string,
   threadBotId: BotId | null = null,
-  options: { autoOpenBotTab?: boolean; isServerThread?: boolean } = {},
+  options: {
+    autoOpenBotTab?: boolean;
+    isServerThread?: boolean;
+    botOpenIn?: ReactNode;
+    width?: number;
+  } = {},
 ) {
   return (
-    <>
+    <div
+      style={options.width === undefined ? undefined : { display: "flex", width: options.width }}
+    >
       <ChatHeader
         threadBotId={threadBotId}
+        {...(options.botOpenIn === undefined ? {} : { botOpenIn: options.botOpenIn })}
         autoOpenBotTab={options.autoOpenBotTab ?? true}
         activeThreadEnvironmentId={EnvironmentId.make("environment")}
         activeThreadId={ThreadId.make("thread")}
@@ -87,7 +100,7 @@ function header(
         onNewThreadInProject={() => {}}
       />
       <div tabIndex={0}>Outside rename</div>
-    </>
+    </div>
   );
 }
 
@@ -140,7 +153,7 @@ it("shows the bot and its Settings on the bot's main chat only", async () => {
   await expect.element(screen.getByRole("link", { name: "Bots" })).toHaveAttribute("href", "/bots");
   await expect
     .element(screen.getByRole("button", { name: "Thread actions for Fix the year tab" }))
-    .toHaveTextContent("Hugo");
+    .toHaveTextContent("Hugo\u200BTeam lead");
   await screen.getByRole("button", { name: "Settings" }).click();
   expect(screen.router?.state.location.pathname).toBe("/bots/environment/hugo/profile");
 
@@ -231,4 +244,66 @@ it("shows a bot draft's bot without its tab: a draft is a new task, never the ma
   await expect.element(screen.getByRole("link", { name: "Bots" })).toBeInTheDocument();
   expect(panel().surfaces).toEqual([]);
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
+});
+
+it("shows a bot's role whole or not at all, never cut", async () => {
+  resetPanel();
+  const roleFits = () => {
+    const line = document.querySelector("[data-bot-role-line]")!.getBoundingClientRect();
+    const role = document
+      .querySelector("[data-bot-role-line] > :last-child")!
+      .getBoundingClientRect();
+    if (role.top >= line.bottom) return false;
+    expect(role.right).toBeLessThanOrEqual(line.right + 0.5);
+    return true;
+  };
+  await using screen = await render(header("Year tab", hugo.id, { width: 900 }));
+  await expect.element(screen.getByText("Team lead")).toBeInTheDocument();
+  expect(roleFits()).toBe(true);
+
+  shells.botName = "Hugo, who keeps every release of the year tab on schedule";
+  await screen.rerender(header("Year tab", hugo.id, { width: 420 }));
+  await expect.element(screen.getByText(shells.botName)).toBeInTheDocument();
+  expect(roleFits()).toBe(false);
+  shells.botName = "Hugo";
+});
+
+it("carries Open in in the header of a bot's main chat only", async () => {
+  resetPanel();
+  const openIn = <button type="button">Open in editor</button>;
+  await using screen = await render(header("Year tab", hugo.id, { botOpenIn: openIn, width: 900 }));
+  await expect.element(screen.getByRole("button", { name: "Open in editor" })).toBeVisible();
+
+  shells.mainThreadId = "other";
+  await screen.rerender(header("Year tab", hugo.id, { botOpenIn: openIn, width: 900 }));
+  await expect
+    .element(screen.getByRole("button", { name: "Open in editor" }))
+    .not.toBeInTheDocument();
+});
+
+function DetailsCardPlacement(props: { readonly botId: BotId | null }) {
+  const inline = useDetailsCardInline(
+    EnvironmentId.make("environment"),
+    ThreadId.make("thread"),
+    props.botId,
+    true,
+  );
+  return <output>{inline ? "on the canvas" : "from the header"}</output>;
+}
+
+it("keeps a bot chat's details card off the canvas, even before the bots arrive", async () => {
+  resetPanel();
+  shells.botsLoaded = false;
+  await using bot = await render(<DetailsCardPlacement botId={hugo.id} />);
+  await expect.element(bot.getByRole("status")).toHaveTextContent("from the header");
+  shells.botsLoaded = true;
+  await bot.rerender(<DetailsCardPlacement botId={hugo.id} />);
+  await expect.element(bot.getByRole("status")).toHaveTextContent("from the header");
+
+  // A thread the bot launched, and a project thread, keep the card on the canvas.
+  shells.mainThreadId = "other";
+  await bot.rerender(<DetailsCardPlacement botId={hugo.id} />);
+  await expect.element(bot.getByRole("status")).toHaveTextContent("on the canvas");
+  await bot.rerender(<DetailsCardPlacement botId={null} />);
+  await expect.element(bot.getByRole("status")).toHaveTextContent("on the canvas");
 });
