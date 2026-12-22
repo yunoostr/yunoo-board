@@ -4,7 +4,7 @@ import { MessageSquareIcon } from "lucide-react";
 import { useRelativeTimeState } from "~/hooks/useRelativeTimeState";
 import { cn } from "~/lib/utils";
 import { BotAvatar } from "../bots/BotAvatar";
-import { Bouille, type BouilleState } from "../bots/Bouille";
+import { BadgedPicture, Bouille, type BouilleState } from "../bots/Bouille";
 
 export function InboxItemAvatar(props: {
   environmentId: EnvironmentId | null;
@@ -34,11 +34,13 @@ export function InboxItemAvatar(props: {
       className="shrink-0"
     />
   ) : (
-    <BotAvatar
-      environmentId={props.environmentId}
-      bot={props.bot}
-      className={cn("bg-muted", props.className)}
-    />
+    <BadgedPicture state={props.state} size={props.size}>
+      <BotAvatar
+        environmentId={props.environmentId}
+        bot={props.bot}
+        className={cn("bg-muted", props.className)}
+      />
+    </BadgedPicture>
   );
 }
 
