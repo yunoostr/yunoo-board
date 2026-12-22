@@ -113,12 +113,6 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
         (surface.host === undefined || typeof surface.host === "string") &&
         (surface.url === undefined || typeof surface.url === "string")
       );
-    case "workflow-run":
-      return (
-        typeof surface.environmentId === "string" &&
-        typeof surface.runId === "string" &&
-        typeof surface.title === "string"
-      );
     default:
       return false;
   }
@@ -165,7 +159,8 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
       storage: createJSONStorage(() =>
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
-      version: 3,
+      // 4 drops closed workflow-run tabs, which nothing reopens anymore.
+      version: 4,
       migrate: (persisted) => {
         const entries = (persisted as Partial<Pick<ClosedViewStoreState, "entries">> | null)
           ?.entries;

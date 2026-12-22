@@ -91,4 +91,31 @@ describe("closedViewStore", () => {
     expect(saved).not.toContain("private.example");
     expect(saved).not.toContain("Private page");
   });
+
+  it("drops a closed workflow run tab saved before those tabs were removed", async () => {
+    const publicId = useClosedViewStore.getState().remember(diff(refA));
+    const { storage, name } = useClosedViewStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      state: {
+        entries: [
+          {
+            id: "closed-run",
+            kind: "panel-tab",
+            threadRef: refA,
+            surface: {
+              id: "workflow-run:env-1:run-1",
+              kind: "workflow-run",
+              environmentId: "env-1",
+              runId: "run-1",
+              title: "Ship · review",
+            },
+          },
+          ...useClosedViewStore.getState().entries,
+        ] as ClosedViewEntry[],
+      },
+      version: 3,
+    });
+    await useClosedViewStore.persist.rehydrate();
+    expect(useClosedViewStore.getState().entries.map((entry) => entry.id)).toEqual([publicId]);
+  });
 });

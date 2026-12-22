@@ -167,7 +167,7 @@ It runs in the `release` environment and reads these secrets. Set them as **`rel
 | `ASC_API_KEY_ISSUER_ID`       | its Issuer ID                                                                          | iOS      |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | the Play service account's JSON key, the one EAS holds as `GOOGLE_SERVICE_ACCOUNT_KEY` | Android  |
 
-iOS also needs the repository variable `APPLE_TEAM_ID`, the one the desktop release signs with. `eas build` loads `app.config.ts` once before it fetches the EAS variables, with only the step's environment and the profile's `env`, so the signed iOS check needs the Team ID on the runner as `YUNOO_APPLE_TEAM_ID`. Before `eas build`, `.github/scripts/release-mobile-build.sh` loads the config the same way with `expo config`, because eas-cli hides expo's error behind `expo config --json exited with non-zero code: 1`.
+iOS also needs `APPLE_TEAM_ID`, the variable of the `release` environment the desktop release signs with. `eas build` loads `app.config.ts` once before it fetches the EAS variables, with only the step's environment and the profile's `env`, so the signed iOS check needs the Team ID on the runner as `YUNOO_APPLE_TEAM_ID`. Before `eas build`, `.github/scripts/release-mobile-build.sh` loads the config the same way with `expo config`, because eas-cli hides expo's error behind `expo config --json exited with non-zero code: 1`.
 
 And these variables of the EAS `preview` environment, which eas-cli loads on the runner (`sensitive` ones included, `secret` ones never):
 
