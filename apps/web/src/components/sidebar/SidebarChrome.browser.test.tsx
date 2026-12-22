@@ -17,20 +17,23 @@ vi.mock(import("../../state/environments"), async (original) => ({
   usePullRequestsSupported: () => true,
 }));
 
+import { useThreadUndoNotice } from "../../hooks/showThreadUndoNotice";
 import { SidebarChromeFooter } from "./SidebarChrome";
 
-async function footer(path: string, count: number) {
+// 208 px is the narrowest sidebar. The room above leaves the undo notice on screen.
+async function footer(path: string, count: number, width = 208) {
   state.count = count;
   return render(
     <SidebarProvider>
-      {/* The narrowest sidebar. */}
-      <div style={{ width: 208 }}>
+      <div style={{ width, marginTop: 64 }}>
         <SidebarChromeFooter />
       </div>
     </SidebarProvider>,
     { router: path },
   );
 }
+
+const box = (element: Element) => element.getBoundingClientRect();
 
 const labels = (container: HTMLElement) =>
   [...container.querySelectorAll('[data-sidebar="footer"] button')].map(
@@ -74,4 +77,36 @@ describe("sidebar footer", () => {
     expect(labels(screen.container)).toEqual(["Back", "Inbox, 3 waiting for you"]);
     await expect.element(screen.getByTestId("sidebar-inbox")).not.toHaveAttribute("aria-current");
   });
+
+  it.each([208, 256])(
+    "shows undo whole on a line above the icons at %i px, beside 99+ and Back",
+    async (width) => {
+      for (const path of ["/", "/pull-requests"]) {
+        await using screen = await footer(path, 120, width);
+        await document.fonts.ready;
+        const footerElement = screen.container.querySelector('[data-sidebar="footer"]')!;
+        const height = box(footerElement).height;
+        useThreadUndoNotice.setState({
+          notice: { action: "Archived", count: 3, undo: () => Promise.resolve() },
+        });
+        const notice = screen.getByTestId("sidebar-thread-undo");
+        await expect.element(notice).toBeVisible();
+        const line = box(notice.element());
+        const undo = box(notice.getByRole("button", { name: /undo/i }).element());
+        const summary = box(notice.getByText("Archived 3,").element());
+        // The button and the summary share the one line, whole.
+        for (const part of [undo, summary]) {
+          expect(part.top).toBeGreaterThanOrEqual(line.top);
+          expect(part.bottom).toBeLessThanOrEqual(line.bottom);
+          expect(part.left).toBeGreaterThanOrEqual(line.left);
+          expect(part.right).toBeLessThanOrEqual(line.right);
+        }
+        // Above the footer, laid over the list: the footer neither grows nor moves.
+        expect(line.bottom).toBeLessThanOrEqual(box(footerElement).top);
+        expect(box(footerElement).height).toBe(height);
+        await expect.element(screen.getByTestId("sidebar-inbox")).toHaveTextContent("99+");
+        useThreadUndoNotice.setState({ notice: null });
+      }
+    },
+  );
 });
