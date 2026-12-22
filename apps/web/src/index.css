@@ -1189,9 +1189,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
   --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-700);
+  /* Emerald and amber 800: their 700 is under 4.5:1 on the sidebar's hover and control surface. */
+  --success-foreground: #065f46;
   --warning: var(--color-amber-500);
-  /* Amber 800: amber 700 is 4.4:1 on the sidebar. */
   --warning-foreground: #92400e;
   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
   --update: var(--primary);

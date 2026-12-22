@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   BUILT_IN_THEMES,
   getStandardThemeColors,
+  THEME_TEXT_SURFACES,
   getThemeColorsForMode,
   getThemeModes,
   getCustomThemes,
@@ -355,40 +356,51 @@ describe("built-in palettes", () => {
     ),
   ];
 
-  it.each(palettes)("keeps text AA on the main surfaces of $name", ({ colors }) => {
+  // A translucent color shows what is under it: the canvas, or the sidebar for its own rows.
+  const over = (value: string, base: string): string => {
+    const hex = themeColorToHex(value)!;
+    const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
+    const channel = (color: string, index: number) =>
+      Number.parseInt(color.slice(1 + index * 2, 3 + index * 2), 16);
+    const under = asHex(base);
+    return `#${[0, 1, 2]
+      .map((index) =>
+        Math.round(channel(hex, index) * alpha + channel(under, index) * (1 - alpha))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+  };
+
+  it.each(palettes)("keeps text AA on every surface it is read on in $name", ({ mode, colors }) => {
+    const page = over(colors.canvas, mode === "dark" ? "#000000" : "#ffffff");
     const pairs = [
-      ...(["canvas", "surface", "surfaceRaised", "surfaceOverlay"] as const).flatMap((surface) =>
-        (["text", "textMuted", "placeholder", "secondaryLabel"] as const).map(
-          (text) => [text, surface] as const,
-        ),
+      ...THEME_TEXT_SURFACES.flatMap(([text, surfaces]) =>
+        surfaces.map((surface) => [text, surface] as const),
       ),
-      ["mutedForeground", "muted"],
       ["messageForeground", "messageSurface"],
       ["messageActionForeground", "messageAction"],
-      ...(
-        ["sidebar", "sidebarRowHover", "sidebarRowActive", "sidebarRowSelected"] as const
-      ).flatMap((surface) =>
-        (["sidebarForeground", "sidebarMutedForeground"] as const).map(
-          (text) => [text, surface] as const,
-        ),
-      ),
     ] as const;
     const failing = pairs
-      .map(([text, surface]) => ({
-        text,
-        surface,
-        ratio: contrastRatio(colors[text], colors[surface]),
-      }))
+      .map(([text, surface]) => {
+        const base = surface.startsWith("sidebar") && surface !== "sidebar" ? colors.sidebar : page;
+        const background = over(colors[surface], over(base, page));
+        return { text, surface, ratio: contrastRatio(over(colors[text], background), background) };
+      })
       .filter(({ ratio }) => ratio < 4.5);
     expect(failing).toEqual([]);
   });
 
+  const lighter = (first: string, second: string) =>
+    contrastRatio(first, "#000000") > contrastRatio(second, "#000000");
+
   it.each(palettes.filter(({ mode }) => mode === "dark"))(
-    "sets the chat a step above the sidebar in $name",
+    "sets the chat above the sidebar, and cards and menus above the chat, in $name",
     ({ colors }) => {
-      expect(contrastRatio(colors.canvas, "#000000")).toBeGreaterThan(
-        contrastRatio(colors.sidebar, "#000000"),
-      );
+      expect(lighter(colors.canvas, colors.sidebar)).toBe(true);
+      expect(lighter(colors.surface, colors.canvas)).toBe(true);
+      expect(lighter(colors.surfaceRaised, colors.canvas)).toBe(true);
+      expect(lighter(colors.surfaceOverlay, colors.canvas)).toBe(true);
     },
   );
 });

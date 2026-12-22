@@ -12,7 +12,7 @@ import {
   GROVE_THEME as SHARED_GROVE_THEME,
   IRIS_THEME as SHARED_IRIS_THEME,
   OCEAN_THEME as SHARED_OCEAN_THEME,
-  YUNOO_CHAT_THEME,
+  YUNOO_CHAT_THEME as SHARED_YUNOO_CHAT_THEME,
   YUNOO_LIGHT_THEME_COLORS,
   YUNOO_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
@@ -36,7 +36,7 @@ import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 
-export { YUNOO_CHAT_THEME, THEME_COLOR_ROLES };
+export { THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
 
 export const THEME_FILE_VERSION = 1 as const;
@@ -459,7 +459,7 @@ const ARDOISE_THEME_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
     chrome: "#ffffff",
     toolbar: "#ffffff",
     toolbarForeground: "#18181c",
-    toolbarBorder: "#e3e3e8",
+    toolbarBorder: "#d2d2d9",
     toolbarControl: "#ffffff",
     toolbarControlForeground: "#18181c",
     toolbarControlHover: "#f3f3f4",
@@ -1132,7 +1132,9 @@ function standardMutedThemeText(
 }
 
 function getDefaultThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return appearance === "dark" ? YUNOO_CHAT_THEME.variants!.dark! : YUNOO_CHAT_THEME.colors;
+  return appearance === "dark"
+    ? SHARED_YUNOO_CHAT_THEME.variants!.dark!
+    : SHARED_YUNOO_CHAT_THEME.colors;
 }
 
 export function updateThemeColorFamily(
@@ -1333,22 +1335,45 @@ export function updateThemeColorFamily(
   }
 }
 
-const SECONDARY_TEXT_SURFACES: ReadonlyArray<
-  readonly [ThemeColorRole, ReadonlyArray<ThemeColorRole>]
-> = [
-  ["textMuted", ["canvas", "surface", "surfaceRaised", "surfaceOverlay"]],
-  ["placeholder", ["canvas", "surface", "surfaceRaised", "surfaceOverlay"]],
-  ["secondaryLabel", ["canvas", "surface", "surfaceRaised", "surfaceOverlay"]],
-  [
-    "sidebarMutedForeground",
-    ["sidebar", "sidebarRowHover", "sidebarRowActive", "sidebarRowSelected"],
-  ],
+const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "canvas",
+  "surface",
+  "surfaceRaised",
+  "surfaceOverlay",
+  "secondary",
+  "muted",
+];
+const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
+  "sidebar",
+  "sidebarRowHover",
+  "sidebarRowActive",
+  "sidebarRowSelected",
+  "sidebarControlSurface",
 ];
 
-/** Moves secondary text just far enough to pass AA on every surface it sits on. */
-function withReadableSecondaryText(colors: ThemeColors): ThemeColors {
+/** Each text role and the surfaces it is read on. */
+export const THEME_TEXT_SURFACES: ReadonlyArray<
+  readonly [ThemeColorRole, ReadonlyArray<ThemeColorRole>]
+> = [
+  ...(
+    [
+      "text",
+      "textMuted",
+      "placeholder",
+      "secondaryLabel",
+      "mutedForeground",
+      "errorForeground",
+      "warningForeground",
+    ] as const
+  ).map((role) => [role, CONTENT_SURFACES] as const),
+  ["sidebarForeground", SIDEBAR_SURFACES],
+  ["sidebarMutedForeground", SIDEBAR_SURFACES],
+];
+
+/** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
+function withReadableText(colors: ThemeColors): ThemeColors {
   const readable: Record<ThemeColorRole, string> = { ...colors };
-  for (const [role, surfaces] of SECONDARY_TEXT_SURFACES) {
+  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
     readable[role] = surfaces.reduce(
       (color, surface) => readableThemeColorOn(color, colors[surface], 4.5),
       colors[role],
@@ -1357,22 +1382,55 @@ function withReadableSecondaryText(colors: ThemeColors): ThemeColors {
   return readable;
 }
 
+// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards.
+const DARK_CARD_STEP = 0.035;
+const DARK_MENU_STEP = 0.02;
+
+function withLightnessAtLeast(color: string, lightness: number): string {
+  const parsed = parseThemeColor(color);
+  if (!parsed || parsed.color.L >= lightness) return color;
+  return formatOklchThemeColor({ ...parsed.color, L: lightness }, parsed.alpha);
+}
+
+/** In dark, cards and menus never sit below the chat: no black card on a gray chat. */
+function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
+  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
+  const surfaceRaised = withLightnessAtLeast(
+    colors.surfaceRaised,
+    canvasLightness + DARK_CARD_STEP,
+  );
+  const cardLightness = parseThemeColor(surfaceRaised)?.color.L ?? 0;
+  return {
+    ...colors,
+    surface: withLightnessAtLeast(colors.surface, canvasLightness + DARK_CARD_STEP),
+    surfaceRaised,
+    surfaceOverlay: withLightnessAtLeast(colors.surfaceOverlay, cardLightness + DARK_MENU_STEP),
+  };
+}
+
 /**
- * The web and desktop version of a shared palette: readable secondary text, and in dark a
- * sidebar a step below the chat. The mobile app keeps the shared palettes.
+ * The web and desktop version of a shared palette: readable text, and in dark cards and menus
+ * above the chat. The mobile app keeps the shared palettes.
  */
-function webTheme(theme: ThemeDefinition, darkSidebar: Partial<ThemeColors>): ThemeDefinition {
+function webTheme(
+  theme: ThemeDefinition,
+  darkOverrides: Partial<ThemeColors> = {},
+): ThemeDefinition {
   const dark = theme.variants?.dark;
   return {
     ...theme,
-    colors: withReadableSecondaryText(theme.colors),
+    colors: withReadableText(theme.colors),
     variants: {
       ...theme.variants,
-      ...(dark ? { dark: withReadableSecondaryText({ ...dark, ...darkSidebar }) } : {}),
+      ...(dark
+        ? { dark: withReadableText(withRaisedDarkSurfaces({ ...dark, ...darkOverrides })) }
+        : {}),
     },
   };
 }
 
+export const YUNOO_CHAT_THEME = webTheme(SHARED_YUNOO_CHAT_THEME);
+// In dark, the shared palettes put these sidebars above the chat; here they sit a step below.
 export const GROVE_THEME = webTheme(SHARED_GROVE_THEME, {
   sidebar: "oklch(0.221865 0.032827 160.944)",
   sidebarControlSurface: "oklch(0.344667 0.024549 163.654)",
