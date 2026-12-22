@@ -113,6 +113,13 @@ export function useInboxBadgeCount(): number {
   return useAtomValue(inboxBadgeCountAtom);
 }
 
+const inboxLoadedAtom = Atom.map(environmentInboxAtom, ({ loaded }) => loaded);
+
+/** Whether every connected environment has sent its list. */
+export function useInboxLoaded(): boolean {
+  return useAtomValue(inboxLoadedAtom);
+}
+
 /** What the owner typed for an item whose send failed, until it is opened again. */
 const restoredDrafts = new Map<string, InboxDraft>();
 const draftKey = (environmentId: EnvironmentId, id: string) => `${environmentId}/${id}`;

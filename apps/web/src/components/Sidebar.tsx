@@ -99,7 +99,13 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
+import {
+  type AnyRouter,
+  type HistoryState,
+  useLocation,
+  useMatches,
+  useRouter,
+} from "@tanstack/react-router";
 
 import {
   isAtomCommandInterrupted,
@@ -1131,10 +1137,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const acknowledgeWoke = useAcknowledgeThreadWoke();
   // A Settings or Usage modal keeps the thread behind it current.
   const routeTarget = useShownThreadRouteTarget().shownTarget;
-  // Read matches, not location, so this agrees with the params routeTarget reads.
-  const routeUtilityPathname = useMatches({
-    select: (matches) =>
-      matches.find((match) => isSidebarUtilityPage(match.pathname))?.pathname ?? null,
+  // Read location, not matches: until a utility page's chunk loads, the matches
+  // and routeTarget's params still name the thread it was opened from.
+  const routeUtilityPathname = useLocation({
+    select: (location) => (isSidebarUtilityPage(location.pathname) ? location.pathname : null),
   });
   const routeDraftThread = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
@@ -1286,12 +1292,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // still a route, so returning to the previous thread counts as a new route;
   // null is left for Settings' gap.
   const routeRevealKey =
-    routeRowThreadKey ??
-    (routeTarget?.kind === "draft"
-      ? `draft:${routeTarget.draftId}`
-      : routeUtilityPathname === null
-        ? null
-        : `page:${routeUtilityPathname}`);
+    routeUtilityPathname !== null
+      ? `page:${routeUtilityPathname}`
+      : (routeRowThreadKey ??
+        (routeTarget?.kind === "draft" ? `draft:${routeTarget.draftId}` : null));
 
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
