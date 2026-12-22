@@ -11,7 +11,7 @@ import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { Image, View, type TextInputInstance } from "react-native";
+import { View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText, AppTextInput } from "../../components/ui/AppText";
@@ -38,9 +38,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
 
 const BOUILLE_SIZES = [24, 40, 96] as const;
-// A stand-in for an uploaded bot photo.
+// A stand-in for an uploaded bot photo: a 24 px opaque portrait.
 const CATALOG_PHOTO =
-  Image.resolveAssetSource(require("../../../assets/android-icon-foreground-prod.png"))?.uri ?? "";
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAmUlEQVR42mO0yTvBQA3Awsr8Z9Qgigya7v4GmZu5UwSXSiZW5j+4EJopEHNxKcZp0CSXD1htnuTygQSDeh2/4PFvr+MXTC1kBjamLpobxDJgBmEP7IkX8QX2xItfSIj+aVewR/+0K9ijH19gz77+JlVTBE2ElZmsLLLg1gvUoCEur61e+orUdBAaLUad3A/XPmoQyQYxkW0QAMVYijjM4vUzAAAAAElFTkSuQmCC";
 const BOUILLE_STATE_OPTIONS = BOUILLE_STATES.map((value) => ({ value, label: value }));
 const BOUILLE_PLAY_MS = 6000;
 
@@ -345,6 +345,8 @@ export function ComponentCatalogScreen() {
                     count={3}
                   />
                 ))}
+              </View>
+              <View className="flex-row items-end gap-6">
                 {BOUILLE_SIZES.map((size) => (
                   <Bouille
                     key={`photo-${size}`}

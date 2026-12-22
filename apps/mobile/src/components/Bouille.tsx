@@ -25,7 +25,7 @@ import {
   TEAR,
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
-import { type ComponentType, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useState } from "react";
 import { Pressable } from "react-native";
 import Animated, {
   Easing,
@@ -82,30 +82,43 @@ const BADGE_POP = {
 };
 
 /**
- * The status badge; nothing while idle. Stays mounted across states so a change of state can pop
- * it in (scale 0.4 to 1 with an overshoot); a bouille appears in its state as is.
+ * The status badge; nothing while idle. A change to a shown state pops it in (scale 0.4 to 1 with
+ * an overshoot).
  */
 function Badge(props: { state: BouilleState; size: number; count: number | undefined }) {
   const { state } = props;
-  const pop = useSharedValue(1);
-  const previous = useRef(state);
-  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts a Reanimated animation on a change of state
+  // A bouille appears in its state as is; only a later change pops.
+  const [shown, setShown] = useState(state);
+  const [pop, setPop] = useState(false);
+  if (shown !== state) {
+    setShown(state);
+    setPop(state !== "idle");
+  }
+  if (state === "idle") return null;
+  // Remounted per state, so its first frame is already the first frame of the pop.
+  return <BadgeMark key={state} state={state} size={props.size} count={props.count} pop={pop} />;
+}
+
+function BadgeMark(props: {
+  state: Exclude<BouilleState, "idle">;
+  size: number;
+  count: number | undefined;
+  pop: boolean;
+}) {
+  const { state } = props;
+  const progress = useSharedValue(props.pop ? 0 : 1);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts a Reanimated animation when the badge mounts popping
   useEffect(() => {
-    const from = previous.current;
-    previous.current = state;
-    if (from === state || state === "idle") return;
-    pop.set(0);
-    pop.set(withTiming(1, BADGE_POP));
-  }, [pop, state]);
+    if (props.pop) progress.set(withTiming(1, BADGE_POP));
+  }, [progress, props.pop]);
   const animatedProps = useAnimatedProps(() => {
-    const p = pop.get();
+    const p = progress.get();
     const scale = 0.4 + 0.6 * p;
     return {
       matrix: around(BADGE_CIRCLE.cx, BADGE_CIRCLE.cy, scale, scale),
       opacity: Math.min(1, p),
     };
   });
-  if (state === "idle") return null;
   const count = badgeCount(state, props.count);
   return (
     <AnimatedG animatedProps={animatedProps}>

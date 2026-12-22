@@ -40,7 +40,8 @@ export const BADGES = {
   error: "#ff5d5d",
 } as const;
 
-export const BADGE_CIRCLE = { cx: 82, cy: 82, r: 21 } as const;
+// Kept inside the 100-unit box: the native SVG on iOS and Android clips what overflows it.
+export const BADGE_CIRCLE = { cx: 79, cy: 79, r: 21 } as const;
 
 /**
  * Masks the face around the badge: a gap of 6 units where the face is not drawn, so the page shows
@@ -182,24 +183,24 @@ const SYMBOL_STROKE = {
 } as const;
 
 export const BADGE_SYMBOLS = {
-  working: [71.5, 82, 92.5].map((cx): BouilleShape => ({
+  working: [68.5, 79, 89.5].map((cx): BouilleShape => ({
     tag: "circle",
-    props: { cx, cy: 82, r: 3, fill: SYMBOL_INK },
+    props: { cx, cy: 79, r: 3, fill: SYMBOL_INK },
   })),
   waiting: [
     {
       tag: "path",
       props: {
-        d: "M75.7 77.1 Q76.05 70.8 82 70.8 Q88.3 70.8 87.95 76.4 Q87.6 79.55 82 82 L82 84.8",
+        d: "M72.7 74.1 Q73.05 67.8 79 67.8 Q85.3 67.8 84.95 73.4 Q84.6 76.55 79 79 L79 81.8",
         ...SYMBOL_STROKE,
       },
     },
-    { tag: "circle", props: { cx: 82, cy: 90.75, r: 2.3, fill: SYMBOL_INK } },
+    { tag: "circle", props: { cx: 79, cy: 87.75, r: 2.3, fill: SYMBOL_INK } },
   ],
-  done: [{ tag: "path", props: { d: "M73.25 82 L79.9 89 L91.45 75", ...SYMBOL_STROKE } }],
+  done: [{ tag: "path", props: { d: "M70.25 79 L76.9 86 L88.45 72", ...SYMBOL_STROKE } }],
   error: [
-    { tag: "path", props: { d: "M82 71.5 L82 83.05", ...SYMBOL_STROKE } },
-    { tag: "circle", props: { cx: 82, cy: 90.05, r: 2.45, fill: SYMBOL_INK } },
+    { tag: "path", props: { d: "M79 68.5 L79 80.05", ...SYMBOL_STROKE } },
+    { tag: "circle", props: { cx: 79, cy: 87.05, r: 2.45, fill: SYMBOL_INK } },
   ],
 } as const satisfies Record<Exclude<BouilleState, "idle">, ReadonlyArray<BouilleShape>>;
 

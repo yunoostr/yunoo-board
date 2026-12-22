@@ -15,9 +15,14 @@ const inBadge = (x: number, y: number) =>
 
 describe("bouille badge", () => {
   it("sits at the bottom right, cut out of the face by a 6-unit gap", () => {
-    expect(BADGE_CIRCLE).toEqual({ cx: 82, cy: 82, r: 21 });
-    expect(BADGE_CUTOUT.circle).toEqual({ cx: 82, cy: 82, r: 27 });
+    expect(BADGE_CIRCLE).toEqual({ cx: 79, cy: 79, r: 21 });
+    expect(BADGE_CUTOUT.circle).toEqual({ cx: 79, cy: 79, r: 27 });
     expect(SYMBOL_MIN_SIZE).toBe(20);
+  });
+
+  it("stays inside the 100-unit box, which the native SVG on iOS and Android clips", () => {
+    expect(BADGE_CIRCLE.cx + BADGE_CIRCLE.r).toBeLessThanOrEqual(100);
+    expect(BADGE_CIRCLE.cy + BADGE_CIRCLE.r).toBeLessThanOrEqual(100);
   });
 
   it("draws every symbol and the count inside the badge", () => {
