@@ -23,6 +23,7 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
 }));
 
 const decode = Schema.decodeSync(InboxItem);
+const encodeItem = Schema.encodeSync(InboxItem);
 const environmentId = "env" as EnvironmentId;
 const row = (id: string, readAt: string | null, extra: object = {}) =>
   decode({
@@ -172,6 +173,16 @@ it("puts the project's icon before the thread's name; none without a project", a
       entries={[
         { environmentId, item: question("a", "p1") },
         { environmentId, item: question("b", "scratch") },
+        // What the server sends for a thread with no issue nor pull request: the thread as ticket.
+        {
+          environmentId,
+          item: decode({
+            ...encodeItem(question("c", "p1")),
+            ticket: { source: "thread", key: "t-c", label: null, title: "Title c", url: null },
+          }),
+        },
+        // An item about a pull request names it, not the thread: no project icon there.
+        { environmentId, item: row("d", null, { projectId: "p1" }) },
       ]}
     />,
   );
@@ -181,7 +192,9 @@ it("puts the project's icon before the thread's name; none without a project", a
   expect(icon?.compareDocumentPosition(screen.getByText("Title a").first().element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  expect(
-    screen.getByTestId("inbox-item-b").element().querySelector("[data-slot=project-monogram]"),
-  ).toBeNull();
+  const iconIn = (id: string) =>
+    screen.getByTestId(`inbox-item-${id}`).element().querySelector("[data-slot=project-monogram]");
+  expect(iconIn("b")).toBeNull();
+  expect(iconIn("c")).not.toBeNull();
+  expect(iconIn("d")).toBeNull();
 });

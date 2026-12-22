@@ -69,7 +69,8 @@ function InboxRow(props: {
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
             <span className="flex min-w-0 items-baseline gap-1.5">
-              {ticket === undefined ? (
+              {/* Before the thread's name only: an issue or a pull request names itself. */}
+              {ticket === undefined || ticket.source === "thread" ? (
                 <InboxThreadProjectIcon environmentId={environmentId} projectId={item.projectId} />
               ) : null}
               <span className="min-w-0 truncate">

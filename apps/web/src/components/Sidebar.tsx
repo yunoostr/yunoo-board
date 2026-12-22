@@ -263,7 +263,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "./Sidebar.snooze";
-import { ProjectFavicon } from "./ProjectFavicon";
+import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -440,6 +440,8 @@ const REVEAL_ROW_CLASS_NAME =
 const SETTLED_SHELF_EXPANDED_KEY = "yunoo:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "yunoo:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "yunoo:sidebar:working-expanded";
+// One empty list for every project without fallbacks, so a row's icon keeps its props between renders.
+const NO_PROJECT_ICON_FALLBACKS: ReadonlyArray<ProjectFaviconProject> = [];
 const LOOSE_THREADS_EXPANDED_KEY = "yunoo:sidebar:loose-threads-expanded";
 
 const inboxReturns = createInboxReturnTracker();
@@ -1037,7 +1039,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (project === undefined || project.isScratch) return null;
     return {
       project,
-      fallbacks: projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? [],
+      fallbacks:
+        projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+        NO_PROJECT_ICON_FALLBACKS,
       name:
         projectDisplayNameByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? project.title,
     };

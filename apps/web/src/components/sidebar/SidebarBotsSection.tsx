@@ -195,13 +195,12 @@ function BotThreadButton(props: {
         <span className="ms-auto flex shrink-0 items-center gap-1">
           {project === null ? null : (
             <span data-testid={`sidebar-bot-thread-project-${thread.id}`} className="flex shrink-0">
-              <span aria-hidden className="flex">
-                <ProjectFavicon
-                  project={project.project}
-                  fallbackProjects={project.fallbacks}
-                  className="size-4 shrink-0"
-                />
-              </span>
+              {/* Hidden from screen readers in each of its forms: the name below says it. */}
+              <ProjectFavicon
+                project={project.project}
+                fallbackProjects={project.fallbacks}
+                className="size-4 shrink-0"
+              />
               {/* Two projects can share initials: the name tells them apart to a screen reader. */}
               <span className="sr-only">{project.name}</span>
             </span>
@@ -262,7 +261,9 @@ function BotTaskRow(props: {
   const setTaskOpen = useBotListStore((state) => state.setTaskOpen);
   const open = chosen ?? children.some(threadNeedsDecision);
   return (
-    <li className="list-none">
+    // A bot can list hundreds of tasks: the rows off screen skip their style and layout, as the
+    // thread list's do. The hint is a one-line row; "auto" keeps a taller row's height once seen.
+    <li className="list-none [content-visibility:auto] [contain-intrinsic-size:auto_--spacing(7)]">
       <div className="relative flex items-center">
         <div className="min-w-0 flex-1">
           <BotThreadButton
