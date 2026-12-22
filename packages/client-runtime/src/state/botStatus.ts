@@ -127,14 +127,17 @@ export function latestBotMessage(threads: ReadonlyArray<BotThread>): {
   readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
   readonly at: string;
 } | null {
-  let latest: ReturnType<typeof latestBotMessage> = null;
+  let latest: OrchestrationV2LatestVisibleMessageSummary | null = null;
   for (const thread of threads) {
     const message = thread.source.latestVisibleMessage;
     if (message === null) continue;
-    const at = DateTime.formatIso(message.updatedAt);
-    if (latest === null || at > latest.at) latest = { text: message.text, role: message.role, at };
+    if (latest === null || DateTime.isGreaterThan(message.updatedAt, latest.updatedAt)) {
+      latest = message;
+    }
   }
-  return latest;
+  return latest === null
+    ? null
+    : { text: latest.text, role: latest.role, at: DateTime.formatIso(latest.updatedAt) };
 }
 
 /** What follows the state on a bot's row: the last message on one line, or its role when it has none to lead. */
@@ -148,10 +151,12 @@ export function botLineMessage(input: {
 }
 
 /** The local calendar day of a time, as the UTC midnight of that date: days apart stay whole across DST. */
+// ponytail: the zone is read once; a machine that changes time zone gets it at the next start.
+const localZone = DateTime.zoneMakeLocal();
 const localDay = (time: number) =>
-  Date.parse(
-    DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(time), DateTime.zoneMakeLocal())),
-  );
+  Date.parse(DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(time), localZone)));
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
 /** "10:42" today, then yesterday, the weekday for the last week, the date beyond. */
 export function formatBotTime(input: {
@@ -163,8 +168,16 @@ export function formatBotTime(input: {
   const at = Date.parse(input.at);
   if (Number.isNaN(at)) return "";
   const days = Math.round((localDay(input.now) - localDay(at)) / 86_400_000);
-  const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(input.locale, options).format(at);
+  const format = (options: Intl.DateTimeFormatOptions) => {
+    // A sidebar formats a time per bot on each render: one formatter per locale and shape.
+    const key = `${input.locale ?? ""}|${JSON.stringify(options)}`;
+    let formatter = dateFormatters.get(key);
+    if (formatter === undefined) {
+      formatter = new Intl.DateTimeFormat(input.locale, options);
+      dateFormatters.set(key, formatter);
+    }
+    return formatter.format(at);
+  };
   if (days <= 0) return format({ hour: "numeric", minute: "2-digit" });
   if (days === 1) return input.yesterday;
   if (days < 7) return format({ weekday: "short" });
