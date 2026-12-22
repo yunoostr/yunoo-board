@@ -54,7 +54,7 @@ const STANDARD_THEME_PREVIEW_COLORS: Record<
     canvas: "#212226",
     surface: "#2a2b30",
     accentSurface: "#2c2d31",
-    messageSurface: "#2f3036",
+    messageSurface: "#303137",
   },
 };
 
