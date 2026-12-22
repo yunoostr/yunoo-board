@@ -57,6 +57,7 @@ const LABELS = {
     close: "Close",
     details: "Details",
     hideOneHour: "1 hour",
+    inbox: "Inbox",
     tasks: { decision: ["Juno,", "Review PR #42"], working: ["Milo,", "Date picker years"] },
     workRow: "1 thread",
   },
@@ -67,6 +68,7 @@ const LABELS = {
     close: "Fermer",
     details: "Détails",
     hideOneHour: "1 heure",
+    inbox: "Boîte de réception",
     tasks: {
       decision: ["Juno,", "Relire la PR #42"],
       working: ["Milo,", "Années du sélecteur de date"],
@@ -277,7 +279,7 @@ await backToBots();
 
 async function inbox() {
   await sleep(2000);
-  await press("Inbox", isTab);
+  await press(LABELS.inbox, isTab);
   await sleep(2000);
   if (nodes().some((node) => labelOf(node) === LABELS.notifications)) {
     await press(LABELS.notifications, isButton);
