@@ -83,15 +83,24 @@ function parseMailtoAddress(rawUrl: string): Option.Option<string> {
   }
 }
 
+const macosWindowButtonsOffsets = new WeakMap<Electron.BrowserWindow, number>();
+
 function syncMacosWindowButtons(window: Electron.BrowserWindow): void {
   if (window.isDestroyed() || window.isFullScreen()) return;
+  const offset = macosWindowButtonsOffsets.get(window) ?? 0;
   window.setWindowButtonPosition({
     x: 16,
     y: Math.round(
-      (WORKSPACE_TOPBAR_HEIGHT * window.webContents.getZoomFactor()) / 2 -
+      (WORKSPACE_TOPBAR_HEIGHT / 2 + offset) * window.webContents.getZoomFactor() -
         MACOS_WINDOW_BUTTON_RADIUS,
     ),
   });
+}
+
+export function setMacosWindowButtonsOffset(window: Electron.BrowserWindow, offset: number): void {
+  if (!Number.isFinite(offset)) return;
+  macosWindowButtonsOffsets.set(window, Math.min(Math.max(offset, 0), WORKSPACE_TOPBAR_HEIGHT));
+  syncMacosWindowButtons(window);
 }
 
 const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linux

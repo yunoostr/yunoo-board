@@ -3,6 +3,7 @@ import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -13,6 +14,7 @@ import { useLocation, useMatches, useRouter, type AnyRouter } from "@tanstack/re
 import { moveWorkspaceFocus, workspaceAreaProps } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { isElectron } from "../env";
+import { observeResize } from "../lib/observeResize";
 import {
   releaseThreadUndoShortcut,
   threadUndoClaimsShortcut,
@@ -318,6 +320,31 @@ function registerAppShellCommands(router: AnyRouter, shellElement: Element): () 
   };
 }
 
+// The frame above the sheet still moves the window. Its height is the sheet's top inset, which
+// the macOS window buttons follow once the collapsed sidebar no longer sits under them.
+function SheetFrameDragStrip() {
+  const { state } = useSidebar();
+  const stripRef = useRef<HTMLDivElement>(null);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- keeps the native macOS window buttons on the sheet's top edge while the sidebar is collapsed
+  useEffect(() => {
+    const strip = stripRef.current;
+    const setWindowButtonsOffset = macosDesktopBridge()?.setWindowButtonsOffset;
+    if (strip === null || typeof setWindowButtonsOffset !== "function") return;
+    const sync = () => {
+      void setWindowButtonsOffset(state === "collapsed" ? strip.offsetHeight : 0);
+    };
+    sync();
+    return observeResize([strip], sync);
+  }, [state]);
+  return (
+    <div
+      ref={stripRef}
+      aria-hidden
+      className="drag-region fixed inset-x-0 top-0 hidden h-(--workspace-sheet-inset) md:block"
+    />
+  );
+}
+
 function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
   const gt = useGT();
   const router = useRouter();
@@ -478,6 +505,8 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
+        {/* Before the sidebar, so its rail's no-drag box is applied after this drag box. */}
+        {isElectron ? <SheetFrameDragStrip /> : null}
         {showSidebar ? (
           <>
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
@@ -507,13 +536,6 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
-        {isElectron ? (
-          // The frame above the sheet still moves the window.
-          <div
-            aria-hidden
-            className="drag-region fixed inset-x-0 top-0 hidden h-(--workspace-sheet-inset) md:block"
-          />
-        ) : null}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}
