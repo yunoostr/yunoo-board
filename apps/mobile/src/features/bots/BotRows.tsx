@@ -11,7 +11,8 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { cn } from "../../lib/cn";
 import type { DirectoryBot } from "../../state/bot-directory.logic";
 import { serverEnvironment } from "../../state/server";
-import { botFaceIsStale, botLine, formatBotTime } from "./bots-list.logic";
+import { botLine, botLineMessage, formatBotTime } from "@yunoo/client-runtime/state/botStatus";
+import { botFaceIsStale } from "./bots-list.logic";
 
 const ROW_FACE_SIZE = 40;
 
@@ -63,15 +64,16 @@ function useBotLead(entry: DirectoryBot) {
   }
 }
 
-/** What follows the state: the last message, or the bot's role when there is nothing else. */
-function botLineMessage(entry: DirectoryBot, lead: object | null) {
-  const written = entry.latestMessage?.text.trim().replace(/\s+/g, " ") ?? "";
-  return written || (lead === null ? entry.bot.role.trim() : "");
-}
+const entryLineMessage = (entry: DirectoryBot, lead: object | null) =>
+  botLineMessage({
+    message: entry.latestMessage?.text ?? null,
+    role: entry.bot.role,
+    hasLead: lead !== null,
+  });
 
 function StatusLine(props: { readonly entry: DirectoryBot }) {
   const lead = useBotLead(props.entry);
-  const message = botLineMessage(props.entry, lead);
+  const message = entryLineMessage(props.entry, lead);
   return (
     <Text numberOfLines={1} className="text-[15px] text-foreground-muted">
       {lead ? <Text className={lead.className}>{lead.text}</Text> : null}
@@ -125,7 +127,7 @@ function useBotRowLabel(input: {
     entry.bot.name,
     input.showEnvironment ? entry.environmentLabel : "",
     lead?.text ?? "",
-    botLineMessage(entry, lead),
+    entryLineMessage(entry, lead),
     time ?? "",
     entry.unread ? gt({ context: "a bot's last message was not read" })`Unread` : "",
     decisions > 0

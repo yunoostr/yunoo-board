@@ -20995,13 +20995,37 @@
   "30926fb78ab7cdc4": ["En attente de ", ["names"]],
   "0c87009eb7a34e58": ["Masquer les fils sous ", ["title"]],
   "896fb9661bf29a60": ["Afficher les fils sous ", ["title"]],
+  "df477f3387ddf517": "En cours",
+  "c7ea26b0260c41e1": "À vous",
+  "f28b7cfb26d035da": "Erreur",
   "8e53f863bd2d81cd": ["Retirer de ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Erreur, ", ["count"], " en attente de vous"],
   "98dcbd6627771439": [["count"], " en attente de vous"],
-  "392d55c0263a56fb": [["name"], " : ", ["count"], " en attente de vous"],
+  "df4c0c75da49309b": "Hier",
   "c5c0b8034990687e": ["Afficher les tâches de ", ["name"]],
   "1d0b50b4adbb1bce": ["Masquer les tâches de ", ["name"]],
+  "392d55c0263a56fb": [["name"], " : ", ["count"], " en attente de vous"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Masquer le ", ["count"], " terminé"],
+        "other": ["Masquer les ", ["count"], " terminés"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " terminé"],
+        "other": [["count"], " terminés"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Bots de ", ["project"]],
   "5d951bbad16901a1": "Épinglés",
   "0eea71d7a78ba91a": "Personne ici",

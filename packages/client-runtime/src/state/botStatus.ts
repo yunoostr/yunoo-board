@@ -3,6 +3,7 @@ import {
   type BotId,
   type BotMessage,
   type EnvironmentId,
+  type OrchestrationV2LatestVisibleMessageSummary,
   type OrchestrationV2Notification,
   isListedThreadLineage,
   threadIssueKeyOf,
@@ -10,6 +11,7 @@ import {
   type ThreadIssueLink,
   type YunooIssue,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 
 import { unansweredMessagesFrom } from "./botMail.ts";
 import type { EnvironmentInboxItem } from "./inbox.ts";
@@ -101,6 +103,96 @@ export function withoutBotMainChats<T extends BotThread>(
   return shells.filter(
     (thread) => thread.pinnedAt != null || !mains.has(`${thread.environmentId}\u0000${thread.id}`),
   );
+}
+
+export type BotLine = "working" | "waiting" | "error" | "offline" | "rest";
+
+/** What leads the second line of a bot's row; a resting bot, or one that just finished, shows nothing. */
+export function botLine(bot: { readonly mood: BotMood; readonly away: boolean }): BotLine {
+  if (bot.away) return "offline";
+  switch (bot.mood) {
+    case "working":
+    case "waiting":
+    case "error":
+      return bot.mood;
+    case "idle":
+    case "done":
+      return "rest";
+  }
+}
+
+/** The newest message any of the bot's threads shows, for its row: its text, author and time. */
+export function latestBotMessage(threads: ReadonlyArray<BotThread>): {
+  readonly text: string;
+  readonly role: OrchestrationV2LatestVisibleMessageSummary["role"];
+  readonly at: string;
+} | null {
+  let latest: OrchestrationV2LatestVisibleMessageSummary | null = null;
+  for (const thread of threads) {
+    const message = thread.source.latestVisibleMessage;
+    if (message === null) continue;
+    if (latest === null || DateTime.isGreaterThan(message.updatedAt, latest.updatedAt)) {
+      latest = message;
+    }
+  }
+  return latest === null
+    ? null
+    : { text: latest.text, role: latest.role, at: DateTime.formatIso(latest.updatedAt) };
+}
+
+/** What follows the state on a bot's row: the last message on one line, or its role when it has none to lead. */
+export function botLineMessage(input: {
+  readonly message: string | null;
+  readonly role: string;
+  readonly hasLead: boolean;
+}): string {
+  const written = input.message?.trim().replace(/\s+/g, " ") ?? "";
+  return written || (input.hasLead ? "" : input.role.trim());
+}
+
+const timeZones = new Map<string, DateTime.TimeZone>();
+const timeZoneNamed = (name: string) => {
+  let zone = timeZones.get(name);
+  if (zone === undefined) {
+    zone = DateTime.zoneMakeNamedUnsafe(name);
+    timeZones.set(name, zone);
+  }
+  return zone;
+};
+
+/** The calendar day of a time in a zone, as the UTC midnight of that date: days apart stay whole across DST. */
+const dayIn = (time: number, zone: DateTime.TimeZone) =>
+  Date.parse(DateTime.formatIsoDate(DateTime.setZone(DateTime.makeUnsafe(time), zone)));
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/** "10:42" today, then yesterday, the weekday for the last week, the date beyond, in the zone of now. */
+export function formatBotTime(input: {
+  readonly at: string;
+  readonly now: number;
+  readonly locale: string | undefined;
+  readonly yesterday: string;
+}): string {
+  const at = Date.parse(input.at);
+  if (Number.isNaN(at)) return "";
+  // Read on each call: a phone or a laptop that travels changes zone while the app runs.
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = timeZoneNamed(timeZone);
+  const days = Math.round((dayIn(input.now, zone) - dayIn(at, zone)) / 86_400_000);
+  const format = (options: Intl.DateTimeFormatOptions) => {
+    // A sidebar formats a time per bot on each render: one formatter per locale, zone and shape.
+    const key = `${input.locale ?? ""}|${timeZone}|${JSON.stringify(options)}`;
+    let formatter = dateFormatters.get(key);
+    if (formatter === undefined) {
+      formatter = new Intl.DateTimeFormat(input.locale, { ...options, timeZone });
+      dateFormatters.set(key, formatter);
+    }
+    return formatter.format(at);
+  };
+  if (days <= 0) return format({ hour: "numeric", minute: "2-digit" });
+  if (days === 1) return input.yesterday;
+  if (days < 7) return format({ weekday: "short" });
+  return format({ day: "numeric", month: "short" });
 }
 
 const MAX_PARENT_HOPS = 16;
@@ -223,6 +315,19 @@ export function botTasks(
     if (settled && entry.children.length === 0) return [];
     return [{ thread, children: entry.children, dimmed: settled, orphan: entry.orphan }];
   });
+}
+
+/**
+ * A task the bot's row keeps in view: something runs in it, waits for you or for another bot, or
+ * failed. The rest fold away under the row's "N done".
+ */
+export function isTaskOngoing(task: BotTask, waitsOnBot: boolean): boolean {
+  return (
+    waitsOnBot ||
+    [task.thread, ...task.children].some(
+      (thread) => needsDecision(thread) || isBusy(thread) || thread.latestRun?.status === "failed",
+    )
+  );
 }
 
 /** What a task shows when folded: its most urgent thread, a decision before work before itself. */

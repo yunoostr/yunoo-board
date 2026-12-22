@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isBotInScope,
   scopeProjectIds,
+  shownSidebarBots,
   threadsInScope,
   visibleBotIds,
   visibleGroups,
@@ -117,5 +118,44 @@ describe("threadsInScope", () => {
     const threads = [thread(mac, "p1"), thread(mac, "p2"), thread(vps, "p1")];
     expect(threadsInScope(threads, scope)).toEqual([thread(mac, "p1")]);
     expect(threadsInScope(threads, null)).toBe(threads);
+  });
+});
+
+describe("shownSidebarBots", () => {
+  const layout = (ungrouped: string[], groups: Array<[string, string[]]>): BotLayout => ({
+    ungrouped: ungrouped as BotId[],
+    groups: groups.map(([id, botIds]) => ({
+      id: id as BotGroupId,
+      name: id,
+      botIds: botIds as BotId[],
+    })),
+  });
+  const layouts = [
+    { environmentId: mac, layout: layout(["none"], [["dev", ["linked", "other"]]]) },
+    { environmentId: vps, layout: layout(["elsewhere"], []) },
+  ];
+  const names = (list: ReadonlyArray<{ bot: { id: string } }>) => list.map((item) => item.bot.id);
+
+  it("lists each environment's ungrouped bots, then each group, in the sidebar's order", () => {
+    const shown = shownSidebarBots({
+      layouts,
+      bots: entries,
+      scope: null,
+      isGroupCollapsed: () => false,
+    });
+    expect(names(shown)).toEqual(["none", "linked", "other", "elsewhere"]);
+  });
+
+  it("leaves out a folded group's bots and the bots out of the project scope", () => {
+    const folded = shownSidebarBots({
+      layouts,
+      bots: entries,
+      scope: null,
+      isGroupCollapsed: (environmentId, groupId) => environmentId === mac && groupId === "dev",
+    });
+    expect(names(folded)).toEqual(["none", "elsewhere"]);
+    expect(
+      names(shownSidebarBots({ layouts, bots: entries, scope, isGroupCollapsed: () => false })),
+    ).toEqual(["linked"]);
   });
 });

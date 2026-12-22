@@ -20920,13 +20920,37 @@
   "30926fb78ab7cdc4": ["Aguardando ", ["names"]],
   "0c87009eb7a34e58": ["Ocultar os threads sob ", ["title"]],
   "896fb9661bf29a60": ["Mostrar os threads sob ", ["title"]],
+  "df477f3387ddf517": "Trabalhando",
+  "c7ea26b0260c41e1": "Sua vez",
+  "f28b7cfb26d035da": "Erro",
   "8e53f863bd2d81cd": ["Remover de ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Erro, ", ["count"], " aguardando você"],
   "98dcbd6627771439": [["count"], " aguardando você"],
-  "392d55c0263a56fb": [["name"], ": ", ["count"], " aguardando você"],
+  "df4c0c75da49309b": "Ontem",
   "c5c0b8034990687e": ["Mostrar tarefas de ", ["name"]],
   "1d0b50b4adbb1bce": ["Ocultar tarefas de ", ["name"]],
+  "392d55c0263a56fb": [["name"], ": ", ["count"], " aguardando você"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ocultar ", ["count"], " thread concluída"],
+        "other": ["Ocultar ", ["count"], " threads concluídas"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread concluída"],
+        "other": [["count"], " threads concluídas"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Bots de ", ["project"]],
   "5d951bbad16901a1": "Fixadas",
   "0eea71d7a78ba91a": "Ninguém por aqui",

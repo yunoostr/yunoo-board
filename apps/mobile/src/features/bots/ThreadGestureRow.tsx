@@ -22,7 +22,7 @@ import { ThreadListV2Row } from "../threads/thread-list-v2-items";
 import type { ThreadRowBodyInput } from "../threads/thread-row-body-input";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { resolveThreadListV2WokeAt } from "../threads/threadListV2";
-import { formatBotTime } from "./bots-list.logic";
+import { formatBotTime } from "@yunoo/client-runtime/state/botStatus";
 import { useThreadRowActions, useThreadRowSelection } from "./useWithoutBotRows";
 
 /** What a row's face needs besides the thread, worked out once for the swipe actions and the menu. */

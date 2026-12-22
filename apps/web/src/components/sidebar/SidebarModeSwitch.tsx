@@ -1,5 +1,6 @@
 import type { SidebarMode } from "@yunoo/contracts/settings";
 import { useGT } from "gt-react";
+import { useId } from "react";
 
 import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
 import { Button } from "../ui/button";
@@ -14,7 +15,7 @@ export function SidebarModeSwitch() {
     void persistClientSettingsPatch({ sidebarMode: next, sidebarModeNoticePending: false });
   return (
     <ToggleGroup
-      aria-label={gt`Sidebar`}
+      aria-label={gt`What the sidebar shows`}
       data-testid="sidebar-mode-switch"
       className="mt-2 grid w-full grid-cols-2"
       value={[mode]}
@@ -35,14 +36,15 @@ export function SidebarModeSwitch() {
 export function SidebarModeNotice() {
   const gt = useGT();
   const pending = useClientSettings((settings) => settings.sidebarModeNoticePending);
+  const headingId = useId();
   if (!pending) return null;
   return (
     <section
-      aria-label={gt`Sidebar`}
+      aria-labelledby={headingId}
       data-testid="sidebar-mode-notice"
       className="mt-2 rounded-lg bg-sidebar-control-surface px-2.5 pt-2 pb-2 text-xs"
     >
-      <h2 className="text-sm font-medium text-sidebar-foreground">
+      <h2 id={headingId} className="text-sm font-medium text-sidebar-foreground">
         {gt`The sidebar now shows your bots`}
       </h2>
       <p className="mt-1 text-sidebar-muted-foreground">

@@ -1,7 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
 import {
   createContext,
@@ -23,7 +23,7 @@ import {
 } from "@yunoo/contracts";
 import { scopeThreadRef, scopedThreadKey } from "@yunoo/client-runtime/environment";
 
-import { botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
+import { botFoldKey, botGroupKey, botTaskKey, useBotListStore } from "~/botListStore";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { cn, randomUUID } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
@@ -39,6 +39,8 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { BotAvatar, StillBotAvatar } from "../bots/BotAvatar";
 import { BotEnvironmentBadge } from "../bots/BotEnvironment";
@@ -48,25 +50,32 @@ import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
 import { BadgedPicture, Bouille } from "../bots/Bouille";
 import {
+  type BotMood,
   type BotThread,
   type BotTask,
+  botLine,
+  botLineMessage,
   botTasks,
   botThreads,
   botsWaitedOn,
+  formatBotTime,
+  isTaskOngoing,
   isWaiting,
+  latestBotMessage,
   needsDecision as threadNeedsDecision,
   summarizeBotThreads,
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarThreadBotFace } from "./SidebarThreadBot";
-import { ThreadRenameInput } from "./SidebarThreadRow";
+import { JumpHintBadge, ThreadRenameInput } from "./SidebarThreadRow";
 import { useBotMood } from "./useBotMood";
 import {
   type BotProjectScope,
   isBotInScope,
   scopeProjectIds,
   threadsInScope,
+  sidebarBotRowKey,
   visibleBotIds,
   visibleGroups,
 } from "./botProjectScope.logic";
@@ -269,6 +278,54 @@ function BotTaskRow(props: {
   );
 }
 
+/** A bot row's first line: the name, a slot right after it, and the time or shortcut at the end. */
+function BotRowTopLine(props: {
+  name: string;
+  trailing: ReactNode;
+  slot: ReactNode;
+  /** The unseen copy that only places the slot: its text is not read twice. */
+  ghost?: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <span aria-hidden={props.ghost} className="min-w-0 truncate text-sm font-semibold">
+        {props.name}
+      </span>{" "}
+      {props.slot}
+      {props.trailing === null ? null : (
+        <span aria-hidden={props.ghost} className="ms-auto flex shrink-0 ps-1">
+          {props.trailing}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The colored state that leads a bot's second line; null for a bot at rest. */
+function useBotLead(mood: BotMood) {
+  const gt = useGT();
+  switch (botLine({ mood, away: false })) {
+    case "working":
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Working`,
+        className: "text-success-foreground",
+      };
+    case "waiting":
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Your turn`,
+        className: "text-warning-foreground",
+      };
+    case "error":
+      return {
+        text: gt({ context: "a bot's status, leads its last message" })`Error`,
+        className: "text-destructive-foreground",
+      };
+    case "offline":
+    case "rest":
+      return null;
+  }
+}
+
 function BotRow(props: {
   environmentId: EnvironmentId | null;
   bot: Bot;
@@ -297,9 +354,18 @@ function BotRow(props: {
   onNewGroup: () => void;
   onOpen: () => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  /** The bot's chat is the page open. */
+  selected: boolean;
+  /** The shortcut that opens the bot, shown while its modifier is held; null otherwise. */
+  jumpLabel: string | null;
 }) {
   const gt = useGT();
-  const [collapsed, setCollapsed] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  const foldKey = botFoldKey(props.environmentId, props.bot.id);
+  const collapsed = useBotListStore((state) => state.collapsedBots.includes(foldKey));
+  const toggleBot = useBotListStore((state) => state.toggleBot);
+  const locale = useFormattingLocale();
+  const nowMinute = useNowMinute();
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: props.bot.id,
     disabled: !props.canEdit || !props.canReorder,
@@ -360,6 +426,50 @@ function BotRow(props: {
     ...props.tasks.flatMap((task) => [...(task.dimmed ? [] : [task.thread]), ...task.children]),
   ].some((thread) => isWaiting(thread, waitedOn(thread)));
   const mood = useBotMood(props.allThreads);
+  const statusLabel =
+    needsDecision > 0
+      ? mood === "error"
+        ? gt`Error, ${{ count: needsDecision }} waiting for you`
+        : gt`${{ count: needsDecision }} waiting for you`
+      : mood === "error"
+        ? gt`Error`
+        : running > 0
+          ? gt`Working`
+          : waiting
+            ? gt`Waiting`
+            : mood === "done"
+              ? gt`Done`
+              : gt`Idle`;
+  const lead = useBotLead(mood);
+  const latest = latestBotMessage(props.allThreads);
+  const message = botLineMessage({
+    message: latest?.text ?? null,
+    role: props.bot.role,
+    hasLead: lead !== null,
+  });
+  const lastActive = props.allThreads.reduce<string | null>(
+    (newest, thread) => (newest === null || thread.updatedAt > newest ? thread.updatedAt : newest),
+    latest?.at ?? null,
+  );
+  const time =
+    lastActive === null
+      ? ""
+      : formatBotTime({
+          at: lastActive,
+          now: Date.parse(`${nowMinute}:00Z`),
+          locale,
+          yesterday: gt({ context: "the day before today, in a list" })`Yesterday`,
+        });
+  const ongoing = props.tasks.filter((task) =>
+    isTaskOngoing(task, isWaiting(taskStatusThread(task), waitedOn(taskStatusThread(task)))),
+  );
+  const done = props.tasks.filter((task) => !ongoing.includes(task));
+  const trailing =
+    props.jumpLabel !== null ? (
+      <JumpHintBadge label={props.jumpLabel} />
+    ) : time === "" ? null : (
+      <span className="text-xs tabular-nums text-sidebar-muted-foreground">{time}</span>
+    );
   return (
     <li
       ref={setNodeRef}
@@ -374,7 +484,7 @@ function BotRow(props: {
           <GripVerticalIcon
             aria-hidden
             data-testid={`sidebar-grip-${props.bot.id}`}
-            className="pointer-events-none absolute start-0.5 size-3 text-sidebar-muted-foreground opacity-0 group-hover/bot:opacity-100"
+            className="pointer-events-none absolute start-0 size-3 text-sidebar-muted-foreground opacity-0 group-hover/bot:opacity-100"
           />
         ) : null}
         <button
@@ -382,37 +492,25 @@ function BotRow(props: {
           onClick={props.onOpen}
           onContextMenu={handleContextMenu}
           data-testid={`sidebar-bot-${props.bot.id}`}
-          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md ps-4 pe-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          aria-current={props.selected ? "page" : undefined}
+          className={cn(
+            "flex h-15 w-full cursor-pointer items-center gap-2.5 rounded-lg ps-3 pe-2 text-left text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+            props.selected
+              ? "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70"
+              : "group-hover/bot:bg-sidebar-row-hover",
+          )}
         >
-          <span
-            role="img"
-            aria-label={
-              needsDecision > 0
-                ? mood === "error"
-                  ? gt`Error, ${{ count: needsDecision }} waiting for you`
-                  : gt`${{ count: needsDecision }} waiting for you`
-                : mood === "error"
-                  ? gt`Error`
-                  : running > 0
-                    ? gt`Working`
-                    : waiting
-                      ? gt`Waiting`
-                      : mood === "done"
-                        ? gt`Done`
-                        : gt`Idle`
-            }
-            className="flex shrink-0"
-          >
+          <span role="img" aria-label={statusLabel} className="flex shrink-0">
             {props.bot.picture.kind === "yunoo" ? (
               <Bouille
                 color={props.bot.picture.color}
                 accessory={props.bot.picture.accessory}
                 state={mood}
-                size={24}
+                size={36}
                 count={needsDecision}
               />
             ) : (
-              <BadgedPicture state={mood} size={24} count={needsDecision}>
+              <BadgedPicture state={mood} size={36} count={needsDecision}>
                 <BotAvatar
                   environmentId={props.environmentId}
                   bot={props.bot}
@@ -420,57 +518,80 @@ function BotRow(props: {
                 />
               </BadgedPicture>
             )}
-          </span>
-          <span
-            className={cn(
-              "min-w-0 truncate font-medium",
-              props.showEnvironment && "max-w-[55%] shrink-0",
-            )}
-          >
-            {props.bot.name}
-          </span>
-          {props.showEnvironment && props.environmentId !== null ? (
-            // The environment's name stands in for the role: the row has no room for both.
-            <span className="flex min-w-0 text-xs">
-              <BotEnvironmentBadge environmentId={props.environmentId} />
+          </span>{" "}
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <BotRowTopLine
+              name={props.bot.name}
+              trailing={trailing}
+              // Room for the chevron, which sits over the row: a button cannot hold another.
+              slot={
+                props.tasks.length === 0 ? null : <span aria-hidden className="size-5 shrink-0" />
+              }
+            />{" "}
+            <span className="flex min-w-0 items-center gap-1 text-xs text-sidebar-muted-foreground">
+              {props.showEnvironment && props.environmentId !== null ? (
+                <span className="flex shrink-0 text-xs">
+                  <BotEnvironmentBadge environmentId={props.environmentId} />
+                </span>
+              ) : null}
+              <span className="min-w-0 truncate">
+                {lead === null ? null : (
+                  // The face's label already says the state to a screen reader.
+                  <span aria-hidden className={lead.className}>
+                    {lead.text}
+                  </span>
+                )}
+                {lead !== null && message !== "" ? <span aria-hidden> · </span> : null}
+                {message}
+              </span>
             </span>
-          ) : props.bot.role === "" ? null : (
-            <span className="min-w-0 truncate text-xs text-sidebar-muted-foreground">
-              {props.bot.role}
-            </span>
-          )}
-          {props.tasks.length === 0 ? null : (
-            <span aria-hidden className="ms-auto size-4 shrink-0" />
-          )}
+          </span>
         </button>
+        {props.tasks.length === 0 ? null : (
+          // The same first line, unseen, puts the chevron right after the name.
+          <span className="pointer-events-none invisible absolute inset-0 flex items-center gap-2.5 ps-3 pe-2">
+            <span className="w-9 shrink-0" />
+            <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <BotRowTopLine
+                ghost
+                name={props.bot.name}
+                trailing={trailing}
+                slot={
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    aria-label={
+                      collapsed
+                        ? gt`Show ${{ name: props.bot.name }}'s tasks`
+                        : gt`Hide ${{ name: props.bot.name }}'s tasks`
+                    }
+                    data-testid={`sidebar-bot-fold-${props.bot.id}`}
+                    onClick={() => toggleBot(foldKey)}
+                    className="pointer-events-auto visible flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+                  >
+                    <ChevronDownIcon
+                      aria-hidden
+                      className={cn("size-3.5 transition-transform", collapsed && "-rotate-90")}
+                    />
+                  </button>
+                }
+              />
+              <span aria-hidden className="text-xs">
+                {"\u00a0"}
+              </span>
+            </span>
+          </span>
+        )}
         {/* Says a new count once, as the old counter did: the text only changes with the count. */}
         <span role="status" className="sr-only">
           {needsDecision > 0
             ? gt`${{ name: props.bot.name }}: ${{ count: needsDecision }} waiting for you`
             : ""}
         </span>
-        {props.tasks.length === 0 ? null : (
-          <button
-            type="button"
-            aria-expanded={!collapsed}
-            aria-label={
-              collapsed
-                ? gt`Show ${{ name: props.bot.name }}'s tasks`
-                : gt`Hide ${{ name: props.bot.name }}'s tasks`
-            }
-            onClick={() => setCollapsed((value) => !value)}
-            className="absolute end-2 flex size-4 cursor-pointer items-center justify-center rounded-sm text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-          >
-            <ChevronDownIcon
-              aria-hidden
-              className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
-            />
-          </button>
-        )}
       </div>
       {collapsed || props.tasks.length === 0 ? null : (
-        <ul className="flex flex-col gap-px ps-5">
-          {props.tasks.map((task) => (
+        <ul className="flex flex-col gap-px ps-11">
+          {[...ongoing, ...(showDone ? done : [])].map((task) => (
             <BotTaskRow
               key={task.thread.id}
               task={task}
@@ -478,6 +599,33 @@ function BotRow(props: {
               onOpenThread={props.onOpenThread}
             />
           ))}
+          {done.length === 0 ? null : (
+            <li className="list-none">
+              <button
+                type="button"
+                aria-expanded={showDone}
+                data-testid={`sidebar-bot-done-${props.bot.id}`}
+                onClick={() => setShowDone((value) => !value)}
+                className="flex min-h-7 w-full cursor-pointer items-center rounded-md ps-7.5 pe-2 text-left text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+              >
+                {showDone
+                  ? gt`${plural(
+                      { count: done.length },
+                      {
+                        one: part`Hide the ${{ count: done.length }} done thread`,
+                        other: part`Hide the ${{ count: done.length }} done threads`,
+                      },
+                    )}`
+                  : gt`${plural(
+                      { count: done.length },
+                      {
+                        one: part`${{ count: done.length }} done thread`,
+                        other: part`${{ count: done.length }} done threads`,
+                      },
+                    )}`}
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </li>
@@ -495,6 +643,8 @@ function EnvironmentBotList(props: {
   scope: BotProjectScope | null;
   onOpenBot: (environmentId: EnvironmentId, bot: Bot) => void;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
+  selectedBotKey: string | null;
+  jumpLabelByBotKey: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
   const { environmentId, layout, loaded } = props;
@@ -556,6 +706,8 @@ function EnvironmentBotList(props: {
           onNewGroup={() => setNaming(bot.id)}
           onOpen={() => props.onOpenBot(environmentId, bot)}
           onOpenThread={props.onOpenThread}
+          selected={props.selectedBotKey === sidebarBotRowKey(environmentId, bot.id)}
+          jumpLabel={props.jumpLabelByBotKey?.get(sidebarBotRowKey(environmentId, bot.id)) ?? null}
         />
       );
     });
@@ -626,6 +778,10 @@ export function SidebarBotsSection(props: {
   /** The pinned threads, a bot's or not, listed above the bots one line each, in pin order. */
   pinned?: ReadonlyArray<BotThread>;
   threadActions: BotThreadActions;
+  /** The row key of the bot whose chat is open, if any. */
+  selectedBotKey?: string | null;
+  /** The shortcuts that open the bots, by row key, while their modifier is held. */
+  jumpLabelByBotKey?: ReadonlyMap<string, string> | null;
 }) {
   const gt = useGT();
   const scope = props.projectScope;
@@ -738,7 +894,7 @@ export function SidebarBotsSection(props: {
             </div>
           </div>
         ) : (
-          <div className="flex max-h-[40vh] flex-col gap-px overflow-y-auto">
+          <div className="flex flex-col gap-px">
             {draft === null ? null : (
               <ul>
                 <li
@@ -784,6 +940,8 @@ export function SidebarBotsSection(props: {
                 scope={scope}
                 onOpenBot={props.onOpenBot}
                 onOpenThread={props.onOpenThread}
+                selectedBotKey={props.selectedBotKey ?? null}
+                jumpLabelByBotKey={props.jumpLabelByBotKey ?? null}
               />
             ))}
           </div>
