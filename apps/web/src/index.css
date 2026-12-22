@@ -1834,6 +1834,8 @@ code {
 [data-sidebar="sidebar"]:has([data-sidebar-undo="shown"])
   [data-slot="scroll-area-viewport"]:has(> [data-sidebar="content"]) {
   scroll-padding-bottom: 2rem;
+  /* Room past the last row, which scroll padding alone cannot lift off the list's end. */
+  padding-bottom: 2rem;
 }
 
 /* Window drag region (frameless titlebar) */

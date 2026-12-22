@@ -7,7 +7,7 @@ import "~/index.css";
 import { act, render } from "../../../test/render";
 import { SidebarContent, SidebarProvider } from "../ui/sidebar";
 
-const state = vi.hoisted(() => ({ count: 0, listeners: new Set<() => void>() }));
+const state = vi.hoisted(() => ({ count: 0, loaded: true, listeners: new Set<() => void>() }));
 vi.mock(import("~/state/inbox"), async (original) => {
   const { useSyncExternalStore } = await import("react");
   const subscribe = (listener: () => void) => {
@@ -17,12 +17,14 @@ vi.mock(import("~/state/inbox"), async (original) => {
   return {
     ...(await original()),
     useInboxBadgeCount: () => useSyncExternalStore(subscribe, () => state.count),
+    useInboxLoaded: () => useSyncExternalStore(subscribe, () => state.loaded),
   };
 });
 // Like a new inbox item arriving: every mounted entry re-reads the count.
-const setCount = (count: number) =>
+const setCount = (count: number, loaded = true) =>
   act(() => {
     state.count = count;
+    state.loaded = loaded;
     for (const listener of state.listeners) listener();
   });
 const spoken = vi.hoisted(() => ({ messages: [] as string[] }));
@@ -153,6 +155,28 @@ describe("sidebar footer", () => {
     expect(spoken.messages).toEqual(["4 waiting for you"]);
   });
 
+  it("keeps quiet about the count the lists bring in as they load", async () => {
+    state.count = 0;
+    state.loaded = false;
+    await using _screen = await render(
+      <SidebarProvider>
+        <SidebarChromeFooter />
+      </SidebarProvider>,
+      { router: "/" },
+    );
+    spoken.messages = [];
+    await setCount(3, false);
+    await setCount(5);
+    expect(spoken.messages).toEqual([]);
+    // A machine that connects later brings its own list in quietly too.
+    await setCount(5, false);
+    await setCount(7);
+    expect(spoken.messages).toEqual([]);
+
+    await setCount(8);
+    expect(spoken.messages).toEqual(["8 waiting for you"]);
+  });
+
   it("pads the list's scroll by the undo notice's height while it shows, and moves nothing", async () => {
     state.count = 0;
     await using screen = await render(
@@ -195,6 +219,11 @@ describe("sidebar footer", () => {
     screen.getByText("Row 12").element().focus();
     const row = box(screen.getByText("Row 12").element());
     expect(row.bottom).toBeLessThanOrEqual(box(notice.element()).top);
+    // The last row too, with the list at its end.
+    screen.getByText("Row 29").element().focus();
+    expect(box(screen.getByText("Row 29").element()).bottom).toBeLessThanOrEqual(
+      box(notice.element()).top,
+    );
 
     useThreadUndoNotice.setState({ notice: null });
     await vi.waitFor(() => expect(getComputedStyle(viewport).scrollPaddingBottom).toBe("auto"));

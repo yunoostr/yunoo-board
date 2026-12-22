@@ -3294,6 +3294,35 @@ describe("OrchestratorMcpService provider resolution", () => {
           .pipe(Effect.flip);
         assert.equal(unrelated._tag, "OrchestratorDispatchError");
         assert.include(String(unrelated.cause), "belongs to another project");
+        // Naming the main chat as the launcher is not enough: only its own tool's thread gets a card.
+        const claimed = ThreadId.make("thread:claimed");
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("claimed:create"),
+          threadId: claimed,
+          projectId: siteId,
+          title: "Claimed",
+          modelSelection: { instanceId: codexInstanceId, model: "gpt-5.5" },
+          runtimeMode: "approval-required",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: site,
+          spawnedBy: { threadId: parentThreadId },
+        });
+        const forged = yield* orchestrator
+          .dispatch({
+            type: "thread.created.record",
+            commandId: CommandId.make("record-claimed"),
+            parentThreadId,
+            parentRunId: hugoRun.id,
+            parentNodeId: hugoRun.rootNodeId!,
+            targetThreadId: claimed,
+            targetRunId: null,
+          })
+          .pipe(Effect.flip);
+        assert.include(String(forged.cause), "belongs to another project");
 
         // One refused thread starts none of the others.
         for (const [request, why] of [

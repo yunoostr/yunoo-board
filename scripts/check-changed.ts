@@ -325,6 +325,10 @@ export const CATALOG_READER_PATHS = [
 ];
 export const readsCatalog = (file: string, source: string, app: string) =>
   source.includes(`${app}/src/i18n/translations/`) ||
+  // mobile-nitro loads mobile's catalogs through messages.ts, so its tests name only the language.
+  (app === "mobile" &&
+    file.startsWith("apps/mobile-nitro/") &&
+    /applyLanguage\("(?!en")/.test(source)) ||
   (file.startsWith(`apps/${app}/`) &&
     /translations\/[\w-]+\.json|\{ locale: "(?!en")[\w-]+" \}/.test(source));
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

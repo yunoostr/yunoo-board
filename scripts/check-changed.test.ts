@@ -156,6 +156,7 @@ describe("check:changed", () => {
     ]);
     // Mobile's catalogs select no web browser test: check_changed installs no browser for them.
     assert.deepEqual(readers("mobile"), [
+      "apps/mobile-nitro/src/i18n/messages.test.ts",
       "apps/mobile/src/i18n/brand-copy.test.ts",
       "apps/mobile/src/i18n/fr-register.test.ts",
       "apps/server/src/push/PushNotifier.test.ts",

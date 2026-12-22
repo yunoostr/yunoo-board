@@ -9171,7 +9171,7 @@
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", não por você"],
   "f09166916b051c7d": ["Abrir a tarefa de ", ["name"]],
   "6f850a2d501c9b19": "Abrir a thread vinculada",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": ["Aguardando a resposta de ", ["name"]],
   "531322c965624581": ["Projeto ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "A imagem colada ainda não terminou de ser copiada. Cole novamente em instantes.",

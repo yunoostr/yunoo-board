@@ -81,9 +81,10 @@ if (untranslated > 0) {
   );
 }
 
-// A translation must use the variables of its English text. A catalog value that lost them, such as
-// "Yunoo sur host" for `["Yunoo on ", ["host"]]`, shows the variable's name to the user.
-// A plural selector may be dropped (Japanese has no singular); a select selector may not.
+// A translation keeps the variables of its English text, shown by name when lost, and its indexed
+// variables and tags (`#1`). A select selector may not be dropped; a plural selector may, but only
+// in languages with no singular and plural, as elsewhere it shows the wrong form.
+const NO_PLURAL_LOCALES = new Set(["ja", "ko", "zh"]);
 const variablesOf = (content: unknown): Set<string> => {
   const names = new Set<string>();
   // `content` is a string or a list of strings and nodes; a node is a variable `["name"]`, a plural
@@ -100,10 +101,12 @@ const variablesOf = (content: unknown): Set<string> => {
         (node[1] === "plural" || node[1] === "selectordinal" || node[1] === "select")
       ) {
         if (node[1] === "select" && typeof node[0] === "string") names.add(node[0]);
+        if (node[1] === "plural" && typeof node[0] === "string") names.add(`plural ${node[0]}`);
         Object.values(node[2] as object).forEach(visitContent);
       }
     } else if (node !== null && typeof node === "object") {
       if ("t" in node && node.t === "code") return;
+      if ("i" in node) names.add(`#${String(node.i)}`);
       for (const [key, child] of Object.entries(node)) {
         if (key !== "t" && key !== "i" && key !== "v") visitContent(child);
       }
@@ -124,15 +127,20 @@ for (const app of APPS) {
       if (!(key in translated)) continue;
       const expected = variablesOf(value);
       const actual = variablesOf(translated[key]);
+      // Without a singular, the markup of a JSX `<Plural>`'s `one` branch goes with it.
+      const noSingular = NO_PLURAL_LOCALES.has(locale) && JSON.stringify(value).includes('"t":"p"');
       for (const name of expected) {
-        if (actual.has(name)) continue;
+        if (actual.has(name) || (NO_PLURAL_LOCALES.has(locale) && name.startsWith("plural "))) {
+          continue;
+        }
+        if (noSingular && name.startsWith("#")) continue;
         lostVariables += 1;
         console.error(
           `${app}/src/i18n/translations/${locale}.json ${key}: the variable "${name}" is missing`,
         );
       }
       for (const name of actual) {
-        if (expected.has(name)) continue;
+        if (expected.has(name) || name.startsWith("plural ")) continue;
         lostVariables += 1;
         console.error(
           `${app}/src/i18n/translations/${locale}.json ${key}: the variable "${name}" is not in the English text`,

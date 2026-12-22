@@ -163,8 +163,6 @@ export async function reopenClosedView(
     case "linked-thread":
       panels.openLinkedThread(ref, surface);
       break;
-    case "workflow-run":
-      return false;
     case "bot":
       panels.syncBotTab(ref, { id: surface.botId, name: surface.title }, false);
       panels.revealSurface(ref, surface.id);
