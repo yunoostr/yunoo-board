@@ -1,29 +1,53 @@
 import { useGT } from "gt-react";
 import { InboxIcon } from "lucide-react";
+import { useEffect } from "react";
 
+import { announce } from "~/lib/announce";
 import { useInboxBadgeCount } from "~/state/inbox";
+import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-export function SidebarInboxEntry(props: { onOpen: () => void }) {
+// Shared by every mounted entry, so a remount or a second sidebar never says a count twice.
+let spokenCount: number | null = null;
+
+/** The inbox in the sidebar footer, with the count of decisions waiting. */
+export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }) {
   const gt = useGT();
   const count = useInboxBadgeCount();
+  const waiting = gt`${{ count }} waiting for you`;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- speaks a changed count once, as the old status badge did; the button's own name stays as it is
+  useEffect(() => {
+    // The first count is not news: a screen reader hears it on the button.
+    if (spokenCount !== null && count !== spokenCount && count > 0)
+      announce(waiting, "inbox-count");
+    spokenCount = count;
+  }, [count, waiting]);
+  const name = gt`Inbox`;
   return (
-    <button
-      type="button"
-      data-testid="sidebar-inbox"
-      onClick={props.onOpen}
-      className="mt-2 flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-sm font-medium text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-    >
-      <InboxIcon aria-hidden className="size-4 shrink-0 text-(--sidebar-icon-color)" />
-      <span className="min-w-0 truncate">{gt`Inbox`}</span>
-      {count > 0 ? (
-        <span
-          role="status"
-          aria-label={gt`${{ count }} waiting for you`}
-          className="ms-auto min-w-4 rounded-full bg-warning-surface px-1 text-center text-xs font-medium tabular-nums text-warning-foreground"
-        >
-          {count}
-        </span>
-      ) : null}
-    </button>
+    <SidebarMenuItem className="shrink-0">
+      <SharedTooltipTrigger
+        render={
+          <SidebarMenuButton
+            data-testid="sidebar-inbox"
+            aria-label={count > 0 ? gt`${{ name }}, ${{ count }} waiting for you` : name}
+            aria-current={props.active ? "page" : undefined}
+            isActive={props.active}
+            onClick={props.onOpen}
+            size="icon-badge"
+          >
+            <InboxIcon />
+            {count > 0 ? (
+              <span
+                aria-hidden
+                className="h-4 min-w-4 shrink-0 rounded-full bg-primary px-0.5 text-center text-2xs leading-4 font-medium tabular-nums text-primary-foreground"
+              >
+                {count > 99 ? "99+" : count}
+              </span>
+            ) : null}
+          </SidebarMenuButton>
+        }
+        label={name}
+      />
+    </SidebarMenuItem>
   );
 }

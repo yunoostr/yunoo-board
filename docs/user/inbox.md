@@ -2,7 +2,7 @@
 
 Your bots work in parallel, and some of what they do needs you: a question only you can answer, a command waiting for approval, a plan to read, a pull request to merge. The Inbox collects all of it in one place, so you don't open ten threads to find the one that's stuck.
 
-Open it from the **Inbox** entry in the sidebar. When something waits for you, the entry shows a count.
+Open it from the **Inbox** icon in the row at the bottom of the sidebar, between Settings and Pull requests. When something waits for you, a blue badge shows how many decisions wait (99+ past 99). On Pull requests, Issues, Bots and the other pages that show **Back** there, the icon stays beside **Back**.
 
 ![Decisions from bots land in For you and are counted by the sidebar badge; once you decide they move to Done.](./images/inbox-flow.svg)
 
