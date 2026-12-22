@@ -3078,6 +3078,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       const cwd = yield* checkpointWorkspace("mcp-create-in-project");
       const inherited: Array<ThreadId> = [];
       const prepared: Array<ThreadLaunchService.ThreadLaunchPreparationInput> = [];
+      let baseGone = false;
       const layerRegistry = ProviderAdapterRegistry.layerFromAdapters([
         {
           instanceId: codexInstanceId,
@@ -3114,7 +3115,17 @@ describe("OrchestratorMcpService provider resolution", () => {
       const layerTest = OrchestratorMcpService.layer.pipe(
         Layer.provide(
           Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-            checkWorktreeBase: () => Effect.void,
+            checkWorktreeBase: ({ projectId }) =>
+              baseGone
+                ? Effect.fail(
+                    new ThreadLaunchService.ThreadLaunchBaseRefError({
+                      projectId,
+                      projectTitle: "site",
+                      workspaceRoot: site,
+                      baseRef: "main",
+                    }),
+                  )
+                : Effect.void,
             prepareRun: (input) => Effect.sync(() => void prepared.push(input)),
           }),
         ),
@@ -3235,6 +3246,30 @@ describe("OrchestratorMcpService provider resolution", () => {
         assert.equal(note!.thread.worktreePath, cwd);
         assert.equal(note!.runs[0]?.workspacePreparation, undefined);
         assert.equal(yield* cards(parentThreadId), 2);
+
+        // Its base branch deleted since, a retry of the accepted call still replays it.
+        baseGone = true;
+        const retried = yield* service.createThreads(scope, {
+          threads: [
+            { prompt: "Fix the pricing page.", projectId: siteId },
+            { prompt: "Write the weekly note." },
+          ],
+          clientRequestId: "hugo-in-projects",
+        });
+        assert.deepEqual(
+          retried.threads.map(({ threadId }) => threadId),
+          created.threads.map(({ threadId }) => threadId),
+        );
+        assert.equal(yield* cards(parentThreadId), 2);
+        // A new call is refused.
+        const noBase = yield* service
+          .createThreads(scope, {
+            threads: [{ prompt: "Fix the pricing page.", projectId: siteId }],
+            clientRequestId: "hugo-no-base",
+          })
+          .pipe(Effect.flip);
+        assert.include(noBase.message, "No thread was created");
+        baseGone = false;
 
         // Anyone else's thread starts in the project's own folder.
         const plain = yield* service.createThreads(plainScope, {

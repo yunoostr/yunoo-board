@@ -3708,9 +3708,16 @@ const make = Effect.gen(function* () {
         // thread opened from a bot's work keeps that bot's automation limits, not its memory.
         const botId = parent.thread.botId;
         const originBot = botId === undefined ? parent.thread.originBot : { botId };
+        const createCommandId = (index: number) =>
+          stableCommandId({ scope, requestKey: key, operation: "create-thread", index });
+        const accepted = yield* Effect.forEach(input.threads, (_, index) =>
+          threadManagement.hasReceipt(createCommandId(index)),
+        );
         // A thread that names a project starts there. All are checked first: one refused, none starts.
+        // A retry of an accepted thread replays it and skips these checks, which the project may
+        // no longer pass (a base branch deleted since), as `yunoo_thread_launch` does.
         const placements = yield* Effect.forEach(input.threads, (request, index) =>
-          request.projectId === undefined
+          request.projectId === undefined || accepted[index] === true
             ? Effect.undefined
             : projectPlacement(request.projectId, request.prompt, botId, index),
         );
@@ -3724,18 +3731,13 @@ const make = Effect.gen(function* () {
                 placement === undefined
                   ? parent
                   : { thread: { ...parent.thread, projectId: placement.project.id } };
-              const commandId = stableCommandId({
-                scope,
-                requestKey: key,
-                operation: "create-thread",
-                index,
-              });
+              const commandId = createCommandId(index);
               const threadId = stableThreadId({
                 scope,
                 requestKey: key,
                 index,
               });
-              const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
+              const isRetryOfAcceptedCreation = accepted[index] === true;
               const committedThread = isRetryOfAcceptedCreation
                 ? yield* threadManagement
                     .getThreadShell(threadId)
@@ -3889,7 +3891,9 @@ const make = Effect.gen(function* () {
               }
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
               const run = projection.runs.at(-1);
-              if (placement !== undefined && run !== undefined)
+              // Only a thread in another project waits on its workspace. A retry schedules again a
+              // preparation the first call never did; one already scheduled is left alone.
+              if (run?.status === "preparing")
                 yield* threadLaunch.prepareRun({ commandId, threadId, runId: run.id });
               yield* threadManagement
                 .dispatch({
