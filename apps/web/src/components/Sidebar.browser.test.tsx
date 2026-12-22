@@ -16,7 +16,9 @@ import * as ThreadUndo from "@yunoo/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@yunoo/client-runtime/state/shell";
 import {
+  type ClientSettings,
   DEFAULT_CLIENT_SETTINGS,
+  type SidebarMode,
   BotId,
   EnvironmentId,
   IssueTrackerKind,
@@ -126,6 +128,9 @@ function project(id: string): Project {
   };
 }
 
+/** The thread list's tests run in the threads mode; the bots mode has its own tests below. */
+const LIST_SETTINGS = { ...DEFAULT_CLIENT_SETTINGS, sidebarMode: "threads" } as const;
+
 describe("sidebar header new thread", () => {
   it.each([
     { mode: "normal", count: 2, shift: false, picker: true },
@@ -135,7 +140,7 @@ describe("sidebar header new thread", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
+      ...LIST_SETTINGS,
       boringSidebarEnabled: scenario.mode === "boring",
     });
     const projects = [project("active"), project("idle")].slice(0, scenario.count);
@@ -183,7 +188,7 @@ describe("sidebar numbered jumps", () => {
     stack.defer(() => useComposerDraftStore.setState(initial, true));
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests(LIST_SETTINGS);
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const web = project("web");
     vi.mocked(useProjects).mockReturnValue([web]);
@@ -237,7 +242,7 @@ describe("sidebar numbered jumps", () => {
   });
 });
 
-describe("sidebar bot threads in the list", () => {
+describe("sidebar modes", () => {
   /** `source` is the thread itself: a bot's thread keeps every field of it, plus the bot. */
   const ofArthur = (thread: EnvironmentThreadShell, title: string) =>
     ({
@@ -247,25 +252,27 @@ describe("sidebar bot threads in the list", () => {
     }) as EnvironmentThreadShell;
   async function setup(
     stack: AsyncDisposableStack,
-    enabled: boolean,
+    mode: SidebarMode,
     loaded = true,
     // The Bots section lists Arthur's threads too, so only tests of its rows lay it out.
     botRows = false,
     botThreadFields: Partial<EnvironmentThreadShell> = {},
+    extra: ReadonlyArray<EnvironmentThreadShell> = [],
+    settings: Partial<ClientSettings> = {},
   ) {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
-      sidebarBotThreadsInListEnabled: enabled,
-    });
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarMode: mode, ...settings });
     const web = project("web");
     const botThread = {
       ...ofArthur(threadShell(web.id, 0), "Bot work"),
       ...botThreadFields,
     };
     const plain = { ...threadShell(web.id, 1), title: "Plain work" };
+    // The bot's main chat: the bot itself, in no list of threads.
+    const main = { ...ofArthur(threadShell(web.id, 2), "Arthur's chat") };
     const arthur = {
+      mainThreadId: main.id,
       id: BotId.make("arthur"),
       name: "Arthur",
       role: "",
@@ -303,9 +310,9 @@ describe("sidebar bot threads in the list", () => {
       }),
       "Sub work",
     );
-    const shells = [botThread, plain, subagent];
+    const shells = [botThread, plain, main, subagent, ...extra];
     vi.mocked(useProjects).mockReturnValue([web]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([botThread, plain]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([botThread, plain, main, ...extra]);
     vi.mocked(useVisibleThreadShells).mockReturnValue(shells);
     vi.mocked(readThreadShell).mockImplementation(
       (ref) => shells.find((thread) => thread.id === ref.threadId) ?? null,
@@ -322,28 +329,96 @@ describe("sidebar bot threads in the list", () => {
       </SidebarProvider>,
     );
     stack.use(screen);
+    if (mode === "bots") {
+      // The threads without a bot sit behind one folded row; open it to list them.
+      const fold = screen.getByTestId("sidebar-loose-threads");
+      await expect.element(fold).toHaveAttribute("aria-expanded", "false");
+      await fold.click();
+      stack.defer(() => localStorage.removeItem("yunoo:sidebar:loose-threads-expanded"));
+    }
     await vi.waitFor(() => expect(vi.mocked(SortableThreadRow)).toHaveBeenCalled());
     return screen;
   }
   const listed = () => vi.mocked(SortableThreadRow).mock.calls.map(([props]) => props.thread.title);
 
-  it.each([true, false])("setting %s", async (enabled) => {
+  it("lists every thread but the bots' main chats in the threads mode, and no Bots section", async () => {
     await using stack = new AsyncDisposableStack();
-    await setup(stack, enabled);
-    expect(listed().includes("Plain work")).toBe(true);
-    expect(listed().includes("Bot work")).toBe(enabled);
+    const screen = await setup(stack, "threads");
+    expect(listed()).toContain("Plain work");
+    expect(listed()).toContain("Bot work");
+    expect(listed()).not.toContain("Arthur's chat");
+    expect(screen.container.querySelector("[data-testid=sidebar-bots]")).toBeNull();
+    expect(screen.container.querySelector("[data-testid=sidebar-loose-threads]")).toBeNull();
+  });
+
+  it("folds the threads without a bot behind one row in the bots mode, with their count", async () => {
+    await using stack = new AsyncDisposableStack();
+    const screen = await setup(stack, "bots");
+    await expect
+      .element(screen.getByTestId("sidebar-loose-threads"))
+      .toHaveTextContent("Threads without a bot1");
+    expect(listed()).toContain("Plain work");
+    expect(listed()).not.toContain("Bot work");
+    expect(listed()).not.toContain("Arthur's chat");
+  });
+
+  it("keeps a deleted bot's thread and a thread of a machine whose bots are unknown in the bots mode's list", async () => {
+    await using stack = new AsyncDisposableStack();
+    const web = project("web");
+    const ghost = {
+      ...threadShell(web.id, 3),
+      title: "Ghost work",
+      source: { botId: BotId.make("ghost") },
+    };
+    const remote = {
+      ...threadShell(web.id, 4),
+      environmentId: EnvironmentId.make("remote"),
+      title: "Remote bot work",
+      source: { botId: BotId.make("arthur") },
+    };
+    await setup(stack, "bots", true, false, {}, [ghost, remote] as never);
+    expect(listed()).toContain("Ghost work");
+    expect(listed()).toContain("Remote bot work");
+    expect(listed()).not.toContain("Bot work");
+  });
+
+  it("says once that the sidebar shows the bots, and goes back to the threads from the notice", async () => {
+    await using stack = new AsyncDisposableStack();
+    const screen = await setup(stack, "bots", true, false, {}, [], {
+      sidebarModeNoticePending: true,
+    });
+    const notice = screen.getByTestId("sidebar-mode-notice");
+    await expect
+      .element(notice.getByRole("heading", { name: "The sidebar now shows your bots" }))
+      .toBeInTheDocument();
+    await notice.getByRole("button", { name: "Back to threads" }).click();
+    await vi.waitFor(() => expect(getClientSettings().sidebarMode).toBe("threads"));
+    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
+    await expect.element(notice).not.toBeInTheDocument();
+    expect(listed()).toContain("Bot work");
+  });
+
+  it("switches modes from the switch, and the switch says which one is on", async () => {
+    await using stack = new AsyncDisposableStack();
+    const screen = await setup(stack, "threads");
+    const bots = screen.getByTestId("sidebar-mode-switch").getByRole("button", { name: "Bots" });
+    await expect.element(bots).toHaveAttribute("aria-pressed", "false");
+    await bots.click();
+    await vi.waitFor(() => expect(getClientSettings().sidebarMode).toBe("bots"));
+    await expect.element(bots).toHaveAttribute("aria-pressed", "true");
+    await expect.element(screen.getByTestId("sidebar-bots")).toBeInTheDocument();
   });
 
   it("hides the bot's thread from the first frame, before the bot list has loaded", async () => {
     await using stack = new AsyncDisposableStack();
-    await setup(stack, false, false);
+    await setup(stack, "bots", false);
     expect(listed().includes("Plain work")).toBe(true);
     expect(listed().includes("Bot work")).toBe(false);
   });
 
-  it("still finds the hidden thread in the search", async () => {
+  it("still finds the hidden thread and the main chat in the search", async () => {
     await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, false);
+    const screen = await setup(stack, "bots");
     expect(listed().includes("Bot work")).toBe(false);
     await userEvent.type(screen.getByRole("combobox", { name: "Search threads" }), "Bot work");
     await expect.element(screen.getByText("Bot work")).toBeInTheDocument();
@@ -366,9 +441,9 @@ describe("sidebar bot threads in the list", () => {
     return show.mock.calls[0]![0];
   }
 
-  it.each([true, false])(
-    "opens the thread menu on a bot's thread, with the setting %s, and renames it in place",
-    async (enabled) => {
+  it.each(["bots"] as const)(
+    "opens the thread menu on a bot's thread in the %s mode, and renames it in place",
+    async (mode) => {
       await using stack = new AsyncDisposableStack();
       // The user may operate the environment, so Rename is on.
       vi.mocked(readEnvironmentScope).mockReturnValue(true);
@@ -377,7 +452,7 @@ describe("sidebar bot threads in the list", () => {
         vi.mocked(readEnvironmentScope).mockReset();
         vi.mocked(useEnvironmentScope).mockReset();
       });
-      const screen = await setup(stack, enabled, true, true);
+      const screen = await setup(stack, mode, true, true);
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const items = await botRowMenu(stack, row.element(), "rename");
@@ -416,7 +491,7 @@ describe("sidebar bot threads in the list", () => {
       stack.defer(() => {
         vi.mocked(useServerConfigs).mockReset();
       });
-      const screen = await setup(stack, false, true, true, fields);
+      const screen = await setup(stack, "bots", true, true, fields);
       const row = screen.getByTestId("sidebar-bot-thread-thread-0");
       await expect.element(row).toBeInTheDocument();
       const ids = (await botRowMenu(stack, row.element())).map((item) => item.id);
@@ -426,7 +501,7 @@ describe("sidebar bot threads in the list", () => {
 
   it("opens the thread menu on a subagent row under a bot's task", async () => {
     await using stack = new AsyncDisposableStack();
-    const screen = await setup(stack, true, true, true);
+    const screen = await setup(stack, "bots", true, true);
     await screen.getByTestId("sidebar-bot-thread-toggle-thread-0").click();
     const row = screen.getByTestId("sidebar-bot-thread-thread-sub");
     await expect.element(row).toBeInTheDocument();
@@ -523,7 +598,7 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({ ...LIST_SETTINGS, sidebarWorkingShelfEnabled: false });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -678,6 +753,10 @@ describe("sidebar thread click", () => {
 
 describe("sidebar settled pagination", () => {
   it("retries a failed page without revealing another one", async () => {
+    using stack = new DisposableStack();
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(LIST_SETTINGS);
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
     let loaded = 0;
     let failing = false;
@@ -1001,7 +1080,7 @@ describe("sidebar thread card layout", () => {
     stack.defer(() => style.remove());
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarRowLayout: layout });
+    __setClientSettingsForTests({ ...LIST_SETTINGS, sidebarRowLayout: layout });
     const shortProject = project("web");
     const longName = "a-project-name-long-enough-to-crowd-any-line-it-is-placed-on";
     const remoteId = EnvironmentId.make("remote");
@@ -1199,7 +1278,7 @@ describe("sidebar thread card layout", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    __setClientSettingsForTests(LIST_SETTINGS);
     const proj = project("yunoo");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,

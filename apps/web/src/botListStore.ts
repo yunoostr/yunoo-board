@@ -5,14 +5,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";
 
 interface BotListStore {
-  /** The whole list of bots in the sidebar is folded away. */
-  readonly listCollapsed: boolean;
   /** The groups folded in the sidebar, by `groupKey`. */
   readonly collapsedGroups: ReadonlyArray<string>;
   /** What the user chose for a task's subagents, by `botTaskKey`; a task with no entry follows its default. */
   readonly openTasks: Readonly<Record<string, boolean>>;
   readonly setTaskOpen: (key: string, open: boolean) => void;
-  readonly toggleList: () => void;
   readonly toggleGroup: (key: string) => void;
 }
 
@@ -27,12 +24,10 @@ export const botTaskKey = (environmentId: EnvironmentId, threadId: ThreadId) =>
 export const useBotListStore = create<BotListStore>()(
   persist(
     (set) => ({
-      listCollapsed: false,
       collapsedGroups: [],
       openTasks: {},
       setTaskOpen: (key, open) =>
         set((state) => ({ openTasks: { ...state.openTasks, [key]: open } })),
-      toggleList: () => set((state) => ({ listCollapsed: !state.listCollapsed })),
       toggleGroup: (key) =>
         set((state) => ({
           collapsedGroups: state.collapsedGroups.includes(key)

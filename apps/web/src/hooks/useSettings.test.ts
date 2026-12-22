@@ -17,6 +17,7 @@ import {
   ensureClientSettingsHydrated,
   getClientSettings,
   mergeEnvironmentSettings,
+  migrateClientSettings,
   persistClientSettingsPatch,
   persistClientSettingsUpdate,
   prepareModelPreferencesPatch,
@@ -109,6 +110,48 @@ describe("client settings hydration", () => {
     await hydration;
     await expect(persisted).resolves.toEqual({ ...savedSettings, wordWrap: false });
     expect(persistenceMocks.getClientSettings).toHaveBeenCalledOnce();
+  });
+});
+
+describe("sidebar mode migration", () => {
+  // What a version before the sidebar modes saved: its whole snapshot, the old switch included.
+  const savedByOldVersion = (botThreadsInList: boolean): ClientSettings => ({
+    ...DEFAULT_CLIENT_SETTINGS,
+    timestampFormat: "12-hour",
+    sidebarBotThreadsInListEnabled: botThreadsInList,
+  });
+
+  it.each([true, false])(
+    "moves an update to the bots mode, notice pending, old key dropped and saved (was %s)",
+    async (botThreadsInList) => {
+      persistenceMocks.getClientSettings.mockResolvedValue(savedByOldVersion(botThreadsInList));
+      await ensureClientSettingsHydrated();
+      const settings = getClientSettings();
+      expect(settings.sidebarMode).toBe("bots");
+      expect(settings.sidebarModeNoticePending).toBe(true);
+      expect(settings.timestampFormat).toBe("12-hour");
+      expect("sidebarBotThreadsInListEnabled" in settings).toBe(false);
+      expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings);
+    },
+  );
+
+  it("shows no notice on a new install and saves nothing", async () => {
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings().sidebarMode).toBe("bots");
+    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
+    expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
+  });
+
+  it("keeps a mode this version saved, and a dismissed notice stays dismissed", async () => {
+    persistenceMocks.getClientSettings.mockResolvedValue({
+      ...DEFAULT_CLIENT_SETTINGS,
+      sidebarMode: "threads",
+    });
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings().sidebarMode).toBe("threads");
+    expect(getClientSettings().sidebarModeNoticePending).toBe(false);
+    expect(persistenceMocks.setClientSettings).not.toHaveBeenCalled();
+    expect(migrateClientSettings(getClientSettings())).toBeNull();
   });
 });
 

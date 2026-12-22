@@ -97,6 +97,20 @@ function getClientSettingsSnapshot(): ClientSettings {
   return clientSettingsSnapshot;
 }
 
+/**
+ * Settings saved before the sidebar had two modes still carry `sidebarBotThreadsInListEnabled`: this
+ * start is an update, not a new install. Every update lands on the bots mode, says so once, and drops
+ * the old key. Null when there is nothing to migrate.
+ */
+export function migrateClientSettings(settings: ClientSettings): ClientSettings | null {
+  if (settings.sidebarBotThreadsInListEnabled === undefined) return null;
+  return {
+    ...Struct.omit(settings, ["sidebarBotThreadsInListEnabled"]),
+    sidebarMode: "bots",
+    sidebarModeNoticePending: true,
+  };
+}
+
 function replaceClientSettingsSnapshot(settings: ClientSettings): void {
   clientSettingsSnapshot = settings;
   emitClientSettingsChange();
@@ -155,7 +169,20 @@ async function hydrateClientSettings(): Promise<void> {
         return;
       }
       if (persistedSettings) {
-        replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+        const migrated = migrateClientSettings(persistedSettings);
+        replaceClientSettingsSnapshot({
+          ...DEFAULT_CLIENT_SETTINGS,
+          ...(migrated ?? persistedSettings),
+        });
+        // Saved now, so the notice shows once even if nothing else changes before the next start.
+        if (migrated) {
+          await defaultClientSettingsPersistence(getClientSettingsSnapshot()).catch((error) => {
+            console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} migration persist failed`, {
+              operation: "migrate",
+              ...safeErrorLogAttributes(error),
+            });
+          });
+        }
       }
       unsubscribeOtherTabClientSettings ??= subscribeBrowserClientSettingsWrites(
         refreshClientSettingsFromOtherTab,
@@ -187,7 +214,10 @@ function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
     if (persistedSettings) {
-      replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+      replaceClientSettingsSnapshot({
+        ...DEFAULT_CLIENT_SETTINGS,
+        ...(migrateClientSettings(persistedSettings) ?? persistedSettings),
+      });
     }
   }).catch((error) => {
     console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} refresh failed`, {

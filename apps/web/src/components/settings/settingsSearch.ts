@@ -545,10 +545,10 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
   {
-    id: "bot-threads-in-list",
-    title: msg("Bot threads in the list"),
+    id: "sidebar-mode",
+    title: msg("What the sidebar shows"),
     to: "/settings/general",
-    searchTerms: [msg("hide bots workers subagents threads sidebar list")],
+    searchTerms: [msg("bots threads sidebar list mode workers subagents")],
   },
   {
     id: "boring-sidebar",

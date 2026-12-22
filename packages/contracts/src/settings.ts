@@ -97,6 +97,10 @@ export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
 const DEFAULT_SIDEBAR_THREAD_SORT_ORDER: SidebarThreadSortOrder = "updated_at";
 
+/** What the sidebar lists: the bots with the threads they run, or every thread without the bots. */
+export const SidebarMode = Schema.Literals(["bots", "threads"]);
+export type SidebarMode = typeof SidebarMode.Type;
+
 export const SidebarProjectGroupingMode = Schema.Literals([
   "repository",
   "repository_path",
@@ -609,9 +613,12 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
   sidebarWorkingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  sidebarBotThreadsInListEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
-  ),
+  sidebarMode: SidebarMode.pipe(Schema.withDecodingDefault(Effect.succeed("bots" as const))),
+  // Set once when an update moves the sidebar to the bots mode; the sidebar says so until dismissed.
+  sidebarModeNoticePending: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // Written by versions before the sidebar modes. Only read, to tell an update from a new install;
+  // the migration drops it, so this version never writes it back.
+  sidebarBotThreadsInListEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),
   ),
@@ -2513,7 +2520,8 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
-  sidebarBotThreadsInListEnabled: Schema.optionalKey(Schema.Boolean),
+  sidebarMode: Schema.optionalKey(SidebarMode),
+  sidebarModeNoticePending: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),
   sidebarProjectGroupingOverrides: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, SidebarProjectGroupingMode),

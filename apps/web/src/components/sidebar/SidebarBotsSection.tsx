@@ -3,7 +3,13 @@ import { CSS } from "@dnd-kit/utilities";
 import { matchAccessory } from "@yunoo/shared/botAccessory";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, CornerDownRightIcon, GripVerticalIcon, PlusIcon } from "lucide-react";
-import { createContext, type MouseEvent as ReactMouseEvent, use, useState } from "react";
+import {
+  createContext,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  use,
+  useState,
+} from "react";
 import { addBotGroup, moveBotInLayout } from "@yunoo/client-runtime/state/bots";
 import { settlePromise } from "@yunoo/client-runtime/state/runtime";
 import {
@@ -30,7 +36,6 @@ import {
   useEnvironmentBots,
   useSaveBotLayout,
 } from "~/state/bots";
-import { persistClientSettingsPatch, useClientSettings } from "~/hooks/useSettings";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useBotDraftStore } from "~/state/botDraft";
 import { useVisibleThreadShells } from "~/state/entities";
@@ -54,7 +59,7 @@ import {
   taskStatusThread,
 } from "@yunoo/client-runtime/state/botStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
+import { SidebarThreadBotFace } from "./SidebarThreadBot";
 import { ThreadRenameInput } from "./SidebarThreadRow";
 import { useBotMood } from "./useBotMood";
 import {
@@ -89,6 +94,9 @@ function BotThreadButton(props: {
   waitedOn: (thread: BotThread) => ReadonlyArray<Bot>;
   orphanOf?: { readonly parentTitle: string | null } | null;
   dimmed?: boolean;
+  /** Shown at the end of the row, such as the face of the bot a pinned thread belongs to. */
+  trailing?: ReactNode;
+  testId?: string;
   onOpenThread: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
@@ -113,7 +121,7 @@ function BotThreadButton(props: {
   return (
     <button
       type="button"
-      data-testid={`sidebar-bot-thread-${thread.id}`}
+      data-testid={props.testId ?? `sidebar-bot-thread-${thread.id}`}
       onClick={() => props.onOpenThread(threadRef)}
       onContextMenu={
         actions === null
@@ -132,7 +140,10 @@ function BotThreadButton(props: {
         props.dimmed === true && "opacity-60",
       )}
     >
-      <ThreadRowLeadingStatus thread={status} compact />
+      {/* Keeps the title in line with its neighbors when the thread has no status to show. */}
+      <span className="flex min-w-3.5 shrink-0">
+        <ThreadRowLeadingStatus thread={status} compact />
+      </span>
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{thread.title}</span>
         {props.orphanOf == null ? null : (
@@ -156,7 +167,9 @@ function BotThreadButton(props: {
             <WaitedBotFace key={bot.id} environmentId={thread.environmentId} bot={bot} />
           ))}
         </span>
-      ) : null}
+      ) : props.trailing === undefined ? null : (
+        <span className="ms-auto flex shrink-0">{props.trailing}</span>
+      )}
     </button>
   );
 }
@@ -610,10 +623,13 @@ export function SidebarBotsSection(props: {
   onCreateBot: () => void;
   /** The project chosen in the sidebar's selector; null for all projects. */
   projectScope: BotProjectScope | null;
+  /** The pinned threads, a bot's or not, listed above the bots one line each, in pin order. */
+  pinned?: ReadonlyArray<BotThread>;
   threadActions: BotThreadActions;
 }) {
   const gt = useGT();
   const scope = props.projectScope;
+  const pinned = props.pinned ?? [];
   const updateBot = useAtomCommand(botEnvironment.update);
   const draft = useBotDraftStore((state) => state.draft);
   const canCreate = useCanCreateBot();
@@ -621,38 +637,26 @@ export function SidebarBotsSection(props: {
   const { entries, loaded } = useEnvironmentBots();
   const visible = visibleBotIds(entries, scope);
   const layouts = useBotLayouts();
-  const listCollapsed = useBotListStore((state) => state.listCollapsed);
-  const toggleList = useBotListStore((state) => state.toggleList);
   const showEnvironment = hasSeveralEnvironments(entries);
-  const botThreadsInList = useClientSettings((s) => s.sidebarBotThreadsInListEnabled);
-  const showHeaderMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
+  // A bot can only join the project of its own environment.
+  const candidates =
+    scope === null
+      ? []
+      : entries.filter((entry) => scopeProjectIds(scope, entry.environmentId).length > 0);
+  const showProjectMenu = async (position: { x: number; y: number }, source: ContextMenuSource) => {
     const api = readLocalApi();
-    if (!api) return;
-    // A bot can only join the project of its own environment.
-    const candidates =
-      scope === null
-        ? []
-        : entries.filter((entry) => scopeProjectIds(scope, entry.environmentId).length > 0);
+    if (!api || scope === null || candidates.length === 0) return;
     const clicked = await settlePromise(() =>
       api.contextMenu.show(
         [
-          ...(scope === null || candidates.length === 0
-            ? []
-            : [
-                {
-                  id: "project-bots",
-                  label: gt`Bots of ${{ project: scope.name }}`,
-                  children: candidates.map((entry, index) => ({
-                    id: `project-bot:${index}`,
-                    label: entry.bot.name,
-                    checked: isBotInScope(scope, entry.environmentId, entry.bot),
-                  })),
-                },
-              ]),
           {
-            id: "bot-threads-in-list",
-            label: gt`Bot threads in the list`,
-            checked: botThreadsInList,
+            id: "project-bots",
+            label: gt`Bots of ${{ project: scope.name }}`,
+            children: candidates.map((entry, index) => ({
+              id: `project-bot:${index}`,
+              label: entry.bot.name,
+              checked: isBotInScope(scope, entry.environmentId, entry.bot),
+            })),
           },
         ],
         position,
@@ -660,14 +664,10 @@ export function SidebarBotsSection(props: {
       ),
     );
     if (clicked._tag === "Failure" || clicked.value === null) return;
-    if (clicked.value === "bot-threads-in-list") {
-      void persistClientSettingsPatch({ sidebarBotThreadsInListEnabled: !botThreadsInList });
-      return;
-    }
     const picked = clicked.value.startsWith("project-bot:")
       ? candidates[Number(clicked.value.slice("project-bot:".length))]
       : undefined;
-    if (picked === undefined || scope === null) return;
+    if (picked === undefined) return;
     const ids = scopeProjectIds(scope, picked.environmentId);
     const [first] = ids;
     if (first === undefined) return;
@@ -683,50 +683,46 @@ export function SidebarBotsSection(props: {
   };
   return (
     <BotThreadActionsContext value={props.threadActions}>
-      <section aria-label={gt`Bots`} data-testid="sidebar-bots" className="mt-2">
-        <div
-          data-testid="sidebar-bots-header"
-          onContextMenu={(event) => {
-            event.preventDefault();
-            void showHeaderMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
-          }}
-          className="flex h-7 items-center justify-between ps-2 text-xs font-medium text-sidebar-muted-foreground"
-        >
-          <h2 className="flex items-center gap-1">
-            <button
-              type="button"
-              data-testid="sidebar-bots-toggle"
-              aria-expanded={!listCollapsed}
-              aria-label={listCollapsed ? gt`Show the bots` : gt`Hide the bots`}
-              onClick={toggleList}
-              className="flex size-4 cursor-pointer items-center justify-center rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-            >
-              <ChevronDownIcon
-                aria-hidden
-                className={cn("size-3 transition-transform", listCollapsed && "-rotate-90")}
-              />
-            </button>
-            <button
-              type="button"
-              data-testid="sidebar-bots-all"
-              onClick={props.onOpenAll}
-              className="cursor-pointer rounded-sm hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
-            >
-              {gt`Bots`}
-            </button>
-          </h2>
-          {/* The "New bot" button keeps the native menu. */}
-          <span onContextMenu={(event) => event.stopPropagation()}>
-            <SidebarHeaderIconButton
-              label={gt`New bot`}
-              className="size-6"
-              onClick={props.onCreateBot}
-            >
-              <PlusIcon />
-            </SidebarHeaderIconButton>
-          </span>
-        </div>
-        {listCollapsed ? null : loaded && entries.length === 0 && draft === null ? (
+      <section
+        aria-label={gt`Bots`}
+        data-testid="sidebar-bots"
+        className="mt-2"
+        // The list's background chooses the chosen project's bots; a row's own menu comes first.
+        onContextMenu={(event) => {
+          if (event.defaultPrevented || scope === null || candidates.length === 0) return;
+          event.preventDefault();
+          void showProjectMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
+        }}
+      >
+        {pinned.length === 0 ? null : (
+          <div data-testid="sidebar-pinned-threads" className="mb-2">
+            <h2 className="flex h-7 items-center ps-2 text-xs font-medium text-sidebar-muted-foreground">
+              {gt`Pinned`}
+            </h2>
+            <ul className="flex flex-col gap-px">
+              {pinned.map((thread) => (
+                <li key={`${thread.environmentId}:${thread.id}`} className="list-none">
+                  <BotThreadButton
+                    thread={thread}
+                    status={thread}
+                    waitedOn={noBotsWaitedOn}
+                    testId={`sidebar-pinned-thread-${thread.id}`}
+                    trailing={
+                      thread.source.botId === undefined ? undefined : (
+                        <SidebarThreadBotFace
+                          environmentId={thread.environmentId}
+                          botId={thread.source.botId}
+                        />
+                      )
+                    }
+                    onOpenThread={props.onOpenThread}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {loaded && entries.length === 0 && draft === null ? (
           <div className="flex items-center gap-2 px-2 py-1.5">
             <FreeSpot size={24} className="shrink-0 text-sidebar-muted-foreground" />
             <div className="flex min-w-0 flex-col items-start">
@@ -772,7 +768,7 @@ export function SidebarBotsSection(props: {
                 data-testid="sidebar-bots-no-match"
                 className="px-2 py-1.5 text-xs text-sidebar-muted-foreground"
               >
-                {gt`No bot in ${{ project: scope.name }}. Right-click Bots to add some.`}
+                {gt`No bot in ${{ project: scope.name }}. Right-click the list to add some.`}
               </p>
             ) : null}
             {layouts.map(({ environmentId, layout, loaded: layoutLoaded }) => (
@@ -792,7 +788,28 @@ export function SidebarBotsSection(props: {
             ))}
           </div>
         )}
+        {/* What the dropped "Bots" header did: start a bot, open the Bots page. */}
+        <div className="mt-1 flex items-center gap-1 px-1">
+          <button
+            type="button"
+            disabled={!canCreate}
+            onClick={props.onCreateBot}
+            className="flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-1 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <PlusIcon aria-hidden className="size-3.5" />
+            {gt`New bot`}
+          </button>
+          <button
+            type="button"
+            onClick={props.onOpenAll}
+            className="ms-auto flex h-7 cursor-pointer items-center rounded-md px-1 text-xs text-sidebar-muted-foreground hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+          >
+            {gt`All bots`}
+          </button>
+        </div>
       </section>
     </BotThreadActionsContext>
   );
 }
+
+const noBotsWaitedOn = (): ReadonlyArray<Bot> => [];

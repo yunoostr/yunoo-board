@@ -77,6 +77,7 @@ import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
@@ -233,9 +234,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
-    ...(settings.sidebarBotThreadsInListEnabled !==
-    DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled
-      ? [gt`Bot threads in the list`]
+    ...(settings.sidebarMode !== DEFAULT_UNIFIED_SETTINGS.sidebarMode
+      ? [gt`What the sidebar shows`]
       : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
@@ -434,7 +434,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
-      sidebarBotThreadsInListEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled,
+      sidebarMode: DEFAULT_UNIFIED_SETTINGS.sidebarMode,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -691,35 +691,42 @@ export function GeneralSettingsPanel() {
           }
         />
         <SettingsRow
-          {...setting("bot-threads-in-list")}
+          {...setting("sidebar-mode")}
           description={
             <T>
-              Takes the threads of bots, their workers and their subagents out of the list. They
-              stay under each bot in the Bots section.
+              Bots: your bots, with the threads they run under each one. Threads: every thread, each
+              with the face of the bot working on it.
             </T>
           }
           resetAction={
-            settings.sidebarBotThreadsInListEnabled !==
-            DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled ? (
+            settings.sidebarMode !== DEFAULT_UNIFIED_SETTINGS.sidebarMode ? (
               <SettingResetButton
-                ariaLabel={gt`Reset bot threads in the list to default`}
+                ariaLabel={gt`Reset what the sidebar shows to default`}
                 onClick={() =>
                   updateSettings({
-                    sidebarBotThreadsInListEnabled:
-                      DEFAULT_UNIFIED_SETTINGS.sidebarBotThreadsInListEnabled,
+                    sidebarMode: DEFAULT_UNIFIED_SETTINGS.sidebarMode,
+                    sidebarModeNoticePending: false,
                   })
                 }
               />
             ) : null
           }
           control={
-            <Switch
-              checked={settings.sidebarBotThreadsInListEnabled}
-              onCheckedChange={(checked) =>
-                updateSettings({ sidebarBotThreadsInListEnabled: Boolean(checked) })
-              }
-              aria-label={gt`Bot threads in the list`}
-            />
+            <ToggleGroup
+              aria-label={gt`What the sidebar shows`}
+              value={[settings.sidebarMode]}
+              onValueChange={(next) => {
+                const [chosen] = next;
+                if (chosen === "bots" || chosen === "threads") {
+                  updateSettings({ sidebarMode: chosen, sidebarModeNoticePending: false });
+                }
+              }}
+            >
+              <Toggle value="bots">{gt`Bots`}</Toggle>
+              <Toggle value="threads">
+                {gt({ context: "the sidebar mode that lists threads" })`Threads`}
+              </Toggle>
+            </ToggleGroup>
           }
         />
       </SettingsSection>
