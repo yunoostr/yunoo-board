@@ -11004,7 +11004,7 @@
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
-  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "106cd1f2326e57d5": ["Öppna chatten med ", ["bot"]],
   "ecfe4299ab3f4328": "This item no longer exists.",
   "bcd6321f662ceab5": "Back to the inbox",
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
@@ -11228,8 +11228,15 @@
     "Visa diff för ",
     ["path"],
     ", ",
-    ["additions"],
-    " tillägg, ",
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " tillägg"],
+        "other": [["additions"], " tillägg"]
+      }
+    ],
+    ", ",
     [
       "deletions",
       "plural",
@@ -11244,8 +11251,15 @@
     "Visa diff för ",
     ["path"],
     ", ",
-    ["additions"],
-    " tillägg, ",
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " tillägg"],
+        "other": [["additions"], " tillägg"]
+      }
+    ],
+    ", ",
     [
       "deletions",
       "plural",
@@ -11534,8 +11548,15 @@
   "ebb18a7a7d62c401": "Godkänd",
   "1fa0046331b64509": "Granskning",
   "e21086c6eecee99f": [
-    ["additions"],
-    " tillägg, ",
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " tillägg"],
+        "other": [["additions"], " tillägg"]
+      }
+    ],
+    ", ",
     [
       "deletions",
       "plural",
@@ -13035,7 +13056,20 @@
   "68fe54fc4a6d82fb": "Bearbetade token per timme",
   "49d64133cd934a93": "Kostnad per dag",
   "0c581a229e4b9f18": "Bearbetade token per dag",
-  "a9f93d88f46da966": [["share"], " av kostnaden · ", ["tokens"], " token"],
+  "a9f93d88f46da966": [
+    ["share"],
+    " av kostnaden · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "token"
+      }
+    ]
+  ],
   "0bc681fd24f62161": [
     [
       "n",
@@ -13046,7 +13080,19 @@
       }
     ]
   ],
-  "cf2ff8847f78cd79": ["inga kända priser · ", ["tokens"], " token"],
+  "cf2ff8847f78cd79": [
+    "inga kända priser · ",
+    ["tokens"],
+    " ",
+    [
+      "n",
+      "plural",
+      {
+        "one": "token",
+        "other": "token"
+      }
+    ]
+  ],
   "6ae2efb2b48d3ff6": [
     "Räknas en gång för miljöer som delar en transkriptkatalog:",
     " ",

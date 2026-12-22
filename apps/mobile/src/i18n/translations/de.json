@@ -11078,7 +11078,7 @@
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
-  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "106cd1f2326e57d5": ["Chat mit ", ["bot"], " öffnen"],
   "ecfe4299ab3f4328": "This item no longer exists.",
   "bcd6321f662ceab5": "Back to the inbox",
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],

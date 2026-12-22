@@ -9130,7 +9130,7 @@
   "3824d29c8e4a162a": ["Escrito por ", ["name"], ", no por ti"],
   "f09166916b051c7d": ["Abrir la tarea de ", ["name"]],
   "6f850a2d501c9b19": "Abrir el hilo vinculado",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": ["Esperando la respuesta de ", ["name"]],
   "531322c965624581": ["Proyecto ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "La imagen pegada aún no ha terminado de copiarse. Vuelve a pegarla en un momento.",

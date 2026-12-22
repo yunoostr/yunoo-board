@@ -10066,7 +10066,7 @@
   "3824d29c8e4a162a": ["Napisane przez ", ["name"], ", nie przez Ciebie"],
   "f09166916b051c7d": ["Otwórz zadanie ", ["name"]],
   "6f850a2d501c9b19": "Otwórz powiązany wątek",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": ["Oczekiwanie na odpowiedź od ", ["name"]],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
@@ -18221,9 +18221,9 @@
   "3d0196e1070ccbe0": "Pokazuj pływający podgląd, gdy agent otwiera przeglądarkę lub urządzenie, chyba że agent wskaże inaczej, oraz gdy zamykasz prawy panel.",
   "764b9b9c1633148c": "Resetuj automatyczne pokazywanie pływającego podglądu do wartości domyślnej",
   "895464babf5c9670": "Automatyczne pokazywanie pływającego podglądu",
-  "b8de3609a7a4e82e": ["Nie udało się wyczyścić danych ", ["name"], "'s"],
+  "b8de3609a7a4e82e": ["Nie udało się wyczyścić danych: ", ["name"]],
   "1374044e6d7d4c5a": "Nie jesteś jeszcze połączony z żadnym serwerem.",
-  "6e7dabc9f8ba117d": ["Wyczyszczono pliki cookies i cache ", ["name"], "'s"],
+  "6e7dabc9f8ba117d": ["Wyczyszczono pliki cookies i cache: ", ["name"]],
   "0b433751692060bb": "Połącz się ze środowiskiem przed usunięciem tego profilu.",
   "57b2f819950c1dde": "Nie udało się usunąć danych profilu. Spróbuj ponownie.",
   "92644435a810d293": "Profile rozdzielają pliki cookie i loginy. Dane incognito są czyszczone po zamknięciu aplikacji.",
@@ -18613,9 +18613,9 @@
   ],
   "0c2beb684fd0c722": [["label"], " nie odpowiedział"],
   "662ffe768cee9bb4": [
-    "Odwołaj \"yunoo · …\" w Udostępnianiu i dostępie ",
+    "Aby zakończyć tam także sesję, odwołaj „yunoo · …” w sekcji Udostępnianie i dostęp w ",
     ["label"],
-    "'s, aby tam też zakończyć sesję."
+    "."
   ],
   "135dc50eb50cd920": "Nie udało się zapomnieć powiązania",
   "130e51beb6cf5aad": "Powiąż środowisko",
@@ -22881,7 +22881,18 @@
   "3a736de489f995bd": "Koszt według typu",
   "9be2f7b6831b596e": "Tokeny według typu",
   "c29302a15d3678f6": "Koszt według szybkości",
-  "aba7794d3615402e": ["Tokeny: ", ["tokens"], " bez znanej ceny"],
+  "aba7794d3615402e": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token bez znanej ceny"],
+        "few": [["tokens"], " tokeny bez znanej ceny"],
+        "many": [["tokens"], " tokenów bez znanej ceny"],
+        "other": [["tokens"], " tokenu bez znanej ceny"]
+      }
+    ]
+  ],
   "bdd13272e8285146": "Ustaw cenę",
   "0d636809b805bdd5": [
     "Premium",

@@ -5421,13 +5421,13 @@
   "d09775b3946ffc98": "アセンブリ",
   "2e90146a23faa738": "何でも聞いてください。@ でファイル、$ でスキル、/ でコマンド",
   "33d049d4935616a6": "コンテキストメニュー",
-  "4e2dae5c8bcc5804": "Unable to restart to update",
+  "4e2dae5c8bcc5804": "更新のために再起動できません",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
   "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
-  "4abee348e58b2712": "Restart to update",
+  "4abee348e58b2712": "再起動して更新",
   "3921cceee05d5540": "What's new",
   "e821adbeb7085e2f": "Later",
-  "121c6c7a8b51d3e3": "The update installs the next time you quit Yunoo.",
+  "121c6c7a8b51d3e3": "更新は次に Yunoo を終了したときにインストールされます。",
   "2c5371138f59c535": ["Yunoo ", ["version"], " が利用可能です"],
   "c9f5b725c3df1a41": [
     "新しいパッケージをダウンロードし、次のコマンドでインストールしてください: ",
@@ -5440,7 +5440,7 @@
   "e49886f521295c3e": "コマンドをコピーしました",
   "a854b1ea0d27aa51": "コマンドをコピーできませんでした",
   "53aa3165c34a2082": "コマンドをコピー",
-  "6a03e1e5c8e50d1b": ["Updated to Yunoo ", ["version"]],
+  "6a03e1e5c8e50d1b": ["Yunoo ", ["version"], " に更新しました"],
   "e692e031f82cd6d3": "エディター",
   "9cabf6351248fa9d": "エディターで開く",
   "e24e37b097fc521a": [["editor"], " で開く"],
@@ -6203,14 +6203,8 @@
   "8637f52504a3e1d3": "スヌーズ",
   "433e85b3100ffb2f": ["What's new in Yunoo ", ["version"]],
   "e52a8b8c6ce33c89": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent turn is running. It stops now and resumes after the update."],
-        "other": [["count"], " agent turns are running. They stop now and resume after the update."]
-      }
-    ]
+    ["count"],
+    " 件のエージェントターンを実行中です。今すぐ停止し、更新後に再開します。"
   ],
   "c3b483da3d1794db": "View on GitHub",
   "1189da9ade063b83": "Restart now?",
@@ -7985,11 +7979,11 @@
   "d485924edc843cf7": "プロジェクトなしで開始できませんでした",
   "13e1a3a1aa047dd1": "Could not switch bots",
   "4ce2ba511d92b667": [
-    "This environment runs Yunoo ",
+    "この環境では Yunoo ",
     ["serverVersion"],
-    ". Update it to ",
+    " が動作しています。スレッドのボットを切り替えるには ",
     ["appVersion"],
-    " to switch a thread's bot."
+    " に更新してください。"
   ],
   "21db41cd2ce37666": "モデルの設定は保存されませんでした",
   "66e62841a76eeb10": "保存されたモデルの設定を読み込めませんでした。もう一度お試しください。",
@@ -8661,7 +8655,7 @@
   "3824d29c8e4a162a": ["あなたではなく", ["name"], "が書きました"],
   "f09166916b051c7d": [["name"], "のタスクを開く"],
   "6f850a2d501c9b19": "リンクされたスレッドを開く",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": [["name"], " の返信を待っています"],
   "531322c965624581": ["プロジェクト", ["name"]],
   "abdd1ad855914fe4": ["ボット ", ["name"]],
   "cd4d7b3556bc9fdf": "貼り付けた画像のコピーがまだ完了していません。少し待ってからもう一度貼り付けてください。",
@@ -19496,7 +19490,7 @@
   "e25df6b9850e7bcf": [["appName"], " ", ["version"], " をダウンロード中…"],
   "00d0ac5f600ac195": [["appName"], " ", ["version"], " をダウンロード中… ", ["percent"], "%"],
   "1f2822c8bcc01312": [["appName"], " ", ["version"], " の準備ができました。"],
-  "fb032e90c2de002d": ["Could not check for updates: ", ["message"]],
+  "fb032e90c2de002d": ["更新を確認できませんでした: ", ["message"]],
   "9fef611bb9011d93": ["アップデートを確認できませんでした: ", ["message"], "。"],
   "0657eb8ff8e05e4b": [["appName"], " は最新です。"],
   "4f04b7c20e43056a": [["appName"], " は最新です。最終確認: ", ["time"], "。"],
@@ -20089,7 +20083,7 @@
   "2fbd421139ce3c29": "戻る",
   "c4828c33d09ed09c": "進む",
   "2c2c225af0044a1e": "Yunoo ホーム",
-  "013b586a2034d312": "Restart to update",
+  "013b586a2034d312": "再起動して更新",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
