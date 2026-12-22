@@ -39,12 +39,14 @@ describe("bouille badge", () => {
     expect(inBadge(BADGE_COUNT.x, BADGE_COUNT.y - BADGE_COUNT.fontSize / 2)).toBe(true);
   });
 
-  it("counts only for a waiting bot, 9+ above nine", () => {
+  it("counts for a waiting or failed bot, 9+ above nine", () => {
     expect(badgeCount("waiting", 3)).toBe("3");
     expect(badgeCount("waiting", 12)).toBe("9+");
     expect(badgeCount("waiting", 0)).toBeNull();
     expect(badgeCount("waiting")).toBeNull();
     expect(badgeCount("working", 3)).toBeNull();
+    expect(badgeCount("error", 2)).toBe("2");
+    expect(badgeCount("error", 0)).toBeNull();
   });
 
   it("holds the magnifier on the left, clear of the badge", () => {

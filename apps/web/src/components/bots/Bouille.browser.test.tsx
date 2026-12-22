@@ -177,6 +177,7 @@ it("gives a photo the same badge, cutting the photo around it", async () => {
   const badge = screen.container.querySelector("[data-testid=bouille-badge]")!;
   expect(badge.querySelector("text")?.textContent).toBe("2");
   expect(badge.hasAttribute("data-pop")).toBe(true);
+  // A failed bot keeps its red badge and still shows the decisions waiting on the user.
   await screen.rerender(photo("error"));
-  expect(screen.container.querySelector("[data-testid=bouille-badge] text")).toBeNull();
+  expect(screen.container.querySelector("[data-testid=bouille-badge] text")?.textContent).toBe("2");
 });

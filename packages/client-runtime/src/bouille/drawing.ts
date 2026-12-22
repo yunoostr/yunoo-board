@@ -214,6 +214,13 @@ export const BADGE_COUNT = {
   textAnchor: "middle",
 } as const;
 
-/** The badge's text instead of its symbol: the decision count of a waiting bot, if any. */
+/**
+ * The badge's text instead of its symbol: the decisions waiting on the user, if any. A failed bot
+ * keeps its red badge but shows them too, so a failure never hides a question.
+ */
 export const badgeCount = (state: BouilleState, count = 0) =>
-  state === "waiting" && count > 0 ? (count > 9 ? "9+" : String(count)) : null;
+  (state === "waiting" || state === "error") && count > 0
+    ? count > 9
+      ? "9+"
+      : String(count)
+    : null;

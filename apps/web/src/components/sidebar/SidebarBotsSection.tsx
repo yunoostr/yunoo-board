@@ -375,7 +375,9 @@ function BotRow(props: {
             role="img"
             aria-label={
               needsDecision > 0
-                ? gt`${{ count: needsDecision }} waiting for you`
+                ? mood === "error"
+                  ? gt`Error, ${{ count: needsDecision }} waiting for you`
+                  : gt`${{ count: needsDecision }} waiting for you`
                 : mood === "error"
                   ? gt`Error`
                   : running > 0
@@ -428,6 +430,12 @@ function BotRow(props: {
             <span aria-hidden className="ms-auto size-4 shrink-0" />
           )}
         </button>
+        {/* Says a new count once, as the old counter did: the text only changes with the count. */}
+        <span role="status" className="sr-only">
+          {needsDecision > 0
+            ? gt`${{ name: props.bot.name }}: ${{ count: needsDecision }} waiting for you`
+            : ""}
+        </span>
         {props.tasks.length === 0 ? null : (
           <button
             type="button"
