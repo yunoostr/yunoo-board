@@ -140,7 +140,7 @@ it("shows the bot and its Settings on the bot's main chat only", async () => {
   await expect.element(screen.getByRole("link", { name: "Bots" })).toHaveAttribute("href", "/bots");
   await expect
     .element(screen.getByRole("button", { name: "Thread actions for Fix the year tab" }))
-    .toHaveTextContent("Hugo");
+    .toHaveTextContent("HugoTeam lead");
   await screen.getByRole("button", { name: "Settings" }).click();
   expect(screen.router?.state.location.pathname).toBe("/bots/environment/hugo/profile");
 

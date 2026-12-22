@@ -362,11 +362,12 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
-import { ChatHeader } from "./chat/ChatHeader";
+import { ChatHeader, useHomeBot } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@yunoo/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
 import { useRemoteOpenState } from "~/remoteOpen";
+import { OpenInPicker } from "./chat/OpenInPicker";
 import { shouldShowOpenInPicker } from "./chat/OpenInPicker.logic";
 import { useOpenFavoriteEditorShortcut } from "./chat/OpenInPickerShortcut";
 import {
@@ -2009,6 +2010,15 @@ export default function ChatView(props: ChatViewProps) {
     hostEnvironmentId,
     remoteOpenMode: remoteOpenState.mode,
   });
+  const headerBotId = isServerThread ? (activeThreadShell?.source.botId ?? null) : draftBotId;
+  // A bot's chat carries its machine and "Open in" in the header, so its details card no longer
+  // sits on the canvas: it opens from the header.
+  const isBotMainChat = useHomeBot(
+    openInEnvironmentId,
+    activeThread?.id ?? threadId,
+    headerBotId,
+    isServerThread,
+  ).tab;
   useOpenFavoriteEditorShortcut({
     enabled: showOpenInPicker && !backgroundThread,
     environmentId: openInEnvironmentId,
@@ -2310,6 +2320,7 @@ export default function ChatView(props: ChatViewProps) {
         threadRef: detailsCardThread,
         preview: canvasPreview,
         detailsCardInlineOpen: threadPanelInlineOpen,
+        detailsCardInline: !isBotMainChat,
       }).detailsCardMode,
   );
   const threadPanelOpen = useRightPanelStore((state) =>
@@ -3935,13 +3946,26 @@ export default function ChatView(props: ChatViewProps) {
             {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none fixed top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))] right-[calc(var(--workspace-controls-right)+var(--workspace-sheet-inset,0px))] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
-              threadBotId={isServerThread ? (activeThreadShell?.source.botId ?? null) : draftBotId}
+              threadBotId={headerBotId}
+              {...(isBotMainChat && showOpenInPicker
+                ? {
+                    botOpenIn: (
+                      <OpenInPicker
+                        keybindings={keybindings}
+                        environmentId={openInEnvironmentId}
+                        availableEditors={availableEditors}
+                        openInCwd={gitCwd}
+                        enableShortcut={false}
+                      />
+                    ),
+                  }
+                : {})}
               autoOpenBotTab={
                 clientSettingsHydrated
                   ? settings.proactivePanelsEnabled && !shouldUsePlanSidebarSheet && !embedded
@@ -3983,6 +4007,7 @@ export default function ChatView(props: ChatViewProps) {
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
             preview={canvasPreview}
+            detailsCardInline={!isBotMainChat}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"

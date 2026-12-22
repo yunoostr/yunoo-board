@@ -389,6 +389,8 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       ref={appShellCommandsRef}
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
+        // With the sidebar closed, the toggle sits in the sheet's header row.
+        "group-data-[sidebar-state=collapsed]/sidebar-wrapper:top-[calc(var(--workspace-controls-top)+var(--workspace-sheet-inset,0px))]",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-sidebar-control=""
@@ -481,6 +483,7 @@ export function AppSidebarLayout({
             <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />
             <Sidebar
               side="left"
+              variant="inset"
               collapsible="offcanvas"
               data-app-sidebar=""
               {...sidebarArea}
@@ -504,6 +507,13 @@ export function AppSidebarLayout({
           </>
         ) : null}
         {children}
+        {isElectron ? (
+          // The frame above the sheet still moves the window.
+          <div
+            aria-hidden
+            className="drag-region fixed inset-x-0 top-0 hidden h-(--workspace-sheet-inset) md:block"
+          />
+        ) : null}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}

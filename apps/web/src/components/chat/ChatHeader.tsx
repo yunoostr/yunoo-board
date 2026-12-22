@@ -19,7 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, LaptopIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -28,6 +28,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
@@ -41,6 +42,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
 import { useBotsOf } from "../../state/bots";
+import { useEnvironment } from "../../state/environments";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -77,13 +79,15 @@ interface ChatHeaderProps {
    * while the settings load: the tab waits for them.
    */
   autoOpenBotTab: boolean | null;
+  /** "Open in" for a bot's chat, which shows its machine and folder in the header. */
+  botOpenIn?: ReactNode;
 }
 
 /**
  * The bot whose main chat this is (`bot.mainThreadId`), or a draft's bot; null on any other
  * thread. `tab`: the bot's panel tab belongs on its main chat.
  */
-function useHomeBot(
+export function useHomeBot(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   botId: BotId | null,
@@ -125,6 +129,7 @@ export const ChatHeader = memo(function ChatHeader({
   onFindInThread,
   threadBotId,
   autoOpenBotTab,
+  botOpenIn,
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -133,6 +138,7 @@ export const ChatHeader = memo(function ChatHeader({
     tab: botTab,
     known: botKnown,
   } = useHomeBot(activeThreadEnvironmentId, activeThreadId, threadBotId, isServerThread);
+  const machineLabel = useEnvironment(activeThreadEnvironmentId)?.label ?? null;
   const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
   // The settings decide whether the tab may open the panel; the bots and threads, where it goes.
   const botTabReady = autoOpenBotTab !== null && botKnown;
@@ -327,23 +333,28 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
-  // A bot's chat is named after the bot, with a way to its profile.
+  // A bot's chat is named after the bot, with its role, its machine and a way to its profile.
   if (homeBot !== null && renamingTitle === null) {
     const name = (
       <>
         <StillBotAvatar environmentId={activeThreadEnvironmentId} bot={homeBot} size={16} />
         <WorkspaceBreadcrumbText>{homeBot.name}</WorkspaceBreadcrumbText>
+        {homeBot.role ? (
+          <span className="hidden min-w-0 truncate text-secondary-label @xs/header-actions:inline">
+            {homeBot.role}
+          </span>
+        ) : null}
       </>
     );
     return (
       <div
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+          "@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
           rightPanelOpen ? "pr-10" : "pr-24",
         )}
         onContextMenu={handleHeaderContextMenu}
       >
-        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="flex-1">
+        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="min-w-0 flex-1">
           <WorkspaceBreadcrumbItem>
             <Link
               to="/bots"
@@ -376,8 +387,17 @@ export const ChatHeader = memo(function ChatHeader({
             </h2>
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
+        <div className="hidden min-w-0 shrink-0 items-center gap-1 [-webkit-app-region:no-drag] @xs/header-actions:flex">
+          {machineLabel ? (
+            <span className="hidden items-center gap-1.5 px-1.5 text-xs text-muted-foreground @2xl/header-actions:flex">
+              <LaptopIcon aria-hidden className="size-3.5" />
+              <span className="max-w-40 truncate">{machineLabel}</span>
+            </span>
+          ) : null}
+          {botOpenIn}
+        </div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="compact"
           onClick={() =>
             void navigate({

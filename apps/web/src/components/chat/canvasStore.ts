@@ -115,6 +115,7 @@ export function resolveChatCanvasModel({
   threadRef,
   preview,
   detailsCardInlineOpen,
+  detailsCardInline = true,
 }: {
   measurements: ChatCanvasMeasurements;
   detailsCardMeasurement: DetailsCardMeasurement | null;
@@ -122,6 +123,8 @@ export function resolveChatCanvasModel({
   threadRef: ScopedThreadRef | null;
   preview: ChatCanvasPreview | null;
   detailsCardInlineOpen: boolean;
+  /** False keeps the card off the canvas: it only opens from the header. */
+  detailsCardInline?: boolean;
 }) {
   const container = { width: measurements.width, height: measurements.height };
   const { findBar } = measurements;
@@ -129,14 +132,16 @@ export function resolveChatCanvasModel({
   const lane = { padding: measurements.padding, minChatWidth: measurements.minChatWidth };
   // The preview avoids where an open inline card would sit, whether or not a
   // preview overlap has pushed the card itself into popover mode.
-  const preferredDetailsCard = resolveThreadDetailsCardLayout({
-    container,
-    narrowestWidth: measurements.narrowestWidth ?? measurements.width,
-    width: measurements.detailsCardWidth,
-    lane,
-    frame: null,
-    topInset: detailsCardTopInset,
-  });
+  const preferredDetailsCard = !detailsCardInline
+    ? null
+    : resolveThreadDetailsCardLayout({
+        container,
+        narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+        width: measurements.detailsCardWidth,
+        lane,
+        frame: null,
+        topInset: detailsCardTopInset,
+      });
   const measuredHeight =
     threadRef !== null &&
     detailsCardMeasurement !== null &&
@@ -175,15 +180,17 @@ export function resolveChatCanvasModel({
   // dragged preview lands inline, flips to a closed popover, and the click does nothing.
   const openLayout =
     detailsCardInlineOpen || !detailsCard || !preview ? layout : resolveLayout(detailsCard);
-  const detailsCardPlacement = resolveThreadDetailsCardLayout({
-    container,
-    narrowestWidth: measurements.narrowestWidth ?? measurements.width,
-    width: measurements.detailsCardWidth,
-    lane,
-    frame: openLayout.frame,
-    overlapsDetailsCard: openLayout.overlapsDetailsCard,
-    topInset: detailsCardTopInset,
-  });
+  const detailsCardPlacement = !detailsCardInline
+    ? null
+    : resolveThreadDetailsCardLayout({
+        container,
+        narrowestWidth: measurements.narrowestWidth ?? measurements.width,
+        width: measurements.detailsCardWidth,
+        lane,
+        frame: openLayout.frame,
+        overlapsDetailsCard: openLayout.overlapsDetailsCard,
+        topInset: detailsCardTopInset,
+      });
   const detailsCardMode: ThreadPanelPresentation = detailsCardPlacement ? "inline" : "popover";
   return {
     container,
