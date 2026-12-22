@@ -132,6 +132,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { botWorktreeStrategy, withStartFromOrigin } from "./botWorktree.ts";
 import {
   clientModeCeiling,
   type McpInvocationScope,
@@ -1515,6 +1516,53 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+  /**
+   * Where a `create_threads` thread that names a project runs: that project, in a worktree of its
+   * own for a bot, as with `yunoo_thread_launch`, and in the project's folder for anyone else.
+   */
+  const projectPlacement = Effect.fn("OrchestratorMcpService.projectPlacement")(function* (
+    projectId: ProjectId,
+    prompt: string | undefined,
+    botId: BotId | undefined,
+    index: number,
+  ) {
+    const refused = (why: string) =>
+      failure("invalid_request", `Thread ${index + 1}: ${why} No thread was created.`);
+    if (prompt === undefined) return yield* refused("a thread with projectId needs a prompt.");
+    const project = yield* projects.getById(projectId).pipe(
+      Effect.mapError(() => refused(`project ${projectId} could not be read.`)),
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            Effect.fail(
+              refused(
+                `project ${projectId} is not a project on this machine; pick one from yunoo_project_list.`,
+              ),
+            ),
+          onSome: Effect.succeed,
+        }),
+      ),
+    );
+    if (botId === undefined)
+      return { project, workspaceStrategy: { type: "root" as const } } as const;
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const worktree = yield* botWorktreeStrategy(project).pipe(
+      Effect.provideService(GitVcsDriver.GitVcsDriver, gitDriver),
+      Effect.mapError((error) => failure(error.code, `Thread ${index + 1}: ${error.message}`)),
+    );
+    const workspaceStrategy =
+      withStartFromOrigin(
+        worktree,
+        resolveProjectSettings(settings, project.id, project).settings.newWorktreesStartFromOrigin,
+      ) ?? worktree;
+    yield* threadLaunch
+      .checkWorktreeBase({ projectId: project.id, workspaceStrategy })
+      .pipe(Effect.mapError(({ message }) => refused(message)));
+    return { project, workspaceStrategy } as const;
+  });
 
   const projectDefaultModelSelection = Effect.fn(
     "OrchestratorMcpService.projectDefaultModelSelection",
@@ -3660,29 +3708,43 @@ const make = Effect.gen(function* () {
         // thread opened from a bot's work keeps that bot's automation limits, not its memory.
         const botId = parent.thread.botId;
         const originBot = botId === undefined ? parent.thread.originBot : { botId };
+        const createCommandId = (index: number) =>
+          stableCommandId({ scope, requestKey: key, operation: "create-thread", index });
+        const accepted = yield* Effect.forEach(input.threads, (_, index) =>
+          threadManagement.hasReceipt(createCommandId(index)),
+        );
+        // A thread that names a project starts there. All are checked first: one refused, none starts.
+        // A retry of an accepted thread replays it and skips these checks, which the project may
+        // no longer pass (a base branch deleted since), as `yunoo_thread_launch` does.
+        const placements = yield* Effect.forEach(input.threads, (request, index) =>
+          request.projectId === undefined || accepted[index] === true
+            ? Effect.undefined
+            : projectPlacement(request.projectId, request.prompt, botId, index),
+        );
         const created = yield* Effect.forEach(
           input.threads,
           (request, index) =>
             Effect.gen(function* () {
-              const commandId = stableCommandId({
-                scope,
-                requestKey: key,
-                operation: "create-thread",
-                index,
-              });
+              const placement = placements[index];
+              // The target resolves against the project the thread runs in.
+              const home =
+                placement === undefined
+                  ? parent
+                  : { thread: { ...parent.thread, projectId: placement.project.id } };
+              const commandId = createCommandId(index);
               const threadId = stableThreadId({
                 scope,
                 requestKey: key,
                 index,
               });
-              const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
+              const isRetryOfAcceptedCreation = accepted[index] === true;
               const committedThread = isRetryOfAcceptedCreation
                 ? yield* threadManagement
                     .getThreadShell(threadId)
                     .pipe(Effect.mapError(threadManagementFailure))
                 : null;
               const target = yield* resolveTargetRechecking({
-                parent,
+                parent: home,
                 target:
                   committedThread === null
                     ? request.target
@@ -3691,7 +3753,7 @@ const make = Effect.gen(function* () {
                         providerInstanceId: committedThread.modelSelection.instanceId,
                       },
                 providers,
-                cwd,
+                cwd: placement?.project.workspaceRoot ?? cwd,
                 skipProjectEnablementFilter: isRetryOfAcceptedCreation,
                 skipAgentModeRefusal: isRetryOfAcceptedCreation,
               });
@@ -3704,7 +3766,7 @@ const make = Effect.gen(function* () {
                 parent.thread.interactionMode,
                 request.interactionMode,
               );
-              yield* assertTargetEnabledForProject(parent, commandId, target);
+              yield* assertTargetEnabledForProject(home, commandId, target);
               yield* inheritChain(scope.thread.threadId, threadId);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
@@ -3732,14 +3794,15 @@ const make = Effect.gen(function* () {
                   creationSource: "mcp",
                   commandId,
                   threadId,
-                  projectId: parent.thread.projectId,
+                  projectId: home.thread.projectId,
                   title,
                   ...(request.title?.trim() ? { titleRenamed: true } : {}),
                   modelSelection: target.modelSelection,
                   runtimeMode,
                   interactionMode,
-                  branch: parent.thread.branch,
-                  worktreePath: parent.thread.worktreePath,
+                  // In another project, the run prepares its own workspace before it starts.
+                  branch: placement === undefined ? parent.thread.branch : null,
+                  worktreePath: placement === undefined ? parent.thread.worktreePath : null,
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
@@ -3749,7 +3812,14 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.linkOrigin === undefined
                     ? {}
                     : { linkOrigin: parent.thread.linkOrigin }),
-                  ...(initialMessage === undefined ? {} : { initialMessage }),
+                  ...(initialMessage === undefined
+                    ? {}
+                    : {
+                        initialMessage:
+                          placement === undefined
+                            ? initialMessage
+                            : { ...initialMessage, workspaceStrategy: placement.workspaceStrategy },
+                      }),
                 })
                 .pipe(
                   Effect.mapError((error) =>
@@ -3784,7 +3854,10 @@ const make = Effect.gen(function* () {
                     }),
                     threadId,
                     modelSelection: resolvedModelSelection,
-                    dispatchMode: { type: "start_immediately" },
+                    dispatchMode:
+                      placement === undefined
+                        ? { type: "start_immediately" }
+                        : { type: "defer_start", workspaceStrategy: placement.workspaceStrategy },
                   })
                   .pipe(
                     Effect.provideService(DispatchModeLimit, {
@@ -3818,6 +3891,10 @@ const make = Effect.gen(function* () {
               }
               const projection = yield* loadThreadRecords(threadId, ["runs"]);
               const run = projection.runs.at(-1);
+              // Only a thread in another project waits on its workspace. A retry schedules again a
+              // preparation the first call never did; one already scheduled is left alone.
+              if (run?.status === "preparing")
+                yield* threadLaunch.prepareRun({ commandId, threadId, runId: run.id });
               yield* threadManagement
                 .dispatch({
                   type: "thread.created.record",
