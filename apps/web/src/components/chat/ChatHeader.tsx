@@ -87,7 +87,7 @@ interface ChatHeaderProps {
  * The bot whose main chat this is (`bot.mainThreadId`), or a draft's bot; null on any other
  * thread. `tab`: the bot's panel tab belongs on its main chat.
  */
-export function useHomeBot(
+function useHomeBot(
   environmentId: EnvironmentId,
   threadId: ThreadId,
   botId: BotId | null,
@@ -102,6 +102,21 @@ export function useHomeBot(
   return bot.mainThreadId === threadId
     ? { bot, tab: true, known }
     : { bot: null, tab: false, known };
+}
+
+/**
+ * A bot's chat carries its machine and "Open in" in the header, so its details card opens from
+ * there instead of sitting on the canvas. Until the bots arrive, the card stays off the canvas
+ * too: showing it would move it into a popover as soon as they do.
+ */
+export function useDetailsCardInline(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  botId: BotId | null,
+  isServerThread: boolean,
+): boolean {
+  const { tab, known } = useHomeBot(environmentId, threadId, botId, isServerThread);
+  return known && !tab;
 }
 
 function resolveRenameCommit(input: {
@@ -340,8 +355,13 @@ export const ChatHeader = memo(function ChatHeader({
         <StillBotAvatar environmentId={activeThreadEnvironmentId} bot={homeBot} size={16} />
         <WorkspaceBreadcrumbText>{homeBot.name}</WorkspaceBreadcrumbText>
         {homeBot.role ? (
-          <span className="hidden min-w-0 truncate text-secondary-label @xs/header-actions:inline">
-            {homeBot.role}
+          // One line, after a break opportunity: a role that does not fit whole wraps out of sight.
+          <span
+            data-bot-role-line
+            className="block h-lh min-w-0 flex-1 overflow-hidden text-secondary-label"
+          >
+            {"\u200B"}
+            <span className="inline-block whitespace-nowrap">{homeBot.role}</span>
           </span>
         ) : null}
       </>

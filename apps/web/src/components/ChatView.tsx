@@ -362,7 +362,7 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
-import { ChatHeader, useHomeBot } from "./chat/ChatHeader";
+import { ChatHeader, useDetailsCardInline } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@yunoo/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -2011,14 +2011,12 @@ export default function ChatView(props: ChatViewProps) {
     remoteOpenMode: remoteOpenState.mode,
   });
   const headerBotId = isServerThread ? (activeThreadShell?.source.botId ?? null) : draftBotId;
-  // A bot's chat carries its machine and "Open in" in the header, so its details card no longer
-  // sits on the canvas: it opens from the header.
-  const isBotMainChat = useHomeBot(
+  const detailsCardInline = useDetailsCardInline(
     openInEnvironmentId,
     activeThread?.id ?? threadId,
     headerBotId,
     isServerThread,
-  ).tab;
+  );
   useOpenFavoriteEditorShortcut({
     enabled: showOpenInPicker && !backgroundThread,
     environmentId: openInEnvironmentId,
@@ -2320,7 +2318,7 @@ export default function ChatView(props: ChatViewProps) {
         threadRef: detailsCardThread,
         preview: canvasPreview,
         detailsCardInlineOpen: threadPanelInlineOpen,
-        detailsCardInline: !isBotMainChat,
+        detailsCardInline,
       }).detailsCardMode,
   );
   const threadPanelOpen = useRightPanelStore((state) =>
@@ -3953,7 +3951,7 @@ export default function ChatView(props: ChatViewProps) {
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
               threadBotId={headerBotId}
-              {...(isBotMainChat && showOpenInPicker
+              {...(!detailsCardInline && showOpenInPicker
                 ? {
                     botOpenIn: (
                       <OpenInPicker
@@ -4007,7 +4005,7 @@ export default function ChatView(props: ChatViewProps) {
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
             preview={canvasPreview}
-            detailsCardInline={!isBotMainChat}
+            detailsCardInline={detailsCardInline}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
