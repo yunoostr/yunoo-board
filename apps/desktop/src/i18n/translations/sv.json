@@ -11,7 +11,12 @@
   "2a1bb6d6e945a5e9": "Kopiera detaljer",
   "36376190a4b2e0fa": "Avsluta",
   "8ac85f6f6b935f15": "Servern skrev ingen utdata.",
-  "04fd0d9829ddceee": "Version version. Yunoo försöker igen i bakgrunden. Loggar: logDir",
+  "04fd0d9829ddceee": [
+    "Version ",
+    ["version"],
+    ". Yunoo försöker igen i bakgrunden. Loggar: ",
+    ["logDir"]
+  ],
   "4f12f349194f1c68": "WSL-backend är fortfarande inte tillgänglig",
   "c973a2d6de7e9f96": "Yunoo använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "1d2cdba7f33a334f": "WSL-backend kunde inte starta",

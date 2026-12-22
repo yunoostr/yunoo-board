@@ -228,10 +228,14 @@
     ["reason"],
     " Für diesen Tab kannst du weiterhin den gestreamten Browser verwenden."
   ],
-  "b6359402cd7b387d": "Yunoo auf environment aktualisieren",
+  "b6359402cd7b387d": ["Yunoo auf ", ["environment"], " aktualisieren"],
   "75468727bc97f171": ["Keine Verbindung zu ", ["environment"]],
   "ef0966762e0bc8a2": [["host"], " nicht erreichbar"],
-  "56b8256f3d7da648": "Auf environment läuft eine Yunoo-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut.",
+  "56b8256f3d7da648": [
+    "Auf ",
+    ["environment"],
+    " läuft eine Yunoo-Version, die ihre localhost-Seiten nicht auf diesem Gerät öffnen kann. Aktualisiere sie dort und versuche es dann erneut."
+  ],
   "e0024a2eaf9b5531": [
     "Seiten auf dem localhost von ",
     ["environment"],
@@ -512,7 +516,11 @@
   "20de429f218cecde": [["name"], " ist überlastet"],
   "cc68f10e6c5a1150": "Agents warten immer wieder, während das System Arbeitsspeicher freigibt, und reagieren eventuell nicht mehr. Den größten Agent zu stoppen hilft den übrigen.",
   "86bfd4007360f1b2": "Agents schlagen fehl, sobald die Festplatte voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
-  "1cdb3a7992e017f5": "Noch free frei, wo Yunoo seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst.",
+  "1cdb3a7992e017f5": [
+    "Noch ",
+    ["free"],
+    " frei, wo Yunoo seine Daten und Worktrees speichert. Agents schlagen fehl, sobald der Speicher voll ist. Entferne Worktrees, die du nicht mehr brauchst."
+  ],
   "79c1175191d93fb9": "Die Arbeit wartet die meiste Zeit auf eine freie CPU, daher laufen Agents und Builds langsam.",
   "a6932d527b6e3772": "Die Arbeit wartet die meiste Zeit auf Lese- und Schreibzugriffe der Festplatte, daher laufen Agents langsam.",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
@@ -6897,19 +6905,23 @@
     ["appVersion"],
     "."
   ],
-  "b3ac135e9054ab6b": "Dieser Client benötigt einen neueren Server. Aktualisiere Yunoo auf host, um dich zu verbinden.",
+  "b3ac135e9054ab6b": [
+    "Dieser Client benötigt einen neueren Server. Aktualisiere Yunoo auf ",
+    ["host"],
+    ", um dich zu verbinden."
+  ],
   "061db4286660c980": "Dieses Gerät ist offline",
-  "74d8573a8543fd2f": "host verwendet eine ältere Yunoo-Version",
+  "74d8573a8543fd2f": [["host"], " verwendet eine ältere Yunoo-Version"],
   "1264a8595d7f54c0": "Die Uhr dieses Geräts geht falsch",
   "4b3c32488aeb6888": ["Die Sitzung dieses Geräts auf ", ["host"], " ist abgelaufen"],
   "4f999b756625e3c9": ["Der Zugriff dieses Geräts auf ", ["host"], " wurde widerrufen"],
-  "4247e56bdaf0d7ae": "Yunoo auf host hat die Anmeldung dieses Geräts nicht erhalten",
+  "4247e56bdaf0d7ae": ["Yunoo auf ", ["host"], " hat die Anmeldung dieses Geräts nicht erhalten"],
   "0e7c41f9168ff3d4": "Dieses Gerät konnte die Verbindung nicht vorbereiten",
   "99764ff16fb386f2": ["Dieses Gerät hat keine Berechtigung für den Zugriff auf ", ["host"]],
-  "c9c7f30739784086": "Yunoo auf host hat dieses Gerät nicht akzeptiert",
-  "63d4e2375b0b38d2": "Yunoo auf host hat nicht geantwortet",
+  "c9c7f30739784086": ["Yunoo auf ", ["host"], " hat dieses Gerät nicht akzeptiert"],
+  "63d4e2375b0b38d2": ["Yunoo auf ", ["host"], " hat nicht geantwortet"],
   "6520b87d8bea2840": "Verbinde dieses Gerät mit dem Internet. Yunoo verbindet sich von selbst neu.",
-  "71da5e81c24307d8": "Aktualisiere Yunoo auf host.",
+  "71da5e81c24307d8": ["Aktualisiere Yunoo auf ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf ",
     ["host"],
@@ -6956,9 +6968,9 @@
     ["host"],
     "."
   ],
-  "71ac62b3ca816eb4": "Stelle sicher, dass Yunoo auf host läuft.",
+  "71ac62b3ca816eb4": ["Stelle sicher, dass Yunoo auf ", ["host"], " läuft."],
   "908211dc25baaa25": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
-  "b035806eb682b7bf": "Yunoo auf host",
+  "b035806eb682b7bf": ["Yunoo auf ", ["host"]],
   "19525502f7f9d83d": "Ursache",
   "142615b813f083e3": "HTTP-Status",
   "5097e97ca9105f0b": "Versuche",
@@ -6970,7 +6982,13 @@
   "1a0b465bc6ae14a6": [["host"], " hat auf keiner gespeicherten Route geantwortet."],
   "f5ab5f07f6647836": ["Verbindungsprofil ", ["connectionId"], " ist nicht verfügbar."],
   "1b71a62f4551088c": ["Zugangsdaten der Verbindung ", ["connectionId"], " sind nicht verfügbar."],
-  "543230cd5c955ce8": "Unter dieser Adresse läuft jetzt eine andere Yunoo-Installation (actual, nicht expected). Entferne diese Verbindung und füge sie erneut hinzu.",
+  "543230cd5c955ce8": [
+    "Unter dieser Adresse läuft jetzt eine andere Yunoo-Installation (",
+    ["actual"],
+    ", nicht ",
+    ["expected"],
+    "). Entferne diese Verbindung und füge sie erneut hinzu."
+  ],
   "57b997ea239b01eb": "Die Umgebung hat keine Zugangsdaten für diese Anfrage erhalten.",
   "4e35f20768655e8d": "Die Umgebungssitzung ist abgelaufen.",
   "3db2fe8775c0c11c": "Die Umgebungssitzung wurde widerrufen.",
@@ -6994,7 +7012,7 @@
     ],
     ")."
   ],
-  "790d9be983ec4f71": "Yunoo auf host war zu beschäftigt, um zu antworten.",
+  "790d9be983ec4f71": ["Yunoo auf ", ["host"], " war zu beschäftigt, um zu antworten."],
   "8abbb805af80b2a5": "Die Kopplungsdaten sind ungültig.",
   "f0d1a3ad1f6a872f": [
     "Diese Adresse führt zu ",
@@ -8476,7 +8494,8 @@
   ],
   "5d7b625b7475ff49": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Yunoo-Threads erstellt",
         "declined": "Erstellen von Yunoo-Threads abgelehnt",
@@ -8489,7 +8508,8 @@
   ],
   "7949409d41cf7d47": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Yunoo-Thread gestartet",
         "declined": "Starten eines Yunoo-Threads abgelehnt",
@@ -8502,7 +8522,8 @@
   ],
   "ab9db860439d5e25": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Yunoo-Threads aufgelistet",
         "declined": "Auflisten von Yunoo-Threads abgelehnt",
@@ -8515,7 +8536,8 @@
   ],
   "c4dcbdbf48b7c4de": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Yunoo-Thread gelesen",
         "declined": "Lesen eines Yunoo-Threads abgelehnt",
@@ -8528,7 +8550,8 @@
   ],
   "43507ccd783adacc": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "An einen Yunoo-Thread gesendet",
         "declined": "Senden an einen Yunoo-Thread abgelehnt",
@@ -8541,7 +8564,8 @@
   ],
   "e6395bf82fdb5e5b": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Auf einen Yunoo-Thread gewartet",
         "declined": "Warten auf einen Yunoo-Thread abgelehnt",
@@ -8582,7 +8606,8 @@
   ],
   "e8e25ae31404fdaf": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Unterbrechung eines Yunoo-Threads angefordert",
         "declined": "Unterbrechen eines Yunoo-Threads abgelehnt",
@@ -9239,7 +9264,8 @@
   ],
   "395ec1d8781cabb6": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Metadaten des Yunoo-Threads aktualisiert",
         "declined": "Aktualisieren der Metadaten des Yunoo-Threads abgelehnt",
@@ -9674,12 +9700,20 @@
   "b6696b946a92478c": [["name"], " (Setup, beim Erledigen)"],
   "28876a1af0f91aaf": [["name"], " (Setup)"],
   "88cabe9d3d76aa3c": [["name"], " (beim Erledigen)"],
-  "2a3a75c337486aca": "Dieser Prompt ist länger als maxLength Zeichen, daher hat Yunoo ihn nicht geöffnet.",
+  "2a3a75c337486aca": [
+    "Dieser Prompt ist länger als ",
+    ["maxLength"],
+    " Zeichen, daher hat Yunoo ihn nicht geöffnet."
+  ],
   "02e2fab795b560d0": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. Yunoo hat ihn nicht geöffnet.",
   "0d2b7323eeecfbc1": "Dieser Link verweist auf einen Pull Request, den Yunoo nicht lesen kann.",
   "7e2a2a42f64ae9aa": "Dieser Link enthält keinen Prompt.",
   "7413a8d591456ba0": "Dieser Link verweist auf ein Repository, das Yunoo nicht lesen kann.",
-  "8c935875d6263834": "Wenn du stoppst, sendet environment die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Yunoo fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen.",
+  "8c935875d6263834": [
+    "Wenn du stoppst, sendet ",
+    ["environment"],
+    " die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. Yunoo fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen."
+  ],
   "3dddfb8a85fbfab9": [
     "Wenn du stoppst, sendet ",
     ["environment"],

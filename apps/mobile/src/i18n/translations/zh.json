@@ -216,10 +216,13 @@
   "82bcca755b3375da": "那里的预览隧道已关闭，因此其本地服务器只能在串流浏览器中打开。",
   "02149a5e94cf92b9": "此设备无法打开 localhost 页面",
   "01e9eeba94f16e47": [["reason"], " 你仍可以为此标签页使用流式浏览器。"],
-  "b6359402cd7b387d": "请更新 environment 上的 Yunoo",
+  "b6359402cd7b387d": ["请更新 ", ["environment"], " 上的 Yunoo"],
   "75468727bc97f171": ["未连接到 ", ["environment"]],
   "ef0966762e0bc8a2": ["无法访问 ", ["host"]],
-  "56b8256f3d7da648": "environment 运行的 Yunoo 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。",
+  "56b8256f3d7da648": [
+    ["environment"],
+    " 运行的 Yunoo 版本无法在此设备上打开其 localhost 页面。请在那里更新后重试。"
+  ],
   "e0024a2eaf9b5531": [
     ["environment"],
     " 上的 localhost 页面通过其连接加载。重新连接后请再试一次。"
@@ -483,7 +486,11 @@
   "20de429f218cecde": [["name"], " 负载过高"],
   "cc68f10e6c5a1150": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
   "86bfd4007360f1b2": "磁盘满后智能体会失败。请删除不再需要的工作树。",
-  "1cdb3a7992e017f5": "Yunoo 存放数据和工作树的位置还剩 free。空间用尽后智能体会失败。请删除不再需要的工作树。",
+  "1cdb3a7992e017f5": [
+    "Yunoo 存放数据和工作树的位置还剩 ",
+    ["free"],
+    "。空间用尽后智能体会失败。请删除不再需要的工作树。"
+  ],
   "79c1175191d93fb9": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
   "a6932d527b6e3772": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
   "8331636ba4228be0": [["agent"], "（共享）"],
@@ -6337,19 +6344,19 @@
     "。"
   ],
   "be80e259a741e52c": ["服务器运行 Yunoo ", ["serverVersion"], "，此应用为 ", ["appVersion"], "。"],
-  "b3ac135e9054ab6b": "此客户端需要更新的服务器。请更新 host 上的 Yunoo 后再连接。",
+  "b3ac135e9054ab6b": ["此客户端需要更新的服务器。请更新 ", ["host"], " 上的 Yunoo 后再连接。"],
   "061db4286660c980": "此设备离线",
-  "74d8573a8543fd2f": "host 运行的 Yunoo 版本较旧",
+  "74d8573a8543fd2f": [["host"], " 运行的 Yunoo 版本较旧"],
   "1264a8595d7f54c0": "此设备的时钟不准确",
   "4b3c32488aeb6888": ["此设备在 ", ["host"], " 上的会话已过期"],
   "4f999b756625e3c9": ["此设备对 ", ["host"], " 的访问权限已被撤销"],
-  "4247e56bdaf0d7ae": "host 上的 Yunoo 未收到此设备的登录信息",
+  "4247e56bdaf0d7ae": [["host"], " 上的 Yunoo 未收到此设备的登录信息"],
   "0e7c41f9168ff3d4": "此设备无法准备连接",
   "99764ff16fb386f2": ["此设备没有访问 ", ["host"], " 的权限"],
-  "c9c7f30739784086": "host 上的 Yunoo 未接受此设备",
-  "63d4e2375b0b38d2": "host 上的 Yunoo 没有响应",
+  "c9c7f30739784086": [["host"], " 上的 Yunoo 未接受此设备"],
+  "63d4e2375b0b38d2": [["host"], " 上的 Yunoo 没有响应"],
   "6520b87d8bea2840": "请将此设备连接到互联网。Yunoo 会自动重新连接。",
-  "71da5e81c24307d8": "请更新 host 上的 Yunoo。",
+  "71da5e81c24307d8": ["请更新 ", ["host"], " 上的 Yunoo。"],
   "1bac9f2b328d0f1a": ["请在此设备和 ", ["host"], " 上开启自动日期与时间，然后重试。"],
   "296de0abdaad2844": [
     "此设备在 ",
@@ -6388,9 +6395,9 @@
     ["host"],
     " 提供的新配对链接重新配对。"
   ],
-  "71ac62b3ca816eb4": "请确认 host 上的 Yunoo 正在运行。",
+  "71ac62b3ca816eb4": ["请确认 ", ["host"], " 上的 Yunoo 正在运行。"],
   "908211dc25baaa25": "请重试。如果仍然失败，请复制诊断信息。",
-  "b035806eb682b7bf": "host 上的 Yunoo",
+  "b035806eb682b7bf": [["host"], " 上的 Yunoo"],
   "19525502f7f9d83d": "原因",
   "142615b813f083e3": "HTTP 状态",
   "5097e97ca9105f0b": "尝试次数",
@@ -6402,7 +6409,13 @@
   "1a0b465bc6ae14a6": [["host"], " 在所有已保存的路由上均无响应。"],
   "f5ab5f07f6647836": ["连接配置 ", ["connectionId"], " 不可用。"],
   "1b71a62f4551088c": ["连接凭据 ", ["connectionId"], " 不可用。"],
-  "543230cd5c955ce8": "此地址现在运行的是另一个 Yunoo 安装（actual，而非 expected）。请移除此连接后重新添加。",
+  "543230cd5c955ce8": [
+    "此地址现在运行的是另一个 Yunoo 安装（",
+    ["actual"],
+    "，而非 ",
+    ["expected"],
+    "）。请移除此连接后重新添加。"
+  ],
   "57b997ea239b01eb": "环境未收到此请求的凭据。",
   "4e35f20768655e8d": "环境会话已过期。",
   "3db2fe8775c0c11c": "环境会话已被撤销。",
@@ -6413,7 +6426,7 @@
   "c168c9fffdde7ad8": "环境无法授权此连接。",
   "306dc7a7b3d1ea18": [["host"], " 卡顿了 ", ["seconds"], " 秒"],
   "3fefb8cc98706b0e": ["其 CPU 过载（", ["cpuCount"], " 核负载 ", ["load"], "）。"],
-  "790d9be983ec4f71": "host 上的 Yunoo 太忙，未能响应。",
+  "790d9be983ec4f71": [["host"], " 上的 Yunoo 太忙，未能响应。"],
   "8abbb805af80b2a5": "配对信息无效。",
   "f0d1a3ad1f6a872f": ["该地址指向另一台机器 ", ["host"], "。请将其添加为独立环境。"],
   "9e0bfb0117e752dd": "环境 URL 无效。",
@@ -7748,7 +7761,8 @@
   ],
   "5d7b625b7475ff49": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已创建 Yunoo 会话",
         "declined": "已拒绝创建 Yunoo 会话",
@@ -7761,7 +7775,8 @@
   ],
   "7949409d41cf7d47": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已启动 Yunoo 会话",
         "declined": "已拒绝启动 Yunoo 会话",
@@ -7774,7 +7789,8 @@
   ],
   "ab9db860439d5e25": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已列出 Yunoo 会话",
         "declined": "已拒绝列出 Yunoo 会话",
@@ -7787,7 +7803,8 @@
   ],
   "c4dcbdbf48b7c4de": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已读取 Yunoo 会话",
         "declined": "已拒绝读取 Yunoo 会话",
@@ -7800,7 +7817,8 @@
   ],
   "43507ccd783adacc": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已发送到 Yunoo 会话",
         "declined": "已拒绝发送到 Yunoo 会话",
@@ -7813,7 +7831,8 @@
   ],
   "e6395bf82fdb5e5b": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已等待 Yunoo 会话",
         "declined": "已拒绝等待 Yunoo 会话",
@@ -7854,7 +7873,8 @@
   ],
   "e8e25ae31404fdaf": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已请求中断 Yunoo 会话",
         "declined": "已拒绝中断 Yunoo 会话",
@@ -8511,7 +8531,8 @@
   ],
   "395ec1d8781cabb6": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "已更新 Yunoo 会话元数据",
         "declined": "已拒绝更新 Yunoo 会话元数据",
@@ -8946,12 +8967,16 @@
   "b6696b946a92478c": [["name"], "（设置，标为已搞定时）"],
   "28876a1af0f91aaf": [["name"], "（设置）"],
   "88cabe9d3d76aa3c": [["name"], "（标为已搞定时）"],
-  "2a3a75c337486aca": "此提示词超过 maxLength 个字符，因此 Yunoo 未打开它。",
+  "2a3a75c337486aca": ["此提示词超过 ", ["maxLength"], " 个字符，因此 Yunoo 未打开它。"],
   "02e2fab795b560d0": "此提示词只包含隐藏字符，可能是恶意内容。Yunoo 未打开它。",
   "0d2b7323eeecfbc1": "此链接指向 Yunoo 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "7413a8d591456ba0": "此链接指向 Yunoo 无法读取的仓库。",
-  "8c935875d6263834": "停止录音后，environment 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Yunoo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。",
+  "8c935875d6263834": [
+    "停止录音后，",
+    ["environment"],
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。Yunoo 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+  ],
   "3dddfb8a85fbfab9": [
     "停止后，",
     ["environment"],

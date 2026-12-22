@@ -11,7 +11,12 @@
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
-  "04fd0d9829ddceee": "Version version. Yunoo réessaie en arrière-plan. Journaux : logDir",
+  "04fd0d9829ddceee": [
+    "Version ",
+    ["version"],
+    ". Yunoo réessaie en arrière-plan. Journaux : ",
+    ["logDir"]
+  ],
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
   "c973a2d6de7e9f96": "Yunoo utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",

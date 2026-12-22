@@ -221,10 +221,13 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
-  "b6359402cd7b387d": "Uppdatera Yunoo på environment",
+  "b6359402cd7b387d": ["Uppdatera Yunoo på ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
-  "56b8256f3d7da648": "environment kör en version av Yunoo som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen.",
+  "56b8256f3d7da648": [
+    ["environment"],
+    " kör en version av Yunoo som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+  ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
     ["environment"],
@@ -502,7 +505,10 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "1cdb3a7992e017f5": "free kvar där Yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver.",
+  "1cdb3a7992e017f5": [
+    ["free"],
+    " kvar där Yunoo sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+  ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
   "8331636ba4228be0": [["agent"], " (delad)"],
@@ -6889,19 +6895,23 @@
     ["appVersion"],
     "."
   ],
-  "b3ac135e9054ab6b": "Den här klienten kräver en nyare server. Uppdatera Yunoo på host för att ansluta.",
+  "b3ac135e9054ab6b": [
+    "Den här klienten kräver en nyare server. Uppdatera Yunoo på ",
+    ["host"],
+    " för att ansluta."
+  ],
   "061db4286660c980": "Den här enheten är offline",
-  "74d8573a8543fd2f": "host kör en äldre Yunoo",
+  "74d8573a8543fd2f": [["host"], " kör en äldre Yunoo"],
   "1264a8595d7f54c0": "Den här enhetens klocka går fel",
   "4b3c32488aeb6888": ["Den här enhetens session på ", ["host"], " har gått ut"],
   "4f999b756625e3c9": ["Den här enhetens åtkomst till ", ["host"], " har återkallats"],
-  "4247e56bdaf0d7ae": "Yunoo på host tog inte emot den här enhetens inloggning",
+  "4247e56bdaf0d7ae": ["Yunoo på ", ["host"], " tog inte emot den här enhetens inloggning"],
   "0e7c41f9168ff3d4": "Den här enheten kunde inte förbereda anslutningen",
   "99764ff16fb386f2": ["Den här enheten har inte behörighet att komma åt ", ["host"]],
-  "c9c7f30739784086": "Yunoo på host godtog inte den här enheten",
-  "63d4e2375b0b38d2": "Yunoo på host svarade inte",
+  "c9c7f30739784086": ["Yunoo på ", ["host"], " godtog inte den här enheten"],
+  "63d4e2375b0b38d2": ["Yunoo på ", ["host"], " svarade inte"],
   "6520b87d8bea2840": "Anslut den här enheten till internet. Yunoo återansluter av sig själv.",
-  "71da5e81c24307d8": "Uppdatera Yunoo på host.",
+  "71da5e81c24307d8": ["Uppdatera Yunoo på ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Aktivera automatiskt datum och tid på den här enheten och på ",
     ["host"],
@@ -6948,9 +6958,9 @@
     ["host"],
     "."
   ],
-  "71ac62b3ca816eb4": "Se till att Yunoo körs på host.",
+  "71ac62b3ca816eb4": ["Se till att Yunoo körs på ", ["host"], "."],
   "908211dc25baaa25": "Försök igen. Om det fortsätter att misslyckas, kopiera diagnostiken.",
-  "b035806eb682b7bf": "Yunoo på host",
+  "b035806eb682b7bf": ["Yunoo på ", ["host"]],
   "19525502f7f9d83d": "Orsak",
   "142615b813f083e3": "HTTP-status",
   "5097e97ca9105f0b": "Försök",
@@ -6966,7 +6976,13 @@
     ["connectionId"],
     " är inte tillgänglig."
   ],
-  "543230cd5c955ce8": "Den här adressen kör nu en annan Yunoo-installation (actual, inte expected). Ta bort anslutningen och lägg till den igen.",
+  "543230cd5c955ce8": [
+    "Den här adressen kör nu en annan Yunoo-installation (",
+    ["actual"],
+    ", inte ",
+    ["expected"],
+    "). Ta bort anslutningen och lägg till den igen."
+  ],
   "57b997ea239b01eb": "Miljön tog inte emot några autentiseringsuppgifter för den här begäran.",
   "4e35f20768655e8d": "Miljösessionen har gått ut.",
   "3db2fe8775c0c11c": "Miljösessionen har återkallats.",
@@ -6990,7 +7006,7 @@
     ],
     ")."
   ],
-  "790d9be983ec4f71": "Yunoo på host var för upptagen för att svara.",
+  "790d9be983ec4f71": ["Yunoo på ", ["host"], " var för upptagen för att svara."],
   "8abbb805af80b2a5": "Uppgifterna för parkopplingen är ogiltiga.",
   "f0d1a3ad1f6a872f": [
     "Den adressen leder till ",
@@ -8415,7 +8431,8 @@
   ],
   "5d7b625b7475ff49": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Skapade Yunoo-trådar",
         "declined": "Avböjde att skapa Yunoo-trådar",
@@ -8428,7 +8445,8 @@
   ],
   "7949409d41cf7d47": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Startade en Yunoo-tråd",
         "declined": "Avböjde att starta en Yunoo-tråd",
@@ -8441,7 +8459,8 @@
   ],
   "ab9db860439d5e25": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Listade Yunoo-trådar",
         "declined": "Avböjde att lista Yunoo-trådar",
@@ -8454,7 +8473,8 @@
   ],
   "c4dcbdbf48b7c4de": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Läste en Yunoo-tråd",
         "declined": "Avböjde att läsa en Yunoo-tråd",
@@ -8467,7 +8487,8 @@
   ],
   "43507ccd783adacc": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Skickade till en Yunoo-tråd",
         "declined": "Avböjde att skicka till en Yunoo-tråd",
@@ -8480,7 +8501,8 @@
   ],
   "e6395bf82fdb5e5b": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Väntade på en Yunoo-tråd",
         "declined": "Avböjde att vänta på en Yunoo-tråd",
@@ -8521,7 +8543,8 @@
   ],
   "e8e25ae31404fdaf": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Begärde avbrott av en Yunoo-tråd",
         "declined": "Avböjde att avbryta en Yunoo-tråd",
@@ -9178,7 +9201,8 @@
   ],
   "395ec1d8781cabb6": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Uppdaterade Yunoo-trådens metadata",
         "declined": "Avböjde att uppdatera Yunoo-trådens metadata",
@@ -9613,12 +9637,20 @@
   "b6696b946a92478c": [["name"], " (installation, när klar)"],
   "28876a1af0f91aaf": [["name"], " (installation)"],
   "88cabe9d3d76aa3c": [["name"], " (när klar)"],
-  "2a3a75c337486aca": "Den här prompten är längre än maxLength tecken, så Yunoo öppnade den inte.",
+  "2a3a75c337486aca": [
+    "Den här prompten är längre än ",
+    ["maxLength"],
+    " tecken, så Yunoo öppnade den inte."
+  ],
   "02e2fab795b560d0": "Den här prompten innehöll bara dolda tecken, så den kan vara skadlig. Yunoo öppnade den inte.",
   "0d2b7323eeecfbc1": "Den här länken pekar på en pull request som Yunoo inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "7413a8d591456ba0": "Den här länken pekar på ett repo som Yunoo inte kan läsa.",
-  "8c935875d6263834": "När du stoppar skickar environment inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. Yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl.",
+  "8c935875d6263834": [
+    "När du stoppar skickar ",
+    ["environment"],
+    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. Yunoo begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
+  ],
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
     ["environment"],
