@@ -12,6 +12,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import {
   changedInputCategories,
+  CATALOG_READER_PATHS,
   catalogApps,
   compactStepOutput,
   readsCatalog,
@@ -139,14 +140,12 @@ describe("check:changed", () => {
     );
     const root = NodePath.resolve(import.meta.dirname, "..");
     const readers = (app: string) =>
-      NodeChildProcess.execFileSync("git", ["ls-files", "*.test.ts", "*.test.tsx"], {
+      NodeChildProcess.execFileSync("git", ["ls-files", ...CATALOG_READER_PATHS], {
         cwd: root,
         encoding: "utf8",
       })
         .split("\n")
         .filter(Boolean)
-        // This file names the catalog folders itself.
-        .filter((file) => file !== "scripts/check-changed.test.ts")
         .filter((file) =>
           readsCatalog(file, NodeFS.readFileSync(NodePath.join(root, file), "utf8"), app),
         )

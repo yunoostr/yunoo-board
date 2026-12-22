@@ -316,6 +316,13 @@ export const catalogApps = (files: ReadonlyArray<string>) =>
   new Set(
     files.flatMap((file) => /^apps\/([^/]+)\/src\/i18n\/translations\//.exec(file)?.[1] ?? []),
   );
+// Where readers live; CI's sparse checkout leaves out the vendored .repos/.
+export const CATALOG_READER_PATHS = [
+  "apps/*.test.ts",
+  "apps/*.test.tsx",
+  "packages/*.test.ts",
+  "packages/*.test.tsx",
+];
 export const readsCatalog = (file: string, source: string, app: string) =>
   source.includes(`${app}/src/i18n/translations/`) ||
   (file.startsWith(`apps/${app}/`) &&
@@ -527,7 +534,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   if (affected.includes("yunoo")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
   const catalogs = catalogApps(files);
   if (catalogs.size > 0) {
-    for (const file of yield* lines("ls-files", "*.test.ts", "*.test.tsx")) {
+    for (const file of yield* lines("ls-files", ...CATALOG_READER_PATHS)) {
       const source = yield* fs.readFileString(inRoot(file));
       if ([...catalogs].some((app) => readsCatalog(file, source, app))) tests.add(file);
     }
