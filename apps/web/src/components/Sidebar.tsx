@@ -2396,11 +2396,28 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const looseThreadCount = activeThreads.length + workingThreads.length + snoozedThreads.length;
   const showLooseThreadsRow =
     sidebarMode === "bots" && !isSearchingThreads && looseThreadCount + settledCount > 0;
-  // The open thread's own row stays in view, so a thread opened from search or a link shows where it is.
+  // A thread or draft opened from search or a link unfolds the row once, to show where it is;
+  // a click folds it again until the next one opens.
+  const routeLooseKey =
+    showLooseThreadsRow &&
+    (draftIdByRowKey.has(routeDraftRowKey) ||
+      sidebarListItems.some((item) => item.kind === "thread" && item.key === routeRowThreadKey))
+      ? routeRowKey
+      : null;
+  const [revealedLooseKey, setRevealedLooseKey] = useState(routeLooseKey);
+  const [seenRouteLooseKey, setSeenRouteLooseKey] = useState(routeLooseKey);
+  if (seenRouteLooseKey !== routeLooseKey) {
+    setSeenRouteLooseKey(routeLooseKey);
+    setRevealedLooseKey(routeLooseKey);
+  }
   const looseThreadsFolded =
     showLooseThreadsRow &&
     !looseThreadsExpanded &&
-    !sidebarListItems.some((item) => item.kind === "thread" && item.key === routeRowThreadKey);
+    (revealedLooseKey === null || revealedLooseKey !== routeLooseKey);
+  const toggleLooseThreads = () => {
+    setLooseThreadsExpanded(looseThreadsFolded);
+    if (!looseThreadsFolded) setRevealedLooseKey(null);
+  };
   // The bots mode lists the bots first: Cmd 1 to 9 open them, in the order shown.
   const botProjectScope =
     scopedProjectGroups.length === 0
@@ -2425,6 +2442,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ).map((entry) => [sidebarBotRowKey(entry.environmentId, entry.bot.id), entry]),
   );
   const jumpRowKeys = showBotsSection ? [...botByRowKey.keys()] : orderedRowKeys;
+  // Previous and next walk the rows shown: in the bots mode, the pinned threads above the bots,
+  // then the threads without a bot while their row is open.
+  const traversalRowKeys = (() => {
+    if (!showBotsSection) return orderedRowKeys;
+    const pinned = new Set(pinnedKeys);
+    const pinnedRowKeys = orderedThreadKeys.filter((key) => pinned.has(key));
+    if (looseThreadsFolded) return pinnedRowKeys;
+    return [
+      ...pinnedRowKeys,
+      ...draftIdByRowKey.keys(),
+      ...orderedThreadKeys.filter((key) => !pinned.has(key)),
+    ];
+  })();
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
     for (const [index, rowKey] of jumpRowKeys.entries()) {
@@ -2435,16 +2465,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     return mapping;
   })();
-  const routeBotKey = useMatches({
+  // The bot's row is marked on its pages and in its main chat.
+  const routeBotPageKey = useMatches({
     select: (matches) => {
       const match = matches.find(
-        (candidate) => candidate.routeId === "/_chat/bots/$environmentId/$botId/",
+        (candidate) =>
+          candidate.routeId === "/_chat/bots/$environmentId/$botId/" ||
+          candidate.routeId === "/_chat/bots/$environmentId/$botId/profile",
       );
       return match === undefined
         ? null
         : sidebarBotRowKey(match.params.environmentId, match.params.botId);
     },
   });
+  const routeMainChatBot =
+    routeThreadRef === null
+      ? undefined
+      : environmentBots.find(
+          (entry) =>
+            entry.environmentId === routeThreadRef.environmentId &&
+            entry.bot.mainThreadId === routeThreadRef.threadId,
+        );
+  const routeBotKey =
+    routeBotPageKey ??
+    (routeMainChatBot === undefined
+      ? null
+      : sidebarBotRowKey(routeMainChatBot.environmentId, routeMainChatBot.bot.id));
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
     if (
@@ -3583,7 +3629,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       if (traversalDirection !== null) {
         navigateToRowKey(
           resolveAdjacentThreadId({
-            threadIds: orderedRowKeys,
+            threadIds: traversalRowKeys,
             currentThreadId: routeRowKey,
             direction: traversalDirection,
           }),
@@ -3607,9 +3653,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     jumpRowKeys,
     keybindings,
     openBot,
+    traversalRowKeys,
     navigateToDraft,
     navigateToThread,
-    orderedRowKeys,
     routeRowKey,
     routeThreadRef,
     threadByKey,
@@ -4067,7 +4113,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               type="button"
               data-testid="sidebar-loose-threads"
               aria-expanded={!looseThreadsFolded}
-              onClick={() => setLooseThreadsExpanded(looseThreadsFolded)}
+              onClick={toggleLooseThreads}
               className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
             >
               <ChevronDownIcon
@@ -4075,7 +4121,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 className={cn("size-3 transition-transform", looseThreadsFolded && "-rotate-90")}
               />
               <span>{gt`Threads without a bot`}</span>
-              <span className="ms-auto tabular-nums">{looseThreadCount}</span>
+              {/* Only finished threads left: the row has nothing to count. */}
+              {looseThreadCount > 0 ? (
+                <span className="ms-auto tabular-nums">{looseThreadCount}</span>
+              ) : null}
             </button>
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}

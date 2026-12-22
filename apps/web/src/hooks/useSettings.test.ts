@@ -131,9 +131,67 @@ describe("sidebar mode migration", () => {
       expect(settings.sidebarModeNoticePending).toBe(true);
       expect(settings.timestampFormat).toBe("12-hour");
       expect("sidebarBotThreadsInListEnabled" in settings).toBe(false);
-      expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings);
+      await vi.waitFor(() =>
+        expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(settings),
+      );
     },
   );
+
+  it("is ready without waiting for the migration's write", async () => {
+    persistenceMocks.getClientSettings.mockResolvedValue(savedByOldVersion(true));
+    persistenceMocks.setClientSettings.mockReturnValue(new Promise<void>(() => undefined));
+    await ensureClientSettingsHydrated();
+    expect(getClientSettings().sidebarMode).toBe("bots");
+    expect(getClientSettings().sidebarModeNoticePending).toBe(true);
+  });
+
+  it("saves the migration before a change made right after", async () => {
+    persistenceMocks.getClientSettings.mockResolvedValue(savedByOldVersion(false));
+    let finishMigration!: () => void;
+    persistenceMocks.setClientSettings.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishMigration = resolve;
+        }),
+    );
+    await ensureClientSettingsHydrated();
+    const migrated = getClientSettings();
+    const patch = persistClientSettingsPatch({ wordWrap: false });
+    await vi.waitFor(() => expect(persistenceMocks.setClientSettings).toHaveBeenCalledTimes(1));
+    finishMigration();
+    await patch;
+    expect(persistenceMocks.setClientSettings).toHaveBeenNthCalledWith(1, migrated);
+    expect(persistenceMocks.setClientSettings).toHaveBeenNthCalledWith(2, {
+      ...migrated,
+      wordWrap: false,
+    });
+  });
+
+  // regression: a tab on the old version rewrote the old key, and the other tab lost "Threads"
+  it("keeps this tab's mode when a tab on the old version saves the old key", async () => {
+    vi.stubGlobal("window", new EventTarget());
+    try {
+      persistenceMocks.getClientSettings.mockResolvedValue({
+        ...DEFAULT_CLIENT_SETTINGS,
+        sidebarMode: "threads",
+      });
+      await ensureClientSettingsHydrated();
+      // The old version knows no sidebar mode: its write drops it, so it reads back as the default.
+      persistenceMocks.getClientSettings.mockResolvedValue(savedByOldVersion(true));
+      window.dispatchEvent(
+        Object.assign(new Event("storage"), { key: "yunoo:client-settings:v1" }),
+      );
+      await vi.waitFor(() => expect(persistenceMocks.setClientSettings).toHaveBeenCalledTimes(1));
+      const repaired = getClientSettings();
+      expect(repaired.sidebarMode).toBe("threads");
+      expect(repaired.sidebarModeNoticePending).toBe(false);
+      expect(repaired.timestampFormat).toBe("12-hour");
+      expect("sidebarBotThreadsInListEnabled" in repaired).toBe(false);
+      expect(persistenceMocks.setClientSettings).toHaveBeenCalledWith(repaired);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("shows no notice on a new install and saves nothing", async () => {
     await ensureClientSettingsHydrated();
