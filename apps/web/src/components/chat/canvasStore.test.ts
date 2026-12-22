@@ -38,6 +38,33 @@ describe("chat canvas model", () => {
     expect(resolve(1400, 900)).toBe("popover");
   });
 
+  it("keeps a bot chat's details card off the canvas, where a project thread's sits inline", () => {
+    const resolve = (detailsCardInline: boolean) =>
+      resolveChatCanvasModel({
+        measurements: measurements(1400),
+        detailsCardMeasurement: null,
+        threadRef,
+        preview: null,
+        detailsCardInlineOpen: true,
+        detailsCardInline,
+      });
+    const bot = resolve(false);
+    const project = resolve(true);
+    expect(project.detailsCardMode).toBe("inline");
+    expect(bot.detailsCardMode).toBe("popover");
+    expect(bot.preferredDetailsCard).toBeNull();
+    // Nothing on the canvas makes room for a card the bot chat never shows.
+    expect(bot.layout).toEqual(
+      resolveChatCanvasModel({
+        measurements: measurements(1400),
+        detailsCardMeasurement: null,
+        threadRef: null,
+        preview: null,
+        detailsCardInlineOpen: false,
+      }).layout,
+    );
+  });
+
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
     const resolve = (detailsCardInlineOpen: boolean, fullContentHeight = 400) =>
       resolveChatCanvasModel({

@@ -19,7 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, LaptopIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -28,6 +28,7 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
@@ -41,6 +42,7 @@ import { useRightPanelStore } from "~/rightPanelStore";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
 import { useBotsOf } from "../../state/bots";
+import { useEnvironment } from "../../state/environments";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -77,6 +79,8 @@ interface ChatHeaderProps {
    * while the settings load: the tab waits for them.
    */
   autoOpenBotTab: boolean | null;
+  /** "Open in" for a bot's chat, which shows its machine and folder in the header. */
+  botOpenIn?: ReactNode;
 }
 
 /**
@@ -98,6 +102,21 @@ function useHomeBot(
   return bot.mainThreadId === threadId
     ? { bot, tab: true, known }
     : { bot: null, tab: false, known };
+}
+
+/**
+ * A bot's chat carries its machine and "Open in" in the header, so its details card opens from
+ * there instead of sitting on the canvas. Until the bots arrive, the card stays off the canvas
+ * too: showing it would move it into a popover as soon as they do.
+ */
+export function useDetailsCardInline(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  botId: BotId | null,
+  isServerThread: boolean,
+): boolean {
+  const { tab, known } = useHomeBot(environmentId, threadId, botId, isServerThread);
+  return known && !tab;
 }
 
 function resolveRenameCommit(input: {
@@ -125,6 +144,7 @@ export const ChatHeader = memo(function ChatHeader({
   onFindInThread,
   threadBotId,
   autoOpenBotTab,
+  botOpenIn,
 }: ChatHeaderProps) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -133,6 +153,7 @@ export const ChatHeader = memo(function ChatHeader({
     tab: botTab,
     known: botKnown,
   } = useHomeBot(activeThreadEnvironmentId, activeThreadId, threadBotId, isServerThread);
+  const machineLabel = useEnvironment(activeThreadEnvironmentId)?.label ?? null;
   const tabBotId = botTab && homeBot !== null ? homeBot.id : null;
   // The settings decide whether the tab may open the panel; the bots and threads, where it goes.
   const botTabReady = autoOpenBotTab !== null && botKnown;
@@ -327,23 +348,33 @@ export const ChatHeader = memo(function ChatHeader({
       closeRename();
     }
   };
-  // A bot's chat is named after the bot, with a way to its profile.
+  // A bot's chat is named after the bot, with its role, its machine and a way to its profile.
   if (homeBot !== null && renamingTitle === null) {
     const name = (
       <>
         <StillBotAvatar environmentId={activeThreadEnvironmentId} bot={homeBot} size={16} />
         <WorkspaceBreadcrumbText>{homeBot.name}</WorkspaceBreadcrumbText>
+        {homeBot.role ? (
+          // One line, after a break opportunity: a role that does not fit whole wraps out of sight.
+          <span
+            data-bot-role-line
+            className="block h-lh min-w-0 flex-1 overflow-hidden text-secondary-label"
+          >
+            {"\u200B"}
+            <span className="inline-block whitespace-nowrap">{homeBot.role}</span>
+          </span>
+        ) : null}
       </>
     );
     return (
       <div
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+          "@container/header-actions flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
           rightPanelOpen ? "pr-10" : "pr-24",
         )}
         onContextMenu={handleHeaderContextMenu}
       >
-        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="flex-1">
+        <WorkspaceBreadcrumb ariaLabel={gt`Thread breadcrumb`} className="min-w-0 flex-1">
           <WorkspaceBreadcrumbItem>
             <Link
               to="/bots"
@@ -376,8 +407,17 @@ export const ChatHeader = memo(function ChatHeader({
             </h2>
           </WorkspaceBreadcrumbItem>
         </WorkspaceBreadcrumb>
+        <div className="hidden min-w-0 shrink-0 items-center gap-1 [-webkit-app-region:no-drag] @xs/header-actions:flex">
+          {machineLabel ? (
+            <span className="hidden items-center gap-1.5 px-1.5 text-xs text-muted-foreground @2xl/header-actions:flex">
+              <LaptopIcon aria-hidden className="size-3.5" />
+              <span className="max-w-40 truncate">{machineLabel}</span>
+            </span>
+          ) : null}
+          {botOpenIn}
+        </div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="compact"
           onClick={() =>
             void navigate({

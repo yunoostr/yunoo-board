@@ -31,6 +31,7 @@ import {
   pickFolder,
   probeRemoteEditors,
   readMedia,
+  setWindowButtonsOffset,
   syncHtmlFullscreen,
   toLocalBackendPath,
 } from "./window.ts";
@@ -362,6 +363,53 @@ describe("syncHtmlFullscreen", () => {
       assert.strictEqual(setFullScreen.mock.calls.length, 0);
     }).pipe(Effect.provide(layer));
   });
+});
+
+describe("setWindowButtonsOffset", () => {
+  const buttonsWindow = (zoomFactor: number) => {
+    const setWindowButtonPosition = vi.fn();
+    const window = {
+      webContents: { id: 1, getZoomFactor: () => zoomFactor },
+      isDestroyed: () => false,
+      isFullScreen: () => false,
+      setWindowButtonPosition,
+    } as unknown as Electron.BrowserWindow;
+    const layer = Layer.mergeAll(
+      Layer.mock(ElectronWindow.ElectronWindow)({ main: Effect.succeedSome(window) }),
+      Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+        platform: "darwin",
+      } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]),
+    );
+    return { setWindowButtonPosition, layer };
+  };
+
+  it.effect(
+    "lowers the macOS window buttons with the sheet's top edge, at the window's zoom",
+    () => {
+      const normal = buttonsWindow(1);
+      const zoomed = buttonsWindow(1.5);
+      return Effect.gen(function* () {
+        yield* setWindowButtonsOffset
+          .handler(8, { sender: { id: 1 } })
+          .pipe(Effect.provide(normal.layer));
+        yield* setWindowButtonsOffset
+          .handler(0, { sender: { id: 1 } })
+          .pipe(Effect.provide(normal.layer));
+        yield* setWindowButtonsOffset
+          .handler(8, { sender: { id: 2 } })
+          .pipe(Effect.provide(normal.layer));
+        assert.deepStrictEqual(normal.setWindowButtonPosition.mock.calls, [
+          [{ x: 16, y: 27 }],
+          [{ x: 16, y: 19 }],
+        ]);
+
+        yield* setWindowButtonsOffset
+          .handler(8, { sender: { id: 1 } })
+          .pipe(Effect.provide(zoomed.layer));
+        assert.deepStrictEqual(zoomed.setWindowButtonPosition.mock.calls, [[{ x: 16, y: 44 }]]);
+      });
+    },
+  );
 });
 
 it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(

@@ -697,6 +697,8 @@ type MessagesTimelineRowContent =
       projectedItem: OrchestrationV2ProjectedTurnItem;
       subagents?: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
       resourceSummary?: boolean;
+      /** Where a created-thread summary sits in the list its run's threads form. */
+      resourceSummaryPlace?: ResourceSummaryPlace;
     }
   | {
       kind: "proposed-plan";
@@ -2740,17 +2742,27 @@ function attachCreatedThreadSummaries(
         return [];
     }
     if (row.kind === "message" && row.showAssistantMeta && row.message.runId) {
+      const summaries = createdByRun.get(row.message.runId) ?? [];
       return [
         row,
-        ...(createdByRun.get(row.message.runId) ?? []).map((entry) => ({
+        ...summaries.map((entry, summaryIndex) => ({
           ...entry,
           id: `summary:${entry.id}`,
           resourceSummary: true,
+          resourceSummaryPlace: resourceSummaryPlace(summaryIndex, summaries.length),
         })),
       ];
     }
     return [row];
   });
+}
+
+export type ResourceSummaryPlace = "only" | "first" | "middle" | "last";
+
+function resourceSummaryPlace(index: number, count: number): ResourceSummaryPlace {
+  if (count === 1) return "only";
+  if (index === 0) return "first";
+  return index === count - 1 ? "last" : "middle";
 }
 
 const WORKTREE_SETUP_ROW_ID = "worktree-setup-row";
@@ -3105,6 +3117,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
       return (
         a.projectedItem === (b as typeof a).projectedItem &&
         a.resourceSummary === (b as typeof a).resourceSummary &&
+        a.resourceSummaryPlace === (b as typeof a).resourceSummaryPlace &&
         Equal.equals(a.subagents, (b as typeof a).subagents)
       );
 
