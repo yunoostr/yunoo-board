@@ -842,24 +842,39 @@ const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
 // Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
 const TEXT_CONTRAST_TARGET = 4.55;
 const MESSAGE_LINK_VARIABLE = "--message-link";
+const MESSAGE_MUTED_VARIABLE = "--message-muted";
 // Tailwind's blue 400 and 700, the info foreground index.css paints in dark and light.
 const MESSAGE_LINK_BLUE = {
   dark: "oklch(0.707 0.165 254.624)",
   light: "oklch(0.488 0.243 264.376)",
 };
 
-/** The link blue in a sent message, moved just enough to stay readable on the theme's bubble. */
-export function messageLinkColor(colors: ThemeColors): string {
+/** The bubble as painted over the canvas. */
+function messageBubbleRgb(colors: ThemeColors): ThemeRgbColor {
   const canvas = parseThemeColor(colors.canvas);
   const message = parseThemeColor(colors.messageSurface);
   const canvasRgb = canvas ? themeOklchToRgb(canvas.color) : THEME_WHITE_FOREGROUND;
-  const bubble = message
+  return message
     ? mixThemeRgbColors(canvasRgb, themeOklchToRgb(message.color), message.alpha)
     : canvasRgb;
+}
+
+/** The link blue in a sent message, moved just enough to stay readable on the theme's bubble. */
+export function messageLinkColor(colors: ThemeColors): string {
+  const bubble = messageBubbleRgb(colors);
   const appearance = themeRelativeLuminance(bubble) < 0.179 ? "dark" : "light";
   return readableThemeColorOn(
     MESSAGE_LINK_BLUE[appearance],
     themeRgbToHexColor(bubble),
+    TEXT_CONTRAST_TARGET,
+  );
+}
+
+/** The muted color of a bubble's quieter text and icons, readable on the theme's bubble. */
+function messageMutedColor(colors: ThemeColors): string {
+  return readableThemeColorOn(
+    colors.mutedForeground,
+    themeRgbToHexColor(messageBubbleRgb(colors)),
     TEXT_CONTRAST_TARGET,
   );
 }
@@ -900,6 +915,7 @@ function contextChipVariables(colors: ThemeColors): Readonly<Record<string, stri
   );
   if (!messageMatchesCanvas) variables[CONTEXT_CHIP_MESSAGE_VARIABLE] = colors.messageForeground;
   variables[MESSAGE_LINK_VARIABLE] = messageLinkColor(colors);
+  variables[MESSAGE_MUTED_VARIABLE] = messageMutedColor(colors);
   return variables;
 }
 

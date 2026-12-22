@@ -1575,9 +1575,16 @@ html[data-theme-id="yunoo-chat"] [data-app-sidebar] {
   }
 }
 
+/* A bubble's quieter text and icons take the muted color themePalette.ts solves for the bubble:
+   the page's muted color can sit too close to a colored bubble. */
+[data-message-surface] {
+  --muted-foreground: var(--message-muted);
+}
+
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-message-surface] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -2087,10 +2094,13 @@ code {
   color: var(--info-foreground);
 }
 
-/* A colored bubble can sit too close to the blue: themePalette.ts solves it for the bubble. */
+/* A colored bubble can sit too close to the blue: themePalette.ts solves it for the bubble, and
+   the underline keeps a link apart from the message when the blue nears its text. */
 .chat-markdown.user-message-markdown
   a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
   color: var(--message-link, var(--info-foreground));
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
 }
 
 .chat-markdown
