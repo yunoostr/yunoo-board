@@ -16,6 +16,7 @@ test(
     await projectPicker.tap();
     await screen.getByRole("option", "Add project").tap();
     await screen.getByText("Local folder").tap();
+    yunoo.trackProjectRoot(`${workspace}/next`);
     await screen.getByRole("combobox").fill(`${workspace}/next`);
     await browser.keyboard.press("Enter");
 

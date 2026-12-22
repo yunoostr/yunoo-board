@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { YUNOO_HOME } from "../e2e.config.ts";
 import { test, WEB } from "./yunoo.ts";
 
 test(
@@ -69,6 +70,8 @@ test(
     await browser.keyboard.press("ControlOrMeta+k");
     await palette.getByRole("combobox").fill("> New project");
     await palette.getByText("New project", { exact: true }).tap();
+    // New projects go to the home's `projects` folder.
+    yunoo.trackProjectRoot(`${YUNOO_HOME}/projects/new-scenario-project`);
     await palette.getByRole("combobox").fill("new-scenario-project");
     await palette.getByRole("button", /^Create \(/).tap();
     await browser.locator("html[data-scenario-create-reply=ready]").waitFor();

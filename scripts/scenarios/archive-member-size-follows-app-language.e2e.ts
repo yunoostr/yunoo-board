@@ -17,8 +17,7 @@ test(
     await screen.getByLabel("Sprache", { exact: true }).waitFor();
 
     await yunoo.open();
-    // The home screen opens no draft: its prompt ("Ask your team something…") starts one in demo.
-    await screen.getByRole("button", "Frag dein Team etwas …").tap();
+    await yunoo.draft("demo", "Frag dein Team etwas …");
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Dateien durchsuchen…").fill("reports.zip");

@@ -43,6 +43,8 @@ export interface YunooState {
   readonly project: (
     title: string,
     files?: Readonly<Record<string, string | Uint8Array>>,
+    /** Its `origin`, set before the server reads the repository, which it does when it adds it. */
+    remote?: string,
   ) => Promise<string>;
   /**
    * Starts a thread in a project and plays one replayed turn per message before returning.
@@ -64,6 +66,8 @@ export interface YunooThread {
 export interface yunoo extends YunooState {
   /** Registers a project created through the UI for deletion during fixture teardown. */
   readonly trackProject: (id: string) => void;
+  /** As `trackProject`, for a project the UI adds without showing its id: named by its folder. */
+  readonly trackProjectRoot: (workspaceRoot: string) => void;
   /**
    * Opens the app, signed in, at a path or on a thread `yunoo.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
@@ -72,9 +76,10 @@ export interface yunoo extends YunooState {
   /**
    * Starts a draft in `project` from the home screen the app shows, as a user does since the home
    * screen opens no draft (YB-218): its prompt opens one in the default project, and the draft's
-   * project picker moves it. A string matches the project's title exactly.
+   * project picker moves it. A string matches the project's title exactly. `prompt` is the home
+   * prompt's label in the app's language.
    */
-  readonly draft: (project: string | RegExp) => Promise<void>;
+  readonly draft: (project: string | RegExp, prompt?: string) => Promise<void>;
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -169,10 +174,12 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       );
   });
   const projects: Array<ProjectId> = [];
+  const projectRoots: Array<string> = [];
 
   const project = Effect.fn("scenario.project")(function* (
     title: string,
     files: Readonly<Record<string, string | Uint8Array>>,
+    remote?: string,
   ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -194,6 +201,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     yield* git(["init", "--quiet", "--initial-branch=main"]);
     yield* git(["add", "--all"]);
     yield* git([...author, "commit", "--quiet", "--message", "Initial commit"]);
+    if (remote !== undefined) yield* git(["remote", "add", "origin", remote]);
     const created = yield* mutate({
       type: "project.create",
       commandId: CommandId.make(yield* uuid),
@@ -241,8 +249,11 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     trackProject: (id: string) => {
       projects.push(ProjectId.make(id));
     },
+    trackProjectRoot: (workspaceRoot: string) => {
+      projectRoots.push(workspaceRoot);
+    },
     state: {
-      project: (title, files = {}) => runPromise(project(title, files)),
+      project: (title, files = {}, remote?: string) => runPromise(project(title, files, remote)),
       thread: (input) => runPromise(thread(input)),
     } satisfies YunooState,
     // The server outlives the test, so the next one must not see this one's projects.
@@ -258,6 +269,15 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
           }),
         ),
       { discard: true },
+    ).pipe(
+      Effect.andThen(
+        // Exit 1: the test failed before it added the project.
+        Effect.forEach(
+          projectRoots,
+          (root) => cli(["project", "remove", root, "--force"], [0, 1]),
+          { discard: true },
+        ),
+      ),
     ),
   };
 }
@@ -391,11 +411,12 @@ const removeAddedProviders = Effect.fn("scenario.removeAddedProviders")(function
 
 export const test = base.extend<{ yunoo: yunoo }>({
   yunoo: async ({ app, browser, screen }, use) => {
-    const { state, cleanup, trackProject } = makeState(YUNOO_HOME);
+    const { state, cleanup, trackProject, trackProjectRoot } = makeState(YUNOO_HOME);
     const providersBefore = await runPromise(providerInstanceIds);
     await use({
       ...state,
       trackProject,
+      trackProjectRoot,
       open: async (target = "/") => {
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));
@@ -405,8 +426,8 @@ export const test = base.extend<{ yunoo: yunoo }>({
             : `/${await runPromise(environmentId(baseUrl))}/${target.threadId}`,
         );
       },
-      draft: async (project) => {
-        await screen.getByRole("button", "Ask your team something…").tap();
+      draft: async (project, prompt = "Ask your team something…") => {
+        await screen.getByRole("button", prompt).tap();
         // The draft's project picker has no accessible name of its own.
         const picker = browser.locator("[data-draft-project-trigger]");
         await picker.waitFor();

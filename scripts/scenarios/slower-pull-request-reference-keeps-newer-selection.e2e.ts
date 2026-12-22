@@ -11,19 +11,13 @@ import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
-import { run } from "./shell.ts";
 import { environmentId, makeState, runPromise, test, WEB } from "./yunoo.ts";
 
 test(
   "An earlier pull request lookup leaves the newer link selected",
   WEB,
   async ({ yunoo, app, browser, screen }) => {
-    const workspace = await yunoo.project("Release");
-    await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/scenario/release.git"], {
-        cwd: workspace,
-      }),
-    );
+    const workspace = await yunoo.project("Release", {}, "https://github.com/scenario/release.git");
     const origin = app.baseUrl!;
     const environment = await runPromise(environmentId(origin));
     const project = await runPromise(

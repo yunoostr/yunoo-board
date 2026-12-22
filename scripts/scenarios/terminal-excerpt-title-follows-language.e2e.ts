@@ -13,8 +13,7 @@ test(
     await screen.getByLabel("言語", { exact: true }).waitFor();
 
     await yunoo.open();
-    // The home screen opens no draft: its prompt ("Ask your team something…") starts one in demo.
-    await screen.getByRole("button", "チームに何か聞いてみましょう…").tap();
+    await yunoo.draft("demo", "チームに何か聞いてみましょう…");
     const toggle = screen.getByRole("button", "ターミナルドロワーの切り替え");
     await toggle.tap();
     const input = browser.locator('[aria-label="ターミナルの入力"][data-workspace-focus-default]');
