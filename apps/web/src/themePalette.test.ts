@@ -5,6 +5,7 @@ import { converter } from "culori/fn";
 import {
   BUILT_IN_THEMES,
   getStandardThemeColors,
+  messageLinkColor,
   THEME_TEXT_SURFACES,
   getThemeColorsForMode,
   getThemeModes,
@@ -382,7 +383,6 @@ describe("built-in palettes", () => {
       ...THEME_TEXT_SURFACES.flatMap(([text, surfaces]) =>
         surfaces.map((surface) => [text, surface] as const),
       ),
-      ["messageForeground", "messageSurface"],
       ["messageActionForeground", "messageAction"],
     ] as const;
     const failing = pairs
@@ -425,4 +425,21 @@ describe("built-in palettes", () => {
       expect(lighter(colors.accentSurface, colors.surfaceOverlay)).toBe(true);
     },
   );
+
+  it.each(sharedDark.filter(({ name }) => name !== "yunoo-chat"))(
+    "keeps the bubble's own color in $name dark, well above the cards",
+    ({ colors, shared }) => {
+      const lightness = (value: string) => toOklch(asHex(value))!.l;
+      expect(colors.messageSurface).toBe(shared.messageSurface);
+      expect(lightness(colors.messageSurface) - lightness(colors.surfaceRaised)).toBeGreaterThan(
+        0.08,
+      );
+    },
+  );
+
+  it.each(palettes)("keeps links readable in the bubble of $name", ({ colors }) => {
+    expect(contrastRatio(messageLinkColor(colors), colors.messageSurface)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
 });

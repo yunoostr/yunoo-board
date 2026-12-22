@@ -33,6 +33,7 @@ import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 
 import "~/index.css";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { applyThemePalette, BUILT_IN_THEMES, getThemeModes } from "~/themePalette";
 import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
@@ -2360,5 +2361,102 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     const row = screen.container.querySelector('[data-work-entry-id="cmd-trailing-running"]');
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain("git status");
+  });
+});
+
+describe("MessagesTimeline bubble contrast", () => {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+  // The pixel a color paints over another, so a translucent color counts as it looks.
+  const paint = (color: string, under: string): [number, number, number] => {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = under;
+    context.fillRect(0, 0, 1, 1);
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+    return [r, g, b];
+  };
+  const luminance = (rgb: [number, number, number]) =>
+    rgb
+      .map((channel) => channel / 255)
+      .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+      .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index]!, 0);
+  const contrast = (first: [number, number, number], second: [number, number, number]) => {
+    const [lighter, darker] = [luminance(first), luminance(second)].toSorted((a, b) => b - a);
+    return (lighter! + 0.05) / (darker! + 0.05);
+  };
+  const palettes = [
+    ...(["light", "dark"] as const).map((mode) => ({ theme: mode, mode })),
+    ...BUILT_IN_THEMES.flatMap((theme) =>
+      getThemeModes(theme).map((mode) => ({ theme: theme.id, mode })),
+    ),
+  ];
+
+  it("keeps the quieter text and icons of bubbles and file cards readable in every theme", async () => {
+    setup();
+    await using screen = await renderTimeline([
+      message(
+        "",
+        {
+          attachments: [
+            {
+              type: "file",
+              id: "report",
+              name: "report.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 2048,
+            },
+          ],
+        },
+        "file-card",
+      ),
+      message(
+        "Here is the log.",
+        {
+          attachments: [
+            {
+              type: "file",
+              id: "log",
+              name: "pasted.txt",
+              mimeType: "text/plain",
+              sizeBytes: 300,
+              source: { _tag: "pasted-text" },
+            },
+          ],
+        },
+        "pasted",
+      ),
+      message(AGENT_MESSAGE, { createdBy: "agent", senderThreadId: SENDER_THREAD_ID }, "agent"),
+    ]);
+    await vi.waitFor(() => expect(screen.text()).toContain("Review finished"));
+    const quiet = () =>
+      [...screen.container.querySelectorAll<HTMLElement | SVGElement>(".text-muted-foreground")]
+        .map((element) => ({ element, surface: element.closest<HTMLElement>(".bg-message") }))
+        .filter(
+          (entry): entry is { element: HTMLElement | SVGElement; surface: HTMLElement } =>
+            entry.surface !== null,
+        );
+    // The file card's size, the pasted file's size, and the folded header's label and icons.
+    expect(quiet().length).toBeGreaterThanOrEqual(4);
+    const failing: string[] = [];
+    try {
+      for (const { theme, mode } of palettes) {
+        document.documentElement.classList.toggle("dark", mode === "dark");
+        applyThemePalette(theme, mode);
+        const page = getComputedStyle(document.body).backgroundColor;
+        for (const { element, surface } of quiet()) {
+          const bubble = paint(getComputedStyle(surface).backgroundColor, page);
+          const ink = paint(getComputedStyle(element).color, `rgb(${bubble.join(" ")})`);
+          const minimum = element instanceof SVGElement || element.querySelector("svg") ? 3 : 4.5;
+          const ratio = contrast(ink, bubble);
+          if (ratio < minimum)
+            failing.push(`${theme} ${mode} ${element.textContent || "icon"}: ${ratio.toFixed(2)}`);
+        }
+      }
+    } finally {
+      document.documentElement.classList.remove("dark");
+      applyThemePalette("light", "light");
+    }
+    expect(failing).toEqual([]);
   });
 });
