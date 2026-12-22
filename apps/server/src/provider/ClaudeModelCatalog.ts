@@ -345,9 +345,13 @@ export function resolveClaudeModelsForVersion(
   catalog: ClaudeModelCatalog,
   version: string | null | undefined,
 ): ReadonlyArray<ClaudeCatalogModel["model"]> {
-  return catalog.models
+  const models = catalog.models
     .filter((entry) => isVersionSupported(entry.compatibility, version))
     .map((entry) => entry.model);
+  const hadDefault = catalog.models.some((entry) => entry.model.isDefault);
+  if (!hadDefault || models.some((model) => model.isDefault)) return models;
+  // Claude Code is too old for the catalog's default, so the first model it runs takes its place.
+  return models.map((model, index) => (index === 0 ? { ...model, isDefault: true } : model));
 }
 
 export function resolveClaudeUpdateRequiredModels(
@@ -501,9 +505,15 @@ export function capClaudeCatalogEffort(
   sources: ReadonlyArray<ClaudeEffortCapSource>,
 ): ReadonlyArray<ServerProviderModel> {
   if (sources.length === 0) return models;
+  // A family alias such as `opus` names the newest listed model this Claude Code can run.
+  const listed = new Set(models.map((model) => model.slug));
+  const listedCatalog = { models: catalog.models.filter((entry) => listed.has(entry.model.slug)) };
   const resolvedSources = sources.map((source) => ({
     maxEffortLevel: source.maxEffortLevel,
-    modelMaxEffortLevels: resolveClaudeModelMaxEffortLevels(catalog, source.modelMaxEffortLevels),
+    modelMaxEffortLevels: resolveClaudeModelMaxEffortLevels(
+      listedCatalog,
+      source.modelMaxEffortLevels,
+    ),
   }));
   return models.map((model) => {
     // Custom model labels are user-authored, so they are left alone.

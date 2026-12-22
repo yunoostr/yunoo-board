@@ -221,7 +221,7 @@ function demoServerConfig(input: {
         models: [
           {
             slug: DEMO_MODEL,
-            name: "Claude Opus 5.5",
+            name: "Claude Opus 5.6",
             isCustom: false,
             isDefault: true,
             capabilities: null,

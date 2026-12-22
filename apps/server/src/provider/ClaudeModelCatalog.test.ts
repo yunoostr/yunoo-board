@@ -1,9 +1,20 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ModelSelection, ProviderDriverKind, ProviderInstanceId } from "@yunoo/contracts";
+import {
+  type ModelSelection,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@yunoo/contracts";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import { compareSemverVersions } from "@yunoo/shared/semver";
+
+import { requireAdvertisedModel } from "../mcp/OrchestratorMcpService.ts";
 
 import { resolveProviderCatalog, type ModelManifestData } from "./ModelManifest.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
+  capClaudeCatalogEffort,
   type ClaudeModelCatalog,
   claudeReportedModels,
   formatClaudeVersionUpgradeMessage,
@@ -70,6 +81,20 @@ const manifest = (): ModelManifestData => ({
 });
 
 const CLAUDE = ProviderDriverKind.make("claudeAgent");
+
+const claudeSnapshot = (models: ServerProvider["models"]): ServerProvider => ({
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  driver: CLAUDE,
+  status: "ready",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-12-22T00:00:00.000Z",
+  version: null,
+  slashCommands: [],
+  skills: [],
+  models,
+});
 
 const catalogFromManifest = (data: ModelManifestData) =>
   resolveClaudeModelCatalog(resolveProviderCatalog(data, CLAUDE) ?? undefined);
@@ -169,6 +194,131 @@ describe("Claude model catalog", () => {
       ),
       "claude-fable-5-2",
     );
+  });
+
+  it("keeps a default model that runs when Claude Code is too old for the catalog default", () => {
+    const base = manifest();
+    const claude = base.providers!.claudeAgent!;
+    const catalog = catalogFromManifest({
+      ...base,
+      providers: {
+        claudeAgent: {
+          ...claude,
+          defaults: { chat: "claude-synthetic-next" },
+          models: [
+            ...claude.models,
+            {
+              slug: "claude-synthetic-previous",
+              name: "Claude Synthetic Previous",
+              status: "legacy",
+              profile: "synthetic",
+              adapter: { claudeCode: { minVersion: "3.0.0" } },
+            },
+          ],
+        },
+      },
+    });
+    const defaults = (version: string) =>
+      resolveClaudeModelsForVersion(catalog, version)
+        .filter((model) => model.isDefault)
+        .map((model) => model.slug);
+
+    assert.deepStrictEqual(defaults("3.2.0"), ["claude-synthetic-next"]);
+    assert.deepStrictEqual(defaults("3.1.9"), ["claude-synthetic-previous"]);
+    assert.deepStrictEqual(
+      resolveClaudeUpdateRequiredModels(catalog, "3.1.9").map((model) => model.slug),
+      ["claude-synthetic-next"],
+    );
+    assert.deepStrictEqual(defaults("2.9.9"), []);
+  });
+
+  it.effect("gives a family alias shared by two models to the newest one Claude Code can run", () =>
+    Effect.gen(function* () {
+      const effort = {
+        id: "effort",
+        label: "Reasoning",
+        type: "select" as const,
+        options: [
+          { id: "low", label: "Low" },
+          { id: "high", label: "High", isDefault: true },
+        ],
+      };
+      const catalog = catalogFromManifest({
+        version: 1,
+        currentModels: {},
+        providers: {
+          claudeAgent: {
+            defaults: { chat: "claude-synthetic-next" },
+            profiles: { levels: { capabilities: { optionDescriptors: [effort] } } },
+            models: [
+              {
+                slug: "claude-synthetic-next",
+                name: "Claude Synthetic Next",
+                aliases: ["opus"],
+                status: "current",
+                profile: "levels",
+                adapter: { claudeCode: { minVersion: "3.2.0" } },
+              },
+              {
+                slug: "claude-synthetic-previous",
+                name: "Claude Synthetic Previous",
+                aliases: ["opus"],
+                status: "legacy",
+                profile: "levels",
+                adapter: { claudeCode: { minVersion: "3.0.0" } },
+              },
+            ],
+          },
+        },
+      });
+      for (const [version, expected] of [
+        ["3.2.0", "claude-synthetic-next"],
+        ["3.1.9", "claude-synthetic-previous"],
+      ] as const) {
+        const models = resolveClaudeModelsForVersion(catalog, version);
+        assert.strictEqual(models.find((model) => model.aliases?.includes("opus"))?.slug, expected);
+        const advertised = yield* Effect.exit(
+          requireAdvertisedModel(claudeSnapshot(models), "opus"),
+        );
+        assert.isTrue(Exit.isSuccess(advertised));
+        const capped = capClaudeCatalogEffort(catalog, models, [
+          { modelMaxEffortLevels: new Map([["opus", "low"]]) },
+        ]);
+        const highLabel = capped
+          .find((model) => model.slug === expected)
+          ?.capabilities?.optionDescriptors?.flatMap((descriptor) =>
+            descriptor.type === "select" ? descriptor.options : [],
+          )
+          .find((option) => option.id === "high")?.label;
+        assert.strictEqual(highLabel, "High (capped to Low)");
+      }
+    }),
+  );
+
+  it("keeps an Opus or a Sonnet as default, and opus and sonnet on the newest one, for every supported Claude Code", () => {
+    const minVersions = BUNDLED_CLAUDE_MODEL_CATALOG.models.flatMap(({ compatibility }) =>
+      compatibility.minVersion ? [compatibility.minVersion] : [],
+    );
+    const before = (version: string) =>
+      version.replace(/(\d+)$/, (patch) => String(Number(patch) - 1));
+    // Claude Code before 2.1.111 is unsupported (the compatibility policy in the manifest).
+    const versions = [...minVersions, ...minVersions.map(before), "2.1.111", "2.1.355"].filter(
+      (version) => compareSemverVersions(version, "2.1.111") >= 0,
+    );
+    for (const version of versions) {
+      const models = resolveClaudeModelsForVersion(BUNDLED_CLAUDE_MODEL_CATALOG, version);
+      const defaults = models.filter((model) => model.isDefault).map((model) => model.slug);
+      assert.strictEqual(defaults.length, 1, version);
+      assert.match(defaults[0]!, /^claude-(opus|sonnet)-/, version);
+    }
+    const byAlias = (version: string, alias: string) =>
+      resolveClaudeModelsForVersion(BUNDLED_CLAUDE_MODEL_CATALOG, version).find((model) =>
+        model.aliases?.includes(alias),
+      )?.slug;
+    assert.strictEqual(byAlias("2.1.354", "opus"), "claude-opus-5-6");
+    assert.strictEqual(byAlias("2.1.354", "sonnet"), "claude-sonnet-5-6");
+    assert.strictEqual(byAlias("2.1.353", "opus"), "claude-opus-5-5");
+    assert.strictEqual(byAlias("2.1.353", "sonnet"), "claude-sonnet-5-5");
   });
 
   it("resolves aliases and declarative adapter mappings", () => {
