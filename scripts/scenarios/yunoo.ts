@@ -1,15 +1,17 @@
+/// <reference lib="dom" />
 // `test` for web scenarios: e2e's web test plus `yunoo`, which seeds state and opens the signed-in
 // app. `yunoo-mobile.ts` is the same for the iOS app.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
-import { test as base, type Cookie } from "@e2e-dev/web";
+import { test as base, type Browser, type Cookie } from "@e2e-dev/web";
 import {
   CommandId,
   EnvironmentHttpApi,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ProjectMutation,
   ProjectId,
+  ProviderInstanceId,
   WsRpcGroup,
 } from "@yunoo/contracts";
 import * as HostProcess from "@yunoo/shared/HostProcess";
@@ -41,6 +43,8 @@ export interface YunooState {
   readonly project: (
     title: string,
     files?: Readonly<Record<string, string | Uint8Array>>,
+    /** Its `origin`, set before the server reads the repository, which it does when it adds it. */
+    remote?: string,
   ) => Promise<string>;
   /**
    * Starts a thread in a project and plays one replayed turn per message before returning.
@@ -62,6 +66,8 @@ export interface YunooThread {
 export interface yunoo extends YunooState {
   /** Registers a project created through the UI for deletion during fixture teardown. */
   readonly trackProject: (id: string) => void;
+  /** As `trackProject`, for a project the UI adds without showing its id: named by its folder. */
+  readonly trackProjectRoot: (workspaceRoot: string) => void;
   /**
    * Opens the app, signed in, at a path or on a thread `yunoo.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
@@ -70,9 +76,10 @@ export interface yunoo extends YunooState {
   /**
    * Starts a draft in `project` from the home screen the app shows, as a user does since the home
    * screen opens no draft (YB-218): its prompt opens one in the default project, and the draft's
-   * project picker moves it. A string matches the project's title exactly.
+   * project picker moves it. A string matches the project's title exactly. `prompt` is the home
+   * prompt's label in the app's language.
    */
-  readonly draft: (project: string | RegExp) => Promise<void>;
+  readonly draft: (project: string | RegExp, prompt?: string) => Promise<void>;
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -167,10 +174,12 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       );
   });
   const projects: Array<ProjectId> = [];
+  const projectRoots: Array<string> = [];
 
   const project = Effect.fn("scenario.project")(function* (
     title: string,
     files: Readonly<Record<string, string | Uint8Array>>,
+    remote?: string,
   ) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -192,6 +201,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     yield* git(["init", "--quiet", "--initial-branch=main"]);
     yield* git(["add", "--all"]);
     yield* git([...author, "commit", "--quiet", "--message", "Initial commit"]);
+    if (remote !== undefined) yield* git(["remote", "add", "origin", remote]);
     const created = yield* mutate({
       type: "project.create",
       commandId: CommandId.make(yield* uuid),
@@ -239,8 +249,11 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     trackProject: (id: string) => {
       projects.push(ProjectId.make(id));
     },
+    trackProjectRoot: (workspaceRoot: string) => {
+      projectRoots.push(workspaceRoot);
+    },
     state: {
-      project: (title, files = {}) => runPromise(project(title, files)),
+      project: (title, files = {}, remote?: string) => runPromise(project(title, files, remote)),
       thread: (input) => runPromise(thread(input)),
     } satisfies YunooState,
     // The server outlives the test, so the next one must not see this one's projects.
@@ -256,6 +269,15 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
           }),
         ),
       { discard: true },
+    ).pipe(
+      Effect.andThen(
+        // Exit 1: the test failed before it added the project.
+        Effect.forEach(
+          projectRoots,
+          (root) => cli(["project", "remove", root, "--force"], [0, 1]),
+          { discard: true },
+        ),
+      ),
     ),
   };
 }
@@ -348,12 +370,53 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+const decodeProviderInstances = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      providerInstances: Schema.optional(Schema.Record(Schema.String, Schema.Struct({}))),
+    }),
+  ),
+);
+
+/** The provider instances the server's settings file names, or null when it cannot be read. */
+const providerInstanceIds = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const settings = yield* decodeProviderInstances(
+    yield* fs.readFileString(path.join(YUNOO_HOME, "userdata/settings.json")),
+  );
+  return Object.keys(settings.providerInstances ?? {});
+}).pipe(Effect.orElseSucceed(() => null));
+
+/**
+ * Removes the provider instances a test added. Left behind, a replay agent's models show twice in
+ * every later model picker.
+ */
+const removeAddedProviders = Effect.fn("scenario.removeAddedProviders")(function* (
+  before: ReadonlyArray<string> | null,
+  origin: string,
+) {
+  const now = yield* providerInstanceIds;
+  if (before === null || now === null) return;
+  const added = now.filter((id) => !before.includes(id));
+  if (added.length === 0) return;
+  const client = yield* rpcClient(YUNOO_HOME, origin);
+  for (const id of added) {
+    yield* client["server.updateSettings"]({
+      patch: {},
+      providerInstanceMutation: { operation: "remove", instanceId: ProviderInstanceId.make(id) },
+    });
+  }
+}, Effect.scoped);
+
 export const test = base.extend<{ yunoo: yunoo }>({
   yunoo: async ({ app, browser, screen }, use) => {
-    const { state, cleanup, trackProject } = makeState(YUNOO_HOME);
+    const { state, cleanup, trackProject, trackProjectRoot } = makeState(YUNOO_HOME);
+    const providersBefore = await runPromise(providerInstanceIds);
     await use({
       ...state,
       trackProject,
+      trackProjectRoot,
       open: async (target = "/") => {
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));
@@ -363,12 +426,22 @@ export const test = base.extend<{ yunoo: yunoo }>({
             : `/${await runPromise(environmentId(baseUrl))}/${target.threadId}`,
         );
       },
-      draft: async (project) => {
-        await screen.getByRole("button", "Ask your team something…").tap();
+      draft: async (project, prompt = "Ask your team something…") => {
+        await screen.getByRole("button", prompt).tap();
         // The draft's project picker has no accessible name of its own.
         const picker = browser.locator("[data-draft-project-trigger]");
         await picker.waitFor();
-        const current = (await picker.textContent())?.trim() ?? "";
+        // The picker can still change just after it appears, while the draft settles on its
+        // default project: read it once two reads agree.
+        // ponytail: 300 ms between reads; wait on the draft's project instead if that proves short.
+        const read = async () => (await picker.textContent())?.trim() ?? "";
+        let previous: string | undefined;
+        let current = await read();
+        while (current !== previous) {
+          previous = current;
+          await runPromise(Effect.sleep("300 millis"));
+          current = await read();
+        }
         if (typeof project === "string" ? current !== project : !project.test(current)) {
           await picker.tap();
           await screen.getByRole("option", project, { exact: true }).tap();
@@ -377,8 +450,30 @@ export const test = base.extend<{ yunoo: yunoo }>({
       },
     });
     await runPromise(cleanup);
+    await runPromise(removeAddedProviders(providersBefore, app.baseUrl ?? ""));
   },
 });
 
 /** Test option for a web scenario: the iOS target skips it. */
 export const WEB = { platforms: ["web"] } as const;
+
+/**
+ * Selects everything in the focused terminal. The app reads `navigator.platform`: Meta+A on macOS,
+ * Ctrl+Shift+A elsewhere.
+ */
+export const selectAllInTerminal = async (browser: Browser) =>
+  browser.keyboard.press(
+    (await browser.evaluate(() => navigator.platform.startsWith("Mac")))
+      ? "Meta+a"
+      : "Control+Shift+A",
+  );
+
+/** The platform of the host the server runs on: scenarios run on the same machine. */
+export const HOST_PLATFORM = HostProcess.Platform.defaultValue();
+
+/**
+ * Why a scenario that puts a fake `git` in the yunoo home's `bin` skips on macOS: the server takes
+ * its login shell's PATH first, and macOS `path_helper` puts `/usr/bin`, with Apple's git, ahead.
+ */
+export const FAKE_GIT_SKIPS_MACOS =
+  "The server's login-shell PATH puts /usr/bin/git ahead of the scenario's fake git on macOS.";

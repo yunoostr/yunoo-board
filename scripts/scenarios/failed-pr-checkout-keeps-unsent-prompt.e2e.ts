@@ -1,8 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import { run } from "./shell.ts";
-import { runPromise, test, WEB } from "./yunoo.ts";
+import { test, WEB } from "./yunoo.ts";
 
 declare global {
   interface Window {
@@ -17,13 +16,12 @@ test(
   "A prompt submitted during a failed pull request checkout stays in the composer",
   WEB,
   async ({ yunoo, app, browser, screen }) => {
-    const project = await yunoo.project("demo", {
-      "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
-    });
-    await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], {
-        cwd: project,
-      }),
+    await yunoo.project(
+      "demo",
+      {
+        "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
+      },
+      "https://github.com/example/demo.git",
     );
 
     await browser.addInitScript(() => {

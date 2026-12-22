@@ -17,7 +17,7 @@ test(
     await screen.getByLabel("Sprache", { exact: true }).waitFor();
 
     await yunoo.open();
-    await screen.getByRole("button", "Neuer Thread in demo", { exact: true }).tap();
+    await yunoo.draft("demo", "Frag dein Team etwas …");
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("ControlOrMeta+p");
     await screen.getByPlaceholder("Dateien durchsuchen…").fill("reports.zip");

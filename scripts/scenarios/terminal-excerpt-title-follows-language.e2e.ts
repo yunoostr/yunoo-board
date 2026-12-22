@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./yunoo.ts";
+import { selectAllInTerminal, test, WEB } from "./yunoo.ts";
 
 test(
   "A thread started with only a terminal excerpt gets a title in the app's language",
@@ -13,17 +13,14 @@ test(
     await screen.getByLabel("言語", { exact: true }).waitFor();
 
     await yunoo.open();
+    await yunoo.draft("demo", "チームに何か聞いてみましょう…");
     const toggle = screen.getByRole("button", "ターミナルドロワーの切り替え");
     await toggle.tap();
     const input = browser.locator('[aria-label="ターミナルの入力"][data-workspace-focus-default]');
     await input.waitFor();
     await input.focus();
     await browser.keyboard.type("printf 'first\\nsecond\\n'\n");
-    await browser.keyboard.press(
-      (await browser.evaluate(() => navigator.platform.startsWith("Mac")))
-        ? "Meta+a"
-        : "Control+Shift+A",
-    );
+    await selectAllInTerminal(browser);
     await browser.locator("canvas.cursor-text").secondaryTap();
     await screen.getByText("チャットに追加", { exact: true }).tap();
 

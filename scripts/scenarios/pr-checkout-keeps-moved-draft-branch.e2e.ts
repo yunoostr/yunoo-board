@@ -18,13 +18,12 @@ test(
   "A pull request checkout cannot change the branch after the draft moves to another project",
   WEB,
   async ({ yunoo, app, browser, screen }) => {
-    const project = await yunoo.project("demo", {
-      "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
-    });
-    await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], {
-        cwd: project,
-      }),
+    const project = await yunoo.project(
+      "demo",
+      {
+        "yunoo.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
+      },
+      "https://github.com/example/demo.git",
     );
 
     await yunoo.project("other-project", {

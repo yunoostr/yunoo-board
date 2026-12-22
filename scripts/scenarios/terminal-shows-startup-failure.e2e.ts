@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 
 import { APP_DIR, YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { runPromise, test, WEB } from "./yunoo.ts";
+import { HOST_PLATFORM, runPromise, selectAllInTerminal, test, WEB } from "./yunoo.ts";
 
 const decodeRuntime = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ pid: Schema.Int })),
@@ -54,6 +54,7 @@ test(
   "A terminal whose shell cannot start says why, also after its drawer reopens",
   WEB,
   async ({ yunoo, app, browser, screen }) => {
+    test.skip(HOST_PLATFORM !== "linux", "It needs prlimit and /proc, which only Linux has.");
     const project = await yunoo.project("demo");
     const thread = await yunoo.thread({ project, title: "Shell", messages: ["hello"] });
     await yunoo.open(thread);
@@ -75,11 +76,7 @@ test(
         return null;
       });
       await terminal.focus();
-      await browser.keyboard.press(
-        (await browser.evaluate(() => navigator.platform.startsWith("Mac")))
-          ? "Meta+a"
-          : "Control+Shift+A",
-      );
+      await selectAllInTerminal(browser);
       await browser.keyboard.press("ControlOrMeta+Shift+C");
       return browser.evaluate(() => document.body.dataset.terminalCopy ?? "");
     };

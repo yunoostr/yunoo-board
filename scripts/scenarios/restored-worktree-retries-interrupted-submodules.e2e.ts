@@ -9,7 +9,15 @@ import * as Stream from "effect/Stream";
 
 import { YUNOO_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { makeState, rpcClient, runPromise, test, WEB } from "./yunoo.ts";
+import {
+  HOST_PLATFORM,
+  FAKE_GIT_SKIPS_MACOS,
+  makeState,
+  rpcClient,
+  runPromise,
+  test,
+  WEB,
+} from "./yunoo.ts";
 
 const decodeThread = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ threadId: ThreadId })),
@@ -19,6 +27,7 @@ test(
   "Continuing after stopping checkout recovery initializes its submodule",
   WEB,
   async ({ yunoo, app, screen }) => {
+    test.skip(HOST_PLATFORM === "darwin", FAKE_GIT_SKIPS_MACOS);
     const project = await yunoo.project("demo");
     const dependency = `${project}/../dependency`;
     const fs = await runPromise(FileSystem.FileSystem);
