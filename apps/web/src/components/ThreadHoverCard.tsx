@@ -7,7 +7,7 @@ const HOVER_CARD_CLASS_NAME = "max-w-80 text-left whitespace-normal";
 
 export function ThreadHoverCardPopup({ className, ...props }: ComponentProps<typeof TooltipPopup>) {
   return (
-    <TooltipPopup {...props} variant="glass" className={cn(HOVER_CARD_CLASS_NAME, className)} />
+    <TooltipPopup {...props} variant="card" className={cn(HOVER_CARD_CLASS_NAME, className)} />
   );
 }
 
@@ -28,7 +28,7 @@ export function ThreadHoverCardTrigger({
       side={side}
       align={align}
       sideOffset={sideOffset}
-      variant="glass"
+      variant="card"
       className={HOVER_CARD_CLASS_NAME}
     />
   );

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  BUILT_IN_THEMES,
+  getStandardThemeColors,
   getThemeColorsForMode,
   getThemeModes,
   getCustomThemes,
@@ -335,4 +337,58 @@ describe("theme files", () => {
     vi.unstubAllGlobals();
     invalidateCustomThemes();
   });
+});
+
+describe("built-in palettes", () => {
+  const palettes = [
+    ...(["light", "dark"] as const).map((mode) => ({
+      name: `Yunoo ${mode}`,
+      mode,
+      colors: getStandardThemeColors(mode),
+    })),
+    ...BUILT_IN_THEMES.flatMap((theme) =>
+      getThemeModes(theme).map((mode) => ({
+        name: `${theme.id} ${mode}`,
+        mode,
+        colors: getThemeColorsForMode(theme, mode)!,
+      })),
+    ),
+  ];
+
+  it.each(palettes)("keeps text AA on the main surfaces of $name", ({ colors }) => {
+    const pairs = [
+      ...(["canvas", "surface", "surfaceRaised", "surfaceOverlay"] as const).flatMap((surface) =>
+        (["text", "textMuted", "placeholder", "secondaryLabel"] as const).map(
+          (text) => [text, surface] as const,
+        ),
+      ),
+      ["mutedForeground", "muted"],
+      ["messageForeground", "messageSurface"],
+      ["messageActionForeground", "messageAction"],
+      ...(
+        ["sidebar", "sidebarRowHover", "sidebarRowActive", "sidebarRowSelected"] as const
+      ).flatMap((surface) =>
+        (["sidebarForeground", "sidebarMutedForeground"] as const).map(
+          (text) => [text, surface] as const,
+        ),
+      ),
+    ] as const;
+    const failing = pairs
+      .map(([text, surface]) => ({
+        text,
+        surface,
+        ratio: contrastRatio(colors[text], colors[surface]),
+      }))
+      .filter(({ ratio }) => ratio < 4.5);
+    expect(failing).toEqual([]);
+  });
+
+  it.each(palettes.filter(({ mode }) => mode === "dark"))(
+    "sets the chat a step above the sidebar in $name",
+    ({ colors }) => {
+      expect(contrastRatio(colors.canvas, "#000000")).toBeGreaterThan(
+        contrastRatio(colors.sidebar, "#000000"),
+      );
+    },
+  );
 });

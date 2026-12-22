@@ -17,7 +17,7 @@ const alertVariants = cva("relative rounded-xl border px-3.5 py-3 text-card-fore
     },
     surface: {
       default: "",
-      glass: "alert-glass",
+      floating: "alert-floating",
     },
     variant: {
       default: "bg-transparent dark:bg-input/32 [&_svg]:text-muted-foreground",

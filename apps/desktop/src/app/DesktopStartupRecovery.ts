@@ -16,6 +16,7 @@ import type { BackendStartupFailure } from "../backend/DesktopBackendManager.ts"
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopObservability from "./DesktopObservability.ts";
 import * as DesktopState from "./DesktopState.ts";
+import * as DesktopWindow from "../window/DesktopWindow.ts";
 
 // Buttons are plain links to this host; will-navigate cancels them and runs the action.
 const ACTION_ORIGIN = "https://startup-recovery.invalid";
@@ -189,7 +190,7 @@ export const listen: Effect.Effect<
           show: false,
           title: m(msg("Yunoo could not start")),
           autoHideMenuBar: true,
-          backgroundColor: shouldUseDarkColors ? "#000000" : "#ffffff",
+          backgroundColor: DesktopWindow.getInitialWindowBackgroundColor(shouldUseDarkColors),
           webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,

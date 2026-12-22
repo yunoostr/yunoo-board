@@ -6,14 +6,14 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#212226" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (() => {
         const LIGHT_BACKGROUND = "#ffffff";
-        const DARK_BACKGROUND = "#000000";
+        const DARK_BACKGROUND = "#212226";
         const CUSTOM_THEMES_STORAGE_KEY = "yunoo:themes:v1";
         const ENVIRONMENT_THEMES_STORAGE_KEY = "yunoo:environment-themes:v1";
         const THEME_FOLLOW_SYSTEM_STORAGE_KEY = "yunoo:theme-follow-system";
@@ -22,12 +22,12 @@
         const SPLASH_COLORS = {
           light: {
             background: "#ffffff",
-            foreground: "#262626",
+            foreground: "#18181c",
             accent: "#4f46e5",
           },
           dark: {
-            background: "#000000",
-            foreground: "#f5f5f5",
+            background: "#212226",
+            foreground: "#ececf0",
             accent: "#818cf8",
           },
         };
@@ -386,14 +386,14 @@
 
       body {
         background: #ffffff;
-        color: #262626;
+        color: #18181c;
         font-family:
           -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
       }
 
       html.dark body {
-        background: #000000;
-        color: #f5f5f5;
+        background: #212226;
+        color: #ececf0;
       }
 
       #boot-shell {
@@ -447,7 +447,7 @@
       }
 
       #boot-error {
-        --boot-error-fg: #262626;
+        --boot-error-fg: #18181c;
         --boot-error-bg: #ffffff;
         --boot-error-line: color-mix(in srgb, currentColor 12%, transparent);
         display: flex;
@@ -461,8 +461,8 @@
       }
 
       html.dark #boot-error {
-        --boot-error-fg: #f5f5f5;
-        --boot-error-bg: #000000;
+        --boot-error-fg: #ececf0;
+        --boot-error-bg: #212226;
       }
 
       html[data-theme-selected="true"] #boot-error {
