@@ -26,7 +26,7 @@ import {
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
 import { type ComponentType, type ReactNode, useEffect, useId, useState } from "react";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -153,20 +153,40 @@ function CutFace(props: { state: BouilleState; children: ReactNode }) {
   );
 }
 
-const OVERFLOW_VISIBLE = { overflow: "visible" } as const;
+/**
+ * Room around the 100-unit box, in its units, for what moves past it: the hop and squish of the
+ * face (the top of a hard hat, the badge's right edge) and the badge's pop. A root SVG clips what
+ * leaves its view box, so the SVG reaches this far past the face's box without changing its layout.
+ */
+const BLEED = 14;
+
+/** The face's root SVG: `size` in layout, drawn with `BLEED` around it. */
+function FaceCanvas(props: { size: number; children: ReactNode }) {
+  const pad = (props.size * BLEED) / 100;
+  const edge = props.size + 2 * pad;
+  return (
+    <View
+      style={{ width: props.size, height: props.size, overflow: "visible" }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Svg
+        viewBox={`${-BLEED} ${-BLEED} ${100 + 2 * BLEED} ${100 + 2 * BLEED}`}
+        width={edge}
+        height={edge}
+        style={{ position: "absolute", left: -pad, top: -pad }}
+      >
+        {props.children}
+      </Svg>
+    </View>
+  );
+}
 
 /** A bot's photo in a circle, cut around its status badge (`children`). */
 function PhotoFace(props: { uri: string; state: BouilleState; size: number; children: ReactNode }) {
   const clip = `${useId()}-photo`;
   return (
-    <Svg
-      viewBox="0 0 100 100"
-      width={props.size}
-      height={props.size}
-      style={OVERFLOW_VISIBLE}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <FaceCanvas size={props.size}>
       <Defs>
         <ClipPath id={clip}>
           <Circle cx={50} cy={50} r={50} />
@@ -182,7 +202,7 @@ function PhotoFace(props: { uri: string; state: BouilleState; size: number; chil
         />
       </CutFace>
       {props.children}
-    </Svg>
+    </FaceCanvas>
   );
 }
 
@@ -235,14 +255,7 @@ function StillBouille(props: BouilleProps) {
   }
 
   return (
-    <Svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      style={OVERFLOW_VISIBLE}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <FaceCanvas size={size}>
       <CutFace state={state}>
         <Path d={BODY} fill={color} />
         {EYES.map(({ side, x }) =>
@@ -262,7 +275,7 @@ function StillBouille(props: BouilleProps) {
         {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
       </CutFace>
       {badge}
-    </Svg>
+    </FaceCanvas>
   );
 }
 
@@ -362,14 +375,7 @@ function LiveBouille(props: BouilleProps) {
 
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const face = (
-    <Svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      style={OVERFLOW_VISIBLE}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <FaceCanvas size={size}>
       <AnimatedG animatedProps={root}>
         <CutFace state={state}>
           <AnimatedG animatedProps={body}>
@@ -395,7 +401,7 @@ function LiveBouille(props: BouilleProps) {
         </CutFace>
         <Badge state={state} size={size} count={props.count} />
       </AnimatedG>
-    </Svg>
+    </FaceCanvas>
   );
   return props.tappable ? (
     <Pressable accessible={false} onPress={native.press}>
