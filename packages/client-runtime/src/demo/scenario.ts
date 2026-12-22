@@ -36,7 +36,7 @@ import * as DateTime from "effect/DateTime";
 import { type DemoContent, type DemoLocale, type DemoStep, demoContent } from "./content.ts";
 
 export const DEMO_PROVIDER_INSTANCE_ID = ProviderInstanceId.make("claudeAgent");
-export const DEMO_MODEL = "claude-opus-5-5";
+export const DEMO_MODEL = "claude-opus-5-6";
 export const DEMO_WORKSPACE_ROOT = "/home/demo";
 const DEMO_MODEL_SELECTION: ModelSelection = {
   instanceId: DEMO_PROVIDER_INSTANCE_ID,

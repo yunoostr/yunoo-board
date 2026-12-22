@@ -171,6 +171,42 @@ describe("Claude model catalog", () => {
     );
   });
 
+  it("keeps a default model that runs when Claude Code is too old for the catalog default", () => {
+    const base = manifest();
+    const claude = base.providers!.claudeAgent!;
+    const catalog = catalogFromManifest({
+      ...base,
+      providers: {
+        claudeAgent: {
+          ...claude,
+          defaults: { chat: "claude-synthetic-next" },
+          models: [
+            ...claude.models,
+            {
+              slug: "claude-synthetic-previous",
+              name: "Claude Synthetic Previous",
+              status: "legacy",
+              profile: "synthetic",
+              adapter: { claudeCode: { minVersion: "3.0.0" } },
+            },
+          ],
+        },
+      },
+    });
+    const defaults = (version: string) =>
+      resolveClaudeModelsForVersion(catalog, version)
+        .filter((model) => model.isDefault)
+        .map((model) => model.slug);
+
+    assert.deepStrictEqual(defaults("3.2.0"), ["claude-synthetic-next"]);
+    assert.deepStrictEqual(defaults("3.1.9"), ["claude-synthetic-previous"]);
+    assert.deepStrictEqual(
+      resolveClaudeUpdateRequiredModels(catalog, "3.1.9").map((model) => model.slug),
+      ["claude-synthetic-next"],
+    );
+    assert.deepStrictEqual(defaults("2.9.9"), []);
+  });
+
   it("resolves aliases and declarative adapter mappings", () => {
     const base = manifest();
     const input: ModelManifestData = {

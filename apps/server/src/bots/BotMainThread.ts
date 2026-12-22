@@ -168,6 +168,7 @@ const make = Effect.gen(function* () {
               : {
                   instanceId: runnable.instanceId,
                   model:
+                    runnable.models.find((model) => model.isDefault && !model.isCustom)?.slug ??
                     DEFAULT_MODEL_BY_PROVIDER[runnable.driver] ??
                     runnable.models[0]?.slug ??
                     DEFAULT_MODEL,

@@ -345,9 +345,13 @@ export function resolveClaudeModelsForVersion(
   catalog: ClaudeModelCatalog,
   version: string | null | undefined,
 ): ReadonlyArray<ClaudeCatalogModel["model"]> {
-  return catalog.models
+  const models = catalog.models
     .filter((entry) => isVersionSupported(entry.compatibility, version))
     .map((entry) => entry.model);
+  const hadDefault = catalog.models.some((entry) => entry.model.isDefault);
+  if (!hadDefault || models.some((model) => model.isDefault)) return models;
+  // Claude Code is too old for the catalog's default, so the first model it runs takes its place.
+  return models.map((model, index) => (index === 0 ? { ...model, isDefault: true } : model));
 }
 
 export function resolveClaudeUpdateRequiredModels(
