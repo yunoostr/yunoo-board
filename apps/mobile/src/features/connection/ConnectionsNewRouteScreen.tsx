@@ -37,6 +37,7 @@ import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
 import { m } from "../../i18n/messages";
+import { TryDemoButton } from "./TryDemoButton";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -226,14 +227,16 @@ function PairingForm({
         ? Haptics.NotificationFeedbackType.Success
         : Haptics.NotificationFeedbackType.Error,
     );
-    if (outcome.ok) {
-      // Replacing with Home would nest it inside any sheet below; return to the opener.
-      if (!navigation.canGoBack()) {
-        navigation.dispatch(StackActions.replace("Home"));
-      } else {
-        // Added from the Settings list, the new environment shows on Environments.
-        leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
-      }
+    if (outcome.ok) leaveAfterAdding();
+  };
+
+  const leaveAfterAdding = () => {
+    // Replacing with Home would nest it inside any sheet below; return to the opener.
+    if (!navigation.canGoBack()) {
+      navigation.dispatch(StackActions.replace("Home"));
+    } else {
+      // Added from the Settings list, the new environment shows on Environments.
+      leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
     }
   };
 
@@ -351,6 +354,9 @@ function PairingForm({
               void handleSubmit();
             }}
           />
+          {linked === null && routeFor === undefined ? (
+            <TryDemoButton variant="button" onAdded={leaveAfterAdding} />
+          ) : null}
         </View>
       </ScrollView>
     </View>

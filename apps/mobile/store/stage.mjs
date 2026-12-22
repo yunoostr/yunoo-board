@@ -110,6 +110,22 @@ async function stageMachine(machine) {
     // One task at a time, so the fake CLI's turns match their prompts in order.
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
+  for (const chat of machine.chats ?? []) {
+    const { threadId } = await rpc("bots.openMainThread", { id: botIds.get(chat.bot) });
+    await rpc("orchestration.dispatchCommand", {
+      type: "message.dispatch",
+      commandId: crypto.randomUUID(),
+      createdBy: "user",
+      creationSource: "mobile",
+      threadId,
+      messageId: crypto.randomUUID(),
+      text: chat.prompt,
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+    });
+    // Let the fake CLI answer before the next message.
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
   return { environment, project };
 }
 

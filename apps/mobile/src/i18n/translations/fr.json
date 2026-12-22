@@ -10117,6 +10117,7 @@
     ["provider"],
     " sur le web ou le bureau, ou choisissez un autre modèle."
   ],
+  "90c5fc900eb0ac58": "Lien non disponible dans la démo",
   "76dd7a460d949bda": "Le serveur n’a pas renvoyé de PDF. Vérifiez la connexion et réessayez.",
   "aba2fe3ecdb4e1ed": [
     [
@@ -10820,11 +10821,12 @@
   "4bd35765a78a3771": ["Gérer ", ["environment"]],
   "561f8e3097bf9636": ["Réduire les détails de ", ["environment"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
+  "0e82f8b0016da8cf": "Données de démonstration, sur cet appareil",
   "5ad6230195833b32": ["Désépingler ", ["environment"]],
   "d386d27d93fd803a": ["Épingler ", ["environment"]],
   "607d719bf7cd6933": ["Activer ", ["environment"]],
-  "e5d7d7bfda837f88": "Reconnecter l’environnement",
   "c799e4f42463451c": "Supprimer l’environnement",
+  "e5d7d7bfda837f88": "Reconnecter l’environnement",
   "9eb2dbf6073def42": "Enregistrer",
   "2b9745f9017f252d": "Appuyez longuement pour copier l’ID de trace",
   "ce40c21be0818962": "Copie l’ID de trace",
@@ -10917,6 +10919,9 @@
   "db1e3734340dd332": "Impossible d’enregistrer l’autorisation de routage des pull requests",
   "f7b7925a1f069786": "Réessayez avant de quitter cet écran.",
   "126e9cbfa92cec84": "Choisissez les environnements auxquels vous faites confiance pour partager les données des PR et utiliser l’accès à la gestion de versions des uns et des autres. Activez les deux environnements. Ne s’applique qu’à ce client.",
+  "70155d53a3c83329": "Essayer avec des données de démonstration",
+  "1f3515cfd73fa3e5": "Démo",
+  "a28d0af425fcddef": "Essayer avec des données de démonstration",
   "98ea6718b81be04d": ["Les autorisations ont changé pour ", ["environment"]],
   "84e3d9146dd3e79f": "Cette connexion utilise encore les anciennes autorisations ; certaines actions peuvent donc ne plus être disponibles. Appairez-la à nouveau avec un nouveau lien qui a les autorisations nécessaires.",
   "c3aeaa45820bf6e8": "Compris",

@@ -10086,6 +10086,7 @@
     ["provider"],
     " en la web o el escritorio, o elige otro modelo."
   ],
+  "90c5fc900eb0ac58": "Link not available in the demo",
   "76dd7a460d949bda": "El servidor no devolvió un PDF. Comprueba la conexión y vuelve a intentarlo.",
   "aba2fe3ecdb4e1ed": [
     [
@@ -10791,11 +10792,12 @@
   "4bd35765a78a3771": ["Gestionar ", ["environment"]],
   "561f8e3097bf9636": ["Contraer los detalles de ", ["environment"]],
   "e3bd74271920fc48": ["Expandir los detalles de ", ["environment"]],
+  "0e82f8b0016da8cf": "Demo data, on this device",
   "5ad6230195833b32": ["Desfijar ", ["environment"]],
   "d386d27d93fd803a": ["Fijar ", ["environment"]],
   "607d719bf7cd6933": ["Activar ", ["environment"]],
-  "e5d7d7bfda837f88": "Reconectar entorno",
   "c799e4f42463451c": "Quitar entorno",
+  "e5d7d7bfda837f88": "Reconectar entorno",
   "9eb2dbf6073def42": "Guardar",
   "2b9745f9017f252d": "Mantén pulsado para copiar el ID de traza",
   "ce40c21be0818962": "Copia el ID de traza",
@@ -10889,6 +10891,9 @@
   "db1e3734340dd332": "No se pudo guardar el permiso de enrutamiento de pull requests",
   "f7b7925a1f069786": "Vuelve a intentarlo antes de salir de esta pantalla.",
   "126e9cbfa92cec84": "Elige los entornos en los que confías para compartir datos de PR y usar el acceso al control de versiones de los demás. Activa ambos entornos. Solo se aplica a este cliente.",
+  "70155d53a3c83329": "Try with demo data",
+  "1f3515cfd73fa3e5": "Demo",
+  "a28d0af425fcddef": "Try with demo data",
   "98ea6718b81be04d": ["Los permisos de ", ["environment"], " han cambiado"],
   "84e3d9146dd3e79f": "Esta conexión aún usa los permisos anteriores, así que puede que algunas acciones ya no estén disponibles. Vuelve a emparejar con un enlace nuevo que tenga los permisos que necesitas.",
   "c3aeaa45820bf6e8": "Entendido",

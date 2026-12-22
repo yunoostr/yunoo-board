@@ -32,6 +32,8 @@ import { issueRemoteWebSocketTicket } from "../authorization/remote.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 import { fetchRemoteEnvironmentDescriptor } from "../environment/descriptor.ts";
+import { demoPreparedConnection, isDemoEnvironment } from "../demo/environment.ts";
+import * as DemoSession from "../demo/session.ts";
 
 export type ConnectionDriverProgress =
   | {
@@ -219,6 +221,7 @@ export const make = Effect.gen(function* () {
   const remote = yield* RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization;
   const routeOrder = yield* ConnectionRouteOrder;
   const httpClient = yield* HttpClient.HttpClient;
+  const demo = yield* Effect.serviceOption(DemoSession.DemoEnvironment);
 
   // The descriptor is public, so this sends no credential to whatever
   // answers at a saved LAN address on a different network.
@@ -254,6 +257,10 @@ export const make = Effect.gen(function* () {
   };
 
   const checkHost = (prepared: PreparedConnection) =>
+    isDemoEnvironment(prepared.environmentId)
+      ? Effect.succeed<RouteCheck>("answered")
+      : checkHostOverHttp(prepared);
+  const checkHostOverHttp = (prepared: PreparedConnection) =>
     checkDescriptor(
       prepared.httpBaseUrl,
       prepared.environmentId,
@@ -296,6 +303,11 @@ export const make = Effect.gen(function* () {
     reportProgress: (progress: ConnectionDriverProgress) => Effect.Effect<void>,
   ) {
     const target = entry.target;
+    if (isDemoEnvironment(target.environmentId) && Option.isSome(demo)) {
+      yield* reportProgress({ stage: "preparing" });
+      const session = yield* DemoSession.makeDemoSession(yield* demo.value.store, target);
+      return { prepared: demoPreparedConnection(target), session, refusedRouteIds: [] };
+    }
     yield* Effect.annotateCurrentSpan({
       "connection.environment.id": target.environmentId,
       "connection.target.kind": target._tag,
@@ -335,6 +347,10 @@ export const make = Effect.gen(function* () {
   });
 
   const preflight = (entry: ConnectionCatalogEntry, route: ConnectionRoute) =>
+    isDemoEnvironment(entry.target.environmentId)
+      ? Effect.succeed<RoutePreflight>("ready")
+      : preflightOverHttp(entry, route);
+  const preflightOverHttp = (entry: ConnectionCatalogEntry, route: ConnectionRoute) =>
     preflightRoute(
       sendsTokenInClear(connectionRoutes(entry), route)
         ? Effect.succeed("silent" as const)

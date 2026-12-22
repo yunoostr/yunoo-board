@@ -74,3 +74,16 @@ active connections stay manageable without extending the credential's lifetime.
   authoritative. Raw RPC clients stay inside `rpc/`.
 - Durable subscriptions follow replacement sessions automatically. Reconnection never auto-replays
   mutations—retry and idempotency belong to each operation.
+
+## The demo environment
+
+- "Try with demo data" saves an environment like any other, under the fixed id of
+  [`demo/environment.ts`](../../packages/client-runtime/src/demo/environment.ts). The driver
+  answers it with an in-process session ([`demo/session.ts`](../../packages/client-runtime/src/demo/session.ts)):
+  a real RPC client over the no-serialization protocol, served by handlers that read a scripted
+  [scenario](../../packages/client-runtime/src/demo/scenario.ts). Screens therefore run unchanged.
+- Nothing about it may leave the device: its HTTP requests fail before any fetch, its address uses
+  the never-resolving `.invalid` domain, the supervisor ignores offline reports for it as for the
+  primary, and push registration is a no-op. RPCs the scenario does not serve fail as an unknown
+  method; serve the ones a demo screen calls on its own.
+- The scenario lives in memory for the app's lifetime and starts over when the demo is added again.

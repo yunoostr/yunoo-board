@@ -1,10 +1,11 @@
-import { Connection } from "@yunoo/client-runtime/connection";
+import { Connection, DemoContentLocale } from "@yunoo/client-runtime/connection";
 import { ShellSnapshotLoader } from "@yunoo/client-runtime/state/shell";
 import { PullRequestDiffLoader } from "@yunoo/client-runtime/state/pull-requests";
 import {
   BoundedThreadSnapshotLoader,
   ThreadHistoryController,
 } from "@yunoo/client-runtime/state/threads";
+import { getLocale } from "gt-react-native";
 import { Platform } from "react-native";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
@@ -61,6 +62,8 @@ const layerProvidedClientConnection = layerSnapshotLoader.pipe(
       Runtime.layer,
       layerProvidedConnectionPlatform,
       BackgroundActivity.layerObserver,
+      // The demo speaks the language on screen when it starts.
+      Layer.succeed(DemoContentLocale, () => (getLocale().startsWith("fr") ? "fr" : "en")),
     ),
   ),
 );
