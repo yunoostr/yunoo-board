@@ -123,9 +123,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
      previewMiniPlayerLayout.ts), then dialogs and popovers (50 and up), including the
      thread details card when it opens as a popover and the composer suggestion menu. */
   --z-sheet: 46;
-  --glass-blur: 12px;
-  --glass-opacity: 80%;
-  --glass-saturation: 1.14;
   --desktop-window-right-resize-inset: 0px;
   --workspace-topbar-height: 52px;
   --workspace-controls-top: 0px;
@@ -157,11 +154,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
 
   @variant dark {
     --appearance-contrast-target: white;
-    /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on #000; 35% renders as gray 89, just under. */
+    /* Keeps the idle thumb above 3:1 (WCAG 1.4.11) on the darkest gray, the sidebar. */
     --app-scrollbar-thumb: rgb(255 255 255 / 36%);
     --app-scrollbar-thumb-hover: rgb(255 255 255 / 45%);
-    --glass-blur: 16px;
-    --glass-saturation: 1.08;
   }
 }
 
@@ -397,45 +392,30 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   }
 }
 
-@utility surface-glass {
-  background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--background) !important;
-  }
-}
-
-@utility alert-glass {
-  --alert-glass-tint: transparent;
+/* A banner floating over the timeline: opaque, tinted by its variant. */
+@utility alert-floating {
+  --alert-floating-tint: transparent;
   background:
     linear-gradient(
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent),
-      color-mix(in srgb, var(--alert-glass-tint) 4%, transparent)
+      color-mix(in srgb, var(--alert-floating-tint) 4%, transparent),
+      color-mix(in srgb, var(--alert-floating-tint) 4%, transparent)
     ),
-    color-mix(in srgb, var(--background) var(--glass-opacity), transparent) !important;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+    var(--background) !important;
 
   &[data-variant="error"] {
-    --alert-glass-tint: var(--destructive);
+    --alert-floating-tint: var(--destructive);
   }
 
   &[data-variant="info"] {
-    --alert-glass-tint: var(--info);
+    --alert-floating-tint: var(--info);
   }
 
   &[data-variant="success"] {
-    --alert-glass-tint: var(--success);
+    --alert-floating-tint: var(--success);
   }
 
   &[data-variant="warning"] {
-    --alert-glass-tint: var(--warning);
-  }
-
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--background) !important;
+    --alert-floating-tint: var(--warning);
   }
 }
 
@@ -494,10 +474,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   text-decoration-color: var(--read-aloud-word);
 }
 
-@utility dialog-glass {
-  background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+/* Windows sit a step above cards, opaque. */
+@utility dialog-surface {
+  background: var(--popover);
   border-color: color-mix(
     in srgb,
     color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
@@ -515,10 +494,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
       inset 0 1px rgb(255 255 255 / 4%),
       0 24px 72px -20px rgb(0 0 0 / 90%);
   }
-
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--popover) !important;
-  }
 }
 
 @utility dialog-backdrop {
@@ -531,24 +506,15 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   }
 }
 
-@utility dropdown-glass {
-  background: color-mix(
-    in srgb,
-    var(--popover) 18%,
-    color-mix(in srgb, var(--popover) var(--glass-opacity), transparent)
-  );
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+/* Menus, popovers and hover cards sit a step above cards, opaque. */
+@utility popup-surface {
+  background: var(--popover);
   border: 1px solid
     color-mix(
       in srgb,
       color-mix(in srgb, var(--contrast-foreground) 10%, transparent),
       var(--foreground) var(--appearance-contrast-border-boost)
     );
-
-  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-    background: var(--popover) !important;
-  }
 }
 
 @utility topbar-scroll-fade {
@@ -1164,15 +1130,6 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   padding-right: max(env(safe-area-inset-right), 0px);
 }
 
-/* Grain texture for chrome surfaces that float above the body (see the
-   --surface-grain note). Layered over the element's background-color, so it
-   composes with bg-* utilities. */
-@utility surface-grain {
-  background-image: var(--surface-grain);
-  background-repeat: repeat;
-  background-size: var(--surface-grain-size);
-}
-
 /* Suppress all transitions during theme changes */
 .no-transitions,
 .no-transitions *,
@@ -1185,7 +1142,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: var(--color-zinc-25);
+  --background: #ffffff;
   --app-chrome-background: var(--background);
   --toolbar-background: var(--app-chrome-background);
   --toolbar-foreground: var(--foreground);
@@ -1193,36 +1150,37 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --toolbar-control: var(--popover);
   --toolbar-control-foreground: var(--foreground);
   --toolbar-control-hover: var(--accent);
-  --surface-raised: color-mix(in srgb, var(--card) 20%, transparent);
-  --foreground: var(--color-zinc-900);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-900);
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-zinc-900);
-  --primary: oklch(0.488 0.217 264);
+  /* Ardoise: the sidebar, the chat, cards and menus each have their own gray. Keep the
+     standard colors in themePalette.ts in step with these. */
+  --surface-raised: #f5f5f7;
+  --foreground: #18181c;
+  --card: #f5f5f7;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.52 0.2 264);
   --primary-foreground: var(--color-white);
-  --secondary: var(--color-zinc-50);
-  --secondary-foreground: var(--color-zinc-800);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --placeholder: var(--muted-foreground);
-  --secondary-label: var(--muted-foreground);
-  --icon-muted: var(--muted-foreground);
-  /* One step past the accent, so a user turn stands off the near-white canvas. */
-  --message-surface: color-mix(in srgb, var(--color-zinc-200) 55%, var(--color-zinc-100));
+  --secondary: #f5f5f7;
+  --secondary-foreground: var(--foreground);
+  --muted: #f5f5f7;
+  --muted-foreground: #5c5d66;
+  --placeholder: #63646d;
+  --secondary-label: #63646d;
+  --icon-muted: #63646d;
+  --message-surface: #ececf0;
   --message-foreground: var(--foreground);
   --message-action: var(--primary);
   --message-action-foreground: var(--primary-foreground);
   --message-action-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
+  --accent: rgb(24 24 32 / 5%);
+  --accent-foreground: var(--foreground);
   --error: var(--color-red-500);
   --error-foreground: var(--color-red-700);
   --tool-error-icon: var(--error);
   --error-surface: color-mix(in srgb, var(--error) 8%, transparent);
   --destructive: var(--error);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
+  --border: #d2d2d9;
+  --input: #d2d2d9;
   --ring: var(--primary);
   --destructive-foreground: var(--error-foreground);
   --info: var(--color-blue-500);
@@ -1231,24 +1189,25 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --read-aloud-block: color-mix(in srgb, var(--info) 9%, transparent);
   --read-aloud-word: color-mix(in srgb, var(--info) 32%, transparent);
   --success: var(--color-emerald-500);
-  --success-foreground: var(--color-emerald-700);
+  /* Emerald and amber 800: their 700 is under 4.5:1 on the sidebar's hover and control surface. */
+  --success-foreground: #065f46;
   --warning: var(--color-amber-500);
-  --warning-foreground: var(--color-amber-700);
+  --warning-foreground: #92400e;
   --warning-surface: color-mix(in srgb, var(--warning) 8%, transparent);
   --update: var(--primary);
   --update-foreground: var(--primary);
   /* Keep every sidebar primitive on the same light surface hierarchy, including
      portaled mobile sheets and settings navigation outside the app sidebar. */
-  --sidebar: var(--color-zinc-50);
+  --sidebar: #efeff2;
   --sidebar-foreground: var(--foreground);
   --sidebar-muted-foreground: var(--muted-foreground);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--border);
+  --sidebar-control-surface: #e3e3e8;
+  --sidebar-row-hover: var(--accent);
+  --sidebar-row-active: #ffffff;
+  --sidebar-row-selected: #ffffff;
+  --sidebar-border: #e3e3e8;
   --sidebar-stage-fade: var(--sidebar);
-  --code-background: color-mix(in srgb, var(--card) 90%, var(--background));
+  --code-background: var(--background);
   --code-foreground: var(--foreground);
   --terminal-background: var(--background);
   --terminal-foreground: var(--foreground);
@@ -1257,31 +1216,27 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
 
   @variant dark {
     color-scheme: dark;
-    /* The canvas is true black, matching the sidebar. Raised surfaces keep the tone they had
-       over neutral-950, so cards, popovers, and the composer still lift. Borders and hover
-       states provide separation without milky gray fills. */
-    --background: #000;
-    --surface-raised: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --foreground: var(--color-neutral-100);
-    --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --card-foreground: var(--color-neutral-100);
-    --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
-    --popover-foreground: var(--color-neutral-100);
-    --primary: oklch(0.571 0.21 264);
-    --secondary: --alpha(var(--color-white) / 3%);
-    --secondary-foreground: var(--color-neutral-100);
-    --muted: --alpha(var(--color-white) / 3%);
-    --muted-foreground: var(--color-neutral-400);
-    --accent: --alpha(var(--color-white) / 4%);
-    --accent-foreground: var(--color-neutral-100);
-    /* A user turn sits above the composer tone, level with the selected sidebar row. */
-    --message-surface: color-mix(in srgb, var(--color-neutral-950) 92%, var(--color-white));
+    --background: #212226;
+    --surface-raised: #2a2b30;
+    --foreground: #ececf0;
+    --card: #2a2b30;
+    --popover: #2f3036;
+    /* One step darker than the light accent, so white on a filled button stays above 4.5:1. */
+    --primary: oklch(0.55 0.2 264);
+    --secondary: #2a2b30;
+    --muted: #2a2b30;
+    --muted-foreground: #a3a4ad;
+    --placeholder: #9a9ba5;
+    --secondary-label: #9a9ba5;
+    --icon-muted: #9a9ba5;
+    --accent: rgb(255 255 255 / 5%);
+    --message-surface: #2f3036;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
     --error-surface: color-mix(in srgb, var(--error) 16%, transparent);
-    --border: --alpha(var(--color-white) / 8%);
-    --input: --alpha(var(--color-white) / 11%);
+    --border: rgb(255 255 255 / 12%);
+    --input: rgb(255 255 255 / 12%);
     --info-foreground: var(--color-blue-400);
     --read-aloud-block: color-mix(in srgb, var(--info) 22%, transparent);
     --read-aloud-word: color-mix(in srgb, var(--info) 55%, transparent);
@@ -1289,64 +1244,25 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
     --warning-foreground: var(--color-amber-400);
     --warning-surface: color-mix(in srgb, var(--warning) 16%, transparent);
     --update-foreground: var(--color-blue-400);
-    --sidebar: var(--card);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: var(--accent);
-    --sidebar-row-active: var(--accent);
-    --sidebar-row-selected: var(--muted);
-    --sidebar-stage-fade: var(--card);
+    --sidebar: #18191c;
+    --sidebar-control-surface: #141518;
+    --sidebar-row-active: var(--background);
+    --sidebar-row-selected: var(--background);
+    --sidebar-border: rgb(255 255 255 / 7%);
     --terminal-cursor: rgb(180 203 255);
     --terminal-selection-background: rgb(180 203 255 / 25%);
   }
 }
 
-/* Keep both sidebar implementations (default and legacy) on the same quiet
-   zinc hierarchy: zinc-50 navigation, zinc-25 hover, and white selected/raised
-   surfaces. */
+/* Both sidebar implementations (default and legacy) sit on the sidebar gray, under the
+   chat's tone. The open row takes the chat's tone. */
 [data-app-sidebar] {
-  --background: var(--color-zinc-25);
-  --foreground: var(--color-zinc-900);
-  --card: var(--color-white);
-  --card-foreground: var(--color-zinc-900);
-  --accent: var(--color-zinc-100);
-  --accent-foreground: var(--color-zinc-900);
-  --muted: var(--color-zinc-50);
-  --muted-foreground: var(--color-zinc-500);
-  --border: var(--color-zinc-200);
-  --input: var(--color-zinc-300);
-  --sidebar: var(--color-zinc-50);
-  --sidebar-foreground: var(--color-zinc-900);
-  --sidebar-muted-foreground: var(--color-zinc-500);
-  --sidebar-control-surface: var(--color-zinc-100);
-  --sidebar-row-hover: var(--color-zinc-25);
-  --sidebar-row-active: var(--color-white);
-  --sidebar-row-selected: var(--color-white);
-  --sidebar-border: var(--color-zinc-200);
+  --background: var(--sidebar);
+  --card: var(--sidebar);
+  --muted: var(--sidebar-control-surface);
+  --border: var(--sidebar-border);
+  --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 5%, transparent);
   --sidebar-stage-fade: var(--sidebar);
-
-  @variant dark {
-    --background: #000;
-    --foreground: #f1f3f7;
-    --card: #000;
-    --card-foreground: var(--foreground);
-    --accent: #191a1d;
-    --accent-foreground: #f7f9ff;
-    --muted: #0a0a0a;
-    --muted-foreground: #a3a3a3;
-    --border: rgb(255 255 255 / 8%);
-    --input: rgb(255 255 255 / 18%);
-    --sidebar: var(--card);
-    --sidebar-foreground: var(--foreground);
-    --sidebar-muted-foreground: var(--muted-foreground);
-    --sidebar-control-surface: var(--muted);
-    --sidebar-row-hover: color-mix(in srgb, var(--contrast-foreground) 8%, transparent);
-    --sidebar-row-active: color-mix(in srgb, var(--contrast-foreground) 11%, transparent);
-    --sidebar-row-selected: color-mix(in srgb, var(--contrast-foreground) 7%, transparent);
-    --sidebar-border: var(--border);
-    --sidebar-stage-fade: var(--card);
-    /* Row metadata sits a step below read titles (75% white). */
-    --secondary-label: #8f8f8f;
-  }
 }
 
 /* Modified files get a muted blue so added and deleted files lead. Built from the info token,
@@ -1355,7 +1271,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
   --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 50%, var(--muted-foreground));
 
   @variant dark {
-    /* On black a gray mix stays as bright as the blue, so dim with transparency instead. */
+    /* On the dark grays a gray mix stays as bright as the blue, so dim with transparency instead. */
     --diff-modified-icon: color-mix(in srgb, var(--info-foreground) 65%, transparent);
     --diff-added-icon: var(--success-foreground);
   }
@@ -1855,32 +1771,6 @@ body {
 
 .electron-windows {
   --desktop-window-right-resize-inset: 6px;
-}
-
-/* App-chrome grain. Baked into each surface's own background (behind
-   content) rather than a fixed overlay on top: a full-viewport overlay
-   forces the compositor to re-blend every frame any animation produces,
-   which multiplied idle GPU cost. The overlay's 0.035 opacity lives in the
-   SVG rect instead. Surfaces that float over the body (e.g. the inset main
-   card) must opt in via the surface-grain utility, or they lose the
-   grain's subtle brightening and stand out against the body. */
-:root {
-  --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-  --surface-grain-size: 256px 256px;
-}
-
-/* The chat theme's texture is a 128px grayscale tile with a constant 7/255
-   alpha. Keep our procedural texture cheap while matching that scale and
-   strength for the branded preset. */
-html[data-theme-id="yunoo-chat"] {
-  --surface-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.02745'/%3E%3C/svg%3E");
-  --surface-grain-size: 128px 128px;
-}
-
-body {
-  background-image: var(--surface-grain);
-  background-repeat: repeat;
-  background-size: var(--surface-grain-size);
 }
 
 pre,

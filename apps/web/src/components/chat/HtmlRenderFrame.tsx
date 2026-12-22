@@ -106,7 +106,7 @@ export function HtmlRenderFrame(props: {
                 <Button
                   aria-label={gt`Open full screen`}
                   size="icon-xs"
-                  variant="glass"
+                  variant="floating"
                   onClick={async () => {
                     const url =
                       loaded !== null && loaded.expiresAt - Date.now() > MIN_URL_LIFE_MS

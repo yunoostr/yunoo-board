@@ -3,7 +3,6 @@ import { thrownErrorMessage } from "@yunoo/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { BotMailWaiting } from "./chat/BotMailWaiting";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import { GrainField } from "./chat/GrainField";
 import {
   draftRuntimeModeLimitsInstance,
   draftSupportedRuntimeModes,
@@ -3897,7 +3896,6 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
-      {embedded ? null : <GrainField />}
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
@@ -3925,7 +3923,6 @@ export default function ChatView(props: ChatViewProps) {
               "relative [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
               isElectron
                 ? cn(
-                    // oxlint-disable-next-line shadcn/no-unknown-classes -- drag-region is plain CSS in index.css: its child rules are not utilities.
                     "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
                     reserveTitleBarControlInset &&
                       !inlineRightPanelOwnsTitleBar &&

@@ -228,6 +228,15 @@ describe("ClientSettings environment identification", () => {
   });
 });
 
+describe("ClientSettings retired keys", () => {
+  it("reads a settings file that still has the glass opacity", () => {
+    const settings = decodeClientSettings({ glassOpacity: 60, chatWidth: "wide" });
+
+    expect(settings.chatWidth).toBe("wide");
+    expect("glassOpacity" in encodeClientSettings(settings)).toBe(false);
+  });
+});
+
 describe("provider enabled defaults", () => {
   it("resolves instance enabled state with explicit false winning", () => {
     const cursor = ProviderDriverKind.make("cursor");

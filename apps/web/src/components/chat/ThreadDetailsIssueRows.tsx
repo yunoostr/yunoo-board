@@ -162,7 +162,7 @@ function LinkedIssueRow({
           </>
         }
         align="start"
-        variant="glass"
+        variant="card"
         className="w-80 max-w-[calc(100vw-2rem)]"
       >
         {glyph}

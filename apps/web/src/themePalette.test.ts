@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { BUILT_IN_THEMES as SHARED_BUILT_IN_THEMES } from "@yunoo/shared/themePalettes";
+import { converter } from "culori/fn";
 
 import {
+  BUILT_IN_THEMES,
+  getStandardThemeColors,
+  THEME_TEXT_SURFACES,
   getThemeColorsForMode,
   getThemeModes,
   getCustomThemes,
@@ -22,6 +27,8 @@ import {
   THEME_FILE_VERSION,
   themeIdFromName,
 } from "./themePalette";
+
+const toOklch = converter("oklch");
 
 function asHex(value: string): string {
   const hex = themeColorToHex(value);
@@ -335,4 +342,87 @@ describe("theme files", () => {
     vi.unstubAllGlobals();
     invalidateCustomThemes();
   });
+});
+
+describe("built-in palettes", () => {
+  const palettes = [
+    ...(["light", "dark"] as const).map((mode) => ({
+      name: `Yunoo ${mode}`,
+      mode,
+      colors: getStandardThemeColors(mode),
+    })),
+    ...BUILT_IN_THEMES.flatMap((theme) =>
+      getThemeModes(theme).map((mode) => ({
+        name: `${theme.id} ${mode}`,
+        mode,
+        colors: getThemeColorsForMode(theme, mode)!,
+      })),
+    ),
+  ];
+
+  // A translucent color shows what is under it: the canvas, or the sidebar for its own rows.
+  const over = (value: string, base: string): string => {
+    const hex = themeColorToHex(value)!;
+    const alpha = hex.length === 9 ? Number.parseInt(hex.slice(7), 16) / 255 : 1;
+    const channel = (color: string, index: number) =>
+      Number.parseInt(color.slice(1 + index * 2, 3 + index * 2), 16);
+    const under = asHex(base);
+    return `#${[0, 1, 2]
+      .map((index) =>
+        Math.round(channel(hex, index) * alpha + channel(under, index) * (1 - alpha))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")}`;
+  };
+
+  it.each(palettes)("keeps text AA on every surface it is read on in $name", ({ mode, colors }) => {
+    const page = over(colors.canvas, mode === "dark" ? "#000000" : "#ffffff");
+    const pairs = [
+      ...THEME_TEXT_SURFACES.flatMap(([text, surfaces]) =>
+        surfaces.map((surface) => [text, surface] as const),
+      ),
+      ["messageForeground", "messageSurface"],
+      ["messageActionForeground", "messageAction"],
+    ] as const;
+    const failing = pairs
+      .map(([text, surface]) => {
+        const base = surface.startsWith("sidebar") && surface !== "sidebar" ? colors.sidebar : page;
+        const background = over(colors[surface], over(base, page));
+        return { text, surface, ratio: contrastRatio(over(colors[text], background), background) };
+      })
+      .filter(({ ratio }) => ratio < 4.5);
+    expect(failing).toEqual([]);
+  });
+
+  const lighter = (first: string, second: string) =>
+    contrastRatio(first, "#000000") > contrastRatio(second, "#000000");
+
+  it.each(palettes.filter(({ mode }) => mode === "dark"))(
+    "sets the chat above the sidebar, and cards and menus above the chat, in $name",
+    ({ colors }) => {
+      expect(lighter(colors.canvas, colors.sidebar)).toBe(true);
+      expect(lighter(colors.surface, colors.canvas)).toBe(true);
+      expect(lighter(colors.surfaceRaised, colors.canvas)).toBe(true);
+      expect(lighter(colors.surfaceOverlay, colors.canvas)).toBe(true);
+    },
+  );
+
+  // The shared palettes, as the mobile app paints them, against what this client paints.
+  const sharedDark = BUILT_IN_THEMES.map((theme, index) => ({
+    name: theme.id,
+    colors: getThemeColorsForMode(theme, "dark")!,
+    shared: getThemeColorsForMode(SHARED_BUILT_IN_THEMES[index]!, "dark")!,
+  }));
+
+  it.each(sharedDark)(
+    "keeps errors and warnings their own color in $name dark, and the hover above menus",
+    ({ colors, shared }) => {
+      const lightness = (value: string) => toOklch(asHex(value))!.l;
+      for (const role of ["errorForeground", "warningForeground"] as const) {
+        expect(lightness(colors[role]) - lightness(shared[role])).toBeLessThanOrEqual(0.04);
+      }
+      expect(lighter(colors.accentSurface, colors.surfaceOverlay)).toBe(true);
+    },
+  );
 });
