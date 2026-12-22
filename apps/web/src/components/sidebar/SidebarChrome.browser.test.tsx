@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
+// The app's own font, as in main.tsx: the width check measures what users see, not a system fallback.
+import "@fontsource-variable/inter";
 import "~/index.css";
 
 import { render } from "../../../test/render";
@@ -48,6 +50,7 @@ describe("sidebar footer", () => {
     const inbox = screen.getByTestId("sidebar-inbox");
     await expect.element(inbox).toHaveTextContent("99+");
     await expect.element(inbox).not.toHaveAttribute("aria-current");
+    await document.fonts.ready;
     const row = screen.container.querySelector('[data-sidebar="menu"]')!.getBoundingClientRect();
     const last = screen.getByRole("button", { name: "Usage" }).element().getBoundingClientRect();
     expect(last.right).toBeLessThanOrEqual(row.right);
