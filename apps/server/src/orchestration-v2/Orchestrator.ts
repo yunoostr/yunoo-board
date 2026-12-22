@@ -12019,9 +12019,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       }
       // A thread the parent opened in another project (`create_threads` with a projectId) is its own.
+      const openedByParentTool =
+        targetProjection.thread.spawnedBy?.threadId === command.parentThreadId &&
+        targetProjection.thread.createdBy === "agent" &&
+        targetProjection.thread.creationSource === "mcp";
       if (
         parentProjection.thread.projectId !== targetProjection.thread.projectId &&
-        targetProjection.thread.spawnedBy?.threadId !== command.parentThreadId
+        !openedByParentTool
       ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
