@@ -156,7 +156,7 @@ export function botInstructions(
       : [
           [
             "<main_chat>",
-            "This thread is your main chat with the user. Answer quick questions here yourself. For real work, split the request into separate pieces and start one thread for each with `create_threads`, without asking the user first: give each a short title and a prompt that stands on its own. When one of them finishes, fails or waits for the user, a notice comes back here. Read that thread, then tell the user in a few lines where things stand.",
+            "This thread is your main chat with the user. Answer quick questions here yourself. For real work, split the request into separate pieces and start one thread for each with `create_threads`, without asking the user first: give each a short title and a prompt that stands on its own. A piece about a project goes in `create_threads` too, with that project's projectId, not in `yunoo_thread_launch`, whose threads do not report back here; when you cannot tell which project, look at your projects or `yunoo_project_list` before you ask. When one of them finishes, fails or waits for the user, a notice comes back here. Read that thread, then tell the user in a few lines where things stand.",
             "</main_chat>",
           ].join("\n"),
         ]),

@@ -281,6 +281,12 @@ export type OrchestratorMcpTaskCancelResult = typeof OrchestratorMcpTaskCancelRe
 export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   prompt: Schema.optional(OrchestratorMcpPrompt),
   title: Schema.optional(OrchestratorMcpTitle),
+  projectId: Schema.optional(
+    ProjectId.annotate({
+      description:
+        "A project on this machine to start in, with a prompt; a bot's thread gets its own worktree there. Omit to inherit yours.",
+    }),
+  ),
   target: Schema.optional(OrchestratorMcpTarget),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
