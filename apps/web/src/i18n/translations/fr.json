@@ -6485,7 +6485,7 @@
   "d70c1b3716e8c98f": ["Rediriger localhost:", ["port"]],
   "39df5904d97aedb5": ["Rediriger le port ", ["port"], " depuis ", ["environment"]],
   "a0b4a113fd4995d4": "Redirigés",
-  "e092f36585c645c5": "Saisis un numéro de port pour le rediriger",
+  "e092f36585c645c5": "Saisissez un numéro de port pour le rediriger",
   "68759d0de0b46dcf": "Rediriger un port",
   "8fc2e7e1744aa5e2": "Ports redirigés",
   "f844c41fac2d339c": "Actuel",
@@ -8028,7 +8028,7 @@
   "9b1326a11cfe3308": "Pas encore de session de terminal pour ce fil.",
   "f73f75ba14631a2b": "Bienvenue dans Yunoo",
   "5413f25ee25f4634": "Bienvenue dans",
-  "a6253b7d50105825": "Tes bots codent. Toi, tu décides. Crée un premier bot, donne-lui un métier et confie-lui une tâche.",
+  "a6253b7d50105825": "Vos bots codent. C’est vous qui décidez. Créez un premier bot, donnez-lui un métier et confiez-lui une tâche.",
   "001f536877bb2052": "Créer mon premier bot",
   "00826fda613f543b": "Me connecter à un serveur Yunoo",
   "afe27a6f6f6d3a2e": "Quatre modèles prêts : dev web, relecteur, backend, chef d'équipe",
@@ -8756,7 +8756,7 @@
     ["port"],
     " l’atteint déjà."
   ],
-  "c318521a16601632": "Cet environnement est injoignable pour le moment. Réessaie une fois qu’il est reconnecté.",
+  "c318521a16601632": "Cet environnement est injoignable pour le moment. Réessayez une fois qu’il est reconnecté.",
   "e08b80d1dd34d864": "Échec du chargement des refs.",
   "ee22957b5fbb641a": "Cette connexion ne peut pas rechercher dans les fichiers de l’hôte.",
   "41641060bcd240e1": ["La recherche est limitée à ", ["count"], " caractères."],
@@ -9017,7 +9017,7 @@
   "6a2bd57411db65ec": "Chef d'équipe",
   "a9425eab9aea084f": "Découpe les issues, les distribue, dit ce qui bloque.",
   "9d1cf7474263d1c3": "Personne ici. Pour l'instant.",
-  "b7add11e4f7e3862": "Crée un bot, donne-lui un métier : il ouvre les yeux.",
+  "b7add11e4f7e3862": "Créez un bot, donnez-lui un métier : il ouvre les yeux.",
   "47f51812cbd3cd74": "Ou pars d'un modèle :",
   "1d63b68dd9298986": "En attente de votre décision",
   "921e608e5fef7ef6": "Erreur",
@@ -9040,7 +9040,7 @@
     ["skill"],
     " n'a pas pu être ajouté : ",
     ["reason"],
-    ". Ouvre le bot pour l'ajouter."
+    ". Ouvrez le bot pour l'ajouter."
   ],
   "86b415033575912d": "Impossible de créer.",
   "712210c2da0cba5e": "Votre premier bot",
@@ -10617,7 +10617,7 @@
       "i": 1,
       "v": "v"
     },
-    " sur cette machine. Clique pour arrêter."
+    " sur cette machine. Cliquez pour arrêter."
   ],
   "92347683e33e9f02": "Rediriger vers cette machine, pour toute app ici",
   "3c7763243445b28d": "Arrêter le serveur",
@@ -11868,7 +11868,7 @@
   "924d45f1b5ad9588": [["error"], " Enregistrez-la pour l’ouvrir dans une autre app."],
   "e26efca047ed0020": "Aperçu de la police",
   "570fc00b92df0235": "Portez ce vieux whisky au juge blond qui fume.",
-  "cc8b5716a766fe74": "Le fichier est encore en cours de chargement. Réessaie dans un instant.",
+  "cc8b5716a766fe74": "Le fichier est encore en cours de chargement. Réessayez dans un instant.",
   "c4a5b06fc0f4f2b0": "La visionneuse de texte s’est arrêtée.",
   "1b8673101ad26dfd": "Impossible de charger la visionneuse de texte. Fermez le fichier et réessayez.",
   "c7b337b413a0b228": "Aperçu fermé.",
@@ -12165,8 +12165,8 @@
       "count",
       "plural",
       {
-        "one": [["count"], " autre sujet avance sans vous"],
-        "other": [["count"], " autres sujets avancent sans vous"]
+        "one": [["count"], " autre fil avance sans vous"],
+        "other": [["count"], " autres fils avancent sans vous"]
       }
     ]
   ],
@@ -15611,7 +15611,7 @@
   "a8df2967c0a42400": "Ajoutées au prompt de nommage. Le modèle renvoie le nom de branche complet ; aucun préfixe ni suffixe n’est ajouté.",
   "70f2226cebb3a0b0": "Réinitialiser les instructions de nommage des branches à la valeur par défaut",
   "fbda18083a6279a9": "Mixte. Saisissez des instructions à appliquer à toutes les cibles sélectionnées.",
-  "31f06e899e393522": "Utilise yunoo/ suivi de l’ID du ticket et d’une courte description.",
+  "31f06e899e393522": "Utilisez yunoo/ suivi de l’ID du ticket et d’une courte description.",
   "39960648c227d717": "aucun cookie",
   "71d689a2e5a69553": [
     [
@@ -21582,7 +21582,7 @@
   "a452844ccad82afd": "Non enregistré. Rien n’a changé sur le serveur.",
   "aa9de22e6979bf06": "Impossible d’enregistrer",
   "eb70fb86f07d8766": [["name"], " n’est pas connecté"],
-  "afa988b92bfd930b": "Ses workflows réapparaissent quand il se reconnecte. Choisis un autre environnement pour voir ses exécutions.",
+  "afa988b92bfd930b": "Ses workflows réapparaissent quand il se reconnecte. Choisissez un autre environnement pour voir ses exécutions.",
   "a35e203303a6dbf6": "Impossible de lire les fichiers de workflow",
   "d06916c7f844b313": [
     "Supprimer ",
@@ -21851,7 +21851,7 @@
   "d705a8ecb8581a52": "Vous pose une question",
   "59242bf7656eda70": "En pause",
   "8abb35a2b7c99f0a": "Étapes jusqu’ici",
-  "06e22c4e59d9e3e0": "attend ton approbation",
+  "06e22c4e59d9e3e0": "attend votre approbation",
   "f96ef44f51316f7c": "démarre",
   "f93922a9de93c2fb": "en cours",
   "27476552e042a3c1": ["réveil dans ", ["duration"]],
