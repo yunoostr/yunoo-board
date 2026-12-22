@@ -894,6 +894,10 @@ const sidebarMenuButtonVariants = cva(
         default:
           "h-8 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-1.5 text-sm",
         icon: "size-8 justify-center rounded-[var(--control-radius)] p-0",
+        // An icon with a count beside it, as narrow as the icons around it when the count is hidden.
+        // Tight, so five footer icons and a "99+" fit the narrowest sidebar (13rem).
+        "icon-badge":
+          "h-8 w-auto min-w-8 justify-center gap-0 rounded-[var(--control-radius)] px-px",
         lg: "h-12 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-sm group-data-[collapsible=icon]:p-0!",
         sm: "h-7 rounded-[var(--control-radius)] px-[var(--sidebar-row-content-inset)] py-2 text-xs",
       },

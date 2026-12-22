@@ -1820,6 +1820,13 @@ code {
   --pele-critical: var(--destructive);
 }
 
+/* While the undo notice lies over the bottom of the sidebar list, a row reached by keyboard
+   scrolls clear of it. Its height: the notice's h-6 line and py-1. Nothing moves on screen. */
+[data-sidebar="sidebar"]:has([data-sidebar-undo="shown"])
+  [data-slot="scroll-area-viewport"]:has(> [data-sidebar="content"]) {
+  scroll-padding-bottom: 2rem;
+}
+
 /* Window drag region (frameless titlebar) */
 .drag-region {
   -webkit-app-region: drag;
