@@ -12018,7 +12018,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Parent node ${command.parentNodeId} is not the root of run ${command.parentRunId}.`,
         });
       }
-      if (parentProjection.thread.projectId !== targetProjection.thread.projectId) {
+      // A thread the parent opened in another project (`create_threads` with a projectId) is its own.
+      const openedByParentTool =
+        targetProjection.thread.spawnedBy?.threadId === command.parentThreadId &&
+        targetProjection.thread.createdBy === "agent" &&
+        targetProjection.thread.creationSource === "mcp";
+      if (
+        parentProjection.thread.projectId !== targetProjection.thread.projectId &&
+        !openedByParentTool
+      ) {
         return yield* new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,

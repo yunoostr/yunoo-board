@@ -263,7 +263,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "./Sidebar.snooze";
-import { ProjectFavicon } from "./ProjectFavicon";
+import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -290,7 +290,7 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
-import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import { type BotThreadProject, SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
@@ -440,6 +440,8 @@ const REVEAL_ROW_CLASS_NAME =
 const SETTLED_SHELF_EXPANDED_KEY = "yunoo:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "yunoo:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "yunoo:sidebar:working-expanded";
+// One empty list for every project without fallbacks, so a row's icon keeps its props between renders.
+const NO_PROJECT_ICON_FALLBACKS: ReadonlyArray<ProjectFaviconProject> = [];
 const LOOSE_THREADS_EXPANDED_KEY = "yunoo:sidebar:loose-threads-expanded";
 
 const inboxReturns = createInboxReturnTracker();
@@ -1031,6 +1033,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectIconFallbacksByKey,
     projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
+  // The bot rows show a thread's project as the thread rows do: the same maps, and no Scratch.
+  const botThreadProjectOf = (thread: EnvironmentThreadShell): BotThreadProject | null => {
+    const project = projectByKey.get(`${thread.environmentId}:${thread.projectId}`);
+    if (project === undefined || project.isScratch) return null;
+    return {
+      project,
+      fallbacks:
+        projectIconFallbacksByKey.get(`${thread.environmentId}:${thread.projectId}`) ??
+        NO_PROJECT_ICON_FALLBACKS,
+      name:
+        projectDisplayNameByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? project.title,
+    };
+  };
   const delegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebarMobile();
@@ -4021,6 +4036,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 onRenameTitleChange: setRenamingTitle,
                 onCommitRename: commitThreadRename,
                 onCancelRename: cancelThreadRename,
+                projectOf: botThreadProjectOf,
               }}
             />
           ) : null}

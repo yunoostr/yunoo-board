@@ -156,7 +156,7 @@ export function botInstructions(
       : [
           [
             "<main_chat>",
-            "This thread is your main chat with the user. Answer quick questions here yourself. For real work, split the request into separate pieces and start one thread for each with `create_threads`, without asking the user first: give each a short title and a prompt that stands on its own. When one of them finishes, fails or waits for the user, a notice comes back here. Read that thread, then tell the user in a few lines where things stand.",
+            "This thread is your main chat with the user. Answer quick questions here yourself. For real work, split the request into separate pieces and start one thread for each with `create_threads`, without asking the user first: give each a short title and a prompt that stands on its own. A piece about a project goes in `create_threads` too, with that project's projectId, not in `yunoo_thread_launch`, whose threads do not report back here; when you cannot tell which project, look at your projects or `yunoo_project_list` before you ask. When one of them finishes, fails or waits for the user, a notice comes back here. Read that thread, then tell the user in a few lines where things stand.",
             "</main_chat>",
           ].join("\n"),
         ]),
@@ -195,7 +195,10 @@ export function botInstructions(
       : [
           [
             "<projects>",
-            "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
+            // The main chat hands work out with `create_threads`, whose threads report back to it.
+            options.mainChat === true
+              ? "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, start that work with `create_threads` and its projectId; the thread gets a worktree of its own."
+              : "Your projects. Never edit a project's main checkout. When the user's message names one as project:<id>, do that work in a task of your own: call `yunoo_thread_launch` with its projectId and the work as the message; it starts in a worktree of its own. If it is the project of the folder you are in, work here.",
             capText(
               projects.map((project) => `- ${project.title} (${project.id})`).join("\n"),
               PROJECTS_MAX_BYTES,
