@@ -49,6 +49,7 @@ import Svg, {
   Text,
 } from "react-native-svg";
 
+import { useBadgePop } from "./badgePop";
 import { bouilleEngine, createNativeBouille } from "./bouilleEngine";
 
 type Matrix = [number, number, number, number, number, number];
@@ -85,15 +86,14 @@ const BADGE_POP = {
  * The status badge; nothing while idle. A change to a shown state pops it in (scale 0.4 to 1 with
  * an overshoot).
  */
-function Badge(props: { state: BouilleState; size: number; count: number | undefined }) {
+function Badge(props: {
+  identity: string;
+  state: BouilleState;
+  size: number;
+  count: number | undefined;
+}) {
   const { state } = props;
-  // A bouille appears in its state as is; only a later change pops.
-  const [shown, setShown] = useState(state);
-  const [pop, setPop] = useState(false);
-  if (shown !== state) {
-    setShown(state);
-    setPop(state !== "idle");
-  }
+  const pop = useBadgePop(props.identity, state);
   if (state === "idle") return null;
   // Remounted per state, so its first frame is already the first frame of the pop.
   return <BadgeMark key={state} state={state} size={props.size} count={props.count} pop={pop} />;
@@ -160,13 +160,18 @@ function CutFace(props: { state: BouilleState; children: ReactNode }) {
  */
 const BLEED = 14;
 
-/** The face's root SVG: `size` in layout, drawn with `BLEED` around it. */
-function FaceCanvas(props: { size: number; children: ReactNode }) {
+/**
+ * The face's root SVG: `size` in layout, drawn with `BLEED` around it. The bleed takes no touches,
+ * so a tap lands on the face's own box (and its `Pressable`) and never on a neighbour's margin.
+ */
+function FaceCanvas(props: { size: number; photo?: boolean; children: ReactNode }) {
   const pad = (props.size * BLEED) / 100;
   const edge = props.size + 2 * pad;
   return (
     <View
       style={{ width: props.size, height: props.size, overflow: "visible" }}
+      // iOS Smart Invert leaves a photo as it is, as it did when expo-image drew it.
+      accessibilityIgnoresInvertColors={props.photo === true}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -175,6 +180,7 @@ function FaceCanvas(props: { size: number; children: ReactNode }) {
         width={edge}
         height={edge}
         style={{ position: "absolute", left: -pad, top: -pad }}
+        pointerEvents="none"
       >
         {props.children}
       </Svg>
@@ -186,7 +192,7 @@ function FaceCanvas(props: { size: number; children: ReactNode }) {
 function PhotoFace(props: { uri: string; state: BouilleState; size: number; children: ReactNode }) {
   const clip = `${useId()}-photo`;
   return (
-    <FaceCanvas size={props.size}>
+    <FaceCanvas size={props.size} photo>
       <Defs>
         <ClipPath id={clip}>
           <Circle cx={50} cy={50} r={50} />
@@ -213,6 +219,11 @@ type BouilleProps = {
   readonly size: number;
   /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
   readonly count?: number;
+  /**
+   * Who the face shows, such as a bot id: a recycled list row that starts showing another bot
+   * draws its badge as is instead of popping it.
+   */
+  readonly identity?: string;
   /** Draws the picture without arming the engine: no breathing, blinking or hopping. */
   readonly still?: boolean;
   readonly imageUri?: string;
@@ -243,7 +254,9 @@ function StillBouille(props: BouilleProps) {
   const shape = EYE_SHAPES[state];
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const closed = state === "done";
-  const badge = <Badge state={state} size={size} count={props.count} />;
+  const badge = (
+    <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+  );
 
   if (props.imageUri !== undefined) {
     // Drawn in the SVG, so the photo is cut around the badge like a bouille.
@@ -399,7 +412,7 @@ function LiveBouille(props: BouilleProps) {
             {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
           </AnimatedG>
         </CutFace>
-        <Badge state={state} size={size} count={props.count} />
+        <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
       </AnimatedG>
     </FaceCanvas>
   );

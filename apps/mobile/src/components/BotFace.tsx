@@ -36,6 +36,7 @@ export function BotFace(props: {
       <Bouille
         color={picture.color}
         accessory={picture.accessory}
+        identity={bot.id}
         state={mood}
         size={size}
         {...motion}
@@ -46,6 +47,7 @@ export function BotFace(props: {
     <Bouille
       color="#000000"
       accessory="glasses"
+      identity={bot.id}
       state={mood}
       size={size}
       imageUri={photo.url}
