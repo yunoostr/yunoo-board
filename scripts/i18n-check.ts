@@ -70,13 +70,13 @@ for (const app of APPS) {
     const words = textPieces(withoutCode(value)).filter((piece) => /\p{L}/u.test(piece));
     if (words.every((piece) => FRENCH_SAME_AS_ENGLISH.has(normalize(piece)))) continue;
     untranslated += 1;
-    console.error(`${app}/fr.json ${key}: ${JSON.stringify(value)}`);
+    console.error(`${app}/src/i18n/translations/fr.json ${key}: ${JSON.stringify(value)}`);
   }
 }
 if (untranslated > 0) {
   failed = true;
   console.error(
-    `\n${untranslated} French text(s) are still the English source. Translate them in the app's fr.json, ` +
+    `\n${untranslated} French text(s) are still the English source. Translate them in the fr.json listed above, ` +
       "or, if French writes the word the same way, add it to scripts/i18n-french-exceptions.ts.",
   );
 }

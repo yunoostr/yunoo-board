@@ -16,38 +16,38 @@
   "c973a2d6de7e9f96": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "e10be1c620eea40e": "Yunoo を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "0153bc4de0ad3d15": "Another Yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's Yunoo home to each command. Then reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "0153bc4de0ad3d15": "バックグラウンドサービスなどの別の Yunoo サーバーがこのデータディレクトリを使用しているか、古いバックグラウンドサービスが設定されています。そのサーバーを停止するか、`yunoo update` を試してください。古いランチャーを更新できない場合は、`yunoo service uninstall` を実行し、必要に応じて最新の CLI から `yunoo service install` で再インストールしてください。`yunoo` が見つからない、または古い場合は https://code.yunoo.dev/download から最新の CLI をインストールし、各コマンドにサービスの Yunoo ホームを指定した `--base-dir` を渡してください。その後 Yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。",
   "c60fbb02fbc4149b": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Yunoo のバックグラウンドサービスがこの Yunoo ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    ", version ",
+    "、バージョン ",
     ["version"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。この Yunoo ホームを指定した `--base-dir` を付けて `yunoo service uninstall` で停止し、Yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "e1f4a4ac8e91a7f6": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Yunoo のバックグラウンドサービスがこの Yunoo ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。この Yunoo ホームを指定した `--base-dir` を付けて `yunoo service uninstall` で停止し、Yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "4011b30694610d99": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "別の Yunoo サーバー（例: `yunoo serve` や SSH で起動されたもの）がこの Yunoo ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    ", version ",
+    "、バージョン ",
     ["version"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。別のマシンの Yunoo アプリが SSH で起動した場合は、そのアプリが再起動します。そちらで SSH 環境を削除または切断するか、そのアプリを終了してください。その後サーバーを停止し、Yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "9ff08b239732af18": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "別の Yunoo サーバー（例: `yunoo serve` や SSH で起動されたもの）がこの Yunoo ホームを使用しています（PID ",
     ["pid"],
-    ", port ",
+    "、ポート ",
     ["port"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "）。別のマシンの Yunoo アプリが SSH で起動した場合は、そのアプリが再起動します。そちらで SSH 環境を削除または切断するか、そのアプリを終了してください。その後サーバーを停止し、Yunoo を開き直してください。別の YUNOO_HOME を設定して、実行中のサーバーとペアリングすることもできます。"
   ],
   "90ccaf218f2b1927": "画面収録を設定",
   "bec9cd92b8557fb9": "アクセシビリティを設定",

@@ -16,38 +16,38 @@
   "c973a2d6de7e9f96": "Przy tym uruchomieniu Yunoo użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",
   "e10be1c620eea40e": "Przechodzimy na backend Windows, aby Yunoo mógł się otworzyć. Po naprawieniu dystrybucji WSL włącz ponownie backend WSL w Ustawienia > Udostępnianie i dostęp.",
-  "0153bc4de0ad3d15": "Another Yunoo server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `yunoo update`. If the older launcher cannot update, run `yunoo service uninstall` and optionally reinstall with `yunoo service install` from a current CLI. Install the current CLI from https://code.yunoo.dev/download if `yunoo` is missing or outdated, and pass `--base-dir` with the service's Yunoo home to each command. Then reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server.",
+  "0153bc4de0ad3d15": "Inny serwer Yunoo, na przykład usługa w tle, używa tego katalogu danych albo skonfigurowano dla niego starszą usługę w tle. Zatrzymaj ten serwer lub spróbuj `yunoo update`. Jeśli starszy launcher nie może się zaktualizować, uruchom `yunoo service uninstall` i w razie potrzeby zainstaluj ponownie przez `yunoo service install` z aktualnego CLI. Zainstaluj aktualne CLI z https://code.yunoo.dev/download, jeśli brakuje `yunoo` lub jest przestarzałe, i przekazuj do każdego polecenia `--base-dir` z katalogiem domowym Yunoo usługi. Następnie uruchom Yunoo ponownie. Możesz też ustawić osobny YUNOO_HOME i sparować się z działającym serwerem.",
   "c60fbb02fbc4149b": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Usługa Yunoo w tle używa tego katalogu domowego Yunoo (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    ", version ",
+    ", wersja ",
     ["version"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "). Zatrzymaj ją poleceniem `yunoo service uninstall`, przekazując `--base-dir` z tym katalogiem domowym Yunoo, i uruchom Yunoo ponownie. Możesz też ustawić osobny YUNOO_HOME i sparować się z działającym serwerem."
   ],
   "e1f4a4ac8e91a7f6": [
-    "The Yunoo background service is using this Yunoo home (PID ",
+    "Usługa Yunoo w tle używa tego katalogu domowego Yunoo (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `yunoo service uninstall`, passing `--base-dir` with this Yunoo home, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "). Zatrzymaj ją poleceniem `yunoo service uninstall`, przekazując `--base-dir` z tym katalogiem domowym Yunoo, i uruchom Yunoo ponownie. Możesz też ustawić osobny YUNOO_HOME i sparować się z działającym serwerem."
   ],
   "4011b30694610d99": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "Inny serwer Yunoo (na przykład `yunoo serve` lub uruchomiony przez SSH) używa tego katalogu domowego Yunoo (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    ", version ",
+    ", wersja ",
     ["version"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "). Jeśli aplikacja Yunoo na innej maszynie uruchomiła go przez SSH, ta aplikacja uruchamia go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i uruchom Yunoo ponownie. Możesz też ustawić osobny YUNOO_HOME i sparować się z działającym serwerem."
   ],
   "9ff08b239732af18": [
-    "Another Yunoo server (for example `yunoo serve`, or one started over SSH) is using this Yunoo home (PID ",
+    "Inny serwer Yunoo (na przykład `yunoo serve` lub uruchomiony przez SSH) używa tego katalogu domowego Yunoo (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a Yunoo app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Yunoo. You can also set a separate YUNOO_HOME and pair with the running server."
+    "). Jeśli aplikacja Yunoo na innej maszynie uruchomiła go przez SSH, ta aplikacja uruchamia go ponownie: usuń lub rozłącz tam to środowisko SSH albo zamknij tę aplikację. Następnie zatrzymaj serwer i uruchom Yunoo ponownie. Możesz też ustawić osobny YUNOO_HOME i sparować się z działającym serwerem."
   ],
   "90ccaf218f2b1927": "Skonfiguruj nagrywanie ekranu",
   "bec9cd92b8557fb9": "Skonfiguruj dostępność",
