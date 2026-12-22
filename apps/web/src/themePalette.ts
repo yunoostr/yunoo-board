@@ -529,7 +529,7 @@ const ARDOISE_THEME_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
     update: "#3266e4",
     accentSurface: "#2c2d31",
     accentSurfaceForeground: "#ececf0",
-    messageSurface: "#2f3036",
+    messageSurface: "#303137",
     messageForeground: "#ececf0",
     messageAction: "#3266e4",
     messageActionHover: "#305fd1",
@@ -839,6 +839,30 @@ export function contextChipAccentWithHueOf(
 const CONTEXT_CHIP_CONTRAST = 5;
 const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
 const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
+// Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
+const TEXT_CONTRAST_TARGET = 4.55;
+const MESSAGE_LINK_VARIABLE = "--message-link";
+// Tailwind's blue 400 and 700, the info foreground index.css paints in dark and light.
+const MESSAGE_LINK_BLUE = {
+  dark: "oklch(0.707 0.165 254.624)",
+  light: "oklch(0.488 0.243 264.376)",
+};
+
+/** The link blue in a sent message, moved just enough to stay readable on the theme's bubble. */
+export function messageLinkColor(colors: ThemeColors): string {
+  const canvas = parseThemeColor(colors.canvas);
+  const message = parseThemeColor(colors.messageSurface);
+  const canvasRgb = canvas ? themeOklchToRgb(canvas.color) : THEME_WHITE_FOREGROUND;
+  const bubble = message
+    ? mixThemeRgbColors(canvasRgb, themeOklchToRgb(message.color), message.alpha)
+    : canvasRgb;
+  const appearance = themeRelativeLuminance(bubble) < 0.179 ? "dark" : "light";
+  return readableThemeColorOn(
+    MESSAGE_LINK_BLUE[appearance],
+    themeRgbToHexColor(bubble),
+    TEXT_CONTRAST_TARGET,
+  );
+}
 
 function contextChipVariables(colors: ThemeColors): Readonly<Record<string, string>> {
   // CSS paints surfaces from their unrounded OKLCH, so measure them unrounded.
@@ -875,6 +899,7 @@ function contextChipVariables(colors: ThemeColors): Readonly<Record<string, stri
     }),
   );
   if (!messageMatchesCanvas) variables[CONTEXT_CHIP_MESSAGE_VARIABLE] = colors.messageForeground;
+  variables[MESSAGE_LINK_VARIABLE] = messageLinkColor(colors);
   return variables;
 }
 
@@ -1343,7 +1368,6 @@ const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
   "secondary",
   "muted",
   "accentSurface",
-  "messageSurface",
 ];
 const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
   "sidebar",
@@ -1369,13 +1393,12 @@ export const THEME_TEXT_SURFACES: ReadonlyArray<
     ] as const
   ).map((role) => [role, CONTENT_SURFACES] as const),
   ["secondaryForeground", ["muted", "secondary"]],
-  ["updateForeground", ["muted", "secondary", "messageSurface"]],
+  ["updateForeground", ["muted", "secondary"]],
+  // Only the message itself is shown in the bubble; its links are solved below.
+  ["messageForeground", ["messageSurface"]],
   ["sidebarForeground", SIDEBAR_SURFACES],
   ["sidebarMutedForeground", SIDEBAR_SURFACES],
 ];
-
-// Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
-const TEXT_CONTRAST_TARGET = 4.55;
 
 /** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
 function withReadableText(colors: ThemeColors): ThemeColors {

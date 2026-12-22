@@ -1230,7 +1230,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
     --secondary-label: #9a9ba5;
     --icon-muted: #9a9ba5;
     --accent: rgb(255 255 255 / 5%);
-    --message-surface: #2f3036;
+    --message-surface: #303137;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
@@ -2085,6 +2085,12 @@ code {
 /* File links and context chips own their color and focus ring. */
 .chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
   color: var(--info-foreground);
+}
+
+/* A colored bubble can sit too close to the blue: themePalette.ts solves it for the bubble. */
+.chat-markdown.user-message-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: var(--message-link, var(--info-foreground));
 }
 
 .chat-markdown
