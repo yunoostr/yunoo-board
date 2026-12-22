@@ -2,7 +2,7 @@ import type { Bot, EnvironmentId } from "@yunoo/contracts";
 
 import { useAssetUrlState } from "~/assets/assetUrls";
 import { cn } from "~/lib/utils";
-import { Bouille, type BouilleState } from "./Bouille";
+import { BadgedPicture, Bouille, type BouilleState } from "./Bouille";
 
 const AVATAR_CLASS = "shrink-0 rounded-full object-cover";
 
@@ -53,12 +53,12 @@ export function StillBotAvatar(props: {
       className="shrink-0"
     />
   ) : (
-    <span className="flex shrink-0" style={{ width: props.size, height: props.size }}>
+    <BadgedPicture state={props.state ?? "idle"} size={props.size}>
       <BotAvatar
         environmentId={props.environmentId}
         bot={props.bot}
         className="size-full bg-muted"
       />
-    </span>
+    </BadgedPicture>
   );
 }

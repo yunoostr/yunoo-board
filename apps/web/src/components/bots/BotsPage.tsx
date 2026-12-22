@@ -22,7 +22,7 @@ import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge, DisconnectedEnvironmentLines } from "./BotEnvironment";
 import { type EnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
 import { BotsEmptyState } from "./BotsEmptyState";
-import { Bouille } from "./Bouille";
+import { BadgedPicture, Bouille } from "./Bouille";
 
 const BotsView = Schema.Literals(["grid", "list"]);
 const VIEWS_KEY = "yunoo:bots-view";
@@ -62,11 +62,13 @@ function BotFace(props: {
       className="shrink-0"
     />
   ) : (
-    <BotAvatar
-      environmentId={props.environmentId}
-      bot={props.bot}
-      className={cn("bg-muted", props.size === 96 ? "size-24" : "size-6")}
-    />
+    <BadgedPicture state={props.mood} size={props.size}>
+      <BotAvatar
+        environmentId={props.environmentId}
+        bot={props.bot}
+        className="size-full bg-muted"
+      />
+    </BadgedPicture>
   );
 }
 

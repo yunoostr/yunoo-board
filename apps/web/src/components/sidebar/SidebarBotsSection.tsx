@@ -41,7 +41,7 @@ import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
 import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
-import { Bouille } from "../bots/Bouille";
+import { BadgedPicture, Bouille } from "../bots/Bouille";
 import {
   type BotThread,
   type BotTask,
@@ -178,7 +178,7 @@ function WaitedBotFace(props: { environmentId: EnvironmentId; bot: Bot }) {
       }
       label={label}
     >
-      <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={16} state={mood} />
+      <StillBotAvatar environmentId={props.environmentId} bot={props.bot} size={20} state={mood} />
     </SharedTooltipTrigger>
   );
 }
@@ -371,21 +371,43 @@ function BotRow(props: {
           data-testid={`sidebar-bot-${props.bot.id}`}
           className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-md ps-4 pe-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
-          {props.bot.picture.kind === "yunoo" ? (
-            <Bouille
-              color={props.bot.picture.color}
-              accessory={props.bot.picture.accessory}
-              state={mood}
-              size={20}
-              className="shrink-0"
-            />
-          ) : (
-            <BotAvatar
-              environmentId={props.environmentId}
-              bot={props.bot}
-              className="size-5 bg-sidebar-muted-foreground/20"
-            />
-          )}
+          <span
+            role="img"
+            aria-label={
+              needsDecision > 0
+                ? mood === "error"
+                  ? gt`Error, ${{ count: needsDecision }} waiting for you`
+                  : gt`${{ count: needsDecision }} waiting for you`
+                : mood === "error"
+                  ? gt`Error`
+                  : running > 0
+                    ? gt`Working`
+                    : waiting
+                      ? gt`Waiting`
+                      : mood === "done"
+                        ? gt`Done`
+                        : gt`Idle`
+            }
+            className="flex shrink-0"
+          >
+            {props.bot.picture.kind === "yunoo" ? (
+              <Bouille
+                color={props.bot.picture.color}
+                accessory={props.bot.picture.accessory}
+                state={mood}
+                size={24}
+                count={needsDecision}
+              />
+            ) : (
+              <BadgedPicture state={mood} size={24} count={needsDecision}>
+                <BotAvatar
+                  environmentId={props.environmentId}
+                  bot={props.bot}
+                  className="size-full bg-sidebar-muted-foreground/20"
+                />
+              </BadgedPicture>
+            )}
+          </span>
           <span
             className={cn(
               "min-w-0 truncate font-medium",
@@ -404,41 +426,16 @@ function BotRow(props: {
               {props.bot.role}
             </span>
           )}
-          <span className="ms-auto flex shrink-0 items-center gap-2">
-            {needsDecision > 0 ? (
-              <span
-                role="status"
-                aria-label={gt`${{ count: needsDecision }} waiting for you`}
-                className="min-w-4 rounded-full bg-warning-surface px-1 text-center text-xs font-medium tabular-nums text-warning-foreground"
-              >
-                {needsDecision}
-              </span>
-            ) : null}
-            <span
-              role="img"
-              aria-label={
-                needsDecision > 0
-                  ? gt`Waiting for you`
-                  : running > 0
-                    ? gt`Working`
-                    : waiting
-                      ? gt`Waiting`
-                      : gt`Idle`
-              }
-              className={cn(
-                "size-2 rounded-full",
-                needsDecision > 0
-                  ? "bg-warning"
-                  : running > 0
-                    ? "bg-success"
-                    : waiting
-                      ? "bg-info"
-                      : "bg-sidebar-muted-foreground/40",
-              )}
-            />
-            {props.tasks.length === 0 ? null : <span aria-hidden className="size-4" />}
-          </span>
+          {props.tasks.length === 0 ? null : (
+            <span aria-hidden className="ms-auto size-4 shrink-0" />
+          )}
         </button>
+        {/* Says a new count once, as the old counter did: the text only changes with the count. */}
+        <span role="status" className="sr-only">
+          {needsDecision > 0
+            ? gt`${{ name: props.bot.name }}: ${{ count: needsDecision }} waiting for you`
+            : ""}
+        </span>
         {props.tasks.length === 0 ? null : (
           <button
             type="button"

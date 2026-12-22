@@ -11,7 +11,7 @@ import * as NodeURL from "node:url";
 import {
   ACCESSORY_SHAPES,
   BADGE_CIRCLE,
-  BADGE_RING,
+  BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
   BODY,
@@ -54,6 +54,8 @@ const attrs = (props) =>
     .join(" ");
 const shapes = (list) => list.map((shape) => `<${shape.tag} ${attrs(shape.props)}/>`).join("");
 
+let faces = 0;
+
 /** A bot face as SVG: `state` is idle, working, waiting or done, as in the app. */
 function bouille({ color, accessory, state }) {
   const eye = EYE_SHAPES[state];
@@ -65,11 +67,12 @@ function bouille({ color, accessory, state }) {
   const cheeks = CHEEKS.map(
     (cheek) => `<ellipse ${attrs(cheek)} fill="${CHEEK}" opacity="${CHEEK_OPACITY}"/>`,
   ).join("");
-  const badge =
-    state === "idle"
-      ? ""
-      : `<circle ${attrs(BADGE_CIRCLE)} fill="${BADGES[state]}" ${attrs(BADGE_RING)}/>${shapes(BADGE_SYMBOLS[state])}`;
-  return `<path d="${BODY}" fill="${color}"/>${eyes}${cheeks}${shapes(ACCESSORY_SHAPES[accessory])}${badge}`;
+  const face = `<path d="${BODY}" fill="${color}"/>${eyes}${cheeks}${shapes(ACCESSORY_SHAPES[accessory])}`;
+  if (state === "idle") return face;
+  // The face is cut around the badge, as in the app.
+  const cut = `cut-${++faces}`;
+  const area = attrs(BADGE_CUTOUT.area);
+  return `<mask id="${cut}" maskUnits="userSpaceOnUse" ${area}><rect ${area} fill="#fff"/><circle ${attrs(BADGE_CUTOUT.circle)} fill="#000"/></mask><g mask="url(#${cut})">${face}</g><circle ${attrs(BADGE_CIRCLE)} fill="${BADGES[state]}"/>${shapes(BADGE_SYMBOLS[state])}`;
 }
 
 /** The bot colour mixed with white, for backgrounds. */

@@ -38,6 +38,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
 
 const BOUILLE_SIZES = [24, 40, 96] as const;
+// A stand-in for an uploaded bot photo: a 24 px opaque portrait.
+const CATALOG_PHOTO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAIAAABvFaqvAAAAmUlEQVR42mO0yTvBQA3Awsr8Z9Qgigya7v4GmZu5UwSXSiZW5j+4EJopEHNxKcZp0CSXD1htnuTygQSDeh2/4PFvr+MXTC1kBjamLpobxDJgBmEP7IkX8QX2xItfSIj+aVewR/+0K9ijH19gz77+JlVTBE2ElZmsLLLg1gvUoCEur61e+orUdBAaLUad3A/XPmoQyQYxkW0QAMVYijjM4vUzAAAAAElFTkSuQmCC";
 const BOUILLE_STATE_OPTIONS = BOUILLE_STATES.map((value) => ({ value, label: value }));
 const BOUILLE_PLAY_MS = 6000;
 
@@ -325,6 +328,33 @@ export function ComponentCatalogScreen() {
                     state={bouilleState}
                     size={size}
                     tappable={size === 96}
+                  />
+                ))}
+              </View>
+              <AppText className="text-sm text-secondary-foreground">
+                With 3 questions, and with a photo
+              </AppText>
+              <View className="flex-row items-end gap-6">
+                {BOUILLE_SIZES.map((size) => (
+                  <Bouille
+                    key={size}
+                    color={YUNOO_COLORS[3]}
+                    accessory="magnifier"
+                    state={bouilleState}
+                    size={size}
+                    count={3}
+                  />
+                ))}
+              </View>
+              <View className="flex-row items-end gap-6">
+                {BOUILLE_SIZES.map((size) => (
+                  <Bouille
+                    key={`photo-${size}`}
+                    color="#000000"
+                    accessory="glasses"
+                    state={bouilleState}
+                    size={size}
+                    imageUri={CATALOG_PHOTO}
                   />
                 ))}
               </View>

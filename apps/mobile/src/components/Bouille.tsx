@@ -1,9 +1,11 @@
 import {
   ACCESSORY_SHAPES,
   BADGE_CIRCLE,
-  BADGE_RING,
+  BADGE_COUNT,
+  BADGE_CUTOUT,
   BADGE_SYMBOLS,
   BADGES,
+  badgeCount,
   BODY,
   type BouilleAccessory,
   type BouilleShape,
@@ -23,16 +25,31 @@ import {
   TEAR,
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
-import { Image } from "expo-image";
-import { type ComponentType, useEffect, useState } from "react";
+import { type ComponentType, type ReactNode, useEffect, useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
+  Easing,
+  ReduceMotion,
   type SharedValue,
   useAnimatedProps,
   useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Ellipse, G, type GProps, Path, Rect } from "react-native-svg";
+import Svg, {
+  Circle,
+  ClipPath,
+  Defs,
+  Ellipse,
+  G,
+  type GProps,
+  Image as SvgImage,
+  Mask,
+  Path,
+  Rect,
+  Text,
+} from "react-native-svg";
 
+import { useBadgePop } from "./badgePop";
 import { bouilleEngine, createNativeBouille } from "./bouilleEngine";
 
 type Matrix = [number, number, number, number, number, number];
@@ -58,22 +75,155 @@ function Shapes(props: { shapes: ReadonlyArray<BouilleShape> }) {
   });
 }
 
-function Badge(props: { state: Exclude<BouilleState, "idle">; size: number }) {
+const BADGE_POP = {
+  duration: 300,
+  easing: Easing.bezier(0.3, 1.5, 0.5, 1),
+  // Jumps to the end with the system's reduced motion on.
+  reduceMotion: ReduceMotion.System,
+};
+
+/**
+ * The status badge; nothing while idle. A change to a shown state pops it in (scale 0.4 to 1 with
+ * an overshoot).
+ */
+function Badge(props: {
+  identity: string;
+  state: BouilleState;
+  size: number;
+  count: number | undefined;
+}) {
+  const { state } = props;
+  const pop = useBadgePop(props.identity, state);
+  if (state === "idle") return null;
+  // Remounted per state, so its first frame is already the first frame of the pop.
+  return <BadgeMark key={state} state={state} size={props.size} count={props.count} pop={pop} />;
+}
+
+function BadgeMark(props: {
+  state: Exclude<BouilleState, "idle">;
+  size: number;
+  count: number | undefined;
+  pop: boolean;
+}) {
+  const { state } = props;
+  const progress = useSharedValue(props.pop ? 0 : 1);
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- starts a Reanimated animation when the badge mounts popping
+  useEffect(() => {
+    if (props.pop) progress.set(withTiming(1, BADGE_POP));
+  }, [progress, props.pop]);
+  const animatedProps = useAnimatedProps(() => {
+    const p = progress.get();
+    const scale = 0.4 + 0.6 * p;
+    return {
+      matrix: around(BADGE_CIRCLE.cx, BADGE_CIRCLE.cy, scale, scale),
+      opacity: Math.min(1, p),
+    };
+  });
+  const count = badgeCount(state, props.count);
   return (
-    <G>
-      <Circle {...BADGE_CIRCLE} fill={BADGES[props.state]} {...BADGE_RING} />
-      {props.size >= SYMBOL_MIN_SIZE ? <Shapes shapes={BADGE_SYMBOLS[props.state]} /> : null}
-    </G>
+    <AnimatedG animatedProps={animatedProps}>
+      <Circle {...BADGE_CIRCLE} fill={BADGES[state]} />
+      {props.size < SYMBOL_MIN_SIZE ? null : count === null ? (
+        <Shapes shapes={BADGE_SYMBOLS[state]} />
+      ) : (
+        <Text {...BADGE_COUNT}>{count}</Text>
+      )}
+    </AnimatedG>
   );
 }
 
-const OVERFLOW_VISIBLE = { overflow: "visible" } as const;
+/**
+ * The face, cut around the badge so the background shows through. Kept outside the animated body
+ * so the gap stays round the badge.
+ */
+function CutFace(props: { state: BouilleState; children: ReactNode }) {
+  const id = `${useId()}-cut`;
+  // The group stays across states so the face below it never remounts.
+  const cut = props.state !== "idle";
+  return (
+    <>
+      {cut ? (
+        <Mask id={id} maskUnits="userSpaceOnUse" {...BADGE_CUTOUT.area}>
+          <Rect {...BADGE_CUTOUT.area} fill="#fff" />
+          <Circle {...BADGE_CUTOUT.circle} fill="#000" />
+        </Mask>
+      ) : null}
+      <G {...(cut ? { mask: `url(#${id})` } : {})}>{props.children}</G>
+    </>
+  );
+}
+
+/**
+ * Room around the 100-unit box, in its units, for what moves past it: the hop and squish of the
+ * face (the top of a hard hat, the badge's right edge) and the badge's pop. A root SVG clips what
+ * leaves its view box, so the SVG reaches this far past the face's box without changing its layout.
+ */
+const BLEED = 14;
+
+/**
+ * The face's root SVG: `size` in layout, drawn with `BLEED` around it. The bleed takes no touches,
+ * so a tap lands on the face's own box (and its `Pressable`) and never on a neighbour's margin.
+ */
+function FaceCanvas(props: { size: number; photo?: boolean; children: ReactNode }) {
+  const pad = (props.size * BLEED) / 100;
+  const edge = props.size + 2 * pad;
+  return (
+    <View
+      style={{ width: props.size, height: props.size, overflow: "visible" }}
+      // iOS Smart Invert leaves a photo as it is, as it did when expo-image drew it.
+      accessibilityIgnoresInvertColors={props.photo === true}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Svg
+        viewBox={`${-BLEED} ${-BLEED} ${100 + 2 * BLEED} ${100 + 2 * BLEED}`}
+        width={edge}
+        height={edge}
+        style={{ position: "absolute", left: -pad, top: -pad }}
+        pointerEvents="none"
+      >
+        {props.children}
+      </Svg>
+    </View>
+  );
+}
+
+/** A bot's photo in a circle, cut around its status badge (`children`). */
+function PhotoFace(props: { uri: string; state: BouilleState; size: number; children: ReactNode }) {
+  const clip = `${useId()}-photo`;
+  return (
+    <FaceCanvas size={props.size} photo>
+      <Defs>
+        <ClipPath id={clip}>
+          <Circle cx={50} cy={50} r={50} />
+        </ClipPath>
+      </Defs>
+      <CutFace state={props.state}>
+        <SvgImage
+          href={{ uri: props.uri }}
+          width={100}
+          height={100}
+          preserveAspectRatio="xMidYMid slice"
+          clipPath={`url(#${clip})`}
+        />
+      </CutFace>
+      {props.children}
+    </FaceCanvas>
+  );
+}
 
 type BouilleProps = {
   readonly color: string;
   readonly accessory: BouilleAccessory;
   readonly state: BouilleState;
   readonly size: number;
+  /** Decisions waiting on the user: a waiting badge shows this number instead of its "?". */
+  readonly count?: number;
+  /**
+   * Who the face shows, such as a bot id: a recycled list row that starts showing another bot
+   * draws its badge as is instead of popping it.
+   */
+  readonly identity?: string;
   /** Draws the picture without arming the engine: no breathing, blinking or hopping. */
   readonly still?: boolean;
   readonly imageUri?: string;
@@ -104,44 +254,22 @@ function StillBouille(props: BouilleProps) {
   const shape = EYE_SHAPES[state];
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const closed = state === "done";
-  const badge = state === "idle" ? null : <Badge state={state} size={size} />;
+  const badge = (
+    <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
+  );
 
   if (props.imageUri !== undefined) {
+    // Drawn in the SVG, so the photo is cut around the badge like a bouille.
     return (
-      <View
-        style={{ width: size, height: size }}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Image
-          source={{ uri: props.imageUri }}
-          accessibilityIgnoresInvertColors
-          style={{ width: size, height: size, borderRadius: size / 2 }}
-        />
-        {badge ? (
-          <Svg
-            viewBox="0 0 100 100"
-            width={size}
-            height={size}
-            style={{ position: "absolute", ...OVERFLOW_VISIBLE }}
-          >
-            {badge}
-          </Svg>
-        ) : null}
-      </View>
+      <PhotoFace uri={props.imageUri} state={state} size={size}>
+        {badge}
+      </PhotoFace>
     );
   }
 
   return (
-    <Svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      style={OVERFLOW_VISIBLE}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <G>
+    <FaceCanvas size={size}>
+      <CutFace state={state}>
         <Path d={BODY} fill={color} />
         {EYES.map(({ side, x }) =>
           closed ? (
@@ -158,9 +286,9 @@ function StillBouille(props: BouilleProps) {
         ))}
         <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
         {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
-      </G>
+      </CutFace>
       {badge}
-    </Svg>
+    </FaceCanvas>
   );
 }
 
@@ -260,38 +388,33 @@ function LiveBouille(props: BouilleProps) {
 
   const color = state === "error" ? desaturate(props.color, 0.45) : props.color;
   const face = (
-    <Svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      style={OVERFLOW_VISIBLE}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <FaceCanvas size={size}>
       <AnimatedG animatedProps={root}>
-        <AnimatedG animatedProps={body}>
-          <Path d={BODY} fill={color} />
-          <AnimatedG animatedProps={eyes}>
-            {EYES.map(({ side, x }) => (
-              <LiveEye
-                key={side}
-                pose={pose}
-                shape={shape}
-                side={side}
-                x={x}
-                closed={state === "done"}
-              />
+        <CutFace state={state}>
+          <AnimatedG animatedProps={body}>
+            <Path d={BODY} fill={color} />
+            <AnimatedG animatedProps={eyes}>
+              {EYES.map(({ side, x }) => (
+                <LiveEye
+                  key={side}
+                  pose={pose}
+                  shape={shape}
+                  side={side}
+                  x={x}
+                  closed={state === "done"}
+                />
+              ))}
+            </AnimatedG>
+            {CHEEKS.map((cheek) => (
+              <LiveCheek key={cheek.cx} pose={pose} cheek={cheek} />
             ))}
+            <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
+            {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
           </AnimatedG>
-          {CHEEKS.map((cheek) => (
-            <LiveCheek key={cheek.cx} pose={pose} cheek={cheek} />
-          ))}
-          <Shapes shapes={ACCESSORY_SHAPES[props.accessory]} />
-          {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
-        </AnimatedG>
-        {state === "idle" ? null : <Badge state={state} size={size} />}
+        </CutFace>
+        <Badge identity={props.identity ?? ""} state={state} size={size} count={props.count} />
       </AnimatedG>
-    </Svg>
+    </FaceCanvas>
   );
   return props.tappable ? (
     <Pressable accessible={false} onPress={native.press}>

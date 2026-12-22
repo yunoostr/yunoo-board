@@ -47,7 +47,7 @@ import { SettingsScopeProvider } from "../settings/SettingsScopeContext";
 import { BotAvatar } from "./BotAvatar";
 import { BotEnvironmentBadge } from "./BotEnvironment";
 import { findEnvironmentBot, hasSeveralEnvironments } from "./botAddress.logic";
-import { Bouille } from "./Bouille";
+import { BadgedPicture, Bouille } from "./Bouille";
 import {
   botActivityFeed,
   filterBotActivity,
@@ -652,7 +652,9 @@ function BotProfile(props: {
         {picture.kind === "yunoo" ? (
           <Bouille color={picture.color} accessory={picture.accessory} state={mood} size={80} />
         ) : (
-          <BotAvatar environmentId={environmentId} bot={bot} className="size-20 bg-muted" />
+          <BadgedPicture state={mood} size={80}>
+            <BotAvatar environmentId={environmentId} bot={bot} className="size-full bg-muted" />
+          </BadgedPicture>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-3">
