@@ -122,11 +122,11 @@ describe("French catalog", () => {
 
   it.each([
     "Laisser Arthur lancer cette commande ?",
-    "Romane peut lire le message envoyé par Arthur ?",
-    "Tu as laissé Romane lire le message envoyé par Arthur",
-    "Tu as mergé la PR #7",
-    "Tu as répondu à Arthur et Romane",
-    "Tu as demandé des changements au plan de YB-1",
+    "Romane peut-il lire le message envoyé par Arthur ?",
+    "Vous avez laissé Romane lire le message envoyé par Arthur",
+    "Vous avez fusionné la PR #7",
+    "Vous avez répondu à Arthur et Romane",
+    "Vous avez demandé des modifications au plan de YB-1",
   ])("%s", (sentence) => {
     expect(sentences).toContain(sentence);
   });
