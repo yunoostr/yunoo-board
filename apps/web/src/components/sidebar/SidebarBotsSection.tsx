@@ -41,7 +41,7 @@ import { hasSeveralEnvironments } from "../bots/botAddress.logic";
 import { BotGroupNameDialog } from "../bots/BotGroupNameDialog";
 import { BotDropList, BotLayoutDnd, UNGROUPED } from "../bots/BotLayoutDnd";
 import { FreeSpot } from "../bots/BotsEmptyState";
-import { Bouille } from "../bots/Bouille";
+import { BadgedPicture, Bouille } from "../bots/Bouille";
 import {
   type BotThread,
   type BotTask,
@@ -376,11 +376,15 @@ function BotRow(props: {
             aria-label={
               needsDecision > 0
                 ? gt`${{ count: needsDecision }} waiting for you`
-                : running > 0
-                  ? gt`Working`
-                  : waiting
-                    ? gt`Waiting`
-                    : gt`Idle`
+                : mood === "error"
+                  ? gt`Error`
+                  : running > 0
+                    ? gt`Working`
+                    : waiting
+                      ? gt`Waiting`
+                      : mood === "done"
+                        ? gt`Done`
+                        : gt`Idle`
             }
             className="flex shrink-0"
           >
@@ -393,11 +397,13 @@ function BotRow(props: {
                 count={needsDecision}
               />
             ) : (
-              <BotAvatar
-                environmentId={props.environmentId}
-                bot={props.bot}
-                className="size-6 bg-sidebar-muted-foreground/20"
-              />
+              <BadgedPicture state={mood} size={24} count={needsDecision}>
+                <BotAvatar
+                  environmentId={props.environmentId}
+                  bot={props.bot}
+                  className="size-full bg-sidebar-muted-foreground/20"
+                />
+              </BadgedPicture>
             )}
           </span>
           <span

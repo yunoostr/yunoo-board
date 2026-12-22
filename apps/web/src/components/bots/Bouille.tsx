@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+
+import { cn } from "~/lib/utils";
 
 import type { BouilleNode } from "@yunoo/client-runtime/bouille/engine";
 
@@ -76,15 +78,91 @@ export const bouilleParts = (svg: SVGSVGElement): BouilleNode | null => {
  * `prefers-reduced-motion` it draws the same still picture.
  */
 export function Bouille(props: BouilleProps) {
-  // The badge pops in when the state changes to a shown one; a bouille appears in its state as is.
-  const [shown, setShown] = useState(props.state);
-  const [pop, setPop] = useState(false);
-  if (shown !== props.state) {
-    setShown(props.state);
-    setPop(props.state !== "idle");
-  }
+  const pop = useBadgePop(props.state);
   // The "done" face has no open/joy parts: remount so the engine looks its parts up again.
   return <BouilleFace key={props.state === "done" ? "closed" : "open"} {...props} pop={pop} />;
+}
+
+/** The badge pops in when the state changes to a shown one; a picture appears in its state as is. */
+function useBadgePop(state: BouilleState) {
+  const [shown, setShown] = useState(state);
+  const [pop, setPop] = useState(false);
+  if (shown !== state) {
+    setShown(state);
+    setPop(state !== "idle");
+  }
+  return pop;
+}
+
+/** The status badge in the bouille's 100-unit box; nothing while idle. */
+function BadgeMark(props: {
+  state: BouilleState;
+  size: number;
+  count: number | undefined;
+  pop: boolean;
+}) {
+  const { state } = props;
+  if (state === "idle") return null;
+  const count = badgeCount(state, props.count);
+  return (
+    // Keyed on the state so a new state replays the pop (index.css, off with reduced motion).
+    <g
+      key={state}
+      data-testid="bouille-badge"
+      data-pop={props.pop ? "" : undefined}
+      className="bouille-badge"
+      style={BADGE_ORIGIN}
+    >
+      <circle {...BADGE_CIRCLE} fill={BADGES[state]} />
+      {props.size < SYMBOL_MIN_SIZE ? null : count === null ? (
+        <Shapes shapes={BADGE_SYMBOLS[state]} />
+      ) : (
+        <text {...BADGE_COUNT}>{count}</text>
+      )}
+    </g>
+  );
+}
+
+/**
+ * An uploaded photo (`children`) with the same status badge as a bouille: the photo is cut around
+ * the badge by a CSS mask, so the page shows through as it does around a bouille's badge.
+ */
+export function BadgedPicture(props: {
+  state: BouilleState;
+  size: number;
+  count?: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { state, size } = props;
+  const pop = useBadgePop(state);
+  const { cx, cy, r } = BADGE_CUTOUT.circle;
+  const cut =
+    state === "idle"
+      ? undefined
+      : `radial-gradient(circle at ${cx}% ${cy}%, transparent ${(r * size) / 100}px, #000 ${(r * size) / 100 + 0.5}px)`;
+  return (
+    <span
+      className={cn("relative inline-flex shrink-0", props.className)}
+      style={{ width: size, height: size }}
+    >
+      <span className="flex size-full" style={{ maskImage: cut, WebkitMaskImage: cut }}>
+        {props.children}
+      </span>
+      {state === "idle" ? null : (
+        <svg
+          viewBox="0 0 100 100"
+          width={size}
+          height={size}
+          overflow="visible"
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+        >
+          <BadgeMark state={state} size={size} count={props.count} pop={pop} />
+        </svg>
+      )}
+    </span>
+  );
 }
 
 type BouilleProps = {
@@ -113,7 +191,6 @@ function BouilleFace(props: BouilleProps & { pop: boolean }) {
   const ref = useRef<SVGSVGElement>(null);
   const { size, still } = props;
   const badged = state !== "idle";
-  const count = badgeCount(state, props.count);
 
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- the engine's loop, pointer and observer are external systems
   useEffect(() => {
@@ -188,23 +265,7 @@ function BouilleFace(props: BouilleProps & { pop: boolean }) {
           {state === "error" ? <Shapes shapes={[TEAR]} /> : null}
         </g>
       </g>
-      {state === "idle" ? null : (
-        // Keyed on the state so a new state replays the pop (index.css, off with reduced motion).
-        <g
-          key={state}
-          data-testid="bouille-badge"
-          data-pop={props.pop ? "" : undefined}
-          className="bouille-badge"
-          style={BADGE_ORIGIN}
-        >
-          <circle {...BADGE_CIRCLE} fill={BADGES[state]} />
-          {size < SYMBOL_MIN_SIZE ? null : count === null ? (
-            <Shapes shapes={BADGE_SYMBOLS[state]} />
-          ) : (
-            <text {...BADGE_COUNT}>{count}</text>
-          )}
-        </g>
-      )}
+      <BadgeMark state={state} size={size} count={props.count} pop={props.pop} />
     </svg>
   );
 }

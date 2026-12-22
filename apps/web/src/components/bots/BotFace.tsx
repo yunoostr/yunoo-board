@@ -4,7 +4,7 @@ import { useVisibleThreadShells } from "~/state/entities";
 import { botThreads } from "@yunoo/client-runtime/state/botStatus";
 import { useBotMood } from "../sidebar/useBotMood";
 import { BotAvatar } from "./BotAvatar";
-import { Bouille, type BouilleState } from "./Bouille";
+import { BadgedPicture, Bouille, type BouilleState } from "./Bouille";
 
 /** The bouille of a "yunoo" picture, the uploaded photo otherwise; `state` is its mood. */
 export function BotFace(props: {
@@ -23,13 +23,13 @@ export function BotFace(props: {
       className="shrink-0"
     />
   ) : (
-    <span className="inline-flex shrink-0" style={{ width: props.size, height: props.size }}>
+    <BadgedPicture state={props.state ?? "idle"} size={props.size}>
       <BotAvatar
         environmentId={props.environmentId}
         bot={props.bot}
         className="size-full bg-muted"
       />
-    </span>
+    </BadgedPicture>
   );
 }
 

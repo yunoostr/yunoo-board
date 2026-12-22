@@ -11,7 +11,7 @@ import { Toast } from "../../components/ui/Toast";
 import { Progress } from "../../components/ui/Progress";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
-import { View, type TextInputInstance } from "react-native";
+import { Image, View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText, AppTextInput } from "../../components/ui/AppText";
@@ -38,6 +38,9 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { MOBILE_THEME_IDS } from "../../lib/mobileTheme";
 
 const BOUILLE_SIZES = [24, 40, 96] as const;
+// A stand-in for an uploaded bot photo.
+const CATALOG_PHOTO =
+  Image.resolveAssetSource(require("../../../assets/android-icon-foreground-prod.png"))?.uri ?? "";
 const BOUILLE_STATE_OPTIONS = BOUILLE_STATES.map((value) => ({ value, label: value }));
 const BOUILLE_PLAY_MS = 6000;
 
@@ -325,6 +328,31 @@ export function ComponentCatalogScreen() {
                     state={bouilleState}
                     size={size}
                     tappable={size === 96}
+                  />
+                ))}
+              </View>
+              <AppText className="text-sm text-secondary-foreground">
+                With 3 questions, and with a photo
+              </AppText>
+              <View className="flex-row items-end gap-6">
+                {BOUILLE_SIZES.map((size) => (
+                  <Bouille
+                    key={size}
+                    color={YUNOO_COLORS[3]}
+                    accessory="magnifier"
+                    state={bouilleState}
+                    size={size}
+                    count={3}
+                  />
+                ))}
+                {BOUILLE_SIZES.map((size) => (
+                  <Bouille
+                    key={`photo-${size}`}
+                    color="#000000"
+                    accessory="glasses"
+                    state={bouilleState}
+                    size={size}
+                    imageUri={CATALOG_PHOTO}
                   />
                 ))}
               </View>

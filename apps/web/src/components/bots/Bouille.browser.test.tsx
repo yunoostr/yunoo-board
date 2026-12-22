@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { BOUILLE_ACCESSORIES, BOUILLE_STATES, Bouille } from "./Bouille";
+import { BadgedPicture, BOUILLE_ACCESSORIES, BOUILLE_STATES, Bouille } from "./Bouille";
 import { bouilleEngine } from "./bouilleEngine";
 
 const COLORS = ["#38a8f5", "#3fb8a1", "#f08a3c", "#e5534b", "#e9e4da"];
@@ -160,4 +160,23 @@ it("pops the badge in on a change of state, never on first mount nor with reduce
   expect(badge()).toBeNull();
   await screen.rerender(face("working"));
   expect(badge()!.hasAttribute("data-pop")).toBe(true);
+});
+
+it("gives a photo the same badge, cutting the photo around it", async () => {
+  const photo = (state: "idle" | "waiting" | "error") => (
+    <BadgedPicture state={state} size={24} count={2}>
+      <img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" className="size-full" />
+    </BadgedPicture>
+  );
+  await using screen = await render(photo("idle"));
+  const holder = () => screen.container.querySelector<HTMLElement>("img")!.parentElement!;
+  expect(holder().style.maskImage).toBe("");
+  expect(screen.container.querySelector("[data-testid=bouille-badge]")).toBeNull();
+  await screen.rerender(photo("waiting"));
+  expect(holder().style.maskImage).toContain("radial-gradient");
+  const badge = screen.container.querySelector("[data-testid=bouille-badge]")!;
+  expect(badge.querySelector("text")?.textContent).toBe("2");
+  expect(badge.hasAttribute("data-pop")).toBe(true);
+  await screen.rerender(photo("error"));
+  expect(screen.container.querySelector("[data-testid=bouille-badge] text")).toBeNull();
 });

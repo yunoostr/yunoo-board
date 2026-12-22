@@ -25,9 +25,8 @@ import {
   TEAR,
 } from "@yunoo/client-runtime/bouille/drawing";
 import { type BouillePose, REST_POSE } from "@yunoo/client-runtime/bouille/engine";
-import { Image } from "expo-image";
 import { type ComponentType, type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -36,7 +35,19 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle, Ellipse, G, type GProps, Mask, Path, Rect, Text } from "react-native-svg";
+import Svg, {
+  Circle,
+  ClipPath,
+  Defs,
+  Ellipse,
+  G,
+  type GProps,
+  Image as SvgImage,
+  Mask,
+  Path,
+  Rect,
+  Text,
+} from "react-native-svg";
 
 import { bouilleEngine, createNativeBouille } from "./bouilleEngine";
 
@@ -131,6 +142,37 @@ function CutFace(props: { state: BouilleState; children: ReactNode }) {
 
 const OVERFLOW_VISIBLE = { overflow: "visible" } as const;
 
+/** A bot's photo in a circle, cut around its status badge (`children`). */
+function PhotoFace(props: { uri: string; state: BouilleState; size: number; children: ReactNode }) {
+  const clip = `${useId()}-photo`;
+  return (
+    <Svg
+      viewBox="0 0 100 100"
+      width={props.size}
+      height={props.size}
+      style={OVERFLOW_VISIBLE}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Defs>
+        <ClipPath id={clip}>
+          <Circle cx={50} cy={50} r={50} />
+        </ClipPath>
+      </Defs>
+      <CutFace state={props.state}>
+        <SvgImage
+          href={{ uri: props.uri }}
+          width={100}
+          height={100}
+          preserveAspectRatio="xMidYMid slice"
+          clipPath={`url(#${clip})`}
+        />
+      </CutFace>
+      {props.children}
+    </Svg>
+  );
+}
+
 type BouilleProps = {
   readonly color: string;
   readonly accessory: BouilleAccessory;
@@ -171,26 +213,11 @@ function StillBouille(props: BouilleProps) {
   const badge = <Badge state={state} size={size} count={props.count} />;
 
   if (props.imageUri !== undefined) {
+    // Drawn in the SVG, so the photo is cut around the badge like a bouille.
     return (
-      <View
-        style={{ width: size, height: size }}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        <Image
-          source={{ uri: props.imageUri }}
-          accessibilityIgnoresInvertColors
-          style={{ width: size, height: size, borderRadius: size / 2 }}
-        />
-        <Svg
-          viewBox="0 0 100 100"
-          width={size}
-          height={size}
-          style={{ position: "absolute", ...OVERFLOW_VISIBLE }}
-        >
-          {badge}
-        </Svg>
-      </View>
+      <PhotoFace uri={props.imageUri} state={state} size={size}>
+        {badge}
+      </PhotoFace>
     );
   }
 
