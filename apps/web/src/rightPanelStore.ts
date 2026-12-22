@@ -41,7 +41,6 @@ const RIGHT_PANEL_KINDS = [
   "issue",
   "thread",
   "linked-thread",
-  "workflow-run",
   "bot",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
@@ -125,14 +124,6 @@ export type RightPanelSurface =
   | ThreadSurface
   /** A linked environment's thread, read through `viaEnvironmentId`; it has no thread here. */
   | LinkedThreadSurface
-  /** A run opened on the Workflows page, titled as the run is for its tab. */
-  | {
-      id: `workflow-run:${string}`;
-      kind: "workflow-run";
-      environmentId: string;
-      runId: string;
-      title: string;
-    }
   /** The bot of a bot's chat, first in its panel; titled with the bot's name for its tab. */
   | { id: "bot"; kind: "bot"; botId: BotId; title: string };
 
@@ -157,7 +148,8 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "yunoo:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 17;
+// 18 drops the workflow-run tabs, which nothing opens anymore.
+const RIGHT_PANEL_STORAGE_VERSION = 18;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -222,14 +214,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      | "file"
-      | "terminal"
-      | "pull-request"
-      | "issue"
-      | "thread"
-      | "linked-thread"
-      | "workflow-run"
-      | "bot"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "bot"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -281,14 +266,6 @@ interface RightPanelStoreState {
     },
   ) => void;
   openIssue: (ref: ScopedThreadRef, target: IssueSurfaceTarget) => void;
-  /**
-   * Makes `target` the panel's one tab, in place of the run it held. The panel opens only the
-   * first time; after that it stays as the user left it.
-   */
-  openWorkflowRun: (
-    ref: ScopedThreadRef,
-    target: { environmentId: string; runId: string; title: string },
-  ) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -337,14 +314,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      | "file"
-      | "terminal"
-      | "pull-request"
-      | "issue"
-      | "thread"
-      | "linked-thread"
-      | "workflow-run"
-      | "bot"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "bot"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -375,15 +345,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 const singletonSurface = (
   kind: Exclude<
     RightPanelKind,
-    | "file"
-    | "preview"
-    | "terminal"
-    | "pull-request"
-    | "issue"
-    | "thread"
-    | "linked-thread"
-    | "workflow-run"
-    | "bot"
+    "file" | "preview" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "bot"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -1290,31 +1252,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   ),
                 }
               : next;
-          }),
-        ),
-      openWorkflowRun: (ref, target) =>
-        set((state) =>
-          automaticUpdate(state, scopedThreadKey(ref), (current) => {
-            const surface = {
-              id: `workflow-run:${target.environmentId}:${target.runId}`,
-              kind: "workflow-run",
-              ...target,
-            } as const;
-            const [shown] = current.surfaces;
-            if (
-              current.surfaces.length === 1 &&
-              shown?.kind === "workflow-run" &&
-              shown.id === surface.id &&
-              shown.title === surface.title
-            ) {
-              return current;
-            }
-            return {
-              ...current,
-              isOpen: current.isOpen || current.surfaces.length === 0,
-              activeSurfaceId: surface.id,
-              surfaces: [surface],
-            };
           }),
         ),
       setPullRequestDetailTab: (ref, surfaceId, detailTab) =>
