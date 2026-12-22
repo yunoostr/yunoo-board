@@ -11,10 +11,18 @@ const earlier = "11111111-1111-1111-1111-111111111111";
 const fresh = "22222222-2222-2222-2222-222222222222";
 
 // `vp exec eas`: build:list prints FAKE_LIST, each build:view prints the next line of
-// FAKE_VIEWS, and build prints a new build. Every call is logged to FAKE_LOG.
+// FAKE_VIEWS, and build prints a new build. `vp exec expo config` fails with FAKE_CONFIG_ERROR
+// when it is set. Every call is logged to FAKE_LOG.
 const fakeVp = `#!/usr/bin/env bash
 set -euo pipefail
-[[ $1 == exec && $2 == eas ]] || exit 2
+[[ $1 == exec ]] || exit 2
+if [[ $2 == expo ]]; then
+  echo "$3 APP_VARIANT=\${APP_VARIANT:-} YUNOO_IOS_SIGNED_BUILD=\${YUNOO_IOS_SIGNED_BUILD:-}" >> "$FAKE_LOG"
+  [[ -z \${FAKE_CONFIG_ERROR:-} ]] || { echo "$FAKE_CONFIG_ERROR" >&2; exit 1; }
+  echo '{}'
+  exit 0
+fi
+[[ $2 == eas ]] || exit 2
 shift 2
 echo "$*" >> "$FAKE_LOG"
 case $1 in
@@ -30,7 +38,11 @@ esac
 
 type Build = { readonly id: string; readonly message: string; readonly status: string };
 
-const runBuild = (builds: ReadonlyArray<Build>, views: ReadonlyArray<string> = []) => {
+const runBuild = (
+  builds: ReadonlyArray<Build>,
+  views: ReadonlyArray<string> = [],
+  configError = "",
+) => {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "yunoo-mobile-build-"));
   try {
     NodeFS.writeFileSync(NodePath.join(root, "vp"), fakeVp, { mode: 0o755 });
@@ -39,6 +51,7 @@ const runBuild = (builds: ReadonlyArray<Build>, views: ReadonlyArray<string> = [
     const result = NodeChildProcess.spawnSync(
       NodePath.join(repoRoot, ".github/scripts/release-mobile-build.sh"),
       {
+        cwd: NodePath.join(repoRoot, "apps/mobile"),
         encoding: "utf8",
         env: {
           ...process.env,
@@ -49,15 +62,19 @@ const runBuild = (builds: ReadonlyArray<Build>, views: ReadonlyArray<string> = [
           FAKE_LIST: JSON.stringify(builds),
           FAKE_VIEWS: NodePath.join(root, "views"),
           FAKE_LOG: log,
+          FAKE_CONFIG_ERROR: configError,
         },
       },
     );
-    expect(result.status, result.stderr).toBe(0);
-    const calls = NodeFS.readFileSync(log, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => line.split(" ")[0]);
-    return { id: result.stdout.trim(), calls };
+    if (configError === "") expect(result.status, result.stderr).toBe(0);
+    const lines = NodeFS.readFileSync(log, "utf8").trim().split("\n");
+    return {
+      id: result.stdout.trim(),
+      calls: lines.map((line) => line.split(" ")[0]),
+      lines,
+      status: result.status,
+      stderr: result.stderr,
+    };
   } finally {
     NodeFS.rmSync(root, { recursive: true, force: true });
   }
@@ -91,11 +108,25 @@ it("builds again when the build it waited for failed", () => {
     ["ERRORED"],
   );
   expect(id).toBe(fresh);
-  expect(calls).toEqual(["build:list", "build:view", "build"]);
+  expect(calls).toEqual(["build:list", "build:view", "config", "build"]);
 });
 
 it("builds when no build carries the marker, or only failed ones", () => {
   const { id, calls } = runBuild([{ id: earlier, message: marker, status: "CANCELED" }]);
   expect(id).toBe(fresh);
-  expect(calls).toEqual(["build:list", "build"]);
+  expect(calls).toEqual(["build:list", "config", "build"]);
+});
+
+it("loads the app config with the testflight profile's env before building", () => {
+  const { lines } = runBuild([]);
+  expect(lines).toContain("config APP_VARIANT=preview YUNOO_IOS_SIGNED_BUILD=1");
+});
+
+// eas-cli hides expo's error behind "expo config --json exited with non-zero code: 1".
+it("shows expo's own error and starts no build when the app config throws", () => {
+  const error = "YUNOO_APPLE_TEAM_ID must be an Apple Developer Team ID";
+  const { status, stderr, calls } = runBuild([], [], error);
+  expect(status).not.toBe(0);
+  expect(stderr).toContain(error);
+  expect(calls).toEqual(["build:list", "config"]);
 });
