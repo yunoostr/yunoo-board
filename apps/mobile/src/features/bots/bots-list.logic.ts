@@ -311,46 +311,6 @@ export function buildBotsListItems(
       ];
 }
 
-export type BotLine = "working" | "waiting" | "error" | "offline" | "rest";
-
-/** What leads the second line of a row; a resting bot, or one that just finished, shows nothing. */
-export function botLine(bot: Pick<DirectoryBot, "mood" | "away">): BotLine {
-  if (bot.away) return "offline";
-  switch (bot.mood) {
-    case "working":
-    case "waiting":
-    case "error":
-      return bot.mood;
-    case "idle":
-    case "done":
-      return "rest";
-  }
-}
-
 /** The face stops and fades while what it shows may be out of date. */
 export const botFaceIsStale = (bot: Pick<DirectoryBot, "offline" | "fromCache">) =>
   bot.offline || bot.fromCache;
-
-const startOfDay = (time: number) => {
-  const day = new Date(time);
-  day.setHours(0, 0, 0, 0);
-  return day.getTime();
-};
-
-/** "10:42" today, then yesterday, the weekday for the last week, the date beyond. */
-export function formatBotTime(input: {
-  readonly at: string;
-  readonly now: number;
-  readonly locale: string;
-  readonly yesterday: string;
-}): string {
-  const at = Date.parse(input.at);
-  if (Number.isNaN(at)) return "";
-  const days = Math.round((startOfDay(input.now) - startOfDay(at)) / 86_400_000);
-  const format = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(input.locale, options).format(at);
-  if (days <= 0) return format({ hour: "numeric", minute: "2-digit" });
-  if (days === 1) return input.yesterday;
-  if (days < 7) return format({ weekday: "short" });
-  return format({ day: "numeric", month: "short" });
-}

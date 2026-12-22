@@ -20792,13 +20792,37 @@
   "30926fb78ab7cdc4": ["Väntar på ", ["names"]],
   "0c87009eb7a34e58": ["Dölj trådarna under ", ["title"]],
   "896fb9661bf29a60": ["Visa trådarna under ", ["title"]],
+  "df477f3387ddf517": "Arbetar",
+  "c7ea26b0260c41e1": "Din tur",
+  "f28b7cfb26d035da": "Fel",
   "8e53f863bd2d81cd": ["Ta bort från ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Fel, ", ["count"], " väntar på dig"],
   "98dcbd6627771439": [["count"], " väntar på dig"],
-  "392d55c0263a56fb": [["name"], ": ", ["count"], " väntar på dig"],
+  "df4c0c75da49309b": "I går",
   "c5c0b8034990687e": ["Visa ", ["name"], "s uppgifter"],
   "1d0b50b4adbb1bce": ["Dölj ", ["name"], "s uppgifter"],
+  "392d55c0263a56fb": [["name"], ": ", ["count"], " väntar på dig"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Dölj ", ["count"], " klar tråd"],
+        "other": ["Dölj ", ["count"], " klara trådar"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " klar tråd"],
+        "other": [["count"], " klara trådar"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Bots i ", ["project"]],
   "5d951bbad16901a1": "Fäst",
   "0eea71d7a78ba91a": "Ingen här",

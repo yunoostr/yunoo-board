@@ -22393,13 +22393,41 @@
   "30926fb78ab7cdc4": ["Czeka na ", ["names"]],
   "0c87009eb7a34e58": ["Ukryj wątki pod ", ["title"]],
   "896fb9661bf29a60": ["Pokaż wątki pod ", ["title"]],
+  "df477f3387ddf517": "Działające",
+  "c7ea26b0260c41e1": "Twoja kolej",
+  "f28b7cfb26d035da": "Błąd",
   "8e53f863bd2d81cd": ["Usuń z ", ["project"]],
   "0ca627f8e754f475": "No group",
   "6eea0cf876fe5637": ["Błąd, ", ["count"], " czeka na Ciebie"],
   "98dcbd6627771439": [["count"], " czeka na Ciebie"],
-  "392d55c0263a56fb": [["name"], ": ", ["count"], " czeka na Ciebie"],
+  "df4c0c75da49309b": "Wczoraj",
   "c5c0b8034990687e": ["Pokaż zadania: ", ["name"]],
   "1d0b50b4adbb1bce": ["Ukryj zadania: ", ["name"]],
+  "392d55c0263a56fb": [["name"], ": ", ["count"], " czeka na Ciebie"],
+  "903ca3dbf374acf1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ukryj ", ["count"], " zakończony wątek"],
+        "few": ["Ukryj ", ["count"], " zakończone wątki"],
+        "many": ["Ukryj ", ["count"], " zakończonych wątków"],
+        "other": ["Ukryj ", ["count"], " zakończonych wątków"]
+      }
+    ]
+  ],
+  "fcc46b37f286edd6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " zakończony wątek"],
+        "few": [["count"], " zakończone wątki"],
+        "many": [["count"], " zakończonych wątków"],
+        "other": [["count"], " zakończonych wątków"]
+      }
+    ]
+  ],
   "98e18d5b164f4855": ["Boty projektu ", ["project"]],
   "5d951bbad16901a1": "Przypięty",
   "0eea71d7a78ba91a": "Nikogo tu nie ma",

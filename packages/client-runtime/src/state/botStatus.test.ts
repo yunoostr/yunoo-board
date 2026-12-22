@@ -10,6 +10,7 @@ import {
   InboxItem,
   type YunooIssueActor,
 } from "@yunoo/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -25,6 +26,11 @@ import {
   summarizeBotThreads,
   taskStatusThread,
   withoutBotMainChats,
+  botLine,
+  botLineMessage,
+  formatBotTime,
+  isTaskOngoing,
+  latestBotMessage,
   withoutBotThreads,
 } from "./botStatus.ts";
 
@@ -645,5 +651,125 @@ describe("withoutBotThreads", () => {
       thread("plain"),
     ];
     expect(ids(withoutBotThreads(shells, null))).toEqual(["pinned", "plain"]);
+  });
+});
+
+describe("botLine", () => {
+  it("leads with the state, and says offline over any state once the machine is away", () => {
+    expect(botLine({ mood: "working", away: false })).toBe("working");
+    expect(botLine({ mood: "waiting", away: false })).toBe("waiting");
+    expect(botLine({ mood: "error", away: false })).toBe("error");
+    expect(botLine({ mood: "idle", away: false })).toBe("rest");
+    expect(botLine({ mood: "done", away: false })).toBe("rest");
+    expect(botLine({ mood: "working", away: true })).toBe("offline");
+  });
+});
+
+describe("botLineMessage", () => {
+  it("shows the last message on one line, else the role when no state leads", () => {
+    expect(botLineMessage({ message: "Done.\n\nAll  green", role: "Tests", hasLead: true })).toBe(
+      "Done. All green",
+    );
+    expect(botLineMessage({ message: null, role: " Tests ", hasLead: false })).toBe("Tests");
+    expect(botLineMessage({ message: "  ", role: "Tests", hasLead: true })).toBe("");
+  });
+});
+
+describe("latestBotMessage", () => {
+  const thread = (text: string | null, at: string) =>
+    ({
+      source: {
+        latestVisibleMessage:
+          text === null
+            ? null
+            : { text, role: "assistant", updatedAt: DateTime.makeUnsafe(at), id: "m" },
+      },
+    }) as never;
+
+  it("picks the newest message across the bot's threads", () => {
+    expect(
+      latestBotMessage([
+        thread("older", "2026-12-22T10:00:00.000Z"),
+        thread(null, "2026-12-22T12:00:00.000Z"),
+        thread("newer", "2026-12-22T11:00:00.000Z"),
+      ]),
+    ).toEqual({ text: "newer", role: "assistant", at: "2026-12-22T11:00:00.000Z" });
+    expect(latestBotMessage([])).toBeNull();
+  });
+});
+
+describe("formatBotTime", () => {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const local = (day: number, hours: number, minutes: number) =>
+    DateTime.makeZonedUnsafe(`2026-12-${pad(day)}T${pad(hours)}:${pad(minutes)}:00`, {
+      timeZone: DateTime.zoneMakeLocal(),
+      adjustForTimeZone: true,
+    });
+  const now = DateTime.toEpochMillis(local(20, 12, 0));
+  const at = (day: number, hour = 10, minute = 42) => DateTime.formatIso(local(day, hour, minute));
+  const format = (when: string, locale = "fr") =>
+    formatBotTime({ at: when, now, locale, yesterday: "hier" });
+
+  it("shows the time today, then yesterday, the weekday, then the date", () => {
+    expect(format(at(20))).toBe("10:42");
+    expect(format(at(19, 23, 59))).toBe("hier");
+    expect(format(at(15))).toBe("mar.");
+    expect(format(at(1))).toBe("1 déc.");
+  });
+
+  it("follows the locale", () => {
+    expect(format(at(20), "en")).toBe("10:42 AM");
+    expect(format(at(15), "en")).toBe("Tue");
+  });
+
+  it("shows nothing for a date it cannot read", () => {
+    expect(format("")).toBe("");
+  });
+
+  // regression: the zone was read once at load, so a machine that travelled kept the old "yesterday"
+  it("follows the zone the machine is in now, not the one it started in", () => {
+    const previous = process.env.TZ;
+    const at = "2026-12-20T03:00:00.000Z";
+    const now = Date.parse("2026-12-20T12:00:00.000Z");
+    const read = () => formatBotTime({ at, now, locale: "fr", yesterday: "hier" });
+    try {
+      process.env.TZ = "Europe/Paris";
+      expect(read()).toBe("4:00");
+      // The same instants, 9 hours west: the thread spoke the evening before.
+      process.env.TZ = "America/Los_Angeles";
+      expect(read()).toBe("hier");
+      process.env.TZ = "Europe/Paris";
+      expect(read()).toBe("4:00");
+    } finally {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    }
+  });
+});
+
+describe("isTaskOngoing", () => {
+  const thread = (fields: object = {}) =>
+    ({
+      hasPendingApprovals: false,
+      hasPendingUserInput: false,
+      pendingSubagentRequest: false,
+      latestRun: null,
+      runtime: null,
+      ...fields,
+    }) as never;
+  const task = (main: object, ...children: object[]) =>
+    ({
+      thread: thread(main),
+      children: children.map(thread),
+      dimmed: false,
+      orphan: null,
+    }) as never;
+
+  it("keeps a task that waits, fails or waits on a bot, and folds one that finished", () => {
+    expect(isTaskOngoing(task({ hasPendingApprovals: true }), false)).toBe(true);
+    expect(isTaskOngoing(task({ latestRun: { status: "failed" } }), false)).toBe(true);
+    expect(isTaskOngoing(task({}, { hasPendingUserInput: true }), false)).toBe(true);
+    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), true)).toBe(true);
+    expect(isTaskOngoing(task({ latestRun: { status: "completed" } }), false)).toBe(false);
   });
 });

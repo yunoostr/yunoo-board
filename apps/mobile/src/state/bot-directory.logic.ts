@@ -4,6 +4,7 @@ import {
   botMood,
   botMoodExpiresAt,
   botThreads,
+  latestBotMessage,
   needsDecision,
   withoutBotThreads,
 } from "@yunoo/client-runtime/state/botStatus";
@@ -18,7 +19,6 @@ import {
   isListedThreadLineage,
   type OrchestrationV2LatestVisibleMessageSummary,
 } from "@yunoo/contracts";
-import * as DateTime from "effect/DateTime";
 
 const NO_LAYOUT: BotLayout = { ungrouped: [], groups: [] };
 
@@ -105,13 +105,7 @@ export function directoryBot(
 ): DirectoryBot {
   const own = botThreads(shells, environment.environmentId, bot.id);
   const threads = environment.offline ? own.map(lastKnown) : own;
-  let latest: DirectoryBot["latestMessage"] = null;
-  for (const thread of threads) {
-    const message = thread.source.latestVisibleMessage;
-    if (message === null) continue;
-    const at = DateTime.formatIso(message.updatedAt);
-    if (latest === null || at > latest.at) latest = { text: message.text, role: message.role, at };
-  }
+  const latest = latestBotMessage(threads);
   let activityAt: string | null = null;
   for (const thread of threads) {
     if (activityAt === null || thread.updatedAt > activityAt) activityAt = thread.updatedAt;

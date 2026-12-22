@@ -174,9 +174,13 @@ async function hydrateClientSettings(): Promise<void> {
           ...DEFAULT_CLIENT_SETTINGS,
           ...(migrated ?? persistedSettings),
         });
-        // Saved now, so the notice shows once even if nothing else changes before the next start.
+        // Saved soon, so the notice shows once even if nothing else changes before the next start.
+        // Not awaited: a write that never returns must not keep the settings from being ready. The
+        // queue keeps it before any later write, and it saves the snapshot of its turn.
         if (migrated) {
-          await defaultClientSettingsPersistence(getClientSettingsSnapshot()).catch((error) => {
+          void enqueueClientSettingsPersistence(() =>
+            defaultClientSettingsPersistence(getClientSettingsSnapshot()),
+          ).catch((error) => {
             console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} migration persist failed`, {
               operation: "migrate",
               ...safeErrorLogAttributes(error),
@@ -213,12 +217,22 @@ async function hydrateClientSettings(): Promise<void> {
 function refreshClientSettingsFromOtherTab(): void {
   void enqueueClientSettingsPersistence(async () => {
     const persistedSettings = await ensureLocalApi().persistence.getClientSettings();
-    if (persistedSettings) {
-      replaceClientSettingsSnapshot({
-        ...DEFAULT_CLIENT_SETTINGS,
-        ...(migrateClientSettings(persistedSettings) ?? persistedSettings),
-      });
+    if (!persistedSettings) return;
+    if (persistedSettings.sidebarBotThreadsInListEnabled === undefined) {
+      replaceClientSettingsSnapshot({ ...DEFAULT_CLIENT_SETTINGS, ...persistedSettings });
+      return;
     }
+    // A tab still on the old version wrote the old key, and dropped the sidebar mode it does not
+    // know: this tab's mode wins, and goes back to storage without the old key.
+    const current = getClientSettingsSnapshot();
+    const repaired: ClientSettings = {
+      ...DEFAULT_CLIENT_SETTINGS,
+      ...Struct.omit(persistedSettings, ["sidebarBotThreadsInListEnabled"]),
+      sidebarMode: current.sidebarMode,
+      sidebarModeNoticePending: current.sidebarModeNoticePending,
+    };
+    replaceClientSettingsSnapshot(repaired);
+    await defaultClientSettingsPersistence(repaired);
   }).catch((error) => {
     console.error(`${CLIENT_SETTINGS_PERSISTENCE_ERROR_SCOPE} refresh failed`, {
       operation: "refresh",
