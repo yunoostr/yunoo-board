@@ -2661,19 +2661,23 @@
     ["appVersion"],
     "."
   ],
-  "b3ac135e9054ab6b": "Ce client nécessite un serveur plus récent. Mettez à jour Yunoo sur host pour vous connecter.",
+  "b3ac135e9054ab6b": [
+    "Ce client nécessite un serveur plus récent. Mettez à jour Yunoo sur ",
+    ["host"],
+    " pour vous connecter."
+  ],
   "061db4286660c980": "Cet appareil est hors ligne",
-  "74d8573a8543fd2f": "host utilise une ancienne version de Yunoo",
+  "74d8573a8543fd2f": [["host"], " utilise une ancienne version de Yunoo"],
   "1264a8595d7f54c0": "L’horloge de cet appareil est décalée",
   "4b3c32488aeb6888": ["La session de cet appareil sur ", ["host"], " a expiré"],
   "4f999b756625e3c9": ["L’accès de cet appareil à ", ["host"], " a été révoqué"],
-  "4247e56bdaf0d7ae": "Yunoo sur host n’a pas reçu la connexion de cet appareil",
+  "4247e56bdaf0d7ae": ["Yunoo sur ", ["host"], " n’a pas reçu la connexion de cet appareil"],
   "0e7c41f9168ff3d4": "Cet appareil n’a pas pu préparer la connexion",
   "99764ff16fb386f2": ["Cet appareil n’a pas la permission d’accéder à ", ["host"]],
-  "c9c7f30739784086": "Yunoo sur host n’a pas accepté cet appareil",
-  "63d4e2375b0b38d2": "Yunoo sur host n’a pas répondu",
+  "c9c7f30739784086": ["Yunoo sur ", ["host"], " n’a pas accepté cet appareil"],
+  "63d4e2375b0b38d2": ["Yunoo sur ", ["host"], " n’a pas répondu"],
   "6520b87d8bea2840": "Connectez cet appareil à Internet. Yunoo se reconnecte tout seul.",
-  "71da5e81c24307d8": "Mettez à jour Yunoo sur host.",
+  "71da5e81c24307d8": ["Mettez à jour Yunoo sur ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Activez la date et l’heure automatiques sur cet appareil et sur ",
     ["host"],
@@ -2720,10 +2724,10 @@
     ["host"],
     "."
   ],
-  "71ac62b3ca816eb4": "Vérifiez que Yunoo est lancé sur host.",
+  "71ac62b3ca816eb4": ["Vérifiez que Yunoo est lancé sur ", ["host"], "."],
   "908211dc25baaa25": "Réessayez. Si l’échec persiste, copiez les diagnostics.",
   "d794ec1b0592d85a": "Cet appareil",
-  "b035806eb682b7bf": "Yunoo sur host",
+  "b035806eb682b7bf": ["Yunoo sur ", ["host"]],
   "19525502f7f9d83d": "Cause",
   "142615b813f083e3": "Statut HTTP",
   "5097e97ca9105f0b": "Tentatives",
@@ -2739,7 +2743,13 @@
     ["connectionId"],
     " ne sont pas disponibles."
   ],
-  "543230cd5c955ce8": "Cette adresse exécute désormais une autre installation de Yunoo (actual, et non expected). Supprimez cette connexion et ajoutez-la à nouveau.",
+  "543230cd5c955ce8": [
+    "Cette adresse exécute désormais une autre installation de Yunoo (",
+    ["actual"],
+    ", et non ",
+    ["expected"],
+    "). Supprimez cette connexion et ajoutez-la à nouveau."
+  ],
   "57b997ea239b01eb": "L’environnement n’a reçu aucun identifiant pour cette requête.",
   "4e35f20768655e8d": "La session de l’environnement a expiré.",
   "3db2fe8775c0c11c": "La session de l’environnement a été révoquée.",
@@ -2763,7 +2773,7 @@
     ],
     ")."
   ],
-  "790d9be983ec4f71": "Yunoo sur host était trop occupé pour répondre.",
+  "790d9be983ec4f71": ["Yunoo sur ", ["host"], " était trop occupé pour répondre."],
   "8abbb805af80b2a5": "Les informations d’appairage ne sont pas valides.",
   "f0d1a3ad1f6a872f": [
     "Cette adresse mène à ",
@@ -4271,7 +4281,8 @@
   ],
   "5d7b625b7475ff49": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Fils Yunoo créés",
         "declined": "Refus de créer des fils Yunoo",
@@ -4284,7 +4295,8 @@
   ],
   "7949409d41cf7d47": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Fil Yunoo démarré",
         "declined": "Refus de démarrer un fil Yunoo",
@@ -4297,7 +4309,8 @@
   ],
   "ab9db860439d5e25": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Fils Yunoo listés",
         "declined": "Refus de lister les fils Yunoo",
@@ -4310,7 +4323,8 @@
   ],
   "c4dcbdbf48b7c4de": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Fil Yunoo lu",
         "declined": "Refus de lire un fil Yunoo",
@@ -4323,7 +4337,8 @@
   ],
   "43507ccd783adacc": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Envoyé vers un fil Yunoo",
         "declined": "Refus d’envoyer vers un fil Yunoo",
@@ -4336,7 +4351,8 @@
   ],
   "e6395bf82fdb5e5b": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Fil Yunoo attendu",
         "declined": "Refus d’attendre un fil Yunoo",
@@ -4377,7 +4393,8 @@
   ],
   "e8e25ae31404fdaf": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Interruption d’un fil Yunoo demandée",
         "declined": "Refus d’interrompre un fil Yunoo",
@@ -5034,7 +5051,8 @@
   ],
   "395ec1d8781cabb6": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Métadonnées du fil Yunoo mises à jour",
         "declined": "Refus de mettre à jour les métadonnées d’un fil Yunoo",
@@ -5473,12 +5491,20 @@
   "b6696b946a92478c": [["name"], " (configuration, à la clôture)"],
   "28876a1af0f91aaf": [["name"], " (configuration)"],
   "88cabe9d3d76aa3c": [["name"], " (à la clôture)"],
-  "2a3a75c337486aca": "Ce prompt dépasse maxLength caractères, Yunoo ne l’a donc pas ouvert.",
+  "2a3a75c337486aca": [
+    "Ce prompt dépasse ",
+    ["maxLength"],
+    " caractères, Yunoo ne l’a donc pas ouvert."
+  ],
   "02e2fab795b560d0": "Ce prompt ne contenait que des caractères masqués, il est peut-être malveillant. Yunoo ne l’a pas ouvert.",
   "0d2b7323eeecfbc1": "Ce lien désigne une pull request que Yunoo ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "7413a8d591456ba0": "Ce lien désigne un dépôt que Yunoo ne peut pas lire.",
-  "8c935875d6263834": "Une fois l’enregistrement arrêté, environment l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. Yunoo demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité.",
+  "8c935875d6263834": [
+    "Une fois l’enregistrement arrêté, ",
+    ["environment"],
+    " l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. Yunoo demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité."
+  ],
   "3dddfb8a85fbfab9": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -8246,7 +8272,18 @@
     ["label"],
     ", une autre machine. Ajoutez-la plutôt comme environnement à part entière."
   ],
-  "610935ca1ed1fe87": "label exécute Yunoo serverVersion, mais cette app desktop est en appVersion, et ce serveur n’a pas pu accepter l’appairage. Redémarrez le serveur Yunoo sur label pour qu’il exécute appVersion, puis réessayez.",
+  "610935ca1ed1fe87": [
+    ["label"],
+    " exécute Yunoo ",
+    ["serverVersion"],
+    ", mais cette app desktop est en ",
+    ["appVersion"],
+    ", et ce serveur n’a pas pu accepter l’appairage. Redémarrez le serveur Yunoo sur ",
+    ["label"],
+    " pour qu’il exécute ",
+    ["appVersion"],
+    ", puis réessayez."
+  ],
   "584160a2f4e6cbc8": [
     "Impossible de charger l’identifiant principal de l’app desktop : ",
     ["cause"]
@@ -9771,7 +9808,7 @@
   "ec21b232e0eacd4a": "Se connecter",
   "7833bb766b06f6d4": "Ne plus demander",
   "03266c0790a8be16": ["Connecté à ", ["server"]],
-  "de91920782c806f0": "server nécessite une connexion dans Yunoo",
+  "de91920782c806f0": [["server"], " nécessite une connexion dans Yunoo"],
   "40444c5493b45927": "L'agent a besoin de cette connexion pour utiliser le serveur. Vous la terminerez dans votre navigateur.",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "2281dc87b05d4a4c": "Démarrage de la connexion…",
@@ -13017,7 +13054,8 @@
   "cd186c9e57ca07aa": ["Modèle ", ["model"]],
   "2fcaa7785c791fe8": [
     [
-      "countplural",
+      "count",
+      "plural",
       {
         "one": [
           "Yunoo a supprimé ",
@@ -15945,7 +15983,7 @@
   "73e395d4cb08ad28": "Installation de Codex.",
   "2d911c334e9f2a0d": "Vérification de Codex.",
   "cbbe7293960a5d6f": ["Utilise votre Codex installé · v", ["version"], "."],
-  "b9bc51bc859a2538": "Géré par Yunoo · vversion.",
+  "b9bc51bc859a2538": ["Géré par Yunoo · v", ["version"], "."],
   "ce84e0c74d921247": "Utilise votre Codex installé.",
   "c49ebd5138bae7a1": "Géré par Yunoo.",
   "20798b570d7b0b00": "Yunoo télécharge et gère Codex pour vous.",
@@ -16203,9 +16241,13 @@
   "60edca873aeab5aa": "Ces bases de données occupent encore l’espace libéré par le nettoyage de l’historique. Lancez la commande sur chaque machine pour le récupérer. Elle redémarre le service en arrière-plan. Quittez d’abord l’app de bureau si elle héberge l’environnement.",
   "63e94f9165c2d8be": [["amount"], " sur ", ["environment"]],
   "5e566004b35a229c": ["Récupération de ", ["amount"], " sur ", ["environment"]],
-  "d6585091c8c82ce5": "Yunoo y redémarre et revient dans environ minutes min.",
+  "d6585091c8c82ce5": ["Yunoo y redémarre et revient dans environ ", ["minutes"], " min."],
   "891e6a0042a5823d": ["Impossible de récupérer l’espace sur ", ["environment"]],
-  "75bce3502b8770d8": "Redémarre Yunoo sur cette machine. Il sera hors ligne pendant environ minutes min.",
+  "75bce3502b8770d8": [
+    "Redémarre Yunoo sur cette machine. Il sera hors ligne pendant environ ",
+    ["minutes"],
+    " min."
+  ],
   "127d03b4d22e1c7e": ["La dernière tentative a échoué : ", ["reason"]],
   "2b083cdcf213ce2f": "Récupérer",
   "32441d85d8403ba4": "Copier la commande",
@@ -17223,7 +17265,11 @@
     " prend fin aussi s’il répond."
   ],
   "0c2beb684fd0c722": [["label"], " n’a pas répondu"],
-  "662ffe768cee9bb4": "Révoquez « yunoo · … » dans Partage et accès sur label pour y fermer aussi la session.",
+  "662ffe768cee9bb4": [
+    "Révoquez « yunoo · … » dans Partage et accès sur ",
+    ["label"],
+    " pour y fermer aussi la session."
+  ],
   "135dc50eb50cd920": "Impossible d’oublier l’association",
   "130e51beb6cf5aad": "Associer un environnement",
   "122c3e355699e69d": "Les agents d’ici pourront alors lancer des fils là-bas, leur envoyer des messages et les attendre. L’association apparaît sous Clients autorisés dans Partage et accès de cet environnement, où elle peut être révoquée.",
@@ -17253,12 +17299,12 @@
   "d4a54e392cc7b9aa": [["server"], " ajouté"],
   "f59c4eab59b5c8dd": "Ajouter un serveur MCP",
   "d3262164682ff1f5": ["Modifier ", ["server"]],
-  "c345db6c722a6da6": "Ajouter server à Yunoo",
+  "c345db6c722a6da6": ["Ajouter ", ["server"], " à Yunoo"],
   "dbb90b89a7c202b2": "Comment Yunoo le joint",
   "b9c4c7d3dfe7987e": "Enregistrement du client",
   "e97d4e7821636f8b": "Enregistré. Saisissez une valeur pour le remplacer.",
   "29dd981bf838aad1": "Seulement si le client en a un",
-  "7d030822cb5c903d": "Yunoo ne conserve pas ces réglages : settings.",
+  "7d030822cb5c903d": ["Yunoo ne conserve pas ces réglages : ", ["settings"], "."],
   "be21b2f58d2e4c60": "Nom de l’en-tête",
   "1894118c5ac15892": "Nom de la variable",
   "3bcdb4aa83c99ebf": "Valeur",
@@ -19283,7 +19329,7 @@
   "7c4ba57761477cff": "Impossible d’autoriser la capture du texte des apps",
   "f39eb68f8fe1edc6": "Impossible de vérifier ce raccourci.",
   "33de3826e1268c6a": "Appuyez sur votre raccourci. Esc pour annuler.",
-  "7e7469b3dee2bf78": "Yunoo utilise déjà ce raccourci pour « command ».",
+  "7e7469b3dee2bf78": ["Yunoo utilise déjà ce raccourci pour « ", ["command"], " »."],
   "eb34ce091b425e55": "Vérification du raccourci…",
   "8babdbdd84de9c84": "Prêt à enregistrer.",
   "3f6cbae9912730a2": "Essayez un raccourci comme Ctrl+Shift+2.",
@@ -21078,7 +21124,11 @@
   "20de429f218cecde": [["name"], " est surchargé"],
   "cc68f10e6c5a1150": "Les agents attendent sans cesse que le système libère de la mémoire, ils peuvent donc cesser de répondre. Arrêter le plus gros agent aide les autres.",
   "86bfd4007360f1b2": "Les agents échouent une fois le disque plein. Supprimez les worktrees dont vous n’avez plus besoin.",
-  "1cdb3a7992e017f5": "Il reste free là où Yunoo conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin.",
+  "1cdb3a7992e017f5": [
+    "Il reste ",
+    ["free"],
+    " là où Yunoo conserve ses données et ses worktrees. Les agents échouent une fois l’espace plein. Supprimez les worktrees dont vous n’avez plus besoin."
+  ],
   "79c1175191d93fb9": "Le travail attend un processeur libre la plupart du temps, les agents et les builds sont donc lents.",
   "a6932d527b6e3772": "Le travail attend la plupart du temps des lectures et écritures disque, les agents sont donc lents.",
   "3bcac46e6636e88c": [

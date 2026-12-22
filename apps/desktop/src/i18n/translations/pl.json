@@ -11,7 +11,12 @@
   "2a1bb6d6e945a5e9": "Skopiuj szczegóły",
   "36376190a4b2e0fa": "Zakończ",
   "8ac85f6f6b935f15": "Serwer nie zwrócił żadnych komunikatów.",
-  "04fd0d9829ddceee": "Wersja version. Yunoo spróbuje ponownie w tle. Dzienniki: logDir",
+  "04fd0d9829ddceee": [
+    "Wersja ",
+    ["version"],
+    ". Yunoo spróbuje ponownie w tle. Dzienniki: ",
+    ["logDir"]
+  ],
   "4f12f349194f1c68": "Backend WSL nadal jest niedostępny",
   "c973a2d6de7e9f96": "Przy tym uruchomieniu Yunoo użyje backendu Windows i spróbuje ponownie z WSL przy następnym starcie aplikacji.",
   "1d2cdba7f33a334f": "Nie udało się uruchomić backendu WSL",

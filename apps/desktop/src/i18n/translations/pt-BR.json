@@ -11,7 +11,12 @@
   "2a1bb6d6e945a5e9": "Copiar detalhes",
   "36376190a4b2e0fa": "Encerrar",
   "8ac85f6f6b935f15": "O servidor não gerou saída.",
-  "04fd0d9829ddceee": "Versão version. O Yunoo tenta novamente em segundo plano. Logs: logDir",
+  "04fd0d9829ddceee": [
+    "Versão ",
+    ["version"],
+    ". O Yunoo tenta novamente em segundo plano. Logs: ",
+    ["logDir"]
+  ],
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "c973a2d6de7e9f96": "O Yunoo vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",

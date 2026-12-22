@@ -222,10 +222,13 @@
   "82bcca755b3375da": "Tunel podglądu jest tam wyłączony, więc jego lokalne serwery otwierają się tylko w przesyłanej przeglądarce.",
   "02149a5e94cf92b9": "To urządzenie nie może otwierać stron localhost",
   "01e9eeba94f16e47": [["reason"], " Nadal możesz używać przesyłanej przeglądarki dla tej karty."],
-  "b6359402cd7b387d": "Zaktualizuj Yunoo na environment",
+  "b6359402cd7b387d": ["Zaktualizuj Yunoo na ", ["environment"]],
   "75468727bc97f171": ["Brak połączenia z ", ["environment"]],
   "ef0966762e0bc8a2": ["Nie można połączyć się z ", ["host"]],
-  "56b8256f3d7da648": "environment uruchamia wersję Yunoo, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie.",
+  "56b8256f3d7da648": [
+    ["environment"],
+    " uruchamia wersję Yunoo, która nie może otwierać swoich stron localhost na tym urządzeniu. Zaktualizuj ją tam, a następnie spróbuj ponownie."
+  ],
   "e0024a2eaf9b5531": [
     "Strony na localhoście ",
     ["environment"],
@@ -553,7 +556,11 @@
   "20de429f218cecde": [["name"], " jest przeciążona"],
   "cc68f10e6c5a1150": "Agenci ciągle czekają, aż system zwolni pamięć, więc mogą przestać odpowiadać. Zatrzymanie największego agenta pomoże pozostałym.",
   "86bfd4007360f1b2": "Gdy dysk się zapełni, agenci przestaną działać. Usuń niepotrzebne worktree.",
-  "1cdb3a7992e017f5": "Zostało free tam, gdzie Yunoo trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree.",
+  "1cdb3a7992e017f5": [
+    "Zostało ",
+    ["free"],
+    " tam, gdzie Yunoo trzyma dane i worktree. Gdy miejsce się skończy, agenci przestaną działać. Usuń niepotrzebne worktree."
+  ],
   "79c1175191d93fb9": "Praca przez większość czasu czeka na wolny procesor, więc agenci i kompilacje działają wolno.",
   "a6932d527b6e3772": "Praca przez większość czasu czeka na odczyty i zapisy dysku, więc agenci działają wolno.",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
@@ -7642,19 +7649,23 @@
     ["appVersion"],
     "."
   ],
-  "b3ac135e9054ab6b": "Ten klient wymaga nowszego serwera. Zaktualizuj Yunoo na host, aby się połączyć.",
+  "b3ac135e9054ab6b": [
+    "Ten klient wymaga nowszego serwera. Zaktualizuj Yunoo na ",
+    ["host"],
+    ", aby się połączyć."
+  ],
   "061db4286660c980": "To urządzenie jest offline",
-  "74d8573a8543fd2f": "host uruchamia starszy Yunoo",
+  "74d8573a8543fd2f": [["host"], " uruchamia starszy Yunoo"],
   "1264a8595d7f54c0": "Zegar tego urządzenia się rozjechał",
   "4b3c32488aeb6888": ["Sesja tego urządzenia na ", ["host"], " wygasła"],
   "4f999b756625e3c9": ["Dostęp tego urządzenia do ", ["host"], " został odwołany"],
-  "4247e56bdaf0d7ae": "Yunoo na host nie otrzymał logowania tego urządzenia",
+  "4247e56bdaf0d7ae": ["Yunoo na ", ["host"], " nie otrzymał logowania tego urządzenia"],
   "0e7c41f9168ff3d4": "To urządzenie nie mogło przygotować połączenia",
   "99764ff16fb386f2": ["To urządzenie nie ma uprawnień do dostępu do ", ["host"]],
-  "c9c7f30739784086": "Yunoo na host nie zaakceptował tego urządzenia",
-  "63d4e2375b0b38d2": "Yunoo na host nie odpowiedział",
+  "c9c7f30739784086": ["Yunoo na ", ["host"], " nie zaakceptował tego urządzenia"],
+  "63d4e2375b0b38d2": ["Yunoo na ", ["host"], " nie odpowiedział"],
   "6520b87d8bea2840": "Połącz to urządzenie z internetem. Yunoo połączy się ponownie sam.",
-  "71da5e81c24307d8": "Zaktualizuj Yunoo na host.",
+  "71da5e81c24307d8": ["Zaktualizuj Yunoo na ", ["host"], "."],
   "1bac9f2b328d0f1a": [
     "Włącz automatyczną datę i godzinę na tym urządzeniu oraz na ",
     ["host"],
@@ -7701,9 +7712,9 @@
     ["host"],
     "."
   ],
-  "71ac62b3ca816eb4": "Upewnij się, że Yunoo działa na host.",
+  "71ac62b3ca816eb4": ["Upewnij się, że Yunoo działa na ", ["host"], "."],
   "908211dc25baaa25": "Spróbuj ponownie. Jeśli problem się powtarza, skopiuj diagnostykę.",
-  "b035806eb682b7bf": "Yunoo na host",
+  "b035806eb682b7bf": ["Yunoo na ", ["host"]],
   "19525502f7f9d83d": "Przyczyna",
   "142615b813f083e3": "Status HTTP",
   "5097e97ca9105f0b": "Próby",
@@ -7715,7 +7726,13 @@
   "1a0b465bc6ae14a6": [["host"], " nie odpowiedział na żadnej zapisanej trasie."],
   "f5ab5f07f6647836": ["Profil połączenia ", ["connectionId"], " jest niedostępny."],
   "1b71a62f4551088c": ["Poświadczenie połączenia ", ["connectionId"], " jest niedostępne."],
-  "543230cd5c955ce8": "Ten adres prowadzi teraz do innej instalacji Yunoo (actual, nie expected). Usuń to połączenie i dodaj je ponownie.",
+  "543230cd5c955ce8": [
+    "Ten adres prowadzi teraz do innej instalacji Yunoo (",
+    ["actual"],
+    ", nie ",
+    ["expected"],
+    "). Usuń to połączenie i dodaj je ponownie."
+  ],
   "57b997ea239b01eb": "Środowisko nie otrzymało poświadczeń dla tego żądania.",
   "4e35f20768655e8d": "Sesja środowiska wygasła.",
   "3db2fe8775c0c11c": "Sesja środowiska została odwołana.",
@@ -7741,7 +7758,7 @@
     ],
     ")."
   ],
-  "790d9be983ec4f71": "Yunoo na host był zbyt zajęty, żeby odpowiedzieć.",
+  "790d9be983ec4f71": ["Yunoo na ", ["host"], " był zbyt zajęty, żeby odpowiedzieć."],
   "8abbb805af80b2a5": "Dane parowania są nieprawidłowe.",
   "f0d1a3ad1f6a872f": [
     "Ten adres prowadzi do ",
@@ -9251,7 +9268,8 @@
   ],
   "5d7b625b7475ff49": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Utworzono wątki Yunoo",
         "declined": "Odmówiono utworzenia wątków Yunoo",
@@ -9264,7 +9282,8 @@
   ],
   "7949409d41cf7d47": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Uruchomiono wątek Yunoo",
         "declined": "Odmówiono uruchomienia wątku Yunoo",
@@ -9277,7 +9296,8 @@
   ],
   "ab9db860439d5e25": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Wyświetlono listę wątków Yunoo",
         "declined": "Odmówiono wyświetlenia listy wątków Yunoo",
@@ -9290,7 +9310,8 @@
   ],
   "c4dcbdbf48b7c4de": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Przeczytano wątek Yunoo",
         "declined": "Odmówiono przeczytania wątku Yunoo",
@@ -9303,7 +9324,8 @@
   ],
   "43507ccd783adacc": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Wysłano do wątku Yunoo",
         "declined": "Odmówiono wysłania do wątku Yunoo",
@@ -9316,7 +9338,8 @@
   ],
   "e6395bf82fdb5e5b": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Oczekiwano na wątek Yunoo",
         "declined": "Odmówiono oczekiwania na wątek Yunoo",
@@ -9357,7 +9380,8 @@
   ],
   "e8e25ae31404fdaf": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Zażądano przerwania wątku Yunoo",
         "declined": "Odmówiono przerwania wątku Yunoo",
@@ -10014,7 +10038,8 @@
   ],
   "395ec1d8781cabb6": [
     [
-      "statusselect",
+      "status",
+      "select",
       {
         "completed": "Zaktualizowano metadane wątku Yunoo",
         "declined": "Odmówiono zaktualizowania metadanych wątku Yunoo",
@@ -10449,12 +10474,20 @@
   "b6696b946a92478c": [["name"], " (konfiguracja, przy dokończeniu)"],
   "28876a1af0f91aaf": [["name"], " (konfiguracja)"],
   "88cabe9d3d76aa3c": [["name"], " (przy dokończeniu)"],
-  "2a3a75c337486aca": "Ten prompt ma więcej niż maxLength znaków, więc Yunoo go nie otworzyło.",
+  "2a3a75c337486aca": [
+    "Ten prompt ma więcej niż ",
+    ["maxLength"],
+    " znaków, więc Yunoo go nie otworzyło."
+  ],
   "02e2fab795b560d0": "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. Yunoo go nie otworzyło.",
   "0d2b7323eeecfbc1": "Ten link wskazuje pull request, którego Yunoo nie może odczytać.",
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
   "7413a8d591456ba0": "Ten link wskazuje repozytorium, którego Yunoo nie może odczytać.",
-  "8c935875d6263834": "Po zatrzymaniu environment wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Yunoo żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa.",
+  "8c935875d6263834": [
+    "Po zatrzymaniu ",
+    ["environment"],
+    " wysyła nagranie do OpenRouter. OpenRouter wybiera, kto uruchamia Twój model. Yunoo żąda zerowego przechowywania danych; Twoje konto OpenRouter może zezwalać na przechowywanie ze względów bezpieczeństwa."
+  ],
   "3dddfb8a85fbfab9": [
     "Po zatrzymaniu ",
     ["environment"],
