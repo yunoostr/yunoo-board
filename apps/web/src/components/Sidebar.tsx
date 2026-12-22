@@ -292,7 +292,6 @@ import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
 import { type BotThreadProject, SidebarBotsSection } from "./sidebar/SidebarBotsSection";
 import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
-import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -4001,14 +4000,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
-            <SidebarModeNotice />
-            <SidebarInboxEntry
-              onOpen={() => {
-                if (isMobile) setOpenMobile(false);
-                void router.navigate({ to: "/inbox" });
-              }}
-            />
             <SidebarModeSwitch />
+            <SidebarModeNotice />
           </SidebarGroup>
         }
       >

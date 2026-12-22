@@ -1233,7 +1233,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(yunoo-mo
     --secondary-label: #9a9ba5;
     --icon-muted: #9a9ba5;
     --accent: rgb(255 255 255 / 5%);
-    --message-surface: #2f3036;
+    --message-surface: #303137;
     --error: color-mix(in srgb, var(--color-red-500) 90%, var(--color-white));
     --error-foreground: var(--color-red-400);
     --tool-error-icon: #fca5a5;
@@ -1584,9 +1584,16 @@ html[data-theme-id="yunoo-chat"] [data-app-sidebar] {
   }
 }
 
+/* A bubble's quieter text and icons take the muted color themePalette.ts solves for the bubble:
+   the page's muted color can sit too close to a colored bubble. */
+[data-message-surface] {
+  --muted-foreground: var(--message-muted);
+}
+
 /* Recompute contrast wherever a subtree owns its own semantic color palette. */
 :root,
-[data-app-sidebar] {
+[data-app-sidebar],
+[data-message-surface] {
   --contrast-toolbar-foreground: color-mix(
     in oklab,
     color-mix(
@@ -1820,6 +1827,13 @@ code {
   --pele-border: color-mix(in srgb, var(--foreground) 28%, transparent);
   --pele-accent: var(--primary);
   --pele-critical: var(--destructive);
+}
+
+/* While the undo notice lies over the bottom of the sidebar list, a row reached by keyboard
+   scrolls clear of it. Its height: the notice's h-6 line and py-1. Nothing moves on screen. */
+[data-sidebar="sidebar"]:has([data-sidebar-undo="shown"])
+  [data-slot="scroll-area-viewport"]:has(> [data-sidebar="content"]) {
+  scroll-padding-bottom: 2rem;
 }
 
 /* Window drag region (frameless titlebar) */
@@ -2094,6 +2108,15 @@ code {
 /* File links and context chips own their color and focus ring. */
 .chat-markdown a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
   color: var(--info-foreground);
+}
+
+/* A colored bubble can sit too close to the blue: themePalette.ts solves it for the bubble, and
+   the underline keeps a link apart from the message when the blue nears its text. */
+.chat-markdown.user-message-markdown
+  a:not(.chat-markdown-file-link, :has([data-slot="context-chip-label"])) {
+  color: var(--message-link, var(--info-foreground));
+  text-decoration-line: underline;
+  text-underline-offset: 0.2em;
 }
 
 .chat-markdown
