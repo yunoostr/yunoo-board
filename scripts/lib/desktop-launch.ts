@@ -27,6 +27,10 @@ export async function openSeededThread(
   await page.reload({ timeout });
   onStep(`finding "${THREAD_TITLE}" in the sidebar`);
   const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
+  // The sidebar's bots mode, the default, folds the threads without a bot behind one row.
+  const folded = page.locator('[data-testid="sidebar-loose-threads"][aria-expanded="false"]');
+  await thread.or(folded).first().waitFor({ timeout });
+  if (await folded.isVisible()) await folded.click();
   await thread.waitFor({ timeout });
   onStep("opening the thread");
   await thread.click();

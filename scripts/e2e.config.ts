@@ -163,10 +163,14 @@ export default {
             try {
               localStorage.setItem("yunoo:welcome-seen", "true");
               const key = "yunoo:client-settings:v1";
-              const settings: { onboardingCompletedAt?: string | null } = JSON.parse(
-                localStorage.getItem(key) ?? "{}",
-              );
+              const settings: {
+                onboardingCompletedAt?: string | null;
+                sidebarMode?: "bots" | "threads";
+              } = JSON.parse(localStorage.getItem(key) ?? "{}");
               settings.onboardingCompletedAt ??= "2026-01-01T00:00:00.000Z";
+              // Scenarios find their threads in the sidebar's thread list; the bots mode folds the
+              // threads without a bot away. A scenario of the bots mode sets it in its own script.
+              settings.sidebarMode ??= "threads";
               localStorage.setItem(key, JSON.stringify(settings));
             } catch {
               // Opaque origins (about:blank, sandboxed frames) have no storage.

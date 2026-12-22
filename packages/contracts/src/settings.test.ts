@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
+import * as Effect from "effect/Effect";
+import * as Struct from "effect/Struct";
 
 import { DEFAULT_READ_ALOUD_SETTINGS } from "./readAloud.ts";
 import { type CommandId, ProjectId } from "./baseSchemas.ts";
@@ -180,6 +182,40 @@ describe("ClientSettings quit confirmation", () => {
 
     expect(settings.confirmQuit).toBe(mode);
     expect(encodeClientSettings(settings).confirmQuit).toBe(mode);
+  });
+});
+
+// A version before the sidebar modes: no mode keys, and its switch, on by default.
+const decodeOlderClientSettings = Schema.decodeUnknownSync(
+  ClientSettingsSchema.mapFields(
+    Struct.omit(["sidebarMode", "sidebarModeNoticePending", "sidebarBotThreadsInListEnabled"]),
+  ).mapFields(
+    Struct.assign({
+      sidebarBotThreadsInListEnabled: Schema.Boolean.pipe(
+        Schema.withDecodingDefault(Effect.succeed(true)),
+      ),
+    }),
+  ),
+);
+
+describe("ClientSettings sidebar mode across versions", () => {
+  it("reads settings saved before the modes as the bots mode, keeping the old key for the migration", () => {
+    const settings = decodeClientSettings({ sidebarBotThreadsInListEnabled: false });
+
+    expect(settings.sidebarMode).toBe("bots");
+    expect(settings.sidebarModeNoticePending).toBe(false);
+    expect(settings.sidebarBotThreadsInListEnabled).toBe(false);
+  });
+
+  it("lets a version before the modes read what this version saves", () => {
+    const saved = encodeClientSettings(
+      decodeClientSettings({ sidebarMode: "threads", sidebarModeNoticePending: true }),
+    );
+
+    const older = decodeOlderClientSettings(JSON.parse(JSON.stringify(saved)));
+
+    expect(older.sidebarBotThreadsInListEnabled).toBe(true);
+    expect("sidebarMode" in older).toBe(false);
   });
 });
 

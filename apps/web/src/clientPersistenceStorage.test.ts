@@ -54,4 +54,19 @@ describe("clientPersistenceStorage", () => {
       expect(testWindow.localStorage.getItem("yunoo:client-settings:v1")).toBe(value);
     },
   );
+
+  it("reads settings saved before the sidebar modes, old switch included, for the migration", async () => {
+    const testWindow = getTestWindow();
+    testWindow.localStorage.setItem(
+      "yunoo:client-settings:v1",
+      '{"timestampFormat":"12-hour","sidebarBotThreadsInListEnabled":false}',
+    );
+    const { readBrowserClientSettings } = await import("./clientPersistenceStorage");
+
+    expect(readBrowserClientSettings()).toMatchObject({
+      timestampFormat: "12-hour",
+      sidebarMode: "bots",
+      sidebarBotThreadsInListEnabled: false,
+    });
+  });
 });

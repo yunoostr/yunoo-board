@@ -24,6 +24,7 @@ import {
   rootBotThreads,
   summarizeBotThreads,
   taskStatusThread,
+  withoutBotMainChats,
   withoutBotThreads,
 } from "./botStatus.ts";
 
@@ -547,6 +548,38 @@ describe("rootBotThreads", () => {
     ]);
     expect(roots).toHaveLength(3);
     expect(summarizeBotThreads(roots)).toEqual({ running: 3, needsDecision: 0 });
+  });
+});
+
+describe("withoutBotMainChats", () => {
+  const environmentId = EnvironmentId.make("local");
+  const thread = (id: string, fields: object = {}) =>
+    ({ id, environmentId, pinnedAt: null, source: {}, lineage: {}, ...fields }) as never;
+  const ids = (list: ReadonlyArray<{ id: string }>) => list.map((entry) => entry.id);
+  const bots = [
+    { environmentId, bot: { mainThreadId: ThreadId.make("main") } },
+    { environmentId, bot: {} },
+  ];
+
+  it("drops each bot's main chat and keeps its other threads, pinned main chats and the rest", () => {
+    const shells = [
+      thread("main", { source: { botId: BotId.make("arthur") } }),
+      thread("task", { source: { botId: BotId.make("arthur") } }),
+      thread("pinned-main", { pinnedAt: "2026-12-10T10:00:00.000Z" }),
+      thread("plain"),
+    ];
+    const pinnedMain = [{ environmentId, bot: { mainThreadId: ThreadId.make("pinned-main") } }];
+    expect(ids(withoutBotMainChats(shells, bots))).toEqual(["task", "pinned-main", "plain"]);
+    expect(ids(withoutBotMainChats(shells, pinnedMain))).toEqual(ids(shells));
+  });
+
+  it("keeps a thread of another environment with the same id, and hides nothing before bots load", () => {
+    const shells = [
+      thread("main", { environmentId: EnvironmentId.make("remote") }),
+      thread("main"),
+    ];
+    expect(ids(withoutBotMainChats(shells, bots))).toEqual(["main"]);
+    expect(withoutBotMainChats(shells, null)).toBe(shells);
   });
 });
 

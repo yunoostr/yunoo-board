@@ -55,6 +55,7 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
     loaded: botsState.loaded,
     answered: [ENV],
   }),
+  useBotsOf: () => ({ bots: [camille, arthur, bob] }) as never,
   useSaveBotLayout: () => layoutState.save,
   useBotLayouts: () => [
     {
@@ -70,21 +71,10 @@ vi.mock(import("~/state/bots"), async (importOriginal) => ({
   useBotMail: () => mail.current as never,
   useCanCreateBot: () => true,
 }));
-const menu = vi.hoisted(() => ({
-  show: vi.fn(),
-  persist: vi.fn(),
-  enabled: true,
-}));
+const menu = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock(import("~/localApi"), async (importOriginal) => ({
   ...(await importOriginal()),
   readLocalApi: () => ({ contextMenu: { show: menu.show } }) as never,
-}));
-vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useClientSettings: ((
-    select: (settings: { sidebarBotThreadsInListEnabled: boolean }) => unknown,
-  ) => select({ sidebarBotThreadsInListEnabled: menu.enabled })) as never,
-  persistClientSettingsPatch: menu.persist,
 }));
 const shells = vi.hoisted(() => ({ current: [] as ReadonlyArray<object> }));
 vi.mock(import("~/state/entities"), async (importOriginal) => ({
@@ -113,7 +103,7 @@ const props = {
 };
 
 const reset = () => {
-  useBotListStore.setState({ listCollapsed: false, collapsedGroups: [], openTasks: {} });
+  useBotListStore.setState({ collapsedGroups: [], openTasks: {} });
   shells.current = [];
   mail.current = [];
   botsState.loaded = true;
@@ -178,7 +168,7 @@ it("lists the ungrouped bots first, then each group with its bots", async () => 
   await expect.element(screen.getByRole("button", { name: /Dev/ })).toBeInTheDocument();
 });
 
-it("folds a group, then the whole list, and keeps both for the next launch", async () => {
+it("folds a group and keeps it for the next launch", async () => {
   reset();
   await using screen = await render(
     <SidebarProvider>
@@ -188,11 +178,7 @@ it("folds a group, then the whole list, and keeps both for the next launch", asy
   await screen.getByRole("button", { name: /Dev/ }).click();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-arthur]")).toBeNull();
   expect(screen.container.querySelector("[data-testid=sidebar-bot-camille]")).not.toBeNull();
-
-  await screen.getByRole("button", { name: "Hide the bots" }).click();
-  expect(screen.container.querySelector("[data-testid=sidebar-bot-camille]")).toBeNull();
   const saved = JSON.parse(localStorage.getItem("yunoo:bot-list:v1") ?? "{}");
-  expect(saved.state.listCollapsed).toBe(true);
   expect(saved.state.collapsedGroups).toHaveLength(1);
 });
 
@@ -435,45 +421,57 @@ it("opens the thread list's menu on a right-click on a bot thread", async () => 
   expect(menu.show).not.toHaveBeenCalled();
 });
 
-it("offers the bot threads checkbox on the Bots header, even folded, and writes the inverse", async () => {
+it("has no Bots header to fold, and starts a bot or opens the Bots page from below the list", async () => {
   reset();
-  menu.show.mockReset();
-  menu.persist.mockReset();
-  menu.enabled = true;
-  useBotListStore.setState({ listCollapsed: true });
+  props.onCreateBot.mockClear();
+  props.onOpenAll.mockClear();
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  menu.show.mockResolvedValueOnce("bot-threads-in-list");
-  rightClick(screen.getByTestId("sidebar-bots-header").element());
-  await vi.waitFor(() =>
-    expect(menu.persist).toHaveBeenCalledWith({ sidebarBotThreadsInListEnabled: false }),
-  );
-  expect(menu.show.mock.calls[0]?.[0]).toEqual([
-    { id: "bot-threads-in-list", label: "Bot threads in the list", checked: true },
-  ]);
+  await expect.element(screen.getByTestId("sidebar-bot-camille")).toBeInTheDocument();
+  expect(screen.container.querySelector("[data-testid=sidebar-bots-header]")).toBeNull();
+  await screen.getByRole("button", { name: "New bot" }).click();
+  expect(props.onCreateBot).toHaveBeenCalledOnce();
+  await screen.getByRole("button", { name: "All bots" }).click();
+  expect(props.onOpenAll).toHaveBeenCalledOnce();
 });
 
-it("checks the box off when the setting is off, and gives the New bot button no menu", async () => {
+it("lists the pinned threads above the bots, one line each, with the face of their bot", async () => {
   reset();
-  menu.show.mockReset();
-  menu.persist.mockReset();
-  menu.enabled = false;
+  props.onOpenThread.mockClear();
+  const pinned = [
+    task("pinned-task", { pinnedAt: "2026-12-22T09:00:00.000Z" }),
+    task("pinned-plain", { source: {}, pinnedAt: "2026-12-22T08:00:00.000Z" }),
+    // Its bot was deleted: the row stays, without a face.
+    task("pinned-orphan", { source: { botId: "ghost" }, pinnedAt: "2026-12-22T07:00:00.000Z" }),
+  ];
   await using screen = await render(
     <SidebarProvider>
-      <SidebarBotsSection {...props} />
+      <SidebarBotsSection {...props} pinned={pinned as never} />
     </SidebarProvider>,
   );
-  rightClick(screen.getByRole("button", { name: "New bot" }).element());
-  expect(menu.show).not.toHaveBeenCalled();
-  menu.show.mockResolvedValueOnce("bot-threads-in-list");
-  rightClick(screen.getByTestId("sidebar-bots-header").element());
-  await vi.waitFor(() =>
-    expect(menu.persist).toHaveBeenCalledWith({ sidebarBotThreadsInListEnabled: true }),
+  const rows = [...screen.container.querySelectorAll("[data-testid^=sidebar-pinned-thread-]")];
+  expect(rows.map((row) => row.getAttribute("data-testid"))).toEqual([
+    "sidebar-pinned-thread-pinned-task",
+    "sidebar-pinned-thread-pinned-plain",
+    "sidebar-pinned-thread-pinned-orphan",
+  ]);
+  const firstBot = screen.container.querySelector("[data-testid=sidebar-bot-camille]");
+  expect(
+    rows[2]!.compareDocumentPosition(firstBot!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await expect
+    .element(
+      screen.getByTestId("sidebar-pinned-thread-pinned-task").getByRole("img", { name: "Arthur" }),
+    )
+    .toBeInTheDocument();
+  expect(rows[1]!.querySelector('[role=img][aria-label="Arthur"]')).toBeNull();
+  await screen.getByTestId("sidebar-pinned-thread-pinned-orphan").click();
+  expect(props.onOpenThread).toHaveBeenCalledWith(
+    expect.objectContaining({ threadId: "pinned-orphan" }),
   );
-  expect(menu.show.mock.calls[0]?.[0]?.[0]?.checked).toBe(false);
 });
 
 const scoped = {
@@ -495,7 +493,7 @@ it("lists only the bots linked to the chosen project, and hides the group left e
   expect(screen.container.querySelector(`[data-testid=sidebar-bot-group-${GROUP}]`)).not.toBeNull();
 });
 
-it("says no bot works on a project without one, and offers the project's bots in the header menu", async () => {
+it("says no bot works on a project without one, and offers the project's bots on the list's background", async () => {
   reset();
   menu.show.mockReset();
   update.mockReset();
@@ -509,10 +507,10 @@ it("says no bot works on a project without one, and offers the project's bots in
     </SidebarProvider>,
   );
   await expect
-    .element(screen.getByText("No bot in other. Right-click Bots to add some."))
+    .element(screen.getByText("No bot in other. Right-click the list to add some."))
     .toBeInTheDocument();
   menu.show.mockResolvedValueOnce("project-bot:0");
-  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  rightClick(screen.getByTestId("sidebar-bots").element());
   await vi.waitFor(() =>
     expect(update).toHaveBeenCalledWith({
       environmentId: ENV,
@@ -548,7 +546,7 @@ it("unchecks a linked bot with removeProjects, and offers Remove from on its own
   );
   expect(menu.show.mock.calls[0]?.[0]?.[0]).toMatchObject({ label: "Remove from yunoo" });
   menu.show.mockResolvedValueOnce("project-bot:1");
-  rightClick(screen.getByTestId("sidebar-bots-header").element());
+  rightClick(screen.getByTestId("sidebar-bots").element());
   await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
   expect(update).toHaveBeenLastCalledWith({
     environmentId: ENV,
@@ -556,18 +554,18 @@ it("unchecks a linked bot with removeProjects, and offers Remove from on its own
   });
 });
 
-it("adds no project entry to the header menu when all projects are shown", async () => {
+it("opens no menu on the list's background when all projects are shown", async () => {
   reset();
   menu.show.mockReset();
+  update.mockReset();
   await using screen = await render(
     <SidebarProvider>
       <SidebarBotsSection {...props} />
     </SidebarProvider>,
   );
-  menu.show.mockResolvedValueOnce(null);
-  rightClick(screen.getByTestId("sidebar-bots-header").element());
-  await vi.waitFor(() => expect(menu.show).toHaveBeenCalled());
-  expect(menu.show.mock.calls[0]?.[0]).toHaveLength(1);
+  await expect.element(screen.getByTestId("sidebar-bot-camille")).toBeInTheDocument();
+  rightClick(screen.getByTestId("sidebar-bots").element());
+  expect(menu.show).not.toHaveBeenCalled();
   expect(update).not.toHaveBeenCalled();
 });
 
@@ -598,9 +596,8 @@ it("lists only the tasks of the chosen project under a bot linked to several", a
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-in-p2]")).toBeNull();
 });
 
-it("counts the bot's main chat on its row, and opens it from the row with bot threads off the list", async () => {
+it("counts the bot's main chat on its row, and opens it from the row", async () => {
   reset();
-  menu.enabled = false;
   props.onOpenBot.mockClear();
   botsState.arthurMain = "main";
   // The chat is in no project, and is not one of the bot's tasks.
@@ -618,12 +615,10 @@ it("counts the bot's main chat on its row, and opens it from the row with bot th
   expect(screen.container.querySelector("[data-testid=sidebar-bot-thread-main]")).toBeNull();
   await screen.getByTestId("sidebar-bot-arthur").click();
   expect(props.onOpenBot).toHaveBeenCalledWith(ENV, expect.objectContaining({ id: arthur.id }));
-  menu.enabled = true;
 });
 
 it("keeps a failed bot's questions on its red badge and says both", async () => {
   reset();
-  menu.enabled = false;
   botsState.arthurMain = "main";
   // A failure counts for two minutes: pin the clock 30 s after it.
   vi.setSystemTime(Date.parse("2026-12-22T10:00:00Z"));
@@ -646,6 +641,5 @@ it("keeps a failed bot's questions on its red badge and says both", async () => 
   const status = row?.querySelector('[role="status"].sr-only');
   expect(status?.textContent).toBe("Arthur: 1 waiting for you");
   expect(status?.closest("button")).toBeNull();
-  menu.enabled = true;
   vi.useRealTimers();
 });

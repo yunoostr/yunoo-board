@@ -287,8 +287,9 @@ import {
   useComboboxFilter,
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
-import { withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
+import { withoutBotMainChats, withoutBotThreads } from "@yunoo/client-runtime/state/botStatus";
 import { SidebarBotsSection } from "./sidebar/SidebarBotsSection";
+import { SidebarModeNotice, SidebarModeSwitch } from "./sidebar/SidebarModeSwitch";
 import { SidebarInboxEntry } from "./sidebar/SidebarInboxEntry";
 import {
   joinableGroups,
@@ -437,6 +438,7 @@ const REVEAL_ROW_CLASS_NAME =
 const SETTLED_SHELF_EXPANDED_KEY = "yunoo:sidebar:settled-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "yunoo:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "yunoo:sidebar:working-expanded";
+const LOOSE_THREADS_EXPANDED_KEY = "yunoo:sidebar:loose-threads-expanded";
 
 const inboxReturns = createInboxReturnTracker();
 
@@ -1240,13 +1242,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const threads = useQuietThreadShells(isSearchingThreads);
   const { entries: environmentBots, loaded: botsLoaded } = useEnvironmentBots();
-  const botThreadsInList = useClientSettings((s) => s.sidebarBotThreadsInListEnabled);
+  const sidebarMode = useClientSettings((s) => s.sidebarMode);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  // The bar's search still finds the hidden bot threads.
-  const unhiddenThreads =
-    botThreadsInList || isSearchingThreads
-      ? threads
-      : withoutBotThreads(threads, botsLoaded ? environmentBots : null);
+  // The bots mode files a bot's threads under the bot; the threads mode lists no bot, so no main
+  // chat. The bar's search still finds what either leaves out.
+  const unhiddenThreads = isSearchingThreads
+    ? threads
+    : sidebarMode === "bots"
+      ? withoutBotThreads(threads, botsLoaded ? environmentBots : null)
+      : withoutBotMainChats(threads, botsLoaded ? environmentBots : null);
   const listedThreads =
     promotingDraftThreadKeys.length === 0
       ? unhiddenThreads
@@ -2345,7 +2349,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       return [];
     }
     const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
-    const pinnedRows = rowsOf(pinnedThreads, "pinned");
+    // The bots mode lists the pinned threads above the bots instead.
+    const pinnedRows = sidebarMode === "bots" ? [] : rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
@@ -2387,6 +2392,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
   }
+  // In the bots mode, the threads without a bot fold behind one row at the bottom.
+  const [looseThreadsExpanded, setLooseThreadsExpanded] = useLocalStorage(
+    LOOSE_THREADS_EXPANDED_KEY,
+    false,
+    Schema.Boolean,
+  );
+  const looseThreadCount = activeThreads.length + workingThreads.length + snoozedThreads.length;
+  const showLooseThreadsRow =
+    sidebarMode === "bots" && !isSearchingThreads && looseThreadCount + settledCount > 0;
+  // The open thread's own row stays in view, so a thread opened from search or a link shows where it is.
+  const looseThreadsFolded =
+    showLooseThreadsRow &&
+    !looseThreadsExpanded &&
+    !sidebarListItems.some((item) => item.kind === "thread" && item.key === routeRowThreadKey);
   // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
     if (
@@ -3871,46 +3890,51 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
             />
+            <SidebarModeNotice />
             <SidebarInboxEntry
               onOpen={() => {
                 if (isMobile) setOpenMobile(false);
                 void router.navigate({ to: "/inbox" });
               }}
             />
-            <SidebarBotsSection
-              projectScope={
-                scopedProjectGroups.length === 0
-                  ? null
-                  : {
-                      name: scopedProjectGroups.map((project) => project.displayName).join(", "),
-                      refs: scopedProjectGroups.flatMap((project) => project.memberProjectRefs),
-                    }
-              }
-              onCreateBot={() => {
-                if (isMobile) setOpenMobile(false);
-                void router.navigate({ to: "/bots/new" });
-              }}
-              onOpenAll={() => {
-                if (isMobile) setOpenMobile(false);
-                void router.navigate({ to: "/bots" });
-              }}
-              onOpenBot={(environmentId, bot) => {
-                if (isMobile) setOpenMobile(false);
-                void router.navigate({
-                  to: "/bots/$environmentId/$botId",
-                  params: { environmentId, botId: bot.id },
-                });
-              }}
-              onOpenThread={(threadRef) => void navigateToThread(threadRef)}
-              threadActions={{
-                onContextMenu: handleBotThreadContextMenu,
-                renamingThreadKey: renamingInBots ? renamingThreadKey : null,
-                renamingTitle,
-                onRenameTitleChange: setRenamingTitle,
-                onCommitRename: commitThreadRename,
-                onCancelRename: cancelThreadRename,
-              }}
-            />
+            <SidebarModeSwitch />
+            {sidebarMode === "threads" ? null : (
+              <SidebarBotsSection
+                pinned={pinnedThreads}
+                projectScope={
+                  scopedProjectGroups.length === 0
+                    ? null
+                    : {
+                        name: scopedProjectGroups.map((project) => project.displayName).join(", "),
+                        refs: scopedProjectGroups.flatMap((project) => project.memberProjectRefs),
+                      }
+                }
+                onCreateBot={() => {
+                  if (isMobile) setOpenMobile(false);
+                  void router.navigate({ to: "/bots/new" });
+                }}
+                onOpenAll={() => {
+                  if (isMobile) setOpenMobile(false);
+                  void router.navigate({ to: "/bots" });
+                }}
+                onOpenBot={(environmentId, bot) => {
+                  if (isMobile) setOpenMobile(false);
+                  void router.navigate({
+                    to: "/bots/$environmentId/$botId",
+                    params: { environmentId, botId: bot.id },
+                  });
+                }}
+                onOpenThread={(threadRef) => void navigateToThread(threadRef)}
+                threadActions={{
+                  onContextMenu: handleBotThreadContextMenu,
+                  renamingThreadKey: renamingInBots ? renamingThreadKey : null,
+                  renamingTitle,
+                  onRenameTitleChange: setRenamingTitle,
+                  onCommitRename: commitThreadRename,
+                  onCancelRename: cancelThreadRename,
+                }}
+              />
+            )}
           </SidebarGroup>
         }
       >
@@ -3999,8 +4023,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </p>
             )
           ) : null}
+          {showLooseThreadsRow ? (
+            <button
+              type="button"
+              data-testid="sidebar-loose-threads"
+              aria-expanded={!looseThreadsFolded}
+              onClick={() => setLooseThreadsExpanded(looseThreadsFolded)}
+              className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
+            >
+              <ChevronDownIcon
+                aria-hidden
+                className={cn("size-3 transition-transform", looseThreadsFolded && "-rotate-90")}
+              />
+              <span>{gt`Threads without a bot`}</span>
+              <span className="ms-auto tabular-nums">{looseThreadCount}</span>
+            </button>
+          ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-          {showEmptyState ? (
+          {showEmptyState && (sidebarMode === "threads" || projects.length === 0) ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -4040,7 +4080,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {!isSearchingThreads ? (
+          {!isSearchingThreads && !looseThreadsFolded ? (
             <DndContext
               sensors={dndSensors}
               autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}

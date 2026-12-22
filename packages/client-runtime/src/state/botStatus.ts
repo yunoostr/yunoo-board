@@ -80,6 +80,29 @@ export function withoutBotThreads<T extends BotThread>(
   return shells.filter((thread) => !hidden.has(thread) || thread.pinnedAt != null);
 }
 
+/**
+ * The list's threads without each bot's main chat, for the sidebar's threads mode, which lists no
+ * bot: a main chat is the bot itself, reached from the Bots page, the inbox or the search. Pinned
+ * ones stay. Nothing is hidden while the bot list has not arrived.
+ */
+export function withoutBotMainChats<T extends BotThread>(
+  shells: ReadonlyArray<T>,
+  bots: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly bot: Pick<Bot, "mainThreadId">;
+  }> | null,
+): ReadonlyArray<T> {
+  const mains = new Set(
+    (bots ?? []).flatMap(({ environmentId, bot }) =>
+      bot.mainThreadId === undefined ? [] : [`${environmentId}\u0000${bot.mainThreadId}`],
+    ),
+  );
+  if (mains.size === 0) return shells;
+  return shells.filter(
+    (thread) => thread.pinnedAt != null || !mains.has(`${thread.environmentId}\u0000${thread.id}`),
+  );
+}
+
 const MAX_PARENT_HOPS = 16;
 
 /**

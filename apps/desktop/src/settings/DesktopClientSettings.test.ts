@@ -185,6 +185,30 @@ describe("DesktopClientSettings", () => {
     ),
   );
 
+  it.effect("reads a file saved before the sidebar modes, old switch included", () =>
+    withClientSettings(
+      Effect.gen(function* () {
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const settings = yield* DesktopClientSettings.DesktopClientSettings;
+        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
+        // The web client migrates on hydration; it needs the old key to tell an update apart.
+        yield* fileSystem.writeFileString(
+          environment.clientSettingsPath,
+          `{"timestampFormat":"12-hour","sidebarBotThreadsInListEnabled":true}\n`,
+        );
+
+        const persisted = yield* settings.get;
+        assert.isTrue(Option.isSome(persisted));
+        if (Option.isSome(persisted)) {
+          assert.equal(persisted.value.sidebarMode, "bots");
+          assert.equal(persisted.value.sidebarBotThreadsInListEnabled, true);
+          assert.equal(persisted.value.timestampFormat, "12-hour");
+        }
+      }),
+    ),
+  );
+
   it.effect.each([{ label: "malformed JSON", contents: "{not-json" }])(
     "reports $label without treating the settings file as absent",
     (document) =>
