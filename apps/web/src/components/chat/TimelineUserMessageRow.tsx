@@ -151,6 +151,7 @@ function UserFileCard({
     <div
       data-markdown-copy={copyMarkdown}
       className="flex w-64 max-w-full items-center gap-1 rounded-2xl bg-message py-2 ps-2 pe-1 text-message-foreground"
+      data-message-surface=""
     >
       {file.downloadable === false ? (
         <>
@@ -393,6 +394,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
           expanded && "w-full",
         )}
         data-user-message-bubble=""
+        data-message-surface=""
       >
         <MessageAuthorHeading>{gt`Automation`}</MessageAuthorHeading>
         <FoldedMessageHeader
@@ -1004,6 +1006,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           folded && expanded && "w-full",
         )}
         data-user-message-bubble=""
+        data-message-surface={!mediaOnly && !fileCardsOnly && !audioOnly ? "" : undefined}
       >
         {/* Outside the fold so a collapsed message still has a heading to navigate to. */}
         {mediaAboveText ? null : (
