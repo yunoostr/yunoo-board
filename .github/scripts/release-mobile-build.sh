@@ -29,6 +29,15 @@ done
 if [[ $status == FINISHED ]]; then
   echo "Build $id already finished for $BUILD_MARKER." >&2
 else
+  # When app.config.ts throws, eas-cli prints only "expo config --json exited with non-zero
+  # code". Loading it first with the profile's env from eas.json, as eas build's first pass
+  # does, puts expo's own error in the log.
+  profile_env=()
+  while IFS= read -r line; do profile_env+=("$line"); done < <(jq -r --arg platform "$PLATFORM" '
+    def profile($name): .build[$name] as $p
+      | (if $p.extends then profile($p.extends) else {} end) + ($p.env // {}) + ($p[$platform].env // {});
+    profile("testflight") | to_entries[] | "\(.key)=\(.value)"' eas.json)
+  env "${profile_env[@]}" vp exec expo config --json > /dev/null
   id="$(eas build --profile testflight --platform "$PLATFORM" --message "$BUILD_MARKER" \
     --non-interactive --wait --json | jq -r '.[0].id')"
 fi
