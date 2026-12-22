@@ -4,13 +4,31 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import "@fontsource-variable/inter";
 import "~/index.css";
 
-import { render } from "../../../test/render";
-import { SidebarProvider } from "../ui/sidebar";
+import { act, render } from "../../../test/render";
+import { SidebarContent, SidebarProvider } from "../ui/sidebar";
 
-const state = vi.hoisted(() => ({ count: 0 }));
-vi.mock(import("~/state/inbox"), async (original) => ({
+const state = vi.hoisted(() => ({ count: 0, listeners: new Set<() => void>() }));
+vi.mock(import("~/state/inbox"), async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    state.listeners.add(listener);
+    return () => void state.listeners.delete(listener);
+  };
+  return {
+    ...(await original()),
+    useInboxBadgeCount: () => useSyncExternalStore(subscribe, () => state.count),
+  };
+});
+// Like a new inbox item arriving: every mounted entry re-reads the count.
+const setCount = (count: number) =>
+  act(() => {
+    state.count = count;
+    for (const listener of state.listeners) listener();
+  });
+const spoken = vi.hoisted(() => ({ messages: [] as string[] }));
+vi.mock(import("~/lib/announce"), async (original) => ({
   ...(await original()),
-  useInboxBadgeCount: () => state.count,
+  announce: (message: string) => void spoken.messages.push(message),
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),
@@ -109,4 +127,76 @@ describe("sidebar footer", () => {
       }
     },
   );
+
+  it("says a changed count once, outside the button's name", async () => {
+    state.count = 3;
+    await using screen = await render(
+      <SidebarProvider>
+        <SidebarChromeFooter />
+        <SidebarChromeFooter />
+      </SidebarProvider>,
+      { router: "/" },
+    );
+    // Two entries are mounted. The first count is not news, whatever an earlier test left.
+    spoken.messages = [];
+    await setCount(3);
+    expect(spoken.messages).toEqual([]);
+
+    await setCount(4);
+    expect(spoken.messages).toEqual(["4 waiting for you"]);
+    // The button's name stays its own, with no live region inside it.
+    const [inbox] = screen.container.querySelectorAll('[data-testid="sidebar-inbox"]');
+    expect(inbox!.getAttribute("aria-label")).toBe("Inbox, 4 waiting for you");
+    expect(inbox!.querySelector("[role=status], [aria-live]")).toBeNull();
+
+    await setCount(0);
+    expect(spoken.messages).toEqual(["4 waiting for you"]);
+  });
+
+  it("pads the list's scroll by the undo notice's height while it shows, and moves nothing", async () => {
+    state.count = 0;
+    await using screen = await render(
+      <SidebarProvider>
+        <div
+          data-sidebar="sidebar"
+          style={{ display: "flex", flexDirection: "column", height: 320, width: 208 }}
+        >
+          <SidebarContent>
+            {Array.from({ length: 30 }, (_, index) => (
+              <button key={index} type="button" style={{ height: 32 }}>
+                Row {index}
+              </button>
+            ))}
+          </SidebarContent>
+          <SidebarChromeFooter />
+        </div>
+      </SidebarProvider>,
+      { router: "/" },
+    );
+    const viewport = screen.container.querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]:has(> [data-sidebar="content"])',
+    )!;
+    const footerElement = screen.container.querySelector('[data-sidebar="footer"]')!;
+    expect(getComputedStyle(viewport).scrollPaddingBottom).toBe("auto");
+    const before = { list: box(viewport), footer: box(footerElement), top: viewport.scrollTop };
+
+    useThreadUndoNotice.setState({
+      notice: { action: "Archived", count: 1, undo: () => Promise.resolve() },
+    });
+    const notice = screen.getByTestId("sidebar-thread-undo");
+    await expect.element(notice).toBeVisible();
+    expect(getComputedStyle(viewport).scrollPaddingBottom).toBe(
+      `${box(notice.element()).height}px`,
+    );
+    expect({ list: box(viewport), footer: box(footerElement), top: viewport.scrollTop }).toEqual(
+      before,
+    );
+    // A row reached by keyboard stops above the notice, not under it.
+    screen.getByText("Row 12").element().focus();
+    const row = box(screen.getByText("Row 12").element());
+    expect(row.bottom).toBeLessThanOrEqual(box(notice.element()).top);
+
+    useThreadUndoNotice.setState({ notice: null });
+    await vi.waitFor(() => expect(getComputedStyle(viewport).scrollPaddingBottom).toBe("auto"));
+  });
 });

@@ -75,6 +75,8 @@ export function SidebarThreadUndoNotice() {
   return (
     <div
       data-testid="sidebar-thread-undo"
+      // Gives the list a matching scroll padding while shown (index.css).
+      data-sidebar-undo={summary ? "shown" : "hidden"}
       aria-hidden={!summary}
       inert={!summary}
       onTransitionEnd={(event) => {

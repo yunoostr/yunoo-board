@@ -1,14 +1,27 @@
 import { useGT } from "gt-react";
 import { InboxIcon } from "lucide-react";
+import { useEffect } from "react";
 
+import { announce } from "~/lib/announce";
 import { useInboxBadgeCount } from "~/state/inbox";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+// Shared by every mounted entry, so a remount or a second sidebar never says a count twice.
+let spokenCount: number | null = null;
 
 /** The inbox in the sidebar footer, with the count of decisions waiting. */
 export function SidebarInboxEntry(props: { active: boolean; onOpen: () => void }) {
   const gt = useGT();
   const count = useInboxBadgeCount();
+  const waiting = gt`${{ count }} waiting for you`;
+  // oxlint-disable-next-line yunoo/no-unreasoned-state-sync -- speaks a changed count once, as the old status badge did; the button's own name stays as it is
+  useEffect(() => {
+    // The first count is not news: a screen reader hears it on the button.
+    if (spokenCount !== null && count !== spokenCount && count > 0)
+      announce(waiting, "inbox-count");
+    spokenCount = count;
+  }, [count, waiting]);
   const name = gt`Inbox`;
   return (
     <SidebarMenuItem className="shrink-0">
