@@ -9183,7 +9183,7 @@
   "3824d29c8e4a162a": ["Von ", ["name"], " geschrieben, nicht von dir"],
   "f09166916b051c7d": ["Aufgabe von ", ["name"], " öffnen"],
   "6f850a2d501c9b19": "Verknüpften Thread öffnen",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": ["Warten auf die Antwort von ", ["name"]],
   "531322c965624581": ["Projekt ", ["name"]],
   "abdd1ad855914fe4": ["Bot ", ["name"]],
   "cd4d7b3556bc9fdf": "Das eingefügte Bild ist noch nicht vollständig kopiert. Füge es gleich noch einmal ein.",
@@ -18199,7 +18199,25 @@
   "b2e781a16a10fab0": "Residenter Speicher",
   "ff097ebd905d7fb3": [["bytes"], " kombinierte Prozessspitzen"],
   "89029e4359b769eb": "Anzahl der Prozesse",
-  "ecdd00d990af612d": [["processStarts"], " gestartet · ", ["processExits"], " beendet"],
+  "ecdd00d990af612d": [
+    [
+      "processStarts",
+      "plural",
+      {
+        "one": [["processStarts"], " Start"],
+        "other": [["processStarts"], " Starts"]
+      }
+    ],
+    " · ",
+    [
+      "processExits",
+      "plural",
+      {
+        "one": [["processExits"], " Ende"],
+        "other": [["processExits"], " Enden"]
+      }
+    ]
+  ],
   "f196ae267ebfc28d": "Lesedurchsatz",
   "bc4bdc80662d1fb0": [["bytes"], " beobachtet"],
   "62069efb63b86588": "Schreibdurchsatz",

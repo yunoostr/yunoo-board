@@ -5194,13 +5194,13 @@
   "d09775b3946ffc98": "Assembly",
   "2e90146a23faa738": "想问什么都可以。@ 引用文件，$ 使用技能，/ 输入命令",
   "33d049d4935616a6": "上下文菜单",
-  "4e2dae5c8bcc5804": "Unable to restart to update",
+  "4e2dae5c8bcc5804": "无法重启以完成更新",
   "c40b40d7ba8493a7": ["Yunoo ", ["version"], " is ready"],
   "2565092d388d115b": "Restart to finish updating. Your threads stay where they are.",
-  "4abee348e58b2712": "Restart to update",
+  "4abee348e58b2712": "重启以更新",
   "3921cceee05d5540": "What's new",
   "e821adbeb7085e2f": "Later",
-  "121c6c7a8b51d3e3": "The update installs the next time you quit Yunoo.",
+  "121c6c7a8b51d3e3": "更新将在你下次退出 Yunoo 时安装。",
   "2c5371138f59c535": ["Yunoo ", ["version"], " 已可用"],
   "c9f5b725c3df1a41": ["下载新的软件包，然后使用以下命令安装：", ["command"]],
   "a59352f982566bf6": "Yunoo 无法在当前位置替换此 AppImage。请下载新的 AppImage 并用它替换当前文件。",
@@ -5210,7 +5210,7 @@
   "e49886f521295c3e": "已复制命令",
   "a854b1ea0d27aa51": "无法复制命令",
   "53aa3165c34a2082": "复制命令",
-  "6a03e1e5c8e50d1b": ["Updated to Yunoo ", ["version"]],
+  "6a03e1e5c8e50d1b": ["已更新到 Yunoo ", ["version"]],
   "e692e031f82cd6d3": "编辑器",
   "9cabf6351248fa9d": "在编辑器中打开",
   "e24e37b097fc521a": ["在 ", ["editor"], " 中打开"],
@@ -5950,16 +5950,7 @@
   "a91dd8bf0432d8e7": "编辑稍后处理选项",
   "8637f52504a3e1d3": "稍后处理",
   "433e85b3100ffb2f": ["What's new in Yunoo ", ["version"]],
-  "e52a8b8c6ce33c89": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " agent turn is running. It stops now and resumes after the update."],
-        "other": [["count"], " agent turns are running. They stop now and resume after the update."]
-      }
-    ]
-  ],
+  "e52a8b8c6ce33c89": [["count"], " 个智能体回合正在运行。它们现在会停止，并在更新后恢复。"],
   "c3b483da3d1794db": "View on GitHub",
   "1189da9ade063b83": "Restart now?",
   "bd90fd96c98e9c6f": "Restart",
@@ -7740,11 +7731,11 @@
   "d485924edc843cf7": "无法在没有项目的情况下开始",
   "13e1a3a1aa047dd1": "Could not switch bots",
   "4ce2ba511d92b667": [
-    "This environment runs Yunoo ",
+    "此环境运行的是 Yunoo ",
     ["serverVersion"],
-    ". Update it to ",
+    "。请将其更新到 ",
     ["appVersion"],
-    " to switch a thread's bot."
+    "，以切换会话的机器人。"
   ],
   "21db41cd2ce37666": "模型偏好未保存",
   "66e62841a76eeb10": "无法加载已保存的模型偏好，请重试。",
@@ -8384,7 +8375,7 @@
   "3824d29c8e4a162a": ["由 ", ["name"], " 撰写，不是你"],
   "f09166916b051c7d": ["打开 ", ["name"], " 的任务"],
   "6f850a2d501c9b19": "打开关联会话",
-  "cc955b466c8bc687": ["Waiting for ", ["name"], "'s reply"],
+  "cc955b466c8bc687": ["正在等待 ", ["name"], " 的回复"],
   "531322c965624581": ["项目", ["name"]],
   "abdd1ad855914fe4": ["机器人 ", ["name"]],
   "cd4d7b3556bc9fdf": "粘贴的图片尚未复制完成。请稍后再粘贴一次。",
@@ -19038,7 +19029,7 @@
   "e25df6b9850e7bcf": ["正在下载 ", ["appName"], " ", ["version"], "…"],
   "00d0ac5f600ac195": ["正在下载 ", ["appName"], " ", ["version"], "… ", ["percent"], "%"],
   "1f2822c8bcc01312": [["appName"], " ", ["version"], " 已就绪。"],
-  "fb032e90c2de002d": ["Could not check for updates: ", ["message"]],
+  "fb032e90c2de002d": ["无法检查更新：", ["message"]],
   "9fef611bb9011d93": ["无法检查更新：", ["message"], "。"],
   "0657eb8ff8e05e4b": [["appName"], " 已是最新版本。"],
   "4f04b7c20e43056a": [["appName"], " 已是最新版本。上次检查：", ["time"], "。"],
@@ -19610,7 +19601,7 @@
   "2fbd421139ce3c29": "后退",
   "c4828c33d09ed09c": "前进",
   "2c2c225af0044a1e": "Yunoo 首页",
-  "013b586a2034d312": "Restart to update",
+  "013b586a2034d312": "重启以更新",
   "aba2fe3ecdb4e1ed": [
     [
       "count",

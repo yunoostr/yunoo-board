@@ -2341,7 +2341,7 @@
   "d08ab04f7b784240": "Cached environments",
   "544ce45e6b104f54": "No environments are cached.",
   "1ad69e8ba2851141": ["Clear ", ["environment"]],
-  "1f49d2286f0424fb": ["Tap again to clear ", ["environment"], "'s cache"],
+  "1f49d2286f0424fb": ["Dotknij ponownie, aby wyczyścić cache: ", ["environment"]],
   "4b2bd36b3e5f58d9": "Clear all cached data",
   "811c1bfb99017709": "Tap again to clear every environment's cache",
   "e6a12b29a5c2e085": "Szukaj pakietów",
@@ -2824,9 +2824,9 @@
   "fcfd9931dae568c4": "Connect an environment to change its settings.",
   "7baeba88b961ec4c": "Ustawienie dla całego środowiska. Wybierz Wszystkie projekty, aby je zmienić.",
   "5f4e3704eb9ccb53": [
-    "This connection can view ",
+    "To połączenie może wyświetlać ustawienia środowiska ",
     ["environment"],
-    "'s settings but can't change them."
+    ", ale nie może ich zmieniać."
   ],
   "139f2f9796aca470": [
     "Niektóre ustawienia są zarządzane przez ",
@@ -12072,7 +12072,7 @@
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
-  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "106cd1f2326e57d5": ["Otwórz czat: ", ["bot"]],
   "ecfe4299ab3f4328": "This item no longer exists.",
   "bcd6321f662ceab5": "Back to the inbox",
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
@@ -14243,7 +14243,18 @@
       }
     ]
   ],
-  "0bc681fd24f62161": ["Tokeny zapisane w cache: ", ["tokens"]],
+  "0bc681fd24f62161": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " token zapisany w cache"],
+        "few": [["tokens"], " tokeny zapisane w cache"],
+        "many": [["tokens"], " tokenów zapisanych w cache"],
+        "other": [["tokens"], " tokenu zapisanego w cache"]
+      }
+    ]
+  ],
   "cf2ff8847f78cd79": [
     "brak znanych stawek · ",
     ["tokens"],

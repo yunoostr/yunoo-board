@@ -11895,7 +11895,7 @@
   "3c1b66a2c683daa3": "Send",
   "9a726dafca1759f6": "Reply",
   "8f28480564d6452e": "Open the chat",
-  "106cd1f2326e57d5": ["Open ", ["bot"], "'s chat"],
+  "106cd1f2326e57d5": ["Открыть чат ", ["bot"]],
   "ecfe4299ab3f4328": "This item no longer exists.",
   "bcd6321f662ceab5": "Back to the inbox",
   "1e9eea1676b6a948": [["machine"], " is offline. Try again when it answers."],
@@ -12122,19 +12122,55 @@
   "f7847c0b477ec483": [
     "Открыть дифф ",
     ["path"],
-    ", добавлений: ",
-    ["additions"],
-    ", удалений: ",
-    ["deletions"],
+    ", ",
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " добавление"],
+        "few": [["additions"], " добавления"],
+        "many": [["additions"], " добавлений"],
+        "other": [["additions"], " добавления"]
+      }
+    ],
+    ", ",
+    [
+      "deletions",
+      "plural",
+      {
+        "one": [["deletions"], " удаление"],
+        "few": [["deletions"], " удаления"],
+        "many": [["deletions"], " удалений"],
+        "other": [["deletions"], " удаления"]
+      }
+    ],
     ", просмотрено"
   ],
   "1e4d27a0e233f62a": [
     "Открыть дифф ",
     ["path"],
-    ", добавлений: ",
-    ["additions"],
-    ", удалений: ",
-    ["deletions"]
+    ", ",
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " добавление"],
+        "few": [["additions"], " добавления"],
+        "many": [["additions"], " добавлений"],
+        "other": [["additions"], " добавления"]
+      }
+    ],
+    ", ",
+    [
+      "deletions",
+      "plural",
+      {
+        "one": [["deletions"], " удаление"],
+        "few": [["deletions"], " удаления"],
+        "many": [["deletions"], " удалений"],
+        "other": [["deletions"], " удаления"]
+      }
+    ]
   ],
   "c06689520944338f": "Файлы для ревью",
   "c4e6610982dd7794": "Скрыть просмотренные файлы",
@@ -12411,7 +12447,29 @@
   "f6c74e8a09b35ab9": "Нужны изменения",
   "ebb18a7a7d62c401": "Одобрено",
   "1fa0046331b64509": "Нужно ревью",
-  "e21086c6eecee99f": ["Добавлено строк: ", ["additions"], ", удалено: ", ["deletions"]],
+  "e21086c6eecee99f": [
+    [
+      "additions",
+      "plural",
+      {
+        "one": [["additions"], " добавление"],
+        "few": [["additions"], " добавления"],
+        "many": [["additions"], " добавлений"],
+        "other": [["additions"], " добавления"]
+      }
+    ],
+    ", ",
+    [
+      "deletions",
+      "plural",
+      {
+        "one": [["deletions"], " удаление"],
+        "few": [["deletions"], " удаления"],
+        "many": [["deletions"], " удалений"],
+        "other": [["deletions"], " удаления"]
+      }
+    ]
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -14011,7 +14069,18 @@
       }
     ]
   ],
-  "0bc681fd24f62161": ["Токенов записано в кеш: ", ["tokens"]],
+  "0bc681fd24f62161": [
+    [
+      "n",
+      "plural",
+      {
+        "one": [["tokens"], " токен записан в кеш"],
+        "few": [["tokens"], " токена записано в кеш"],
+        "many": [["tokens"], " токенов записано в кеш"],
+        "other": [["tokens"], " токена записано в кеш"]
+      }
+    ]
+  ],
   "cf2ff8847f78cd79": [
     "цены неизвестны · ",
     ["tokens"],
