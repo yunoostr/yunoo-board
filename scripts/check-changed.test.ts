@@ -12,7 +12,10 @@ import * as TestClock from "effect/testing/TestClock";
 
 import {
   changedInputCategories,
+  CATALOG_READER_PATHS,
+  catalogApps,
   compactStepOutput,
+  readsCatalog,
   runSteps,
   type InputCategoryDigests,
   type Step,
@@ -121,6 +124,50 @@ describe("check:changed", () => {
     assert.include(affected, "yunoo");
     assert.isTrue(outputs.test_server);
     assert.isTrue(outputs.build);
+  });
+
+  it("selects the tests that read a changed catalog, and only that app's", () => {
+    assert.deepEqual(
+      [
+        ...catalogApps([
+          "apps/web/src/i18n/translations/fr.json",
+          "apps/mobile/src/i18n/translations/en.json",
+          "apps/web/src/i18n/locales.ts",
+          "docs/user/inbox.md",
+        ]),
+      ],
+      ["web", "mobile"],
+    );
+    const root = NodePath.resolve(import.meta.dirname, "..");
+    const readers = (app: string) =>
+      NodeChildProcess.execFileSync("git", ["ls-files", ...CATALOG_READER_PATHS], {
+        cwd: root,
+        encoding: "utf8",
+      })
+        .split("\n")
+        .filter(Boolean)
+        .filter((file) =>
+          readsCatalog(file, NodeFS.readFileSync(NodePath.join(root, file), "utf8"), app),
+        )
+        .toSorted();
+    assert.deepEqual(readers("web"), [
+      "apps/web/src/components/inbox/inboxAsk.test.ts",
+      "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",
+    ]);
+    // Mobile's catalogs select no web browser test: check_changed installs no browser for them.
+    assert.deepEqual(readers("mobile"), [
+      "apps/mobile/src/i18n/brand-copy.test.ts",
+      "apps/mobile/src/i18n/fr-register.test.ts",
+      "apps/server/src/push/PushNotifier.test.ts",
+    ]);
+    // In a sharded run, the server's tests run for mobile's catalogs too.
+    assert.isTrue(
+      decide(["apps/mobile/src/i18n/translations/fr.json"], readWorkspace(), false).outputs
+        .test_server,
+    );
+    assert.isTrue(
+      decide(["apps/web/src/i18n/translations/fr.json"], readWorkspace(), false).outputs.test_web,
+    );
   });
 
   it("shards a pull request from 20 affected packages", () => {
