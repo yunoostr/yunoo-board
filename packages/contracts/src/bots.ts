@@ -112,7 +112,19 @@ export const BotModel = Schema.Struct({
   model: TrimmedNonEmptyString,
 });
 
-/** The contents of `bot.json`. */
+/**
+ * Why a bot runs on the most cautious settings until the person changes one: its settings file
+ * was not found, or could not be read and was kept aside.
+ */
+export const BotSettingsNotice = Schema.Literals(["missing", "damaged"]);
+export type BotSettingsNotice = typeof BotSettingsNotice.Type;
+
+/**
+ * A bot as the server knows it. `bot.json` in the bot's folder holds its profile; what limits it
+ * (permissions, merging alone, projects, skills, model, effort) and its creation date come from a
+ * settings file the server keeps outside that folder. `bot.json` keeps a copy of them for older
+ * versions, read by none.
+ */
 export const Bot = Schema.Struct({
   id: BotId,
   name: BotName,
@@ -136,6 +148,7 @@ export const Bot = Schema.Struct({
   mainThreadId: Schema.optionalKey(ThreadId),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  settingsNotice: Schema.optionalKey(BotSettingsNotice),
 });
 export type Bot = typeof Bot.Type;
 
@@ -310,6 +323,72 @@ export const SkillFiles = Schema.Struct({
   token: Schema.String,
 });
 export type SkillFiles = typeof SkillFiles.Type;
+
+export const SkillDraftId = Schema.String.check(Schema.isPattern(/^[0-9a-f-]{36}$/));
+export type SkillDraftId = typeof SkillDraftId.Type;
+
+/**
+ * A skill a bot writes in a chat: a folder in the bot's own, which no agent loads, until it is
+ * saved. Its writing thread runs in that folder; a trial runs it in a project, supervised.
+ */
+export const SkillDraft = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  /** The sentence it started from. */
+  request: Schema.String,
+  threadId: ThreadId,
+  /** As its `SKILL.md` names it; empty until the bot writes one. */
+  name: Schema.String,
+  trial: Schema.optional(Schema.Struct({ threadId: ThreadId, projectId: ProjectId })),
+  updatedAt: Schema.String,
+});
+export type SkillDraft = typeof SkillDraft.Type;
+
+export const SkillDraftStartInput = Schema.Struct({
+  botId: BotId,
+  request: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4000)),
+});
+export type SkillDraftStartInput = typeof SkillDraftStartInput.Type;
+
+export const SkillDraftRef = Schema.Struct({ botId: BotId, id: SkillDraftId });
+export type SkillDraftRef = typeof SkillDraftRef.Type;
+
+/**
+ * Hand edits to a draft, written as an edit of a skill is: only the files that changed, the ones
+ * taken out in `removed`, and none when the folder changed since `token` (a null token writes
+ * over it).
+ */
+export const SkillDraftWriteInput = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  name: Schema.String.check(Schema.isMaxLength(64)),
+  description: Schema.String.check(Schema.isMaxLength(1024)),
+  files: Schema.Array(SkillFile).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+  token: Schema.NullOr(Schema.String),
+  removed: Schema.Array(Schema.String).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+});
+export type SkillDraftWriteInput = typeof SkillDraftWriteInput.Type;
+
+/** The draft folder's state after a write, for the next one. */
+export const SkillDraftWritten = Schema.Struct({ token: Schema.String });
+export type SkillDraftWritten = typeof SkillDraftWritten.Type;
+
+export const SkillDraftTryInput = Schema.Struct({
+  botId: BotId,
+  id: SkillDraftId,
+  projectId: ProjectId,
+});
+export type SkillDraftTryInput = typeof SkillDraftTryInput.Type;
+
+/** A draft's writing thread or trial could not start. */
+export class SkillDraftThreadError extends Schema.TaggedError<SkillDraftThreadError>()(
+  "SkillDraftThreadError",
+  { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {
+  override get message(): string {
+    return `Could not start the bot's thread: ${this.reason}`;
+  }
+}
 
 /**
  * Writes a skill folder and the header of its `SKILL.md`. A new skill goes to the shared skills and
@@ -514,6 +593,7 @@ export const BotOpenMainThreadResult = Schema.Struct({ threadId: ThreadId });
 export type BotOpenMainThreadResult = typeof BotOpenMainThreadResult.Type;
 
 export const BotError = Schema.Union([
+  SkillDraftThreadError,
   BotNotFoundError,
   BotFileInvalidError,
   BotPictureRejectedError,

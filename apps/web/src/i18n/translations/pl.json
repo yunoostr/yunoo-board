@@ -9699,9 +9699,11 @@
   "7464ee9e2bc32568": "Najczęściej używane",
   "81bcabfc3450cf51": "Ścieżka nawigacji Atelier",
   "9d40334d5855c751": "Szukaj skilla",
+  "25197516bf749b63": "Utwórz z botem",
   "d7715e5da50c6184": "Napisz skill ręcznie",
   "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
   "db43b1ebcfe2909e": "Importuj folder",
+  "98d0201859e56ec5": "Skille w toku",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
   "4247e939405e707a": "Co ma bot",
@@ -9718,6 +9720,14 @@
   "3b23e39a43de1d91": "Kategorie",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Przekaż swoje skille swoim botom.",
+  "99b5581db9761fe1": [
+    "W toku z ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Wznów",
   "4297fcd4169f1b48": "Ten folder nie ma SKILL.md na najwyższym poziomie.",
   "0fb448fdfad0b624": "Ten folder jest za duży, by go zaimportować.",
   "5d5a4ec1f8051989": "Upuszczaj jeden folder naraz.",
@@ -9726,6 +9736,21 @@
   "cb235bb7261a1687": "Folder z plikiem SKILL.md i tym, czego używa.",
   "530f9dd366662989": "Upuść folder tutaj",
   "c647474ebb5e8958": "Wybierz folder",
+  "c1fd0e57c22529a3": "Nie udało się wysłać.",
+  "2106c6c828226506": "Poproś o zmianę",
+  "0c74d1bfbb308dbd": "Odpowiedz",
+  "ce3ab78c217d6376": ["Poproś ", ["name"], " o zmianę"],
+  "dea2502f06f15321": ["Odpowiedz: ", ["name"]],
+  "3c1b66a2c683daa3": "Wyślij",
+  "ee2e4562ff3c6874": "Oczekuje",
+  "0be6b2546df12f66": "Zatrzymaj",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " go wypróbowuje."
+  ],
   "27a891745be4bb6a": ["Zawartość ", ["file"]],
   "efb13b3f4a5bfa88": "Nadaj nazwę z małych liter łacińskich, cyfr i myślników, np. weekly-changelog.",
   "d22c5460e496919f": "Używaj małych liter, cyfr i myślników.",
@@ -9748,6 +9773,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "Wątek ",
+    ["name"],
+    " nie chce się zatrzymać. Szkic zostaje; spróbuj ponownie za chwilę."
+  ],
+  "f5c16cd98e84eec0": "Odrzucić ten szkic?\nZamknij zamiast tego okno, aby go zachować i wznowić z Atelier.",
   "70f8420ffdcd45fe": "Zamknąć bez zapisywania?\nTwoje zmiany przepadną.",
   "18865ce4acde83e9": "Nie udało się zapisać.",
   "83c92ffe99d8f5cc": "Ten plik nie jest tekstem. Zostaje bez zmian.",
@@ -9762,7 +9793,9 @@
   ],
   "62c91ed6d74f7f51": "Co robi i kiedy go używać",
   "744aedccf96bdaca": "Dodaj plik",
+  "24d931b7885924bb": "Skill zostanie napisany tutaj.",
   "3887f174e327fb8a": "Boty czytają nazwę i zdanie, by wiedzieć, kiedy go użyć.",
+  "653405e4ed498d9f": "Wyślij",
   "f8109a429aa5e5b3": [
     "Kto dostanie ",
     {
@@ -9772,6 +9805,46 @@
     "?"
   ],
   "e04711b6da25d49d": "Możesz to zmienić na jego stronie.",
+  "a94397425678d4b6": [
+    "Utwórz skill z ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pisze. Pola odblokują się, gdy skończy."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " zmienił skill podczas Twojej edycji."
+  ],
+  "1be31c4b3e8fec17": "Zachowaj moje zmiany",
+  "bb409c0b6c32d7eb": "Weź jego wersję",
+  "e0d21ddcf9ba936e": "Próba",
+  "ccc4d23dea758422": [
+    "Próba w ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Wróć do skilla",
+  "e1aaa3ac82b7f697": "Wypróbuj",
+  "4c86020ced5afd21": [
+    "W ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Zapisz mimo to",
   "657414164445a742": "Otwórz skill ponownie",
   "cbc8c349c33c0b8b": "Więcej",
@@ -9822,6 +9895,12 @@
     },
     "."
   ],
+  "9e1ea18c875f3325": "Skill, który w piątek pisze changelog z połączonych pull requestów.",
+  "4732ed44293b5652": "Utwórz skill z botem",
+  "ef2e1b194034e359": "Zadaje pytania, pisze go na Twoich oczach, a potem go wypróbowujesz.",
+  "373d014ea900208d": "Który bot?",
+  "8c77616b0f4faf02": "Czego chcesz, w jednym zdaniu",
+  "7a4e5e17bc86fd03": "Zacznij",
   "3d864f68a1c3f9d2": "Kod i serwery",
   "2bc2627bee08eafa": "Zgłoszenia i projekty",
   "0da32272d48028a1": "Pisanie",
@@ -10355,7 +10434,6 @@
   "c93a9e02cc5ca579": ["Zatrzymaj ", ["title"]],
   "8dd1af28f77c440a": "Odpowiedz",
   "115c69de3202f664": "Otwórz",
-  "0be6b2546df12f66": "Zatrzymaj",
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
     {
@@ -13314,122 +13392,7 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
-  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
   "d27377e3d05dde53": "Odłóż",
-  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już pull requestów w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już pull requestów w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już zgłoszeń w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już zgłoszeń w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
-  "74f065be0e5153c2": [["service"], " nie odpowiada"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ],
-  "653405e4ed498d9f": "Wyślij",
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
   "c28f422543af48ca": "Zawsze zezwalaj w tym projekcie",
@@ -17135,6 +17098,12 @@
   ],
   "d70b4159cda5342e": "Nadaj botowi nazwę.",
   "15d0d352573f3830": "Zmiany zapisują się w trakcie pisania.",
+  "626440f0828cd61b": [
+    "Yunoo nie znalazł ustawień bota ",
+    ["name"],
+    ". Zaczyna od nowa jako Nadzorowany, bez projektu i wspólnego skilla."
+  ],
+  "9fe3434a9900a0b3": "Przejrzyj ustawienia",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nazwa",
   "cded8c830f65d560": "Jego imię, widoczne na pasku bocznym i w wątkach.",
@@ -23782,7 +23751,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Wznów",
   "8cebd63fc4c967d5": "Uruchamia się ponownie tylko nieudany krok; to, co zostało zakończone przed nim, jest zachowywane.",
   "bc1e0a2a0f1e9552": "Potrzebuje Ciebie",
   "baafd874834e2074": "Przejdź do decyzji",
@@ -24067,5 +24035,119 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
+  "74f065be0e5153c2": [["service"], " nie odpowiada"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ]
 }

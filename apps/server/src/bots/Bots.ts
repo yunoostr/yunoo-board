@@ -12,6 +12,7 @@ import {
   BotNotFoundError,
   BotPictureRejectedError,
   BotSkillName,
+  BotSettingsNotice,
   BotSkillRejectedError,
   BotStorageError,
   type BotCreateInput,
@@ -33,6 +34,13 @@ import {
   type SkillFile,
   type SkillFiles,
   type SkillSaveInput,
+  type SkillDraft,
+  type SkillDraftRef,
+  type SkillDraftWriteInput,
+  type SkillDraftWritten,
+  SkillDraftId,
+  ProjectId,
+  ThreadId as ThreadIdSchema,
   type SkillLibrary,
   type SkillReadInput,
   type SkillLibraryEntry,
@@ -101,9 +109,96 @@ const SKILL_CONTENT_BYTES = 256 * 1024;
 const SKILL_FILES_MAX = 200;
 /** Folders a share or a save writes aside before renaming them in; left over by a crash only. */
 const STAGING_PREFIX = ".yunoo-staging-";
+/** In a bot's folder, apart from its `skills/`: no agent loads a draft. */
+const DRAFTS_DIR = "skill-drafts";
+// Decoding: a draft's own file, written by this service.
+const DraftMeta = Schema.Struct({
+  request: Schema.String,
+  threadId: ThreadIdSchema,
+  createdAt: Schema.String,
+  trial: Schema.optional(Schema.Struct({ threadId: ThreadIdSchema, projectId: ProjectId })),
+});
+type DraftMeta = typeof DraftMeta.Type;
+const decodeDraftMeta = Schema.decodeUnknownOption(Schema.fromJsonString(DraftMeta));
+const isSkillDraftId = Schema.is(SkillDraftId);
+/** What agents read from their working folder as settings, servers or hooks. */
+const DRAFT_AGENT_SETTINGS = [
+  ".claude",
+  ".codex",
+  ".agents",
+  ".omp",
+  ".cursor",
+  ".gemini",
+  ".mcp.json",
+];
 
 const decodeBotJson = Schema.decodeEffect(Schema.fromJsonString(Bot));
 const encodeBot = Schema.encodeSync(Bot);
+
+// What limits a bot, and its creation date, kept by the server in its own folder, out of the
+// bot's: `bot.json` sits in the folder the bot works in.
+const SETTINGS_DIR = "bot-settings";
+// Notes how far taking settings from bot.json went: the bots still to take, until there are none.
+const IMPORTED_FILE = ".imported-from-bot-json";
+const BotSettings = Schema.Struct({
+  permissions: Bot.fields.permissions,
+  mergesAlone: Schema.Boolean,
+  projects: Bot.fields.projects,
+  skills: Bot.fields.skills,
+  model: Bot.fields.model,
+  effort: Bot.fields.effort,
+  createdAt: Bot.fields.createdAt,
+});
+type BotSettings = typeof BotSettings.Type;
+const decodeSettingsJson = Schema.decodeEffect(Schema.fromJsonString(BotSettings));
+const encodeSettings = Schema.encodeSync(BotSettings);
+const settingsJson = (settings: BotSettings) =>
+  `${JSON.stringify(encodeSettings(settings), null, 2)}\n`;
+const ImportMarker = Schema.Struct({ at: Schema.String, pending: Schema.Array(Schema.String) });
+const decodeImportMarker = Schema.decodeEffect(Schema.fromJsonString(ImportMarker));
+const importMarkerJson = (marker: typeof ImportMarker.Type) =>
+  `${JSON.stringify(marker, null, 2)}\n`;
+const settingsOf = (bot: Bot): BotSettings => ({
+  permissions: bot.permissions,
+  mergesAlone: bot.mergesAlone,
+  projects: bot.projects,
+  skills: bot.skills,
+  model: bot.model,
+  effort: bot.effort,
+  createdAt: bot.createdAt,
+});
+const withoutNotice = ({ settingsNotice: _ignored, ...bot }: Bot): Bot => bot;
+/** The bot with the server's settings, whatever its bot.json says of them. */
+const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
+  ...withoutNotice(bot),
+  ...settings,
+});
+/**
+ * A bot whose settings are missing or do not read, as shown and run until a person sets one:
+ * Supervised, no merging alone, no project, no shared skill, the default model. Nothing is saved.
+ */
+const cautious = (bot: Bot, notice: BotSettingsNotice): Bot => ({
+  ...bot,
+  permissions: "approval-required",
+  mergesAlone: false,
+  projects: [],
+  skills: [],
+  model: null,
+  effort: null,
+  settingsNotice: notice,
+});
+// Fields of an update that only the person sets: changing one shows they saw the notice.
+const SETTINGS_FIELDS = [
+  "projects",
+  "model",
+  "effort",
+  "permissions",
+  "skills",
+  "mergesAlone",
+  "removeProjects",
+  "addSkills",
+  "removeSkills",
+] as const;
 const decodeLayoutJson = Schema.decodeUnknownOption(Schema.fromJsonString(BotLayout));
 const ChosenCategories = Schema.Record(Schema.String, Schema.String);
 const decodeChosenCategories = Schema.decodeUnknownOption(Schema.fromJsonString(ChosenCategories));
@@ -306,6 +401,56 @@ export class Bots extends Context.Service<
     readonly setSkillCategory: (
       input: SkillSetCategoryInput,
     ) => Effect.Effect<void, BotStorageError>;
+    /** Every bot's skill drafts, newest first. */
+    readonly skillDrafts: Effect.Effect<ReadonlyArray<SkillDraft>, BotStorageError>;
+    readonly skillDraft: (
+      ref: SkillDraftRef,
+    ) => Effect.Effect<
+      SkillDraft,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /** An empty draft folder in the bot's, and what it was started from. */
+    readonly createSkillDraft: (
+      input: SkillDraftRef & { readonly request: string; readonly threadId: ThreadId },
+    ) => Effect.Effect<
+      { readonly draft: SkillDraft; readonly folder: string },
+      BotNotFoundError | BotFileInvalidError | BotStorageError
+    >;
+    readonly setSkillDraftTrial: (
+      ref: SkillDraftRef,
+      trial: { readonly threadId: ThreadId; readonly projectId: ProjectId } | null,
+    ) => Effect.Effect<
+      SkillDraft,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    /** The draft's `SKILL.md`, as a trial reads it. */
+    readonly skillDraftFile: (ref: SkillDraftRef) => Effect.Effect<string>;
+    readonly readSkillDraft: (
+      ref: SkillDraftRef,
+    ) => Effect.Effect<
+      SkillFiles,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    readonly writeSkillDraft: (
+      input: SkillDraftWriteInput,
+    ) => Effect.Effect<
+      SkillDraftWritten,
+      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+    >;
+    readonly removeSkillDraft: (ref: SkillDraftRef) => Effect.Effect<void, BotStorageError>;
+    /**
+     * Before each run of a draft's writing thread: takes away the agent settings a bot could leave
+     * in the draft folder (`.claude`, `.codex`, `.mcp.json`…), which its agent would load there.
+     */
+    readonly clearDraftAgentSettings: (ref: SkillDraftRef) => Effect.Effect<void>;
+    /**
+     * The draft a thread writes or tries, read from the drafts themselves rather than from its id;
+     * a thread opened under one (its root) counts as it.
+     */
+    readonly skillDraftThread: (thread: {
+      readonly id: ThreadId;
+      readonly rootThreadId: ThreadId;
+    }) => Effect.Effect<{ readonly role: "draft" | "trial"; readonly draft: SkillDraft } | null>;
     /** Writes `skills/<name>/SKILL.md` and turns the skill on. */
     readonly createSkill: (
       input: BotCreateSkillInput,
@@ -361,6 +506,8 @@ export class Bots extends Context.Service<
       readonly projectRoot: string | null;
       /** The bot's projects: a skill only one of them holds still reaches every thread. */
       readonly projectRoots: ReadonlyArray<string>;
+      /** The thread asking: a draft's trial gets the draft over every version of its name. */
+      readonly threadId?: ThreadId;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
@@ -380,7 +527,8 @@ export class Bots extends Context.Service<
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const { botsDir } = yield* ServerConfig.ServerConfig;
+  const { botsDir, stateDir } = yield* ServerConfig.ServerConfig;
+  const settingsDir = path.join(stateDir, SETTINGS_DIR);
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
   const environment = yield* HostProcess.Environment;
@@ -412,6 +560,62 @@ const make = Effect.gen(function* () {
       Effect.mapError(storageError("write", id)),
     );
 
+  const settingsPath = (id: string) => path.join(settingsDir, `${id}.json`);
+  const writeSettingsFile = (id: string, settings: BotSettings) =>
+    writeFileStringAtomically({
+      filePath: settingsPath(id),
+      contents: settingsJson(settings),
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+    );
+  const writeSettings = (id: string, settings: BotSettings) =>
+    writeSettingsFile(id, settings).pipe(Effect.mapError(storageError("write", id)));
+  const writeMarker = Effect.fn("Bots.writeMarker")(
+    function* (pending: ReadonlyArray<string>) {
+      return yield* writeFileStringAtomically({
+        filePath: path.join(settingsDir, IMPORTED_FILE),
+        contents: importMarkerJson({ at: yield* nowIso, pending }),
+      });
+    },
+    Effect.provideService(FileSystem.FileSystem, fs),
+    Effect.provideService(Path.Path, path),
+    Effect.provideService(HostProcess.Platform, platform),
+  );
+  const writeSettingsRaw = (id: string, contents: string) =>
+    writeFileStringAtomically({ filePath: settingsPath(id), contents }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+    );
+
+  const stamp = (at: string) => at.replace(/[:.]/g, "-");
+  const loggedDamaged = new Set<string>();
+  /** The bot's settings, or why there are none. Reading never writes. */
+  const readSettings = Effect.fn("Bots.readSettings")(function* (id: BotId) {
+    const raw = yield* fs.readFileString(settingsPath(id)).pipe(
+      Effect.asSome,
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound"
+            ? Effect.succeedNone
+            : Effect.fail(storageError("read", id)(error)),
+      }),
+    );
+    if (Option.isNone(raw)) return "missing" as const;
+    const decoded = yield* decodeSettingsJson(raw.value).pipe(Effect.option);
+    if (Option.isSome(decoded)) return decoded.value;
+    if (!loggedDamaged.has(id)) {
+      loggedDamaged.add(id);
+      yield* Effect.logWarning("a bot's settings file does not read; it runs on cautious ones", {
+        id,
+        file: settingsPath(id),
+      });
+    }
+    return "damaged" as const;
+  });
+
   const readBot = Effect.fn("Bots.readBot")(function* (id: BotId) {
     const raw = yield* fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
       Effect.catchTags({
@@ -436,10 +640,65 @@ const make = Effect.gen(function* () {
       }),
     );
     // The folder name is the id, so a copied folder is a new bot rather than a twin.
-    return { ...bot, id };
+    const settings = yield* readSettings(id);
+    return typeof settings === "string"
+      ? cautious({ ...bot, id }, settings)
+      : withSettings({ ...bot, id }, settings);
   });
 
-  const botJson = (bot: Bot) => `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
+  // bot.json keeps the settings too, for an older version of yunoo; this one never reads them.
+  const botJson = ({ settingsNotice: _notice, ...bot }: Bot) =>
+    `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
+  /**
+   * Writes the bot. With `settings`, its settings file first, then bot.json, and the settings go
+   * back as they were when bot.json fails. Without, only bot.json: a bot without settings keeps
+   * the ones its bot.json holds, which taking them may still need.
+   */
+  const writeBot = Effect.fn("Bots.writeBot")(function* (bot: Bot, settings: boolean) {
+    if (!settings) {
+      if (bot.settingsNotice === undefined) {
+        return yield* writeAtomically(bot.id, BOT_FILE, botJson(bot));
+      }
+      const onDisk = yield* fs
+        .readFileString(path.join(botDir(bot.id), BOT_FILE))
+        .pipe(Effect.flatMap(decodeBotJson), Effect.option);
+      const kept: Bot = Option.isNone(onDisk)
+        ? bot
+        : {
+            ...onDisk.value,
+            id: bot.id,
+            name: bot.name,
+            role: bot.role,
+            picture: bot.picture,
+            updatedAt: bot.updatedAt,
+            ...(bot.mainThreadId === undefined ? {} : { mainThreadId: bot.mainThreadId }),
+          };
+      return yield* writeAtomically(bot.id, BOT_FILE, botJson(kept));
+    }
+    const file = settingsPath(bot.id);
+    const previous = yield* fs.readFileString(file).pipe(Effect.option);
+    // A damaged file is kept beside the new one.
+    const damaged =
+      Option.isSome(previous) &&
+      Option.isNone(yield* decodeSettingsJson(previous.value).pipe(Effect.option));
+    if (Option.isSome(previous) && damaged) {
+      yield* fs
+        .writeFileString(`${file}.damaged-${stamp(yield* nowIso)}`, previous.value)
+        .pipe(Effect.mapError(storageError("write", bot.id)));
+    }
+    yield* writeSettings(bot.id, settingsOf(bot));
+    yield* writeAtomically(bot.id, BOT_FILE, botJson(bot)).pipe(
+      Effect.tapError(() =>
+        (Option.isSome(previous)
+          ? writeSettingsRaw(bot.id, previous.value)
+          : fs.remove(file, { force: true })
+        ).pipe(Effect.ignore),
+      ),
+    );
+  });
+  /** A bot a person sets up: its settings are saved, and one without starts a new life. */
+  const asSaved = (bot: Bot, now: string): Bot =>
+    bot.settingsNotice === undefined ? bot : { ...withoutNotice(bot), createdAt: now };
 
   const publish = (event: BotEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
   const locked = writeLock.withPermits(1);
@@ -991,58 +1250,62 @@ const make = Effect.gen(function* () {
     return version;
   });
 
+  /** A skill folder for the editor; a `SKILL.md` without a name takes `fallbackName`. */
+  const readFolder = Effect.fn("Bots.readFolder")(function* (dir: string, fallbackName: string) {
+    const listed = yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1);
+    if (listed.length > BOT_SKILL_IMPORT_MAX_FILES) {
+      return yield* new BotSkillRejectedError({ reason: "too-large" });
+    }
+    // A file linked out of the folder is not handed out, nor written through.
+    const inside = yield* insideOf(dir);
+    for (const entry of listed) {
+      if (!(yield* inside(path.join(dir, ...entry.path.split("/"))))) {
+        return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+      }
+    }
+    const files: Array<SkillFile> = [];
+    let total = 0;
+    let header = "";
+    for (const entry of listed) {
+      total += entry.size;
+      if (total > BOT_SKILL_IMPORT_MAX_BYTES) {
+        return yield* new BotSkillRejectedError({ reason: "too-large" });
+      }
+      const bytes = yield* fs
+        .readFile(path.join(dir, ...entry.path.split("/")))
+        .pipe(Effect.mapError(storageError("read")));
+      const text = utf8Text(bytes);
+      // The editor shows it as text: one in another encoding would be saved broken.
+      if (entry.path === SKILL_FILE && text === undefined) {
+        return yield* new BotSkillRejectedError({ reason: "not-text" });
+      }
+      if (entry.path === SKILL_FILE && text !== undefined) {
+        const split = splitSkillMarkdown(text);
+        header = split.header;
+        files.push({ path: entry.path, content: split.body });
+      } else if (text === undefined) {
+        files.push({
+          path: entry.path,
+          content: Buffer.from(bytes).toString("base64"),
+          base64: true,
+        });
+      } else {
+        files.push({ path: entry.path, content: text });
+      }
+    }
+    const fields = readSkillFrontmatter(`---\n${header}\n---\n`);
+    return {
+      name: fields.name?.trim() || fallbackName,
+      description: fields.description?.trim() ?? "",
+      files,
+      token: folderToken(listed),
+    };
+  });
+
   const readSkillFiles: Bots["Service"]["readSkillFiles"] = Effect.fn("Bots.readSkillFiles")(
     function* ({ path: file, projectRoots }) {
       yield* editableVersion(file, projectRoots);
-      const dir = path.dirname(file);
-      const listed = yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1);
-      if (listed.length > BOT_SKILL_IMPORT_MAX_FILES) {
-        return yield* new BotSkillRejectedError({ reason: "too-large" });
-      }
-      // A file linked out of the folder is not handed out, nor written through.
-      const inside = yield* insideOf(dir);
-      for (const entry of listed) {
-        if (!(yield* inside(path.join(dir, ...entry.path.split("/"))))) {
-          return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
-        }
-      }
-      const files: Array<SkillFile> = [];
-      let total = 0;
-      let header = "";
-      for (const entry of listed) {
-        total += entry.size;
-        if (total > BOT_SKILL_IMPORT_MAX_BYTES) {
-          return yield* new BotSkillRejectedError({ reason: "too-large" });
-        }
-        const bytes = yield* fs
-          .readFile(path.join(dir, ...entry.path.split("/")))
-          .pipe(Effect.mapError(storageError("read")));
-        const text = utf8Text(bytes);
-        // The editor shows it as text: one in another encoding would be saved broken.
-        if (entry.path === SKILL_FILE && text === undefined) {
-          return yield* new BotSkillRejectedError({ reason: "not-text" });
-        }
-        if (entry.path === SKILL_FILE && text !== undefined) {
-          const split = splitSkillMarkdown(text);
-          header = split.header;
-          files.push({ path: entry.path, content: split.body });
-        } else if (text === undefined) {
-          files.push({
-            path: entry.path,
-            content: Buffer.from(bytes).toString("base64"),
-            base64: true,
-          });
-        } else {
-          files.push({ path: entry.path, content: text });
-        }
-      }
-      const fields = readSkillFrontmatter(`---\n${header}\n---\n`);
-      return {
-        name: fields.name?.trim() || path.basename(dir),
-        description: fields.description?.trim() ?? "",
-        files,
-        token: folderToken(listed),
-      };
+      return yield* readFolder(path.dirname(file), path.basename(path.dirname(file)));
     },
   );
 
@@ -1122,10 +1385,17 @@ const make = Effect.gen(function* () {
       if (Option.isSome(old) && sameBytes(old.value, next)) continue;
       writes.push({ to, bytes: next, added: Option.isNone(old) });
     }
-    // A new file's folders: none may lead out through a link.
-    for (const { to } of writes) {
+    // Seen without following links: a link to a file that does not exist reads as absent.
+    const lstat = (file: string) => fs.lstat(file).pipe(Effect.option);
+    // A new file is no link, and none of its folders leads out through one; the write would
+    // follow it.
+    for (const { to, added } of writes) {
+      const self = yield* lstat(to);
+      if (added && Option.isSome(self) && self.value.type === "SymbolicLink") {
+        return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
+      }
       let folder = path.dirname(to);
-      while (folder !== dir && !(yield* fs.exists(folder))) folder = path.dirname(folder);
+      while (folder !== dir && Option.isNone(yield* lstat(folder))) folder = path.dirname(folder);
       if (folder !== dir && !(yield* inside(folder))) {
         return yield* new BotSkillRejectedError({ reason: "unsafe-link" });
       }
@@ -1336,6 +1606,7 @@ const make = Effect.gen(function* () {
     agent,
     projectRoot,
     projectRoots,
+    threadId,
   }) {
     const bot = yield* readBot(id);
     // Folders compare as they really are: a thread or a project reached through a link is the
@@ -1348,11 +1619,19 @@ const make = Effect.gen(function* () {
     });
     // Where a version is found, its folders resolved and the skill folder as found: a skill folder
     // linked elsewhere is still found where it is linked.
+    const tried =
+      threadId === undefined
+        ? undefined
+        : (yield* draftsOf(id)).find(
+            (draft) => draft.trial?.threadId === threadId && draft.name !== "",
+          );
     const located: Array<SkillLibraryEntry> = [];
     const found = new Map<string, string>();
     for (const entry of library) {
       const theirs =
-        bot.skills.includes(entry.name) || entry.versions.some((version) => version.botId === id);
+        bot.skills.includes(entry.name) ||
+        entry.versions.some((version) => version.botId === id) ||
+        entry.name === tried?.name;
       if (!theirs) continue;
       const versions = yield* Effect.forEach(entry.versions, (version) =>
         Effect.map(realOrSame(path.dirname(path.dirname(version.path))), (skills) => {
@@ -1369,6 +1648,7 @@ const make = Effect.gen(function* () {
       botSkills: bot.skills,
       projectRoot: root,
       library: located,
+      ...(tried === undefined ? {} : { draft: { name: tried.name, path: draftSkillFile(tried) } }),
     });
     // Paths go out as they were found.
     const asFound = (file: string) => found.get(file) ?? file;
@@ -1378,6 +1658,175 @@ const make = Effect.gen(function* () {
       offPaths: planned.offPaths.map(asFound),
     };
   });
+
+  // A bot's skill drafts: `skill-drafts/<id>/` holds the files, `skill-drafts/<id>.json` the rest.
+  const draftsDir = (botId: BotId) => path.join(botDir(botId), DRAFTS_DIR);
+  const draftFolder = (ref: SkillDraftRef) => path.join(draftsDir(ref.botId), ref.id);
+  const draftMetaFile = (ref: SkillDraftRef) => path.join(draftsDir(ref.botId), `${ref.id}.json`);
+  const draftSkillFile = (ref: SkillDraftRef) => path.join(draftFolder(ref), SKILL_FILE);
+  const skillDraftFile: Bots["Service"]["skillDraftFile"] = (ref) =>
+    Effect.succeed(draftSkillFile(ref));
+  const readDraft = Effect.fn("Bots.readDraft")(function* (ref: SkillDraftRef) {
+    const meta = yield* fs.readFileString(draftMetaFile(ref)).pipe(
+      Effect.map((text) => decodeDraftMeta(text)),
+      Effect.orElseSucceed(() => Option.none<DraftMeta>()),
+    );
+    if (Option.isNone(meta)) return Option.none<SkillDraft>();
+    const header = yield* readStart(draftSkillFile(ref), SKILL_HEADER_BYTES).pipe(
+      Effect.orElseSucceed(() => Option.none<{ readonly text: string; readonly full: boolean }>()),
+    );
+    const name = Option.match(header, {
+      onNone: () => "",
+      onSome: (read) => readSkillFrontmatter(read.text).name?.trim() ?? "",
+    });
+    const touched = yield* fs.stat(draftFolder(ref)).pipe(
+      Effect.map((info) => Option.getOrUndefined(info.mtime)?.toISOString()),
+      Effect.orElseSucceed(() => undefined),
+    );
+    return Option.some<SkillDraft>({
+      botId: ref.botId,
+      id: ref.id,
+      request: meta.value.request,
+      threadId: meta.value.threadId,
+      name,
+      ...(meta.value.trial === undefined ? {} : { trial: meta.value.trial }),
+      updatedAt: touched ?? meta.value.createdAt,
+    });
+  });
+  const draftsOf = Effect.fn("Bots.draftsOf")(function* (botId: BotId) {
+    const entries = yield* fs
+      .readDirectory(draftsDir(botId))
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []));
+    const drafts: Array<SkillDraft> = [];
+    for (const entry of entries) {
+      const id = entry.endsWith(".json") ? entry.slice(0, -".json".length) : undefined;
+      if (id === undefined || !isSkillDraftId(id)) continue;
+      const draft = yield* readDraft({ botId, id });
+      if (Option.isSome(draft)) drafts.push(draft.value);
+    }
+    return drafts;
+  });
+  const knownDraft = Effect.fn("Bots.knownDraft")(function* (ref: SkillDraftRef) {
+    yield* readBot(ref.botId);
+    const draft = yield* readDraft(ref);
+    if (Option.isNone(draft)) return yield* new BotSkillRejectedError({ reason: "unknown-skill" });
+    return draft.value;
+  });
+  const writeDraftMeta = (ref: SkillDraftRef, meta: DraftMeta) =>
+    writeFileStringAtomically({
+      filePath: draftMetaFile(ref),
+      contents: `${JSON.stringify(meta, null, 2)}\n`,
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(HostProcess.Platform, platform),
+      Effect.mapError(storageError("write", ref.botId)),
+    );
+
+  const skillDrafts: Bots["Service"]["skillDrafts"] = Effect.gen(function* () {
+    const { bots } = yield* list;
+    const all: Array<SkillDraft> = [];
+    for (const bot of bots) all.push(...(yield* draftsOf(bot.id)));
+    return all.toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  });
+
+  const createSkillDraft: Bots["Service"]["createSkillDraft"] = Effect.fn("Bots.createSkillDraft")(
+    function* ({ botId, id, request, threadId }) {
+      yield* readBot(botId);
+      const folder = draftFolder({ botId, id });
+      yield* fs
+        .makeDirectory(folder, { recursive: true })
+        .pipe(Effect.mapError(storageError("write", botId)));
+      const createdAt = yield* nowIso;
+      yield* writeDraftMeta({ botId, id }, { request, threadId, createdAt });
+      return {
+        draft: { botId, id, request, threadId, name: "", updatedAt: createdAt },
+        folder,
+      };
+    },
+  );
+
+  const setSkillDraftTrial: Bots["Service"]["setSkillDraftTrial"] = Effect.fn(
+    "Bots.setSkillDraftTrial",
+  )(function* (ref, trial) {
+    const draft = yield* knownDraft(ref);
+    const createdAt = draft.updatedAt;
+    yield* writeDraftMeta(ref, {
+      request: draft.request,
+      threadId: draft.threadId,
+      createdAt,
+      ...(trial === null ? {} : { trial }),
+    });
+    const { trial: _old, ...rest } = draft;
+    return trial === null ? rest : { ...rest, trial };
+  });
+
+  const readSkillDraft: Bots["Service"]["readSkillDraft"] = Effect.fn("Bots.readSkillDraft")(
+    function* (ref) {
+      yield* knownDraft(ref);
+      return yield* readFolder(draftFolder(ref), "");
+    },
+  );
+
+  // A draft's hand edits are written as an edit of a skill: no second way of writing.
+  const writeSkillDraft: Bots["Service"]["writeSkillDraft"] = Effect.fn("Bots.writeSkillDraft")(
+    function* ({ botId, id, name, description, files, token, removed }) {
+      yield* knownDraft({ botId, id });
+      if (files.some((file) => Option.isNone(skillFileParts(file.path)))) {
+        return yield* new BotSkillRejectedError({ reason: "invalid-path" });
+      }
+      const dir = draftFolder({ botId, id });
+      return yield* locked(
+        Effect.gen(function* () {
+          const listed = yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1);
+          if (token !== null && folderToken(listed) !== token) {
+            return yield* new BotSkillRejectedError({ reason: "changed" });
+          }
+          yield* writeEdit(dir, listed, {
+            name,
+            description,
+            files,
+            bytes: files.map((file) =>
+              file.base64 === true
+                ? Uint8Array.from(Buffer.from(file.content, "base64"))
+                : new TextEncoder().encode(file.content),
+            ),
+            removed,
+            folderName: "",
+          });
+          return { token: folderToken(yield* folderFiles(dir, BOT_SKILL_IMPORT_MAX_FILES + 1)) };
+        }),
+      );
+    },
+  );
+
+  const clearDraftAgentSettings: Bots["Service"]["clearDraftAgentSettings"] = Effect.fn(
+    "Bots.clearDraftAgentSettings",
+  )(function* (ref) {
+    const folder = draftFolder(ref);
+    for (const entry of DRAFT_AGENT_SETTINGS) {
+      yield* fs.remove(path.join(folder, entry), { recursive: true }).pipe(Effect.ignore);
+    }
+  });
+
+  const skillDraftThread: Bots["Service"]["skillDraftThread"] = Effect.fn("Bots.skillDraftThread")(
+    function* (thread) {
+      const drafts = yield* skillDrafts.pipe(Effect.orElseSucceed(() => []));
+      for (const id of new Set([thread.id, thread.rootThreadId])) {
+        const draft = drafts.find((entry) => entry.threadId === id);
+        if (draft !== undefined) return { role: "draft" as const, draft };
+        const trial = drafts.find((entry) => entry.trial?.threadId === id);
+        if (trial !== undefined) return { role: "trial" as const, draft: trial };
+      }
+      return null;
+    },
+  );
+
+  const removeSkillDraft: Bots["Service"]["removeSkillDraft"] = (ref) =>
+    Effect.all([
+      fs.remove(draftFolder(ref), { recursive: true }),
+      fs.remove(draftMetaFile(ref)),
+    ]).pipe(Effect.ignore);
 
   const setSkillCategory: Bots["Service"]["setSkillCategory"] = Effect.fn("Bots.setSkillCategory")(
     function* ({ name, category }) {
@@ -1403,8 +1852,9 @@ const make = Effect.gen(function* () {
 
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
-    const next: Bot = { ...bot, skills: [...bot.skills, name], updatedAt: yield* nowIso };
-    yield* writeAtomically(bot.id, BOT_FILE, botJson(next));
+    const now = yield* nowIso;
+    const next: Bot = asSaved({ ...bot, skills: [...bot.skills, name], updatedAt: now }, now);
+    yield* writeBot(next, true);
     yield* publish({ type: "upserted", bot: next });
     yield* libraryChanged;
   });
@@ -1577,7 +2027,10 @@ const make = Effect.gen(function* () {
   const create: Bots["Service"]["create"] = Effect.fn("Bots.create")(function* (input) {
     return yield* locked(
       Effect.gen(function* () {
+        // The very first bot of a server: there was nothing to take from a bot.json.
+        const first = !(yield* fs.exists(botsDir));
         yield* fs.makeDirectory(botsDir, { recursive: true });
+        if (first) yield* writeMarker([]).pipe(Effect.ignore);
         const taken = new Set(yield* fs.readDirectory(botsDir));
         const base = botIdFromName(input.name);
         let id = base;
@@ -1609,8 +2062,16 @@ const make = Effect.gen(function* () {
           yield* fs.writeFileString(path.join(staging, MEMORY_FILE), "");
           yield* fs.makeDirectory(path.join(staging, "memory"));
           yield* fs.makeDirectory(path.join(staging, "skills"));
+          yield* writeSettingsFile(id, settingsOf(bot));
           yield* fs.rename(staging, botDir(id));
-        }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        }).pipe(
+          Effect.onError(() =>
+            Effect.andThen(
+              fs.remove(staging, { recursive: true }),
+              fs.remove(settingsPath(id), { force: true }),
+            ).pipe(Effect.ignore),
+          ),
+        );
         yield* publish({ type: "upserted", bot });
         yield* libraryChanged;
         return bot;
@@ -1618,33 +2079,33 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* ({
-    id,
-    instructions,
-    addProjects,
-    removeProjects,
-    addSkills,
-    removeSkills,
-    ...fields
-  }) {
+  const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* (input) {
+    const { id, instructions, addProjects, removeProjects, addSkills, removeSkills, ...fields } =
+      input;
     return yield* locked(
       Effect.gen(function* () {
         const before = yield* readBot(id);
-        const current = { ...before, ...fields };
-        const bot: Bot = {
-          ...current,
-          projects: adjustList(current.projects, addProjects, removeProjects),
-          skills: adjustList(current.skills, addSkills, removeSkills),
-          updatedAt: yield* nowIso,
+        const now = yield* nowIso;
+        // Only the person sets these; the server adding a project to a bot does not count.
+        const personal = SETTINGS_FIELDS.some((field) => input[field] !== undefined);
+        const merged: Bot = {
+          ...before,
+          ...fields,
+          projects: adjustList({ ...before, ...fields }.projects, addProjects, removeProjects),
+          skills: adjustList({ ...before, ...fields }.skills, addSkills, removeSkills),
+          updatedAt: now,
         };
+        const bot = personal ? asSaved(merged, now) : merged;
+        const settings =
+          personal || (before.settingsNotice === undefined && addProjects !== undefined);
         if (instructions === undefined) {
-          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+          yield* writeBot(bot, settings);
         } else {
           const soulPath = path.join(botDir(id), SOUL_FILE);
           const previous = yield* fs.readFileString(soulPath).pipe(Effect.orElseSucceed(() => ""));
           yield* writeAtomically(id, SOUL_FILE, instructions);
-          // A failed call must leave the bot as it was, so SOUL.md goes back when bot.json fails.
-          yield* writeAtomically(id, BOT_FILE, botJson(bot)).pipe(
+          // A failed call must leave the bot as it was, so SOUL.md goes back when a write fails.
+          yield* writeBot(bot, settings).pipe(
             Effect.tapError(() => writeAtomically(id, SOUL_FILE, previous).pipe(Effect.ignore)),
           );
         }
@@ -1661,7 +2122,7 @@ const make = Effect.gen(function* () {
       return yield* locked(
         Effect.gen(function* () {
           const bot: Bot = { ...(yield* readBot(id)), mainThreadId: threadId };
-          yield* writeAtomically(id, BOT_FILE, botJson(bot));
+          yield* writeBot(bot, false);
           yield* publish({ type: "upserted", bot });
           return bot;
         }),
@@ -1686,7 +2147,7 @@ const make = Effect.gen(function* () {
           picture = { kind: "image", file: image.file };
         }
         const bot: Bot = { ...current, picture, updatedAt: yield* nowIso };
-        yield* writeAtomically(input.id, BOT_FILE, botJson(bot));
+        yield* writeBot(bot, false);
         for (const file of BOT_AVATAR_FILES) {
           if (picture.kind === "image" && picture.file === file) continue;
           yield* fs.remove(path.join(dir, file), { force: true });
@@ -1707,8 +2168,11 @@ const make = Effect.gen(function* () {
         if (!(yield* fs.exists(botDir(id)))) return yield* new BotNotFoundError({ id });
         const trash = path.join(botsDir, TRASH_DIR);
         yield* fs.makeDirectory(trash, { recursive: true });
-        const stamp = (yield* nowIso).replace(/[:.]/g, "-");
-        yield* fs.rename(botDir(id), path.join(trash, `${id}-${stamp}`));
+        const at = stamp(yield* nowIso);
+        yield* fs.rename(botDir(id), path.join(trash, `${id}-${at}`));
+        // Then its settings: a bot put back from the trash runs on cautious ones. A file left
+        // here is set aside at the next start.
+        yield* fs.remove(settingsPath(id), { force: true }).pipe(Effect.ignoreCause({ log: true }));
         yield* publish({ type: "removed", id });
         yield* libraryChanged;
       }).pipe(
@@ -1782,6 +2246,63 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  // Settings come from bot.json once per bot: at the first start, then for the bots the marker
+  // still lists. A bot taken or set up by a person, or a folder that comes later, never is. What
+  // does not read (the bots' folder, the marker) stops it for this start, never marks it done.
+  yield* Effect.gen(function* () {
+    const markerRaw = yield* fs.readFileString(path.join(settingsDir, IMPORTED_FILE)).pipe(
+      Effect.asSome,
+      Effect.catchTags({
+        PlatformError: (error) =>
+          error.reason._tag === "NotFound" ? Effect.succeedNone : Effect.fail(error),
+      }),
+    );
+    const pending = Option.isNone(markerRaw)
+      ? undefined
+      : (yield* decodeImportMarker(markerRaw.value)).pending;
+    if (pending !== undefined && pending.length === 0) return;
+    // A missing bots' folder may be a disk not yet there: nothing is taken, nor marked.
+    const entries = yield* fs.readDirectory(botsDir);
+    const remaining: Array<string> = [];
+    const taken: Array<string> = [];
+    for (const id of (pending ?? entries).toSorted()) {
+      if (id.startsWith(".") || !isBotId(id) || !entries.includes(id)) continue;
+      const done = yield* fs.exists(settingsPath(id)).pipe(Effect.option);
+      if (Option.isNone(done)) {
+        remaining.push(id);
+        continue;
+      }
+      if (done.value) continue;
+      const result = yield* fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
+        Effect.flatMap(decodeBotJson),
+        Effect.flatMap((bot) => writeSettingsFile(id, settingsOf(bot))),
+        Effect.option,
+      );
+      if (Option.isNone(result)) remaining.push(id);
+      else taken.push(id);
+    }
+    yield* writeMarker(remaining);
+    yield* Effect.logInfo("bot settings taken from bot.json", { taken, remaining });
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("taking bot settings from bot.json stopped; next start goes on", { cause }),
+    ),
+  );
+
+  // Settings whose bot folder is gone are set aside, so a folder made later under the same name
+  // does not take them. Not when the bots' folder itself is missing, as a disk not yet there.
+  yield* Effect.gen(function* () {
+    const entries = new Set(yield* fs.readDirectory(botsDir));
+    const files = yield* fs.readDirectory(settingsDir);
+    const at = stamp(yield* nowIso);
+    for (const file of files) {
+      const id = file.endsWith(".json") ? file.slice(0, -".json".length) : undefined;
+      if (id === undefined || !isBotId(id) || entries.has(id)) continue;
+      yield* fs.rename(settingsPath(id), `${settingsPath(id)}.orphan-${at}`);
+      yield* Effect.logInfo("settings of a bot folder that is gone were set aside", { id });
+    }
+  }).pipe(Effect.ignore);
+
   // A crash in a share or a new skill's save leaves its staging folder; the next start takes it away.
   yield* Effect.gen(function* () {
     const { bots } = yield* list;
@@ -1820,6 +2341,16 @@ const make = Effect.gen(function* () {
     shareSkill,
     readSkillFiles,
     saveSkill,
+    skillDrafts,
+    skillDraft: knownDraft,
+    createSkillDraft,
+    setSkillDraftTrial,
+    skillDraftFile,
+    readSkillDraft,
+    writeSkillDraft,
+    removeSkillDraft,
+    clearDraftAgentSettings,
+    skillDraftThread,
     setSkillCategory,
     createSkill,
     importSkill,

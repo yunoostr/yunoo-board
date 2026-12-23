@@ -7,6 +7,7 @@ import {
   type BotStorageError,
   type BotUpdateInput,
   CommandId,
+  type ProjectId,
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
   isProviderAvailable,
@@ -21,6 +22,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -57,6 +59,69 @@ export class BotMainThread extends Context.Service<
   }
 >()("yunoo/bots/BotMainThread") {}
 
+// Enabled, installed, signed in and ready, on a driver that takes a bot's prompt.
+const runsBots = (provider: ServerProvider) =>
+  BOT_DRIVERS.has(provider.driver) &&
+  provider.enabled &&
+  provider.installed &&
+  provider.status === "ready" &&
+  provider.auth.status !== "unauthenticated" &&
+  isProviderAvailable(provider);
+
+/** A bot's new thread could not get a model. */
+export class BotModelError extends Schema.TaggedError<BotModelError>()("BotModelError", {
+  reason: Schema.String,
+}) {}
+
+/**
+ * The model a bot's new thread in `projectId` runs on, and its provider's driver: the bot's own,
+ * else the default model when its provider is ready for a bot, else the first provider that is.
+ */
+export const botThreadModel = Effect.fn("botThreadModel")(function* (
+  bot: Bot,
+  projectId: ProjectId,
+) {
+  const providers = yield* ProviderRegistry.ProviderRegistry;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const ready = yield* providers.getProviders;
+  const runnable = ready.find(runsBots);
+  const defaultSelection = resolveProjectSettings(
+    yield* settings.getSettings.pipe(
+      Effect.mapError(() => new BotModelError({ reason: "settings unreadable" })),
+    ),
+    projectId,
+  ).settings.defaultModelSelection;
+  const fallback =
+    bot.model ??
+    (defaultSelection !== null &&
+    ready.some(
+      (provider) => provider.instanceId === defaultSelection.instanceId && runsBots(provider),
+    )
+      ? defaultSelection
+      : runnable === undefined
+        ? null
+        : {
+            instanceId: runnable.instanceId,
+            model:
+              runnable.models.find((model) => model.isDefault && !model.isCustom)?.slug ??
+              DEFAULT_MODEL_BY_PROVIDER[runnable.driver] ??
+              runnable.models[0]?.slug ??
+              DEFAULT_MODEL,
+          });
+  if (fallback === null) {
+    return yield* new BotModelError({
+      reason: `${bot.name} has no model, and no provider it runs on is ready.`,
+    });
+  }
+  const modelSelection = yield* botModelSelection(bot, fallback, ready).pipe(
+    Effect.mapError((cause) => new BotModelError({ reason: cause.message })),
+  );
+  const driver = ready.find(
+    (provider) => provider.instanceId === modelSelection.instanceId,
+  )?.driver;
+  return { modelSelection, driver };
+});
+
 const make = Effect.gen(function* () {
   const bots = yield* Bots.Bots;
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -69,14 +134,6 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   // ponytail: one lock for every bot, so two quick clicks open one thread; per-bot if it contends.
   const lock = yield* Semaphore.make(1);
-  // Enabled, installed, signed in and ready, on a driver that takes a bot's prompt.
-  const runsBots = (provider: ServerProvider) =>
-    BOT_DRIVERS.has(provider.driver) &&
-    provider.enabled &&
-    provider.installed &&
-    provider.status === "ready" &&
-    provider.auth.status !== "unauthenticated" &&
-    isProviderAvailable(provider);
   const newCommandId = (kind: string, id: BotId) =>
     random
       .uuidV4()
@@ -148,36 +205,10 @@ const make = Effect.gen(function* () {
           return current.id;
         }
 
-        const ready = yield* providers.getProviders;
-        const runnable = ready.find(runsBots);
-        const defaultSelection = resolveProjectSettings(
-          yield* settings.getSettings.pipe(Effect.mapError(failed("settings unreadable"))),
-          projectId,
-        ).settings.defaultModelSelection;
-        // A bot with no model takes the default model when its provider is ready for a bot, else
-        // the first provider that is.
-        const fallback =
-          bot.model ??
-          (defaultSelection !== null &&
-          ready.some(
-            (provider) => provider.instanceId === defaultSelection.instanceId && runsBots(provider),
-          )
-            ? defaultSelection
-            : runnable === undefined
-              ? null
-              : {
-                  instanceId: runnable.instanceId,
-                  model:
-                    runnable.models.find((model) => model.isDefault && !model.isCustom)?.slug ??
-                    DEFAULT_MODEL_BY_PROVIDER[runnable.driver] ??
-                    runnable.models[0]?.slug ??
-                    DEFAULT_MODEL,
-                });
-        if (fallback === null) {
-          return yield* failed(`${bot.name} has no model, and no provider it runs on is ready.`)();
-        }
-        const modelSelection = yield* botModelSelection(bot, fallback, ready).pipe(
-          Effect.mapError((cause) => failed(cause.message)(cause)),
+        const { modelSelection } = yield* botThreadModel(bot, projectId).pipe(
+          Effect.provideService(ProviderRegistry.ProviderRegistry, providers),
+          Effect.provideService(ServerSettings.ServerSettingsService, settings),
+          Effect.mapError((cause) => failed(cause.reason)(cause)),
         );
         const uuid = yield* random.uuidV4().pipe(Effect.mapError(failed("no thread id")));
         const threadId = ThreadId.make(`bot-main:${bot.id}:${uuid}`);

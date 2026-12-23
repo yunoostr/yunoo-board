@@ -1,0 +1,229 @@
+import { assert, it } from "@effect/vitest";
+import {
+  type BotDetails,
+  BotId,
+  DEFAULT_SERVER_SETTINGS,
+  type OrchestrationV2ServerCommand,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+  type SkillDraft,
+} from "@yunoo/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import { OrchestratorCommandIdConflictError } from "../orchestration-v2/Orchestrator.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as Bots from "./Bots.ts";
+import * as SkillDrafts from "./SkillDrafts.ts";
+
+const hugo = BotId.make("hugo");
+const scratch = ProjectId.make("project:scratch");
+const shop = ProjectId.make("project:shop");
+
+const provider = (id: string, driver: string): ServerProvider => ({
+  instanceId: ProviderInstanceId.make(id),
+  driver: ProviderDriverKind.make(driver),
+  status: "ready",
+  enabled: true,
+  installed: true,
+  auth: { status: "authenticated" },
+  checkedAt: "2026-12-23T00:00:00.000Z",
+  version: "1.0.0",
+  slashCommands: [],
+  skills: [],
+  models: [],
+});
+
+/** One bot on `instance`, its drafts in memory, and the threads launched and commands sent. */
+function setup(instance: string, refuseStop = false) {
+  const bot: BotDetails = {
+    id: hugo,
+    name: "Hugo",
+    role: "Team lead",
+    picture: { kind: "yunoo", color: "#38a8f5", accessory: "glasses" },
+    projects: [],
+    model: { instanceId: ProviderInstanceId.make(instance), model: "m" },
+    effort: null,
+    permissions: "full-access",
+    skills: [],
+    mergesAlone: false,
+    createdAt: "2026-12-23T00:00:00.000Z",
+    updatedAt: "2026-12-23T00:00:00.000Z",
+    instructions: "",
+    folder: "/bots/hugo",
+  };
+  const drafts = new Map<string, SkillDraft>();
+  const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
+  const commands: Array<OrchestrationV2ServerCommand> = [];
+  const known = (id: string) => {
+    const draft = drafts.get(id);
+    return draft === undefined ? Effect.die("no draft") : Effect.succeed(draft);
+  };
+  const layer = SkillDrafts.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(Bots.Bots)({
+          get: () => Effect.succeed(bot),
+          createSkillDraft: ({ botId, id, request, threadId }) =>
+            Effect.sync(() => {
+              const draft = { botId, id, request, threadId, name: "", updatedAt: "" };
+              drafts.set(id, draft);
+              return { draft, folder: `/bots/hugo/skill-drafts/${id}` };
+            }),
+          skillDraft: ({ id }) => known(id),
+          setSkillDraftTrial: ({ id }, trial) =>
+            Effect.flatMap(known(id), ({ trial: _old, ...draft }) =>
+              Effect.sync(() => {
+                const next = trial === null ? draft : { ...draft, trial };
+                drafts.set(id, next);
+                return next;
+              }),
+            ),
+          skillDraftFile: ({ id }) => Effect.succeed(`/bots/hugo/skill-drafts/${id}/SKILL.md`),
+          removeSkillDraft: ({ id }) => Effect.sync(() => void drafts.delete(id)),
+        }),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId)),
+          dispatch: (command) =>
+            refuseStop && command.type === "thread.stop"
+              ? Effect.fail(
+                  new OrchestratorCommandIdConflictError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    receiptThreadId: command.threadId,
+                    commandThreadId: command.threadId,
+                  }),
+                )
+              : Effect.sync(() => {
+                  commands.push(command);
+                  return { sequence: commands.length, storedEvents: [] };
+                }),
+        }),
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          launch: (input) =>
+            Effect.sync(() => {
+              launches.push(input);
+              return { threadId: input.threadId!, projection: {} as never, resumed: false };
+            }),
+        }),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          ensureScratchProject: Effect.succeed({ projectId: scratch }),
+          namedProjectsRoot: "/home/me/.yunoo/projects",
+        }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([
+            provider("claude", "claudeAgent"),
+            provider("codex", "codex"),
+            provider("gemini", "gemini"),
+          ]),
+        }),
+        Layer.mock(ServerSettings.ServerSettingsService)({
+          getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
+        }),
+        SecureRandom.layerWebCrypto,
+      ),
+    ),
+  );
+  return { layer, drafts, launches, commands };
+}
+
+it.effect("writes a draft in a thread of its own, and tries it supervised in a project", () => {
+  const test = setup("claude");
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const draft = yield* service.start({ botId: hugo, request: "A changelog every Friday" });
+    const writing = test.launches[0]!;
+    assert.deepStrictEqual(
+      [writing.projectId, writing.runtimeMode, writing.workspaceStrategy, writing.botId],
+      [
+        scratch,
+        "auto-accept-edits",
+        { type: "existing_worktree", worktreePath: `/bots/hugo/skill-drafts/${draft.id}` },
+        hugo,
+      ],
+    );
+    assert.strictEqual(writing.initialMessage?.text, "A changelog every Friday");
+
+    // Unnamed yet: nothing to try.
+    const early = yield* service
+      .try({ botId: hugo, id: draft.id, projectId: shop })
+      .pipe(Effect.flip);
+    assert.strictEqual(early._tag, "SkillDraftThreadError");
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "changelog" });
+
+    const tried = yield* service.try({ botId: hugo, id: draft.id, projectId: shop });
+    const trial = test.launches[1]!;
+    assert.deepStrictEqual(
+      [trial.projectId, trial.runtimeMode, trial.workspaceStrategy, trial.threadId],
+      [shop, "approval-required", { type: "root" }, tried.trial?.threadId],
+    );
+    assert.include(trial.initialMessage?.text, `/bots/hugo/skill-drafts/${draft.id}/SKILL.md`);
+
+    // "Try it" twice at once, as a double click: the trial running stays the only one.
+    const twice = yield* Effect.all(
+      [
+        service.try({ botId: hugo, id: draft.id, projectId: shop }),
+        service.try({ botId: hugo, id: draft.id, projectId: shop }),
+      ],
+      { concurrency: "unbounded" },
+    );
+    assert.deepStrictEqual(
+      twice.map((entry) => entry.trial?.threadId),
+      [tried.trial?.threadId, tried.trial?.threadId],
+    );
+    assert.strictEqual(test.launches.length, 2);
+    // A name that will not do is refused before the trial running is touched.
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "Change Log" });
+    const misnamed = yield* service
+      .try({ botId: hugo, id: draft.id, projectId: shop })
+      .pipe(Effect.flip);
+    assert.strictEqual(misnamed._tag, "SkillDraftThreadError");
+    assert.deepStrictEqual(
+      [test.commands.length, test.drafts.get(draft.id)?.trial],
+      [0, tried.trial],
+    );
+    test.drafts.set(draft.id, { ...test.drafts.get(draft.id)!, name: "changelog" });
+
+    // Closing the trial stops its thread and archives it.
+    const ended = yield* service.endTrial({ botId: hugo, id: draft.id });
+    assert.isUndefined(ended.trial);
+    const trialThread = String(tried.trial?.threadId);
+    assert.deepStrictEqual(
+      test.commands.map((command) =>
+        "threadId" in command ? `${command.type} ${command.threadId}` : command.type,
+      ),
+      [`thread.stop ${trialThread}`, `thread.archive ${trialThread}`],
+    );
+    yield* service.discard({ botId: hugo, id: draft.id });
+    assert.strictEqual(test.drafts.size, 0);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("writes a skill only with a bot on Claude or Codex", () => {
+  const test = setup("gemini");
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const refused = yield* service.start({ botId: hugo, request: "Anything" }).pipe(Effect.flip);
+    assert.strictEqual(refused._tag, "SkillDraftThreadError");
+    assert.deepStrictEqual([test.launches.length, test.drafts.size], [0, 0]);
+  }).pipe(Effect.provide(test.layer));
+});
+
+it.effect("keeps a draft whose thread will not stop, and says so", () => {
+  const test = setup("claude", true);
+  return Effect.gen(function* () {
+    const service = yield* SkillDrafts.SkillDrafts;
+    const draft = yield* service.start({ botId: hugo, request: "A changelog" });
+    const refused = yield* service.discard({ botId: hugo, id: draft.id }).pipe(Effect.flip);
+    assert.strictEqual(refused._tag, "SkillDraftThreadError");
+    assert.strictEqual(test.drafts.size, 1);
+  }).pipe(Effect.provide(test.layer));
+});

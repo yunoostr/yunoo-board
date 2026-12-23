@@ -7,10 +7,12 @@ import {
   BotSkillName,
   ProjectId,
   ProviderInstanceId,
+  ThreadId,
 } from "@yunoo/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@yunoo/shared/HostProcess";
 import { assert, it } from "@effect/vitest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -19,8 +21,12 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as TestClock from "effect/testing/TestClock";
 
+import * as BotAppAccess from "../composio/BotAppAccess.ts";
 import * as ServerConfig from "../config.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Bots from "./Bots.ts";
 import { botDisabledSkills, botInstructions } from "./botTask.ts";
 
@@ -56,6 +62,12 @@ const pngDataUrl = (size: number) => {
   bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 };
+
+const settingsFile = Effect.gen(function* () {
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const path = yield* Path.Path;
+  return (id: string) => Effect.succeed(path.join(stateDir, "bot-settings", `${id}.json`));
+});
 
 const botFolder = (id: string) =>
   Effect.gen(function* () {
@@ -149,6 +161,9 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       assert.include(prompt, "Put the question itself in `question`");
       assert.include(prompt, "names one as bot:<id>");
       assert.notInclude(botInstructions(task, []), "<team>");
+      // A thread writing a skill draft says what to do with the user's sentence.
+      assert.include(botInstructions(task, [], [], { skillDraft: true }), "<skill_draft>");
+      assert.notInclude(botInstructions(task, []), "<skill_draft>");
       assert.notInclude(botInstructions(task, []), "<projects>");
       assert.notInclude(prompt, "<shared_skills>");
       assert.notInclude(prompt, "<main_chat>");
@@ -1114,6 +1129,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           // Links need a privilege on Windows: there the rest is checked without them.
           yield* fs.symlink("notes.md", path.join(dir, "same-notes.md"));
           yield* fs.symlink("..", path.join(dir, "up"));
+          // A link to a file that does not exist yet, out of the folder.
+          yield* fs.symlink(path.join(home, "outside", "ghost.md"), path.join(dir, "ghost.md"));
         }
         // Every entry, links read as links, with its mode and bytes.
         const snapshot = Effect.gen(function* () {
@@ -1156,6 +1173,18 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             });
           yield* save(asEdited, read.description);
           assert.deepStrictEqual(yield* snapshot, before);
+          if (!windows) {
+            // A new file at the dangling link's path is refused, not written where it points.
+            const ghost = yield* save(
+              [...asEdited, { path: "ghost.md", content: "Out" }],
+              read.description,
+            ).pipe(Effect.flip);
+            assert.strictEqual(
+              ghost._tag === "BotSkillRejectedError" && ghost.reason,
+              "unsafe-link",
+            );
+            assert.isFalse(yield* fs.exists(path.join(home, "outside")));
+          }
 
           const lines = () => Effect.map(fs.readFileString(file), (text) => text.split("\r\n"));
           const old = yield* lines();
@@ -1611,6 +1640,118 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       }).pipe(Effect.scoped),
   );
 
+  it.effect("keeps a skill draft apart from the skills, and gives its trial the draft", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      yield* writeSkill(home, ".claude/skills", "changelog");
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const bot = yield* bots.create({ name: "Hugo", skills: ["changelog"] });
+        const ref = { botId: bot.id, id: "0b5e2c1a-7d8f-4e3b-9a6c-1f2d3e4c5b6a" };
+        const threadId = ThreadId.make("skill-draft:hugo:1");
+        const { folder } = yield* bots.createSkillDraft({
+          ...ref,
+          request: "A changelog",
+          threadId,
+        });
+        assert.strictEqual((yield* bots.skillDrafts)[0]?.name, "");
+        // The bot writes it in its folder; the editor reads and writes it back.
+        yield* fs.writeFileString(
+          path.join(folder, "SKILL.md"),
+          "---\nname: changelog\ndescription: Writes it.\n---\n\n# Changelog\n",
+        );
+        const read = yield* bots.readSkillDraft(ref);
+        assert.deepStrictEqual([read.name, read.description], ["changelog", "Writes it."]);
+        yield* bots.writeSkillDraft({
+          ...ref,
+          name: "changelog",
+          description: "Writes the week's changelog.",
+          files: [...read.files, { path: "example.md", content: "Example" }],
+          token: read.token,
+          removed: [],
+        });
+        assert.strictEqual((yield* bots.readSkillDraft(ref)).files.length, 2);
+        // An old token writes nothing: the bot wrote meanwhile.
+        const stale = yield* bots
+          .writeSkillDraft({
+            ...ref,
+            name: "changelog",
+            description: "Mine.",
+            files: read.files,
+            token: read.token,
+            removed: [],
+          })
+          .pipe(Effect.flip);
+        assert.strictEqual(stale._tag === "BotSkillRejectedError" && stale.reason, "changed");
+        // A link the bot left in the draft is never written through.
+        if ((yield* HostProcess.Platform) !== "win32") {
+          const outside = path.join(home, "outside.md");
+          yield* fs.writeFileString(outside, "keep");
+          yield* fs.symlink(outside, path.join(folder, "notes.md"));
+          const fresh = yield* bots.readSkillDraft(ref).pipe(Effect.flip);
+          assert.strictEqual(fresh._tag === "BotSkillRejectedError" && fresh.reason, "unsafe-link");
+          const linked = yield* bots
+            .writeSkillDraft({
+              ...ref,
+              name: "changelog",
+              description: "Mine.",
+              files: [
+                { path: "SKILL.md", content: "# Changelog\n" },
+                { path: "notes.md", content: "over" },
+              ],
+              token: null,
+              removed: [],
+            })
+            .pipe(Effect.flip);
+          assert.strictEqual(
+            linked._tag === "BotSkillRejectedError" && linked.reason,
+            "unsafe-link",
+          );
+          assert.strictEqual(yield* fs.readFileString(outside), "keep");
+          yield* fs.remove(path.join(folder, "notes.md"));
+        }
+        // Never a version of the library, nor of the bot's sheet.
+        const library = yield* bots.skillLibrary({ projectRoots: [] });
+        assert.strictEqual(library.find((entry) => entry.name === "changelog")?.versions.length, 1);
+        // Its trial gets the draft; the other version goes off.
+        const trialId = ThreadId.make("skill-trial:hugo:1");
+        yield* bots.setSkillDraftTrial(ref, { threadId: trialId, projectId: ProjectId.make("p") });
+        const plan = yield* bots.skillPlan({
+          id: bot.id,
+          agent: "claude",
+          projectRoot: null,
+          projectRoots: [],
+          threadId: trialId,
+        });
+        assert.deepStrictEqual(plan.prompt, [
+          { name: "changelog", path: path.join(folder, "SKILL.md") },
+        ]);
+        assert.deepStrictEqual(plan.offNames, ["changelog"]);
+        // The trial is known from the draft, and so is a thread opened under it; an id alone is not.
+        const roleOf = (id: string, root = id) =>
+          bots
+            .skillDraftThread({ id: ThreadId.make(id), rootThreadId: ThreadId.make(root) })
+            .pipe(Effect.map((found) => found?.role ?? null));
+        assert.strictEqual(yield* roleOf(trialId), "trial");
+        assert.strictEqual(yield* roleOf("child", trialId), "trial");
+        assert.strictEqual(yield* roleOf("skill-trial:hugo:2"), null);
+        assert.strictEqual(yield* roleOf(threadId), "draft");
+        // Settings the bot left in its working folder go before its next run; the skill stays.
+        yield* fs.makeDirectory(path.join(folder, ".claude"), { recursive: true });
+        yield* fs.writeFileString(path.join(folder, ".claude", "settings.json"), "{}");
+        yield* fs.writeFileString(path.join(folder, ".mcp.json"), "{}");
+        yield* bots.clearDraftAgentSettings({ botId: bot.id, id: ref.id });
+        assert.isFalse(yield* fs.exists(path.join(folder, ".claude")));
+        assert.isFalse(yield* fs.exists(path.join(folder, ".mcp.json")));
+        assert.isTrue(yield* fs.exists(path.join(folder, "SKILL.md")));
+        yield* bots.removeSkillDraft(ref);
+        assert.deepStrictEqual(yield* bots.skillDrafts, []);
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("takes away a staging folder a crash left, on the next start", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1872,5 +2013,312 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         "BotNotFoundError",
       );
     }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("keeps a bot's settings out of its folder: editing bot.json changes none", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const project = ProjectId.make("project-1");
+      const bot = yield* bots.create({
+        name: "Arthur",
+        permissions: "auto-accept-edits",
+        projects: [project],
+      });
+      const file = path.join(yield* botFolder(bot.id), "bot.json");
+      // An older version still finds them in bot.json.
+      const written = JSON.parse(yield* fs.readFileString(file));
+      assert.include(written, { permissions: "auto-accept-edits", mergesAlone: false });
+      yield* fs.writeFileString(
+        file,
+        JSON.stringify({ ...written, permissions: "full-access", mergesAlone: true, projects: [] }),
+      );
+      const read = yield* bots.get(bot.id);
+      assert.include(read, { permissions: "auto-accept-edits", mergesAlone: false });
+      assert.deepStrictEqual(read.projects, [project]);
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("shows a bot without settings on the most cautious ones, and saves nothing", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const settings = yield* settingsFile;
+      const bot = yield* bots.create({
+        name: "Arthur",
+        permissions: "full-access",
+        projects: [ProjectId.make("project-1")],
+        skills: ["review"],
+      });
+      yield* fs.remove(yield* settings(bot.id));
+      yield* TestClock.adjust("1 second");
+
+      const read = yield* bots.get(bot.id);
+      assert.include(read, {
+        permissions: "approval-required",
+        mergesAlone: false,
+        model: null,
+        effort: null,
+        settingsNotice: "missing",
+        createdAt: bot.createdAt,
+      });
+      assert.deepStrictEqual([read.projects, read.skills], [[], []]);
+      // Reading writes nothing, and neither does the server adding a project or a new name.
+      yield* bots.update({ id: bot.id, addProjects: [ProjectId.make("project-2")], name: "Art" });
+      yield* bots.setMainThread(bot.id, ThreadId.make("thread-1"));
+      assert.isFalse(yield* fs.exists(yield* settings(bot.id)));
+      assert.strictEqual((yield* bots.get(bot.id)).settingsNotice, "missing");
+      // bot.json keeps the settings it had, for taking them later.
+      const written = JSON.parse(
+        yield* fs.readFileString((yield* Path.Path).join(yield* botFolder(bot.id), "bot.json")),
+      );
+      assert.include(written, { name: "Art", permissions: "full-access" });
+
+      // A person setting one saves them, as a new start for the rights tied to the bot.
+      yield* bots.update({ id: bot.id, permissions: "auto-accept-edits" });
+      const saved = yield* bots.get(bot.id);
+      assert.isUndefined(saved.settingsNotice);
+      assert.include(saved, { permissions: "auto-accept-edits", name: "Art" });
+      assert.notStrictEqual(saved.createdAt, bot.createdAt);
+      assert.isTrue(yield* fs.exists(yield* settings(bot.id)));
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("runs on cautious settings while the file does not read, and keeps it aside", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* settingsFile;
+      const bot = yield* bots.create({ name: "Arthur", permissions: "full-access" });
+      yield* fs.writeFileString(yield* settings(bot.id), "{ not json");
+
+      assert.include(yield* bots.get(bot.id), {
+        permissions: "approval-required",
+        settingsNotice: "damaged",
+      });
+      assert.strictEqual(yield* fs.readFileString(yield* settings(bot.id)), "{ not json");
+
+      yield* bots.update({ id: bot.id, permissions: "auto-accept-edits" });
+      assert.include(yield* bots.get(bot.id), { permissions: "auto-accept-edits" });
+      const dir = path.dirname(yield* settings(bot.id));
+      const kept = (yield* fs.readDirectory(dir)).filter((name) =>
+        name.startsWith(`${bot.id}.json.damaged-`),
+      );
+      assert.strictEqual(yield* fs.readFileString(path.join(dir, kept[0]!)), "{ not json");
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("puts a bot back from the trash on cautious settings, not its old ones", () =>
+    Effect.gen(function* () {
+      const bots = yield* Bots.Bots;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const bot = yield* bots.create({ name: "Arthur", permissions: "full-access" });
+      yield* bots.remove(bot.id);
+      const [trashed] = yield* fs.readDirectory(path.join(botsDir, ".trash"));
+      yield* fs.rename(path.join(botsDir, ".trash", trashed!), path.join(botsDir, bot.id));
+
+      assert.include(yield* bots.get(bot.id), {
+        permissions: "approval-required",
+        settingsNotice: "missing",
+      });
+    }).pipe(Effect.provide(layerBots())),
+  );
+
+  it.effect("takes settings from bot.json once, the first time this version starts", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-import-" });
+      const layer = Bots.layer.pipe(
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+      );
+      // A bot of an older version: no settings file yet.
+      const folder = path.join(base, "bots", "arthur");
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(folder, "bot.json"),
+        JSON.stringify({
+          id: "arthur",
+          name: "Arthur",
+          role: "",
+          picture: { kind: "yunoo", color: "#38a8f5", accessory: "beret" },
+          projects: ["project-1"],
+          model: null,
+          effort: null,
+          permissions: "full-access",
+          skills: [],
+          mergesAlone: true,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+      const first = yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const { stateDir } = yield* ServerConfig.ServerConfig;
+        const read = yield* bots.get("arthur" as BotId);
+        yield* fs.remove(path.join(stateDir, "bot-settings", "arthur.json"));
+        return read;
+      }).pipe(Effect.provide(layer));
+      assert.include(first, {
+        permissions: "full-access",
+        mergesAlone: true,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      assert.isUndefined(first.settingsNotice);
+
+      // The next start never takes them from bot.json again.
+      const second = yield* Effect.gen(function* () {
+        return yield* (yield* Bots.Bots).get("arthur" as BotId);
+      }).pipe(Effect.provide(layer));
+      assert.include(second, { permissions: "approval-required", settingsNotice: "missing" });
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("takes every bot's settings and rights in the end, across starts that fail", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-import-" });
+      const database = SqlitePersistence.layerFromPath(path.join(base, "s.sqlite"));
+      const start = BotAppAccess.layer.pipe(
+        Layer.provideMerge(Bots.layer),
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+        Layer.provideMerge(database),
+        Layer.provide(SecureRandom.layerWebCrypto),
+      );
+      const ids = Array.from({ length: 10 }, (_, index) => `bot${index}`);
+      const fixture = (index: number) => ({
+        permissions: index % 2 === 0 ? "full-access" : "auto-accept-edits",
+        mergesAlone: index % 3 === 0,
+        projects: [`project-${index}`],
+        skills: [`skill-${index}`],
+        createdAt: `2026-0${(index % 9) + 1}-01T00:00:00.000Z`,
+      });
+      const botJson = (index: number) =>
+        JSON.stringify({
+          id: ids[index],
+          name: `Bot ${index}`,
+          role: "",
+          picture: { kind: "yunoo", color: "#38a8f5", accessory: "beret" },
+          model: null,
+          effort: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          ...fixture(index),
+        });
+      for (const [index, id] of ids.entries()) {
+        yield* fs.makeDirectory(path.join(base, "bots", id), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(base, "bots", id, "bot.json"),
+          index === 3 ? "{ not json" : botJson(index),
+        );
+      }
+      // Rights given by the version before, tied to each bot's creation date.
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        for (const [index, id] of ids.entries()) {
+          yield* sql`INSERT INTO bot_generations (bot_id, generation, bot_created_at, created_at)
+            VALUES (${id}, ${`g-${id}`}, ${fixture(index).createdAt}, '2026-01-01T00:00:00.000Z')`;
+          yield* sql`INSERT INTO bot_app_access (bot_id, generation, account_id, access, granted_at)
+            VALUES (${id}, ${`g-${id}`}, 'ca_gmail', 'read', '2026-01-01T00:00:00.000Z')`;
+        }
+      }).pipe(Effect.provide(database));
+      // bot7's settings cannot be written: they point into a folder nobody may write.
+      const settingsDir = path.join(base, "userdata", "bot-settings");
+      const locked = path.join(base, "locked");
+      yield* fs.makeDirectory(settingsDir, { recursive: true });
+      yield* fs.makeDirectory(locked);
+      yield* fs.chmod(locked, 0o555);
+      yield* Effect.addFinalizer(() => fs.chmod(locked, 0o755).pipe(Effect.ignore));
+      yield* fs.symlink(path.join(locked, "sub", "bot7.json"), path.join(settingsDir, "bot7.json"));
+
+      // What the app reads at each start, before anything else.
+      const look = Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const access = yield* BotAppAccess.BotAppAccess;
+        const list = yield* bots.list;
+        const rights = yield* Effect.forEach(list.bots, (bot) => access.of(bot.id));
+        return { list, rights: rights.map((map) => map.size) };
+      });
+
+      const first = yield* look.pipe(Effect.provide(start));
+      assert.deepStrictEqual(first.list.broken, [{ id: "bot3" }]);
+      const seven = first.list.bots.find((bot) => bot.id === "bot7")!;
+      assert.include(seven, { permissions: "approval-required", settingsNotice: "missing" });
+      assert.strictEqual(first.rights[first.list.bots.indexOf(seven)], 0);
+
+      yield* fs.writeFileString(path.join(base, "bots", "bot3", "bot.json"), botJson(3));
+      const second = yield* look.pipe(Effect.provide(start));
+      assert.isUndefined(second.list.bots.find((bot) => bot.id === "bot3")!.settingsNotice);
+      assert.strictEqual(
+        second.list.bots.find((bot) => bot.id === "bot7")!.settingsNotice,
+        "missing",
+      );
+
+      yield* fs.remove(path.join(settingsDir, "bot7.json"));
+      const third = yield* look.pipe(Effect.provide(start));
+      assert.deepStrictEqual(third.list.broken, []);
+      for (const [index, id] of ids.entries()) {
+        const bot = third.list.bots.find((entry) => entry.id === id)!;
+        assert.isUndefined(bot.settingsNotice, id);
+        const { permissions, mergesAlone, projects, skills, createdAt } = bot;
+        assert.deepStrictEqual(
+          { permissions, mergesAlone, projects: [...projects], skills: [...skills], createdAt },
+          fixture(index),
+          id,
+        );
+      }
+      assert.deepStrictEqual(
+        third.rights,
+        ids.map(() => 1),
+      );
+      assert.deepStrictEqual(
+        JSON.parse(yield* fs.readFileString(path.join(settingsDir, ".imported-from-bot-json")))
+          .pending,
+        [],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("sets aside the settings of a bot folder gone, not of a bots' folder gone", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-bots-aside-" });
+      const start = Bots.layer.pipe(
+        Layer.provideMerge(Layer.fresh(ServerConfig.layerTest(process.cwd(), base))),
+      );
+      const bots = path.join(base, "bots");
+      const settingsDir = path.join(base, "userdata", "bot-settings");
+      yield* Effect.gen(function* () {
+        yield* (yield* Bots.Bots).create({ name: "Arthur", permissions: "full-access" });
+        yield* (yield* Bots.Bots).create({ name: "Thomas", permissions: "full-access" });
+      }).pipe(Effect.provide(start));
+
+      // The bots' folder missing, as a disk not plugged in: nothing moves.
+      yield* fs.rename(bots, `${bots}-away`);
+      yield* Effect.provide(Effect.void, start);
+      assert.isTrue(yield* fs.exists(path.join(settingsDir, "arthur.json")));
+      yield* fs.rename(`${bots}-away`, bots);
+
+      // Arthur's folder removed by hand, then another made under the same name.
+      const copy = yield* fs.readFileString(path.join(bots, "arthur", "bot.json"));
+      yield* fs.remove(path.join(bots, "arthur"), { recursive: true });
+      yield* Effect.provide(Effect.void, start);
+      yield* fs.makeDirectory(path.join(bots, "arthur"));
+      yield* fs.writeFileString(path.join(bots, "arthur", "bot.json"), copy);
+      const arthur = yield* Effect.gen(function* () {
+        return yield* (yield* Bots.Bots).get("arthur" as BotId);
+      }).pipe(Effect.provide(start));
+      assert.include(arthur, { permissions: "approval-required", settingsNotice: "missing" });
+      const aside = (yield* fs.readDirectory(settingsDir)).filter((name) =>
+        name.startsWith("arthur.json.orphan-"),
+      );
+      assert.strictEqual(aside.length, 1);
+      assert.isTrue(yield* fs.exists(path.join(settingsDir, "thomas.json")));
+    }).pipe(Effect.scoped),
   );
 });
