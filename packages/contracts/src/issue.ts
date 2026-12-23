@@ -240,6 +240,8 @@ export const IssueCapabilities = Schema.Struct({
   createPriority: Schema.optional(Schema.Boolean),
   /** False where a listing comes in the tracker's own order, whatever `sort` asks. */
   listsByCreation: Schema.optional(Schema.Boolean),
+  /** A listing narrows by the name of a workflow state, `IssueListInput.stateName`. */
+  filtersStateName: Schema.optional(Schema.Boolean),
   /** An issue's priority can be changed. */
   updatePriority: Schema.optional(Schema.Boolean),
 });
@@ -343,6 +345,11 @@ export const IssueListInput = Schema.Struct({
   ),
   /** An assignee's `login`, as an issue of that tracker names them. */
   assignee: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(320))),
+  /**
+   * A state by the tracker's own name, such as "Triage", where it has workflow states
+   * (`filtersStateName`). An older server, or another tracker, ignores it.
+   */
+  stateName: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
   /** Absent means `updated`. */
   sort: Schema.optional(IssueListSort),
 });
@@ -364,6 +371,11 @@ export const IssueListProjectError = Schema.Struct({
   projectId: ProjectId,
   projectTitle: TrimmedNonEmptyString,
   message: TrimmedNonEmptyString,
+  /** Why the tracker could not be read, where it said; absent from older servers. */
+  reason: Schema.optional(
+    Schema.Literals(["missing-tool", "unauthenticated", "rate-limited", "not-found", "failed"]),
+  ),
+  tracker: Schema.optional(IssueTrackerKind),
 });
 export type IssueListProjectError = typeof IssueListProjectError.Type;
 

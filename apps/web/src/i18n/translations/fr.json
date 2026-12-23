@@ -12350,10 +12350,8 @@
   ],
   "36fd2ec6ad168a2c": "Aucune réponse n'est arrivée à temps. L'automatisation a continué sans elle.",
   "7c7598069241141c": "L'exécution s'est terminée avant toute réponse.",
-  "fd1643c611ff3965": ["Elle ne peut pas lire ", ["project"], ", donc elle ne démarre rien."],
   "9b3a47f376d19968": "L'automatisation attend votre accord pour continuer.",
   "f9069de91ef70184": "La réponse n'a pas été envoyée",
-  "f0f57faf0c767728": "Elle réessaie, de moins en moins souvent, jusqu'à pouvoir le lire. Si son compte a été déconnecté, reconnectez-le dans les Réglages.",
   "35bab78f54133aeb": [
     "Fusionne ",
     ["name"],
@@ -12366,7 +12364,113 @@
   "24cb27df6ff1c9fc": "Accepter",
   "595bddf2b8ca27f2": "Refuser",
   "72e7c6715f434c10": "Voir l'automatisation",
+  "93d642cf5e6ff1e1": ["Reconnecter ", ["service"]],
   "d27377e3d05dde53": "Ranger",
+  "2ec581c9a0c56c00": [["service"], " est déconnecté"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les pull requests dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les pull requests dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut plus voir les issues dans ",
+          ["projects"],
+          ". Elle repartira toute seule une fois ",
+          ["service"],
+          " reconnecté."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent plus voir les issues dans ",
+          ["projects"],
+          ". Elles repartiront toutes seules une fois ",
+          ["service"],
+          " reconnecté."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["L'état “", ["state"], "” n'existe plus dans ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " ne lance plus rien tant qu'elle ne nomme pas un état qui existe."],
+        "other": [
+          ["names"],
+          " ne lancent plus rien tant qu'elles ne nomment pas un état qui existe."
+        ]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " demande d'attendre"],
+  "74f065be0e5153c2": [["service"], " ne répond pas"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les pull requests dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " ne peut pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ],
+        "other": [
+          ["names"],
+          " ne peuvent pas voir les issues dans ",
+          ["projects"],
+          " pour l'instant. Yunoo réessaie tout seul."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Envoyer",
   "5e258cadc58568b4": "Pourquoi",
   "7366f3d6b2488efc": "Mode de permission",

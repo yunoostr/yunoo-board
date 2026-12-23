@@ -21,7 +21,7 @@ import { WorkflowCreations } from "../workflows/WorkflowForge.ts";
 /** What a step writes in the owner's inbox; the item's id is its run and step. */
 export type InboxEntry =
   | { readonly kind: "message"; readonly text: string }
-  | { readonly kind: "failure"; readonly project: string; readonly detail: string }
+  | ({ readonly kind: "failure" } & FailureBody)
   | {
       readonly kind: "approval";
       readonly question: string;
@@ -31,23 +31,20 @@ export type InboxEntry =
       readonly merges?: ReadonlyArray<AutomationMergePin>;
     };
 
-export interface SeenIssue {
-  readonly state: string;
-  readonly labels: ReadonlyArray<string>;
-  readonly assignees: ReadonlyArray<string>;
-}
-
-const Names = Schema.fromJsonString(Schema.Array(Schema.String));
-const SeenRow = Schema.Struct({
-  url: Schema.String,
-  state: Schema.String,
-  labels: Names,
-  assignees: Names,
-});
-const decodeSeen = Schema.decodeUnknownEffect(Schema.Array(SeenRow));
-const encodeNames = Schema.encodeSync(Names);
+/** What an automation changes on an issue: a field and the value it sets. */
+export type IssueField = "state" | "label" | "assignee";
 
 export type ApprovalOutcome = "approved" | "refused" | "expired" | "cancelled";
+
+/** Automations that cannot see what they watch, through one account. */
+export interface FailureBody {
+  readonly service: string;
+  readonly trouble: string;
+  readonly items: string;
+  readonly projects: ReadonlyArray<string>;
+  readonly automations: ReadonlyArray<string>;
+  readonly stateName?: string;
+}
 
 /** Where an automation has read its project up to, in the tracker's time. */
 export interface WatchMarker {
@@ -141,20 +138,46 @@ export class AutomationInbox extends Context.Service<
       AutomationStorageError
     >;
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
-    /** Each issue as the automation last saw it. */
-    readonly issuesSeen: (
+    /**
+     * The issues that already matched what the automation waits for, and whether that first list
+     * was whole; none before its first read.
+     */
+    readonly matching: (
       automationId: AutomationId,
-    ) => Effect.Effect<ReadonlyMap<string, SeenIssue>, AutomationStorageError>;
-    /** Notes issues as seen now: the first call is where the automation starts from. */
-    readonly seeIssues: (
+    ) => Effect.Effect<
+      | { readonly urls: ReadonlySet<string>; readonly complete: boolean; readonly at: string }
+      | undefined,
+      AutomationStorageError
+    >;
+    /** Where it starts from: the issues that match now, whole or not, as of `at`. */
+    readonly setMatching: (
       automationId: AutomationId,
-      issues: ReadonlyArray<SeenIssue & { readonly url: string }>,
+      start: {
+        readonly urls: ReadonlyArray<string>;
+        readonly complete: boolean;
+        readonly at: string;
+      },
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Notes what a run changed on an issue, so the change it made starts nothing. */
-    readonly issueChanged: (
+    readonly matches: (
       automationId: AutomationId,
       url: string,
-      change: Partial<SeenIssue>,
+      now: boolean,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Notes, before it writes, a change an automation makes: it starts no automation. */
+    readonly noteChange: (
+      url: string,
+      field: IssueField,
+      value: string,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Which of these issues carry a change an automation made, as `url field value` keys. */
+    readonly changesAmong: (
+      urls: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
+    /** The issue was seen without that value: a change to it again is a person's. */
+    readonly dropChange: (
+      url: string,
+      field: IssueField,
+      value: string,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Forgets what it saw: the next look starts again from what is there. */
     readonly forgetIssues: (
@@ -205,16 +228,26 @@ export class AutomationInbox extends Context.Service<
     /** Lets go of what was made before `before`: long past every read, it matters no more. */
     readonly forgetMade: (before: string) => Effect.Effect<void, AutomationStorageError>;
     /**
-     * Notes that these automations cannot read their project: the first failure of a streak
-     * marks them and writes one message in the inbox for each.
+     * Notes that these automations cannot see what they watch through `account`: each is marked,
+     * and one item in the inbox names every automation that waits on that account.
      */
-    readonly watchFailed: (
-      automationIds: ReadonlyArray<AutomationId>,
-      failure: { readonly project: string; readonly detail: string; readonly at: string },
-    ) => Effect.Effect<void, AutomationStorageError>;
-    /** They read it again: the mark goes. */
+    readonly watchFailed: (failure: {
+      readonly account: string;
+      readonly service: string;
+      readonly trouble: string;
+      readonly items: string;
+      readonly project: string;
+      readonly stateName?: string;
+      readonly automations: ReadonlyArray<{ readonly id: AutomationId; readonly name: string }>;
+      readonly at: string;
+    }) => Effect.Effect<void, AutomationStorageError>;
+    /** They see again: the mark goes, and the item once no automation waits on its account. */
     readonly watchRecovered: (
       automationIds: ReadonlyArray<AutomationId>,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** The state an automation waits for exists again. */
+    readonly stateFound: (
+      automationId: AutomationId,
     ) => Effect.Effect<void, AutomationStorageError>;
     /** Forgets since when one automation, or every one, looks: it starts over from then. */
     readonly forgetWatch: (
@@ -227,7 +260,15 @@ const itemId = (runId: string, step: string) => `${runId}:${step}`;
 
 const Entry = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("message"), text: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("failure"), project: Schema.String, detail: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("failure"),
+    service: Schema.String,
+    trouble: Schema.String,
+    items: Schema.String,
+    projects: Schema.Array(Schema.String),
+    automations: Schema.Array(Schema.String),
+    stateName: Schema.optionalKey(Schema.String),
+  }),
   Schema.Struct({
     kind: Schema.Literal("approval"),
     question: Schema.String,
@@ -239,6 +280,7 @@ const Entry = Schema.Union([
 ]);
 const EntryJson = Schema.fromJsonString(Entry);
 const encodeEntry = Schema.encodeEffect(EntryJson);
+const decodeEntry = Schema.decodeEffect(EntryJson);
 
 const Row = Schema.Struct({
   id: Schema.String,
@@ -266,7 +308,16 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
   return row.body.kind === "message"
     ? { ...base, kind: "message", text: row.body.text }
     : row.body.kind === "failure"
-      ? { ...base, kind: "failure", project: row.body.project, detail: row.body.detail }
+      ? {
+          ...base,
+          kind: "failure",
+          service: row.body.service,
+          trouble: row.body.trouble,
+          items: row.body.items,
+          projects: row.body.projects,
+          automations: row.body.automations,
+          ...(row.body.stateName === undefined ? {} : { stateName: row.body.stateName }),
+        }
       : {
           ...base,
           kind: "approval",
@@ -278,6 +329,10 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
           ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
         };
 };
+
+/** One change an automation made, as a set holds it. */
+export const changeKey = (url: string, field: string, value: string) =>
+  `${url}\n${field}\n${value}`;
 
 const failed = (operation: "read" | "write") => (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation, cause });
@@ -308,6 +363,27 @@ const make = Effect.gen(function* () {
     `.pipe(Effect.flatMap(decodeRows), Effect.mapError(failed("read")));
 
   const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
+
+  /** Clears these failures, and puts away the item of an account no automation waits on anymore. */
+  const clearFailures = Effect.fn("AutomationInbox.clearFailures")(
+    function* (where: Statement.Fragment) {
+      const accounts = yield* sql<{ readonly account: string }>`
+      SELECT DISTINCT account FROM automation_failures WHERE ${where}
+    `;
+      if (accounts.length === 0) return;
+      yield* sql`DELETE FROM automation_failures WHERE ${where}`;
+      const now = yield* nowIso;
+      for (const { account } of accounts) {
+        yield* sql`
+        UPDATE automation_inbox SET done_at = ${now}
+        WHERE run_id = ${`watch:${account}`} AND done_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM automation_failures WHERE account = ${account})
+      `;
+      }
+      yield* tell;
+    },
+    Effect.mapError(failed("write")),
+  );
 
   return AutomationInbox.of({
     put: Effect.fn("AutomationInbox.put")(function* (item) {
@@ -374,51 +450,95 @@ const make = Effect.gen(function* () {
         Effect.mapError(failed("write")),
       );
     }),
-    issuesSeen: Effect.fn("AutomationInbox.issuesSeen")(function* (automationId) {
-      const rows = yield* sql`
-        SELECT url, state, labels_json AS "labels", assignees_json AS "assignees"
-        FROM automation_issues_seen WHERE automation_id = ${automationId}
-      `.pipe(Effect.flatMap(decodeSeen), Effect.mapError(failed("read")));
-      return new Map(rows.map((row) => [row.url, row] as const));
-    }),
-    seeIssues: Effect.fn("AutomationInbox.seeIssues")(function* (automationId, issues) {
-      yield* sql
-        .withTransaction(
-          Effect.forEach(
-            issues,
-            (issue) => sql`
-              INSERT INTO automation_issues_seen (
-                automation_id, url, state, labels_json, assignees_json
-              ) VALUES (
-                ${automationId}, ${issue.url}, ${issue.state}, ${encodeNames(issue.labels)},
-                ${encodeNames(issue.assignees)}
-              )
-              ON CONFLICT (automation_id, url) DO UPDATE SET
-                state = excluded.state,
-                labels_json = excluded.labels_json,
-                assignees_json = excluded.assignees_json
-            `,
-            { discard: true },
-          ),
-        )
-        .pipe(Effect.mapError(failed("write")));
-    }),
-    issueChanged: Effect.fn("AutomationInbox.issueChanged")(function* (automationId, url, change) {
-      yield* sql`
-        UPDATE automation_issues_seen SET
-          state = COALESCE(${change.state ?? null}, state),
-          labels_json = COALESCE(${change.labels === undefined ? null : encodeNames(change.labels)}, labels_json),
-          assignees_json = COALESCE(${change.assignees === undefined ? null : encodeNames(change.assignees)}, assignees_json)
-        WHERE automation_id = ${automationId} AND url = ${url}
-      `.pipe(Effect.mapError(failed("write")));
-    }),
-    forgetIssues: Effect.fn("AutomationInbox.forgetIssues")(function* (automationId) {
-      yield* (
-        automationId === null
-          ? sql`DELETE FROM automation_issues_seen`
-          : sql`DELETE FROM automation_issues_seen WHERE automation_id = ${automationId}`
-      ).pipe(Effect.mapError(failed("write")));
-    }),
+    matching: Effect.fn("AutomationInbox.matching")(
+      function* (automationId) {
+        const [start] = yield* sql<{ readonly complete: number; readonly at: string }>`
+        SELECT complete, at FROM automation_baselines WHERE automation_id = ${automationId}
+      `;
+        if (start === undefined) return undefined;
+        const rows = yield* sql<{ readonly url: string }>`
+        SELECT url FROM automation_matching WHERE automation_id = ${automationId}
+      `;
+        return {
+          urls: new Set(rows.map((row) => row.url)),
+          complete: start.complete === 1,
+          at: start.at,
+        };
+      },
+      Effect.mapError(failed("read")),
+    ),
+    setMatching: Effect.fn("AutomationInbox.setMatching")(
+      function* (automationId, start) {
+        yield* sql`DELETE FROM automation_matching WHERE automation_id = ${automationId}`;
+        for (const url of start.urls) {
+          yield* sql`
+            INSERT INTO automation_matching (automation_id, url) VALUES (${automationId}, ${url})
+            ON CONFLICT DO NOTHING
+          `;
+        }
+        yield* sql`
+          INSERT INTO automation_baselines (automation_id, complete, at)
+          VALUES (${automationId}, ${start.complete ? 1 : 0}, ${start.at})
+          ON CONFLICT (automation_id) DO UPDATE SET complete = excluded.complete, at = excluded.at
+        `;
+      },
+      (effect) => sql.withTransaction(effect),
+      Effect.mapError(failed("write")),
+    ),
+    matches: Effect.fn("AutomationInbox.matches")(
+      function* (automationId, url, now) {
+        yield* now
+          ? sql`
+            INSERT INTO automation_matching (automation_id, url) VALUES (${automationId}, ${url})
+            ON CONFLICT DO NOTHING
+          `
+          : sql`DELETE FROM automation_matching WHERE automation_id = ${automationId} AND url = ${url}`;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    noteChange: Effect.fn("AutomationInbox.noteChange")(
+      function* (url, field, value) {
+        yield* sql`
+        INSERT INTO automation_changes (url, field, value, noted_at)
+        VALUES (${url}, ${field}, ${value}, ${yield* nowIso})
+        ON CONFLICT DO NOTHING
+      `;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    changesAmong: Effect.fn("AutomationInbox.changesAmong")(
+      function* (urls) {
+        if (urls.length === 0) return new Set<string>();
+        const rows = yield* sql<{
+          readonly url: string;
+          readonly field: string;
+          readonly value: string;
+        }>`
+        SELECT url, field, value FROM automation_changes WHERE url IN ${sql.in(urls)}
+      `;
+        return new Set(rows.map((row) => changeKey(row.url, row.field, row.value)));
+      },
+      Effect.mapError(failed("read")),
+    ),
+    dropChange: Effect.fn("AutomationInbox.dropChange")(
+      function* (url, field, value) {
+        yield* sql`
+        DELETE FROM automation_changes WHERE url = ${url} AND field = ${field} AND value = ${value}
+      `;
+      },
+      Effect.mapError(failed("write")),
+    ),
+    forgetIssues: Effect.fn("AutomationInbox.forgetIssues")(
+      function* (automationId) {
+        yield* automationId === null
+          ? sql`DELETE FROM automation_matching`
+          : sql`DELETE FROM automation_matching WHERE automation_id = ${automationId}`;
+        yield* automationId === null
+          ? sql`DELETE FROM automation_baselines`
+          : sql`DELETE FROM automation_baselines WHERE automation_id = ${automationId}`;
+      },
+      Effect.mapError(failed("write")),
+    ),
     item: Effect.fn("AutomationInbox.item")(function* (id) {
       const rows = yield* select(sql`i.item_id = ${id}`);
       return rows[0] === undefined ? undefined : toItem(rows[0]);
@@ -556,54 +676,77 @@ const make = Effect.gen(function* () {
       },
       Effect.mapError(failed("write")),
     ),
-    watchFailed: Effect.fn("AutomationInbox.watchFailed")(function* (automationIds, failure) {
-      if (automationIds.length === 0) return;
-      const marked: Array<{ readonly id: AutomationId; readonly since: string }> = [];
-      for (const id of automationIds) {
-        const rows = yield* sql`
-          INSERT INTO automation_failures (automation_id, failure, failing_since)
-          VALUES (${id}, ${failure.detail}, ${failure.at})
-          ON CONFLICT (automation_id) DO NOTHING
-          RETURNING automation_id
-        `.pipe(Effect.mapError(failed("write")));
-        if (rows.length > 0) marked.push({ id, since: failure.at });
-      }
-      const entry = yield* encodeEntry({
-        kind: "failure",
-        project: failure.project,
-        detail: failure.detail,
-      }).pipe(Effect.mapError(failed("write")));
-      for (const { id, since } of marked) {
-        yield* sql`
+    watchFailed: Effect.fn("AutomationInbox.watchFailed")(
+      function* (failure) {
+        if (failure.automations.length === 0) return;
+        for (const { id } of failure.automations) {
+          yield* sql`
+          INSERT INTO automation_failures (automation_id, failure, account, failing_since)
+          VALUES (${id}, ${failure.trouble}, ${failure.account}, ${failure.at})
+          ON CONFLICT (automation_id) DO UPDATE SET
+            failure = excluded.failure, account = excluded.account
+        `;
+        }
+        const runId = `watch:${failure.account}`;
+        const [open] = yield* sql<{ readonly id: string; readonly body: string }>`
+        SELECT item_id AS "id", body_json AS "body" FROM automation_inbox
+        WHERE run_id = ${runId} AND done_at IS NULL LIMIT 1
+      `;
+        const before = open === undefined ? undefined : yield* decodeEntry(open.body);
+        const known = before?.kind === "failure" ? before : undefined;
+        const body = yield* encodeEntry({
+          kind: "failure",
+          service: failure.service,
+          trouble: failure.trouble,
+          items: failure.items,
+          projects: [...new Set([...(known?.projects ?? []), failure.project])],
+          automations: [
+            ...new Set([
+              ...(known?.automations ?? []),
+              ...failure.automations.map((each) => each.name),
+            ]),
+          ],
+          ...(failure.stateName === undefined ? {} : { stateName: failure.stateName }),
+        });
+        if (open === undefined) {
+          yield* sql`
           INSERT INTO automation_inbox (
             item_id, automation_id, run_id, step, kind, body_json, created_at
           ) VALUES (
-            ${itemId(`watch:${id}`, since)}, ${id}, ${`watch:${id}`}, 'watch', 'failure',
-            ${entry}, ${failure.at}
+            ${itemId(runId, failure.at)}, ${failure.automations[0]!.id}, ${runId}, 'watch',
+            'failure', ${body}, ${failure.at}
           )
           ON CONFLICT (item_id) DO NOTHING
-        `.pipe(Effect.mapError(failed("write")));
-      }
-      if (marked.length > 0) yield* tell;
-    }),
-    watchRecovered: Effect.fn("AutomationInbox.watchRecovered")(function* (automationIds) {
-      if (automationIds.length === 0) return;
-      yield* sql`
-        DELETE FROM automation_failures WHERE automation_id IN ${sql.in(automationIds)}
-      `.pipe(Effect.mapError(failed("write")));
-    }),
-    forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(
-      function* (automationId) {
-        yield* automationId === null
-          ? sql`DELETE FROM automation_watches`
-          : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`;
-        // Off, it reads nothing: a failure it had no longer stands.
-        yield* automationId === null
-          ? sql`DELETE FROM automation_failures`
-          : sql`DELETE FROM automation_failures WHERE automation_id = ${automationId}`;
+        `;
+        } else {
+          yield* sql`UPDATE automation_inbox SET body_json = ${body} WHERE item_id = ${open.id}`;
+        }
+        yield* tell;
       },
       Effect.mapError(failed("write")),
     ),
+    watchRecovered: Effect.fn("AutomationInbox.watchRecovered")(function* (automationIds) {
+      // A state gone stays gone however well the service answers.
+      if (automationIds.length > 0) {
+        yield* clearFailures(
+          sql`automation_id IN ${sql.in(automationIds)} AND account NOT LIKE 'state:%'`,
+        );
+      }
+    }),
+    stateFound: Effect.fn("AutomationInbox.stateFound")(function* (automationId) {
+      yield* clearFailures(sql`account = ${`state:${automationId}`}`);
+    }),
+    forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
+      yield* (
+        automationId === null
+          ? sql`DELETE FROM automation_watches`
+          : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`
+      ).pipe(Effect.mapError(failed("write")));
+      // Off, it reads nothing: a failure it had no longer stands.
+      yield* clearFailures(
+        automationId === null ? sql`1 = 1` : sql`automation_id = ${automationId}`,
+      );
+    }),
     // Subscribed before the first read, so a change in between is not missed.
     list: Stream.unwrap(
       Effect.map(PubSub.subscribe(changed), (subscription) =>

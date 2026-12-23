@@ -5,6 +5,7 @@ import {
   IssueDetail,
   IssueListEntry,
   type IssueCreateResult,
+  type IssueError,
   type IssueListCursors,
   type IssueListState,
   type IssuePriority,
@@ -41,11 +42,20 @@ import { issueReference, noteReference, pullRequestReference } from "./runRefere
 import { isProjectPath } from "./WorkflowAgents.ts";
 import type { ReferenceInput } from "./WorkflowStore.ts";
 
+/** Why a tracker or a host could not be read, as a person would put it. */
+export const ForgeTrouble = Schema.Literals(["disconnected", "unavailable", "waiting"]);
+export type ForgeTrouble = typeof ForgeTrouble.Type;
+
 export class WorkflowForgeError extends Schema.TaggedError<WorkflowForgeError>()(
   "WorkflowForgeError",
   {
     reason: Schema.String,
     cause: Schema.optional(Schema.Defect()),
+    /** Set where a listing said why it could not read: the service, its account and the project. */
+    trouble: Schema.optional(ForgeTrouble),
+    service: Schema.optional(Schema.String),
+    account: Schema.optional(Schema.String),
+    project: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
@@ -143,6 +153,8 @@ export interface IssueQuery {
   /** Free text the tracker matches itself. */
   readonly query?: string | undefined;
   readonly assignee?: string | undefined;
+  /** A workflow state by name, where the tracker filters on it; others list every state. */
+  readonly stateName?: string | undefined;
   readonly sort?: "updated" | "created" | undefined;
   readonly limit?: number | undefined;
 }
@@ -324,6 +336,13 @@ export class WorkflowForge extends Context.Service<
       ) => Effect.Effect<IssuePage, WorkflowForgeError>;
       /** Whether the project's tracker lists its issues newest created first. */
       readonly listsByCreation: (project: string) => Effect.Effect<boolean, WorkflowForgeError>;
+      /**
+       * The names of the workflow states a listing can narrow to, where the tracker has them;
+       * null where it only knows open and closed, or does not say.
+       */
+      readonly stateNames: (
+        project: string,
+      ) => Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
@@ -406,6 +425,7 @@ export const unavailable = WorkflowForge.of({
     list: missing("Issues"),
     listPage: missing("Issues"),
     listsByCreation: missing("Issues"),
+    stateNames: missing("Issues"),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -543,9 +563,21 @@ export const layer = Layer.effect(
         );
       const problem = result.errors[0];
       if (result.entries.length === 0 && problem !== undefined) {
+        const provider =
+          result.providers.find((each) => each.configured === false) ?? result.providers[0];
         return yield* new WorkflowForgeError({
-          reason: "Could not list pull requests",
+          reason: `Could not list pull requests: ${problem.message}`,
           cause: problem,
+          trouble:
+            problem.reason === "unauthenticated" ||
+            problem.reason === "forbidden" ||
+            problem.reason === "missing-tool"
+              ? "disconnected"
+              : problem.reason === "rate-limited"
+                ? "waiting"
+                : "unavailable",
+          ...(provider === undefined ? {} : { service: provider.kind, account: provider.host }),
+          project: problem.projectTitle,
         });
       }
       return {
@@ -564,6 +596,7 @@ export const layer = Layer.effect(
           ...(query.labels === undefined ? {} : { labels: [...query.labels] }),
           ...(query.query === undefined ? {} : { query: query.query }),
           ...(query.assignee === undefined ? {} : { assignee: query.assignee }),
+          ...(query.stateName === undefined ? {} : { stateName: query.stateName }),
           ...(query.sort === undefined ? {} : { sort: query.sort }),
           ...(query.limit === undefined ? {} : { limit: query.limit }),
           ...(query.cursors === undefined ? {} : { cursors: query.cursors }),
@@ -576,7 +609,24 @@ export const layer = Layer.effect(
       // A listing answers with what it could read. One that read nothing is a failure.
       const problem = result.errors[0];
       if (result.entries.length === 0 && problem !== undefined) {
-        return yield* new WorkflowForgeError({ reason: "Could not list issues", cause: problem });
+        const service = problem.tracker ?? result.trackers[0]?.tracker;
+        return yield* new WorkflowForgeError({
+          reason: `Could not list issues: ${problem.message}`,
+          cause: problem,
+          trouble:
+            problem.reason === "unauthenticated" || problem.reason === "missing-tool"
+              ? "disconnected"
+              : problem.reason === "rate-limited"
+                ? "waiting"
+                : "unavailable",
+          ...(service === undefined ? {} : { service }),
+          ...(service === undefined
+            ? {}
+            : {
+                account: result.trackers.find((each) => each.tracker === service)?.host ?? service,
+              }),
+          project: problem.projectTitle,
+        });
       }
       return {
         entries: result.entries,
@@ -588,6 +638,29 @@ export const layer = Layer.effect(
       issues: {
         list: (query) => Effect.map(listIssuePage(query), (page) => page.entries),
         listPage: listIssuePage,
+        stateNames: Effect.fn("WorkflowForge.issues.stateNames")(function* (project) {
+          const failed = (cause: IssueError) =>
+            new WorkflowForgeError({ reason: "Could not read the tracker's states", cause });
+          const scope = yield* issues
+            .projectScope(yield* projectIdOf(project))
+            .pipe(Effect.mapError(failed));
+          const listed = yield* issues
+            .list({ projectId: scope.projectId, state: "open", limit: 1 })
+            .pipe(Effect.mapError(failed));
+          const filters = listed.trackers.some(
+            (tracker) => tracker.capabilities?.filtersStateName === true,
+          );
+          if (!filters) return null;
+          const candidates = yield* issues
+            .candidates({
+              projectId: scope.projectId,
+              tracker: scope.tracker,
+              host: scope.host,
+              scope: scope.scope,
+            })
+            .pipe(Effect.mapError(failed));
+          return candidates.states?.map((state) => state.name) ?? null;
+        }),
         listsByCreation: Effect.fn("WorkflowForge.issues.listsByCreation")(function* (project) {
           const result = yield* issues
             .list({

@@ -12119,10 +12119,8 @@
   "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
   "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
   "7c7598069241141c": "The run ended before anyone answered.",
-  "fd1643c611ff3965": ["It cannot read ", ["project"], ", so it starts nothing."],
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
   "f9069de91ef70184": "The answer was not sent",
-  "f0f57faf0c767728": "It tries again, less and less often, until it can read it. If its account was disconnected, connect it again in Settings.",
   "35bab78f54133aeb": ["Merges ", ["name"], " at commit ", ["commit"], ", and no later one."],
   "0f0751de08d59c6a": [
     "Without an answer by ",
@@ -12133,7 +12131,110 @@
   "24cb27df6ff1c9fc": "Approve",
   "595bddf2b8ca27f2": "Refuse",
   "72e7c6715f434c10": "See the automation",
+  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
   "d27377e3d05dde53": "Put away",
+  "2ec581c9a0c56c00": [["service"], " is disconnected"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["The state “", ["state"], "” no longer exists in ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a state that exists."],
+        "other": [["names"], " start nothing until they name a state that exists."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " asks to wait"],
+  "74f065be0e5153c2": [["service"], " is not answering"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Send",
   "5e258cadc58568b4": "Why",
   "7366f3d6b2488efc": "Permission mode",

@@ -3,23 +3,41 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 export default Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  // Each issue as an automation last saw it, so a change is one it was not seen with before.
+  // The issues that already match what an automation that watches changes waits for: one that
+  // comes to match and is not among them is a change. With whether that first list was whole.
   yield* sql`
-    CREATE TABLE automation_issues_seen (
+    CREATE TABLE automation_matching (
       automation_id TEXT NOT NULL REFERENCES automations(automation_id) ON DELETE CASCADE,
       url TEXT NOT NULL,
-      state TEXT NOT NULL,
-      labels_json TEXT NOT NULL,
-      assignees_json TEXT NOT NULL,
       PRIMARY KEY (automation_id, url)
     ) WITHOUT ROWID
   `;
-  // Why an automation cannot read what it watches, and from when, until it can again.
+  yield* sql`
+    CREATE TABLE automation_baselines (
+      automation_id TEXT PRIMARY KEY NOT NULL
+        REFERENCES automations(automation_id) ON DELETE CASCADE,
+      complete INTEGER NOT NULL,
+      at TEXT NOT NULL
+    ) WITHOUT ROWID
+  `;
+  // What automations change on issues, noted before they change it, for the whole server: a
+  // change an automation made starts none. Gone once the issue is seen without it again.
+  yield* sql`
+    CREATE TABLE automation_changes (
+      url TEXT NOT NULL,
+      field TEXT NOT NULL,
+      value TEXT NOT NULL,
+      noted_at TEXT NOT NULL,
+      PRIMARY KEY (url, field, value)
+    ) WITHOUT ROWID
+  `;
+  // Why an automation cannot read what it watches, through which account, and from when.
   yield* sql`
     CREATE TABLE automation_failures (
       automation_id TEXT PRIMARY KEY NOT NULL
         REFERENCES automations(automation_id) ON DELETE CASCADE,
       failure TEXT NOT NULL,
+      account TEXT NOT NULL,
       failing_since TEXT NOT NULL
     ) WITHOUT ROWID
   `;

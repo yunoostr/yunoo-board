@@ -13343,17 +13343,118 @@
   "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
-  "fd1643c611ff3965": ["Nie może odczytać ", ["project"], ", więc niczego nie uruchamia."],
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
   "f9069de91ef70184": "Odpowiedź nie została wysłana",
-  "f0f57faf0c767728": "Próbuje ponownie, coraz rzadziej, aż będzie mogła go odczytać. Jeśli jej konto zostało rozłączone, połącz je ponownie w Ustawieniach.",
   "35bab78f54133aeb": ["Scala ", ["name"], " na commicie ", ["commit"], ", i żadnym późniejszym."],
   "0f0751de08d59c6a": ["Bez odpowiedzi do ", ["deadline"], " automatyzacja zdecyduje sama."],
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
   "72e7c6715f434c10": "Zobacz automatyzację",
+  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
   "d27377e3d05dde53": "Odłóż",
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
+  "74f065be0e5153c2": [["service"], " nie odpowiada"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Wyślij",
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",

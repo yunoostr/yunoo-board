@@ -32,7 +32,7 @@ import {
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import type { AutomationInbox, Intent, SeenIssue } from "./AutomationInbox.ts";
+import type { AutomationInbox, Intent, IssueField } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -168,9 +168,14 @@ interface Writing {
 type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
 type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
 
-/** A change a run made itself starts its automation no more. */
-const ownChange = (writing: Writing, url: string, change: Partial<SeenIssue>) =>
-  writing.inbox.issueChanged(writing.automationId, url, change);
+/** Noted before the change is made: what an automation changes starts no automation. */
+const ownChange = (
+  writing: Writing,
+  url: string,
+  field: IssueField,
+  values: ReadonlyArray<string>,
+) =>
+  Effect.forEach(values, (value) => writing.inbox.noteChange(url, field, value), { discard: true });
 
 const addressOf = (
   each: IssueStep | PullRequestStep,
@@ -311,8 +316,8 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
           `The state "${state}" no longer exists for ${detail.displayKey}. Its states are ${detail.states.map((known) => known.name).join(", ")}.`,
         );
       }
+      yield* ownChange(writing, detail.url, "state", [state]);
       yield* forge.issues.setState(address, state);
-      yield* ownChange(writing, detail.url, { state });
       return { state };
     }
     case "setPriority":
@@ -327,13 +332,13 @@ const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writi
       }
       return { priority: each.priority ?? null };
     case "replaceLabels":
+      yield* ownChange(writing, address.url, "label", each.labels ?? []);
       yield* forge.issues.update(address, { labels: each.labels ?? [] });
-      yield* ownChange(writing, address.url, { labels: each.labels ?? [] });
       return { labels: [...(each.labels ?? [])] };
     case "replaceAssignees": {
       const assignee = resolve(each.assignee, results).trim();
+      yield* ownChange(writing, address.url, "assignee", [assignee]);
       yield* forge.issues.update(address, { assignees: [assignee] });
-      yield* ownChange(writing, address.url, { assignees: [assignee] });
       return { assignee };
     }
     case "create": {

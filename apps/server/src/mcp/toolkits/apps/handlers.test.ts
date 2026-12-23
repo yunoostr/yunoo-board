@@ -1,0 +1,388 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, describe, it } from "@effect/vitest";
+import {
+  BotId,
+  EnvironmentId,
+  type OrchestrationV2ThreadShell,
+  type OrchestratorMcpFailure,
+  ProviderInstanceId,
+  type RuntimeMode,
+  ThreadId,
+} from "@yunoo/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
+import type { Tool } from "effect/ai";
+import * as SqlClient from "effect/sql/SqlClient";
+
+import * as BotMail from "../../../bots/BotMail.ts";
+import * as Bots from "../../../bots/Bots.ts";
+import * as BotAppAccess from "../../../composio/BotAppAccess.ts";
+import * as ComposioClient from "../../../composio/ComposioClient.ts";
+import * as ServerConfig from "../../../config.ts";
+import * as Inbox from "../../../inbox/Inbox.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
+import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as McpToolAccess from "../../McpToolAccess.ts";
+import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
+import * as AppsHandlers from "./handlers.ts";
+import { AppsToolkit } from "./tools.ts";
+
+const account = (id: string, app: string, status: ComposioClient.ComposioAccountStatus) => ({
+  id,
+  app,
+  status,
+  label: null,
+  createdAt: "2026-12-23T00:00:00.000Z",
+});
+const tool = (name: string, kind: "read" | "write") => ({
+  name,
+  title: name,
+  description: "",
+  kind,
+  parameters: { type: "object" },
+});
+
+/** Threads by id: each with its bot, mode, and the thread that opened it. */
+const threads = new Map<string, OrchestrationV2ThreadShell>();
+const thread = (
+  id: string,
+  botId: string | undefined,
+  more: { readonly runtimeMode?: RuntimeMode; readonly spawnedBy?: string } = {},
+) =>
+  threads.set(id, {
+    ...liveThreadShell(ThreadId.make(id), { runtimeMode: more.runtimeMode ?? "full-access" }),
+    ...(botId === undefined ? {} : { botId: BotId.make(botId) }),
+    ...(more.spawnedBy === undefined
+      ? {}
+      : { spawnedBy: { threadId: ThreadId.make(more.spawnedBy) } }),
+  });
+
+const executed: Array<{ readonly tool: string; readonly access: string }> = [];
+
+// The real bots, rights and bot mail on a database in memory; Composio and threads are fakes.
+const services = Layer.mergeAll(BotAppAccess.layer, BotMail.layer).pipe(
+  Layer.provideMerge(Bots.layer),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "yunoo-apps-tools-" })),
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+      Layer.mock(Inbox.Inbox)({}),
+    ),
+  ),
+  Layer.provideMerge(
+    Layer.mock(ThreadManagement.ThreadManagementService)({
+      getThreadShell: (id) => Effect.succeed(threads.get(id) ?? null),
+    }),
+  ),
+  Layer.provideMerge(
+    Layer.mock(ComposioClient.ComposioClient)({
+      connected: () => true,
+      accounts: Effect.succeed({
+        accounts: [
+          account("ca_gmail_1", "gmail", "connected"),
+          account("ca_gmail_2", "gmail", "connected"),
+          account("ca_notion_1", "notion", "expired"),
+        ],
+        stale: false,
+      }),
+      tools: (app) =>
+        Effect.succeed(
+          app === "gmail"
+            ? [tool("GMAIL_FETCH_EMAILS", "read"), tool("GMAIL_SEND_EMAIL", "write")]
+            : [tool("NOTION_SEARCH_NOTION_PAGE", "read")],
+        ),
+      execute: (input) =>
+        Effect.sync(() => {
+          executed.push({ tool: input.tool, access: input.access });
+          return { ok: true };
+        }),
+    }),
+  ),
+  Layer.provideMerge(
+    Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, SecureRandom.layerWebCrypto),
+  ),
+);
+
+const setup = Effect.gen(function* () {
+  threads.clear();
+  executed.length = 0;
+  const bots = yield* Bots.Bots;
+  const access = yield* BotAppAccess.BotAppAccess;
+  for (const name of ["Hugo", "Juno", "Plume"]) yield* bots.create({ name });
+  const toolkit = yield* AppsToolkit.pipe(
+    Effect.provide(McpToolAccess.HandlersLayer.layer(AppsHandlers.layer)),
+  );
+  const call = <Name extends keyof typeof AppsToolkit.tools>(
+    threadId: string,
+    name: Name,
+    params: Parameters<typeof toolkit.handle<Name>>[1],
+  ) =>
+    toolkit.handle(name, params).pipe(
+      Stream.unwrap,
+      Stream.runCollect,
+      // These tools return their failure as the result: turn it back into a failure here.
+      Effect.flatMap((chunk) => {
+        const last = chunk.at(-1)!;
+        return last.isFailure
+          ? Effect.fail(last.result as OrchestratorMcpFailure)
+          : Effect.succeed(last.result as Tool.Success<(typeof AppsToolkit.tools)[Name]>);
+      }),
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        environmentId: EnvironmentId.make("environment-1"),
+        requestNamespace: "provider-session-1",
+        thread: {
+          threadId: ThreadId.make(threadId),
+          providerSessionId: "provider-session-1",
+          providerInstanceId: ProviderInstanceId.make("codex"),
+        },
+        client: undefined,
+        capabilities: new Set<McpInvocationContext.McpCapability>(["bot-memory"]),
+        issuedAt: 1,
+      }),
+    );
+  /** The refusal's code, or the tag of anything else that failed. */
+  const refusal = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.flip(effect).pipe(Effect.map((error) => ("code" in error ? error.code : error._tag)));
+  const grant = (bot: string, accountId: string, level: BotAppAccess.AppAccess) =>
+    access.set(BotId.make(bot), accountId, level);
+  const traced = Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    return yield* sql<{ tool: string; result: string; label: string | null }>`
+      SELECT tool, result, label FROM app_calls ORDER BY started_at
+    `;
+  });
+  return { call, refusal, grant, traced, bots, access };
+});
+
+const send = {
+  account: "ca_gmail_1",
+  tool: "GMAIL_SEND_EMAIL",
+  arguments: { to: "x", subject: "Hi" },
+};
+const fetch = { account: "ca_gmail_1", tool: "GMAIL_FETCH_EMAILS", arguments: {} };
+
+describe("apps toolkit", () => {
+  it.effect("shows a bot only its connected accounts and the tools its access allows", () =>
+    Effect.gen(function* () {
+      const { call, grant } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      yield* grant("hugo", "ca_notion_1", "write");
+      thread("thread-hugo", "hugo");
+      const listed = yield* call("thread-hugo", "apps_tools", {});
+      assert.deepStrictEqual(
+        listed.accounts.map((entry) => [entry.account, entry.access]),
+        [["ca_gmail_1", "read"]],
+      );
+      assert.deepStrictEqual(
+        listed.tools.map((entry) => entry.name),
+        ["GMAIL_FETCH_EMAILS"],
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("refuses what the bot itself may not do, and traces it", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant, traced } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
+      );
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", { ...fetch, account: "ca_gmail_2" })),
+        "capability_denied",
+      );
+      assert.strictEqual(
+        yield* refusal(
+          call("thread-hugo", "apps_call", { ...fetch, tool: "COMPOSIO_REMOTE_BASH_TOOL" }),
+        ),
+        "capability_denied",
+      );
+      assert.deepStrictEqual(executed, []);
+      assert.deepStrictEqual((yield* traced).map((row) => [row.tool, row.result]).sort(), [
+        ["COMPOSIO_REMOTE_BASH_TOOL", "refused"],
+        ["GMAIL_SEND_EMAIL", "refused"],
+      ]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("traces a call before making it, and marks the answer as outside text", () =>
+    Effect.gen(function* () {
+      const { call, grant, traced } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      const { result } = yield* call("thread-hugo", "apps_call", {
+        ...fetch,
+        arguments: { query: "facture Cyclo Pro from:someone@example.com" },
+      });
+      assert.deepInclude(result as object, { from: "gmail", data: { ok: true } });
+      assert.deepStrictEqual(
+        (yield* traced).map((row) => [row.result, row.label]),
+        [["ok", "facture Cyclo Pro …"]],
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("asks a person when a bot up the chain lacks the right, by mail or by thread", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      yield* grant("plume", "ca_gmail_1", "write");
+      yield* grant("hugo", "ca_gmail_1", "read");
+      // Hugo, who only reads Gmail, writes to Plume, who may send.
+      thread("thread-hugo", "hugo");
+      thread("thread-plume", "plume");
+      yield* sql`
+        INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+          to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+        VALUES ('m1', 'm1', 'ask', 'hugo', 'thread-hugo', 'plume', 'thread-plume', 'Send it',
+          '', '[]', 'delivered', '2026-12-23T00:00:00.000Z')
+      `;
+      // Reading stays within what Hugo may do; sending does not, and nobody is here to agree.
+      yield* call("thread-plume", "apps_call", fetch);
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
+      );
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
+
+      // A thread Juno opened for Plume, Juno having nothing on Gmail: even a read asks.
+      thread("thread-juno", "juno");
+      thread("thread-plume-2", "plume", { spawnedBy: "thread-juno" });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-2", "apps_call", fetch)),
+        "capability_denied",
+      );
+      // Origin lost, or no bot: nothing at all.
+      thread("thread-lost", "plume", { spawnedBy: "thread-gone" });
+      thread("thread-none", undefined);
+      assert.strictEqual(
+        yield* refusal(call("thread-lost", "apps_tools", {})),
+        "capability_denied",
+      );
+      assert.strictEqual(
+        yield* refusal(call("thread-none", "apps_tools", {})),
+        "capability_denied",
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("counts what wrote into a thread until a person writes there", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      const message = (id: string, threadId: string, at: string, payload: object) =>
+        sql`
+          INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, role, streaming,
+            created_at, updated_at, payload_json)
+          VALUES (${id}, ${threadId}, 'user', 0, ${at}, ${at}, ${JSON.stringify(payload)})
+        `;
+      yield* grant("plume", "ca_gmail_1", "write");
+      yield* grant("hugo", "ca_gmail_1", "read");
+      thread("thread-hugo", "hugo");
+      thread("thread-plume", "plume");
+      yield* sql`
+        INSERT INTO bot_messages (message_id, exchange_id, type, from_bot_id, from_thread_id,
+          to_bot_id, to_thread_id, subject, body, links_json, status, created_at)
+        VALUES ('m1', 'm1', 'ask', 'hugo', 'thread-hugo', 'plume', 'thread-plume', 'Send it',
+          '', '[]', 'delivered', '2026-12-23T10:00:00.000Z')
+      `;
+      yield* message("bot-mail:m1", "thread-plume", "2026-12-23T10:00:01.000Z", {
+        createdBy: "agent",
+        creationSource: "server",
+        senderThreadId: "thread-hugo",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
+      );
+      // A scheduled prompt is no person; a message typed in the app is.
+      yield* message("scheduled", "thread-plume", "2026-12-23T11:00:00.000Z", {
+        createdBy: "user",
+        creationSource: "server",
+        scheduledTaskId: "s1",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume", "apps_call", send)),
+        "capability_denied",
+      );
+      yield* message("typed", "thread-plume", "2026-12-23T12:00:00.000Z", {
+        createdBy: "user",
+        creationSource: "web",
+      });
+      yield* call("thread-plume", "apps_call", send);
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_SEND_EMAIL", access: "write" }]);
+
+      // Any thread that writes in counts, mail or not; one that cannot be found stops everything.
+      thread("thread-juno", "juno");
+      thread("thread-plume-2", "plume");
+      yield* message("from-juno", "thread-plume-2", "2026-12-23T13:00:00.000Z", {
+        createdBy: "agent",
+        creationSource: "mcp",
+        senderThreadId: "thread-juno",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-2", "apps_call", fetch)),
+        "capability_denied",
+      );
+      thread("thread-plume-3", "plume");
+      yield* message("from-gone", "thread-plume-3", "2026-12-23T13:00:00.000Z", {
+        createdBy: "agent",
+        creationSource: "mcp",
+        senderThreadId: "thread-gone",
+      });
+      assert.strictEqual(
+        yield* refusal(call("thread-plume-3", "apps_tools", {})),
+        "capability_denied",
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("lets a supervised bot write only with a person's approval", () =>
+    Effect.gen(function* () {
+      const { call, refusal, grant } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      thread("thread-hugo", "hugo", { runtimeMode: "approval-required" });
+      assert.strictEqual(
+        yield* refusal(call("thread-hugo", "apps_call", send)),
+        "capability_denied",
+      );
+      assert.deepStrictEqual(executed, []);
+      yield* call("thread-hugo", "apps_call", fetch);
+      assert.deepStrictEqual(executed, [{ tool: "GMAIL_FETCH_EMAILS", access: "write" }]);
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("drops a deleted bot's rights: one remade under its name starts with nothing", () =>
+    Effect.gen(function* () {
+      const { grant, bots, access } = yield* setup;
+      yield* grant("hugo", "ca_gmail_1", "write");
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 1);
+      yield* bots.remove(BotId.make("hugo"));
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+      yield* bots.create({ name: "Hugo" });
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+
+      // Even when its removal went unseen: the folder gone and made again behind the server's back.
+      yield* grant("hugo", "ca_gmail_1", "write");
+      const { botsDir } = yield* ServerConfig.ServerConfig;
+      const path = yield* Path.Path;
+      yield* (yield* FileSystem.FileSystem).remove(path.join(botsDir, "hugo"), { recursive: true });
+      yield* TestClock.adjust("1 second");
+      yield* bots.create({ name: "Hugo" });
+      assert.strictEqual((yield* access.of(BotId.make("hugo"))).size, 0);
+    }).pipe(Effect.provide(services)),
+  );
+});

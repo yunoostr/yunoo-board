@@ -797,7 +797,10 @@ export const AutomationSummary = Schema.Struct({
    * starts nothing. Absent for other triggers, and from servers that predate it.
    */
   watching: Schema.optionalKey(Schema.Boolean),
-  /** Why it cannot start now, such as a project it fails to read; absent while all is well. */
+  /**
+   * Why it cannot see what it watches: `disconnected`, `unavailable`, `waiting` or `missingState`,
+   * read as text. Absent while all is well.
+   */
   problem: Schema.optionalKey(Schema.String),
   // What a list shows of it; a server older than these leaves them out.
   /** The type of what starts the version that runs, else the draft's. */
@@ -933,14 +936,26 @@ export const AutomationInboxApproval = Schema.Struct({
   merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
 });
 
-/** An automation that cannot start: it fails to read its project. Once per failure. */
+/**
+ * Automations that cannot see what they watch, through one account: one item names them all, and
+ * goes once they see again.
+ */
 export const AutomationInboxFailure = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("failure"),
-  /** The project it reads. */
-  project: Schema.String,
-  /** What the tracker or the host said. */
-  detail: Schema.String,
+  /** The tracker or the host, by kind: `linear`, `github`. */
+  service: Schema.String,
+  /**
+   * `disconnected`, `unavailable` (not answering), `waiting` (asks to wait), or `missingState` (the
+   * state the trigger names is gone). Read as text: a newer server may add one.
+   */
+  trouble: Schema.String,
+  /** What they watch: `issues` or `pullRequests`. */
+  items: Schema.String,
+  projects: Schema.Array(Schema.String),
+  automations: Schema.Array(Schema.String),
+  /** The state that is gone, with `missingState`. */
+  stateName: Schema.optionalKey(Schema.String),
 });
 
 export const AutomationInboxItem = Schema.Union([

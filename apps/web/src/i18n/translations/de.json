@@ -12394,10 +12394,8 @@
   ],
   "36fd2ec6ad168a2c": "Keine Antwort kam rechtzeitig. Die Automatisierung lief ohne sie weiter.",
   "7c7598069241141c": "Der Lauf endete, bevor jemand antwortete.",
-  "fd1643c611ff3965": ["Sie kann ", ["project"], " nicht lesen und startet deshalb nichts."],
   "9b3a47f376d19968": "Die Automatisierung wartet auf Ihre Zustimmung, um weiterzumachen.",
   "f9069de91ef70184": "Die Antwort wurde nicht gesendet",
-  "f0f57faf0c767728": "Sie versucht es erneut, immer seltener, bis sie es lesen kann. Wurde ihr Konto getrennt, verbinden Sie es in den Einstellungen erneut.",
   "35bab78f54133aeb": [
     "Führt ",
     ["name"],
@@ -12414,7 +12412,110 @@
   "24cb27df6ff1c9fc": "Zustimmen",
   "595bddf2b8ca27f2": "Ablehnen",
   "72e7c6715f434c10": "Automatisierung ansehen",
+  "93d642cf5e6ff1e1": [["service"], " erneut verbinden"],
   "d27377e3d05dde53": "Ablegen",
+  "2ec581c9a0c56c00": [["service"], " ist getrennt"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie startet von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " nicht mehr sehen. Sie starten von selbst wieder, sobald ",
+          ["service"],
+          " wieder verbunden ist."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Der Status „", ["state"], "“ existiert in ", ["projects"], " nicht mehr"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " startet nichts, bis sie einen existierenden Status nennt."],
+        "other": [["names"], " starten nichts, bis sie einen existierenden Status nennen."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " bittet zu warten"],
+  "74f065be0e5153c2": [["service"], " antwortet nicht"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Pull Requests in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " kann die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ],
+        "other": [
+          ["names"],
+          " können die Issues in ",
+          ["projects"],
+          " gerade nicht sehen. Yunoo versucht es von selbst erneut."
+        ]
+      }
+    ]
+  ],
   "653405e4ed498d9f": "Senden",
   "5e258cadc58568b4": "Warum",
   "7366f3d6b2488efc": "Berechtigungsmodus",

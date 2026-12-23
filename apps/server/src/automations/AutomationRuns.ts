@@ -205,6 +205,8 @@ interface Watched {
   /** New issues or pull requests read by creation; changed issues read by their last change. */
   readonly kind: "issues" | "pullRequests" | "changes";
   readonly project: string;
+  /** The tracker or host, once a read said which. */
+  readonly service?: string;
   readonly versions: Array<Automations.RunnableVersion>;
 }
 
@@ -243,7 +245,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   /** One row for a streak of the same start not happening, and only the latest rows kept. */
   const noted = Effect.fn("AutomationRuns.noted")(function* (
     id: AutomationId,
-    kind: "skipped" | "missed" | "queueFull" | "cancelled",
+    kind: "skipped" | "missed" | "queueFull" | "cancelled" | "failed",
     reason: string,
   ) {
     const now = yield* nowIso;
@@ -417,28 +419,28 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { items, complete: false };
   });
 
-  /** An issue as a change trigger compares it. */
-  const standing = (issue: Issue): AutomationInbox.SeenIssue & { readonly url: string } => ({
-    url: issue.url,
-    state: issue.state.name,
-    labels: issue.labels.map((label) => label.name),
-    assignees: issue.assignees.map((assignee) => assignee.login),
-  });
+  /** The account a missing state stands for: one automation's own, never a service's. */
+  const stateAccount = (id: AutomationId) => `state:${id}`;
 
-  /** Whether `now` is the change the trigger waits for, which `before` was not yet. */
-  const changedTo = (
-    trigger: Extract<AutomationGraph["trigger"], { readonly type: "issueChanged" }>,
-    before: AutomationInbox.SeenIssue | undefined,
-    now: AutomationInbox.SeenIssue,
-  ) => {
+  type ChangeTrigger = Extract<AutomationGraph["trigger"], { readonly type: "issueChanged" }>;
+
+  /** The field a change trigger waits on, as the trace of a change names it. */
+  const fieldOf = (trigger: ChangeTrigger): AutomationInbox.IssueField | null =>
+    trigger.change === "state" || trigger.change === "label" || trigger.change === "assignee"
+      ? trigger.change
+      : null;
+
+  /** Whether an issue already is what the trigger waits for; checked here, whatever was asked. */
+  const matchesTarget = (trigger: ChangeTrigger, issue: Issue, names: boolean) => {
     const to = trigger.to ?? "";
+    if (trigger.team !== undefined && trigger.team !== issue.scope) return false;
     switch (trigger.change) {
       case "state":
-        return now.state === to && before?.state !== to;
+        return names ? issue.state.name === to : issue.state.category === to.toLowerCase();
       case "label":
-        return now.labels.includes(to) && !(before?.labels.includes(to) ?? false);
+        return issue.labels.some((label) => label.name === to);
       case "assignee":
-        return now.assignees.includes(to) && !(before?.assignees.includes(to) ?? false);
+        return issue.assignees.some((assignee) => assignee.login === to);
       default:
         return false;
     }
@@ -458,99 +460,257 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     return { at, ids: items.filter((item) => dated(item) === at).map((item) => item.url) };
   };
 
-  /**
-   * Starts, for one project's new or changed items, the automations that watch it and want them.
-   * New is told by the tracker's own dates and addresses, never by this computer's clock.
-   */
-  const lookAt = Effect.fn("AutomationRuns.lookAt")(function* (watched: Watched) {
+  /** What came after a marker, oldest first. */
+  const after = <A extends Issue | PullRequest>(
+    items: ReadonlyArray<A>,
+    marker: AutomationInbox.WatchMarker,
+    dated: Dated,
+  ) =>
+    items
+      .filter(
+        (item) =>
+          dated(item) > marker.at || (dated(item) === marker.at && !marker.ids.includes(item.url)),
+      )
+      .toSorted((left, right) => dated(left).localeCompare(dated(right)));
+
+  /** Says in its history that a read did not cover everything. */
+  const notedIncomplete = (id: AutomationId, watched: Watched, count: number) =>
+    noted(
+      id,
+      "missed",
+      `Only the newest ${count} ${watched.kind === "pullRequests" ? "pull requests" : "issues"} of ${watched.project} were read: more came in between two reads, and the older ones were not looked at.`,
+    );
+
+  /** Starts a run on an item; false when it could not, so it is looked at again next time. */
+  const startOn = (version: Automations.RunnableVersion, item: Issue | PullRequest, key: string) =>
+    fire(
+      version,
+      Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url })),
+      key,
+    ).pipe(
+      Effect.as(true),
+      Effect.catchCause((cause) =>
+        Effect.as(Effect.logWarning("An item did not start its automation", cause), false),
+      ),
+    );
+
+  /** For new issues or pull requests: what was created after each automation's marker. */
+  const lookAtNew = Effect.fn("AutomationRuns.lookAtNew")(function* (watched: Watched) {
     const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
     for (const version of watched.versions) {
       markers.set(version.id, yield* inbox.marker(version.id));
     }
     const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
-    const oldest = known.map((marker) => marker.at).toSorted()[0];
-    const { items, complete } = yield* readSince(watched, oldest);
+    const { items, complete } = yield* readSince(
+      watched,
+      known.map((marker) => marker.at).toSorted()[0],
+    );
     // What a run created, or is creating and has not claimed yet, starts nothing.
     const created =
-      watched.kind !== "pullRequests"
+      watched.kind === "issues"
         ? yield* inbox.createdAmong(
             watched.project,
             items.map((item) => ({ url: item.url, title: item.title, createdAt: item.createdAt })),
           )
         : new Set<string>();
-    const issues = items.flatMap((item) => ("key" in item ? [standing(item)] : []));
     for (const version of watched.versions) {
       const marker = markers.get(version.id);
       const trigger = version.graph.trigger;
-      const changes = trigger?.type === "issueChanged" ? trigger : null;
-      const dated = changes === null ? createdAt : updatedAt;
       // The first read is where it starts from: what is there already starts nothing.
       if (marker === undefined) {
-        yield* inbox.setMarker(version.id, markerOf(items, dated));
-        if (changes !== null) yield* inbox.seeIssues(version.id, issues);
+        yield* inbox.setMarker(version.id, markerOf(items, createdAt));
         continue;
       }
-      if (!complete) {
-        yield* noted(
-          version.id,
-          "missed",
-          `Only the newest ${items.length} ${watched.kind === "pullRequests" ? "pull requests" : "issues"} of ${watched.project} were read: more came in between two reads, and the older ones were not looked at.`,
-        );
-      }
-      const seen =
-        changes === null
-          ? new Map<string, AutomationInbox.SeenIssue>()
-          : yield* inbox.issuesSeen(version.id);
-      const fresh = items
-        .filter(
-          (item) =>
-            dated(item) > marker.at ||
-            (dated(item) === marker.at && !marker.ids.includes(item.url)),
-        )
-        .toSorted((left, right) => dated(left).localeCompare(dated(right)));
+      if (!complete) yield* notedIncomplete(version.id, watched, items.length);
       let at = marker.at;
       let ids = [...marker.ids];
-      for (const item of fresh) {
+      for (const item of after(items, marker, createdAt)) {
         const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
-        let key: string | null = null;
-        if (changes !== null && "key" in item) {
-          // Never seen, it is where it starts from, unless it is new since the mark: then what
-          // it came with is its change.
-          const before = seen.get(item.url);
-          if (
-            (changes.team === undefined || changes.team === item.scope) &&
-            (before !== undefined || item.createdAt > marker.at) &&
-            changedTo(changes, before, standing(item))
-          ) {
-            key = `changed:${version.id}:${item.url}:${item.updatedAt}`;
+        if (trigger !== null && filterMismatch(trigger, fired) === null) {
+          if (created.has(item.url)) {
+            yield* noted(
+              version.id,
+              "skipped",
+              `An automation created ${item.url}: it starts none.`,
+            );
+          } else if (!(yield* startOn(version, item, `opened:${version.id}:${item.url}`))) {
+            break;
           }
-        } else if (trigger !== null && filterMismatch(trigger, fired) === null) {
-          key = `opened:${version.id}:${item.url}`;
         }
-        if (key !== null && created.has(item.url)) {
-          yield* noted(version.id, "skipped", `An automation created ${item.url}: it starts none.`);
-        } else if (key !== null) {
-          // Not started, it is looked at again the next time.
-          const started = yield* fire(version, fired, key).pipe(
-            Effect.as(true),
-            Effect.catchCause((cause) =>
-              Effect.as(Effect.logWarning("An item did not start its automation", cause), false),
-            ),
-          );
-          if (!started) break;
-        }
-        if (dated(item) > at) {
-          at = dated(item);
+        if (item.createdAt > at) {
+          at = item.createdAt;
           ids = [];
         }
         ids.push(item.url);
       }
-      if (changes !== null) yield* inbox.seeIssues(version.id, issues);
       if (at !== marker.at || ids.length !== marker.ids.length) {
         yield* inbox.setMarker(version.id, { at, ids });
       }
     }
   });
+
+  /**
+   * The issues that already are what a change trigger waits for, as the tracker narrows them and
+   * checked here one by one. Whole unless more than ten pages came, or the tracker cannot narrow
+   * to that state.
+   */
+  const startingSet = Effect.fn("AutomationRuns.startingSet")(function* (
+    project: string,
+    trigger: ChangeTrigger,
+    names: boolean,
+  ) {
+    const to = trigger.to ?? "";
+    const narrowed =
+      trigger.change === "label"
+        ? { labels: [to] }
+        : trigger.change === "assignee"
+          ? { assignee: to }
+          : names
+            ? { stateName: to }
+            : to.toLowerCase() === "open" || to.toLowerCase() === "closed"
+              ? { state: to.toLowerCase() === "open" ? ("open" as const) : ("closed" as const) }
+              : null;
+    if (narrowed === null) return { urls: [], complete: false };
+    const urls: Array<string> = [];
+    let cursors: Readonly<Record<string, string>> | undefined;
+    for (let page = 0; page < PAGES_AT_MOST; page++) {
+      const read = yield* forge.issues.listPage({
+        project,
+        state: "all",
+        limit: PAGE_SIZE,
+        sort: "updated",
+        ...narrowed,
+        ...(cursors === undefined ? {} : { cursors }),
+      });
+      // A tracker that ignored the filter must not have every issue taken as matching.
+      urls.push(
+        ...read.entries
+          .filter((issue) => matchesTarget(trigger, issue, names))
+          .map((issue) => issue.url),
+      );
+      if (read.cursors === undefined) return { urls, complete: true };
+      cursors = read.cursors;
+    }
+    return { urls, complete: false };
+  });
+
+  /**
+   * For changed issues: the automation knows which issues already match what it waits for. One
+   * that comes to match and was not among them is a change, unless an automation made it.
+   */
+  const lookAtChanges = Effect.fn("AutomationRuns.lookAtChanges")(function* (watched: Watched) {
+    const markers = new Map<AutomationId, AutomationInbox.WatchMarker | undefined>();
+    for (const version of watched.versions) {
+      markers.set(version.id, yield* inbox.marker(version.id));
+    }
+    const known = [...markers.values()].flatMap((marker) => (marker === undefined ? [] : [marker]));
+    const { items, complete } = yield* readSince(
+      watched,
+      known.map((marker) => marker.at).toSorted()[0],
+    );
+    const issues = items.flatMap((item) => ("key" in item ? [item] : []));
+    const created = yield* inbox.createdAmong(
+      watched.project,
+      issues.map((item) => ({ url: item.url, title: item.title, createdAt: item.createdAt })),
+    );
+    const traces = yield* inbox.changesAmong(issues.map((item) => item.url));
+    const stateTriggers = watched.versions.some(
+      (version) =>
+        version.graph.trigger?.type === "issueChanged" && version.graph.trigger.change === "state",
+    );
+    const states = stateTriggers ? yield* forge.issues.stateNames(watched.project) : null;
+    for (const version of watched.versions) {
+      const trigger = version.graph.trigger;
+      if (trigger?.type !== "issueChanged") continue;
+      const field = fieldOf(trigger);
+      const to = trigger.to ?? "";
+      if (field === null) continue;
+      // A state gone from the tracker would match nothing, silently: it is said instead.
+      if (field === "state" && states !== null && !states.includes(to)) {
+        yield* inbox.watchFailed({
+          account: stateAccount(version.id),
+          service: watched.service ?? "",
+          trouble: "missingState",
+          items: "issues",
+          project: watched.project,
+          stateName: to,
+          automations: [{ id: version.id, name: version.name }],
+          at: DateTime.formatIso(yield* DateTime.now),
+        });
+        continue;
+      }
+      if (field === "state") yield* inbox.stateFound(version.id);
+      const names = states !== null;
+      const marker = markers.get(version.id);
+      if (marker === undefined) {
+        const start = yield* startingSet(watched.project, trigger, names);
+        if (!start.complete) {
+          yield* noted(
+            version.id,
+            "missed",
+            `It could not list every issue of ${watched.project} that already matches: it starts only on issues created from now on, or seen not matching before.`,
+          );
+        }
+        const mark = markerOf(issues, updatedAt);
+        yield* inbox.setMatching(version.id, { ...start, at: mark.at });
+        yield* inbox.setMarker(version.id, mark);
+        continue;
+      }
+      if (!complete) yield* notedIncomplete(version.id, watched, items.length);
+      const matching = (yield* inbox.matching(version.id)) ?? {
+        urls: new Set<string>(),
+        complete: false,
+        at: marker.at,
+      };
+      const set = new Set(matching.urls);
+      let at = marker.at;
+      let ids = [...marker.ids];
+      for (const item of after(issues, marker, updatedAt)) {
+        const now = matchesTarget(trigger, item, names);
+        const traced = traces.has(AutomationInbox.changeKey(item.url, field, to));
+        if (!now) {
+          if (set.delete(item.url)) yield* inbox.matches(version.id, item.url, false);
+          // Seen without it: putting it back is someone's own change.
+          if (traced) yield* inbox.dropChange(item.url, field, to);
+        } else if (!set.has(item.url)) {
+          // Its starting point is known when the first list was whole, or it is newer than it.
+          const startKnown = matching.complete || item.createdAt > matching.at;
+          if (traced) {
+            yield* noted(
+              version.id,
+              "skipped",
+              `An automation made the change on ${item.url}: it starts none.`,
+            );
+          } else if (created.has(item.url)) {
+            yield* noted(
+              version.id,
+              "skipped",
+              `An automation created ${item.url}: it starts none.`,
+            );
+          } else if (
+            startKnown &&
+            !(yield* startOn(version, item, `changed:${version.id}:${item.url}:${item.updatedAt}`))
+          ) {
+            break;
+          }
+          // Noted only once its start is, so a start that failed is tried again.
+          set.add(item.url);
+          yield* inbox.matches(version.id, item.url, true);
+        }
+        if (item.updatedAt > at) {
+          at = item.updatedAt;
+          ids = [];
+        }
+        ids.push(item.url);
+      }
+      if (at !== marker.at || ids.length !== marker.ids.length) {
+        yield* inbox.setMarker(version.id, { at, ids });
+      }
+    }
+  });
+
+  const lookAt = (watched: Watched) =>
+    watched.kind === "changes" ? lookAtChanges(watched) : lookAtNew(watched);
 
   /** What an automation that starts on new or changed items watches: the same keeps its mark. */
   const watchedBy = (trigger: AutomationGraph["trigger"] | undefined) =>
@@ -642,12 +802,22 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         Effect.catchTags({
           WorkflowForgeError: (error) => {
             tried.set(key, { at, failures: failures + 1 });
-            const said = error.cause instanceof Error ? `: ${error.cause.message}` : "";
-            return inbox.watchFailed(ids, {
-              project: group.project,
-              detail: `${error.reason}${said}`,
-              at: DateTime.formatIso(now),
-            });
+            // The owner reads what to do in the inbox; the service's own words go to the history.
+            return Effect.andThen(
+              Effect.forEach(ids, (id) => noted(id, "failed", error.reason), { discard: true }),
+              inbox.watchFailed({
+                account: error.account ?? error.service ?? group.project,
+                service: error.service ?? "",
+                trouble: error.trouble ?? "unavailable",
+                items: group.kind === "pullRequests" ? "pullRequests" : "issues",
+                project: error.project ?? group.project,
+                automations: group.versions.map((version) => ({
+                  id: version.id,
+                  name: version.name,
+                })),
+                at: DateTime.formatIso(now),
+              }),
+            );
           },
         }),
         Effect.catchCause((cause) => {
@@ -728,7 +898,29 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
               .pipe(Effect.orElseSucceed(() => true)))
           ? []
           : [""];
-    if (hosts.length === 0) return [];
+    if (hosts.length === 0) {
+      if (trigger.type !== "issueChanged" || trigger.change !== "state") return [];
+      // A state has to be one the tracker can be asked for, or the trigger would wait forever.
+      const to = trigger.to ?? "";
+      const states = yield* forge.issues
+        .stateNames(trigger.project)
+        .pipe(Effect.orElseSucceed((): ReadonlyArray<string> | null => [to]));
+      const known =
+        states === null
+          ? to.toLowerCase() === "open" || to.toLowerCase() === "closed"
+          : states.includes(to);
+      if (known) return [];
+      const missing: AutomationProblem = {
+        code: "cannotWatch",
+        step: "trigger",
+        detail: "to",
+        message:
+          states === null
+            ? `This service only knows open and closed issues: Yunoo cannot watch the state "${to}".`
+            : `The state "${to}" does not exist in ${trigger.project}.`,
+      };
+      return [missing];
+    }
     const problem: AutomationProblem = {
       code: "cannotWatch",
       step: "trigger",

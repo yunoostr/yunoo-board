@@ -54,6 +54,8 @@ import { ScheduledTaskService } from "../scheduledTasks/ScheduledTaskService.ts"
 import { SecretRequests } from "../secrets/SecretRequests.ts";
 import { BotMail } from "../bots/BotMail.ts";
 import { YunooIssues } from "../issues/YunooIssues.ts";
+import { BotAppAccess } from "../composio/BotAppAccess.ts";
+import { ComposioClient } from "../composio/ComposioClient.ts";
 import { Bots } from "../bots/Bots.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { SourceControlRepositoryService } from "../sourceControl/SourceControlRepositoryService.ts";
@@ -68,6 +70,8 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
   Layer.mock(Bots)({}),
+  Layer.mock(BotAppAccess)({}),
+  Layer.mock(ComposioClient)({ connected: () => false }),
   Layer.mock(BotMail)({}),
   Layer.mock(YunooIssues)({}),
   Layer.mock(AssetSigner)({}),

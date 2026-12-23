@@ -208,8 +208,9 @@ describe("runMigrations", () => {
         [147, "Automations"],
         [148, "AutomationRuns"],
         [149, "AutomationWatches"],
-        [150, "AutomationIssuesSeen"],
-        [151, "AutomationPausedAt"],
+        [150, "BotAppAccess"],
+        [151, "AutomationIssuesSeen"],
+        [152, "AutomationPausedAt"],
       ]);
 
       assert.deepStrictEqual(

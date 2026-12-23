@@ -242,6 +242,18 @@ export const hiddenUnlessBotThread = (): boolean => {
   return scope?.thread !== undefined && scope.capabilities.has("bot-memory");
 };
 
+/** Whether this server reaches the user's apps (Composio works here); false until wired. */
+export const AppsAvailable = Context.Reference<() => boolean>("yunoo/mcp/AppsAvailable", {
+  defaultValue: () => () => false,
+});
+
+/** `McpSchema.EnabledWhen` for the app tools: a bot's thread, on a server that reaches the apps. */
+export const hiddenUnlessBotThreadWithApps = (): boolean => {
+  if (!hiddenUnlessBotThread()) return false;
+  const fiber = Fiber.getCurrent();
+  return fiber !== undefined && Context.get(fiber.context, AppsAvailable)();
+};
+
 /** `McpSchema.EnabledWhen` for tools only a client outside a thread drives, such as the CLI. */
 export const hiddenFromThreads = (): boolean => {
   const fiber = Fiber.getCurrent();
