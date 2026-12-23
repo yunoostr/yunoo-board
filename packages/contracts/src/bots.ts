@@ -250,8 +250,12 @@ export const SkillVersion = Schema.Struct({
   origin: Schema.String,
   description: Schema.optional(Schema.String),
   botId: Schema.optional(BotId),
-  /** The header does not parse or the file cannot be read: the folder name stands for the name. */
-  broken: Schema.optional(Schema.Boolean),
+  /**
+   * Why the folder name stands for the name: `unreadable` (not a regular file, or no access),
+   * `header` (does not parse) or `too-large` (the header runs past what the list reads). A plain
+   * string, so an older client decodes a reason it does not know.
+   */
+  broken: Schema.optional(Schema.String),
 });
 export type SkillVersion = typeof SkillVersion.Type;
 

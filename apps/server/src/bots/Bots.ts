@@ -510,6 +510,29 @@ const make = Effect.gen(function* () {
     );
   });
 
+  /**
+   * Up to `bytes` first bytes of a regular file as text, read until there are enough or the file
+   * ends: one read may return less, as on a network disk. `full` says the limit was reached.
+   */
+  const readStart = (file: string, bytes: number) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const handle = yield* fs.open(file);
+        const chunks: Array<Uint8Array> = [];
+        let total = 0;
+        while (total < bytes) {
+          const chunk = yield* handle.readAlloc(bytes - total);
+          if (Option.isNone(chunk) || chunk.value.length === 0) break;
+          chunks.push(chunk.value);
+          total += chunk.value.length;
+        }
+        return Option.some({
+          text: new TextDecoder().decode(Buffer.concat(chunks)),
+          full: total >= bytes,
+        });
+      }),
+    ).pipe(Effect.orElseSucceed(() => Option.none<{ text: string; full: boolean }>()));
+
   const scanSkills = Effect.fn("Bots.scanSkills")(function* (
     dir: string,
     source: BotSkillSource,
@@ -533,32 +556,21 @@ const make = Effect.gen(function* () {
             origin,
             ...(botId === undefined ? {} : { botId }),
           };
-          const text =
+          const read =
             info.value.type === "File"
-              ? yield* Effect.scoped(
-                  fs
-                    .open(file)
-                    .pipe(Effect.flatMap((handle) => handle.readAlloc(SKILL_HEADER_BYTES))),
-                ).pipe(
-                  Effect.map((bytes) =>
-                    Option.some(
-                      new TextDecoder().decode(Option.getOrElse(bytes, () => new Uint8Array())),
-                    ),
-                  ),
-                  Effect.orElseSucceed(() => Option.none<string>()),
-                )
-              : Option.none<string>();
-          if (Option.isNone(text)) {
+              ? yield* readStart(file, SKILL_HEADER_BYTES)
+              : Option.none<{ text: string; full: boolean }>();
+          if (Option.isNone(read)) {
             return Option.some<FoundSkill>({
               ...base,
               name: entry,
               description: "",
-              broken: true,
+              broken: "unreadable",
               unreadable: true,
               sheet: { name: entry, description: "" },
             });
           }
-          const header = readSkillFrontmatter(text.value);
+          const header = readSkillFrontmatter(read.value.text);
           const declared = header.name?.trim() ?? "";
           const name = source === "bot" || declared === "" ? entry : declared;
           const description = header.description?.trim() ?? "";
@@ -567,7 +579,12 @@ const make = Effect.gen(function* () {
             name,
             description,
             sheet: header.mixed ? { name: entry, description: "" } : { name, description },
-            ...(header.broken ? { broken: true } : {}),
+            // A header still open where the read stopped is longer than the list reads.
+            ...(header.broken === undefined
+              ? {}
+              : {
+                  broken: header.broken === "unclosed" && read.value.full ? "too-large" : "header",
+                }),
             ...(header.category === undefined ? {} : { declaredCategory: header.category }),
           });
         }),

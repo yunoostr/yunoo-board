@@ -717,6 +717,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       // A description of the wrong type leaves the name in place.
       yield* write("half", "---\nname: halved\ndescription: [1, 2]\n---\n");
       yield* write("long", `---\ndescription: ${"a".repeat(1000)}\n---\n`);
+      yield* write("tall", `---\ndescription: ${"a".repeat(20_000)}\n---\n`);
       // Windows ignores the mode, and root reads a locked file anyway.
       const locks =
         (yield* HostProcess.Platform) !== "win32" && (yield* HostProcess.Username) !== "root";
@@ -738,10 +739,11 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           [
             { name: "fine", length: 0, broken: undefined },
             { name: "halved", length: 0, broken: undefined },
-            ...(locks ? [{ name: "locked", length: 0, broken: true }] : []),
+            ...(locks ? [{ name: "locked", length: 0, broken: "unreadable" }] : []),
             { name: "long", length: 300, broken: undefined },
-            { name: "odd", length: 0, broken: true },
-            { name: "torn", length: 0, broken: true },
+            { name: "odd", length: 0, broken: "unreadable" },
+            { name: "tall", length: 0, broken: "too-large" },
+            { name: "torn", length: 0, broken: "header" },
           ],
         );
         // A bot's sheet lists what it listed before: the readable ones, the whole description,
@@ -755,6 +757,7 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             { name: "fine", length: 0 },
             { name: "half", length: 0 },
             { name: "long", length: 1000 },
+            { name: "tall", length: 0 },
             { name: "torn", length: 0 },
           ],
         );

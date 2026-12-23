@@ -133,13 +133,19 @@ function SkillRow(props: {
   const count = skill.versions.length;
   const ownerId = skill.versions.length === 1 ? skill.versions[0]?.botId : undefined;
   const ownerName = ownerId === undefined ? undefined : props.bots.get(ownerId)?.name;
-  const note = skill.versions.some((version) => version.broken)
-    ? gt`SKILL.md header unreadable`
-    : count > 1
-      ? gt`${{ count }} versions`
-      : ownerName === undefined
-        ? undefined
-        : gt`for ${{ name: ownerName }}`;
+  const broken = skill.versions.find((version) => version.broken !== undefined)?.broken;
+  const note =
+    broken === "unreadable"
+      ? gt`SKILL.md unreadable`
+      : broken === "too-large"
+        ? gt`SKILL.md header too long`
+        : broken !== undefined
+          ? gt`SKILL.md header unreadable`
+          : count > 1
+            ? gt`${{ count }} versions`
+            : ownerName === undefined
+              ? undefined
+              : gt`for ${{ name: ownerName }}`;
   return (
     <CatalogRow
       icon={<SkillIcon skill={skill} environmentId={props.environmentId} bots={props.bots} />}

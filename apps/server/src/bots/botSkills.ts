@@ -11,8 +11,8 @@ export interface SkillFrontmatter {
   readonly name?: string;
   readonly description?: string;
   readonly category?: string;
-  /** The header opens but does not parse, or does not close. */
-  readonly broken?: true;
+  /** The header opens but does not close, or does not parse. */
+  readonly broken?: "unclosed" | "invalid";
   /** One of the three fields is there but is not text. */
   readonly mixed?: true;
 }
@@ -24,15 +24,15 @@ export interface SkillFrontmatter {
 export const readSkillFrontmatter = (text: string): SkillFrontmatter => {
   if (!/^---\r?\n/.test(text)) return {};
   const header = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
-  if (header === undefined) return { broken: true };
+  if (header === undefined) return { broken: "unclosed" };
   let parsed;
   try {
     parsed = parseYaml(header);
   } catch {
-    return { broken: true };
+    return { broken: "invalid" };
   }
   const fields = decodeHeaderFields(parsed);
-  if (Option.isNone(fields)) return { broken: true };
+  if (Option.isNone(fields)) return { broken: "invalid" };
   const keys = ["name", "description", "category"] as const;
   const field = (key: (typeof keys)[number]) => {
     const value = fields.value[key];
