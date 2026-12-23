@@ -536,8 +536,8 @@ public final class YunooComposerEditorView: ExpoView, UITextViewDelegate, UIText
   private var tokens: [ComposerTokenPayload] = []
   private var requestedSelection: ComposerSelectionPayload?
   private var theme = ComposerThemePayload(
-    text: "#262626",
-    placeholder: "#8e8e93"
+    text: "#18181c",
+    placeholder: "#63646d"
   )
   private var fontFamily = "DMSans-Regular"
   private var fontSize: CGFloat = 14

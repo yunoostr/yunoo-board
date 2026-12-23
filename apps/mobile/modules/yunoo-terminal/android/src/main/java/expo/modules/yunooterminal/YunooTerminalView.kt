@@ -72,9 +72,9 @@ class YunooTerminalView(context: Context, appContext: AppContext) : ExpoView(con
   private var measuredRows = 0
   private var clearingInput = false
   private var isCleanedUp = false
-  private var backgroundColorValue = Color.parseColor("#24292E")
-  private var foregroundColorValue = Color.parseColor("#D1D5DA")
-  private var mutedForegroundColorValue = Color.parseColor("#959DA5")
+  private var backgroundColorValue = Color.parseColor("#212226")
+  private var foregroundColorValue = Color.parseColor("#ececf0")
+  private var mutedForegroundColorValue = Color.parseColor("#a3a4ad")
   private var cursorColorValue = Color.parseColor("#009FFF")
   private var paletteColors = IntArray(0)
 
@@ -162,21 +162,21 @@ class YunooTerminalView(context: Context, appContext: AppContext) : ExpoView(con
       }
     }
 
-  var backgroundColorHex: String = "#24292E"
+  var backgroundColorHex: String = "#212226"
     set(value) {
       field = value
       backgroundColorValue = parseColor(value, backgroundColorValue)
       applyTheme()
     }
 
-  var foregroundColorHex: String = "#D1D5DA"
+  var foregroundColorHex: String = "#ececf0"
     set(value) {
       field = value
       foregroundColorValue = parseColor(value, foregroundColorValue)
       applyTheme()
     }
 
-  var mutedForegroundColorHex: String = "#959DA5"
+  var mutedForegroundColorHex: String = "#a3a4ad"
     set(value) {
       field = value
       mutedForegroundColorValue = parseColor(value, mutedForegroundColorValue)

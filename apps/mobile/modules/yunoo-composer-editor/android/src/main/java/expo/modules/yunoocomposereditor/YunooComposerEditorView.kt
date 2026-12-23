@@ -101,8 +101,8 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
       InputType.TYPE_CLASS_TEXT or
       InputType.TYPE_TEXT_FLAG_MULTI_LINE or
       InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-    editor.setTextColor(Color.BLACK)
-    editor.setHintTextColor(Color.GRAY)
+    editor.setTextColor(Color.parseColor("#18181C"))
+    editor.setHintTextColor(Color.parseColor("#63646D"))
     editor.setPadding(0, 0, 0, 0)
     editor.filters = arrayOf(
       InputFilter { _, _, _, dest, start, end ->
@@ -263,8 +263,8 @@ class YunooComposerEditorView(context: Context, appContext: AppContext) : ExpoVi
   fun setThemeJson(themeJson: String) {
     try {
       val theme = JSONObject(themeJson)
-      editor.setTextColor(parseColor(theme.optString("text"), Color.BLACK))
-      editor.setHintTextColor(parseColor(theme.optString("placeholder"), Color.GRAY))
+      editor.setTextColor(parseColor(theme.optString("text"), Color.parseColor("#18181C")))
+      editor.setHintTextColor(parseColor(theme.optString("placeholder"), Color.parseColor("#63646D")))
       if (theme.isNull("selection")) {
         resetSelectionTheme()
       } else {
