@@ -321,6 +321,35 @@ it.effect("a wait keeps its time to wake through restarts, and ends once it is p
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
+it.effect("a wait forgets its time to wake as soon as its run is stopped", () =>
+  Effect.gen(function* () {
+    const { boot, storage } = yield* harness();
+    const id = yield* automationWith({
+      trigger: { type: "manual" },
+      steps: [{ id: "pause", title: "", type: "wait", duration: { amount: 2, unit: "hours" } }],
+      links: [{ from: "trigger", to: "pause" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        const sql = yield* SqlClient.SqlClient;
+        const wakes = sql<{ readonly count: number }>`
+          SELECT count(*) AS count FROM automation_wakes
+        `.pipe(Effect.map((rows) => rows[0]?.count ?? 0));
+        const { runId } = yield* runs.runNow({ id }, "test");
+        yield* workflows.waitFor(runId, (run) => run.detail === "pause");
+        assert.strictEqual(yield* wakes, 1);
+        yield* runs.delete({ id });
+        yield* wakes.pipe(
+          Effect.repeat({ until: (count) => count === 0, schedule: Schedule.spaced("1 second") }),
+          Effect.timeout("1 minute"),
+        );
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
 const waitingForApproval = (whileRunning: AutomationGraph["whileRunning"]): AutomationGraph => ({
   trigger: { type: "manual" },
   steps: [{ id: "ok", title: "", type: "approval", question: text("On y va ?") }],

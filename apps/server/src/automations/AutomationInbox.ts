@@ -54,7 +54,7 @@ export class AutomationInbox extends Context.Service<
       step: string,
       outcome: ApprovalOutcome,
     ) => Effect.Effect<void, AutomationStorageError>;
-    /** Closes what a run that ended still had open. */
+    /** Closes what a run that ended still had open, and forgets when it was to wake. */
     readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
     readonly item: (
       id: string,
@@ -188,6 +188,9 @@ const make = Effect.gen(function* () {
         UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
         WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
       `.pipe(Effect.mapError(failed("write")));
+      yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId}`.pipe(
+        Effect.mapError(failed("write")),
+      );
       yield* tell;
     }),
     wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
