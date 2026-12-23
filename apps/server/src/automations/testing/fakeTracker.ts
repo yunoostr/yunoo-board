@@ -15,8 +15,10 @@ import * as Effect from "effect/Effect";
 import {
   type Issue,
   type IssueAddress,
+  type IssueQuery,
   type PullRequest,
   type PullRequestAddress,
+  type PullRequestQuery,
   unavailable,
   WorkflowForge,
   WorkflowForgeError,
@@ -29,6 +31,8 @@ const viewer = { login: VIEWER, name: null, avatarUrl: null };
 export const issueOf = (input: {
   readonly key: string;
   readonly createdAt: string;
+  /** When it last changed; when it was created by default. */
+  readonly updatedAt?: string;
   readonly state?: string;
   readonly project?: string;
   readonly labels?: ReadonlyArray<string>;
@@ -47,7 +51,7 @@ export const issueOf = (input: {
   author: input.author === undefined ? null : { login: input.author, name: null, avatarUrl: null },
   state: { name: input.state ?? "Triage", category: "open" },
   createdAt: input.createdAt,
-  updatedAt: input.createdAt,
+  updatedAt: input.updatedAt ?? input.createdAt,
   closedAt: null,
   assignees: [],
   labels: (input.labels ?? []).map((name) => ({ name, color: null })),
@@ -95,7 +99,11 @@ export const fakeTracker = () => {
   const merged: Array<{ readonly url: string; readonly headSha: string | undefined }> = [];
   /** How many times each project was listed. */
   const listings: Array<string> = [];
-  const now = Effect.map(DateTime.now, DateTime.formatIso);
+  /** How far the tracker's clock is from this computer's, in milliseconds. */
+  const clock = { skew: 0 };
+  const now = Effect.map(DateTime.now, (at) =>
+    DateTime.formatIso(DateTime.makeUnsafe(DateTime.toEpochMillis(at) + clock.skew)),
+  );
   /** On, the next write is made and then fails, as a server stopped before it could note it. */
   const cut = { afterNextWrite: false };
   const written = Effect.suspend(() => {
@@ -173,29 +181,60 @@ export const fakeTracker = () => {
     viewer: VIEWER,
   });
 
+  /** On, reads fail with this, as a disconnected account or a reached limit does. */
+  const failing = { reads: null as string | null };
+  /** One page from `cursors` on, as a tracker gives them. */
+  const paged = <A>(
+    all: ReadonlyArray<A>,
+    query: {
+      readonly limit?: number | undefined;
+      readonly cursors?: Readonly<Record<string, string>> | undefined;
+    },
+  ) => {
+    const from = Number(query.cursors?.["offset"] ?? 0);
+    const size = query.limit ?? 30;
+    const next = from + size;
+    return {
+      entries: all.slice(from, next),
+      cursors: next < all.length ? { offset: String(next) } : undefined,
+    };
+  };
+  const issuesFor = (query: IssueQuery) => {
+    const by = query.sort === "created" ? "createdAt" : "updatedAt";
+    return issues
+      .filter(
+        (issue) =>
+          issue.projectId === query.project &&
+          (query.state === "all" ||
+            (query.state === "closed"
+              ? issue.state.category !== "open"
+              : issue.state.category === "open")) &&
+          (query.labels ?? []).every((label) =>
+            issue.labels.some((carried) => carried.name === label),
+          ),
+      )
+      .toSorted((left, right) => right[by].localeCompare(left[by]));
+  };
+  const pullRequestsFor = (query: PullRequestQuery) =>
+    pullRequests
+      .filter((pullRequest) => pullRequest.projectId === query.project)
+      .toSorted((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const listed = (what: string) =>
+    Effect.suspend(() => {
+      listings.push(what);
+      return failing.reads === null
+        ? Effect.void
+        : Effect.fail(new WorkflowForgeError({ reason: failing.reads }));
+    });
+
   const service = WorkflowForge.of({
     ...unavailable,
     issues: {
       ...unavailable.issues,
       list: (query) =>
-        Effect.sync(() => {
-          listings.push(`issues:${query.project}`);
-          const by = query.sort === "created" ? "createdAt" : "updatedAt";
-          return issues
-            .filter(
-              (issue) =>
-                issue.projectId === query.project &&
-                (query.state === "all" ||
-                  (query.state === "closed"
-                    ? issue.state.category !== "open"
-                    : issue.state.category === "open")) &&
-                (query.labels ?? []).every((label) =>
-                  issue.labels.some((carried) => carried.name === label),
-                ),
-            )
-            .toSorted((left, right) => right[by].localeCompare(left[by]))
-            .slice(0, query.limit ?? 30);
-        }),
+        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query).entries),
+      listPage: (query) =>
+        Effect.as(listed(`issues:${query.project}`), paged(issuesFor(query), query)),
       read: (address) =>
         Effect.suspend(() => {
           const issue = issueAt(address);
@@ -237,13 +276,12 @@ export const fakeTracker = () => {
     pullRequests: {
       ...unavailable.pullRequests,
       list: (query) =>
-        Effect.sync(() => {
-          listings.push(`pullRequests:${query.project}`);
-          return pullRequests
-            .filter((pullRequest) => pullRequest.projectId === query.project)
-            .toSorted((left, right) => right.createdAt.localeCompare(left.createdAt))
-            .slice(0, query.limit ?? 30);
-        }),
+        Effect.as(
+          listed(`pullRequests:${query.project}`),
+          paged(pullRequestsFor(query), query).entries,
+        ),
+      listPage: (query) =>
+        Effect.as(listed(`pullRequests:${query.project}`), paged(pullRequestsFor(query), query)),
       read: (address) =>
         Effect.suspend(() => {
           const pullRequest = pullRequestAt(address);
@@ -297,7 +335,9 @@ export const fakeTracker = () => {
     states,
     merged,
     listings,
+    clock,
     cut,
+    failing,
     service,
   };
 };

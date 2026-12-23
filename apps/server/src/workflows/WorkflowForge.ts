@@ -5,6 +5,7 @@ import {
   IssueDetail,
   IssueListEntry,
   type IssueCreateResult,
+  type IssueListCursors,
   type IssueListState,
   type IssuePriority,
   IssueRef,
@@ -152,6 +153,11 @@ export interface PullRequestQuery {
   readonly limit?: number | undefined;
 }
 
+export interface IssuePage {
+  readonly entries: ReadonlyArray<Issue>;
+  readonly cursors: IssueListCursors | undefined;
+}
+
 /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
 export interface PullRequestPage {
   readonly entries: ReadonlyArray<PullRequest>;
@@ -296,6 +302,10 @@ export class WorkflowForge extends Context.Service<
   {
     readonly issues: {
       readonly list: (query: IssueQuery) => Effect.Effect<ReadonlyArray<Issue>, WorkflowForgeError>;
+      /** One slice of a listing, and where the next one starts; no `cursors` when there is none. */
+      readonly listPage: (
+        query: IssueQuery & { readonly cursors?: IssueListCursors | undefined },
+      ) => Effect.Effect<IssuePage, WorkflowForgeError>;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
@@ -372,6 +382,7 @@ const missing = (what: string) => () =>
 export const unavailable = WorkflowForge.of({
   issues: {
     list: missing("Issues"),
+    listPage: missing("Issues"),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -517,34 +528,40 @@ export const layer = Layer.effect(
       };
     });
 
+    const listIssuePage = Effect.fn("WorkflowForge.issues.listPage")(function* (
+      query: IssueQuery & { readonly cursors?: IssueListCursors | undefined },
+    ) {
+      const result = yield* issues
+        .list({
+          projectId: yield* projectIdOf(query.project),
+          state: query.state ?? "open",
+          ...(query.labels === undefined ? {} : { labels: [...query.labels] }),
+          ...(query.query === undefined ? {} : { query: query.query }),
+          ...(query.assignee === undefined ? {} : { assignee: query.assignee }),
+          ...(query.sort === undefined ? {} : { sort: query.sort }),
+          ...(query.limit === undefined ? {} : { limit: query.limit }),
+          ...(query.cursors === undefined ? {} : { cursors: query.cursors }),
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) => new WorkflowForgeError({ reason: "Could not list issues", cause }),
+          ),
+        );
+      // A listing answers with what it could read. One that read nothing is a failure.
+      const problem = result.errors[0];
+      if (result.entries.length === 0 && problem !== undefined) {
+        return yield* new WorkflowForgeError({ reason: "Could not list issues", cause: problem });
+      }
+      return {
+        entries: result.entries,
+        cursors: Object.keys(result.nextCursors).length === 0 ? undefined : result.nextCursors,
+      };
+    });
+
     return WorkflowForge.of({
       issues: {
-        list: Effect.fn("WorkflowForge.issues.list")(function* (query) {
-          const result = yield* issues
-            .list({
-              projectId: yield* projectIdOf(query.project),
-              state: query.state ?? "open",
-              ...(query.labels === undefined ? {} : { labels: [...query.labels] }),
-              ...(query.query === undefined ? {} : { query: query.query }),
-              ...(query.assignee === undefined ? {} : { assignee: query.assignee }),
-              ...(query.sort === undefined ? {} : { sort: query.sort }),
-              ...(query.limit === undefined ? {} : { limit: query.limit }),
-            })
-            .pipe(
-              Effect.mapError(
-                (cause) => new WorkflowForgeError({ reason: "Could not list issues", cause }),
-              ),
-            );
-          // A listing answers with what it could read. One that read nothing is a failure.
-          const problem = result.errors[0];
-          if (result.entries.length === 0 && problem !== undefined) {
-            return yield* new WorkflowForgeError({
-              reason: "Could not list issues",
-              cause: problem,
-            });
-          }
-          return result.entries;
-        }),
+        list: (query) => Effect.map(listIssuePage(query), (page) => page.entries),
+        listPage: listIssuePage,
         read: Effect.fn("WorkflowForge.issues.read")(function* (issue) {
           const ref = yield* issueRef(issue);
           const detail = yield* issues

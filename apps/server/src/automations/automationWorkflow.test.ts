@@ -588,48 +588,105 @@ it.effect("a comment is posted once after a cut, though an old one says the same
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("an issue is created once after a cut, and starts no automation", () =>
+/** The tracker's clock ahead of this computer's, then behind: none of this reads the local one. */
+const SKEWS = [120_000, -120_000];
+
+it.effect.each(SKEWS)(
+  "an issue cut after it was created, looked at, then resumed, is made once (%d)",
+  (skew) =>
+    Effect.gen(function* () {
+      const tracker = fakeTracker();
+      tracker.clock.skew = skew;
+      const { boot, storage } = yield* harness(tracker.service);
+      yield* at("2026-12-23T09:00:00Z");
+      // It files an issue in the very project it watches.
+      yield* automationWith({
+        trigger: { type: "issueOpened", project: "project-1" },
+        steps: [
+          {
+            id: "file",
+            title: "",
+            type: "issue",
+            action: "create",
+            project: "project-1",
+            issueTitle: text("Suivi"),
+          },
+        ],
+        links: [{ from: "trigger", to: "file" }],
+      }).pipe(Effect.provide(storage));
+      yield* boot(
+        Effect.gen(function* () {
+          const runs = yield* AutomationRuns.AutomationRuns;
+          const workflows = yield* Workflows.Workflows;
+          yield* runs.sweep;
+          tracker.cut.afterNextWrite = true;
+          tracker.issues.push(
+            issueOf({
+              key: "80",
+              createdAt: DateTime.formatIso(
+                DateTime.makeUnsafe(Date.parse("2026-12-23T09:00:30Z") + skew),
+              ),
+            }),
+          );
+          yield* sweepUntil(() => tracker.issues.length > 1);
+          // Read before the stopped step goes on: the issue it is making starts nothing.
+          for (let minute = 0; minute < 3; minute++) {
+            yield* TestClock.adjust("1 minute");
+            yield* runs.sweep;
+          }
+          const [run] = yield* workflows.list({ status: "paused" });
+          yield* workflows.resume(run!.runId);
+          yield* workflows.waitFor(run!.runId, (each) => each.endedAt !== null);
+          for (let minute = 0; minute < 10; minute++) {
+            yield* TestClock.adjust("1 minute");
+            yield* runs.sweep;
+          }
+          assert.lengthOf(yield* workflows.list(), 1);
+        }),
+      );
+      assert.deepStrictEqual(
+        tracker.issues.map((issue) => issue.title),
+        ["Issue 80", "Suivi"],
+      );
+    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.each(SKEWS)("two runs writing the same comment each keep their own (%d)", (skew) =>
   Effect.gen(function* () {
     const tracker = fakeTracker();
+    tracker.clock.skew = skew;
     const { boot, storage } = yield* harness(tracker.service);
     yield* at("2026-12-23T09:00:00Z");
-    // It files an issue in the very project it watches.
+    tracker.issues.push(issueOf({ key: "90", createdAt: "2026-12-22T09:00:00Z" }));
     yield* automationWith({
-      trigger: { type: "issueOpened", project: "project-1" },
-      steps: [
-        {
-          id: "file",
-          title: "",
-          type: "issue",
-          action: "create",
-          project: "project-1",
-          issueTitle: text("Suivi"),
-        },
-      ],
-      links: [{ from: "trigger", to: "file" }],
+      ...onIssue({
+        id: "thanks",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: fromTrigger,
+        body: text("Merci !"),
+      }),
+      whileRunning: "parallel",
     }).pipe(Effect.provide(storage));
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        // The first is cut after it wrote; the second writes the same before it goes on.
         tracker.cut.afterNextWrite = true;
-        tracker.issues.push(issueOf({ key: "80", createdAt: "2026-12-23T09:00:30Z" }));
-        yield* sweepUntil(() => tracker.issues.length > 1);
-        const [run] = yield* workflows.list({ status: "paused" });
-        yield* workflows.resume(run!.runId);
-        yield* workflows.waitFor(run!.runId, (each) => each.endedAt !== null);
-        // Ten more minutes: what it created starts nothing.
-        for (let minute = 0; minute < 10; minute++) {
-          yield* TestClock.adjust("1 minute");
-          yield* (yield* AutomationRuns.AutomationRuns).sweep;
-        }
-        assert.lengthOf(yield* workflows.list(), 1);
+        const first = yield* startOn({ url: issueUrl("90") }, "first");
+        yield* workflows.waitFor(first.runId, (run) => run.status === "paused");
+        const second = yield* startOn({ url: issueUrl("90") }, "second");
+        yield* workflows.waitFor(second.runId, (run) => run.endedAt !== null);
+        yield* workflows.resume(first.runId);
+        assert.strictEqual(
+          (yield* workflows.waitFor(first.runId, (run) => run.endedAt !== null)).status,
+          "completed",
+        );
       }),
     );
-    assert.deepStrictEqual(
-      tracker.issues.map((issue) => issue.title),
-      ["Issue 80", "Suivi"],
-    );
+    assert.lengthOf(tracker.issueComments.get(issueUrl("90")) ?? [], 2);
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 

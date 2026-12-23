@@ -32,7 +32,7 @@ import {
 } from "../workflows/workflow.ts";
 import { ask } from "../workflows/workflowAgent.ts";
 import { WorkflowForge } from "../workflows/WorkflowForge.ts";
-import type { AutomationInbox } from "./AutomationInbox.ts";
+import type { AutomationInbox, Intent } from "./AutomationInbox.ts";
 import { workflowName } from "./Automations.ts";
 
 const durationOf = (duration: AutomationDuration): Duration.Duration =>
@@ -158,54 +158,129 @@ const jsonOfDetail = (detail: unknown) => Option.getOrNull(jsonOf(detail));
 /** What a step that writes to a tracker knows of its run. */
 interface Writing {
   readonly results: ReadonlyMap<string, Schema.Json>;
-  /** When the step first began: what it finds written since, by its account, it wrote. */
-  readonly startedAt: string;
   readonly automationId: AutomationId;
   readonly runId: string;
   readonly inbox: AutomationInbox["Service"];
+  /** The approval steps of the graph: only their results say which commit may merge. */
+  readonly approvals: ReadonlySet<string>;
 }
 
-/** Written by this account since the step began, with these words: the step wrote it already. */
-const wroteAlready = (
-  written: {
-    readonly body: string;
-    readonly createdAt: string;
-    readonly login: string | undefined;
-  },
-  body: string,
-  viewer: string | null | undefined,
-  startedAt: string,
-) =>
-  viewer !== null &&
-  viewer !== undefined &&
-  written.login === viewer &&
-  written.createdAt >= startedAt &&
-  written.body.trim() === body.trim();
+type IssueStep = Extract<AutomationStep, { readonly type: "issue" }>;
+type PullRequestStep = Extract<AutomationStep, { readonly type: "pullRequest" }>;
 
-const issueAction = Effect.fnUntraced(function* (
-  each: Extract<AutomationStep, { readonly type: "issue" }>,
-  writing: Writing,
+const addressOf = (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
+) => ({
+  project: each.project ?? "",
+  url: resolve(each.type === "issue" ? each.issue : each.pullRequest, results).trim(),
+});
+
+/** What follows `after` in a conversation, oldest first; all of it when `after` is gone. */
+const since = <A extends { readonly id: string }>(items: ReadonlyArray<A>, after: string | null) =>
+  items.slice(items.findIndex((item) => item.id === after) + 1);
+
+/**
+ * What a step that writes is about to write, with the last item the tracker had before: noted
+ * before it writes, so a step tried again knows where to look for what it wrote. Null for a step
+ * that writes nothing new.
+ */
+const intentOf = Effect.fnUntraced(function* (
+  each: IssueStep | PullRequestStep,
+  results: ReadonlyMap<string, Schema.Json>,
 ) {
-  const { results, startedAt } = writing;
   const forge = yield* WorkflowForge;
-  const project = each.project ?? "";
-  const address = { project, url: resolve(each.issue, results).trim() };
+  const address = addressOf(each, results);
+  if (each.type === "issue" && each.action === "comment") {
+    const detail = yield* forge.issues.read(address);
+    return {
+      kind: "issueComment",
+      target: detail.url,
+      body: resolve(each.body, results),
+      after: detail.comments.at(-1)?.id ?? null,
+    } satisfies Intent;
+  }
+  if (each.type === "issue" && each.action === "create") {
+    const [newest] = yield* forge.issues.list({
+      project: address.project,
+      state: "all",
+      sort: "created",
+      limit: 1,
+    });
+    return {
+      kind: "issueCreate",
+      target: address.project,
+      body: resolve(each.issueTitle, results),
+      after: newest?.url ?? null,
+    } satisfies Intent;
+  }
+  if (each.type === "pullRequest" && each.action === "comment") {
+    const read = yield* forge.pullRequests.comments(address);
+    return {
+      kind: "pullRequestComment",
+      target: address.url,
+      body: resolve(each.body, results),
+      after: read.comments.at(-1)?.id ?? null,
+    } satisfies Intent;
+  }
+  return null;
+});
+
+/**
+ * Writes once. A try after the first takes back what an earlier one wrote: the same text, by the
+ * same account, after the item the intent noted, and claimed by no other step. So two runs that
+ * write the same text each keep their own.
+ */
+const writeOnce = Effect.fnUntraced(function* <E>(
+  writing: Writing,
+  step: string,
+  ours: (intent: Intent) => Effect.Effect<ReadonlyArray<string>, E, WorkflowForge>,
+  write: (intent: Intent) => Effect.Effect<string | null, E, WorkflowForge>,
+) {
+  const { inbox, runId } = writing;
+  const { intent, tries, claimed } = yield* inbox.attempt(runId, step);
+  if (claimed !== null) return claimed;
+  const claimOne = Effect.fnUntraced(function* (items: ReadonlyArray<string>) {
+    for (const item of items) {
+      if (yield* inbox.claim(runId, step, item)) return item;
+    }
+    return null;
+  });
+  if (tries > 0) {
+    const earlier = yield* claimOne(yield* ours(intent));
+    if (earlier !== null) return earlier;
+  }
+  const written = yield* write(intent);
+  if (written !== null && (yield* inbox.claim(runId, step, written))) return written;
+  // Written without its address: ours is the first of the same no step has yet.
+  return (yield* claimOne(yield* ours(intent))) ?? written;
+});
+
+const sameText = (left: string, right: string) => left.trim() === right.trim();
+
+const issueAction = Effect.fnUntraced(function* (each: IssueStep, writing: Writing) {
+  const { results } = writing;
+  const forge = yield* WorkflowForge;
+  const address = addressOf(each, results);
+  const project = address.project;
   switch (each.action) {
     case "read":
       return jsonOfDetail(yield* forge.issues.read(address));
     case "comment": {
-      const body = resolve(each.body, results);
-      // Tried again after a cut, the step may have posted already.
-      const detail = yield* forge.issues.read(address);
-      const posted = detail.comments.some((comment) =>
-        wroteAlready(
-          { body: comment.body, createdAt: comment.createdAt, login: comment.author?.login },
-          body,
-          detail.viewer,
-          startedAt,
-        ),
+      const ours = (intent: Intent) =>
+        Effect.map(forge.issues.read(address), (detail) =>
+          since(detail.comments, intent.after)
+            .filter(
+              (comment) =>
+                detail.viewer !== null &&
+                comment.author?.login === detail.viewer &&
+                sameText(comment.body, intent.body),
+            )
+            .map((comment) => comment.id),
+        );
+      yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.as(forge.issues.comment(address, intent.body), null),
       );
-      if (!posted) yield* forge.issues.comment(address, body);
       return { commented: true };
     }
     case "setState": {
@@ -240,45 +315,51 @@ const issueAction = Effect.fnUntraced(function* (
     }
     case "create": {
       const body = resolve(each.body, results);
-      const issueTitle = resolve(each.issueTitle, results);
-      // Tried again after a cut, the step may have created it already: the same title, by this
-      // account, since the step began.
-      let made: { readonly url: string } | undefined;
-      for (const recent of yield* forge.issues.list({
-        project,
-        state: "all",
-        sort: "created",
-        limit: 20,
-      })) {
-        if (recent.title !== issueTitle || recent.createdAt < startedAt) continue;
-        const detail = yield* forge.issues.read(recent);
-        if (detail.viewer !== null && detail.author?.login === detail.viewer) {
-          made = recent;
-          break;
+      // Newer than the intent's last issue, with its title, filed by this account.
+      const ours = Effect.fnUntraced(function* (intent: Intent) {
+        const listed = yield* forge.issues.list({
+          project,
+          state: "all",
+          sort: "created",
+          limit: 50,
+        });
+        const at = listed.findIndex((issue) => issue.url === intent.after);
+        const found: Array<string> = [];
+        for (const issue of at < 0 ? listed : listed.slice(0, at)) {
+          if (!sameText(issue.title, intent.body)) continue;
+          const detail = yield* forge.issues.read(issue);
+          if (detail.viewer !== null && detail.author?.login === detail.viewer) {
+            found.push(issue.url);
+          }
         }
-      }
-      made ??= yield* forge.issues.create({
-        project,
-        title: issueTitle,
-        ...(body.trim() === "" ? {} : { body }),
+        return found;
       });
-      // What a run creates starts no automation, this one or another.
-      yield* writing.inbox.created({
-        url: made.url,
-        automationId: writing.automationId,
-        runId: writing.runId,
-      });
-      return jsonOfDetail(made);
+      // What a run creates is claimed by its step, and starts no automation.
+      const url = yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.map(
+          forge.issues.create({
+            project,
+            title: intent.body,
+            ...(body.trim() === "" ? {} : { body }),
+          }),
+          (created) => created.url,
+        ),
+      );
+      return { url };
     }
     default:
       return yield* Effect.fail(`"${each.action ?? ""}" needs a newer version of Yunoo.`);
   }
 });
 
-/** The commit the latest approval of this run showed for a merge step, if one did. */
-const approvedHead = (results: ReadonlyMap<string, Schema.Json>, mergeStep: string) => {
+/** A commit as the host names it: hexadecimal, and long enough to name one commit. */
+const isCommit = (sha: string) => /^[0-9a-f]{7,64}$/i.test(sha);
+
+/** The commit the latest approved approval of this run showed for a merge step, if one did. */
+const approvedHead = (writing: Writing, mergeStep: string) => {
   let head: string | undefined;
-  for (const result of results.values()) {
+  for (const [step, result] of writing.results) {
+    if (!writing.approvals.has(step) || lookup(result, ["approved"]) !== true) continue;
     const pinned = lookup(result, ["heads", mergeStep]);
     if (typeof pinned === "string") head = pinned;
   }
@@ -289,29 +370,27 @@ const sameCommit = (left: string, right: string) =>
   left.toLowerCase().startsWith(right.toLowerCase()) ||
   right.toLowerCase().startsWith(left.toLowerCase());
 
-const pullRequestAction = Effect.fnUntraced(function* (
-  each: Extract<AutomationStep, { readonly type: "pullRequest" }>,
-  writing: Writing,
-) {
-  const { results, startedAt } = writing;
+const pullRequestAction = Effect.fnUntraced(function* (each: PullRequestStep, writing: Writing) {
   const forge = yield* WorkflowForge;
-  const address = { project: each.project ?? "", url: resolve(each.pullRequest, results).trim() };
+  const address = addressOf(each, writing.results);
   switch (each.action) {
     case "read":
       return jsonOfDetail(yield* forge.pullRequests.read(address));
     case "comment": {
-      const body = resolve(each.body, results);
-      // Tried again after a cut, the step may have posted already.
-      const detail = yield* forge.pullRequests.comments(address);
-      const posted = detail.comments.some((comment) =>
-        wroteAlready(
-          { body: comment.body, createdAt: comment.createdAt, login: comment.author?.login },
-          body,
-          detail.viewer,
-          startedAt,
-        ),
+      const ours = (intent: Intent) =>
+        Effect.map(forge.pullRequests.comments(address), (read) =>
+          since(read.comments, intent.after)
+            .filter(
+              (comment) =>
+                read.viewer !== undefined &&
+                comment.author?.login === read.viewer &&
+                sameText(comment.body, intent.body),
+            )
+            .map((comment) => comment.id),
+        );
+      yield* writeOnce(writing, each.id, ours, (intent) =>
+        Effect.as(forge.pullRequests.comment(address, intent.body), null),
       );
-      if (!posted) yield* forge.pullRequests.comment(address, body);
       return { commented: true };
     }
     case "label":
@@ -319,8 +398,8 @@ const pullRequestAction = Effect.fnUntraced(function* (
       return { labels: [...(each.labels ?? [])] };
     case "merge": {
       // Only the commit the owner approved: a push since asks them again.
-      const expected = approvedHead(results, each.id);
-      if (expected === undefined) {
+      const expected = approvedHead(writing, each.id);
+      if (expected === undefined || !isCommit(expected)) {
         return yield* Effect.fail(
           "No approval before this step showed which commit to merge, so nothing was merged.",
         );
@@ -406,6 +485,9 @@ export const automationDefinition = (input: {
   const next = (from: string, branch?: "yes" | "no") =>
     graph.links.find((link) => link.from === from && link.branch === branch)?.to;
   const whileRunning: AutomationWhileRunning = whileRunningOf(graph);
+  const approvals = new Set(
+    graph.steps.filter((each) => each.type === "approval").map((each) => each.id),
+  );
   /** The merge steps a path from `from` reaches. */
   const mergesAfter = (from: string) => {
     const reached = new Set<string>();
@@ -553,13 +635,19 @@ export const automationDefinition = (input: {
       case "issue":
       case "pullRequest":
         return Effect.gen(function* () {
-          // Kept before the step writes, so a step tried again knows what it wrote itself.
-          const startedAt = yield* step(
-            `${each.id}/start`,
-            { returns: Schema.String },
-            Effect.map(DateTime.now, DateTime.formatIso),
+          // Noted before the step writes, so a step tried again finds what it wrote itself.
+          yield* step(
+            `${each.id}/intent`,
+            { returns: Schema.Null },
+            Effect.gen(function* () {
+              const intent = yield* intentOf(each, results);
+              if (intent !== null) {
+                yield* inbox.intend({ runId, step: each.id, automationId: input.id, intent });
+              }
+              return null;
+            }),
           );
-          const writing = { results, startedAt, automationId: input.id, runId, inbox };
+          const writing = { results, automationId: input.id, runId, inbox, approvals };
           const result = yield* step(
             each.id,
             { returns: Schema.Json },
