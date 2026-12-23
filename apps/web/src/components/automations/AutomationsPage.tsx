@@ -434,6 +434,12 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             return (
               <CatalogRow
                 key={keyOf(entry)}
+                onOpen={() =>
+                  void navigate({
+                    to: "/automations/$environmentId/$automationId",
+                    params: { environmentId, automationId: automation.id },
+                  })
+                }
                 icon={
                   <TriggerIcon trigger={automation.trigger} service={automation.triggerService} />
                 }
@@ -509,11 +515,13 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
           onChange: setShow,
         }}
         controls={
-          <MachineFilter
-            environments={environments.map((id) => ({ id, label: labelOf(id) }))}
-            shown={machines}
-            onChange={setMachines}
-          />
+          <>
+            <MachineFilter
+              environments={environments.map((id) => ({ id, label: labelOf(id) }))}
+              shown={machines}
+              onChange={setMachines}
+            />
+          </>
         }
       />
       {body}

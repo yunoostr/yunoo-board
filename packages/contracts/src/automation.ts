@@ -841,6 +841,19 @@ export const Automation = Schema.Struct({
   draft: AutomationDraft,
   /** The graph of `publishedVersion`, which is what runs. */
   published: Schema.NullOr(AutomationGraph),
+  /**
+   * The services of the projects its draft names, by kind (`linear`, `github`), for their logos;
+   * a project the server cannot tell is left out.
+   */
+  services: Schema.optionalKey(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        issues: Schema.NullOr(Schema.String),
+        pullRequests: Schema.NullOr(Schema.String),
+      }),
+    ),
+  ),
 });
 export type Automation = typeof Automation.Type;
 

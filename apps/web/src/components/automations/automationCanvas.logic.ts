@@ -26,7 +26,7 @@ export interface CanvasNode {
   readonly paths: ReadonlyArray<CanvasPath>;
 }
 
-export const isBranching = (step: AutomationStep | null) =>
+const isBranching = (step: AutomationStep | null) =>
   step !== null && AUTOMATION_BRANCHING_STEPS.has(step.type);
 
 const samePlace = (link: AutomationGraph["links"][number], place: Place) =>
@@ -134,9 +134,3 @@ export function removeStep(graph: AutomationGraph, id: string): AutomationGraph 
     links: links.filter((link) => !gone(link.from) && !gone(link.to)),
   };
 }
-
-/** Replaces one step with a changed copy, keeping its place. */
-export const updateStep = (graph: AutomationGraph, step: AutomationStep): AutomationGraph => ({
-  ...graph,
-  steps: graph.steps.map((each) => (each.id === step.id ? step : each)),
-});
