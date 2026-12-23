@@ -1,9 +1,7 @@
 import {
   type EnvironmentInboxItem,
   type InboxBotName,
-  type InboxItemRef,
   inboxRowText,
-  isInboxItemRef,
 } from "@yunoo/client-runtime/state/inbox";
 import { scopeProjectRef } from "@yunoo/client-runtime/environment";
 import type { Bot, EnvironmentId, ProjectId } from "@yunoo/contracts";
@@ -14,7 +12,8 @@ import { useProject } from "~/state/entities";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
 import { InboxAge, InboxItemAvatar } from "./InboxItemParts";
-import { environmentKey } from "./inbox.logic";
+import { AutomationInboxRow } from "./AutomationInbox";
+import { environmentKey, type InboxPageEntry, isPageEntry, type PageRef } from "./inbox.logic";
 import { useInboxAskText, useInboxDecisionText } from "./inboxAsk";
 import { inboxBouilleState } from "./inboxKind";
 
@@ -99,8 +98,8 @@ function InboxRow(props: {
 }
 
 export function InboxList(props: {
-  entries: ReadonlyArray<EnvironmentInboxItem>;
-  selected: InboxItemRef | null;
+  entries: ReadonlyArray<InboxPageEntry>;
+  selected: PageRef | null;
   /** True in "Done": decision sentences, no unread dot. */
   done: boolean;
   /** True when the items come from more than one environment, so each says where it lives. */
@@ -109,24 +108,35 @@ export function InboxList(props: {
   botName: (environmentId: EnvironmentId, botId: Bot["id"] | null) => string | null;
   /** Topics moving on without the owner: a line under the list, "For you" only. */
   othersCount: number;
-  onOpen: (entry: EnvironmentInboxItem) => void;
+  onOpen: (entry: InboxPageEntry) => void;
 }) {
   const gt = useGT();
   return (
     <div className="flex flex-col gap-2 p-2">
       <ul className="flex flex-col gap-px">
-        {props.entries.map((entry) => (
-          <InboxRow
-            key={environmentKey(entry.environmentId, entry.item.id)}
-            entry={entry}
-            bot={props.botFor(entry)}
-            botName={(botId) => props.botName(entry.environmentId, botId)}
-            done={props.done}
-            showEnvironment={props.showEnvironment}
-            selected={isInboxItemRef(entry, props.selected)}
-            onOpen={() => props.onOpen(entry)}
-          />
-        ))}
+        {props.entries.map((entry) =>
+          entry.source === "automation" ? (
+            <AutomationInboxRow
+              key={environmentKey(entry.environmentId, entry.item.id)}
+              entry={entry}
+              done={props.done}
+              showEnvironment={props.showEnvironment}
+              selected={isPageEntry(entry, props.selected)}
+              onOpen={() => props.onOpen(entry)}
+            />
+          ) : (
+            <InboxRow
+              key={environmentKey(entry.environmentId, entry.item.id)}
+              entry={entry}
+              bot={props.botFor(entry)}
+              botName={(botId) => props.botName(entry.environmentId, botId)}
+              done={props.done}
+              showEnvironment={props.showEnvironment}
+              selected={isPageEntry(entry, props.selected)}
+              onOpen={() => props.onOpen(entry)}
+            />
+          ),
+        )}
       </ul>
       {props.done || props.othersCount === 0 ? null : (
         <p className="px-2 pt-2 text-xs text-muted-foreground">

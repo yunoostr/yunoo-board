@@ -537,8 +537,19 @@ export const layerWithOptions = (
           (Option.isSome(project) && Option.isSome(project.value)
             ? project.value.value.workspaceRoot
             : null);
+        // The bot's projects, as its instructions list them: a skill one of them holds reaches it.
+        const bot = yield* bots.value.get(botId).pipe(Effect.option);
+        const projectRoots: Array<string> = [];
+        if (Option.isSome(bot) && Option.isSome(projectService)) {
+          for (const id of bot.value.projects) {
+            const found = yield* projectService.value.getById(id).pipe(Effect.option);
+            if (Option.isSome(found) && Option.isSome(found.value)) {
+              projectRoots.push(found.value.value.workspaceRoot);
+            }
+          }
+        }
         return yield* bots.value
-          .skillPlan({ id: botId, agent, projectRoot })
+          .skillPlan({ id: botId, agent, projectRoot, projectRoots })
           .pipe(Effect.orElseSucceed(() => undefined));
       });
       /** A bot's thread sees only the bot's skills, so every other skill a provider found is off. */

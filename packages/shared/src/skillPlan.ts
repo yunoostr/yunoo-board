@@ -33,8 +33,8 @@ const projectFolder = (root: string, file: string) =>
 
 /**
  * The version of a name a bot's thread gets: the one of the thread's project, then the one written
- * for the bot, then the one of its agent, then the shared one, then any other. Within a project,
- * the agent's own folder comes first.
+ * for the bot, then the one of its agent, then the shared one, then another agent's, then the one
+ * of another of the bot's projects. Within a project, the agent's own folder comes first.
  */
 export function pickSkillVersion(
   versions: ReadonlyArray<SkillVersion>,
@@ -64,7 +64,8 @@ export function pickSkillVersion(
         : version.origin === "codex",
     ) ??
     usable.find((version) => version.origin === "agents") ??
-    usable.find((version) => version.origin !== "project" && version.botId === undefined)
+    usable.find((version) => version.origin !== "project" && version.botId === undefined) ??
+    usable.find((version) => version.origin === "project" && version.botId === undefined)
   );
 }
 
@@ -130,6 +131,21 @@ export function planBotSkills(input: {
     const versions = entry.versions.filter(
       (version) => version.botId === undefined || version.botId === input.botId,
     );
+    if (versions.length === 1) {
+      // One version: as before the rule. Claude Code is told about a shared skill it cannot find
+      // on its own; Codex finds its own.
+      const only = versions[0]!;
+      const folder = only.path.split(SEP).at(-4);
+      if (
+        input.agent === "claude" &&
+        only.botId === undefined &&
+        (["agents", "codex", "omp"].includes(only.origin) ||
+          (only.origin === "project" && folder !== ".claude"))
+      ) {
+        prompt.push({ name: entry.name, path: only.path });
+      }
+      continue;
+    }
     const winner = pickSkillVersion(versions, input);
     if (winner === undefined) continue;
     const native = nativeVersions(versions, input.agent, input.projectRoot);
@@ -148,8 +164,8 @@ export function planBotSkills(input: {
       const others = native.filter((version) => version.path !== winner.path);
       offPaths.push(...others.map((version) => version.path));
       const loaded = native.some((version) => version.path === winner.path);
-      // Codex is told about a version it cannot load only when it replaces one it can.
-      if (!ownWins && !loaded && others.length > 0) {
+      // A version Codex cannot load reaches it by its path.
+      if (!ownWins && !loaded) {
         prompt.push({ name: entry.name, path: winner.path });
       }
     }

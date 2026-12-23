@@ -107,6 +107,29 @@ describe("planBotSkills", () => {
     });
   });
 
+  it("gives Codex by its path a version it cannot load, when versions differ", () => {
+    const library: ReadonlyArray<SkillLibraryEntry> = [
+      {
+        name: "plan",
+        description: "",
+        category: "other",
+        versions: [
+          version("/home/me/.claude/skills/plan/SKILL.md", "claude"),
+          version("/home/me/.omp/agent/skills/plan/SKILL.md", "omp"),
+        ],
+        botIds: [hugo],
+      },
+    ];
+    const codex = planBotSkills({
+      agent: "codex",
+      botId: hugo,
+      botSkills: ["plan"],
+      projectRoot: null,
+      library,
+    });
+    expect(codex.prompt).toEqual([{ name: "plan", path: "/home/me/.claude/skills/plan/SKILL.md" }]);
+  });
+
   it("gives a trial the draft over every version of its name", () => {
     const library: ReadonlyArray<SkillLibraryEntry> = [
       {
@@ -121,25 +144,18 @@ describe("planBotSkills", () => {
       },
     ];
     const draft = { name: "plan", path: "/bots/hugo/skill-drafts/x/SKILL.md" };
-    const claude = planBotSkills({
-      agent: "claude",
-      botId: hugo,
-      botSkills: ["plan"],
-      projectRoot: project,
-      library,
-      draft,
-    });
-    expect(claude.prompt).toEqual([draft]);
-    expect(claude.offNames).toEqual(["plan"]);
-    const codex = planBotSkills({
-      agent: "codex",
-      botId: hugo,
-      botSkills: ["plan"],
-      projectRoot: project,
-      library,
-      draft,
-    });
-    expect(codex.prompt).toEqual([draft]);
-    expect(codex.offPaths).toEqual(["/home/me/.codex/skills/plan/SKILL.md"]);
+    const plan = (agent: "claude" | "codex") =>
+      planBotSkills({
+        agent,
+        botId: hugo,
+        botSkills: ["plan"],
+        projectRoot: project,
+        library,
+        draft,
+      });
+    expect(plan("claude").prompt).toEqual([draft]);
+    expect(plan("claude").offNames).toEqual(["plan"]);
+    expect(plan("codex").prompt).toEqual([draft]);
+    expect(plan("codex").offPaths).toEqual(["/home/me/.codex/skills/plan/SKILL.md"]);
   });
 });

@@ -253,18 +253,25 @@ export const layerFromProjectStore: Layer.Layer<
                                   : undefined;
                             return agent === undefined
                               ? Effect.succeed({ task, planned: false })
-                              : bots.value.skillPlan({ id: botId, agent, projectRoot: cwd }).pipe(
-                                  Effect.map((plan) => ({
-                                    task: {
-                                      ...task,
-                                      skills: task.skills.filter(
-                                        (skill) => !plan.ownBeaten.includes(skill.name),
-                                      ),
-                                      sharedSkills: plan.prompt,
-                                    },
-                                    planned: true,
-                                  })),
-                                );
+                              : bots.value
+                                  .skillPlan({
+                                    id: botId,
+                                    agent,
+                                    projectRoot: cwd,
+                                    projectRoots: resolved.map((project) => project.root),
+                                  })
+                                  .pipe(
+                                    Effect.map((plan) => ({
+                                      task: {
+                                        ...task,
+                                        skills: task.skills.filter(
+                                          (skill) => !plan.ownBeaten.includes(skill.name),
+                                        ),
+                                        sharedSkills: plan.prompt,
+                                      },
+                                      planned: true,
+                                    })),
+                                  );
                           }),
                           Effect.map(({ task, planned }) => ({
                             task,

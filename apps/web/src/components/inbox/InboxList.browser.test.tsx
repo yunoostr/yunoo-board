@@ -76,8 +76,8 @@ it("lists the ticket, the question and an unread dot, then says how many topics 
       done={false}
       othersCount={3}
       entries={[
-        { environmentId, item: row("a", null) },
-        { environmentId, item: row("b", "2026-01-01T10:05:00.000Z") },
+        { source: "thread", environmentId, item: row("a", null) },
+        { source: "thread", environmentId, item: row("b", "2026-01-01T10:05:00.000Z") },
       ]}
     />,
   );
@@ -108,6 +108,7 @@ it("shows the decision sentence and no dot in Done", async () => {
       othersCount={5}
       entries={[
         {
+          source: "thread",
           environmentId,
           item: row("c", null, { doneAt: "2026-01-01T11:00:00.000Z", outcome: "merged" }),
         },
@@ -139,7 +140,7 @@ it("shows a bot's report as its first line and an excerpt, without Markdown or f
       {...props}
       done={false}
       othersCount={0}
-      entries={[{ environmentId, item: report }]}
+      entries={[{ source: "thread", environmentId, item: report }]}
     />,
   );
   const text = screen.getByTestId("inbox-item-r1").element().textContent;
@@ -171,10 +172,11 @@ it("puts the project's icon before the thread's name; none without a project", a
       done={false}
       othersCount={0}
       entries={[
-        { environmentId, item: question("a", "p1") },
-        { environmentId, item: question("b", "scratch") },
+        { source: "thread", environmentId, item: question("a", "p1") },
+        { source: "thread", environmentId, item: question("b", "scratch") },
         // What the server sends for a thread with no issue nor pull request: the thread as ticket.
         {
+          source: "thread",
           environmentId,
           item: decode({
             ...encodeItem(question("c", "p1")),
@@ -182,7 +184,7 @@ it("puts the project's icon before the thread's name; none without a project", a
           }),
         },
         // An item about a pull request names it, not the thread: no project icon there.
-        { environmentId, item: row("d", null, { projectId: "p1" }) },
+        { source: "thread", environmentId, item: row("d", null, { projectId: "p1" }) },
       ]}
     />,
   );
