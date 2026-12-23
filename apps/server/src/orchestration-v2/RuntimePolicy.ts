@@ -74,6 +74,11 @@ export const RuntimePolicyV2Override = Schema.Struct({
 });
 export type RuntimePolicyV2Override = typeof RuntimePolicyV2Override.Type;
 
+type SkillsOff = {
+  readonly names: ReadonlyArray<string>;
+  readonly paths: ReadonlyArray<string>;
+};
+
 export interface RuntimePolicyV2Shape {
   readonly resolve: (input: {
     readonly thread: OrchestrationV2AppThread;
@@ -244,36 +249,39 @@ export const layerFromProjectStore: Layer.Layer<
                         .pipe(
                           // On Claude Code and Codex, each skill comes in the version its rule picks
                           // for this thread's folder; other agents keep the bot's lists as they are.
-                          Effect.flatMap((task) => {
-                            const agent =
-                              instance?.driverKind === "claudeAgent"
-                                ? "claude"
-                                : instance?.driverKind === "codex"
-                                  ? "codex"
-                                  : undefined;
-                            return agent === undefined
-                              ? Effect.succeed({ task, planned: null })
-                              : bots.value
-                                  .skillPlan({
-                                    id: botId,
-                                    agent,
-                                    projectRoot: cwd,
-                                    projectRoots: resolved.map((project) => project.root),
-                                  })
-                                  .pipe(
-                                    Effect.map((plan) => ({
-                                      task: {
-                                        ...task,
-                                        skills: task.skills.filter(
-                                          (skill) => !plan.ownBeaten.includes(skill.name),
-                                        ),
-                                        sharedSkills: plan.prompt,
-                                      },
-                                      // The agent's own copies the same plan turns off.
-                                      planned: { names: plan.offNames, paths: plan.offPaths },
-                                    })),
-                                  );
-                          }),
+                          Effect.flatMap(
+                            Effect.fnUntraced(function* (task) {
+                              const agent =
+                                instance?.driverKind === "claudeAgent"
+                                  ? "claude"
+                                  : instance?.driverKind === "codex"
+                                    ? "codex"
+                                    : undefined;
+                              if (agent === undefined) {
+                                return { task, planned: null as SkillsOff | null };
+                              }
+                              const plan = yield* bots.value.skillPlan({
+                                id: botId,
+                                agent,
+                                projectRoot: cwd,
+                                projectRoots: resolved.map((project) => project.root),
+                              });
+                              return {
+                                task: {
+                                  ...task,
+                                  skills: task.skills.filter(
+                                    (skill) => !plan.ownBeaten.includes(skill.name),
+                                  ),
+                                  sharedSkills: plan.prompt,
+                                },
+                                // The agent's own copies the same plan turns off.
+                                planned: {
+                                  names: plan.offNames,
+                                  paths: plan.offPaths,
+                                } as SkillsOff | null,
+                              };
+                            }),
+                          ),
                           Effect.map(({ task, planned }) => ({
                             task,
                             planned,
