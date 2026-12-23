@@ -320,15 +320,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           {automationsOn ? (
             <SidebarUtilityItem
               icon={
-                <span className="relative flex">
-                  <WorkflowIcon className="size-4" />
+                // The dot sits on the item, not in a wrapper the button would cut ("truncate").
+                <>
+                  <WorkflowIcon />
                   {needingOwner > 0 ? (
                     <span
                       aria-hidden
-                      className="absolute -end-1 -top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+                      className="absolute end-0.5 top-0.5 size-2 rounded-full bg-warning ring-2 ring-sidebar"
                     />
                   ) : null}
-                </span>
+                </>
               }
               label={automationsLabel}
               onClick={handleAutomationsClick}

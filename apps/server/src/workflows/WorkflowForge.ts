@@ -32,6 +32,7 @@ import * as Schema from "effect/Schema";
 
 import * as IssueService from "../issue/IssueService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import {
@@ -466,6 +467,10 @@ export const layer = Layer.effect(
     const issues = yield* IssueService.IssueService;
     const pullRequests = yield* PullRequestService.PullRequestService;
     const projects = yield* ProjectService.ProjectService;
+    // Where a project's shell does not know its repository yet; absent in tests.
+    const repositoryIdentities = yield* Effect.serviceOption(
+      RepositoryIdentityResolver.RepositoryIdentityResolver,
+    );
     const creations = yield* Effect.serviceOption(WorkflowCreations);
 
     const projectIdOf = Effect.fn("WorkflowForge.projectIdOf")(function* (project: string) {
@@ -697,10 +702,13 @@ export const layer = Layer.effect(
                 (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
               ),
             );
-          return {
-            issues: issuesOn,
-            pullRequests: Option.getOrNull(shell)?.repositoryIdentity?.provider ?? null,
-          };
+          const known = Option.getOrNull(shell);
+          const pullRequestsOn =
+            known?.repositoryIdentity?.provider ??
+            (known === null || Option.isNone(repositoryIdentities)
+              ? null
+              : (yield* repositoryIdentities.value.resolve(known.workspaceRoot))?.provider);
+          return { issues: issuesOn, pullRequests: pullRequestsOn ?? null };
         }),
         labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
           const failed = (cause: IssueError) =>

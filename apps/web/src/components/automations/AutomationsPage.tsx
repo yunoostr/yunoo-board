@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { useClientSettings } from "~/hooks/useSettings";
+import { cn } from "~/lib/utils";
 import { useAutomations } from "~/state/automations";
 import { useEnvironments } from "~/state/environments";
 import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
@@ -55,7 +56,11 @@ function TriggerIcon(props: {
   return (
     <span
       aria-hidden
-      className="flex size-9 items-center justify-center rounded-lg border text-muted-foreground [&_svg]:size-4.5"
+      className={cn(
+        "flex size-9 items-center justify-center rounded-lg border [&_svg]:size-4.5",
+        // A service's logo in the text's colour; a plain kind of trigger in the muted one.
+        props.service === undefined ? "text-muted-foreground" : "text-foreground",
+      )}
     >
       <Icon />
     </span>
@@ -99,7 +104,10 @@ function StepApps(props: {
           {used.map(([type, , icon]) => (
             <span
               key={type}
-              className="flex size-6 items-center justify-center rounded-md border text-muted-foreground [&_svg]:size-3.5"
+              className={cn(
+                "flex size-6 items-center justify-center rounded-md border [&_svg]:size-3.5",
+                props.services.includes(type) ? "text-foreground" : "text-muted-foreground",
+              )}
             >
               {icon}
             </span>
@@ -178,12 +186,16 @@ function useWhen() {
   const gt = useGT();
   const locale = useLocale();
   const hour12 = resolveHour12(useClientSettings((settings) => settings.timestampFormat));
+  // The hour without a leading zero: "9 h", not the "09 h" some engines give for an hour alone.
   const time = (date: Date) =>
     new Intl.DateTimeFormat(locale, {
       hour: "numeric",
       ...(date.getMinutes() === 0 ? {} : { minute: "2-digit" }),
       hour12,
-    }).format(date);
+    })
+      .formatToParts(date)
+      .map((part) => (part.type === "hour" ? String(Number(part.value)) : part.value))
+      .join("");
   const say = (date: Date, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, options).format(date);
   const daysFromNow = (date: Date) => dayOf(date) - dayOf(new Date());
@@ -432,7 +444,7 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
                       steps={automation.steps ?? []}
                       services={automation.stepServices ?? []}
                     />
-                    <span className="flex w-24 justify-end">
+                    <span className="flex min-w-24 shrink-0 justify-end">
                       <AutomationState
                         automation={automation}
                         waiting={question !== undefined}
