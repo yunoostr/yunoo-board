@@ -57,6 +57,21 @@ export class AutomationInbox extends Context.Service<
       id: string,
     ) => Effect.Effect<AutomationInboxItem | undefined, AutomationStorageError>;
     readonly done: (ids: ReadonlyArray<string>) => Effect.Effect<void, AutomationStorageError>;
+    /** Keeps when the wait of a run's step ends, once: a step tried again keeps the first time. */
+    readonly wakeAt: (
+      runId: string,
+      step: string,
+      at: string,
+    ) => Effect.Effect<string, AutomationStorageError>;
+    /** The waits whose time has come, and the approvals whose answer is overdue. */
+    readonly due: (now: string) => Effect.Effect<
+      {
+        readonly wakes: ReadonlyArray<{ readonly runId: string; readonly step: string }>;
+        readonly overdue: ReadonlyArray<{ readonly runId: string; readonly step: string }>;
+      },
+      AutomationStorageError
+    >;
+    readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
     /** The list now, then again after every change. */
     readonly list: Stream.Stream<AutomationInboxList, AutomationStorageError>;
   }
@@ -171,6 +186,34 @@ const make = Effect.gen(function* () {
         WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
       `.pipe(Effect.mapError(failed("write")));
       yield* tell;
+    }),
+    wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
+      const rows = yield* sql<{ readonly wakeAt: string }>`
+        INSERT INTO automation_wakes (run_id, step, wake_at) VALUES (${runId}, ${step}, ${at})
+        ON CONFLICT (run_id, step) DO UPDATE SET wake_at = automation_wakes.wake_at
+        RETURNING wake_at AS "wakeAt"
+      `.pipe(Effect.mapError(failed("write")));
+      return rows[0]?.wakeAt ?? at;
+    }),
+    due: Effect.fn("AutomationInbox.due")(
+      function* (now) {
+        const wakes = yield* sql<{ readonly runId: string; readonly step: string }>`
+        SELECT run_id AS "runId", step FROM automation_wakes WHERE wake_at <= ${now}
+      `;
+        const overdue = yield* sql<{ readonly runId: string; readonly step: string }>`
+        SELECT run_id AS "runId", step FROM automation_inbox
+        WHERE kind = 'approval' AND outcome IS NULL
+          AND json_extract(body_json, '$.deadline') IS NOT NULL
+          AND json_extract(body_json, '$.deadline') <= ${now}
+      `;
+        return { wakes, overdue };
+      },
+      Effect.mapError(failed("read")),
+    ),
+    woke: Effect.fn("AutomationInbox.woke")(function* (runId, step) {
+      yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId} AND step = ${step}`.pipe(
+        Effect.mapError(failed("write")),
+      );
     }),
     item: Effect.fn("AutomationInbox.item")(function* (id) {
       const rows = yield* select(sql`i.item_id = ${id}`);

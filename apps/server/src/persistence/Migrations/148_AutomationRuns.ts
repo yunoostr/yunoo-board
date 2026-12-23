@@ -40,5 +40,15 @@ export default Effect.gen(function* () {
     ) WITHOUT ROWID
   `;
   yield* sql`CREATE INDEX automation_inbox_run ON automation_inbox (run_id)`;
+  // When a run's wait ends: a moment kept here, since the engine starts its own timers over.
+  yield* sql`
+    CREATE TABLE automation_wakes (
+      run_id TEXT NOT NULL,
+      step TEXT NOT NULL,
+      wake_at TEXT NOT NULL,
+      PRIMARY KEY (run_id, step)
+    ) WITHOUT ROWID
+  `;
+  yield* sql`CREATE INDEX automation_wakes_at ON automation_wakes (wake_at)`;
   yield* sql`CREATE INDEX automation_inbox_created ON automation_inbox (created_at)`;
 });

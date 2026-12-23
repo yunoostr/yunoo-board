@@ -333,20 +333,22 @@ const make = Effect.gen(function* () {
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),
       );
-      yield* announce;
+      // What the engine runs is the same either way: whether a run starts is decided before it.
       return yield* read(input.id);
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {
       yield* enabled;
-      yield* transaction(
+      const row = yield* transaction(
         Effect.gen(function* () {
-          yield* rowOf(input.id);
+          const found = yield* rowOf(input.id);
           yield* sql`DELETE FROM automation_versions WHERE automation_id = ${input.id}`;
           yield* sql`DELETE FROM automations WHERE automation_id = ${input.id}`;
+          return found;
         }),
       );
-      yield* announce;
+      // Only a published one is among what the engine runs.
+      if (row.publishedVersion !== null) yield* announce;
     }),
 
     runnable: sql`
