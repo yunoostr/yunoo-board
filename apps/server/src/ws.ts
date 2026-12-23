@@ -156,6 +156,7 @@ import * as BotMail from "./bots/BotMail.ts";
 import * as Bots from "./bots/Bots.ts";
 import * as Inbox from "./inbox/Inbox.ts";
 import * as PushDevices from "./push/PushDevices.ts";
+import * as Automations from "./automations/Automations.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
@@ -1947,6 +1948,7 @@ export const layerWsRpc = (
       const botMail = yield* BotMail.BotMail;
       const inbox = yield* Inbox.Inbox;
       const pushDevices = yield* PushDevices.PushDevices;
+      const automations = yield* Automations.Automations;
       const yunooIssues = yield* YunooIssues.YunooIssues;
       const issueWork = yield* IssueWork.IssueWork;
       const botMainThread = yield* BotMainThread.BotMainThread;
@@ -3114,6 +3116,13 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsSaveDefinition]: (input) =>
           workflowDefinitions.save(input.name, input.source),
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
+        [WS_METHODS.automationsList]: (_input) => automations.list,
+        [WS_METHODS.automationsGet]: (input) => automations.get(input),
+        [WS_METHODS.automationsCreate]: (input) => automations.create(input),
+        [WS_METHODS.automationsUpdateDraft]: (input) => automations.updateDraft(input),
+        [WS_METHODS.automationsPublish]: (input) => automations.publish(input),
+        [WS_METHODS.automationsSetEnabled]: (input) => automations.setEnabled(input),
+        [WS_METHODS.automationsDelete]: (input) => automations.delete(input),
         [WS_METHODS.botsList]: (_input) => bots.list,
         [WS_METHODS.botsGet]: (input) => bots.get(input.id),
         [WS_METHODS.botsOpenMainThread]: (input) =>
