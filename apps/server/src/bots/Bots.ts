@@ -416,14 +416,9 @@ export class Bots extends Context.Service<
       readonly projectRoot: string | null;
       /** The bot's projects: a skill only one of them holds still reaches every thread. */
       readonly projectRoots: ReadonlyArray<string>;
-      /**
-       * Kept for this thread, so its agent's switches follow the same plan as its instructions. A
-       * draft's trial gets the draft over every version of its name.
-       */
+      /** The thread asking: a draft's trial gets the draft over every version of its name. */
       readonly threadId?: ThreadId;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
-    /** The plan last made for a thread's instructions, which its agent's switches follow. */
-    readonly plannedSkills: (threadId: ThreadId) => Effect.Effect<Option.Option<SkillPlan>>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -1396,8 +1391,6 @@ const make = Effect.gen(function* () {
     );
   });
 
-  // ponytail: one plan per thread in memory, the oldest dropped past 1000.
-  const plans = new Map<ThreadId, SkillPlan>();
   const realOrSame = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => file));
   const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
     id,
@@ -1450,20 +1443,12 @@ const make = Effect.gen(function* () {
     });
     // Paths go out as they were found.
     const asFound = (file: string) => found.get(file) ?? file;
-    const plan = {
+    return {
       ...planned,
       prompt: planned.prompt.map((skill) => ({ ...skill, path: asFound(skill.path) })),
       offPaths: planned.offPaths.map(asFound),
     };
-    if (threadId !== undefined) {
-      plans.delete(threadId);
-      plans.set(threadId, plan);
-      if (plans.size > 1000) plans.delete(plans.keys().next().value!);
-    }
-    return plan;
   });
-  const plannedSkills: Bots["Service"]["plannedSkills"] = (threadId) =>
-    Effect.sync(() => Option.fromUndefinedOr(plans.get(threadId)));
 
   // A bot's skill drafts: `skill-drafts/<id>/` holds the files, `skill-drafts/<id>.json` the rest.
   const draftsDir = (botId: BotId) => path.join(botDir(botId), DRAFTS_DIR);
@@ -2054,7 +2039,6 @@ const make = Effect.gen(function* () {
     listSkills,
     skillLibrary,
     skillPlan,
-    plannedSkills,
     readSkill,
     shareSkill,
     readSkillFiles,
