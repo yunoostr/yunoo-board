@@ -16,6 +16,8 @@ export function CatalogPage(props: {
   readonly area: string;
   readonly breadcrumbLabel: string;
   readonly breadcrumb: ReactNode;
+  /** At the end of the top bar, such as the computer the page reads. */
+  readonly headerEnd?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
@@ -28,6 +30,12 @@ export function CatalogPage(props: {
           <WorkspaceBreadcrumb ariaLabel={props.breadcrumbLabel}>
             {props.breadcrumb}
           </WorkspaceBreadcrumb>
+          {props.headerEnd === undefined ? null : (
+            <>
+              <span className="min-w-0 flex-1" />
+              {props.headerEnd}
+            </>
+          )}
         </WorkspacePageHeader>
         <div className="topbar-scroll-fade scrollbar-gutter-both min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="@container mx-auto flex max-w-[1180px] flex-col gap-10 px-6 pt-8 pb-20 sm:px-10 min-[1700px]:max-w-[1360px]">
@@ -68,8 +76,17 @@ export function CatalogHeader<Value extends string>(props: {
     const view = input.current?.ownerDocument.defaultView;
     if (!view) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.defaultPrevented || isEditableFocused(event.target)) return;
+      if (event.key !== "/" || event.metaKey || event.defaultPrevented) return;
+      // On keyboards where "/" needs AltGr, Windows reports Ctrl and Alt with it.
+      const altGraph = event.getModifierState("AltGraph") || (event.ctrlKey && event.altKey);
+      if ((event.ctrlKey || event.altKey) && !altGraph) return;
+      // Typing, or a popup with the focus such as the filter, keeps its "/".
+      if (isEditableFocused(event.target)) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"], [role="menu"]') !== null
+      )
+        return;
       event.preventDefault();
       input.current?.focus();
     };
@@ -171,19 +188,29 @@ export function CatalogColumns(props: { readonly children: ReadonlyArray<ReactNo
 /**
  * One frameless row: an icon, a name with an optional note, one line of description, and what sits
  * on the right edge. The rule under it starts below the text and stops at the column's last row.
+ * With `onOpen` the whole row opens; a control on the right edge stays its own target.
  */
 export function CatalogRow(props: {
   readonly icon: ReactNode;
-  readonly name: ReactNode;
+  readonly name: string;
   readonly note?: ReactNode;
   readonly description: ReactNode;
   readonly trailing?: ReactNode;
+  readonly onOpen?: () => void;
 }) {
   return (
-    <li className="flex list-none items-center gap-4 rounded-xl px-2">
-      <span className="shrink-0">{props.icon}</span>
+    <li className="relative flex list-none items-center gap-4 rounded-xl px-2 has-[>button:hover]:bg-accent/30">
+      {props.onOpen ? (
+        <button
+          type="button"
+          aria-label={props.name}
+          onClick={props.onOpen}
+          className="absolute inset-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        />
+      ) : null}
+      <span className="pointer-events-none shrink-0">{props.icon}</span>
       <div className="flex min-w-0 flex-1 items-center gap-4 border-b py-3.5">
-        <div className="min-w-0 flex-1">
+        <div className="pointer-events-none min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-base font-medium">{props.name}</span>
             {props.note ? (
@@ -192,7 +219,7 @@ export function CatalogRow(props: {
           </div>
           <div className="truncate text-sm text-muted-foreground">{props.description}</div>
         </div>
-        {props.trailing}
+        <span className="relative">{props.trailing}</span>
       </div>
     </li>
   );

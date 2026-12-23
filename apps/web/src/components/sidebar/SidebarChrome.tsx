@@ -213,6 +213,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
   const isOnInbox = useLocation({ select: (location) => location.pathname === "/inbox" });
+  // Pull requests and Usage sit behind More, which says when one of them is open.
+  const isOnMoreEntry = useLocation({
+    select: (location) => location.pathname === "/pull-requests" || location.pathname === "/usage",
+  });
   const pullRequestsSupported = usePullRequestsSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
@@ -302,7 +306,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               <Menu>
                 <SharedTooltipTrigger
                   render={
-                    <MenuTrigger render={<SidebarMenuButton aria-label={gt`More`} size="icon" />} />
+                    <MenuTrigger
+                      render={
+                        <SidebarMenuButton
+                          aria-label={gt`More`}
+                          size="icon"
+                          isActive={isOnMoreEntry}
+                          aria-current={isOnMoreEntry ? "page" : undefined}
+                        />
+                      }
+                    />
                   }
                   label={gt`More`}
                 >
