@@ -20959,5 +20959,99 @@
   "8a7fde7c3ead39fc": "审查导览已就绪",
   "6d7f7e9d1c304fbf": "审查导览生成失败",
   "3c0251c48f1b09b1": "打开导览",
-  "f105ebba00bd4f07": "无法开始生成审查导览"
+  "f105ebba00bd4f07": "无法开始生成审查导览",
+  "93d642cf5e6ff1e1": ["重新连接 ", ["service"]],
+  "2ec581c9a0c56c00": [["service"], " 已断开连接"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " 已无法查看 ",
+          ["projects"],
+          " 中的 PR。重新连接 ",
+          ["service"],
+          " 后会自动恢复。"
+        ],
+        "other": [
+          ["names"],
+          " 已无法查看 ",
+          ["projects"],
+          " 中的 PR。重新连接 ",
+          ["service"],
+          " 后会自动恢复。"
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " 已无法查看 ",
+          ["projects"],
+          " 中的问题。重新连接 ",
+          ["service"],
+          " 后会自动恢复。"
+        ],
+        "other": [
+          ["names"],
+          " 已无法查看 ",
+          ["projects"],
+          " 中的问题。重新连接 ",
+          ["service"],
+          " 后会自动恢复。"
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["状态“", ["state"], "”在 ", ["projects"], " 中已不存在"],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " 在指定一个存在的状态之前不会启动任何内容。"],
+        "other": [["names"], " 在指定一个存在的状态之前不会启动任何内容。"]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["标签“", ["label"], "”在 ", ["projects"], " 中已不存在"],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " 在指定一个存在的标签之前不会启动任何内容。"],
+        "other": [["names"], " 在指定一个存在的标签之前不会启动任何内容。"]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " 要求稍候"],
+  "74f065be0e5153c2": [["service"], " 没有响应"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " 暂时无法查看 ", ["projects"], " 中的 PR。Yunoo 会自动重试。"],
+        "other": [["names"], " 暂时无法查看 ", ["projects"], " 中的 PR。Yunoo 会自动重试。"]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " 暂时无法查看 ", ["projects"], " 中的问题。Yunoo 会自动重试。"],
+        "other": [["names"], " 暂时无法查看 ", ["projects"], " 中的问题。Yunoo 会自动重试。"]
+      }
+    ]
+  ]
 }

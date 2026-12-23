@@ -63,6 +63,7 @@ const CAPABILITIES: IssueCapabilities = {
   linkedPullRequests: false,
   events: true,
   search: true,
+  filtersStateName: true,
   internalComments: true,
 };
 
@@ -370,6 +371,7 @@ export const make: Effect.Effect<StandaloneIssueTrackerApi, never, JiraApi.JiraA
             ...[involvementClause(input.involvement)].filter((clause) => clause !== null),
             ...(assignee === null ? [] : [`assignee = ${quoted(assignee)}`]),
             ...(input.labels ?? []).map((label) => `labels = ${quoted(label)}`),
+            ...(input.stateName === undefined ? [] : [`status = ${quoted(input.stateName)}`]),
             ...(input.query === undefined
               ? []
               : [

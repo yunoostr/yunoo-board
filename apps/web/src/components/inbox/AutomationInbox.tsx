@@ -4,7 +4,8 @@ import {
   squashAtomCommandFailure,
 } from "@yunoo/client-runtime/state/runtime";
 import { AuthOrchestrationOperateScope, type AutomationInboxItem } from "@yunoo/contracts";
-import { useGT } from "gt-react";
+import { useNavigate } from "@tanstack/react-router";
+import { plural, part as gtPart, useGT, useLocale } from "gt-react";
 import { WorkflowIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -15,6 +16,7 @@ import { automationInbox } from "~/state/inbox";
 import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { EnvironmentContextChip } from "../EnvironmentContextChip";
+import { issueTrackerPresentation } from "../issue/issuePresentation";
 import { Button } from "../ui/button";
 import { InboxAge } from "./InboxItemParts";
 
@@ -35,7 +37,9 @@ function AutomationIcon(props: { readonly className: string }) {
 /** The sentence a request ended on, or null while it still waits. */
 function useOutcomeText(item: AutomationInboxItem) {
   const gt = useGT();
-  if (item.kind === "message") return item.doneAt === null ? null : gt`You put this message away.`;
+  if (item.kind !== "approval") {
+    return item.doneAt === null ? null : gt`You put this message away.`;
+  }
   switch (item.outcome) {
     case null:
       return null;
@@ -50,6 +54,108 @@ function useOutcomeText(item: AutomationInboxItem) {
   }
 }
 
+/** The line that names a request. */
+function useItemTitle(item: AutomationInboxItem) {
+  const gt = useGT();
+  const locale = useLocale();
+  switch (item.kind) {
+    case "approval":
+      return item.question;
+    case "message":
+      return item.text;
+    case "failure":
+      return failureText(gt, locale, item).title;
+  }
+}
+
+type AutomationInboxFailure = Extract<AutomationInboxItem, { kind: "failure" }>;
+
+/** What a watch that cannot read says: a title by trouble, and who waits on it. */
+function failureText(gt: ReturnType<typeof useGT>, locale: string, item: AutomationInboxFailure) {
+  const service = issueTrackerPresentation(item.service).providerName;
+  const list = (names: ReadonlyArray<string>) =>
+    new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
+  const names = list(item.automations.map((name) => `“${name}”`));
+  const projects = list(item.projects);
+  const count = item.automations.length;
+  const pullRequests = item.items === "pullRequests";
+  switch (item.trouble) {
+    case "disconnected":
+      return {
+        title: gt`${{ service }} is disconnected`,
+        body: pullRequests
+          ? gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} can no longer see the pull requests in ${{ projects }}. It starts again by itself once ${{ service }} is connected again.`,
+                other: gtPart`${{ names }} can no longer see the pull requests in ${{ projects }}. They start again by themselves once ${{ service }} is connected again.`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} can no longer see the issues in ${{ projects }}. It starts again by itself once ${{ service }} is connected again.`,
+                other: gtPart`${{ names }} can no longer see the issues in ${{ projects }}. They start again by themselves once ${{ service }} is connected again.`,
+              },
+            )}`,
+      };
+    case "missingState":
+      return {
+        title: gt`The state “${{ state: item.gone ?? "" }}” no longer exists in ${{ projects }}`,
+        body: gt`${plural(
+          { count },
+          {
+            one: gtPart`${{ names }} starts nothing until it names a state that exists.`,
+            other: gtPart`${{ names }} start nothing until they name a state that exists.`,
+          },
+        )}`,
+      };
+    case "missingLabel":
+      return {
+        title: gt`The label “${{ label: item.gone ?? "" }}” no longer exists in ${{ projects }}`,
+        body: gt`${plural(
+          { count },
+          {
+            one: gtPart`${{ names }} starts nothing until it names a label that exists.`,
+            other: gtPart`${{ names }} start nothing until they name a label that exists.`,
+          },
+        )}`,
+      };
+    default: {
+      const title =
+        item.trouble === "waiting"
+          ? gt`${{ service }} asks to wait`
+          : gt`${{ service }} is not answering`;
+      return {
+        title,
+        body: pullRequests
+          ? gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} cannot see the pull requests in ${{ projects }} for now. Yunoo tries again by itself.`,
+                other: gtPart`${{ names }} cannot see the pull requests in ${{ projects }} for now. Yunoo tries again by itself.`,
+              },
+            )}`
+          : gt`${plural(
+              { count },
+              {
+                one: gtPart`${{ names }} cannot see the issues in ${{ projects }} for now. Yunoo tries again by itself.`,
+                other: gtPart`${{ names }} cannot see the issues in ${{ projects }} for now. Yunoo tries again by itself.`,
+              },
+            )}`,
+      };
+    }
+  }
+}
+
+function FailureBody(props: { readonly item: AutomationInboxFailure }) {
+  const gt = useGT();
+  const locale = useLocale();
+  return (
+    <p className="text-sm text-muted-foreground">{failureText(gt, locale, props.item).body}</p>
+  );
+}
+
 export function AutomationInboxRow(props: {
   readonly entry: EnvironmentAutomationItem;
   readonly done: boolean;
@@ -61,7 +167,7 @@ export function AutomationInboxRow(props: {
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
   const waiting = item.kind === "approval" && item.outcome === null;
-  const title = item.kind === "approval" ? item.question : item.text;
+  const title = useItemTitle(item);
   const excerpt = props.done
     ? (outcome ?? "")
     : waiting
@@ -118,10 +224,12 @@ export function AutomationInboxDetail(props: {
   const gt = useGT();
   const { environmentId, item } = props.entry;
   const outcome = useOutcomeText(item);
+  const title = useItemTitle(item);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canRespond = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const answer = useAtomCommand(automationInbox.answer, { reportFailure: false });
   const putAway = useAtomCommand(automationInbox.done, { reportFailure: false });
+  const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -151,9 +259,8 @@ export function AutomationInboxDetail(props: {
               <EnvironmentContextChip record={{ environmentId, label: environmentId }} />
             ) : null}
           </p>
-          <h2 className="text-lg font-semibold">
-            {item.kind === "approval" ? item.question : item.text}
-          </h2>
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {item.kind === "failure" ? <FailureBody item={item} /> : null}
           {item.kind === "approval"
             ? (item.merges ?? []).map((merge) => (
                 <p key={merge.url} className="text-sm text-muted-foreground">
@@ -190,10 +297,15 @@ export function AutomationInboxDetail(props: {
             </Button>
           </div>
         ) : null}
-        {item.kind === "message" && item.doneAt === null && !props.closed ? (
-          <div className="flex items-center gap-2">
+        {item.kind !== "approval" && item.doneAt === null && !props.closed ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {item.kind === "failure" && item.trouble === "disconnected" ? (
+              <Button onClick={() => void navigate({ to: "/settings/source-control" })}>
+                {gt`Reconnect ${{ service: issueTrackerPresentation(item.service).providerName }}`}
+              </Button>
+            ) : null}
             <Button
-              variant="outline"
+              variant={item.kind === "failure" ? "ghost" : "outline"}
               disabled={!canRespond || sending}
               onClick={() => void send(() => putAway({ environmentId, input: { ids: [item.id] } }))}
             >

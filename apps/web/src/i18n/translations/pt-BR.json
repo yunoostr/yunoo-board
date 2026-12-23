@@ -22474,5 +22474,119 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver os pull requests de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver os pull requests de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver as issues de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver as issues de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["O estado “", ["state"], "” não existe mais em ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um estado que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um estado que exista."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
+  "74f065be0e5153c2": [["service"], " não está respondendo"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ]
 }

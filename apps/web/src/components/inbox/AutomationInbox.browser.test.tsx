@@ -101,3 +101,66 @@ it("says how an approval ended, without its choices", async () => {
   await expect.element(screen.getByText("The run ended before anyone answered.")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Approve" })).not.toBeInTheDocument();
 });
+
+const failure = (trouble: string, automations: ReadonlyArray<string>): AutomationInboxItem => ({
+  id: "watch:linear:acme",
+  automationId: AutomationId.make("auto-1"),
+  automationName: automations[0] ?? "",
+  runId: "watch:linear:acme",
+  step: "watch",
+  createdAt: "2026-12-23T10:00:00.000Z",
+  doneAt: null,
+  kind: "failure",
+  service: "linear",
+  trouble,
+  items: "issues",
+  projects: ["atelier-velo"],
+  automations,
+});
+
+it("names every automation a disconnected account holds, and offers to reconnect it", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: failure("disconnected", ["Triage", "Doublons"]) }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+  );
+  await expect
+    .element(screen.getByRole("heading", { name: "Linear is disconnected" }))
+    .toBeVisible();
+  await expect
+    .element(
+      screen.getByText(
+        "“Triage” and “Doublons” can no longer see the issues in atelier-velo. They start again by themselves once Linear is connected again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Put away" })).toBeVisible();
+});
+
+it("says a service that asks to wait is tried again, with nothing to reconnect", async () => {
+  await using screen = await render(
+    <AutomationInboxDetail
+      entry={{ environmentId, item: failure("waiting", ["Tri des issues en triage"]) }}
+      showEnvironment={false}
+      closed={false}
+      onSent={() => {}}
+    />,
+    { locale: "fr" },
+  );
+  await expect
+    .element(screen.getByRole("heading", { name: "Linear demande d'attendre" }))
+    .toBeVisible();
+  await expect
+    .element(
+      screen.getByText(
+        "“Tri des issues en triage” ne peut pas voir les issues dans atelier-velo pour l'instant. Yunoo réessaie tout seul.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Ranger" })).toBeVisible();
+  expect(screen.container.querySelectorAll("button")).toHaveLength(1);
+});
