@@ -1,0 +1,232 @@
+// @effect-diagnostics nodeBuiltinImport:off -- the invoking account comes from the OS.
+import * as NodeOS from "node:os";
+
+import * as HostProcess from "@yunoo/shared/HostProcess";
+import * as Console from "effect/Console";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
+import { Command, Flag, GlobalFlag } from "effect/cli";
+import * as CliError from "effect/cli/CliError";
+
+import * as ProcessRunner from "../processRunner.ts";
+import { agentsToCheck, blockedFor } from "../protect/agentAccess.ts";
+import { decodeProtectState, PROTECT_FILE, protectStateJson } from "../protect/BotAccount.ts";
+import { BOTS_ACCOUNT, BOTS_HOME, ROOT_SCRIPT } from "../protect/scripts.ts";
+import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+
+const userError = (userMessage: string) =>
+  new CliError.UserError({ cause: userMessage, userMessage });
+
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
+const isList = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
+/** Every `binaryPath` set in the settings: the agents Providers start. */
+const binaryPaths = (value: Schema.Json): ReadonlyArray<string> => {
+  if (value === null || typeof value !== "object") return [];
+  if (isList(value)) return value.flatMap(binaryPaths);
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "binaryPath" && typeof item === "string" && item.trim() !== ""
+      ? [item.trim()]
+      : binaryPaths(item),
+  );
+};
+
+/** Who protection is for, and where that account's Yunoo keeps its state. */
+const resolveTarget = Effect.fn("cli.protect.resolveTarget")(function* (flags: {
+  readonly user: Option.Option<string>;
+  readonly baseDir: Option.Option<string>;
+}) {
+  const path = yield* Path.Path;
+  const runner = yield* ProcessRunner.make();
+  const me = NodeOS.userInfo();
+  if (me.uid !== 0) {
+    if (Option.isSome(flags.user) && flags.user.value !== me.username) {
+      return yield* userError(
+        "Only an administrator can turn protection on for another account: run this with sudo.",
+      );
+    }
+    const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
+    const env = yield* HostProcess.Environment;
+    return { owner: me.username, stateDir: config.stateDir, env, root: false, uid: me.uid };
+  }
+  // An administrator acts for the account Yunoo runs under, such as `yunoo` on a server.
+  if (Option.isNone(flags.user)) {
+    return yield* userError(
+      "As an administrator, name the account Yunoo runs under: yunoo protect --user <account>.",
+    );
+  }
+  const owner = flags.user.value;
+  const entry = yield* runner
+    .run({ command: "getent", args: ["passwd", owner], timeout: "10 seconds" })
+    .pipe(Effect.option);
+  const fields = Option.isSome(entry) ? entry.value.stdout.trim().split(":") : [];
+  if (fields.length < 6) return yield* userError(`There is no account named ${owner}.`);
+  const shellPath = yield* runner
+    .run({
+      command: "runuser",
+      args: ["-l", owner, "-c", 'printf %s "$PATH"'],
+      timeout: "20 seconds",
+    })
+    .pipe(Effect.option);
+  const PATH =
+    Option.isSome(shellPath) && shellPath.value.code === 0 && shellPath.value.stdout !== ""
+      ? shellPath.value.stdout
+      : "/usr/local/bin:/usr/bin:/bin";
+  const baseDir = Option.getOrElse(flags.baseDir, () => path.join(fields[5]!, ".yunoo"));
+  return {
+    owner,
+    stateDir: path.join(baseDir, "userdata"),
+    env: { PATH },
+    root: true,
+    uid: Number(fields[2]),
+  };
+});
+
+/** Runs the root script once: directly as root, else through one sudo password prompt. */
+const runAsRoot = Effect.fn("cli.protect.runAsRoot")(function* (
+  root: boolean,
+  action: "on" | "off",
+  owner: string,
+) {
+  const runner = yield* ProcessRunner.make();
+  const script = ["/bin/sh", "-c", ROOT_SCRIPT, "yunoo-protect", action, owner];
+  const result = yield* runner
+    .run({
+      command: root ? script[0]! : "sudo",
+      args: root ? script.slice(1) : script,
+      // sudo asks for the password on the terminal; the person may take their time.
+      timeout: "10 minutes",
+    })
+    .pipe(Effect.mapError((error) => userError(`Could not run sudo: ${error.message}`)));
+  if (result.code === 0) return result.stdout;
+  const stderr = result.stderr.trim();
+  if (!root && /not in the sudoers|not allowed to run|may not run sudo/i.test(stderr)) {
+    return yield* userError(
+      `This account can't use sudo, so nothing changed. Ask an administrator to run: sudo ${process.argv[1] ?? "yunoo"} protect --user ${owner}`,
+    );
+  }
+  return yield* userError(stderr === "" ? "The change did not go through." : stderr);
+});
+
+const statusCommand = Command.make("status", projectLocationFlags).pipe(
+  Command.withDescription("Show whether bots run under their own account."),
+  Command.withHandler(
+    Effect.fn("cli.protect.status")(function* (flags) {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel);
+      const state = yield* fs
+        .readFileString(path.join(config.stateDir, PROTECT_FILE))
+        .pipe(Effect.flatMap(decodeProtectState), Effect.option);
+      if (Option.isNone(state)) {
+        return yield* Console.log("Protection is off: bots run under your account.");
+      }
+      const runner = yield* ProcessRunner.make();
+      const check = yield* runner
+        .run({
+          command: "sudo",
+          args: ["-n", "-u", state.value.account, "--", "/bin/true"],
+          timeout: "10 seconds",
+        })
+        .pipe(Effect.option);
+      const works = Option.isSome(check) && check.value.code === 0;
+      yield* Console.log(
+        [
+          `Protection is on since ${state.value.since}: bots' tasks run as ${state.value.account}.`,
+          state.value.systemd
+            ? "Each task runs in a systemd scope of that account; stopping it stops all its processes."
+            : "Without systemd, a stopped task's processes are found by a mark they carry; one that clears its environment survives until protection goes off.",
+          works
+            ? "This account can start them."
+            : `This account can't start them as ${state.value.account}: run yunoo protect again.`,
+        ].join("\n"),
+      );
+    }),
+  ),
+);
+
+export const protectCommand = Command.make("protect", {
+  ...projectLocationFlags,
+  off: Flag.Boolean("off").pipe(
+    Flag.withDescription("Run bots under your account again, and remove theirs."),
+  ),
+  user: Flag.String("user").pipe(
+    Flag.withDescription("As an administrator, the account Yunoo runs under."),
+    Flag.optional,
+  ),
+}).pipe(
+  Command.withDescription(
+    "Run bots under an account of their own, which can't read your files or Yunoo's secrets.",
+  ),
+  Command.unlisted,
+  Command.withHandler(
+    Effect.fn("cli.protect")(function* (flags) {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      if ((yield* HostProcess.Platform) !== "linux") {
+        return yield* userError("Protection runs on Linux only for now.");
+      }
+      const target = yield* resolveTarget(flags);
+      const stateFile = path.join(target.stateDir, PROTECT_FILE);
+      if (flags.off) {
+        // The server stops sending bots to the account before the account goes.
+        yield* fs.remove(stateFile, { force: true });
+        yield* runAsRoot(target.root, "off", target.owner);
+        return yield* Console.log(
+          `Protection is off: bots run under ${target.owner} again. The files of their account stay in ${BOTS_HOME}.`,
+        );
+      }
+
+      // Nothing changes unless the bots' account can start the agents.
+      const settings = yield* fs
+        .readFileString(path.join(target.stateDir, "settings.json"))
+        .pipe(Effect.flatMap(decodeJson), Effect.option);
+      const agents = yield* agentsToCheck(
+        target.env,
+        Option.isSome(settings) ? binaryPaths(settings.value) : [],
+      );
+      if (agents.length === 0) {
+        return yield* userError(
+          "Neither Claude Code nor Codex was found, so nothing changed. Install one where every account can run it, such as /usr/local/bin.",
+        );
+      }
+      const blocked: Array<string> = [];
+      for (const agent of agents) {
+        const at = yield* blockedFor(agent.path, target.env).pipe(
+          Effect.orElseSucceed(() => Option.some(agent.path)),
+        );
+        if (Option.isSome(at)) {
+          blocked.push(
+            `${agent.agent} (${agent.path}): the bots' account can't reach ${at.value}.`,
+          );
+        }
+      }
+      if (blocked.length > 0) {
+        return yield* userError(
+          [
+            ...blocked,
+            "Protection is not on, and nothing changed. Install the agents where every account can run them, such as /usr/local/bin.",
+          ].join("\n"),
+        );
+      }
+
+      const out = yield* runAsRoot(target.root, "on", target.owner);
+      const state = {
+        account: BOTS_ACCOUNT,
+        owner: target.owner,
+        systemd: /systemd=yes/.test(out),
+        since: DateTime.formatIso(yield* DateTime.now),
+      };
+      yield* fs.makeDirectory(target.stateDir, { recursive: true });
+      yield* fs.writeFileString(stateFile, protectStateJson(state));
+      if (target.root) yield* fs.chown(stateFile, target.uid, target.uid);
+      yield* Console.log(
+        `Protection is on: bots' tasks now run as ${BOTS_ACCOUNT}, which can't read ${target.owner}'s files or Yunoo's secrets.`,
+      );
+    }),
+  ),
+  Command.withSubcommands([statusCommand]),
+);

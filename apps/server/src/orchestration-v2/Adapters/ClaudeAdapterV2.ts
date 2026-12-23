@@ -90,6 +90,7 @@ import {
   mcpAppToolResourceUri,
 } from "@yunoo/shared/mcpApp";
 import { AgentScope } from "@yunoo/shared/AgentScope";
+import * as BotAccount from "../../protect/BotAccount.ts";
 import * as LaunchedChild from "../../process/launchedChild.ts";
 import * as ProviderProcesses from "../../process/providerProcesses.ts";
 import * as SpawnWorker from "../../process/SpawnWorker.ts";
@@ -1728,6 +1729,7 @@ export const layerQueryRunner: Layer.Layer<
     const path = yield* Path.Path;
     const { native: nativeEventLogger } = yield* ProviderEventLoggers.ProviderEventLoggers;
     const agentScope = yield* AgentScope;
+    const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
     const providerProcesses = yield* ProviderProcesses.ProviderProcesses;
     const platform = yield* HostProcess.Platform;
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
@@ -1921,6 +1923,19 @@ export const layerQueryRunner: Layer.Layer<
               threadId: input.threadId,
               env: queryOptions.env,
             });
+      // The SDK runs a script or its own copy as the owner: a bot under protection never does.
+      if (
+        launch === undefined &&
+        Option.isSome(botAccount) &&
+        botAccount.value.bound(input.threadId)
+      ) {
+        return yield* queryRunnerError(
+          new Error(
+            "Protection is on: a bot's Claude Code runs as a program under the bots' account. Set Claude Code's path in Providers.",
+          ),
+          "open",
+        );
+      }
       const options =
         launch === undefined || launch.args.length === 0
           ? queryOptions

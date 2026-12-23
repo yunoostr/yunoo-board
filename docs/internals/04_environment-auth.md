@@ -188,3 +188,35 @@ agent commands run as that user. What the server does close:
   of that user.
 - It removes its own secrets (`YUNOO_DEV_AUTH_TOKEN`, `YUNOO_EXPO_ACCESS_TOKEN`) from the
   environment its children inherit, and reads them from a snapshot.
+
+## Bots under an account of their own (Linux)
+
+With protection on, a bot's thread runs its agent under `yunoo-bots`, an account without login
+that can't read the owner's files nor the server's state. Threads without a bot stay the owner's.
+The command that turns it on and off is hidden until the bots' sign-in and the screens ship.
+
+- **Turning it on** asks for one administrator step, once: it makes the account and its group, a
+  sudo rule that only lets the owner run commands as that account (never as root), and with
+  systemd a manager for the account. Each step is noted and undone in reverse when a later one
+  fails. An administrator can do it for the account Yunoo runs under (`--user`). It changes
+  nothing unless the bots' account can reach Claude Code and Codex, interpreters included. The
+  scripts it runs ([`scripts.ts`](../../apps/server/src/protect/scripts.ts)) come with each
+  launch, so an update of Yunoo never asks again. `protect.json` in the state folder says it is on.
+- **Launching** ([`BotAccount.ts`](../../apps/server/src/protect/BotAccount.ts)): before a bot's
+  provider session opens, the server checks that sudo lets it act as the bots' account, and
+  fails the task with its reason otherwise; a bot's thread never falls back to the owner's
+  account, even when its bot can't be read. Claude Code and Codex start through sudo with the
+  variables Yunoo set for them, by name, plus locale and terminal ones; the rest of the owner's
+  environment stays the owner's. Other providers, and terminals or the browser of a bot's
+  thread, are not moved: a bot's thread on another provider fails while protection is on.
+- **Stopping**: with systemd, each run is a scope of the bots' account's manager, and a stop kills
+  everything in it, children that left the process group included. Without systemd, a stop kills
+  the processes that carry the run's name in their environment: a process that clears its
+  environment survives until protection is turned off, which stops every process of the account.
+  At startup the server stops what its previous run left under the account.
+- **Turning it off** stops every process of the account, then removes the rule, the account and
+  its group. The account's files stay in `/var/lib/yunoo-bots` and come back with the next
+  activation.
+
+[`scripts/protect-trial`](../../scripts/protect-trial) checks all of this in throwaway Debian
+containers, with and without systemd, in its own CI workflow.

@@ -14,11 +14,13 @@ import { resolveCommandPath } from "@yunoo/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as BotAccount from "../protect/BotAccount.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 
 const AGENT_SLICE = "app-yunoo-agents.slice";
@@ -112,6 +114,9 @@ export const make = Effect.gen(function* () {
   const { hasOtherLiveOwner } = yield* ProviderProcesses.ProviderProcesses;
   const ownedSlice = ownedAgentSlice(stateDir);
   const layerScope = yield* Effect.scope;
+  // With protection on, a bot's agent runs under the bots' account and its scopes are that
+  // account's: launched, stopped and killed through it.
+  const botAccount = yield* Effect.serviceOption(BotAccount.BotAccount);
 
   const resolve = (command: string, env: NodeJS.ProcessEnv) =>
     resolveCommandPath(command, { env }).pipe(
@@ -377,6 +382,7 @@ export const make = Effect.gen(function* () {
   );
 
   const stop = Effect.fn("AgentScope.stop")(function* (unit: string) {
+    if (Option.isSome(botAccount) && (yield* botAccount.value.stop(unit))) return;
     if (!unit.startsWith("yunoo-") || !unit.endsWith(".scope")) return;
     const scope = yield* systemd;
     if (scope === undefined) return;
@@ -409,6 +415,7 @@ export const make = Effect.gen(function* () {
   });
 
   const kill: AgentScopeShape["kill"] = Effect.fn("AgentScope.kill")(function* (threadId) {
+    if (Option.isSome(botAccount) && (yield* botAccount.value.kill(threadId))) return true;
     const tracked = scopeByThread.get(threadId);
     if (tracked === undefined || tracked.shared) return false;
     const scope = yield* systemd;
@@ -496,6 +503,16 @@ export const make = Effect.gen(function* () {
       shared,
     }) {
       const resolved = yield* resolve(command, env ?? hostEnvironment);
+      const bot = Option.isNone(botAccount)
+        ? undefined
+        : botAccount.value.launch({
+            threadId,
+            name,
+            command: resolved === null ? command : anchor(resolved),
+            args,
+            env,
+          });
+      if (bot !== undefined) return { command: bot.command, args: bot.args, unit: bot.unit, shell };
       if (resolved === null) return { command, args };
       const scope = yield* systemd;
       if (scope === undefined) return agentScopeCommand({ command: resolved, args, shell });
