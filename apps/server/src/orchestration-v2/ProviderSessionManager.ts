@@ -466,6 +466,10 @@ type SkillsOff = NonNullable<
   NonNullable<ProviderAdapter.ProviderAdapterV2RuntimePolicy["bot"]>["skillsOff"]
 >;
 
+/** Tells two sets of bot skill switches apart. */
+const skillsOffKey = (off: SkillsOff | undefined) =>
+  off === undefined ? "" : `${off.names.join("\n")}\u0000${off.paths.join("\n")}`;
+
 function providerThreadLoadKey(input: {
   readonly runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime;
   readonly providerThread: Parameters<
@@ -2251,10 +2255,10 @@ export const layerWithOptions = (
             const switchesChanged =
               attached === undefined &&
               input.runtimePolicy !== undefined &&
-              preparedSkillsOff.get(input.threadId) !== JSON.stringify(skillsOff ?? null);
+              preparedSkillsOff.get(input.threadId) !== skillsOffKey(skillsOff);
             if (switchesChanged) {
               yield* prepareMcpSession(input.threadId, input.providerInstanceId, skillsOff);
-              preparedSkillsOff.set(input.threadId, JSON.stringify(skillsOff ?? null));
+              preparedSkillsOff.set(input.threadId, skillsOffKey(skillsOff));
             }
             if (attached !== undefined) {
               const prepared = yield* prepareMcpSession(
@@ -2263,7 +2267,7 @@ export const layerWithOptions = (
                 skillsOff,
               );
               if (input.runtimePolicy !== undefined) {
-                preparedSkillsOff.set(input.threadId, JSON.stringify(skillsOff ?? null));
+                preparedSkillsOff.set(input.threadId, skillsOffKey(skillsOff));
               }
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
@@ -3817,7 +3821,7 @@ export const layerWithOptions = (
               );
               preparedSkillsOff.set(
                 input.threadId,
-                JSON.stringify(input.runtimePolicy.bot?.skillsOff ?? null),
+                skillsOffKey(input.runtimePolicy.bot?.skillsOff),
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;

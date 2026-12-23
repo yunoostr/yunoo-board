@@ -2730,6 +2730,7 @@ it.effect(
           Layer.provide(Layer.succeed(HostProcess.HomeDirectory, home)),
           Layer.provide(Layer.succeed(HostProcess.Environment, {})),
           Layer.provide(NodeServices.layer),
+          Layer.orDie,
         );
       const botId = yield* Effect.gen(function* () {
         const bots = yield* Bots.Bots;
