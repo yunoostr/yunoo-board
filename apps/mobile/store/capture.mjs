@@ -107,7 +107,10 @@ async function waitFor(prefix, where = () => true, timeoutMs = 30_000) {
   const shown = nodes().map(labelOf).filter(Boolean).join(" | ");
   throw new Error(`Nothing labelled "${prefix}…" appeared on screen. Shown: ${shown}`);
 }
+let dismissing = false;
 const press = async (prefix, where, timeoutMs) => {
+  // The notice can come back between two taps and push the screen down: clear it first.
+  if (!dismissing) await dismissLoadNotice();
   try {
     await pressOnce(prefix, where, timeoutMs);
   } catch {
@@ -139,7 +142,12 @@ async function backToBots() {
   if (IPAD) return;
   for (let i = 0; i < 4; i++) {
     const screen = nodes();
-    if (screen.some((node) => labelOf(node).startsWith(LABELS.environment))) return;
+    if (screen.some((node) => labelOf(node).startsWith(LABELS.environment))) {
+      // The Bots tab shows its list for a moment before it restores the chat it was left on: look again.
+      await sleep(2000);
+      if (nodes().some((node) => labelOf(node).startsWith(LABELS.environment))) return;
+      continue;
+    }
     // The leftmost button of the header: the bot's face and name are buttons too.
     const back = screen
       .filter((node) => node.kind === "button" && node.rect.y < 150)
@@ -160,10 +168,15 @@ const loadNotice = () =>
 
 /** The demo servers report this Mac's real load: dismiss the notice as a user would. */
 async function dismissLoadNotice() {
-  for (let i = 0; i < 3 && loadNotice(); i++) {
-    await press(LABELS.details, isButton);
-    await press(LABELS.hideOneHour, isButton);
-    await sleep(2000);
+  dismissing = true;
+  try {
+    for (let i = 0; i < 3 && loadNotice(); i++) {
+      await press(LABELS.details, isButton);
+      await press(LABELS.hideOneHour, isButton);
+      await sleep(2000);
+    }
+  } finally {
+    dismissing = false;
   }
 }
 
@@ -256,7 +269,7 @@ for (const machine of stage.machines) {
 
 // 1 · the bots of both machines. A tap on a bot opens its main chat: on the iPad it shows on the
 // right of the list, so the iPad's first capture waits for it.
-await waitFor(LABELS.environment, isButton, 60_000);
+await waitFor(LABELS.environment, undefined, 60_000);
 await sleep(3000);
 if (!IPAD) await capture("01-bots", 2000);
 await press(LABELS.tasks.working[0], isButton);
