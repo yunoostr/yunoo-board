@@ -6,6 +6,7 @@ import {
   BOT_PICTURE_MAX_BYTES,
   type Bot,
   type BotSetPictureInput,
+  type BotOldSettings,
   type BotUpdateInput,
   type EnvironmentId,
   ProviderDriverKind,
@@ -31,6 +32,7 @@ import { botEnvironment, useBotDetails, useEnvironmentBots } from "~/state/bots"
 import { useEnvironment } from "~/state/environments";
 import { localEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { findEnvironmentBot } from "../bots/botAddress.logic";
+import { useProjects } from "~/state/entities";
 import { useEnvironmentScope } from "~/state/session";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "~/state/server";
 import { useEnvironmentQueryData } from "~/state/query";
@@ -576,14 +578,14 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         </div>
         {bot.settingsNotice === undefined ? null : (
           <div className="flex shrink-0 flex-wrap justify-end gap-2">
-            {bot.settingsNotice === "changed" ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={async () => setTakeError(await save({ takeOldSettings: true }))}
-              >
-                {gt`Take the old settings`}
-              </Button>
+            {bot.settingsNotice === "changed" && bot.oldSettings !== undefined ? (
+              <BotOldSettingsDialog
+                environmentId={environmentId}
+                name={bot.name}
+                old={bot.oldSettings}
+                take={(old) => save({ takeOldSettings: old })}
+                onError={setTakeError}
+              />
             ) : null}
             <Button
               size="sm"
@@ -674,6 +676,73 @@ function BotPanelBody(props: { environmentId: EnvironmentId; bot: Bot }) {
         />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+/** What taking a bot's changed old settings would give it, before the person agrees. */
+function BotOldSettingsDialog(props: {
+  environmentId: EnvironmentId;
+  name: string;
+  old: BotOldSettings;
+  take: (old: BotOldSettings) => Promise<string | null>;
+  onError: (error: string | null) => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const projects = useProjects().filter((project) => project.environmentId === props.environmentId);
+  const { old, name } = props;
+  const titles = old.projects.map(
+    (id) => projects.find((project) => project.id === id)?.title ?? id,
+  );
+  const confirm = async () => {
+    setPending(true);
+    const error = await props.take(old);
+    setPending(false);
+    props.onError(error);
+    setOpen(false);
+  };
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        {gt`Take the old settings`}
+      </Button>
+      <AlertDialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+        <AlertDialogPopup>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{gt`Take ${{ name }}'s old settings?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {gt`The bot may have changed them itself. ${{ name }} would get:`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="grid gap-1 px-6 text-sm">
+            <li className={old.permissions === "full-access" ? "text-warning" : undefined}>
+              {gt`Permissions: ${{ mode: m(runtimeModeConfig[old.permissions].label) }}`}
+            </li>
+            <li>{old.mergesAlone ? gt`Merges alone: yes` : gt`Merges alone: no`}</li>
+            <li>
+              {titles.length === 0
+                ? gt`Projects: none`
+                : gt`Projects: ${{ projects: titles.join(", ") }}`}
+            </li>
+            <li>
+              {old.skills.length === 0
+                ? gt`Skills: none`
+                : gt`Skills: ${{ skills: old.skills.join(", ") }}`}
+            </li>
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="outline" disabled={pending} />}>
+              <T>Cancel</T>
+            </AlertDialogClose>
+            <Button disabled={pending} onClick={() => void confirm()}>
+              {gt`Take them`}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogPopup>
+      </AlertDialog>
+    </>
   );
 }
 

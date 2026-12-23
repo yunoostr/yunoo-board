@@ -15741,7 +15741,6 @@
     ["name"],
     ". Recomeça em Supervisionado, sem projeto nem skill compartilhada."
   ],
-  "41f776882fc442a0": "Recuperar as configurações antigas",
   "9fe3434a9900a0b3": "Revisar configurações",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nome",
@@ -15752,6 +15751,15 @@
   "53f9c8e2d790a3a5": "Trabalho",
   "9a7160012020a576": "Memória",
   "49acdb7e15af8e7b": "Zona de perigo",
+  "41f776882fc442a0": "Recuperar as configurações antigas",
+  "a28b01290eb508cb": ["Recuperar as configurações antigas de ", ["name"], "?"],
+  "f3aaa5391eda5dd6": ["Talvez o próprio bot as tenha mudado. ", ["name"], " ficaria com:"],
+  "86e8c15cc15ae18c": "Faz merge sozinho: sim",
+  "ac46005e72928901": "Faz merge sozinho: não",
+  "5d469f9dbd386428": "Projetos: nenhum",
+  "caa143954fc2e495": "Skills: nenhuma",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "cd6c6e3669ad8810": "Recuperar",
   "cf96fff9177f91b2": [
     "Quem ",
     ["name"],

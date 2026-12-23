@@ -120,6 +120,15 @@ export const BotModel = Schema.Struct({
 export const BotSettingsNotice = Schema.Literals(["missing", "damaged", "changed"]);
 export type BotSettingsNotice = typeof BotSettingsNotice.Type;
 
+/** What a bot's old settings in `bot.json` would give it, shown before the person takes them. */
+export const BotOldSettings = Schema.Struct({
+  permissions: RuntimeMode,
+  mergesAlone: Schema.Boolean,
+  projects: Schema.Array(ProjectId),
+  skills: Schema.Array(TrimmedNonEmptyString),
+});
+export type BotOldSettings = typeof BotOldSettings.Type;
+
 /**
  * A bot as the server knows it. `bot.json` in the bot's folder holds its profile; what limits it
  * (permissions, merging alone, projects, skills, model, effort) and its creation date come from a
@@ -150,6 +159,8 @@ export const Bot = Schema.Struct({
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   settingsNotice: Schema.optionalKey(BotSettingsNotice),
+  /** With the `changed` notice: the old settings `bot.json` holds now, for the person to judge. */
+  oldSettings: Schema.optionalKey(BotOldSettings),
 });
 export type Bot = typeof Bot.Type;
 
@@ -201,8 +212,11 @@ export const BotUpdateInput = Schema.Struct({
   removeProjects: Schema.optionalKey(Schema.Array(ProjectId)),
   addSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   removeSkills: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
-  /** The person takes the old settings of a bot's `bot.json` that changed since Yunoo tried. */
-  takeOldSettings: Schema.optionalKey(Schema.Literal(true)),
+  /**
+   * The person takes the old settings of a bot's `bot.json` that changed since Yunoo tried, as
+   * they were shown: refused if they changed again since.
+   */
+  takeOldSettings: Schema.optionalKey(BotOldSettings),
 });
 export type BotUpdateInput = typeof BotUpdateInput.Type;
 

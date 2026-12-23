@@ -15530,7 +15530,6 @@
     ["name"],
     "'s settings. They start again on Supervised, with no project and no shared skill."
   ],
-  "41f776882fc442a0": "Take the old settings",
   "9fe3434a9900a0b3": "Review their settings",
   "063404cd5a667474": "Profile",
   "1381f649a54865d2": "Name",
@@ -15541,6 +15540,15 @@
   "53f9c8e2d790a3a5": "Work",
   "9a7160012020a576": "Memory",
   "49acdb7e15af8e7b": "Danger",
+  "41f776882fc442a0": "Take the old settings",
+  "a28b01290eb508cb": ["Take ", ["name"], "'s old settings?"],
+  "f3aaa5391eda5dd6": ["The bot may have changed them itself. ", ["name"], " would get:"],
+  "86e8c15cc15ae18c": "Merges alone: yes",
+  "ac46005e72928901": "Merges alone: no",
+  "5d469f9dbd386428": "Projects: none",
+  "caa143954fc2e495": "Skills: none",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "cd6c6e3669ad8810": "Take them",
   "cf96fff9177f91b2": [
     "Who ",
     ["name"],

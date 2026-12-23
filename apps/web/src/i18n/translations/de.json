@@ -15746,7 +15746,6 @@
     ["name"],
     " nicht gefunden. Der Bot startet neu als Beaufsichtigt, ohne Projekt und ohne geteilten Skill."
   ],
-  "41f776882fc442a0": "Alte Einstellungen übernehmen",
   "9fe3434a9900a0b3": "Einstellungen prüfen",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Name",
@@ -15757,6 +15756,15 @@
   "53f9c8e2d790a3a5": "Arbeit",
   "9a7160012020a576": "Arbeitsspeicher",
   "49acdb7e15af8e7b": "Gefahrenzone",
+  "41f776882fc442a0": "Alte Einstellungen übernehmen",
+  "a28b01290eb508cb": ["Alte Einstellungen von ", ["name"], " übernehmen?"],
+  "f3aaa5391eda5dd6": ["Der Bot hat sie vielleicht selbst geändert. ", ["name"], " bekäme:"],
+  "86e8c15cc15ae18c": "Merged allein: ja",
+  "ac46005e72928901": "Merged allein: nein",
+  "5d469f9dbd386428": "Projekte: keine",
+  "caa143954fc2e495": "Skills: keine",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "cd6c6e3669ad8810": "Übernehmen",
   "cf96fff9177f91b2": [
     "Wer ",
     ["name"],

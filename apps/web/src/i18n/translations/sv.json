@@ -15623,7 +15623,6 @@
     ["name"],
     ". Boten börjar om som Övervakat, utan projekt och utan delad skill."
   ],
-  "41f776882fc442a0": "Ta över de gamla inställningarna",
   "9fe3434a9900a0b3": "Granska inställningarna",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Namn",
@@ -15634,6 +15633,15 @@
   "53f9c8e2d790a3a5": "Arbete",
   "9a7160012020a576": "Minne",
   "49acdb7e15af8e7b": "Fara",
+  "41f776882fc442a0": "Ta över de gamla inställningarna",
+  "a28b01290eb508cb": ["Ta över de gamla inställningarna för ", ["name"], "?"],
+  "f3aaa5391eda5dd6": ["Boten kan ha ändrat dem själv. ", ["name"], " skulle få:"],
+  "86e8c15cc15ae18c": "Mergar själv: ja",
+  "ac46005e72928901": "Mergar själv: nej",
+  "5d469f9dbd386428": "Projekt: inga",
+  "caa143954fc2e495": "Skills: inga",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "cd6c6e3669ad8810": "Ta över",
   "cf96fff9177f91b2": [
     "Vem ",
     ["name"],

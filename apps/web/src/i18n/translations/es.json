@@ -15723,7 +15723,6 @@
     ["name"],
     ". Vuelve a empezar en Supervisado, sin proyecto ni skill compartida."
   ],
-  "41f776882fc442a0": "Recuperar los ajustes antiguos",
   "9fe3434a9900a0b3": "Revisar sus ajustes",
   "063404cd5a667474": "Perfil",
   "1381f649a54865d2": "Nombre",
@@ -15734,6 +15733,15 @@
   "53f9c8e2d790a3a5": "Trabajo",
   "9a7160012020a576": "Memoria",
   "49acdb7e15af8e7b": "Peligro",
+  "41f776882fc442a0": "Recuperar los ajustes antiguos",
+  "a28b01290eb508cb": ["¿Recuperar los ajustes antiguos de ", ["name"], "?"],
+  "f3aaa5391eda5dd6": ["Quizá el bot los cambió él mismo. ", ["name"], " tendría:"],
+  "86e8c15cc15ae18c": "Fusiona solo: sí",
+  "ac46005e72928901": "Fusiona solo: no",
+  "5d469f9dbd386428": "Proyectos: ninguno",
+  "caa143954fc2e495": "Skills: ninguna",
+  "1c98d6c81f1f99cd": ["Skills: ", ["skills"]],
+  "cd6c6e3669ad8810": "Recuperarlos",
   "cf96fff9177f91b2": [
     "Quién es ",
     ["name"],

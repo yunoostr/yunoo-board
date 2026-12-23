@@ -15,6 +15,7 @@ import {
   BotNotFoundError,
   BotPictureRejectedError,
   BotSkillName,
+  type BotOldSettings,
   BotSettingsNotice,
   BotSkillRejectedError,
   BotStorageError,
@@ -138,6 +139,12 @@ const decodeImportMarker = Schema.decodeEffect(Schema.fromJsonString(ImportMarke
 const hashText = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 const importMarkerJson = (marker: typeof ImportMarker.Type) =>
   `${JSON.stringify(marker, null, 2)}\n`;
+const shownOf = (settings: BotSettings): BotOldSettings => ({
+  permissions: settings.permissions,
+  mergesAlone: settings.mergesAlone,
+  projects: settings.projects,
+  skills: settings.skills,
+});
 const settingsOf = (bot: Bot): BotSettings => ({
   permissions: bot.permissions,
   mergesAlone: bot.mergesAlone,
@@ -147,7 +154,7 @@ const settingsOf = (bot: Bot): BotSettings => ({
   effort: bot.effort,
   createdAt: bot.createdAt,
 });
-const withoutNotice = ({ settingsNotice: _ignored, ...bot }: Bot): Bot => bot;
+const withoutNotice = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot): Bot => bot;
 /** The bot with the server's settings, whatever its bot.json says of them. */
 const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
   ...withoutNotice(bot),
@@ -551,14 +558,20 @@ const make = Effect.gen(function* () {
    * A pending bot's old settings, when the person sets it up: taken when its bot.json holds the
    * same as when taking them failed, or when the person asks for them.
    */
-  const takeOld = Effect.fn("Bots.takeOld")(function* (bot: Bot, asked: boolean) {
+  const takeOld = Effect.fn("Bots.takeOld")(function* (
+    bot: Bot,
+    asked: BotOldSettings | undefined,
+  ) {
     const recorded = pending.get(bot.id);
     if (bot.settingsNotice === undefined || recorded === undefined) return Option.none<Bot>();
     const old = yield* readOldSettings(bot.id);
-    if (Option.isNone(old.settings) || (old.hash !== recorded && !asked)) {
-      return Option.none<Bot>();
-    }
-    return Option.some(withSettings(bot, old.settings.value));
+    if (Option.isNone(old.settings)) return Option.none<Bot>();
+    // Taken unasked only as they were when taking them failed; asked, only as they were shown.
+    const allowed =
+      asked === undefined
+        ? old.hash === recorded
+        : settingsJson({ ...old.settings.value, ...asked }) === settingsJson(old.settings.value);
+    return allowed ? Option.some(withSettings(bot, old.settings.value)) : Option.none<Bot>();
   });
   const settled = (id: string) =>
     pending.has(id)
@@ -616,15 +629,18 @@ const make = Effect.gen(function* () {
     const settings = yield* readSettings(id);
     if (typeof settings !== "string") return withSettings({ ...bot, id }, settings);
     const recorded = pending.get(id);
-    const changed =
-      settings === "missing" &&
-      recorded !== undefined &&
-      (yield* oldSettingsOf(raw)).hash !== recorded;
-    return cautious({ ...bot, id }, changed ? "changed" : settings);
+    const old = yield* oldSettingsOf(raw);
+    if (settings === "missing" && recorded !== undefined && old.hash !== recorded) {
+      return {
+        ...cautious({ ...bot, id }, "changed"),
+        ...(Option.isSome(old.settings) ? { oldSettings: shownOf(old.settings.value) } : {}),
+      };
+    }
+    return cautious({ ...bot, id }, settings);
   });
 
   // bot.json keeps the settings too, for an older version of yunoo; this one never reads them.
-  const botJson = ({ settingsNotice: _notice, ...bot }: Bot) =>
+  const botJson = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot) =>
     `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
   /**
    * Writes the bot. With `settings`, its settings file first, then bot.json, and the settings go
@@ -1640,7 +1656,7 @@ const make = Effect.gen(function* () {
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
     const now = yield* nowIso;
-    const taken = yield* takeOld(bot, false);
+    const taken = yield* takeOld(bot, undefined);
     const base = Option.getOrElse(taken, () => bot);
     const next: Bot = {
       ...(Option.isSome(taken) ? base : asSaved(base, now)),
@@ -1893,14 +1909,18 @@ const make = Effect.gen(function* () {
         const now = yield* nowIso;
         // Only the person sets these; the server adding a project to a bot does not count.
         const personal =
-          takeOldSettings === true || SETTINGS_FIELDS.some((field) => input[field] !== undefined);
+          takeOldSettings !== undefined ||
+          SETTINGS_FIELDS.some((field) => input[field] !== undefined);
         // A bot still to take starts from its old settings, then the change applies.
         const taken =
           personal || addProjects !== undefined
-            ? yield* takeOld(before, takeOldSettings === true)
+            ? yield* takeOld(before, takeOldSettings)
             : Option.none<Bot>();
-        if (takeOldSettings === true && Option.isNone(taken)) {
-          return yield* new BotFileInvalidError({ id, cause: "no old settings to take" });
+        if (takeOldSettings !== undefined && Option.isNone(taken)) {
+          return yield* new BotFileInvalidError({
+            id,
+            cause: "its old settings changed again since they were shown",
+          });
         }
         const base = Option.getOrElse(taken, () => before);
         const merged: Bot = {

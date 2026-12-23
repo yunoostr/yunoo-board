@@ -2151,11 +2151,32 @@ it.layer(NodeServices.layer)("Bots", (it) => {
       yield* fs.remove(path.join(settingsDir, "bot7.json"));
       const third = yield* Effect.gen(function* () {
         const before = yield* look;
-        assert.strictEqual(
-          before.list.bots.find((bot) => bot.id === "bot3")!.settingsNotice,
-          "changed",
+        const three = before.list.bots.find((bot) => bot.id === "bot3")!;
+        assert.strictEqual(three.settingsNotice, "changed");
+        // The person sees what would be taken; changed again since, it is refused.
+        const shown = three.oldSettings!;
+        const { createdAt: _date, ...settings } = fixture(3);
+        assert.deepStrictEqual(
+          {
+            ...shown,
+            projects: [...shown.projects],
+            skills: [...shown.skills],
+          },
+          settings,
         );
-        yield* (yield* Bots.Bots).update({ id: "bot3" as BotId, takeOldSettings: true });
+        const bots = yield* Bots.Bots;
+        const file = path.join(base, "bots", "bot3", "bot.json");
+        yield* fs.writeFileString(
+          file,
+          JSON.stringify({ ...JSON.parse(botJson(3)), permissions: "auto" }),
+        );
+        assert.strictEqual(
+          (yield* bots.update({ id: "bot3" as BotId, takeOldSettings: shown }).pipe(Effect.flip))
+            ._tag,
+          "BotFileInvalidError",
+        );
+        yield* fs.writeFileString(file, botJson(3));
+        yield* bots.update({ id: "bot3" as BotId, takeOldSettings: shown });
         return yield* look;
       }).pipe(Effect.provide(start));
       assert.deepStrictEqual(third.list.broken, []);

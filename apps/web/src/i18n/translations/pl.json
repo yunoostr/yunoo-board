@@ -17031,7 +17031,6 @@
     ["name"],
     ". Zaczyna od nowa jako Nadzorowany, bez projektu i wspólnego skilla."
   ],
-  "41f776882fc442a0": "Przejmij stare ustawienia",
   "9fe3434a9900a0b3": "Przejrzyj ustawienia",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nazwa",
@@ -17042,6 +17041,15 @@
   "53f9c8e2d790a3a5": "Praca",
   "9a7160012020a576": "Pamięć",
   "49acdb7e15af8e7b": "Niebezpieczeństwo",
+  "41f776882fc442a0": "Przejmij stare ustawienia",
+  "a28b01290eb508cb": ["Przejąć stare ustawienia bota ", ["name"], "?"],
+  "f3aaa5391eda5dd6": ["Bot mógł je zmienić sam. ", ["name"], " dostałby:"],
+  "86e8c15cc15ae18c": "Scala sam: tak",
+  "ac46005e72928901": "Scala sam: nie",
+  "5d469f9dbd386428": "Projekty: brak",
+  "caa143954fc2e495": "Skille: brak",
+  "1c98d6c81f1f99cd": ["Skille: ", ["skills"]],
+  "cd6c6e3669ad8810": "Przejmij",
   "cf96fff9177f91b2": [
     "Kim jest ",
     ["name"],
