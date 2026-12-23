@@ -2631,6 +2631,8 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                 sharedSkills: [],
               })
             : Effect.fail(new BotNotFoundError({ id })),
+        // A bot with no project: its threads read no other project's skills.
+        get: (id) => Effect.fail(new BotNotFoundError({ id })),
         // On Codex, the version another one beats goes off by its path.
         skillPlan: ({ agent }) =>
           Effect.succeed({
