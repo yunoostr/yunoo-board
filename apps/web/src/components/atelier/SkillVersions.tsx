@@ -131,7 +131,8 @@ function RowIcon(props: { readonly children: ReactNode }) {
 /** Enough of a path to tell it apart: from the project's folder, or the agent's folder on. */
 const shortPath = (file: string, origin: string) => {
   const parts = segments(file);
-  const kept = origin === "project" ? parts.slice(-5) : parts.slice(-4);
+  // A project's folder, or any whose origin is not known, keeps its parent folder.
+  const kept = origin === "project" || origin === "" ? parts.slice(-5) : parts.slice(-4);
   return kept.length === parts.length ? file : `…/${kept.join("/")}`;
 };
 /** The SKILL.md without its header, as the page shows it. */
@@ -373,7 +374,9 @@ function ConfirmRevert(props: {
           <ul>
             {props.plan.folders.map((folder) => (
               <li key={folder.path} className="border-b py-3 last:border-b-0">
-                <span className="block font-mono text-xs break-all">{folder.path}</span>
+                <span className="block font-mono text-xs break-all">
+                  {shortPath(folder.path, "")}
+                </span>
                 <span className="block text-xs text-muted-foreground">
                   {!folder.restorable
                     ? gt`Its folder no longer exists: it stays as it is.`
