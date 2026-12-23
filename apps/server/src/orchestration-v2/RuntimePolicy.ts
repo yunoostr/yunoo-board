@@ -242,8 +242,33 @@ export const layerFromProjectStore: Layer.Layer<
                           resolved.map((project) => project.root),
                         )
                         .pipe(
-                          Effect.map((task) => ({
+                          // On Claude Code and Codex, each skill comes in the version its rule picks
+                          // for this thread's folder; other agents keep the bot's lists as they are.
+                          Effect.flatMap((task) => {
+                            const agent =
+                              instance?.driverKind === "claudeAgent"
+                                ? "claude"
+                                : instance?.driverKind === "codex"
+                                  ? "codex"
+                                  : undefined;
+                            return agent === undefined
+                              ? Effect.succeed({ task, planned: false })
+                              : bots.value.skillPlan({ id: botId, agent, projectRoot: cwd }).pipe(
+                                  Effect.map((plan) => ({
+                                    task: {
+                                      ...task,
+                                      skills: task.skills.filter(
+                                        (skill) => !plan.ownBeaten.includes(skill.name),
+                                      ),
+                                      sharedSkills: plan.prompt,
+                                    },
+                                    planned: true,
+                                  })),
+                                );
+                          }),
+                          Effect.map(({ task, planned }) => ({
                             task,
+                            planned,
                             team,
                             projects: resolved.map(({ id, title }) => ({ id, title })),
                           })),
@@ -251,13 +276,13 @@ export const layerFromProjectStore: Layer.Layer<
                     }),
                   ),
                 ),
-                Effect.map(({ task, team, projects: botProjects }) => ({
+                Effect.map(({ task, planned, team, projects: botProjects }) => ({
                   instructions: botInstructions(
                     task,
                     team.bots.filter((other) => other.id !== botId),
                     botProjects,
                     {
-                      sharedSkills: instance?.driverKind === "claudeAgent",
+                      sharedSkills: planned || instance?.driverKind === "claudeAgent",
                       mainChat: task.bot.mainThreadId === input.thread.id,
                     },
                   ),

@@ -109,7 +109,7 @@ async function draftOf(
       );
     }
   }
-  return { name, description, files: read };
+  return { name, description, files: read, imported: true };
 }
 
 /**

@@ -1,0 +1,146 @@
+import type { BotId, SkillLibraryEntry, SkillVersion } from "@yunoo/contracts";
+
+/** The agents a bot runs on. */
+export type BotAgent = "claude" | "codex";
+
+/** What a bot's thread does about its skills, beyond what its agent finds on its own. */
+export interface SkillPlan {
+  /**
+   * Skills, besides the bot's own, whose `SKILL.md` path goes in the bot's instructions, as the
+   * agent does not load them.
+   */
+  readonly prompt: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  /** The bot's own skills another version beats, left out of its own list. */
+  readonly ownBeaten: ReadonlyArray<string>;
+  /** Names the agent must not load itself, as another version of the name wins (Claude Code). */
+  readonly offNames: ReadonlyArray<string>;
+  /** `SKILL.md` paths the agent must not load, as another version wins (Codex). */
+  readonly offPaths: ReadonlyArray<string>;
+}
+
+const SEP = /[\\/]/;
+/** Whether `file` lies under `root`, separators of either system taken alike. */
+const under = (root: string, file: string) => {
+  const parts = root.split(SEP).filter((part) => part !== "");
+  const inside = file.split(SEP).filter((part) => part !== "");
+  return parts.length < inside.length && parts.every((part, index) => inside[index] === part);
+};
+/** The tool folder a project version sits in: `.claude`, `.agents`, `.codex` or `.omp`. */
+const projectFolder = (root: string, file: string) =>
+  file.split(SEP).filter((part) => part !== "")[
+    root.split(SEP).filter((part) => part !== "").length
+  ];
+
+/**
+ * The version of a name a bot's thread gets: the one of the thread's project, then the one written
+ * for the bot, then the one of its agent, then the shared one, then any other. Within a project,
+ * the agent's own folder comes first.
+ */
+export function pickSkillVersion(
+  versions: ReadonlyArray<SkillVersion>,
+  input: {
+    readonly agent: BotAgent;
+    /** `null` for the versions any bot of the agent gets, outside its own. */
+    readonly botId: BotId | null;
+    readonly projectRoot: string | null;
+  },
+): SkillVersion | undefined {
+  const usable = versions.filter((version) => version.broken === undefined);
+  const agentFolders = input.agent === "claude" ? [".claude"] : [".agents", ".codex"];
+  const inProject = usable.filter(
+    (version) =>
+      version.origin === "project" &&
+      input.projectRoot !== null &&
+      under(input.projectRoot, version.path),
+  );
+  const root = input.projectRoot ?? "";
+  return (
+    inProject.find((version) => agentFolders.includes(projectFolder(root, version.path) ?? "")) ??
+    inProject[0] ??
+    usable.find((version) => version.botId === input.botId) ??
+    usable.find((version) =>
+      input.agent === "claude"
+        ? version.origin === "claude" || version.origin === "plugin"
+        : version.origin === "codex",
+    ) ??
+    usable.find((version) => version.origin === "agents") ??
+    usable.find((version) => version.origin !== "project" && version.botId === undefined)
+  );
+}
+
+/** The versions an agent loads on its own in a thread of `projectRoot`. */
+function nativeVersions(
+  versions: ReadonlyArray<SkillVersion>,
+  agent: BotAgent,
+  projectRoot: string | null,
+) {
+  const inProject = (version: SkillVersion, folders: ReadonlyArray<string>) =>
+    version.origin === "project" &&
+    projectRoot !== null &&
+    under(projectRoot, version.path) &&
+    folders.includes(projectFolder(projectRoot, version.path) ?? "");
+  return agent === "claude"
+    ? // Claude Code reads ~/.claude before the project's .claude, and keeps the first of a name.
+      [
+        ...versions.filter((version) => version.origin === "claude"),
+        ...versions.filter((version) => inProject(version, [".claude"])),
+      ]
+    : // Codex reads them all and keeps every version of a name.
+      versions.filter(
+        (version) =>
+          version.origin === "codex" ||
+          version.origin === "agents" ||
+          inProject(version, [".agents", ".codex"]),
+      );
+}
+
+/**
+ * For each skill a bot has, the version it gets and what that takes: nothing when its agent would
+ * load that version anyway, or a name or paths turned off and the winner's path in the prompt.
+ * A skill with one version works as it did before: a bot's own skill and a shared one Claude Code
+ * cannot find go in the prompt; Codex is left to find its own.
+ */
+export function planBotSkills(input: {
+  readonly agent: BotAgent;
+  readonly botId: BotId;
+  readonly botSkills: ReadonlyArray<string>;
+  readonly projectRoot: string | null;
+  readonly library: ReadonlyArray<SkillLibraryEntry>;
+}): SkillPlan {
+  const prompt: Array<{ name: string; path: string }> = [];
+  const ownBeaten: Array<string> = [];
+  const offNames: Array<string> = [];
+  const offPaths: Array<string> = [];
+  for (const entry of input.library) {
+    const own = entry.versions.some((version) => version.botId === input.botId);
+    if (!own && !input.botSkills.includes(entry.name)) continue;
+    // Another bot's own version never reaches this one.
+    const versions = entry.versions.filter(
+      (version) => version.botId === undefined || version.botId === input.botId,
+    );
+    const winner = pickSkillVersion(versions, input);
+    if (winner === undefined) continue;
+    const native = nativeVersions(versions, input.agent, input.projectRoot);
+    const ownWins = winner.botId === input.botId;
+    if (own && !ownWins) ownBeaten.push(entry.name);
+    if (input.agent === "claude") {
+      // The bot's own skill is listed apart; the agent's own copy of the name goes off.
+      if (ownWins) {
+        if (native.length > 0) offNames.push(entry.name);
+        continue;
+      }
+      if (native[0]?.path === winner.path) continue;
+      if (native.length > 0) offNames.push(entry.name);
+      prompt.push({ name: entry.name, path: winner.path });
+    } else {
+      const others = native.filter((version) => version.path !== winner.path);
+      offPaths.push(...others.map((version) => version.path));
+      const loaded = native.some((version) => version.path === winner.path);
+      // Codex is told about a version it cannot load only when it replaces one it can.
+      if (!ownWins && !loaded && others.length > 0) {
+        prompt.push({ name: entry.name, path: winner.path });
+      }
+    }
+  }
+  return { prompt, ownBeaten, offNames, offPaths };
+}

@@ -40,6 +40,11 @@ export interface McpProviderSessionTools {
   /** Skill names hidden from the agent, sorted. */
   readonly disabledSkills: ReadonlyArray<string>;
   /**
+   * `SKILL.md` paths hidden from an agent that keeps every version of a name (Codex), as another
+   * version wins; sorted. Absent when there is none.
+   */
+  readonly disabledSkillPaths?: ReadonlyArray<string>;
+  /**
    * Changes whenever `servers` or `disabledSkills` do, without exposing a
    * secret. Adapters compare it to decide when a live process is stale.
    */

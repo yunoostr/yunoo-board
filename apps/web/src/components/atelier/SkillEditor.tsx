@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { InputGroup, InputGroupInput } from "../ui/input-group";
 import { Textarea } from "../ui/textarea";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 
@@ -46,6 +47,8 @@ export interface SkillDraft {
   readonly edit?: { readonly path: string; readonly token: string };
   /** Written for this bot only: saved in its folder, with no question about who gets it. */
   readonly forBot?: { readonly id: BotId; readonly name: string };
+  /** Read from a folder: the editor says it imports. */
+  readonly imported?: boolean;
 }
 
 const sameDraft = (left: SkillDraft, right: SkillDraft) =>
@@ -140,6 +143,8 @@ function EditorStep(props: {
         <DialogTitle>
           {editing ? (
             draft.name
+          ) : draft.imported ? (
+            <T>Import a skill</T>
           ) : draft.forBot === undefined ? (
             <T>Write a skill</T>
           ) : (
@@ -156,13 +161,15 @@ function EditorStep(props: {
               <span className="text-sm font-medium">
                 <T>Name</T>
               </span>
-              <Input
-                value={draft.name}
-                readOnly={editing}
-                aria-invalid={nameProblem !== null}
-                placeholder="weekly-changelog"
-                onChange={(event) => props.onDraft({ ...draft, name: event.currentTarget.value })}
-              />
+              <InputGroup variant="filled" size="xl">
+                <InputGroupInput
+                  value={draft.name}
+                  readOnly={editing}
+                  aria-invalid={nameProblem !== null}
+                  placeholder="weekly-changelog"
+                  onChange={(event) => props.onDraft({ ...draft, name: event.currentTarget.value })}
+                />
+              </InputGroup>
               {nameProblem === null ? null : (
                 <span role="alert" className="text-xs text-destructive-foreground">
                   {nameProblem}
@@ -173,16 +180,19 @@ function EditorStep(props: {
               <span className="text-sm font-medium">
                 <T>What it does, and when to use it</T>
               </span>
-              <Textarea
-                value={draft.description}
-                rows={2}
-                onChange={(event) =>
-                  props.onDraft({ ...draft, description: event.currentTarget.value })
-                }
-              />
+              <InputGroup variant="filled">
+                <Textarea
+                  unstyled
+                  value={draft.description}
+                  rows={2}
+                  onChange={(event) =>
+                    props.onDraft({ ...draft, description: event.currentTarget.value })
+                  }
+                />
+              </InputGroup>
             </label>
           </div>
-          <div className="flex h-[28rem] overflow-hidden rounded-2xl border bg-background lg:h-[calc(100dvh-24rem)]">
+          <div className="flex h-[28rem] overflow-hidden rounded-2xl border bg-background lg:h-auto lg:min-h-0 lg:flex-1">
             <div className="hidden w-56 shrink-0 flex-col border-e md:flex">
               <ul className="min-h-0 flex-1 overflow-y-auto p-2">
                 <li className="flex items-center gap-2 px-2.5 py-2 text-sm text-muted-foreground">
@@ -284,7 +294,7 @@ function EditorStep(props: {
           </div>
         </div>
       </DialogPanel>
-      <DialogFooter className="items-center">
+      <DialogFooter variant="bare" className="items-center">
         <span className="me-auto text-sm text-muted-foreground">
           <T>Your bots read the name and the sentence to know when to use it.</T>
         </span>
@@ -367,7 +377,7 @@ function BotsStep(props: {
           </div>
         ))}
       </DialogPanel>
-      <DialogFooter className="items-center">
+      <DialogFooter variant="bare" className="items-center">
         <span className="me-auto text-sm text-muted-foreground">
           {gt`${plural({ count }, { one: part`${{ count }} bot chosen`, other: part`${{ count }} bots chosen` })}`}
         </span>

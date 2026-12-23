@@ -2631,6 +2631,14 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
                 sharedSkills: [],
               })
             : Effect.fail(new BotNotFoundError({ id })),
+        // On Codex, the version another one beats goes off by its path.
+        skillPlan: ({ agent }) =>
+          Effect.succeed({
+            prompt: [],
+            ownBeaten: [],
+            offNames: [],
+            offPaths: agent === "codex" ? ["/home/me/.agents/skills/review/SKILL.md"] : [],
+          }),
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         getProviders: Effect.succeed([
@@ -2658,7 +2666,9 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
         botId: BotId.make(botId),
         botsLayer,
       });
-    assert.deepEqual((yield* scenario("arthur"))?.tools?.disabledSkills, ["deploy", "prepare-pr"]);
+    const arthur = (yield* scenario("arthur"))?.tools;
+    assert.deepEqual(arthur?.disabledSkills, ["deploy", "prepare-pr"]);
+    assert.deepEqual(arthur?.disabledSkillPaths, ["/home/me/.agents/skills/review/SKILL.md"]);
     // A deleted bot's thread goes on as a plain thread, with every skill.
     assert.deepEqual((yield* scenario("deleted"))?.tools?.disabledSkills, []);
   }),

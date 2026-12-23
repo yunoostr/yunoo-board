@@ -65,6 +65,7 @@ import { parseBase64DataUrl } from "../imageMime.ts";
 import { discoverClaudeSkills } from "../provider/Drivers/ClaudeSkills.ts";
 import { readSkillFrontmatter, skillCategory, skillMarkdown } from "./botSkills.ts";
 import { composeSkillMarkdown, skillFileParts } from "./skillFolder.ts";
+import { type BotAgent, planBotSkills, type SkillPlan } from "@yunoo/shared/skillPlan";
 
 const BOT_FILE = "bot.json";
 const SOUL_FILE = "SOUL.md";
@@ -345,6 +346,15 @@ export class Bots extends Context.Service<
       id: BotId,
       projectRoots?: ReadonlyArray<string>,
     ) => Effect.Effect<BotTask, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    /**
+     * Which version of each of its skills a bot's thread gets on `agent`, in a thread working in
+     * `projectRoot`, and what that takes beyond what the agent loads itself.
+     */
+    readonly skillPlan: (input: {
+      readonly id: BotId;
+      readonly agent: BotAgent;
+      readonly projectRoot: string | null;
+    }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
     /** The whole list first, then each change. */
@@ -1178,6 +1188,18 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const skillPlan: Bots["Service"]["skillPlan"] = Effect.fn("Bots.skillPlan")(function* ({
+    id,
+    agent,
+    projectRoot,
+  }) {
+    const bot = yield* readBot(id);
+    const library = yield* skillLibrary({
+      projectRoots: projectRoot === null ? [] : [projectRoot],
+    });
+    return planBotSkills({ agent, botId: id, botSkills: bot.skills, projectRoot, library });
+  });
+
   const setSkillCategory: Bots["Service"]["setSkillCategory"] = Effect.fn("Bots.setSkillCategory")(
     function* ({ name, category }) {
       return yield* locked(
@@ -1605,6 +1627,7 @@ const make = Effect.gen(function* () {
     readMemory,
     listSkills,
     skillLibrary,
+    skillPlan,
     readSkill,
     shareSkill,
     readSkillFiles,

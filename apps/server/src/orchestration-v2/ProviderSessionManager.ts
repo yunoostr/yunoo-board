@@ -513,6 +513,34 @@ export const layerWithOptions = (
       const providerRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
       // ponytail: grows by one id per broken bot thread for the server's life.
       const loggedBotSkillFailures = new Set<ThreadId>();
+      /** The plan of a bot's skills for its thread, on Claude Code or Codex; none elsewhere. */
+      const botSkillPlan = Effect.fn("ProviderSessionManagerV2.botSkillPlan")(function* (
+        thread: { readonly id: ThreadId; readonly botId?: BotId | undefined },
+        providers: ReadonlyArray<{ readonly instanceId: string; readonly driver: string }>,
+      ) {
+        if (thread.botId === undefined || Option.isNone(bots)) return undefined;
+        const botId = thread.botId;
+        const full = yield* projectionStore.getThread(thread.id).pipe(Effect.option);
+        if (Option.isNone(full)) return undefined;
+        const driver = providers.find(
+          (provider) => provider.instanceId === full.value.modelSelection.instanceId,
+        )?.driver;
+        const agent =
+          driver === "claudeAgent" ? "claude" : driver === "codex" ? "codex" : undefined;
+        if (agent === undefined) return undefined;
+        const project =
+          full.value.worktreePath === null && Option.isSome(projectService)
+            ? yield* projectService.value.getById(full.value.projectId).pipe(Effect.option)
+            : Option.none();
+        const projectRoot =
+          full.value.worktreePath ??
+          (Option.isSome(project) && Option.isSome(project.value)
+            ? project.value.value.workspaceRoot
+            : null);
+        return yield* bots.value
+          .skillPlan({ id: botId, agent, projectRoot })
+          .pipe(Effect.orElseSucceed(() => undefined));
+      });
       /** A bot's thread sees only the bot's skills, so every other skill a provider found is off. */
       const withBotSkills = Effect.fn("ProviderSessionManagerV2.withBotSkills")(function* (
         thread: { readonly id: ThreadId; readonly botId?: BotId | undefined },
@@ -544,13 +572,20 @@ export const layerWithOptions = (
           ...provider.skills,
           ...(provider.workspaceSnapshots ?? []).flatMap((snapshot) => snapshot.skills),
         ]);
-        return agentTools(tools.servers, [
-          ...tools.disabledSkills,
-          ...botDisabledSkills(
-            task,
-            known.map((skill) => skill.name),
-          ),
-        ]);
+        // The version each skill gets in this thread's folder turns off the agent's other copies.
+        const plan = yield* botSkillPlan(thread, providers);
+        return agentTools(
+          tools.servers,
+          [
+            ...tools.disabledSkills,
+            ...botDisabledSkills(
+              task,
+              known.map((skill) => skill.name),
+            ),
+            ...(plan?.offNames ?? []),
+          ],
+          plan?.offPaths ?? [],
+        );
       });
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const withEnvironmentReferences = Effect.fn(
