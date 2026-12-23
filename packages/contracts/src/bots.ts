@@ -308,7 +308,7 @@ export type SkillFiles = typeof SkillFiles.Type;
 
 /**
  * Writes a skill folder and the header of its `SKILL.md`. A new skill goes to the shared skills and
- * is turned on for `botIds`. An edit names the `SKILL.md` it opened and the token it read; a null
+ * is turned on for `botIds`, or to one bot's own folder. An edit names the `SKILL.md` it opened and the token it read; a null
  * token writes over changes made meanwhile.
  */
 export const SkillSaveInput = Schema.Struct({
@@ -317,6 +317,8 @@ export const SkillSaveInput = Schema.Struct({
   files: Schema.Array(SkillFile).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
   target: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("new"), botIds: Schema.Array(BotId) }),
+    /** Written for one bot: in its own `skills/` folder, always on for it and for no other. */
+    Schema.Struct({ kind: Schema.Literal("bot"), botId: BotId }),
     Schema.Struct({
       kind: Schema.Literal("edit"),
       path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),

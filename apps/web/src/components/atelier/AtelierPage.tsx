@@ -9,6 +9,7 @@ import {
 } from "@yunoo/contracts";
 import { T, useGT } from "gt-react";
 import {
+  BotIcon,
   FolderInputIcon,
   ListFilterIcon,
   LockIcon,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { useLiveRefresh } from "~/hooks/useLiveRefresh";
 import { useBotsOf, useSkillLibrary } from "~/state/bots";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
@@ -187,21 +189,30 @@ function BotSkills(props: {
 }) {
   const gt = useGT();
   const { give, error } = useGiveSkill(props.environmentId);
-  // A switch shows the choice at once and keeps it while it saves; the bot then says it.
-  const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // A switch shows the choice at once and keeps it until the bot's own list moves, so it never
+  // flips back between the answer and the bot's event.
+  const [pending, setPending] = useState<
+    ReadonlyMap<string, { readonly on: boolean; readonly list: string }>
+  >(new Map());
   const { bot } = props;
+  const list = bot.skills.join("\n");
   const own = (skill: SkillLibraryEntry) =>
     skill.versions.some((version) => version.botId === bot.id);
-  const on = (skill: SkillLibraryEntry) =>
-    pending.get(skill.name) ?? (own(skill) || bot.skills.includes(skill.name));
+  const on = (skill: SkillLibraryEntry) => {
+    const kept = pending.get(skill.name);
+    return kept !== undefined && kept.list === list
+      ? kept.on
+      : own(skill) || bot.skills.includes(skill.name);
+  };
   const toggle = async (name: string, next: boolean) => {
-    setPending((current) => new Map(current).set(name, next));
-    await give(bot.id, name, next);
-    setPending((current) => {
-      const rest = new Map(current);
-      if (rest.get(name) === next) rest.delete(name);
-      return rest;
-    });
+    setPending((current) => new Map(current).set(name, { on: next, list }));
+    if (!(await give(bot.id, name, next))) {
+      setPending((current) => {
+        const rest = new Map(current);
+        rest.delete(name);
+        return rest;
+      });
+    }
   };
   const has = sortedByName(
     props.skills.filter((skill) => own(skill) || bot.skills.includes(skill.name)),
@@ -280,6 +291,8 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const categoryLabels = useCategoryLabels();
   const { environmentId, connected } = useAtelierEnvironment(props.search.env);
   const library = useSkillLibrary(environmentId);
+  // A skill added on disk shows when the window comes back, not only on the next visit.
+  useLiveRefresh(environmentId === null ? null : library.refresh, { intervalMs: null });
   const { bots } = useBotsOf(environmentId);
   const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
@@ -467,6 +480,23 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                           files: [{ path: "SKILL.md", content: "" }],
                         }),
                     },
+                    // On one bot, as the bot sheet's old dialog did: a skill written for it alone.
+                    ...(forBot === null
+                      ? []
+                      : [
+                          {
+                            id: "write-for-bot",
+                            label: gt`Write a skill for ${{ name: forBot.name }}`,
+                            icon: <BotIcon />,
+                            onSelect: () =>
+                              setAdding({
+                                name: "",
+                                description: "",
+                                files: [{ path: "SKILL.md", content: "" }],
+                                forBot: { id: forBot.id, name: forBot.name },
+                              }),
+                          },
+                        ]),
                   ],
                   [
                     {

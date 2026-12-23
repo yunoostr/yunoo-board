@@ -13,17 +13,27 @@ export function useGiveSkill(environmentId: EnvironmentId | null) {
   const m = useMessages();
   const update = useAtomCommand(botEnvironment.update, { reportFailure: false });
   const [error, setError] = useState<string | null>(null);
-  const give = async (botId: BotId, name: string, on: boolean) => {
-    if (environmentId === null) return;
+  const send = async (botId: BotId, name: string, on: boolean) => {
+    if (environmentId === null) return null;
     const result = await update({
       environmentId,
       input: { id: botId, ...(on ? { addSkills: [name] } : { removeSkills: [name] }) },
     });
-    setError(
-      result._tag === "Success"
-        ? null
-        : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`),
-    );
+    return result._tag === "Success"
+      ? null
+      : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not save.`);
   };
-  return { give, error };
+  /** Resolves to whether it saved. */
+  const give = async (botId: BotId, name: string, on: boolean) => {
+    const failure = await send(botId, name, on);
+    setError(failure);
+    return failure === null;
+  };
+  /** One change for several bots: a failure stays shown even when a later bot succeeds. */
+  const giveAll = async (botIds: ReadonlyArray<BotId>, name: string, on: boolean) => {
+    let failure: string | null = null;
+    for (const botId of botIds) failure = (await send(botId, name, on)) ?? failure;
+    setError(failure);
+  };
+  return { give, giveAll, error };
 }

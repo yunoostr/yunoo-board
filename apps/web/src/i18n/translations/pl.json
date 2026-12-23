@@ -9700,6 +9700,7 @@
   "81bcabfc3450cf51": "Ścieżka nawigacji Atelier",
   "9d40334d5855c751": "Szukaj skilla",
   "d7715e5da50c6184": "Napisz skill ręcznie",
+  "17cbe8c6de5fa470": ["Napisz skill dla ", ["name"]],
   "db43b1ebcfe2909e": "Importuj folder",
   "85dce58cc95211df": "Pokaż",
   "c317fa79a76d4963": "Źródło",
@@ -9749,6 +9750,13 @@
   "18865ce4acde83e9": "Nie udało się zapisać.",
   "83c92ffe99d8f5cc": "Ten plik nie jest tekstem. Zostaje bez zmian.",
   "c3e2b5d19996f2ac": "Napisz skill",
+  "70cf7312b53525b6": [
+    "Napisz skill dla ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "62c91ed6d74f7f51": "Co robi i kiedy go używać",
   "744aedccf96bdaca": "Dodaj plik",
   "3887f174e327fb8a": "Boty czytają nazwę i zdanie, by wiedzieć, kiedy go użyć.",

@@ -8771,6 +8771,7 @@
   "81bcabfc3450cf51": "Ruta de Atelier",
   "9d40334d5855c751": "Buscar un skill",
   "d7715e5da50c6184": "Escribir un skill a mano",
+  "17cbe8c6de5fa470": ["Escribir un skill para ", ["name"]],
   "db43b1ebcfe2909e": "Importar una carpeta",
   "85dce58cc95211df": "Mostrar",
   "c317fa79a76d4963": "Origen",
@@ -8818,6 +8819,13 @@
   "18865ce4acde83e9": "No se pudo guardar.",
   "83c92ffe99d8f5cc": "Este archivo no es texto. Se conserva tal cual.",
   "c3e2b5d19996f2ac": "Escribir un skill",
+  "70cf7312b53525b6": [
+    "Escribir un skill para ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "62c91ed6d74f7f51": "Qué hace y cuándo usarlo",
   "744aedccf96bdaca": "Añadir un archivo",
   "3887f174e327fb8a": "Sus bots leen el nombre y la frase para saber cuándo usarlo.",

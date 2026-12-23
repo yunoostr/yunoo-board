@@ -8657,6 +8657,7 @@
   "81bcabfc3450cf51": "Atelier breadcrumb",
   "9d40334d5855c751": "Search a skill",
   "d7715e5da50c6184": "Write a skill by hand",
+  "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
   "db43b1ebcfe2909e": "Import a folder",
   "85dce58cc95211df": "Show",
   "c317fa79a76d4963": "Source",
@@ -8704,6 +8705,13 @@
   "18865ce4acde83e9": "Could not save.",
   "83c92ffe99d8f5cc": "This file is not text. It is kept as it is.",
   "c3e2b5d19996f2ac": "Write a skill",
+  "70cf7312b53525b6": [
+    "Write a skill for ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "62c91ed6d74f7f51": "What it does, and when to use it",
   "744aedccf96bdaca": "Add a file",
   "3887f174e327fb8a": "Your bots read the name and the sentence to know when to use it.",

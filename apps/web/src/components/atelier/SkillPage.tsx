@@ -53,6 +53,8 @@ const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
 
 /** The SKILL.md without its header, which the page already shows as name and description. */
 const body = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+const withoutRemoteImages = (text: string) =>
+  text.replace(/!\[([^\]]*)\]\(\s*(https?:\/\/[^)\s]+)[^)]*\)/g, "[$1]($2)");
 const folderOf = (file: string) =>
   file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
 
@@ -170,7 +172,7 @@ function SkillBody(props: {
   const locale = useLocale();
   const categoryLabels = useCategoryLabels();
   const sourceLabels = useSourceLabels();
-  const { give, error: giveError } = useGiveSkill(props.environmentId);
+  const { give, giveAll, error: giveError } = useGiveSkill(props.environmentId);
   const [menuError, setMenuError] = useState<string | null>(null);
   const layout =
     useBotLayouts().find((entry) => entry.environmentId === props.environmentId)?.layout ??
@@ -237,9 +239,13 @@ function SkillBody(props: {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  for (const bot of has) void give(bot.id, skill.name, false);
-                }}
+                onClick={() =>
+                  void giveAll(
+                    has.map((bot) => bot.id),
+                    skill.name,
+                    false,
+                  )
+                }
               >
                 <T>Take it off its bots</T>
               </Button>
@@ -333,7 +339,16 @@ function SkillBody(props: {
                   </p>
                 ) : (
                   <>
-                    <ChatMarkdown text={body(content.data.text)} cwd={folderOf(first.path)} />
+                    <ChatMarkdown
+                      text={
+                        // A project's or a plugin's skill is someone else's text: its pictures
+                        // from the web are links, not fetched when the page opens.
+                        first.origin === "project" || first.origin === "plugin"
+                          ? withoutRemoteImages(body(content.data.text))
+                          : body(content.data.text)
+                      }
+                      cwd={folderOf(first.path)}
+                    />
                     {content.data.truncated ? (
                       <p className="mt-3 text-sm text-muted-foreground">
                         <T>The rest of the file is too long to show here.</T>

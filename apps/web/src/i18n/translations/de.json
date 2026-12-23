@@ -8821,6 +8821,7 @@
   "81bcabfc3450cf51": "Atelier-Navigationspfad",
   "9d40334d5855c751": "Skill suchen",
   "d7715e5da50c6184": "Skill von Hand schreiben",
+  "17cbe8c6de5fa470": ["Skill für ", ["name"], " schreiben"],
   "db43b1ebcfe2909e": "Ordner importieren",
   "85dce58cc95211df": "Anzeigen",
   "c317fa79a76d4963": "Quelle",
@@ -8868,6 +8869,14 @@
   "18865ce4acde83e9": "Speichern fehlgeschlagen.",
   "83c92ffe99d8f5cc": "Diese Datei ist kein Text. Sie bleibt, wie sie ist.",
   "c3e2b5d19996f2ac": "Skill schreiben",
+  "70cf7312b53525b6": [
+    "Skill für ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " schreiben"
+  ],
   "62c91ed6d74f7f51": "Was er tut und wann man ihn nutzt",
   "744aedccf96bdaca": "Datei hinzufügen",
   "3887f174e327fb8a": "Ihre Bots lesen den Namen und den Satz, um zu wissen, wann sie ihn nutzen.",

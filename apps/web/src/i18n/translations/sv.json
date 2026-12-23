@@ -8726,6 +8726,7 @@
   "81bcabfc3450cf51": "Atelier-sökväg",
   "9d40334d5855c751": "Sök en skill",
   "d7715e5da50c6184": "Skriv en skill för hand",
+  "17cbe8c6de5fa470": ["Skriv en skill för ", ["name"]],
   "db43b1ebcfe2909e": "Importera en mapp",
   "85dce58cc95211df": "Visa",
   "c317fa79a76d4963": "Källa",
@@ -8773,6 +8774,13 @@
   "18865ce4acde83e9": "Det gick inte att spara.",
   "83c92ffe99d8f5cc": "Filen är inte text. Den behålls som den är.",
   "c3e2b5d19996f2ac": "Skriv en skill",
+  "70cf7312b53525b6": [
+    "Skriv en skill för ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "62c91ed6d74f7f51": "Vad den gör och när den ska användas",
   "744aedccf96bdaca": "Lägg till en fil",
   "3887f174e327fb8a": "Dina bottar läser namnet och meningen för att veta när den ska användas.",

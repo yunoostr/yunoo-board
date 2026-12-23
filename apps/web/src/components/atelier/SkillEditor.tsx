@@ -44,6 +44,8 @@ export interface SkillDraft {
   readonly description: string;
   readonly files: ReadonlyArray<SkillFile>;
   readonly edit?: { readonly path: string; readonly token: string };
+  /** Written for this bot only: saved in its folder, with no question about who gets it. */
+  readonly forBot?: { readonly id: BotId; readonly name: string };
 }
 
 const sameDraft = (left: SkillDraft, right: SkillDraft) =>
@@ -116,6 +118,7 @@ function EditorStep(props: {
   const [preview, setPreview] = useState(false);
   const { draft } = props;
   const editing = draft.edit !== undefined;
+  const direct = editing || draft.forBot !== undefined;
   const file = draft.files.find((entry) => entry.path === selected) ?? draft.files[0];
   const nameProblem =
     draft.name === ""
@@ -134,7 +137,17 @@ function EditorStep(props: {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{editing ? draft.name : <T>Write a skill</T>}</DialogTitle>
+        <DialogTitle>
+          {editing ? (
+            draft.name
+          ) : draft.forBot === undefined ? (
+            <T>Write a skill</T>
+          ) : (
+            <T>
+              Write a skill for <Var>{draft.forBot.name}</Var>
+            </T>
+          )}
+        </DialogTitle>
       </DialogHeader>
       <DialogPanel className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -279,7 +292,7 @@ function EditorStep(props: {
           <T>Cancel</T>
         </Button>
         <Button disabled={!ready || props.pending} onClick={props.onNext}>
-          {editing ? <T>Save</T> : <T>Next</T>}
+          {direct ? <T>Save</T> : <T>Next</T>}
         </Button>
       </DialogFooter>
     </>
@@ -412,9 +425,11 @@ Your changes will be lost.`,
         description: draft.description.trim(),
         files: draft.files,
         target:
-          draft.edit === undefined
-            ? { kind: "new", botIds: chosen }
-            : { kind: "edit", path: draft.edit.path, token: force ? null : draft.edit.token },
+          draft.edit !== undefined
+            ? { kind: "edit", path: draft.edit.path, token: force ? null : draft.edit.token }
+            : draft.forBot !== undefined
+              ? { kind: "bot", botId: draft.forBot.id }
+              : { kind: "new", botIds: chosen },
       },
     });
     setPending(false);
@@ -448,7 +463,11 @@ Your changes will be lost.`,
             takenNames={takenNames}
             pending={pending}
             onCancel={() => void close()}
-            onNext={() => (draft.edit === undefined ? setStep("bots") : void write(false))}
+            onNext={() =>
+              draft.edit === undefined && draft.forBot === undefined
+                ? setStep("bots")
+                : void write(false)
+            }
           />
         ) : (
           <BotsStep

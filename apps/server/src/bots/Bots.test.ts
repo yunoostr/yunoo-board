@@ -906,6 +906,11 @@ it.layer(NodeServices.layer)("Bots", (it) => {
             .readSkill({ path: path.join(agents, "leaky", "SKILL.md"), projectRoots: [] })
             .pipe(Effect.flip);
           assert.strictEqual(leaky._tag === "BotSkillRejectedError" && leaky.reason, "unsafe-link");
+          // The library does not read that header either, and says the skill is unreadable.
+          const listed = (yield* bots.skillLibrary({ projectRoots: [] })).find(
+            (entry) => entry.name === "leaky",
+          );
+          assert.strictEqual(listed?.versions[0]?.broken, "unreadable");
         }).pipe(Effect.provide(layerBotsAt(home)));
       }).pipe(Effect.scoped),
   );
@@ -955,6 +960,8 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           Effect.forkChild,
         );
         yield* Deferred.await(subscribed);
+        // A change that leaves the bot's skills alone says nothing.
+        yield* bots.update({ id: bot.id, role: "Lead" });
         yield* bots.setSkillCategory({ name: "plan", category: "projects" });
         yield* bots.shareSkill({ id: bot.id, name });
         // 0 on subscribing, then the category; the share moves it again.
@@ -1001,6 +1008,19 @@ it.layer(NodeServices.layer)("Bots", (it) => {
         assert.deepStrictEqual((yield* bots.get(bot.id)).skills, ["weekly-changelog"]);
         const again = yield* save([{ path: "SKILL.md", content: "# Again" }]).pipe(Effect.flip);
         assert.strictEqual(again._tag === "BotSkillRejectedError" && again.reason, "exists");
+        // Written for one bot: in its own folder, on for it, and listed as its own.
+        yield* bots.saveSkill({
+          name: BotSkillName.make("standup"),
+          description: "Sums up the day.",
+          files: [{ path: "SKILL.md", content: "# Standup" }],
+          target: { kind: "bot", botId: bot.id },
+          projectRoots: [],
+        });
+        const own = (yield* bots.skillLibrary({ projectRoots: [] })).find(
+          (entry) => entry.name === "standup",
+        );
+        assert.strictEqual(own?.versions[0]?.botId, bot.id);
+        assert.deepStrictEqual(own?.botIds, [bot.id]);
       }).pipe(Effect.provide(layerBotsAt(home)));
     }).pipe(Effect.scoped),
   );
@@ -1099,6 +1119,21 @@ it.layer(NodeServices.layer)("Bots", (it) => {
           refused._tag === "BotSkillRejectedError" && refused.reason,
           "unsafe-link",
         );
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("takes away a staging folder a crash left, on the next start", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      const shared = path.join(home, ".agents", "skills");
+      yield* fs.makeDirectory(path.join(shared, ".yunoo-staging-plan-a1b2"), { recursive: true });
+      yield* writeSkill(home, ".agents/skills", "kept");
+      yield* Effect.gen(function* () {
+        yield* Bots.Bots;
+        assert.deepStrictEqual(yield* fs.readDirectory(shared), ["kept"]);
       }).pipe(Effect.provide(layerBotsAt(home)));
     }).pipe(Effect.scoped),
   );
