@@ -9781,6 +9781,7 @@
   "f5c16cd98e84eec0": "Odrzucić ten szkic?\nZamknij zamiast tego okno, aby go zachować i wznowić z Atelier.",
   "70f8420ffdcd45fe": "Zamknąć bez zapisywania?\nTwoje zmiany przepadną.",
   "18865ce4acde83e9": "Nie udało się zapisać.",
+  "1cee5ef274a8967a": [["name"], " czeka na Twoją decyzję w sprawie starych ustawień."],
   "83c92ffe99d8f5cc": "Ten plik nie jest tekstem. Zostaje bez zmian.",
   "dcab7558d658cb63": "Importuj skill",
   "c3e2b5d19996f2ac": "Napisz skill",
@@ -9845,6 +9846,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Otwórz ustawienia",
   "a78369edda900217": "Zapisz mimo to",
   "657414164445a742": "Otwórz skill ponownie",
   "cbc8c349c33c0b8b": "Więcej",
@@ -17096,13 +17098,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " czeka na Twój wybór: przejmij stare ustawienia albo zacznij od zera."
+  ],
+  "0d72e326d5f84eb0": [
+    "Stare ustawienia bota ",
+    ["name"],
+    " znów się zmieniły, odkąd je widziałeś. Sprawdź je jeszcze raz."
+  ],
   "d70b4159cda5342e": "Nadaj botowi nazwę.",
   "15d0d352573f3830": "Zmiany zapisują się w trakcie pisania.",
+  "bdb121c40129e804": [
+    "Stare ustawienia bota ",
+    ["name"],
+    " zmieniły się, odkąd Yunoo próbował je przejąć, być może przez samego bota. Do czasu Twojej decyzji działa jako Nadzorowany, bez projektu i wspólnego skilla."
+  ],
   "626440f0828cd61b": [
     "Yunoo nie znalazł ustawień bota ",
     ["name"],
     ". Zaczyna od nowa jako Nadzorowany, bez projektu i wspólnego skilla."
   ],
+  "66ec9b2e1d23d749": "Zacznij od zera",
+  "41f776882fc442a0": "Przejmij stare ustawienia",
   "9fe3434a9900a0b3": "Przejrzyj ustawienia",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nazwa",
@@ -17113,6 +17131,23 @@
   "53f9c8e2d790a3a5": "Praca",
   "9a7160012020a576": "Pamięć",
   "49acdb7e15af8e7b": "Niebezpieczeństwo",
+  "a28b01290eb508cb": ["Przejąć stare ustawienia bota ", ["name"], "?"],
+  "155dc245f34698e6": [
+    "Jego bot.json nie daje się już odczytać. ",
+    ["name"],
+    " może tylko zacząć od zera: Nadzorowany, bez projektu i wspólnego skilla."
+  ],
+  "f3aaa5391eda5dd6": ["Bot mógł je zmienić sam. ", ["name"], " dostałby:"],
+  "86e8c15cc15ae18c": "Scala sam: tak",
+  "ac46005e72928901": "Scala sam: nie",
+  "5d469f9dbd386428": "Projekty: brak",
+  "caa143954fc2e495": "Skille: brak",
+  "1c98d6c81f1f99cd": ["Skille: ", ["skills"]],
+  "2b7023d54bd020f5": "Model: domyślny",
+  "9133aab202ae40be": ["Model: ", ["model"]],
+  "c92f7f9c0681c9df": "Wysiłek: domyślny",
+  "61d13ac1c3d4e03d": ["Wysiłek: ", ["effort"]],
+  "cd6c6e3669ad8810": "Przejmij",
   "cf96fff9177f91b2": [
     "Kim jest ",
     ["name"],

@@ -8892,6 +8892,7 @@
   "f5c16cd98e84eec0": "Jeter ce brouillon ?\nFermez plutôt la fenêtre pour le garder et le reprendre depuis l’Atelier.",
   "70f8420ffdcd45fe": "Fermer sans enregistrer ?\nVos modifications seront perdues.",
   "18865ce4acde83e9": "Impossible d’enregistrer.",
+  "1cee5ef274a8967a": [["name"], " attend votre décision sur ses anciens réglages."],
   "83c92ffe99d8f5cc": "Ce fichier n'est pas du texte. Il est gardé tel quel.",
   "dcab7558d658cb63": "Importer un skill",
   "c3e2b5d19996f2ac": "Écrire un skill",
@@ -8956,6 +8957,7 @@
       "v": "v"
     }
   ],
+  "6c23ca1cc3f54a4d": "Ouvrir ses réglages",
   "a78369edda900217": "Enregistrer quand même",
   "657414164445a742": "Rouvrir le skill",
   "cbc8c349c33c0b8b": "Plus",
@@ -15828,13 +15830,29 @@
       }
     ]
   ],
+  "de9b579aed7a332d": [
+    ["name"],
+    " attend votre choix : reprendre ses anciens réglages ou repartir de zéro."
+  ],
+  "0d72e326d5f84eb0": [
+    "Les anciens réglages de ce bot ont encore changé depuis que vous les avez vus : regardez-les à nouveau (",
+    ["name"],
+    ")."
+  ],
   "d70b4159cda5342e": "Donnez un nom au bot.",
   "15d0d352573f3830": "Les modifications sont enregistrées pendant la saisie.",
+  "bdb121c40129e804": [
+    "Les anciens réglages de ce bot ont changé depuis que Yunoo a essayé de les reprendre, peut-être par le bot lui-même : ",
+    ["name"],
+    " reste en Supervisé, sans projet ni skill partagé, en attendant votre décision."
+  ],
   "626440f0828cd61b": [
     "Yunoo n'a pas retrouvé les réglages de ce bot : ",
     ["name"],
     " repart en Supervisé, sans projet ni skill partagé."
   ],
+  "66ec9b2e1d23d749": "Repartir de zéro",
+  "41f776882fc442a0": "Reprendre les anciens réglages",
   "9fe3434a9900a0b3": "Revoir ses réglages",
   "063404cd5a667474": "Profil",
   "1381f649a54865d2": "Nom",
@@ -15845,6 +15863,23 @@
   "53f9c8e2d790a3a5": "Travail",
   "9a7160012020a576": "Mémoire",
   "49acdb7e15af8e7b": "Zone dangereuse",
+  "a28b01290eb508cb": [["name"], " : reprendre ses anciens réglages ?"],
+  "155dc245f34698e6": [
+    "Son bot.json ne se lit plus. ",
+    ["name"],
+    " ne peut que repartir de zéro : Supervisé, sans projet ni skill partagé."
+  ],
+  "f3aaa5391eda5dd6": ["Le bot les a peut-être changés lui-même. ", ["name"], " aurait :"],
+  "86e8c15cc15ae18c": "Fusionne seul : oui",
+  "ac46005e72928901": "Fusionne seul : non",
+  "5d469f9dbd386428": "Projets : aucun",
+  "caa143954fc2e495": "Skills : aucun",
+  "1c98d6c81f1f99cd": ["Skills : ", ["skills"]],
+  "2b7023d54bd020f5": "Modèle : par défaut",
+  "9133aab202ae40be": ["Modèle : ", ["model"]],
+  "c92f7f9c0681c9df": "Effort : par défaut",
+  "61d13ac1c3d4e03d": ["Effort : ", ["effort"]],
+  "cd6c6e3669ad8810": "Les reprendre",
   "cf96fff9177f91b2": [
     "Qui est ",
     ["name"],

@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off -- a bot.json's old settings are hashed synchronously.
+import * as NodeCrypto from "node:crypto";
+
 import {
   Bot,
   BOT_AVATAR_FILES,
@@ -12,6 +15,8 @@ import {
   BotNotFoundError,
   BotPictureRejectedError,
   BotSkillName,
+  type BotOldSettings,
+  BotSettingsDecisionError,
   BotSettingsNotice,
   BotSkillRejectedError,
   BotStorageError,
@@ -34,6 +39,7 @@ import {
   type SkillFile,
   type SkillFiles,
   type SkillSaveInput,
+  type SkillSaveResult,
   type SkillDraft,
   type SkillDraftRef,
   type SkillDraftWriteInput,
@@ -154,10 +160,25 @@ const decodeSettingsJson = Schema.decodeEffect(Schema.fromJsonString(BotSettings
 const encodeSettings = Schema.encodeSync(BotSettings);
 const settingsJson = (settings: BotSettings) =>
   `${JSON.stringify(encodeSettings(settings), null, 2)}\n`;
-const ImportMarker = Schema.Struct({ at: Schema.String, pending: Schema.Array(Schema.String) });
+// Each bot still to take, with a hash of the settings its bot.json held when taking them failed:
+// one changed since is never taken without the person.
+const ImportMarker = Schema.Struct({
+  at: Schema.String,
+  pending: Schema.Array(Schema.Struct({ id: Schema.String, hash: Schema.String })),
+});
 const decodeImportMarker = Schema.decodeEffect(Schema.fromJsonString(ImportMarker));
+const hashText = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
 const importMarkerJson = (marker: typeof ImportMarker.Type) =>
   `${JSON.stringify(marker, null, 2)}\n`;
+const shownOf = (settings: BotSettings, hash: string): BotOldSettings => ({
+  permissions: settings.permissions,
+  mergesAlone: settings.mergesAlone,
+  projects: settings.projects,
+  skills: settings.skills,
+  model: settings.model,
+  effort: settings.effort,
+  hash,
+});
 const settingsOf = (bot: Bot): BotSettings => ({
   permissions: bot.permissions,
   mergesAlone: bot.mergesAlone,
@@ -167,7 +188,7 @@ const settingsOf = (bot: Bot): BotSettings => ({
   effort: bot.effort,
   createdAt: bot.createdAt,
 });
-const withoutNotice = ({ settingsNotice: _ignored, ...bot }: Bot): Bot => bot;
+const withoutNotice = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot): Bot => bot;
 /** The bot with the server's settings, whatever its bot.json says of them. */
 const withSettings = (bot: Bot, settings: BotSettings): Bot => ({
   ...withoutNotice(bot),
@@ -382,7 +403,11 @@ export class Bots extends Context.Service<
       input: BotShareSkillInput,
     ) => Effect.Effect<
       void,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /** The files of a skill folder the library lists, for the editor, with its SKILL.md split. */
     readonly readSkillFiles: (
@@ -395,8 +420,12 @@ export class Bots extends Context.Service<
     readonly saveSkill: (
       input: SkillSaveInput & { readonly projectRoots: ReadonlyArray<string> },
     ) => Effect.Effect<
-      SkillReadInput,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      SkillSaveResult,
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     readonly setSkillCategory: (
       input: SkillSetCategoryInput,
@@ -456,14 +485,22 @@ export class Bots extends Context.Service<
       input: BotCreateSkillInput,
     ) => Effect.Effect<
       BotSkill,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /** Copies a skill folder into `skills/` and turns it on. Symbolic links and big folders are refused. */
     readonly importSkill: (
       input: BotImportSkillInput,
     ) => Effect.Effect<
       BotSkill,
-      BotNotFoundError | BotFileInvalidError | BotSkillRejectedError | BotStorageError
+      | BotNotFoundError
+      | BotFileInvalidError
+      | BotSettingsDecisionError
+      | BotSkillRejectedError
+      | BotStorageError
     >;
     /**
      * Writes `memory/<date>-<topic>.md` and puts its line at the top of `MEMORY.md`. A topic
@@ -479,7 +516,10 @@ export class Bots extends Context.Service<
     readonly create: (input: BotCreateInput) => Effect.Effect<Bot, BotStorageError>;
     readonly update: (
       input: BotUpdateInput,
-    ) => Effect.Effect<Bot, BotNotFoundError | BotFileInvalidError | BotStorageError>;
+    ) => Effect.Effect<
+      Bot,
+      BotNotFoundError | BotFileInvalidError | BotSettingsDecisionError | BotStorageError
+    >;
     /** Names the bot's main chat; only the server sets it, when it creates that thread. */
     readonly setMainThread: (
       id: BotId,
@@ -572,11 +612,15 @@ const make = Effect.gen(function* () {
     );
   const writeSettings = (id: string, settings: BotSettings) =>
     writeSettingsFile(id, settings).pipe(Effect.mapError(storageError("write", id)));
+  const markerPath = path.join(settingsDir, IMPORTED_FILE);
   const writeMarker = Effect.fn("Bots.writeMarker")(
-    function* (pending: ReadonlyArray<string>) {
+    function* (pending: ReadonlyMap<string, string>) {
       return yield* writeFileStringAtomically({
-        filePath: path.join(settingsDir, IMPORTED_FILE),
-        contents: importMarkerJson({ at: yield* nowIso, pending }),
+        filePath: markerPath,
+        contents: importMarkerJson({
+          at: yield* nowIso,
+          pending: [...pending].map(([id, hash]) => ({ id, hash })),
+        }),
       });
     },
     Effect.provideService(FileSystem.FileSystem, fs),
@@ -591,6 +635,48 @@ const make = Effect.gen(function* () {
     );
 
   const stamp = (at: string) => at.replace(/[:.]/g, "-");
+  // The bots whose settings are still to take from bot.json, as the marker says, with their hash.
+  let pending = new Map<string, string>();
+  /** The settings a bot.json holds, and a hash of them, or of the file when it does not read. */
+  const oldSettingsOf = (raw: string) =>
+    decodeBotJson(raw).pipe(
+      Effect.map((bot) => {
+        const settings = settingsOf(bot);
+        return { settings: Option.some(settings), hash: hashText(settingsJson(settings)) };
+      }),
+      Effect.orElseSucceed(() => ({
+        settings: Option.none<BotSettings>(),
+        hash: hashText(`file:${raw}`),
+      })),
+    );
+  const readOldSettings = (id: string) =>
+    fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
+      Effect.flatMap(oldSettingsOf),
+      Effect.orElseSucceed(() => ({ settings: Option.none<BotSettings>(), hash: "unreadable" })),
+    );
+  const savePending = (next: Map<string, string>) =>
+    Effect.suspend(() => {
+      pending = next;
+      return writeMarker(next);
+    }).pipe(Effect.ignoreCause({ log: true }));
+  /**
+   * A pending bot's old settings, when the person sets it up: taken when its bot.json holds the
+   * same as when taking them failed, or when the person asks for them.
+   */
+  const takeOld = Effect.fn("Bots.takeOld")(function* (bot: Bot, asked: string | undefined) {
+    const recorded = pending.get(bot.id);
+    if (bot.settingsNotice === undefined || recorded === undefined) return Option.none<Bot>();
+    const old = yield* readOldSettings(bot.id);
+    if (Option.isNone(old.settings)) return Option.none<Bot>();
+    // Taken unasked only as they were when taking them failed; asked, only as they were shown,
+    // by the hash of every setting, creation date included.
+    const allowed = old.hash === (asked ?? recorded);
+    return allowed ? Option.some(withSettings(bot, old.settings.value)) : Option.none<Bot>();
+  });
+  const settled = (id: string) =>
+    pending.has(id)
+      ? savePending(new Map([...pending].filter(([pendingId]) => pendingId !== id)))
+      : Effect.void;
   const loggedDamaged = new Set<string>();
   /** The bot's settings, or why there are none. Reading never writes. */
   const readSettings = Effect.fn("Bots.readSettings")(function* (id: BotId) {
@@ -641,13 +727,22 @@ const make = Effect.gen(function* () {
     );
     // The folder name is the id, so a copied folder is a new bot rather than a twin.
     const settings = yield* readSettings(id);
-    return typeof settings === "string"
-      ? cautious({ ...bot, id }, settings)
-      : withSettings({ ...bot, id }, settings);
+    if (typeof settings !== "string") return withSettings({ ...bot, id }, settings);
+    const recorded = pending.get(id);
+    const old = yield* oldSettingsOf(raw);
+    if (settings === "missing" && recorded !== undefined && old.hash !== recorded) {
+      return {
+        ...cautious({ ...bot, id }, "changed"),
+        ...(Option.isSome(old.settings)
+          ? { oldSettings: shownOf(old.settings.value, old.hash) }
+          : {}),
+      };
+    }
+    return cautious({ ...bot, id }, settings);
   });
 
   // bot.json keeps the settings too, for an older version of yunoo; this one never reads them.
-  const botJson = ({ settingsNotice: _notice, ...bot }: Bot) =>
+  const botJson = ({ settingsNotice: _notice, oldSettings: _old, ...bot }: Bot) =>
     `${JSON.stringify(encodeBot(bot), null, 2)}\n`;
   /**
    * Writes the bot. With `settings`, its settings file first, then bot.json, and the settings go
@@ -1514,7 +1609,7 @@ const make = Effect.gen(function* () {
             folderName: path.basename(path.dirname(target.path)),
           });
           yield* libraryChanged;
-          return { path: target.path };
+          return { path: target.path, waiting: [] };
         }
         // A new skill is written aside, then moved in whole.
         const parent = path.dirname(dir);
@@ -1545,14 +1640,19 @@ const make = Effect.gen(function* () {
           yield* fs.chmod(staging, 0o755);
           yield* fs.rename(staging, dir);
         }).pipe(Effect.onError(() => fs.remove(staging, { recursive: true }).pipe(Effect.ignore)));
+        // A bot waiting for a choice about its old settings does not stop the others.
+        const waiting: Array<{ readonly id: BotId; readonly name: string }> = [];
         if (target.kind === "new") {
           for (const botId of target.botIds) {
-            yield* enableSkill(yield* readBot(botId), name);
+            const bot = yield* readBot(botId);
+            if (bot.settingsNotice === "changed") waiting.push({ id: bot.id, name: bot.name });
+            else yield* enableSkill(bot, name);
           }
         }
         yield* libraryChanged;
         return {
           path: path.join(dir, SKILL_FILE),
+          waiting,
         };
       }).pipe(
         Effect.catchTags({
@@ -1852,9 +1952,28 @@ const make = Effect.gen(function* () {
 
   const enableSkill = Effect.fn("Bots.enableSkill")(function* (bot: Bot, name: string) {
     if (bot.skills.includes(name)) return;
+    // A skill given while the person has not chosen about old settings waits for that choice.
+    if (bot.settingsNotice === "changed") {
+      return yield* new BotSettingsDecisionError({
+        id: bot.id,
+        botName: bot.name,
+        reason: "undecided",
+      });
+    }
     const now = yield* nowIso;
-    const next: Bot = asSaved({ ...bot, skills: [...bot.skills, name], updatedAt: now }, now);
+    const taken = yield* takeOld(bot, undefined);
+    const base = Option.getOrElse(taken, () => bot);
+    if (base.skills.includes(name)) {
+      if (Option.isSome(taken)) yield* writeBot(base, true).pipe(Effect.andThen(settled(bot.id)));
+      return;
+    }
+    const next: Bot = {
+      ...(Option.isSome(taken) ? base : asSaved(base, now)),
+      skills: [...base.skills, name],
+      updatedAt: now,
+    };
     yield* writeBot(next, true);
+    yield* settled(bot.id);
     yield* publish({ type: "upserted", bot: next });
     yield* libraryChanged;
   });
@@ -2028,10 +2147,13 @@ const make = Effect.gen(function* () {
     return yield* locked(
       Effect.gen(function* () {
         // The very first bot of a server: there was nothing to take from a bot.json.
-        const first = !(yield* fs.exists(botsDir));
         yield* fs.makeDirectory(botsDir, { recursive: true });
-        if (first) yield* writeMarker([]).pipe(Effect.ignore);
         const taken = new Set(yield* fs.readDirectory(botsDir));
+        // The very first bot of a server: no bot.json to take settings from, ever. A marker
+        // already there, with bots still to take, stays as it is.
+        if (botFolders([...taken]).length === 0 && !(yield* fs.exists(markerPath))) {
+          yield* writeMarker(new Map()).pipe(Effect.ignore);
+        }
         const base = botIdFromName(input.name);
         let id = base;
         for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
@@ -2080,24 +2202,71 @@ const make = Effect.gen(function* () {
   });
 
   const update: Bots["Service"]["update"] = Effect.fn("Bots.update")(function* (input) {
-    const { id, instructions, addProjects, removeProjects, addSkills, removeSkills, ...fields } =
-      input;
+    const {
+      id,
+      instructions,
+      addProjects,
+      removeProjects,
+      addSkills,
+      removeSkills,
+      takeOldSettings,
+      startOver,
+      ...fields
+    } = input;
     return yield* locked(
       Effect.gen(function* () {
         const before = yield* readBot(id);
         const now = yield* nowIso;
         // Only the person sets these; the server adding a project to a bot does not count.
-        const personal = SETTINGS_FIELDS.some((field) => input[field] !== undefined);
+        const personal =
+          takeOldSettings !== undefined ||
+          startOver === true ||
+          SETTINGS_FIELDS.some((field) => input[field] !== undefined);
+        // A bot still to take starts from its old settings, then the change applies.
+        // Starting over never takes them, even unchanged.
+        const taken =
+          startOver !== true && (personal || addProjects !== undefined)
+            ? yield* takeOld(before, takeOldSettings)
+            : Option.none<Bot>();
+        // Old settings changed without the person wait for their choice: take them, or start over.
+        if (
+          before.settingsNotice === "changed" &&
+          takeOldSettings === undefined &&
+          startOver !== true &&
+          SETTINGS_FIELDS.some((field) => input[field] !== undefined)
+        ) {
+          return yield* new BotSettingsDecisionError({
+            id,
+            botName: before.name,
+            reason: "undecided",
+          });
+        }
+        if (takeOldSettings !== undefined && Option.isNone(taken)) {
+          return yield* new BotSettingsDecisionError({
+            id,
+            botName: before.name,
+            reason: "changed-again",
+          });
+        }
+        const base = Option.getOrElse(taken, () => before);
         const merged: Bot = {
-          ...before,
+          ...base,
           ...fields,
-          projects: adjustList({ ...before, ...fields }.projects, addProjects, removeProjects),
-          skills: adjustList({ ...before, ...fields }.skills, addSkills, removeSkills),
+          projects: adjustList({ ...base, ...fields }.projects, addProjects, removeProjects),
+          skills: adjustList({ ...base, ...fields }.skills, addSkills, removeSkills),
           updatedAt: now,
         };
-        const bot = personal ? asSaved(merged, now) : merged;
+        const bot = Option.isSome(taken) ? merged : personal ? asSaved(merged, now) : merged;
         const settings =
-          personal || (before.settingsNotice === undefined && addProjects !== undefined);
+          Option.isSome(taken) ||
+          personal ||
+          (before.settingsNotice === undefined && addProjects !== undefined);
+        if (!settings && addProjects !== undefined) {
+          yield* Effect.logWarning(
+            "A project given to a bot without settings is not kept: its settings wait for a person.",
+            { id, projects: addProjects },
+          );
+        }
         if (instructions === undefined) {
           yield* writeBot(bot, settings);
         } else {
@@ -2109,6 +2278,7 @@ const make = Effect.gen(function* () {
             Effect.tapError(() => writeAtomically(id, SOUL_FILE, previous).pipe(Effect.ignore)),
           );
         }
+        if (settings) yield* settled(id);
         yield* publish({ type: "upserted", bot });
         // Only a change of the bot's skills reads differently in the library.
         if (bot.skills.join("\n") !== before.skills.join("\n")) yield* libraryChanged;
@@ -2173,6 +2343,7 @@ const make = Effect.gen(function* () {
         // Then its settings: a bot put back from the trash runs on cautious ones. A file left
         // here is set aside at the next start.
         yield* fs.remove(settingsPath(id), { force: true }).pipe(Effect.ignoreCause({ log: true }));
+        yield* settled(id);
         yield* publish({ type: "removed", id });
         yield* libraryChanged;
       }).pipe(
@@ -2246,43 +2417,54 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  const botFolders = (entries: ReadonlyArray<string>) =>
+    entries.filter((entry) => !entry.startsWith(".") && isBotId(entry));
+
   // Settings come from bot.json once per bot: at the first start, then for the bots the marker
-  // still lists. A bot taken or set up by a person, or a folder that comes later, never is. What
-  // does not read (the bots' folder, the marker) stops it for this start, never marks it done.
+  // still lists whose bot.json holds the same as when it failed. A changed one waits for the
+  // person. What does not read stops it for this start; an unreadable marker is set aside.
   yield* Effect.gen(function* () {
-    const markerRaw = yield* fs.readFileString(path.join(settingsDir, IMPORTED_FILE)).pipe(
+    const markerRaw = yield* fs.readFileString(markerPath).pipe(
       Effect.asSome,
       Effect.catchTags({
         PlatformError: (error) =>
           error.reason._tag === "NotFound" ? Effect.succeedNone : Effect.fail(error),
       }),
     );
-    const pending = Option.isNone(markerRaw)
-      ? undefined
-      : (yield* decodeImportMarker(markerRaw.value)).pending;
-    if (pending !== undefined && pending.length === 0) return;
-    // A missing bots' folder may be a disk not yet there: nothing is taken, nor marked.
-    const entries = yield* fs.readDirectory(botsDir);
-    const remaining: Array<string> = [];
+    let recorded: Map<string, string> | undefined;
+    if (Option.isSome(markerRaw)) {
+      const marker = yield* decodeImportMarker(markerRaw.value).pipe(Effect.option);
+      if (Option.isSome(marker)) {
+        recorded = new Map(marker.value.pending.map((entry) => [entry.id, entry.hash]));
+      } else {
+        yield* fs.rename(markerPath, `${markerPath}.damaged-${stamp(yield* nowIso)}`);
+        yield* Effect.logWarning("the bot settings marker does not read; it was set aside");
+      }
+    }
+    if (recorded !== undefined) pending = recorded;
+    if (recorded !== undefined && recorded.size === 0) return;
+    // An empty or missing bots' folder may be a disk not yet there: nothing is taken, nor marked.
+    const folders = botFolders(yield* fs.readDirectory(botsDir));
+    if (folders.length === 0) return;
+    const next = new Map<string, string>();
     const taken: Array<string> = [];
-    for (const id of (pending ?? entries).toSorted()) {
-      if (id.startsWith(".") || !isBotId(id) || !entries.includes(id)) continue;
+    for (const id of (recorded === undefined ? folders : [...recorded.keys()]).toSorted()) {
+      if (!folders.includes(id)) continue;
       const done = yield* fs.exists(settingsPath(id)).pipe(Effect.option);
-      if (Option.isNone(done)) {
-        remaining.push(id);
+      if (Option.isSome(done) && done.value) continue;
+      const old = yield* readOldSettings(id);
+      const before = recorded?.get(id);
+      if (Option.isNone(done) || Option.isNone(old.settings) || (before ?? old.hash) !== old.hash) {
+        next.set(id, before ?? old.hash);
         continue;
       }
-      if (done.value) continue;
-      const result = yield* fs.readFileString(path.join(botDir(id), BOT_FILE)).pipe(
-        Effect.flatMap(decodeBotJson),
-        Effect.flatMap((bot) => writeSettingsFile(id, settingsOf(bot))),
-        Effect.option,
-      );
-      if (Option.isNone(result)) remaining.push(id);
+      const written = yield* writeSettingsFile(id, old.settings.value).pipe(Effect.option);
+      if (Option.isNone(written)) next.set(id, old.hash);
       else taken.push(id);
     }
-    yield* writeMarker(remaining);
-    yield* Effect.logInfo("bot settings taken from bot.json", { taken, remaining });
+    pending = next;
+    yield* writeMarker(next);
+    yield* Effect.logInfo("bot settings taken from bot.json", { taken, waiting: [...next.keys()] });
   }).pipe(
     Effect.catchCause((cause) =>
       Effect.logWarning("taking bot settings from bot.json stopped; next start goes on", { cause }),
@@ -2290,14 +2472,35 @@ const make = Effect.gen(function* () {
   );
 
   // Settings whose bot folder is gone are set aside, so a folder made later under the same name
-  // does not take them. Not when the bots' folder itself is missing, as a disk not yet there.
+  // does not take them, and come back when the same bot's folder does, by its creation date.
+  // Nothing moves while the bots' folder is empty or missing, as a disk not yet there.
   yield* Effect.gen(function* () {
-    const entries = new Set(yield* fs.readDirectory(botsDir));
-    const files = yield* fs.readDirectory(settingsDir);
-    const at = stamp(yield* nowIso);
+    const folders = new Set(botFolders(yield* fs.readDirectory(botsDir)));
+    if (folders.size === 0) return;
+    const files = (yield* fs.readDirectory(settingsDir)).toSorted();
     for (const file of files) {
+      const match = /^(.+)\.json\.orphan-.+$/.exec(file);
+      const id = match?.[1];
+      if (id === undefined || !folders.has(id) || (yield* fs.exists(settingsPath(id)))) continue;
+      const aside = yield* fs
+        .readFileString(path.join(settingsDir, file))
+        .pipe(Effect.flatMap(decodeSettingsJson), Effect.option);
+      const bot = yield* fs
+        .readFileString(path.join(botDir(id), BOT_FILE))
+        .pipe(Effect.flatMap(decodeBotJson), Effect.option);
+      if (
+        Option.isSome(aside) &&
+        Option.isSome(bot) &&
+        aside.value.createdAt === bot.value.createdAt
+      ) {
+        yield* fs.rename(path.join(settingsDir, file), settingsPath(id));
+        yield* Effect.logInfo("settings set aside came back with their bot's folder", { id });
+      }
+    }
+    const at = stamp(yield* nowIso);
+    for (const file of yield* fs.readDirectory(settingsDir)) {
       const id = file.endsWith(".json") ? file.slice(0, -".json".length) : undefined;
-      if (id === undefined || !isBotId(id) || entries.has(id)) continue;
+      if (id === undefined || !isBotId(id) || folders.has(id)) continue;
       yield* fs.rename(settingsPath(id), `${settingsPath(id)}.orphan-${at}`);
       yield* Effect.logInfo("settings of a bot folder that is gone were set aside", { id });
     }
