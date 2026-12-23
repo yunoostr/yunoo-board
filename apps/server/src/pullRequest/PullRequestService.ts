@@ -268,6 +268,12 @@ export class PullRequestService extends Context.Service<
     readonly changes: (input: PullRequestRef) => Stream.Stream<void>;
     /** Whether the project's checkout is on a forge yunoo reads change requests from. */
     readonly servesProject: (projectId: ProjectId) => Effect.Effect<boolean>;
+    /** Whether the repository on `host` is one of the project's own. */
+    readonly ownsRepository: (
+      projectId: ProjectId,
+      host: string,
+      repository: string,
+    ) => Effect.Effect<boolean, PullRequestError>;
     /** The project as `servesProject` sees it: identity resolved, its forge refined. */
     readonly addressedProject: (
       projectId: ProjectId,
@@ -1421,6 +1427,21 @@ export const make = Effect.gen(function* () {
     listWorkspaceProjects({ projectId }).pipe(
       Effect.map(({ supported }) => supported.length > 0),
       Effect.orElseSucceed(() => true),
+    );
+
+  const ownsRepository: PullRequestService["Service"]["ownsRepository"] = (
+    projectId,
+    host,
+    repository,
+  ) =>
+    listWorkspaceProjects({ projectId }).pipe(
+      Effect.map(({ supported }) =>
+        supported.some(
+          (candidate) =>
+            candidate.host === host.trim().toLowerCase() &&
+            candidate.repository.toLowerCase() === repository.trim().toLowerCase(),
+        ),
+      ),
     );
 
   const addressedProject: PullRequestService["Service"]["addressedProject"] = (projectId) =>
@@ -4985,6 +5006,7 @@ export const make = Effect.gen(function* () {
     activity: credentialCached(activity),
     changes,
     servesProject,
+    ownsRepository,
     addressedProject,
     preview: credentialCached(preview),
     threadComments,

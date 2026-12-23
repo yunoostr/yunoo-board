@@ -106,8 +106,9 @@ const AUTOMATION_ISSUE_ACTION = openLiterals([
   "comment",
   "setState",
   "setPriority",
-  "setLabels",
-  "assign",
+  // Both replace what the issue had: the screen says so.
+  "replaceLabels",
+  "replaceAssignees",
   "create",
 ]);
 const AUTOMATION_PULL_REQUEST_ACTION = openLiterals(["read", "comment", "label", "merge"]);
@@ -427,8 +428,8 @@ const requiredOf = (step: AutomationStep): ReadonlyArray<readonly [string, boole
         ["issueTitle", action === "create" && isEmptyValue(step.issueTitle)],
         ["state", action === "setState" && (step.state ?? "").trim() === ""],
         ["priority", action === "setPriority" && step.priority === undefined],
-        ["labels", action === "setLabels" && step.labels === undefined],
-        ["assignee", action === "assign" && isEmptyValue(step.assignee)],
+        ["labels", action === "replaceLabels" && step.labels === undefined],
+        ["assignee", action === "replaceAssignees" && isEmptyValue(step.assignee)],
       ];
     }
     case "pullRequest": {
@@ -853,6 +854,15 @@ export const AutomationInboxMessage = Schema.Struct({
 });
 
 /** A step that waits for the owner's approval. */
+/** A pull request as an approval showed it: only this commit may be merged. */
+export const AutomationMergePin = Schema.Struct({
+  url: Schema.String,
+  /** Such as `acme/web#42`. */
+  name: Schema.String,
+  headSha: Schema.String,
+});
+export type AutomationMergePin = typeof AutomationMergePin.Type;
+
 export const AutomationInboxApproval = Schema.Struct({
   ...AutomationInboxBase,
   kind: Schema.Literal("approval"),
@@ -863,6 +873,8 @@ export const AutomationInboxApproval = Schema.Struct({
   deadline: Schema.NullOr(IsoDateTime),
   /** How it ended, with `doneAt`. `cancelled`: the run ended before anyone answered. */
   outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
+  /** The pull requests an approval lets merge, each at the commit the owner sees. */
+  merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
 });
 
 export const AutomationInboxItem = Schema.Union([AutomationInboxMessage, AutomationInboxApproval]);

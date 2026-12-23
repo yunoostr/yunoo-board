@@ -9,6 +9,7 @@ import {
   type IssuePriority,
   IssueRef,
   type PullRequestAction,
+  type PullRequestComment,
   type PullRequestDetail,
   type PullRequestListCursors,
   PullRequestListEntry,
@@ -335,6 +336,14 @@ export class WorkflowForge extends Context.Service<
         pullRequest: PullRequestAddress,
         body: string,
       ) => Effect.Effect<void, WorkflowForgeError>;
+      /** Its conversation, with the signed-in account to tell its own comments apart. */
+      readonly comments: (pullRequest: PullRequestAddress) => Effect.Effect<
+        {
+          readonly comments: ReadonlyArray<PullRequestComment>;
+          readonly viewer: string | undefined;
+        },
+        WorkflowForgeError
+      >;
       /** Adds the labels, keeping the others. */
       readonly label: (
         pullRequest: PullRequestAddress,
@@ -343,7 +352,11 @@ export class WorkflowForge extends Context.Service<
       readonly act: (
         pullRequest: PullRequestAddress,
         action: PullRequestAction,
-        options?: { readonly mergeMethod?: PullRequestMergeMethod | undefined },
+        options?: {
+          readonly mergeMethod?: PullRequestMergeMethod | undefined;
+          /** Refuses, merging nothing, once the head is no longer this commit. */
+          readonly expectedHeadSha?: string | undefined;
+        },
       ) => Effect.Effect<void, WorkflowForgeError>;
     };
   }
@@ -370,6 +383,7 @@ export const unavailable = WorkflowForge.of({
     listPage: missing("Pull requests"),
     read: missing("Pull requests"),
     comment: missing("Pull requests"),
+    comments: missing("Pull requests"),
     label: missing("Pull requests"),
     act: missing("Pull requests"),
   },
@@ -442,8 +456,22 @@ export const layer = Layer.effect(
         });
       }
       const key = normalizeThreadPullRequestKey(parsed);
+      const projectId = yield* projectIdOf(pullRequest.project);
+      // An address comes from text: the project's credentials act only on its own repositories.
+      const owned = yield* pullRequests
+        .ownsRepository(projectId, key.host, key.repository)
+        .pipe(
+          Effect.mapError(
+            (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
+          ),
+        );
+      if (!owned) {
+        return yield* new WorkflowForgeError({
+          reason: `${pullRequest.url} is not in a repository of the project ${pullRequest.project}.`,
+        });
+      }
       return {
-        projectId: yield* projectIdOf(pullRequest.project),
+        projectId,
         host: key.host,
         repository: key.repository,
         number: key.number,
@@ -634,6 +662,16 @@ export const layer = Layer.effect(
           );
           yield* pullRequestTouched(ref, seenOf(pullRequest));
         }),
+        comments: Effect.fn("WorkflowForge.pullRequests.comments")(function* (pullRequest) {
+          const ref = yield* pullRequestRef(pullRequest);
+          const failed = (cause: PullRequestService.PullRequestError) =>
+            new WorkflowForgeError({ reason: "Could not read the pull request", cause });
+          const detail = yield* pullRequests
+            .detail({ ...ref, allowStale: false })
+            .pipe(Effect.mapError(failed));
+          const activity = yield* pullRequests.activity(ref).pipe(Effect.mapError(failed));
+          return { comments: activity.comments, viewer: detail.viewer };
+        }),
         label: Effect.fn("WorkflowForge.pullRequests.label")(function* (pullRequest, labels) {
           const ref = yield* pullRequestRef(pullRequest);
           yield* pullRequests
@@ -653,6 +691,9 @@ export const layer = Layer.effect(
               ...ref,
               action,
               ...(options?.mergeMethod === undefined ? {} : { mergeMethod: options.mergeMethod }),
+              ...(options?.expectedHeadSha === undefined
+                ? {}
+                : { expectedHeadSha: options.expectedHeadSha }),
             })
             .pipe(
               Effect.mapError(

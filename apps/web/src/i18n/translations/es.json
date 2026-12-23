@@ -12245,6 +12245,13 @@
   "7c7598069241141c": "La ejecución terminó antes de que nadie respondiera.",
   "9b3a47f376d19968": "La automatización espera su aprobación para continuar.",
   "f9069de91ef70184": "La respuesta no se envió",
+  "35bab78f54133aeb": [
+    "Fusiona ",
+    ["name"],
+    " en el commit ",
+    ["commit"],
+    ", y ninguno posterior."
+  ],
   "0f0751de08d59c6a": [
     "Sin respuesta antes del ",
     ["deadline"],

@@ -459,4 +459,18 @@ describe("Linear and GitHub", () => {
     };
     assert.deepStrictEqual(codes(unguarded, true), ["unreachable:ok", "mergeNeedsApproval:merge"]);
   });
+
+  it("names the label and assignee changes for what they do: they replace", () => {
+    const replacing = (action: string): AutomationGraph =>
+      decode({
+        trigger: { type: "manual" },
+        steps: [
+          { id: "a", title: "", type: "issue", action, project: "atelier", issue: text("VEL-1") },
+        ],
+        links: [{ from: "trigger", to: "a" }],
+      });
+    assert.deepStrictEqual(codes(replacing("replaceLabels"), true), ["required:a:labels"]);
+    assert.deepStrictEqual(codes(replacing("replaceAssignees"), true), ["required:a:assignee"]);
+    assert.deepStrictEqual(codes(replacing("setLabels"), true), ["unsupported:a:action"]);
+  });
 });

@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Schedule from "effect/Schedule";
@@ -21,7 +20,7 @@ import { TestClock } from "effect/testing";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowAgents } from "../workflows/WorkflowAgents.ts";
-import { Issue, unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
+import { unavailable, WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as WorkflowEngine from "../workflows/WorkflowEngine.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
@@ -29,6 +28,7 @@ import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
 import { automationDefinition } from "./automationWorkflow.ts";
+import { fakeTracker, issueOf, pullRequestOf, VIEWER } from "./testing/fakeTracker.ts";
 
 const text = (value: string) => [{ text: value }];
 
@@ -64,6 +64,7 @@ const harness = Effect.fnUntraced(function* (forge: WorkflowForge["Service"] = u
         automationDefinition({ ...version, inbox, workflowOf: () => undefined }),
       );
       const server = AutomationRuns.layerTest.pipe(
+        Layer.provide(Layer.succeed(WorkflowForge, forge)),
         Layer.provideMerge(
           WorkflowEngine.layer(definitions).pipe(
             Layer.provide(Layer.mock(WorkflowAgents)({})),
@@ -409,51 +410,8 @@ it.effect("a start by hand follows what a run going on says, and says why it is 
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-const decodeIssue = Schema.decodeSync(Issue);
-const issueAt = (key: string, createdAt: string, state: string) =>
-  decodeIssue({
-    projectId: "project-1",
-    projectTitle: "atelier",
-    tracker: "linear",
-    host: "linear.app",
-    scope: "VEL",
-    key: `VEL-${key}`,
-    displayKey: `VEL-${key}`,
-    title: `Issue ${key}`,
-    url: `https://linear.app/atelier/issue/VEL-${key}`,
-    author: null,
-    state: { name: state, category: "open" },
-    createdAt,
-    updatedAt: createdAt,
-    closedAt: null,
-    assignees: [],
-    labels: [],
-    commentCount: 0,
-  });
-
-/** A tracker with the issues the test opens, which writes comments and states down. */
-const fakeTracker = () => {
-  const issues: Array<Issue> = [];
-  const comments: Array<string> = [];
-  const states: Array<string> = [];
-  const detail = (url: string) => ({
-    displayKey: url.slice(url.lastIndexOf("/") + 1),
-    viewer: "yunoo",
-    states: [{ name: "Triage" }, { name: "Todo" }],
-    comments: comments.map((body) => ({ body, author: { login: "yunoo" } })),
-  });
-  const service = WorkflowForge.of({
-    ...unavailable,
-    issues: {
-      ...unavailable.issues,
-      list: () => Effect.sync(() => [...issues].toReversed()),
-      read: (address) => Effect.sync(() => detail("url" in address ? address.url : "") as never),
-      comment: (_address, body) => Effect.sync(() => void comments.push(body)),
-      setState: (_address, state) => Effect.sync(() => void states.push(state)),
-    },
-  });
-  return { issues, comments, states, service };
-};
+const issueUrl = (key: string) => `https://linear.app/atelier/issue/VEL-${key}`;
+const fromTrigger = [{ ref: { step: "trigger", path: ["url"] } }];
 
 const triage = (state: string): AutomationGraph => ({
   trigger: { type: "issueOpened", project: "project-1", state: "Triage" },
@@ -464,7 +422,7 @@ const triage = (state: string): AutomationGraph => ({
       type: "issue",
       action: "comment",
       project: "project-1",
-      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      issue: fromTrigger,
       body: text("Pouvez-vous préciser ?"),
     },
     {
@@ -473,7 +431,7 @@ const triage = (state: string): AutomationGraph => ({
       type: "issue",
       action: "setState",
       project: "project-1",
-      issue: [{ ref: { step: "trigger", path: ["url"] } }],
+      issue: fromTrigger,
       state,
     },
   ],
@@ -483,6 +441,19 @@ const triage = (state: string): AutomationGraph => ({
   ],
 });
 
+/** Sweeps, a minute apart, until `done` holds. */
+const sweepUntil = (done: () => boolean) =>
+  Effect.gen(function* () {
+    const runs = yield* AutomationRuns.AutomationRuns;
+    const workflows = yield* Workflows.Workflows;
+    for (let tries = 0; !done() && tries < 20; tries++) {
+      yield* runs.sweep;
+      yield* workflows.sweep;
+      yield* TestClock.adjust("1 minute");
+    }
+    assert.isTrue(done(), "it never happened");
+  });
+
 it.effect(
   "an issue opened in triage starts a run once, through a restart, and its comment is posted once",
   () =>
@@ -491,39 +462,35 @@ it.effect(
       const { boot, storage } = yield* harness(tracker.service);
       yield* at("2026-12-23T09:00:00Z");
       yield* automationWith(triage("Todo")).pipe(Effect.provide(storage));
-      const sweepUntil = (done: () => boolean) =>
-        Effect.gen(function* () {
-          const workflows = yield* Workflows.Workflows;
-          while (!done()) {
-            yield* workflows.sweep;
-            yield* TestClock.adjust("1 minute");
-          }
-        });
       yield* boot(
         Effect.gen(function* () {
-          const workflows = yield* Workflows.Workflows;
           // The first look only notes when it looked: what was there already starts nothing.
-          yield* workflows.sweep;
-          tracker.issues.push(issueAt("52", "2026-12-23T09:00:30Z", "Triage"));
-          tracker.issues.push(issueAt("53", "2026-12-23T09:00:40Z", "Backlog"));
+          yield* (yield* AutomationRuns.AutomationRuns).sweep;
+          tracker.issues.push(issueOf({ key: "52", createdAt: "2026-12-23T09:00:30Z" }));
+          tracker.issues.push(
+            issueOf({ key: "53", createdAt: "2026-12-23T09:00:40Z", state: "Backlog" }),
+          );
           yield* sweepUntil(() => tracker.states.length > 0);
-          // The comment is there already, as after a cut between posting it and the journal.
-          yield* workflows.sweep;
         }),
       );
       yield* boot(
         Effect.gen(function* () {
           const workflows = yield* Workflows.Workflows;
-          yield* workflows.sweep;
+          yield* (yield* AutomationRuns.AutomationRuns).sweep;
           yield* TestClock.adjust("2 minutes");
-          yield* workflows.sweep;
-          const runs = yield* workflows.list({ status: "completed" });
-          assert.lengthOf(runs, 1);
-          const skipped = yield* workflows.list({ status: "skipped" });
-          assert.lengthOf(skipped, 1, "the issue in Backlog is not one the trigger asked for");
+          yield* (yield* AutomationRuns.AutomationRuns).sweep;
+          assert.lengthOf(yield* workflows.list({ status: "completed" }), 1);
+          assert.lengthOf(
+            yield* workflows.list({ status: "skipped" }),
+            0,
+            "the issue in Backlog starts no run at all",
+          );
         }),
       );
-      assert.deepStrictEqual(tracker.comments, ["Pouvez-vous préciser ?"]);
+      assert.deepStrictEqual(
+        (tracker.issueComments.get(issueUrl("52")) ?? []).map((comment) => comment.body),
+        ["Pouvez-vous préciser ?"],
+      );
       assert.deepStrictEqual(tracker.states, ["Todo"]);
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
@@ -537,14 +504,237 @@ it.effect("a state the tracker no longer has pauses the run with its name", () =
     yield* boot(
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
-        yield* workflows.sweep;
-        tracker.issues.push(issueAt("60", "2026-12-23T09:00:30Z", "Triage"));
-        while ((yield* workflows.list({ status: "paused" })).length === 0) {
+        yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        tracker.issues.push(issueOf({ key: "60", createdAt: "2026-12-23T09:00:30Z" }));
+        const paused = () => workflows.list({ status: "paused" });
+        let found = yield* paused();
+        for (let tries = 0; found.length === 0 && tries < 10; tries++) {
           yield* TestClock.adjust("1 minute");
-          yield* workflows.sweep;
+          yield* (yield* AutomationRuns.AutomationRuns).sweep;
+          found = yield* paused();
         }
+        assert.include(found[0]?.detail ?? "", '"Done" no longer exists');
+      }),
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+/** One step on the issue a run is started by hand for. */
+const onIssue = (each: AutomationGraph["steps"][number]): AutomationGraph => ({
+  trigger: { type: "manual" },
+  steps: [each],
+  links: [{ from: "trigger", to: each.id }],
+});
+
+/** A run of the only automation, started on this item as a trigger would. */
+const startOn = (trigger: Record<string, string>, key: string) =>
+  Effect.gen(function* () {
+    const { automations } = yield* (yield* Automations.Automations).list;
+    return yield* (yield* Workflows.Workflows).start(
+      Automations.workflowName(automations[0]!.id),
+      { trigger },
+      { idempotencyKey: key, version: 1 },
+    );
+  });
+
+/** A run stopped once after its write, then resumed: what it wrote before counts. */
+const cutThenResumed = (tracker: ReturnType<typeof fakeTracker>, trigger: Record<string, string>) =>
+  Effect.gen(function* () {
+    const workflows = yield* Workflows.Workflows;
+    tracker.cut.afterNextWrite = true;
+    const { runId } = yield* startOn(trigger, "cut");
+    yield* workflows.waitFor(runId, (run) => run.status === "paused");
+    yield* workflows.resume(runId);
+    return yield* workflows.waitFor(runId, (run) => run.endedAt !== null);
+  });
+
+it.effect("a comment is posted once after a cut, though an old one says the same", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.issues.push(issueOf({ key: "70", createdAt: "2026-12-22T09:00:00Z" }));
+    // The same words, by the same account, from another day: not this step's.
+    tracker.issueComments.set(issueUrl("70"), [
+      {
+        id: "old",
+        author: { login: VIEWER, name: null, avatarUrl: null },
+        body: "Merci !",
+        createdAt: "2026-12-22T10:00:00.000Z",
+        url: null,
+      },
+    ]);
+    yield* automationWith(
+      onIssue({
+        id: "thanks",
+        title: "",
+        type: "issue",
+        action: "comment",
+        project: "project-1",
+        issue: fromTrigger,
+        body: text("Merci !"),
+      }),
+    ).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const ended = yield* cutThenResumed(tracker, { url: issueUrl("70") });
+        assert.strictEqual(ended.status, "completed");
+      }),
+    );
+    assert.deepStrictEqual(
+      (tracker.issueComments.get(issueUrl("70")) ?? []).map((comment) => comment.id),
+      ["old", "VEL-70-2"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("an issue is created once after a cut, and starts no automation", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    // It files an issue in the very project it watches.
+    yield* automationWith({
+      trigger: { type: "issueOpened", project: "project-1" },
+      steps: [
+        {
+          id: "file",
+          title: "",
+          type: "issue",
+          action: "create",
+          project: "project-1",
+          issueTitle: text("Suivi"),
+        },
+      ],
+      links: [{ from: "trigger", to: "file" }],
+    }).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows.Workflows;
+        yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        tracker.cut.afterNextWrite = true;
+        tracker.issues.push(issueOf({ key: "80", createdAt: "2026-12-23T09:00:30Z" }));
+        yield* sweepUntil(() => tracker.issues.length > 1);
         const [run] = yield* workflows.list({ status: "paused" });
-        assert.include(run?.detail ?? "", '"Done" no longer exists');
+        yield* workflows.resume(run!.runId);
+        yield* workflows.waitFor(run!.runId, (each) => each.endedAt !== null);
+        // Ten more minutes: what it created starts nothing.
+        for (let minute = 0; minute < 10; minute++) {
+          yield* TestClock.adjust("1 minute");
+          yield* (yield* AutomationRuns.AutomationRuns).sweep;
+        }
+        assert.lengthOf(yield* workflows.list(), 1);
+      }),
+    );
+    assert.deepStrictEqual(
+      tracker.issues.map((issue) => issue.title),
+      ["Issue 80", "Suivi"],
+    );
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect("a pull request comment is posted once after a cut", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    tracker.pullRequests.push(pullRequestOf({ number: 7, createdAt: "2026-12-23T08:00:00Z" }));
+    yield* automationWith(
+      onIssue({
+        id: "note",
+        title: "",
+        type: "pullRequest",
+        action: "comment",
+        project: "project-1",
+        pullRequest: fromTrigger,
+        body: text("Relu."),
+      }),
+    ).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const ended = yield* cutThenResumed(tracker, {
+          url: "https://github.com/acme/web/pull/7",
+        });
+        assert.strictEqual(ended.status, "completed");
+      }),
+    );
+    assert.lengthOf(tracker.pullRequestComments.get("https://github.com/acme/web/pull/7") ?? [], 1);
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+const mergeAfterApproval: AutomationGraph = {
+  trigger: { type: "manual" },
+  steps: [
+    { id: "ok", title: "", type: "approval", question: text("Fusionner ?") },
+    {
+      id: "merge",
+      title: "",
+      type: "pullRequest",
+      action: "merge",
+      project: "project-1",
+      pullRequest: fromTrigger,
+    },
+  ],
+  links: [
+    { from: "trigger", to: "ok" },
+    { from: "ok", to: "merge", branch: "yes" },
+  ],
+};
+
+it.effect("a merge takes the commit the owner approved, and refuses once more came", () =>
+  Effect.gen(function* () {
+    const tracker = fakeTracker();
+    const { boot, storage } = yield* harness(tracker.service);
+    yield* at("2026-12-23T09:00:00Z");
+    const pullRequest = pullRequestOf({
+      number: 7,
+      createdAt: "2026-12-23T08:00:00Z",
+      headSha: "aaaaaaa1111111",
+    });
+    tracker.pullRequests.push(pullRequest);
+    yield* automationWith(mergeAfterApproval).pipe(Effect.provide(storage));
+    yield* boot(
+      Effect.gen(function* () {
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const workflows = yield* Workflows.Workflows;
+        let started = 0;
+        const approveOnce = Effect.gen(function* () {
+          started += 1;
+          const { runId } = yield* startOn({ url: pullRequest.url }, `merge-${started}`);
+          const list = yield* inboxWhen((each) =>
+            each.items.some((item) => item.runId === runId && item.kind === "approval"),
+          );
+          const asked = list.items.find((item) => item.runId === runId);
+          yield* workflows.waitFor(runId, (run) => run.status === "waiting");
+          return { runId, asked };
+        });
+
+        const first = yield* approveOnce;
+        assert.deepStrictEqual(first.asked?.kind === "approval" ? first.asked.merges : null, [
+          { url: pullRequest.url, name: "acme/web#7", headSha: "aaaaaaa1111111" },
+        ]);
+        yield* runs.answer(
+          { id: first.asked!.id, approve: true },
+          { label: "test", sessionId: "s" },
+        );
+        assert.strictEqual(
+          (yield* workflows.waitFor(first.runId, (run) => run.endedAt !== null)).status,
+          "completed",
+        );
+        assert.deepStrictEqual(tracker.merged, [
+          { url: pullRequest.url, headSha: "aaaaaaa1111111" },
+        ]);
+
+        // A push lands between the question and the answer: nothing merges.
+        const second = yield* approveOnce;
+        tracker.pullRequests[0] = { ...pullRequest, headSha: "bbbbbbb2222222" };
+        yield* runs.answer(
+          { id: second.asked!.id, approve: true },
+          { label: "test", sessionId: "s" },
+        );
+        const stopped = yield* workflows.waitFor(second.runId, (run) => run.status === "paused");
+        assert.include(stopped.detail ?? "", "New commits reached");
+        assert.lengthOf(tracker.merged, 1);
       }),
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),

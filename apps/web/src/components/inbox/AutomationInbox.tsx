@@ -154,6 +154,13 @@ export function AutomationInboxDetail(props: {
           <h2 className="text-lg font-semibold">
             {item.kind === "approval" ? item.question : item.text}
           </h2>
+          {item.kind === "approval"
+            ? (item.merges ?? []).map((merge) => (
+                <p key={merge.url} className="text-sm text-muted-foreground">
+                  {gt`Merges ${{ name: merge.name }} at commit ${{ commit: merge.headSha.slice(0, 7) }}, and no later one.`}
+                </p>
+              ))
+            : null}
           {item.kind === "approval" && item.outcome === null && item.deadline !== null ? (
             <p className="text-sm text-muted-foreground">
               {gt`Without an answer by ${{ deadline: formatDateTimeTimestamp(item.deadline, timestampFormat) }}, the automation decides by itself.`}

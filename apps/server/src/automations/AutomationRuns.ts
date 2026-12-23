@@ -36,11 +36,13 @@ import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
 import { nextScheduledRunAt } from "../scheduledTasks/Schedule.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as Automations from "./Automations.ts";
+import { filterMismatch } from "./automationWorkflow.ts";
 
 type RunError = Automations.AutomationError | AutomationPausedError | AutomationRunError;
 
@@ -97,6 +99,16 @@ const MISSED_AT_MOST = Duration.hours(12);
 export const QUEUED_AT_MOST = 20;
 /** Rows of starts that did not happen kept per automation. */
 const EVENTS_KEPT = 50;
+/** How often a project is read for new issues or pull requests. */
+const LOOK_EVERY = Duration.minutes(1);
+/**
+ * Projects read in one sweep at most, those read longest ago first, so a restart spreads its reads.
+ * ponytail: past six projects each one is read less often than every minute; read in parallel
+ * if that matters.
+ */
+const READS_PER_SWEEP = 3;
+/** The newest items one read looks at. */
+const LOOK_AT_MOST = 50;
 
 const isValidTimeZone = (zone: string) => Option.isSome(DateTime.zoneMakeNamed(zone));
 
@@ -177,6 +189,14 @@ const decodeScheduleRows = Schema.decodeUnknownEffect(Schema.Array(ScheduleRow))
 const RunRow = Schema.Struct({ runId: Schema.String });
 const decodeRunRows = Schema.decodeUnknownEffect(Schema.Array(RunRow));
 
+const jsonObjectOf = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+
+interface Watched {
+  readonly kind: "issues" | "pullRequests";
+  readonly project: string;
+  readonly versions: Array<Automations.RunnableVersion>;
+}
+
 const storageFailed = (cause: SqlError.SqlError | Schema.SchemaError) =>
   new AutomationStorageError({ operation: "write", cause });
 
@@ -187,6 +207,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
   const inbox = yield* AutomationInbox.AutomationInbox;
   const workflows = yield* Workflows.Workflows;
   const definitions = yield* WorkflowDefinitions;
+  const forge = yield* WorkflowForge;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
 
@@ -347,10 +368,98 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (next !== null) yield* setNext(version.id, triggerKey, next);
   });
 
+  /** Starts, for one project's new items, the automations that watch it and want them. */
+  const lookAt = Effect.fn("AutomationRuns.lookAt")(function* (
+    watched: Watched,
+    now: DateTime.Utc,
+  ) {
+    const nowIso = DateTime.formatIso(now);
+    const since = new Map<AutomationId, string>();
+    for (const version of watched.versions) {
+      since.set(version.id, yield* inbox.watchingSince(version.id, nowIso));
+    }
+    const listed =
+      watched.kind === "issues"
+        ? yield* forge.issues.list({
+            project: watched.project,
+            state: "all",
+            sort: "created",
+            limit: LOOK_AT_MOST,
+          })
+        : yield* forge.pullRequests.list({
+            project: watched.project,
+            state: "all",
+            limit: LOOK_AT_MOST,
+          });
+    const oldest = [...since.values()].toSorted()[0] ?? nowIso;
+    const fresh = listed
+      .filter((item) => item.createdAt > oldest)
+      .toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
+    const created = yield* inbox.createdAmong(fresh.map((item) => item.url));
+    for (const version of watched.versions) {
+      const trigger = version.graph.trigger;
+      const from = since.get(version.id) ?? nowIso;
+      let upTo = from;
+      for (const item of fresh) {
+        if (item.createdAt <= from) continue;
+        const fired = Option.getOrElse(jsonObjectOf(item), () => ({ url: item.url }));
+        if (created.has(item.url)) {
+          yield* noted(version.id, "skipped", `An automation created ${item.url}: it starts none.`);
+        } else if (trigger !== null && filterMismatch(trigger, fired) === null) {
+          // Not started, it is looked at again the next time.
+          const started = yield* fire(version, fired, `opened:${version.id}:${item.url}`).pipe(
+            Effect.as(true),
+            Effect.catchCause((cause) =>
+              Effect.as(Effect.logWarning("A new item did not start its automation", cause), false),
+            ),
+          );
+          if (!started) break;
+        }
+        upTo = item.createdAt;
+      }
+      if (upTo !== from) yield* inbox.lookedUpTo(version.id, upTo);
+    }
+  });
+
+  const readAt = new Map<string, number>();
+  /** Reads each watched project once a minute, shared by every automation watching it. */
+  const watch = Effect.fn("AutomationRuns.watch")(function* (now: DateTime.Utc) {
+    const watched = new Map<string, Watched>();
+    for (const version of yield* automations.startingOn(["issueOpened", "pullRequestOpened"])) {
+      const trigger = version.graph.trigger;
+      if (trigger?.type !== "issueOpened" && trigger?.type !== "pullRequestOpened") continue;
+      if (trigger.project === undefined) continue;
+      const kind = trigger.type === "issueOpened" ? "issues" : "pullRequests";
+      const key = `${kind}:${trigger.project}`;
+      const group = watched.get(key) ?? { kind, project: trigger.project, versions: [] };
+      group.versions.push(version);
+      watched.set(key, group);
+    }
+    const at = DateTime.toEpochMillis(now);
+    const due = [...watched.keys()]
+      .filter((key) => at - (readAt.get(key) ?? 0) >= Duration.toMillis(LOOK_EVERY))
+      .toSorted((left, right) => (readAt.get(left) ?? 0) - (readAt.get(right) ?? 0))
+      .slice(0, READS_PER_SWEEP);
+    for (const key of due) {
+      readAt.set(key, at);
+      const group = watched.get(key);
+      if (group === undefined) continue;
+      yield* lookAt(group, now).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("A project could not be read for new items", { key, cause }),
+        ),
+      );
+    }
+  });
+
   const sweep = Effect.gen(function* () {
-    // Off, every automation forgets when it was next due, in the database, so turned on again,
-    // after a restart or not, it counts from then: what was missed while off stays missed.
-    if (!(yield* isOn)) return yield* sql`DELETE FROM automation_schedules`;
+    // Off, every automation forgets when it was next due and since when it looks at new items,
+    // in the database, so turned on again, after a restart or not, it counts from then: what was
+    // missed or came in while off starts nothing.
+    if (!(yield* isOn)) {
+      yield* inbox.forgetWatch(null);
+      return yield* sql`DELETE FROM automation_schedules`;
+    }
     const now = yield* DateTime.now;
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
     const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
@@ -365,7 +474,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
-    for (const version of yield* automations.scheduled) {
+    yield* watch(now);
+    for (const version of yield* automations.startingOn(["time", "interval"])) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("An automation's schedule did not run", { id: version.id, cause }),
@@ -426,6 +536,8 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     setEnabled: Effect.fn("AutomationRuns.setEnabled")(function* (input) {
       const automation = yield* automations.setEnabled(input);
       if (input.enabled) return automation;
+      // Turned on again, it looks at new items from then: what came in while paused starts nothing.
+      yield* inbox.forgetWatch(input.id);
       // Paused, it starts nothing more: the runs waiting their turn are stopped, and say so. The
       // one going on goes to its end.
       const queued = yield* sql`
@@ -447,7 +559,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
       const automation = yield* automations.get(input);
       const problems = serverProblems(automation.draft.graph, yield* workflowNames, mayRunCode);
       if (problems.length > 0) return yield* new AutomationGraphError({ problems });
-      return yield* automations.publish(input);
+      const published = yield* automations.publish(input);
+      // A new version may watch another project: it looks from now, not from the last version.
+      yield* inbox.forgetWatch(input.id);
+      return published;
     }),
 
     delete: Effect.fn("AutomationRuns.delete")(function* (input) {

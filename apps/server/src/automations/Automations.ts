@@ -66,8 +66,10 @@ export class Automations extends Context.Service<
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
     readonly runnable: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
-    /** The newest version of each automation that is on and starts at a time or an interval. */
-    readonly scheduled: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    /** The newest version of each automation that is on and starts on one of these triggers. */
+    readonly startingOn: (
+      triggers: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
   }
@@ -337,12 +339,8 @@ const make = Effect.gen(function* () {
           sql`DELETE FROM automation_schedules WHERE automation_id = ${input.id}`,
         ),
       );
-      // Only an event the engine looks for itself changes what it runs; a time or a hand start
-      // is decided before a run starts.
-      const updated = yield* read(input.id);
-      const listens = updated.published?.trigger?.type;
-      if (listens === "issueOpened" || listens === "pullRequestOpened") yield* announce;
-      return updated;
+      // What starts a run is decided before it starts: the engine runs the same versions.
+      return yield* read(input.id);
     }),
 
     delete: Effect.fn("Automations.delete")(function* (input) {
@@ -386,7 +384,7 @@ const make = Effect.gen(function* () {
       Effect.withSpan("Automations.runnable"),
     ),
 
-    scheduled: Effect.gen(function* () {
+    startingOn: Effect.fn("Automations.startingOn")(function* (triggers: ReadonlyArray<string>) {
       const rows = yield* sql<{
         readonly id: AutomationId;
         readonly name: string;
@@ -398,7 +396,7 @@ const make = Effect.gen(function* () {
         JOIN automation_versions v
           ON v.automation_id = a.automation_id AND v.version = a.published_version
         WHERE a.enabled = 1
-          AND json_extract(v.graph_json, '$.trigger.type') IN ('time', 'interval')
+          AND json_extract(v.graph_json, '$.trigger.type') IN ${sql.in(triggers)}
       `;
       // A version never changes: one read once is read for good.
       const versions: Array<RunnableVersion> = [];
@@ -416,7 +414,7 @@ const make = Effect.gen(function* () {
         });
       }
       return versions;
-    }).pipe(Effect.mapError(readFailed), Effect.withSpan("Automations.scheduled")),
+    }, Effect.mapError(readFailed)),
 
     changes: Stream.fromPubSub(changed),
   });

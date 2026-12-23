@@ -12284,6 +12284,7 @@
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
   "f9069de91ef70184": "A resposta não foi enviada",
+  "35bab78f54133aeb": ["Mescla ", ["name"], " no commit ", ["commit"], ", e nenhum posterior."],
   "0f0751de08d59c6a": ["Sem resposta até ", ["deadline"], ", a automação decide sozinha."],
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "24cb27df6ff1c9fc": "Aprovar",

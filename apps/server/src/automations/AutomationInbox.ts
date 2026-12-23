@@ -1,6 +1,7 @@
 import {
   AutomationId,
   type AutomationInboxItem,
+  AutomationMergePin,
   type AutomationInboxList,
   AutomationStorageError,
 } from "@yunoo/contracts";
@@ -24,6 +25,7 @@ export type InboxEntry =
       readonly approveLabel: string;
       readonly refuseLabel: string;
       readonly deadline: string | null;
+      readonly merges?: ReadonlyArray<AutomationMergePin>;
     };
 
 export type ApprovalOutcome = "approved" | "refused" | "expired" | "cancelled";
@@ -77,6 +79,32 @@ export class AutomationInbox extends Context.Service<
     readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
     /** The list now, then again after every change. */
     readonly list: Stream.Stream<AutomationInboxList, AutomationStorageError>;
+    /** Notes an item a run created, so it starts no automation. */
+    readonly created: (input: {
+      readonly url: string;
+      readonly automationId: AutomationId;
+      readonly runId: string;
+    }) => Effect.Effect<void, AutomationStorageError>;
+    /** Which of these addresses a run created. */
+    readonly createdAmong: (
+      urls: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlySet<string>, AutomationStorageError>;
+    /**
+     * Since when an automation that starts on new items looks at them: the first call sets it to
+     * `now`, so what came before, or while it was off, starts nothing.
+     */
+    readonly watchingSince: (
+      automationId: AutomationId,
+      now: string,
+    ) => Effect.Effect<string, AutomationStorageError>;
+    readonly lookedUpTo: (
+      automationId: AutomationId,
+      at: string,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Forgets since when one automation, or every one, looks: it starts over from then. */
+    readonly forgetWatch: (
+      automationId: AutomationId | null,
+    ) => Effect.Effect<void, AutomationStorageError>;
   }
 >()("yunoo/automations/AutomationInbox") {}
 
@@ -90,6 +118,7 @@ const Entry = Schema.Union([
     approveLabel: Schema.String,
     refuseLabel: Schema.String,
     deadline: Schema.NullOr(Schema.String),
+    merges: Schema.optionalKey(Schema.Array(AutomationMergePin)),
   }),
 ]);
 const EntryJson = Schema.fromJsonString(Entry);
@@ -128,6 +157,7 @@ const toItem = (row: typeof Row.Type): AutomationInboxItem => {
         refuseLabel: row.body.refuseLabel,
         deadline: row.body.deadline,
         outcome: row.outcome,
+        ...(row.body.merges === undefined ? {} : { merges: row.body.merges }),
       };
 };
 
@@ -242,6 +272,41 @@ const make = Effect.gen(function* () {
           )
       `.pipe(Effect.mapError(failed("write")));
       yield* tell;
+    }),
+    created: Effect.fn("AutomationInbox.created")(function* (input) {
+      yield* sql`
+        INSERT INTO automation_created (url, automation_id, run_id, created_at)
+        VALUES (${input.url}, ${input.automationId}, ${input.runId}, ${yield* nowIso})
+        ON CONFLICT (url) DO NOTHING
+      `.pipe(Effect.mapError(failed("write")));
+    }),
+    createdAmong: Effect.fn("AutomationInbox.createdAmong")(function* (urls) {
+      if (urls.length === 0) return new Set<string>();
+      const rows = yield* sql<{ readonly url: string }>`
+        SELECT url FROM automation_created WHERE url IN ${sql.in(urls)}
+      `.pipe(Effect.mapError(failed("read")));
+      return new Set(rows.map((row) => row.url));
+    }),
+    watchingSince: Effect.fn("AutomationInbox.watchingSince")(function* (automationId, now) {
+      const rows = yield* sql<{ readonly since: string }>`
+        INSERT INTO automation_watches (automation_id, since) VALUES (${automationId}, ${now})
+        ON CONFLICT (automation_id) DO UPDATE SET since = automation_watches.since
+        RETURNING since
+      `.pipe(Effect.mapError(failed("write")));
+      return rows[0]?.since ?? now;
+    }),
+    lookedUpTo: Effect.fn("AutomationInbox.lookedUpTo")(function* (automationId, at) {
+      yield* sql`
+        UPDATE automation_watches SET since = ${at}
+        WHERE automation_id = ${automationId} AND since < ${at}
+      `.pipe(Effect.mapError(failed("write")));
+    }),
+    forgetWatch: Effect.fn("AutomationInbox.forgetWatch")(function* (automationId) {
+      yield* (
+        automationId === null
+          ? sql`DELETE FROM automation_watches`
+          : sql`DELETE FROM automation_watches WHERE automation_id = ${automationId}`
+      ).pipe(Effect.mapError(failed("write")));
     }),
     // Subscribed before the first read, so a change in between is not missed.
     list: Stream.unwrap(

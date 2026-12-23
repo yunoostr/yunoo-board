@@ -10,11 +10,13 @@ import { TestClock } from "effect/testing";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import { WorkflowForge } from "../workflows/WorkflowForge.ts";
 import { WorkflowDefinitions } from "../workflows/WorkflowRuntime.ts";
 import * as Workflows from "../workflows/Workflows.ts";
 import * as AutomationInbox from "./AutomationInbox.ts";
 import * as AutomationRuns from "./AutomationRuns.ts";
 import * as Automations from "./Automations.ts";
+import { fakeTracker, issueOf, pullRequestOf } from "./testing/fakeTracker.ts";
 
 interface Started {
   readonly key: string;
@@ -23,6 +25,7 @@ interface Started {
 
 const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = {}) {
   const started: Array<Started> = [];
+  const tracker = fakeTracker();
   const settings = ServerSettings.layerTest({ automationsEnabled: options.on ?? true });
   const layer = AutomationRuns.layerTest.pipe(
     Layer.provideMerge(Layer.mergeAll(Automations.layer, AutomationInbox.layer)),
@@ -36,11 +39,12 @@ const setup = Effect.fnUntraced(function* (options: { readonly on?: boolean } = 
       }),
     ),
     Layer.provide(Layer.mock(WorkflowDefinitions)({})),
+    Layer.provide(Layer.succeed(WorkflowForge, tracker.service)),
     Layer.provideMerge(settings),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provideMerge(SqlitePersistence.layerMemory),
   );
-  return { started, layer };
+  return { started, tracker, layer };
 });
 
 const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(iso)));
@@ -213,6 +217,138 @@ describe("AutomationRuns", () => {
         yield* at("2026-12-24T08:00:10.000Z");
         yield* runs.sweep;
         assert.lengthOf(started, 1);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+});
+
+const opened = (project: string): AutomationGraph["trigger"] => ({
+  type: "issueOpened",
+  project,
+  state: "Triage",
+});
+
+describe("new issues and pull requests", () => {
+  it.effect("start nothing that came in while off, or while paused, and only what matches", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        yield* at("2026-12-23T09:00:00.000Z");
+        tracker.issues.push(issueOf({ key: "1", createdAt: "2026-12-23T08:00:00.000Z" }));
+        const id = yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        assert.lengthOf(started, 0, "what was there before starts nothing");
+
+        // Labs off: what comes in meanwhile starts nothing once it is back on.
+        yield* settings.updateSettings({ automationsEnabled: false });
+        yield* runs.sweep;
+        yield* at("2026-12-23T09:05:00.000Z");
+        tracker.issues.push(issueOf({ key: "2", createdAt: "2026-12-23T09:04:00.000Z" }));
+        yield* settings.updateSettings({ automationsEnabled: true });
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+
+        // Paused, then resumed: the same.
+        yield* runs.setEnabled({ id, enabled: false });
+        yield* at("2026-12-23T09:10:00.000Z");
+        tracker.issues.push(issueOf({ key: "3", createdAt: "2026-12-23T09:09:00.000Z" }));
+        yield* runs.setEnabled({ id, enabled: true });
+        yield* runs.sweep;
+        assert.lengthOf(started, 0);
+
+        // On: a new one in triage starts it, one in the backlog does not, and starts no run either.
+        yield* at("2026-12-23T09:12:00.000Z");
+        tracker.issues.push(issueOf({ key: "4", createdAt: "2026-12-23T09:11:00.000Z" }));
+        tracker.issues.push(
+          issueOf({ key: "5", createdAt: "2026-12-23T09:11:30.000Z", state: "Backlog" }),
+        );
+        yield* runs.sweep;
+        yield* at("2026-12-23T09:14:00.000Z");
+        yield* runs.sweep;
+        assert.deepStrictEqual(
+          started.map((run) => run.key),
+          [`opened:${id}:https://linear.app/atelier/issue/VEL-4`],
+        );
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("read each project once a minute for all who watch it, a few at a time", () =>
+    Effect.gen(function* () {
+      const { tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        // Two on the same project, and four more projects.
+        yield* automationWith(opened("project-1"));
+        yield* automationWith(opened("project-1"));
+        for (const project of ["project-2", "project-3", "project-4", "project-5"]) {
+          yield* automationWith(opened(project));
+        }
+        // Just started, as after a restart: a few projects now, the others on the next sweeps.
+        yield* runs.sweep;
+        assert.lengthOf(tracker.listings, 3);
+        yield* at("2026-12-23T09:00:30.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(tracker.listings, 5);
+        assert.lengthOf(new Set(tracker.listings), 5, "one read per project");
+        // Within the minute, nothing is read again.
+        yield* at("2026-12-23T09:00:50.000Z");
+        yield* runs.sweep;
+        assert.lengthOf(tracker.listings, 5);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("never start on what an automation created, and say so once", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        const inbox = yield* AutomationInbox.AutomationInbox;
+        const sql = yield* SqlClient.SqlClient;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith(opened("project-1"));
+        yield* runs.sweep;
+        const made = issueOf({ key: "9", createdAt: "2026-12-23T09:00:30.000Z" });
+        tracker.issues.push(made);
+        yield* inbox.created({ url: made.url, automationId: id, runId: "run-0" });
+        for (const minute of ["01", "02", "03"]) {
+          yield* at(`2026-12-23T09:${minute}:00.000Z`);
+          yield* runs.sweep;
+        }
+        assert.lengthOf(started, 0);
+        const noted = yield* sql<{ readonly kind: string; readonly count: number }>`
+          SELECT kind, count FROM automation_events
+        `;
+        assert.deepStrictEqual(noted, [{ kind: "skipped", count: 1 }]);
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("start on a pull request opened in the project", () =>
+    Effect.gen(function* () {
+      const { started, tracker, layer } = yield* setup();
+      yield* Effect.gen(function* () {
+        yield* runMigrations();
+        const runs = yield* AutomationRuns.AutomationRuns;
+        yield* at("2026-12-23T09:00:00.000Z");
+        const id = yield* automationWith({ type: "pullRequestOpened", project: "project-1" });
+        yield* runs.sweep;
+        tracker.pullRequests.push(
+          pullRequestOf({ number: 7, createdAt: "2026-12-23T09:00:30.000Z" }),
+        );
+        yield* at("2026-12-23T09:01:00.000Z");
+        yield* runs.sweep;
+        assert.deepStrictEqual(
+          started.map((run) => run.key),
+          [`opened:${id}:https://github.com/acme/web/pull/7`],
+        );
       }).pipe(Effect.provide(layer));
     }),
   );

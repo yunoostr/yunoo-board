@@ -155,6 +155,7 @@ const make = Effect.fn("WorkflowEngine.make")(function* (
       listPage: plain(trackers.pullRequests.listPage),
       read: plain(trackers.pullRequests.read),
       comment: plain(trackers.pullRequests.comment),
+      comments: plain(trackers.pullRequests.comments),
       label: plain(trackers.pullRequests.label),
       act: plain(trackers.pullRequests.act),
     },
