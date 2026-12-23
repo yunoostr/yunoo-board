@@ -158,13 +158,22 @@ issued URL remains valid until it expires even if the session or grant is revoke
 
 The Composio key opens every app the user connected to Composio
 ([`ComposioKeyStore.ts`](../../apps/server/src/composio/ComposioKeyStore.ts)). On macOS it lives in
-the keychain, in an item tied to the code signature of the program that wrote it: updates of the
-same signed program keep access, and another program, the `security` command included, is refused
-without a prompt. When the keychain is locked or missing, as on a Mac nobody is logged in to, the
-key goes to the server's secret files instead and moves into the keychain at the next read that can
-write it, leaving no copy. On Windows and Linux it always lives in those files (mode 600 in a 700
-directory): their vaults hand a secret to any program of the session, so they would protect it no
-better. The key never goes into a log, a settings backup or an environment variable.
+the keychain, in an item named after the data directory's real path and tied to the code signature
+of the program that wrote it: updates of the same signed program keep access, and another program,
+the `security` command included, is refused without a prompt. Keychain calls run off the main
+thread and give up after five seconds. Whenever the keychain cannot take the key (locked, missing,
+refusing Yunoo, silent, or its library not loading), the key goes to the server's secret files
+instead, and moves into the keychain at the next read that can write it, leaving no copy. The
+store reports which of those states the keychain is in, and runs one operation at a time, so a read
+never undoes a removal.
+
+On Windows and Linux the key always lives in those files: their vaults hand a secret to any program
+of the session, so they would protect it no better. On Linux the file is mode 600 in a 700
+directory. On Windows, where those modes do not apply, what protects it is the access list of the
+user's profile folder, which holds the data directory: the user, administrators and the system.
+Secret files are created with their final permissions, and a temporary file a crash leaves behind
+is removed at the next start. The key never goes into a log, a settings backup or an environment
+variable.
 
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. It keeps none of a
@@ -175,8 +184,9 @@ network.
 None of this is a boundary against a program of the same OS user that sets out to get the key, and
 agent commands run as that user. What the server does close:
 
-- It starts with `--disable-sigusr1` (desktop backend, the `yunoo` executable and WSL), so a
-  signal no longer opens Node's inspector to any program of that user.
+- It starts with `--disable-sigusr1` (desktop backend, the `yunoo` executable, the `yunoo`
+  command the app installs, and WSL), so a signal no longer opens Node's inspector to any program
+  of that user.
 - It removes its own secrets (`YUNOO_DEV_AUTH_TOKEN`, `YUNOO_EXPO_ACCESS_TOKEN`) from the
   environment its children inherit, and reads them from a snapshot.
 

@@ -91,6 +91,7 @@ class FakeComposio {
     read: Effect.sync(() => Option.fromNullishOr(this.key)),
     write: () => Effect.void,
     remove: Effect.void,
+    keychain: Effect.succeed("none"),
   });
 }
 
