@@ -4,6 +4,8 @@ import * as NodeFS from "node:fs";
 import { getConfig } from "expo/config";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { YUNOO_DARK_THEME_COLORS, YUNOO_LIGHT_THEME_COLORS } from "@yunoo/shared/themePalettes";
+
 import easJson from "./eas.json";
 
 // Keep config parsing independent of local env files and build credentials.
@@ -219,5 +221,20 @@ it("leaves the push capability out of a Personal Team build", async () => {
   expect(notificationsPlugin(config)).toEqual([
     "expo-notifications",
     expect.objectContaining({ enableRemoteNotifications: false }),
+  ]);
+});
+
+it("paints the splash screen in the app's screen color", () => {
+  vi.stubEnv("APP_VARIANT", "development");
+  const { exp } = getConfig(import.meta.dirname, { skipSDKVersionRequirement: true });
+  const splash = exp.plugins?.find(
+    (plugin) => Array.isArray(plugin) && plugin[0] === "expo-splash-screen",
+  );
+  expect(splash).toEqual([
+    "expo-splash-screen",
+    {
+      backgroundColor: YUNOO_LIGHT_THEME_COLORS.canvas,
+      dark: { backgroundColor: YUNOO_DARK_THEME_COLORS.canvas },
+    },
   ]);
 });

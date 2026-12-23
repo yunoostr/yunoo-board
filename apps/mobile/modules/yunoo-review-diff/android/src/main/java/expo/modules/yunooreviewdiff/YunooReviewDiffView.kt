@@ -588,11 +588,11 @@ internal data class DiffTheme(
   companion object {
     fun fallback(scheme: String): DiffTheme = if (scheme == "dark") {
       DiffTheme(
-        background = Color.rgb(20, 22, 25),
-        text = Color.rgb(236, 238, 240),
-        mutedText = Color.rgb(153, 160, 170),
-        headerBackground = Color.rgb(26, 29, 33),
-        border = Color.rgb(52, 57, 64),
+        background = Color.rgb(33, 34, 38),
+        text = Color.rgb(236, 236, 240),
+        mutedText = Color.rgb(163, 164, 173),
+        headerBackground = Color.rgb(33, 34, 38),
+        border = Color.rgb(60, 61, 64),
         hunkBackground = Color.rgb(7, 31, 40),
         hunkText = Color.rgb(0, 159, 255),
         addBackground = Color.rgb(13, 47, 40),

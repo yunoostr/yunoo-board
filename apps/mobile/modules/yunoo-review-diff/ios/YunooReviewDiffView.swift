@@ -115,11 +115,11 @@ private struct ReviewDiffNativeTheme {
   private static func fallback(_ scheme: String) -> ReviewDiffNativeTheme {
     if scheme == "dark" {
       return ReviewDiffNativeTheme(
-        background: UIColor(red: 0.07, green: 0.07, blue: 0.07, alpha: 1),
-        text: UIColor(red: 0.90, green: 0.90, blue: 0.90, alpha: 1),
-        mutedText: UIColor(red: 0.52, green: 0.52, blue: 0.52, alpha: 1),
-        headerBackground: UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1),
-        border: UIColor(red: 0.16, green: 0.16, blue: 0.16, alpha: 1),
+        background: UIColor(red: 0.13, green: 0.13, blue: 0.15, alpha: 1),
+        text: UIColor(red: 0.93, green: 0.93, blue: 0.94, alpha: 1),
+        mutedText: UIColor(red: 0.64, green: 0.64, blue: 0.68, alpha: 1),
+        headerBackground: UIColor(red: 0.13, green: 0.13, blue: 0.15, alpha: 1),
+        border: UIColor(red: 0.24, green: 0.24, blue: 0.25, alpha: 1),
         hunkBackground: UIColor(red: 0.03, green: 0.14, blue: 0.18, alpha: 1),
         hunkText: UIColor(red: 0.41, green: 0.82, blue: 1.00, alpha: 1),
         addBackground: UIColor(red: 0.02, green: 0.16, blue: 0.10, alpha: 1),

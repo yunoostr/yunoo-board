@@ -81,11 +81,7 @@ describe("mobile themes", () => {
         themeColorToNativeColor(colors.sidebarForeground),
       );
       expect(variables["--color-primary"]).toBe(themeColorToNativeColor(colors.messageAction));
-      if (themeId !== DEFAULT_MOBILE_THEME_ID) {
-        expect(variables["--color-user-bubble"]).toBe(
-          themeColorToNativeColor(colors.messageSurface),
-        );
-      }
+      expect(variables["--color-user-bubble"]).toBe(themeColorToNativeColor(colors.messageSurface));
       expect(
         contrastRatio(variables["--color-foreground"], variables["--color-screen"]),
       ).toBeGreaterThanOrEqual(4.5);
@@ -193,6 +189,42 @@ describe("mobile themes", () => {
       }
     }
   });
+
+  it.each(MOBILE_THEME_IDS)(
+    "paints %s dark in grays, with cards and menus above the screen",
+    (themeId) => {
+      for (const platform of ["ios", "android"]) {
+        const variables = getMobileThemeRuntimeVariables(themeId, "dark", platform);
+        const screen = variables["--color-screen"];
+        const flat = (role: keyof typeof variables) => flattenThemeColor(variables[role], screen);
+        for (const role of [
+          "--color-screen",
+          "--color-sheet-solid",
+          "--color-drawer",
+          "--color-header",
+          "--color-status-bar",
+          "--color-md-code-bg",
+        ] as const) {
+          expect(
+            contrastRatio(flat(role), "#000000"),
+            `${platform}: ${role} is not black`,
+            // Ardoise's sidebar, its darkest tone, is #18191c (1.19:1); main's #0a0a0a was 1.06:1.
+          ).toBeGreaterThanOrEqual(1.1);
+        }
+        for (const role of [
+          "--color-card",
+          "--color-card-alt",
+          "--color-grouped-card",
+          "--color-glass-surface",
+        ] as const) {
+          expect(
+            relativeLuminance(flat(role)),
+            `${platform}: ${role} above the screen`,
+          ).toBeGreaterThan(relativeLuminance(screen));
+        }
+      }
+    },
+  );
 
   it("migrates one theme choice to both appearances and preserves independent choices", () => {
     expect(resolveMobileThemeIds({ themeId: "grove" })).toEqual({

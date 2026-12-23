@@ -60,6 +60,10 @@
       "types": "./src/mobileTheme.ts",
       "import": "./src/mobileTheme.ts"
     },
+    "./themeColorMath": {
+      "types": "./src/themeColorMath.ts",
+      "import": "./src/themeColorMath.ts"
+    },
     "./themePreview": {
       "types": "./src/themePreview.ts",
       "import": "./src/themePreview.ts"

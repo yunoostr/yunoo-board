@@ -8,11 +8,9 @@ import { msg } from "gt-react";
 import "culori/css";
 import { converter, parse } from "culori/fn";
 import {
-  EMBER_THEME as SHARED_EMBER_THEME,
-  GROVE_THEME as SHARED_GROVE_THEME,
-  IRIS_THEME as SHARED_IRIS_THEME,
-  OCEAN_THEME as SHARED_OCEAN_THEME,
-  YUNOO_CHAT_THEME as SHARED_YUNOO_CHAT_THEME,
+  BUILT_IN_THEMES,
+  TEXT_CONTRAST_TARGET,
+  YUNOO_CHAT_SOURCE,
   YUNOO_LIGHT_THEME_COLORS,
   YUNOO_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
@@ -24,6 +22,19 @@ import {
   type ThemeSyntax,
   type ThemeVariants,
 } from "@yunoo/shared/themePalettes";
+import {
+  formatOklchThemeColor,
+  formatThemeColorNumber,
+  mapThemeOklchToSrgbGamut,
+  solveOklchLightness,
+  themeContrastRatio,
+  themeOklchToRgb,
+  themeRelativeLuminance,
+  themeRgbToHexColor,
+  themeRgbToOklch,
+  type ThemeOklch,
+  type ThemeRgbColor,
+} from "@yunoo/shared/themeColorMath";
 import {
   CONTEXT_CHIP_ACCENTS,
   contextChipColorVariable,
@@ -37,6 +48,15 @@ import { applyThemeCss } from "./themeCss";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 
 export { THEME_COLOR_ROLES };
+export {
+  BUILT_IN_THEMES,
+  EMBER_THEME,
+  GROVE_THEME,
+  IRIS_THEME,
+  OCEAN_THEME,
+  THEME_TEXT_SURFACES,
+  YUNOO_CHAT_THEME,
+} from "@yunoo/shared/themePalettes";
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
 
 export const THEME_FILE_VERSION = 1 as const;
@@ -448,127 +468,14 @@ export function subscribeToCustomThemes(listener: () => void): () => void {
   };
 }
 
-/**
- * The Ardoise grays that index.css paints for the standard theme, translucent tokens flattened
- * onto their surface. The mobile app keeps the shared palette, so only the neutrals and the
- * accent are replaced here.
- */
-const ARDOISE_THEME_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
-  light: {
-    canvas: "#ffffff",
-    chrome: "#ffffff",
-    toolbar: "#ffffff",
-    toolbarForeground: "#18181c",
-    toolbarBorder: "#d2d2d9",
-    toolbarControl: "#ffffff",
-    toolbarControlForeground: "#18181c",
-    toolbarControlHover: "#f3f3f4",
-    surface: "#f5f5f7",
-    surfaceRaised: "#f5f5f7",
-    surfaceOverlay: "#ffffff",
-    text: "#18181c",
-    textMuted: "#5c5d66",
-    border: "#d2d2d9",
-    input: "#d2d2d9",
-    focus: "#2a5cda",
-    accent: "#2a5cda",
-    secondary: "#f5f5f7",
-    secondaryForeground: "#18181c",
-    muted: "#f5f5f7",
-    mutedForeground: "#5c5d66",
-    placeholder: "#63646d",
-    secondaryLabel: "#63646d",
-    iconMuted: "#63646d",
-    warningForeground: "#92400e",
-    update: "#2a5cda",
-    updateForeground: "#2a5cda",
-    accentSurface: "#f3f3f4",
-    accentSurfaceForeground: "#18181c",
-    messageSurface: "#ececf0",
-    messageForeground: "#18181c",
-    messageAction: "#2a5cda",
-    messageActionHover: "#3f6cde",
-    codeBackground: "#ffffff",
-    codeForeground: "#18181c",
-    sidebar: "#efeff2",
-    sidebarForeground: "#18181c",
-    sidebarMutedForeground: "#5c5d66",
-    sidebarControlSurface: "#e3e3e8",
-    sidebarRowHover: "#e4e4e8",
-    sidebarRowActive: "#ffffff",
-    sidebarRowSelected: "#ffffff",
-    sidebarBorder: "#e3e3e8",
-    terminalBackground: "#ffffff",
-    terminalForeground: "#18181c",
-  },
-  dark: {
-    canvas: "#212226",
-    chrome: "#212226",
-    toolbar: "#212226",
-    toolbarForeground: "#ececf0",
-    toolbarBorder: "#3c3d40",
-    toolbarControl: "#2f3036",
-    toolbarControlForeground: "#ececf0",
-    toolbarControlHover: "#2c2d31",
-    surface: "#2a2b30",
-    surfaceRaised: "#2a2b30",
-    surfaceOverlay: "#2f3036",
-    text: "#ececf0",
-    textMuted: "#a3a4ad",
-    border: "#3c3d40",
-    input: "#3c3d40",
-    focus: "#3266e4",
-    accent: "#3266e4",
-    secondary: "#2a2b30",
-    secondaryForeground: "#ececf0",
-    muted: "#2a2b30",
-    mutedForeground: "#a3a4ad",
-    placeholder: "#9a9ba5",
-    secondaryLabel: "#9a9ba5",
-    iconMuted: "#9a9ba5",
-    update: "#3266e4",
-    accentSurface: "#2c2d31",
-    accentSurfaceForeground: "#ececf0",
-    messageSurface: "#303137",
-    messageForeground: "#ececf0",
-    messageAction: "#3266e4",
-    messageActionHover: "#305fd1",
-    codeBackground: "#212226",
-    codeForeground: "#ececf0",
-    sidebar: "#18191c",
-    sidebarForeground: "#ececf0",
-    sidebarMutedForeground: "#a3a4ad",
-    sidebarControlSurface: "#141518",
-    sidebarRowHover: "#242527",
-    sidebarRowActive: "#212226",
-    sidebarRowSelected: "#212226",
-    sidebarBorder: "#28292c",
-    terminalBackground: "#212226",
-    terminalForeground: "#ececf0",
-  },
-};
-
 /** The standard theme as index.css paints it, for solves that measure the page. */
 export function getStandardThemeColors(appearance: ThemeAppearance): ThemeColors {
   if (appearance === "dark") {
-    return (standardDarkThemeColors ??= decodeThemeColors({
-      ...YUNOO_DARK_THEME_COLORS,
-      ...ARDOISE_THEME_COLORS.dark,
-    }));
+    return (standardDarkThemeColors ??= decodeThemeColors(YUNOO_DARK_THEME_COLORS));
   }
-  return (standardLightThemeColors ??= decodeThemeColors({
-    ...YUNOO_LIGHT_THEME_COLORS,
-    ...ARDOISE_THEME_COLORS.light,
-  }));
+  return (standardLightThemeColors ??= decodeThemeColors(YUNOO_LIGHT_THEME_COLORS));
 }
 
-type ThemeRgbColor = {
-  r: number;
-  g: number;
-  b: number;
-};
-
-type ThemeOklch = { L: number; C: number; h: number };
 type ParsedThemeColor = { color: ThemeOklch; alpha: number };
 
 let standardLightThemeColors: ThemeColors | undefined;
@@ -603,17 +510,6 @@ function parseThemeColor(value: unknown): ParsedThemeColor | null {
   };
 }
 
-function formatThemeColorNumber(value: number, precision: number): string {
-  const rounded = Math.abs(value) < 10 ** -precision / 2 ? 0 : value;
-  return rounded.toFixed(precision).replace(/(?:\.0+|(?:(\.[0-9]*?)0+))$/, "$1");
-}
-
-function formatOklchThemeColor(color: ThemeOklch, alpha = 1): string {
-  const normalizedHue = color.C < 0.0000005 ? 0 : ((color.h % 360) + 360) % 360;
-  const body = `${formatThemeColorNumber(color.L, 6)} ${formatThemeColorNumber(color.C, 6)} ${formatThemeColorNumber(normalizedHue, 3)}`;
-  return alpha < 1 ? `oklch(${body} / ${formatThemeColorNumber(alpha, 4)})` : `oklch(${body})`;
-}
-
 export function toCanonicalThemeColor(value: unknown): string | null {
   const parsed = parseThemeColor(value);
   return parsed ? formatOklchThemeColor(parsed.color, parsed.alpha) : null;
@@ -635,16 +531,6 @@ export function themeColorToHex(value: string): string | null {
 function parseThemeRgbColor(value: string, fallback: ThemeRgbColor): ThemeRgbColor {
   const parsed = parseThemeColor(value);
   return parsed ? themeOklchToRgb(parsed.color) : fallback;
-}
-
-function themeRgbToHexColor(color: ThemeRgbColor): string {
-  return `#${[color.r, color.g, color.b]
-    .map((channel) =>
-      Math.round(Math.min(255, Math.max(0, channel)))
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
 }
 
 function themeRgbToThemeColor(color: ThemeRgbColor): string {
@@ -696,114 +582,8 @@ function mixThemeRgbColors(
   };
 }
 
-function themeRelativeLuminance(color: ThemeRgbColor): number {
-  const linearize = (channel: number) => {
-    const normalized = channel / 255;
-    return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
-  };
-
-  return 0.2126 * linearize(color.r) + 0.7152 * linearize(color.g) + 0.0722 * linearize(color.b);
-}
-
-function srgbChannelToLinear(channel: number): number {
-  const c = channel / 255;
-  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-function linearChannelToSrgb(channel: number, round = true): number {
-  const c = channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055;
-  const srgb = Math.min(1, Math.max(0, c)) * 255;
-  return round ? Math.round(srgb) : srgb;
-}
-
-function themeRgbToOklch(color: ThemeRgbColor): ThemeOklch {
-  const r = srgbChannelToLinear(color.r);
-  const g = srgbChannelToLinear(color.g);
-  const b = srgbChannelToLinear(color.b);
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
-  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-  const bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return { L, C: Math.hypot(a, bb), h: (Math.atan2(bb, a) * 180) / Math.PI };
-}
-
-function oklchToRgbUnclamped({ L, C, h }: ThemeOklch): { r: number; g: number; b: number } {
-  const hr = (h * Math.PI) / 180;
-  const a = C * Math.cos(hr);
-  const bb = C * Math.sin(hr);
-  const l = (L + 0.3963377774 * a + 0.2158037573 * bb) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * bb) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * bb) ** 3;
-  return {
-    r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    b: -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  };
-}
-
-function mapThemeOklchToSrgbGamut(color: ThemeOklch): ThemeOklch {
-  const isInGamut = (C: number) => {
-    const linear = oklchToRgbUnclamped({ ...color, C });
-    return [linear.r, linear.g, linear.b].every(
-      (channel) => channel >= -0.0001 && channel <= 1.0001,
-    );
-  };
-  if (isInGamut(color.C)) return color;
-
-  let low = 0;
-  let high = color.C;
-  const chromaResolution = 0.000001;
-  const steps = Math.max(
-    1,
-    Math.ceil(Math.log2(Math.max(color.C, chromaResolution)) - Math.log2(chromaResolution)),
-  );
-  for (let step = 0; step < steps; step += 1) {
-    const mid = (low + high) / 2;
-    if (isInGamut(mid)) low = mid;
-    else high = mid;
-  }
-  return { ...color, C: low };
-}
-
-function themeOklchToRgb(color: ThemeOklch, round = true): ThemeRgbColor {
-  const linear = oklchToRgbUnclamped(mapThemeOklchToSrgbGamut(color));
-  return {
-    r: linearChannelToSrgb(linear.r, round),
-    g: linearChannelToSrgb(linear.g, round),
-    b: linearChannelToSrgb(linear.b, round),
-  };
-}
-
 function themeOklchToThemeColor(color: ThemeOklch): string {
   return formatOklchThemeColor(mapThemeOklchToSrgbGamut(color));
-}
-
-function solveOklchLightness(
-  base: ThemeOklch,
-  against: ReadonlyArray<ThemeRgbColor>,
-  minContrast: number,
-  direction: "lighter" | "darker",
-): ThemeOklch {
-  const contrastOf = (color: ThemeOklch) =>
-    Math.min(...against.map((surface) => themeContrastRatio(themeOklchToRgb(color), surface)));
-  let low = direction === "lighter" ? base.L : 0;
-  let high = direction === "lighter" ? 1 : base.L;
-  let candidate = { ...base };
-  if (contrastOf(candidate) >= minContrast) return candidate;
-  for (let step = 0; step < 18; step += 1) {
-    const mid = (low + high) / 2;
-    candidate = { ...base, L: mid };
-    if (contrastOf(candidate) >= minContrast) {
-      if (direction === "lighter") high = mid;
-      else low = mid;
-    } else {
-      if (direction === "lighter") low = mid;
-      else high = mid;
-    }
-  }
-  return { ...base, L: direction === "lighter" ? high : low };
 }
 
 /**
@@ -840,7 +620,6 @@ const CONTEXT_CHIP_CONTRAST = 5;
 const CONTEXT_CHIP_MESSAGE_VARIABLE = "--context-chip-message";
 const CONTEXT_CHIP_INVALID_VARIABLE = "--context-chip-invalid";
 // Above 4.5:1 with a margin, so storing the color in 8 bits never drops it under.
-const TEXT_CONTRAST_TARGET = 4.55;
 const MESSAGE_LINK_VARIABLE = "--message-link";
 const MESSAGE_MUTED_VARIABLE = "--message-muted";
 // Tailwind's blue 400 and 700, the info foreground index.css paints in dark and light.
@@ -1112,14 +891,6 @@ export function createVividThemeColors(
   };
 }
 
-function themeContrastRatio(first: ThemeRgbColor, second: ThemeRgbColor): number {
-  const firstLuminance = themeRelativeLuminance(first);
-  const secondLuminance = themeRelativeLuminance(second);
-  const lighter = Math.max(firstLuminance, secondLuminance);
-  const darker = Math.min(firstLuminance, secondLuminance);
-  return (lighter + 0.05) / (darker + 0.05);
-}
-
 function readableThemeForeground(background: ThemeRgbColor): ThemeRgbColor {
   const lightContrast = themeContrastRatio(background, THEME_LIGHT_FOREGROUND);
   const darkContrast = themeContrastRatio(background, THEME_DARK_FOREGROUND);
@@ -1173,9 +944,7 @@ function standardMutedThemeText(
 }
 
 function getDefaultThemeColors(appearance: ThemeAppearance): ThemeColors {
-  return appearance === "dark"
-    ? SHARED_YUNOO_CHAT_THEME.variants!.dark!
-    : SHARED_YUNOO_CHAT_THEME.colors;
+  return appearance === "dark" ? YUNOO_CHAT_SOURCE.variants!.dark! : YUNOO_CHAT_SOURCE.colors;
 }
 
 export function updateThemeColorFamily(
@@ -1375,202 +1144,6 @@ export function updateThemeColorFamily(
       return { ...colors, [role]: normalized };
   }
 }
-
-const CONTENT_SURFACES: ReadonlyArray<ThemeColorRole> = [
-  "canvas",
-  "surface",
-  "surfaceRaised",
-  "surfaceOverlay",
-  "secondary",
-  "muted",
-  "accentSurface",
-];
-const SIDEBAR_SURFACES: ReadonlyArray<ThemeColorRole> = [
-  "sidebar",
-  "sidebarRowHover",
-  "sidebarRowActive",
-  "sidebarRowSelected",
-  "sidebarControlSurface",
-];
-
-/** Each text role and the surfaces it is read on. */
-export const THEME_TEXT_SURFACES: ReadonlyArray<
-  readonly [ThemeColorRole, ReadonlyArray<ThemeColorRole>]
-> = [
-  ...(
-    [
-      "text",
-      "textMuted",
-      "placeholder",
-      "secondaryLabel",
-      "mutedForeground",
-      "errorForeground",
-      "warningForeground",
-    ] as const
-  ).map((role) => [role, CONTENT_SURFACES] as const),
-  ["secondaryForeground", ["muted", "secondary"]],
-  ["updateForeground", ["muted", "secondary"]],
-  // Only the message itself is shown in the bubble; its links are solved below.
-  ["messageForeground", ["messageSurface"]],
-  ["sidebarForeground", SIDEBAR_SURFACES],
-  ["sidebarMutedForeground", SIDEBAR_SURFACES],
-];
-
-/** Moves each text role just far enough in lightness to pass AA on every surface it is read on. */
-function withReadableText(colors: ThemeColors): ThemeColors {
-  const readable: Record<ThemeColorRole, string> = { ...colors };
-  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
-    readable[role] = surfaces.reduce(
-      (color, surface) => readableThemeColorOn(color, colors[surface], TEXT_CONTRAST_TARGET),
-      colors[role],
-    );
-  }
-  return readable;
-}
-
-// Ardoise's steps in OKLCH lightness: cards sit 0.035 above the chat, menus 0.02 above cards,
-// and the hover tone 0.02 above menus so a highlighted menu item still shows.
-const DARK_CARD_STEP = 0.035;
-const DARK_MENU_STEP = 0.02;
-
-function withLightnessAtLeast(color: string, lightness: number): string {
-  const parsed = parseThemeColor(color);
-  if (!parsed || parsed.color.L >= lightness) return color;
-  return formatOklchThemeColor({ ...parsed.color, L: lightness }, parsed.alpha);
-}
-
-/** In dark, cards, menus and the hover tone never sit below the chat: no black card on gray. */
-function withRaisedDarkSurfaces(colors: ThemeColors): ThemeColors {
-  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
-  const surfaceRaised = withLightnessAtLeast(
-    colors.surfaceRaised,
-    canvasLightness + DARK_CARD_STEP,
-  );
-  const cardLightness = parseThemeColor(surfaceRaised)?.color.L ?? 0;
-  const surfaceOverlay = withLightnessAtLeast(
-    colors.surfaceOverlay,
-    cardLightness + DARK_MENU_STEP,
-  );
-  const menuLightness = parseThemeColor(surfaceOverlay)?.color.L ?? 0;
-  return {
-    ...colors,
-    surface: withLightnessAtLeast(colors.surface, canvasLightness + DARK_CARD_STEP),
-    surfaceRaised,
-    surfaceOverlay,
-    accentSurface: withLightnessAtLeast(colors.accentSurface, menuLightness + DARK_MENU_STEP),
-  };
-}
-
-const STATUS_TEXT_ROLES: ReadonlySet<ThemeColorRole> = new Set([
-  "errorForeground",
-  "warningForeground",
-]);
-const DARK_ELEVATED_SURFACES: ReadonlyArray<ThemeColorRole> = CONTENT_SURFACES.filter(
-  (role) => role !== "canvas",
-);
-
-/**
- * Error and warning text keep their color: a red lightened to pass on a light card turns pink.
- * In dark, the surfaces above the chat move closer to it instead, all by the same ratio so cards,
- * menus and the bubble keep their order, just enough for that text to pass.
- */
-function withStatusReadableDarkSurfaces(colors: ThemeColors): ThemeColors {
-  const canvasLightness = parseThemeColor(colors.canvas)?.color.L ?? 0;
-  let ratio = 1;
-  for (const [role, surfaces] of THEME_TEXT_SURFACES) {
-    const text = STATUS_TEXT_ROLES.has(role) ? parseThemeColor(colors[role]) : null;
-    if (!text) continue;
-    const textRgb = themeOklchToRgb(text.color);
-    for (const surfaceRole of surfaces) {
-      // The hover tone moves with the stack but does not set it: it ends a step above menus.
-      if (surfaceRole === "accentSurface") continue;
-      const surface = parseThemeColor(colors[surfaceRole])?.color;
-      if (!surface || surface.L <= canvasLightness) continue;
-      const surfaceRgb = themeOklchToRgb(surface);
-      if (
-        themeRelativeLuminance(surfaceRgb) >= themeRelativeLuminance(textRgb) ||
-        themeContrastRatio(textRgb, surfaceRgb) >= TEXT_CONTRAST_TARGET
-      ) {
-        continue;
-      }
-      const solved = solveOklchLightness(surface, [textRgb], TEXT_CONTRAST_TARGET, "darker");
-      ratio = Math.min(ratio, (solved.L - canvasLightness) / (surface.L - canvasLightness));
-    }
-  }
-  if (ratio >= 1) return colors;
-  const moved: Record<ThemeColorRole, string> = { ...colors };
-  for (const role of DARK_ELEVATED_SURFACES) {
-    const surface = parseThemeColor(colors[role]);
-    if (!surface || surface.color.L <= canvasLightness) continue;
-    const lightness = canvasLightness + (surface.color.L - canvasLightness) * Math.max(0, ratio);
-    moved[role] = formatOklchThemeColor({ ...surface.color, L: lightness }, surface.alpha);
-  }
-  return moved;
-}
-
-/**
- * The web and desktop version of a shared palette: readable text, and in dark cards and menus
- * above the chat. The mobile app keeps the shared palettes.
- */
-function webTheme(
-  theme: ThemeDefinition,
-  darkOverrides: Partial<ThemeColors> = {},
-): ThemeDefinition {
-  const dark = theme.variants?.dark;
-  return {
-    ...theme,
-    colors: withReadableText(theme.colors),
-    variants: {
-      ...theme.variants,
-      ...(dark
-        ? {
-            dark: withReadableText(
-              withRaisedDarkSurfaces(withStatusReadableDarkSurfaces({ ...dark, ...darkOverrides })),
-            ),
-          }
-        : {}),
-    },
-  };
-}
-
-export const YUNOO_CHAT_THEME = webTheme(SHARED_YUNOO_CHAT_THEME);
-// In dark, the shared palettes put these sidebars above the chat; here they sit a step below.
-export const GROVE_THEME = webTheme(SHARED_GROVE_THEME, {
-  sidebar: "oklch(0.221865 0.032827 160.944)",
-  sidebarControlSurface: "oklch(0.344667 0.024549 163.654)",
-  sidebarRowHover: "oklch(0.286899 0.047124 159.686)",
-  sidebarRowActive: "oklch(0.32882 0.056069 159.165)",
-  sidebarRowSelected: "oklch(0.349406 0.060406 158.958)",
-});
-export const OCEAN_THEME = webTheme(SHARED_OCEAN_THEME, {
-  sidebar: "oklch(0.203641 0.032043 247.274)",
-  sidebarControlSurface: "oklch(0.331076 0.02535 250.162)",
-  sidebarRowHover: "oklch(0.266635 0.042285 245.043)",
-  sidebarRowActive: "oklch(0.307132 0.048778 244.179)",
-  sidebarRowSelected: "oklch(0.326998 0.051943 243.848)",
-});
-export const EMBER_THEME = webTheme(SHARED_EMBER_THEME, {
-  sidebar: "oklch(0.206899 0.029554 46.882)",
-  sidebarControlSurface: "oklch(0.333777 0.022893 43.226)",
-  sidebarRowHover: "oklch(0.269713 0.042933 49.385)",
-  sidebarRowActive: "oklch(0.310167 0.051353 50.201)",
-  sidebarRowSelected: "oklch(0.330027 0.055442 50.489)",
-});
-export const IRIS_THEME = webTheme(SHARED_IRIS_THEME, {
-  sidebar: "oklch(0.186975 0.044689 294.138)",
-  sidebarControlSurface: "oklch(0.320209 0.035678 297.031)",
-  sidebarRowHover: "oklch(0.24104 0.062152 294.23)",
-  sidebarRowActive: "oklch(0.275909 0.073167 294.217)",
-  sidebarRowSelected: "oklch(0.293038 0.078525 294.203)",
-});
-
-export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
-  YUNOO_CHAT_THEME,
-  GROVE_THEME,
-  OCEAN_THEME,
-  EMBER_THEME,
-  IRIS_THEME,
-];
 
 export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
   return (

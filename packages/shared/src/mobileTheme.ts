@@ -464,29 +464,14 @@ export function getMobileThemeVariables(
   const colors = getMobileThemeColors(themeId, appearance);
   const groupedCard =
     themeId === DEFAULT_MOBILE_THEME_ID
-      ? appearance === "light"
-        ? colors.toolbarControlHover
-        : colors.sidebarRowActive
+      ? colors.surface
       : themeId === "yunoo-chat"
         ? appearance === "light"
           ? colors.toolbarControl
           : colors.surface
         : colors.muted;
-  const mobileColors =
-    themeId === DEFAULT_MOBILE_THEME_ID
-      ? {
-          ...colors,
-          messageSurface: flattenThemeColor(
-            themeColorWithAlpha(
-              appearance === "dark" ? colors.sidebarRowActive : colors.border,
-              0.3,
-            ),
-            colors.messageSurface,
-          ),
-        }
-      : colors;
   const baseVariables = createMobileThemeVariables(
-    mobileColors,
+    colors,
     appearance,
     groupedCard,
     themeId === "yunoo-chat" && appearance === "dark"
