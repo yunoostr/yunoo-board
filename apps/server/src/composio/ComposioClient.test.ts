@@ -35,8 +35,10 @@ class FakeComposio {
   key: string | null = KEY;
   /** Answer every call with this HTTP status and Composio code. */
   failure: { readonly status: number; readonly code: number } | null = null;
-  /** Calls that never answer. */
-  hang = false;
+  /** Calls that never answer: all of them, or those whose route starts with this. */
+  hang: boolean | string = false;
+  /** A name Composio would send for the first app. */
+  firstName: string | null = null;
   linkExpiry: string = JSON.parse(recorded("link")).expires_at;
   linkUrl: string = JSON.parse(recorded("link")).redirect_url;
   authConfigs: Array<string> = [];
@@ -58,7 +60,9 @@ class FakeComposio {
     Effect.suspend(() => {
       const route = `${request.method} ${url.pathname.replace("/api/v3.1", "")}`;
       this.requests.push(`${route}${url.search}`);
-      if (this.hang) return Effect.never;
+      if (this.hang === true || (typeof this.hang === "string" && route.startsWith(this.hang))) {
+        return Effect.never;
+      }
       if (!this.online) {
         return Effect.fail(
           new HttpClientError.HttpClientError({
@@ -77,7 +81,11 @@ class FakeComposio {
         reply(status, JSON.stringify({ error: { code, status } }));
       if (request.headers["x-api-key"] !== KEY) return error(401, 801);
       if (this.failure) return error(this.failure.status, this.failure.code);
-      if (route === "GET /toolkits") return reply(200, recorded("toolkits"));
+      if (route === "GET /toolkits") {
+        const toolkits = JSON.parse(recorded("toolkits"));
+        if (this.firstName !== null) toolkits.items[0].name = this.firstName;
+        return reply(200, JSON.stringify(toolkits));
+      }
       if (route === "GET /connected_accounts") {
         const users = url.searchParams.get("user_ids")?.split(",") ?? [];
         const items = this.accounts
@@ -116,7 +124,6 @@ class FakeComposio {
     read: Effect.sync(() => Option.fromNullishOr(this.key)),
     write: () => Effect.void,
     remove: Effect.void,
-    keychain: Effect.succeed("none"),
   });
 }
 
@@ -330,8 +337,84 @@ it.effect("tells a missing or refused key, a limit and a missing permission apar
     assert.notInclude(JSON.stringify(refused), KEY);
     fake.key = KEY;
     fake.failure = { status: 429, code: 0 };
-    assert.strictEqual(yield* reason, "limit");
+    // The lists serve their last state at the limit; a change says so.
+    const limited = yield* Effect.flip(composio.disconnect("ca_fake000001"));
+    assert.strictEqual(limited.reason, "limit");
     fake.failure = { status: 403, code: 812 };
     assert.strictEqual(yield* reason, "missing-permission");
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("keeps a connection started while the accounts were read", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      const composio = yield* ComposioClient.ComposioClient;
+      yield* composio.apps;
+      fake.hang = "GET /connected_accounts";
+      const reading = yield* composio.accounts.pipe(Effect.forkChild);
+      fake.hang = false;
+      yield* composio.connect("gmail");
+      yield* TestClock.adjust("21 seconds");
+      yield* Fiber.join(reading);
+    }).pipe(Effect.provide(client()));
+    // Still recorded as pending: the next start cleans it up.
+    yield* Effect.gen(function* () {
+      yield* ComposioClient.ComposioClient;
+      yield* TestClock.adjust("16 minutes");
+      assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
+    }).pipe(Effect.provide(client()));
+  }).pipe(Effect.provide(services(fake)));
+});
+
+it.effect("forgets a pending connection only once Composio answered", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    yield* Effect.gen(function* () {
+      yield* (yield* ComposioClient.ComposioClient).connect("gmail");
+    }).pipe(Effect.provide(client()));
+    fake.online = false;
+    yield* Effect.gen(function* () {
+      yield* ComposioClient.ComposioClient;
+      yield* TestClock.adjust("16 minutes");
+    }).pipe(Effect.provide(client()));
+    assert.deepStrictEqual(fake.deleted, []);
+    fake.online = true;
+    yield* Effect.gen(function* () {
+      yield* ComposioClient.ComposioClient;
+      yield* TestClock.adjust("1 second");
+      assert.deepStrictEqual(fake.deleted, ["ca_fake000001"]);
+    }).pipe(Effect.provide(client()));
+  }).pipe(Effect.provide(services(fake)));
+});
+
+it.effect("goes on waiting through a failed read, and serves the last state at the limit", () => {
+  const fake = new FakeComposio();
+  return Effect.gen(function* () {
+    const composio = yield* ComposioClient.ComposioClient;
+    const apps = yield* composio.apps;
+    const waiting = yield* composio
+      .awaitConnected(link("ca_fake000001", 10 * 60 * 1000))
+      .pipe(Effect.forkChild);
+    fake.online = false;
+    yield* TestClock.adjust("1 minute");
+    fake.online = true;
+    fake.accounts[0]!.status = "ACTIVE";
+    yield* TestClock.adjust("2 seconds");
+    assert.strictEqual((yield* Fiber.join(waiting)).status, "connected");
+
+    fake.failure = { status: 429, code: 0 };
+    yield* TestClock.adjust("25 hours");
+    assert.deepStrictEqual(yield* composio.apps, apps);
+    assert.strictEqual((yield* composio.accounts).stale, true);
+  }).pipe(Effect.provide(layer(fake)));
+});
+
+it.effect("drops invisible and direction characters from names", () => {
+  const fake = new FakeComposio();
+  fake.firstName = "Gm\u202eail\u200b\u2066";
+  return Effect.gen(function* () {
+    const apps = yield* (yield* ComposioClient.ComposioClient).apps;
+    assert.strictEqual(apps[0]?.name, "Gmail");
   }).pipe(Effect.provide(layer(fake)));
 });

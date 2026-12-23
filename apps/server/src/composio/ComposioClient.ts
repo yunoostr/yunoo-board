@@ -21,6 +21,8 @@ const BASE_URL = "https://backend.composio.dev/api/v3.1";
 const YUNOO_OWNED = new Set(["linear", "github", "jira"]);
 const CATALOG_LIFETIME = Duration.days(1);
 const POLL_INTERVAL = Duration.seconds(2);
+// The most a stop waits on Composio to clean up a pending connection.
+const STOP_TIMEOUT = Duration.seconds(3);
 // No call to Composio may hold a caller longer than this.
 const CALL_TIMEOUT = Duration.seconds(20);
 // Composio's links last ten minutes; this stands in when its date cannot be read.
@@ -203,6 +205,9 @@ const decodeSaved = Schema.decodeEffect(SavedJson);
 const encodeSaved = Schema.encodeEffect(SavedJson);
 const isComposioError = Schema.is(ComposioError);
 const EMPTY: Saved = { keyHash: "", apps: [], appsReadAt: 0, accounts: [], pending: [] };
+/** The saved state for this key: another key's apps and accounts are dropped, pending ones kept. */
+const forKey = (current: Saved, keyHash: string): Saved =>
+  current.keyHash === keyHash ? current : { ...EMPTY, keyHash, pending: current.pending };
 
 const OAUTH = new Set(["OAUTH1", "OAUTH2"]);
 const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
@@ -211,9 +216,10 @@ const connectionOf = (toolkit: typeof Toolkit.Type): ComposioConnection => {
   return (toolkit.auth_schemes ?? []).some((scheme) => OAUTH.has(scheme)) ? "own-app" : "key";
 };
 
-/** Text from Composio, shown as plain text: no control characters, bounded. */
+/** Text from Composio, shown as plain text: no control, invisible or direction characters. */
 const plain = (text: string, max: number) =>
   text
+    .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+/g, "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .trim()
     .slice(0, max);
@@ -263,11 +269,13 @@ const make = Effect.gen(function* () {
     Effect.flatMap(decodeSaved),
     Effect.orElseSucceed(() => EMPTY),
   );
-  const save = (next: Saved) =>
+  // Each change applies to the state as it is when saved, so one never drops another's.
+  const save = (change: (current: Saved) => Saved) =>
     Effect.sync(() => {
-      saved = next;
+      saved = change(saved);
+      return saved;
     }).pipe(
-      Effect.andThen(encodeSaved(next)),
+      Effect.flatMap(encodeSaved),
       Effect.flatMap((json) => fileSystem.writeFileString(savedPath, json, { mode: 0o600 })),
       // Only a cache: a failed write keeps the memory copy.
       Effect.ignore,
@@ -294,7 +302,7 @@ const make = Effect.gen(function* () {
     Effect.flatMap(hashOf),
     Effect.map((keyHash) => ({
       keyHash,
-      saved: saved.keyHash === keyHash ? saved : { ...EMPTY, keyHash },
+      saved: forKey(saved, keyHash),
     })),
   );
 
@@ -389,9 +397,13 @@ const make = Effect.gen(function* () {
       return mine.apps;
     }
     return yield* fetchApps.pipe(
-      Effect.tap((fresh) => save({ ...mine, keyHash, apps: fresh, appsReadAt: now })),
+      Effect.tap((fresh) =>
+        save((current) => ({ ...forKey(current, keyHash), apps: fresh, appsReadAt: now })),
+      ),
+      // Out of reach or out of calls: the last catalog this key saw.
       Effect.catchIf(
-        (error) => error.reason === "unavailable" && mine.apps.length > 0,
+        (error) =>
+          (error.reason === "unavailable" || error.reason === "limit") && mine.apps.length > 0,
         () => Effect.succeed(mine.apps),
       ),
     );
@@ -405,10 +417,10 @@ const make = Effect.gen(function* () {
           .filter((account) => account.user_id === userId && !YUNOO_OWNED.has(account.toolkit.slug))
           .map(toAccount),
       ),
-      Effect.tap((fresh) => save({ ...mine, keyHash, accounts: fresh })),
+      Effect.tap((fresh) => save((current) => ({ ...forKey(current, keyHash), accounts: fresh }))),
       Effect.map((fresh) => ({ accounts: fresh, stale: false })),
       Effect.catchIf(
-        (error) => error.reason === "unavailable",
+        (error) => error.reason === "unavailable" || error.reason === "limit",
         () => Effect.succeed({ accounts: mine.accounts, stale: true }),
       ),
     );
@@ -442,9 +454,10 @@ const make = Effect.gen(function* () {
   });
 
   const forgetPending = (accountId: string) =>
-    Effect.suspend(() =>
-      save({ ...saved, pending: saved.pending.filter((entry) => entry.accountId !== accountId) }),
-    );
+    save((current) => ({
+      ...current,
+      pending: current.pending.filter((entry) => entry.accountId !== accountId),
+    }));
 
   /** Read again: a connected account is kept and returned, a pending one deleted. */
   const settle = (accountId: string) =>
@@ -455,10 +468,11 @@ const make = Effect.gen(function* () {
         return remove(accountId).pipe(Effect.as(Option.none<ComposioAccount>()));
       }),
       Effect.catchIf(
-        (error) => error.reason === "not-found",
+        (error) => error.reason === "not-found" || error.reason === "not-ours",
         () => Effect.succeedNone,
       ),
-      Effect.ensuring(forgetPending(accountId)),
+      // Forgotten only once Composio answered: after an outage, the next start tries again.
+      Effect.tap(() => forgetPending(accountId)),
     );
 
   /** The end of a wait: a connection made by then is returned, a pending one deleted. */
@@ -514,10 +528,10 @@ const make = Effect.gen(function* () {
       Number.isFinite(parsed) ? parsed : now + Duration.toMillis(LINK_LIFETIME),
       now + Duration.toMillis(MAX_WAIT),
     );
-    yield* save({
-      ...saved,
-      pending: [...saved.pending, { accountId: link.connected_account_id, expiresAt }],
-    });
+    yield* save((current) => ({
+      ...current,
+      pending: [...current.pending, { accountId: link.connected_account_id, expiresAt }],
+    }));
     return { accountId: link.connected_account_id, url, expiresAt };
   });
 
@@ -528,7 +542,19 @@ const make = Effect.gen(function* () {
         (yield* Clock.currentTimeMillis) + Duration.toMillis(MAX_WAIT),
       );
       while ((yield* Clock.currentTimeMillis) < deadline) {
-        const account = toAccount(yield* ours(link.accountId));
+        // A read that fails on the way does not end the wait; the next one may answer.
+        const read = yield* ours(link.accountId).pipe(
+          Effect.asSome,
+          Effect.catchIf(
+            (error) => error.reason === "unavailable" || error.reason === "limit",
+            () => Effect.succeedNone,
+          ),
+        );
+        if (Option.isNone(read)) {
+          yield* Effect.sleep(POLL_INTERVAL);
+          continue;
+        }
+        const account = toAccount(read.value);
         if (account.status !== "connecting") {
           yield* forgetPending(link.accountId);
           return account;
@@ -541,7 +567,10 @@ const make = Effect.gen(function* () {
     (effect, link) =>
       effect.pipe(
         // A wait the user gave up on leaves no pending account behind, but keeps a connected one.
-        Effect.onInterrupt(() => Effect.ignore(settle(link.accountId))),
+        // Bounded, so stopping the server never waits long on Composio.
+        Effect.onInterrupt(() =>
+          Effect.ignore(settle(link.accountId).pipe(Effect.timeout(STOP_TIMEOUT))),
+        ),
         Effect.timeoutOrElse({
           duration: Duration.sum(MAX_WAIT, Duration.minutes(1)),
           orElse: () => lastLook(link.accountId),

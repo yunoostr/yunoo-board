@@ -157,23 +157,14 @@ issued URL remains valid until it expires even if the session or grant is revoke
 ## Secrets and programs of the same user
 
 The Composio key opens every app the user connected to Composio
-([`ComposioKeyStore.ts`](../../apps/server/src/composio/ComposioKeyStore.ts)). On macOS it lives in
-the keychain, in an item named after the data directory's real path and tied to the code signature
-of the program that wrote it: updates of the same signed program keep access, and another program,
-the `security` command included, is refused without a prompt. Keychain calls run off the main
-thread and give up after five seconds. Whenever the keychain cannot take the key (locked, missing,
-refusing Yunoo, silent, or its library not loading), the key goes to the server's secret files
-instead, and moves into the keychain at the next read that can write it, leaving no copy. The
-store reports which of those states the keychain is in, and runs one operation at a time, so a read
-never undoes a removal.
-
-On Windows and Linux the key always lives in those files: their vaults hand a secret to any program
-of the session, so they would protect it no better. On Linux the file is mode 600 in a 700
-directory. On Windows, where those modes do not apply, what protects it is the access list of the
-user's profile folder, which holds the data directory: the user, administrators and the system.
-Secret files are created with their final permissions, and a temporary file a crash leaves behind
-is removed at the next start. The key never goes into a log, a settings backup or an environment
-variable.
+([`ComposioKeyStore.ts`](../../apps/server/src/composio/ComposioKeyStore.ts)). It lives in the
+server's secret files on every system, one operation at a time. On macOS and Linux the file is mode
+600 in a 700 directory. On Windows, where those modes do not apply, what protects it is the access
+list of the user's profile folder, which holds the data directory: the user, administrators and the
+system. Secret files are written whole under a temporary name created with their final
+permissions, and a temporary file a crash leaves behind is removed at the next start. The key never
+goes into a log, a settings backup or an environment variable. A system vault would hand it to any
+program of the session all the same: separating agents from the user is what protects it.
 
 The Composio client ([`ComposioClient.ts`](../../apps/server/src/composio/ComposioClient.ts)) reads
 the key for each request and sends it in a header Effect redacts from traces. Every call has a time
@@ -193,6 +184,3 @@ agent commands run as that user. What the server does close:
   of that user.
 - It removes its own secrets (`YUNOO_DEV_AUTH_TOKEN`, `YUNOO_EXPO_ACCESS_TOKEN`) from the
   environment its children inherit, and reads them from a snapshot.
-
-In development the keychain item belongs to the Node binary, so any Node script of that user reads
-it.
