@@ -359,6 +359,8 @@ export class Bots extends Context.Service<
       readonly id: BotId;
       readonly agent: BotAgent;
       readonly projectRoot: string | null;
+      /** The bot's projects: a skill only one of them holds still reaches every thread. */
+      readonly projectRoots: ReadonlyArray<string>;
     }) => Effect.Effect<SkillPlan, BotNotFoundError | BotFileInvalidError | BotStorageError>;
     /** Moves the folder to `.trash/<id>-<date>`; nothing is erased. */
     readonly remove: (id: BotId) => Effect.Effect<void, BotNotFoundError | BotStorageError>;
@@ -829,7 +831,12 @@ const make = Effect.gen(function* () {
       machine.filter((skill) => skill.origin === "claude"),
       machine.filter((skill) => skill.origin !== "claude"),
     ];
+    // A version is a real file: a folder linked to another one is the same version, kept once.
+    const seen = new Set<string>();
     for (const skill of [...own.flat(), ...home, ...plugins, ...others, ...projects]) {
+      const real = yield* fs.realPath(skill.path).pipe(Effect.orElseSucceed(() => skill.path));
+      if (seen.has(real)) continue;
+      seen.add(real);
       byName.set(skill.name, [...(byName.get(skill.name) ?? []), skill]);
     }
     // A name a bot has on that no folder holds any more: listed with no version, so it can be taken off.
@@ -1329,10 +1336,15 @@ const make = Effect.gen(function* () {
     id,
     agent,
     projectRoot,
+    projectRoots,
   }) {
     const bot = yield* readBot(id);
     const library = yield* skillLibrary({
-      projectRoots: projectRoot === null ? [] : [projectRoot],
+      // In the bot's order, as its instructions list them; the thread's folder after them.
+      projectRoots: [
+        ...projectRoots,
+        ...(projectRoot === null || projectRoots.includes(projectRoot) ? [] : [projectRoot]),
+      ],
     });
     return planBotSkills({ agent, botId: id, botSkills: bot.skills, projectRoot, library });
   });

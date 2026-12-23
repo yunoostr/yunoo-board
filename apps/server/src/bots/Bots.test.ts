@@ -1350,6 +1350,97 @@ it.layer(NodeServices.layer)("Bots", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect(
+    "gives a bot with no duplicate skill the instructions and config it had before the rule",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+        const shop = path.join(home, "work", "shop");
+        const blog = path.join(home, "work", "blog");
+        const places: ReadonlyArray<readonly [string, string, string]> = [
+          [home, ".claude/skills", "home-claude"],
+          [home, ".agents/skills", "home-agents"],
+          [home, ".codex/skills", "home-codex"],
+          [home, ".omp/agent/skills", "home-omp"],
+          [shop, ".claude/skills", "shop-claude"],
+          [shop, ".agents/skills", "shop-agents"],
+          [blog, ".claude/skills", "blog-claude"],
+          [blog, ".codex/skills", "blog-codex"],
+          [blog, ".omp/skills", "blog-omp"],
+        ];
+        for (const [root, relative, name] of places) yield* writeSkill(root, relative, name);
+        yield* Effect.gen(function* () {
+          const bots = yield* Bots.Bots;
+          const bot = yield* bots.create({
+            name: "Hugo",
+            skills: places.map(([, , name]) => name),
+          });
+          const folder = (yield* bots.get(bot.id)).folder;
+          yield* writeSkill(folder, "skills", "own-notes");
+          const roots = [shop, blog];
+          const task = yield* bots.task(bot.id, roots);
+          const projects = [
+            { id: "shop", title: "shop" },
+            { id: "blog", title: "blog" },
+          ];
+          for (const cwd of [shop, blog, path.join(folder, "chat")]) {
+            for (const agent of ["claude", "codex"] as const) {
+              const plan = yield* bots.skillPlan({
+                id: bot.id,
+                agent,
+                projectRoot: cwd,
+                projectRoots: roots,
+              });
+              // Before the rule: shared paths for Claude Code only, and nothing turned off.
+              const before = botInstructions(task, [], projects, {
+                sharedSkills: agent === "claude",
+              });
+              const after = botInstructions(
+                {
+                  ...task,
+                  skills: task.skills.filter((skill) => !plan.ownBeaten.includes(skill.name)),
+                  sharedSkills: plan.prompt,
+                },
+                [],
+                projects,
+                { sharedSkills: true },
+              );
+              assert.strictEqual(after, before, `${agent} in ${cwd}`);
+              assert.deepStrictEqual(
+                [plan.offNames, plan.offPaths],
+                [[], []],
+                `${agent} in ${cwd}`,
+              );
+            }
+          }
+        }).pipe(Effect.provide(layerBotsAt(home)));
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("counts a linked skill folder and its target as one version", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "yunoo-skill-home-" });
+      if ((yield* HostProcess.Platform) === "win32") return;
+      yield* writeSkill(home, ".agents/skills", "z");
+      yield* fs.makeDirectory(path.join(home, ".codex", "skills"), { recursive: true });
+      yield* fs.symlink(
+        path.join(home, ".agents", "skills", "z"),
+        path.join(home, ".codex", "skills", "z"),
+      );
+      yield* Effect.gen(function* () {
+        const bots = yield* Bots.Bots;
+        const entry = (yield* bots.skillLibrary({ projectRoots: [] })).find(
+          (skill) => skill.name === "z",
+        );
+        assert.strictEqual(entry?.versions.length, 1);
+      }).pipe(Effect.provide(layerBotsAt(home)));
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("takes away a staging folder a crash left, on the next start", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

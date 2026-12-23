@@ -106,4 +106,27 @@ describe("planBotSkills", () => {
       offPaths: [],
     });
   });
+
+  it("gives Codex by its path a version it cannot load, when versions differ", () => {
+    const library: ReadonlyArray<SkillLibraryEntry> = [
+      {
+        name: "plan",
+        description: "",
+        category: "other",
+        versions: [
+          version("/home/me/.claude/skills/plan/SKILL.md", "claude"),
+          version("/home/me/.omp/agent/skills/plan/SKILL.md", "omp"),
+        ],
+        botIds: [hugo],
+      },
+    ];
+    const codex = planBotSkills({
+      agent: "codex",
+      botId: hugo,
+      botSkills: ["plan"],
+      projectRoot: null,
+      library,
+    });
+    expect(codex.prompt).toEqual([{ name: "plan", path: "/home/me/.claude/skills/plan/SKILL.md" }]);
+  });
 });
