@@ -28,6 +28,9 @@ export type InboxEntry =
 
 export type ApprovalOutcome = "approved" | "refused" | "expired" | "cancelled";
 
+/** Messages put away that are kept. */
+const MESSAGES_KEPT = 200;
+
 /** The newest items a list holds; older ones stay stored. */
 const LISTED = 200;
 
@@ -225,6 +228,15 @@ const make = Effect.gen(function* () {
       yield* sql`
         UPDATE automation_inbox SET done_at = ${yield* nowIso}
         WHERE item_id IN ${sql.in(ids)} AND kind = 'message' AND done_at IS NULL
+      `.pipe(Effect.mapError(failed("write")));
+      // The messages put away are kept a while, the newest first, and then go.
+      yield* sql`
+        DELETE FROM automation_inbox WHERE kind = 'message' AND done_at IS NOT NULL
+          AND item_id NOT IN (
+            SELECT item_id FROM automation_inbox
+            WHERE kind = 'message' AND done_at IS NOT NULL
+            ORDER BY done_at DESC LIMIT ${MESSAGES_KEPT}
+          )
       `.pipe(Effect.mapError(failed("write")));
       yield* tell;
     }),

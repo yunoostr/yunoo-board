@@ -66,6 +66,8 @@ export class Automations extends Context.Service<
     readonly delete: (input: AutomationDeleteInput) => Effect.Effect<void, AutomationError>;
     /** The versions the engine needs: each newest one, and older ones a run has not finished. */
     readonly runnable: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
+    /** The newest version of each automation that is on and starts at a time or an interval. */
+    readonly scheduled: Effect.Effect<ReadonlyArray<RunnableVersion>, AutomationStorageError>;
     /** Says that what `runnable` gives may have changed. */
     readonly changes: Stream.Stream<void>;
   }
@@ -157,6 +159,8 @@ const make = Effect.gen(function* () {
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
   const changed = yield* PubSub.unbounded<void>();
+  // ponytail: grows with the versions read in this process; a few graphs each, never pruned.
+  const decodedVersions = new Map<string, AutomationGraph>();
   const announce = PubSub.publish(changed, undefined);
 
   const enabled = serverSettings.getSettings.pipe(
@@ -377,6 +381,38 @@ const make = Effect.gen(function* () {
       Effect.mapError(readFailed),
       Effect.withSpan("Automations.runnable"),
     ),
+
+    scheduled: Effect.gen(function* () {
+      const rows = yield* sql<{
+        readonly id: AutomationId;
+        readonly name: string;
+        readonly version: number;
+        readonly graph: string;
+      }>`
+        SELECT a.automation_id AS "id", a.name, v.version, v.graph_json AS "graph"
+        FROM automations a
+        JOIN automation_versions v
+          ON v.automation_id = a.automation_id AND v.version = a.published_version
+        WHERE a.enabled = 1
+          AND json_extract(v.graph_json, '$.trigger.type') IN ('time', 'interval')
+      `;
+      // A version never changes: one read once is read for good.
+      const versions: Array<RunnableVersion> = [];
+      for (const row of rows) {
+        const key = `${row.id}@${row.version}`;
+        const graph = decodedVersions.get(key) ?? (yield* decodeGraph(row.graph));
+        decodedVersions.set(key, graph);
+        versions.push({
+          id: row.id,
+          name: row.name,
+          version: row.version,
+          graph,
+          latest: true,
+          enabled: true,
+        });
+      }
+      return versions;
+    }).pipe(Effect.mapError(readFailed), Effect.withSpan("Automations.scheduled")),
 
     changes: Stream.fromPubSub(changed),
   });

@@ -262,6 +262,12 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     trigger: AutomationRunInput["trigger"],
     key: string,
   ) {
+    // Started already, by a sweep the server stopped before it noted the next time.
+    const started = yield* sql`
+      SELECT 1 FROM workflow_runs
+      WHERE workflow = ${Automations.workflowName(version.id)} AND idempotency_key = ${key}
+    `.pipe(Effect.mapError(storageFailed));
+    if (started.length > 0) return;
     const refused = yield* turnedDown(version.id, version.graph);
     if (refused !== null) return yield* noted(version.id, refused.kind, refused.reason);
     yield* workflows.start(
@@ -341,13 +347,10 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
     if (next !== null) yield* setNext(version.id, triggerKey, next);
   });
 
-  let wasOn: boolean | undefined;
   const sweep = Effect.gen(function* () {
-    const on = yield* isOn;
-    // Turned on again, every automation counts from now: what was missed while off stays missed.
-    if (on && wasOn === false) yield* sql`DELETE FROM automation_schedules`;
-    wasOn = on;
-    if (!on) return;
+    // Off, every automation forgets when it was next due, in the database, so turned on again,
+    // after a restart or not, it counts from then: what was missed while off stays missed.
+    if (!(yield* isOn)) return yield* sql`DELETE FROM automation_schedules`;
     const now = yield* DateTime.now;
     // Waits and approvals end on moments kept apart from the engine, whose timers start over.
     const { wakes, overdue } = yield* inbox.due(DateTime.formatIso(now));
@@ -362,9 +365,7 @@ const make = Effect.fn("AutomationRuns.make")(function* (sweeping: boolean) {
         .withdraw(runId, step, { by: "the deadline", reason: "No answer came before it." })
         .pipe(Effect.catchCause((cause) => Effect.logWarning("An approval did not expire", cause)));
     }
-    const versions = yield* automations.runnable;
-    for (const version of versions) {
-      if (!version.latest || !version.enabled) continue;
+    for (const version of yield* automations.scheduled) {
       yield* sweepOne(version, now).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("An automation's schedule did not run", { id: version.id, cause }),
