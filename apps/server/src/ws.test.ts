@@ -1702,7 +1702,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),
-  Layer.mock(SkillDrafts.SkillDrafts)({}),
+  Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(UsageService.UsageService)({}),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),

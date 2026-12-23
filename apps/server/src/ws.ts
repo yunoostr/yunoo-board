@@ -3199,21 +3199,19 @@ export const layerWsRpc = (
         // their next runs find no bot and pause the task.
         [WS_METHODS.botsDelete]: (input) =>
           // Its drafts' threads stop first: none goes on running for a bot that is gone.
-          skillDrafts
-            .discardAll(input.id)
-            .pipe(Effect.andThen(bots.remove(input.id)))
-            .pipe(
-              Effect.andThen(
-                scheduledTasks.deleteForBot(input.id).pipe(
-                  Effect.catchCause((cause) =>
-                    Effect.logWarning("deleting a deleted bot's automations failed", {
-                      botId: input.id,
-                      cause,
-                    }),
-                  ),
+          skillDrafts.discardAll(input.id).pipe(
+            Effect.andThen(bots.remove(input.id)),
+            Effect.andThen(
+              scheduledTasks.deleteForBot(input.id).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("deleting a deleted bot's automations failed", {
+                    botId: input.id,
+                    cause,
+                  }),
                 ),
               ),
             ),
+          ),
         [WS_METHODS.botsSubscribe]: (_input) => bots.events,
         [WS_METHODS.botsSkillLibraryChanges]: (_input) => bots.skillLibraryChanges,
         [WS_METHODS.botsLayoutSubscribe]: (_input) => bots.layoutEvents,

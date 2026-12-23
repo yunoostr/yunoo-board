@@ -1083,7 +1083,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(YunooIssues.YunooIssues)({}),
         Layer.mock(IssueWork.IssueWork)({}),
         Layer.mock(BotMainThread.BotMainThread)({}),
-        Layer.mock(SkillDrafts.SkillDrafts)({}),
+        Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
         AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
         WorkspacePreviewRevisions.layer,
         ServerLifecycleEvents.layer,
