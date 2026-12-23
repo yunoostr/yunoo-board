@@ -996,6 +996,8 @@ function runBrowserAccessScenario(input: {
     >([]);
     const projectId = ProjectId.make("project-provider-session-manager-browser-access");
     const threadId = ThreadId.make("thread-provider-session-manager-browser-access");
+    // What the session's credential lets the agent use, read while the session is open.
+    let granted: ReadonlySet<string> | undefined;
     const layerProjectService = Layer.mock(ProjectService.ProjectService)({
       getById: (requestedProjectId) =>
         Effect.succeed(
@@ -1054,6 +1056,11 @@ function runBrowserAccessScenario(input: {
                   },
         })
         .pipe(Effect.ignore);
+      const header = (yield* Ref.get(mcpConfigs))[0]?.authorizationHeader;
+      if (header !== undefined) {
+        const registry = yield* McpSessionRegistry.McpSessionRegistry;
+        granted = (yield* registry.resolve(header.replace(/^Bearer\s+/, "")))?.capabilities;
+      }
     }).pipe(
       Effect.provide(
         layerTest({
@@ -1091,7 +1098,8 @@ function runBrowserAccessScenario(input: {
       ),
     );
 
-    return (yield* Ref.get(mcpConfigs))[0];
+    const config = (yield* Ref.get(mcpConfigs))[0];
+    return config === undefined ? undefined : { ...config, granted };
   });
 }
 
@@ -2637,6 +2645,7 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
   Effect.gen(function* () {
     const botsLayer = Layer.mergeAll(
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         task: (id) =>
           id === "arthur"
             ? Effect.succeed({
@@ -2700,6 +2709,51 @@ it.effect("ProviderSessionManagerV2 turns off every skill a bot doesn't have", (
     // A deleted bot's thread goes on as a plain thread, with every skill.
     assert.deepEqual((yield* scenario("deleted"))?.tools?.disabledSkills, []);
   }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 holds a skill trial, and what runs under it, to the trial's tools",
+  () =>
+    Effect.gen(function* () {
+      const providers = Layer.mock(ProviderRegistry.ProviderRegistry)({
+        getProviders: Effect.succeed([]),
+      });
+      // Known from the drafts, as the trial's own thread or the root of the one asking.
+      const scenario = (role: "trial" | "draft" | null) =>
+        runBrowserAccessScenario({
+          enableAgentBrowserAccess: false,
+          projectOverride: false,
+          botId: BotId.make("arthur"),
+          botsLayer: Layer.mergeAll(
+            Layer.mock(Bots.Bots)({
+              skillDraftThread: () =>
+                Effect.succeed(
+                  role === null
+                    ? null
+                    : {
+                        role,
+                        draft: {
+                          botId: BotId.make("arthur"),
+                          id: "d",
+                          request: "",
+                          threadId: ThreadId.make("writing"),
+                          name: "changelog",
+                          updatedAt: "",
+                        },
+                      },
+                ),
+              task: (id) => Effect.fail(new BotNotFoundError({ id })),
+            }),
+            providers,
+          ),
+        });
+      assert.deepEqual((yield* scenario("trial"))?.granted, new Set<string>());
+      assert.deepEqual(
+        (yield* scenario(null))?.granted,
+        new Set(["orchestration", "worktree", "pull-requests", "issues", "bot-memory"]),
+      );
+      assert.isTrue((yield* scenario("draft"))?.granted?.has("bot-memory"));
+    }),
 );
 
 it.effect(

@@ -223,6 +223,7 @@ import * as Automations from "./automations/Automations.ts";
 import * as AutomationRuns from "./automations/AutomationRuns.ts";
 import * as IssueWork from "./issues/IssueWork.ts";
 import * as BotMainThread from "./bots/BotMainThread.ts";
+import * as SkillDrafts from "./bots/SkillDrafts.ts";
 import * as YunooIssues from "./issues/YunooIssues.ts";
 import * as Keybindings from "./keybindings.ts";
 import { USAGE_LIMITS_COMMAND } from "@yunoo/shared/usageLimits";
@@ -1701,6 +1702,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(YunooIssues.YunooIssues)({}),
   Layer.mock(IssueWork.IssueWork)({}),
   Layer.mock(BotMainThread.BotMainThread)({}),
+  Layer.mock(SkillDrafts.SkillDrafts)({ discardAll: () => Effect.void }),
   Layer.mock(ThreadSearch.ThreadSearch)({}),
   Layer.mock(UsageService.UsageService)({}),
   Layer.mock(VcsProvisioningService.VcsProvisioningService)({}),
@@ -5048,6 +5050,7 @@ it.effect.each([
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         remove: (id) =>
           id === "arthur"
             ? Effect.sync(() => void calls.push(`remove:${id}`))
@@ -5555,6 +5558,7 @@ const launchAsBot = (options: {
         getProviders: Effect.succeed(options.providers),
       }),
       Layer.mock(Bots.Bots)({
+        skillDraftThread: () => Effect.succeed(null),
         get: (id) => Effect.succeed({ ...arthur, id, instructions: "", folder: "/bots/arthur" }),
         update: (input) =>
           Effect.sync(() => {

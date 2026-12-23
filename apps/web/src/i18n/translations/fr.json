@@ -8812,9 +8812,11 @@
   "7464ee9e2bc32568": "Les plus utilisés",
   "81bcabfc3450cf51": "Fil d'Ariane de l'Atelier",
   "9d40334d5855c751": "Chercher un skill",
+  "25197516bf749b63": "Créer avec un bot",
   "d7715e5da50c6184": "Écrire un skill à la main",
   "17cbe8c6de5fa470": ["Écrire un skill pour ", ["name"]],
   "db43b1ebcfe2909e": "Importer un dossier",
+  "98d0201859e56ec5": "Skills en cours",
   "85dce58cc95211df": "Montrer",
   "c317fa79a76d4963": "Source",
   "4247e939405e707a": "Ce qu'a un bot",
@@ -8831,6 +8833,14 @@
   "3b23e39a43de1d91": "Catégories",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Donnez vos skills à vos bots.",
+  "99b5581db9761fe1": [
+    "En cours avec ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Reprendre",
   "4297fcd4169f1b48": "Ce dossier n'a pas de SKILL.md à sa racine.",
   "0fb448fdfad0b624": "Ce dossier est trop gros pour être importé.",
   "5d5a4ec1f8051989": "Déposez un seul dossier à la fois.",
@@ -8839,6 +8849,21 @@
   "cb235bb7261a1687": "Un dossier avec un fichier SKILL.md, et ce qu'il utilise.",
   "530f9dd366662989": "Déposez le dossier ici",
   "c647474ebb5e8958": "Choisir un dossier",
+  "c1fd0e57c22529a3": "L’envoi n’a pas abouti.",
+  "2106c6c828226506": "Demander un changement",
+  "0c74d1bfbb308dbd": "Répondre",
+  "ce3ab78c217d6376": ["Demandez un changement à ", ["name"]],
+  "dea2502f06f15321": ["Répondez à ", ["name"]],
+  "3c1b66a2c683daa3": "Envoyer",
+  "ee2e4562ff3c6874": "En attente",
+  "0be6b2546df12f66": "Arrêter",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " l’essaie."
+  ],
   "27a891745be4bb6a": ["Contenu de ", ["file"]],
   "efb13b3f4a5bfa88": "Donnez-lui un nom en lettres latines minuscules, chiffres et tirets, comme weekly-changelog.",
   "d22c5460e496919f": "Utilisez des minuscules, des chiffres et des tirets.",
@@ -8859,6 +8884,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "Le fil de ",
+    ["name"],
+    " refuse de s’arrêter. Le brouillon est gardé ; réessayez dans un instant."
+  ],
+  "f5c16cd98e84eec0": "Jeter ce brouillon ?\nFermez plutôt la fenêtre pour le garder et le reprendre depuis l’Atelier.",
   "70f8420ffdcd45fe": "Fermer sans enregistrer ?\nVos modifications seront perdues.",
   "18865ce4acde83e9": "Impossible d’enregistrer.",
   "83c92ffe99d8f5cc": "Ce fichier n'est pas du texte. Il est gardé tel quel.",
@@ -8873,7 +8904,9 @@
   ],
   "62c91ed6d74f7f51": "Ce qu'il fait, et quand s'en servir",
   "744aedccf96bdaca": "Ajouter un fichier",
+  "24d931b7885924bb": "Le skill s’écrira ici.",
   "3887f174e327fb8a": "Vos bots lisent le nom et la phrase pour savoir quand s'en servir.",
+  "653405e4ed498d9f": "Envoyer",
   "f8109a429aa5e5b3": [
     "Qui aura ",
     {
@@ -8883,6 +8916,46 @@
     " ?"
   ],
   "e04711b6da25d49d": "Vous pourrez changer ça depuis sa page.",
+  "a94397425678d4b6": [
+    "Créer un skill avec ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " écrit. Les champs se libèrent quand il a fini."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " a modifié le skill pendant que vous l’éditiez."
+  ],
+  "1be31c4b3e8fec17": "Garder mes modifications",
+  "bb409c0b6c32d7eb": "Prendre sa version",
+  "e0d21ddcf9ba936e": "Essai",
+  "ccc4d23dea758422": [
+    "Essai dans ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Revenir au skill",
+  "e1aaa3ac82b7f697": "Essayer",
+  "4c86020ced5afd21": [
+    "Dans ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Enregistrer quand même",
   "657414164445a742": "Rouvrir le skill",
   "cbc8c349c33c0b8b": "Plus",
@@ -8933,6 +9006,12 @@
     },
     " sur cet ordinateur."
   ],
+  "9e1ea18c875f3325": "Un skill qui écrit le changelog du vendredi à partir des PR fusionnées.",
+  "4732ed44293b5652": "Créer un skill avec un bot",
+  "ef2e1b194034e359": "Il vous pose ses questions, l’écrit sous vos yeux, puis vous l’essayez.",
+  "373d014ea900208d": "Quel bot ?",
+  "8c77616b0f4faf02": "Ce que vous voulez, en une phrase",
+  "7a4e5e17bc86fd03": "Commencer",
   "3d864f68a1c3f9d2": "Code et serveurs",
   "2bc2627bee08eafa": "Tickets et projets",
   "0da32272d48028a1": "Rédaction",
@@ -9453,7 +9532,6 @@
   "c93a9e02cc5ca579": ["Arrêter ", ["title"]],
   "8dd1af28f77c440a": "Répondre",
   "115c69de3202f664": "Ouvrir",
-  "0be6b2546df12f66": "Arrêter",
   "410ca2b79a82f31f": [
     "Impossible de charger la sortie : ",
     {
@@ -12324,7 +12402,6 @@
   "24cb27df6ff1c9fc": "Accepter",
   "595bddf2b8ca27f2": "Refuser",
   "d27377e3d05dde53": "Ranger",
-  "653405e4ed498d9f": "Envoyer",
   "5e258cadc58568b4": "Pourquoi",
   "7366f3d6b2488efc": "Mode de permission",
   "c28f422543af48ca": "Toujours autoriser dans ce projet",
@@ -22229,7 +22306,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Reprendre",
   "8cebd63fc4c967d5": "Seule l’étape en échec est relancée ; ce qui s’est terminé avant est conservé.",
   "bc1e0a2a0f1e9552": "Vous attendent",
   "baafd874834e2074": "Aller à la décision",

@@ -8656,9 +8656,11 @@
   "7464ee9e2bc32568": "Most used",
   "81bcabfc3450cf51": "Atelier breadcrumb",
   "9d40334d5855c751": "Search a skill",
+  "25197516bf749b63": "Create with a bot",
   "d7715e5da50c6184": "Write a skill by hand",
   "17cbe8c6de5fa470": ["Write a skill for ", ["name"]],
   "db43b1ebcfe2909e": "Import a folder",
+  "98d0201859e56ec5": "Skills in progress",
   "85dce58cc95211df": "Show",
   "c317fa79a76d4963": "Source",
   "4247e939405e707a": "What a bot has",
@@ -8675,6 +8677,14 @@
   "3b23e39a43de1d91": "Categories",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Give your skills to your bots.",
+  "99b5581db9761fe1": [
+    "In progress with ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3d9761e81798fcd8": "Resume",
   "4297fcd4169f1b48": "This folder has no SKILL.md at its top.",
   "0fb448fdfad0b624": "This folder is too large to import.",
   "5d5a4ec1f8051989": "Drop one folder at a time.",
@@ -8683,6 +8693,21 @@
   "cb235bb7261a1687": "A folder with a SKILL.md file, and what it uses.",
   "530f9dd366662989": "Drop the folder here",
   "c647474ebb5e8958": "Choose a folder",
+  "c1fd0e57c22529a3": "It did not go.",
+  "2106c6c828226506": "Ask for a change",
+  "0c74d1bfbb308dbd": "Answer",
+  "ce3ab78c217d6376": ["Ask ", ["name"], " for a change"],
+  "dea2502f06f15321": ["Answer ", ["name"]],
+  "3c1b66a2c683daa3": "Send",
+  "ee2e4562ff3c6874": "Waiting",
+  "0be6b2546df12f66": "Stop",
+  "5f0b99b28452e27f": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is trying it."
+  ],
   "27a891745be4bb6a": ["Content of ", ["file"]],
   "efb13b3f4a5bfa88": "Give it a name in lowercase Latin letters, digits and dashes, like weekly-changelog.",
   "d22c5460e496919f": "Use lowercase letters, digits and dashes.",
@@ -8703,6 +8728,12 @@
       }
     ]
   ],
+  "d1f7fb86eb6d81b8": [
+    "The thread of ",
+    ["name"],
+    " would not stop. The draft is kept; try again in a moment."
+  ],
+  "f5c16cd98e84eec0": "Throw this draft away?\nClose the window instead to keep it and resume it from the Atelier.",
   "70f8420ffdcd45fe": "Close without saving?\nYour changes will be lost.",
   "18865ce4acde83e9": "Could not save.",
   "83c92ffe99d8f5cc": "This file is not text. It is kept as it is.",
@@ -8717,7 +8748,9 @@
   ],
   "62c91ed6d74f7f51": "What it does, and when to use it",
   "744aedccf96bdaca": "Add a file",
+  "24d931b7885924bb": "The skill will be written here.",
   "3887f174e327fb8a": "Your bots read the name and the sentence to know when to use it.",
+  "653405e4ed498d9f": "Send",
   "f8109a429aa5e5b3": [
     "Who gets ",
     {
@@ -8727,6 +8760,46 @@
     "?"
   ],
   "e04711b6da25d49d": "You can change this from its page.",
+  "a94397425678d4b6": [
+    "Create a skill with ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "13c33384c44cbcbf": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is writing. The fields free up when it is done."
+  ],
+  "d4938db4bc24955d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " changed the skill while you were editing it."
+  ],
+  "1be31c4b3e8fec17": "Keep my changes",
+  "bb409c0b6c32d7eb": "Take its version",
+  "e0d21ddcf9ba936e": "Trial",
+  "ccc4d23dea758422": [
+    "Trial in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5f3d85fb42f6eb1b": "Back to the skill",
+  "e1aaa3ac82b7f697": "Try it",
+  "4c86020ced5afd21": [
+    "In ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "a78369edda900217": "Save over it",
   "657414164445a742": "Reopen the skill",
   "cbc8c349c33c0b8b": "More",
@@ -8777,6 +8850,12 @@
     },
     " on this computer."
   ],
+  "9e1ea18c875f3325": "A skill that writes Friday's changelog from the merged pull requests.",
+  "4732ed44293b5652": "Create a skill with a bot",
+  "ef2e1b194034e359": "It asks its questions, writes it as you watch, then you try it.",
+  "373d014ea900208d": "Which bot?",
+  "8c77616b0f4faf02": "What you want, in one sentence",
+  "7a4e5e17bc86fd03": "Start",
   "3d864f68a1c3f9d2": "Code and servers",
   "2bc2627bee08eafa": "Tickets and projects",
   "0da32272d48028a1": "Writing",
@@ -9293,7 +9372,6 @@
   "c93a9e02cc5ca579": ["Stop ", ["title"]],
   "8dd1af28f77c440a": "Reply",
   "115c69de3202f664": "Open",
-  "0be6b2546df12f66": "Stop",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
     {
@@ -12095,7 +12173,6 @@
   "24cb27df6ff1c9fc": "Approve",
   "595bddf2b8ca27f2": "Refuse",
   "d27377e3d05dde53": "Put away",
-  "653405e4ed498d9f": "Send",
   "5e258cadc58568b4": "Why",
   "7366f3d6b2488efc": "Permission mode",
   "c28f422543af48ca": "Always allow in this project",
@@ -21849,7 +21926,6 @@
       "v": "v"
     }
   ],
-  "3d9761e81798fcd8": "Resume",
   "8cebd63fc4c967d5": "Only the failed step runs again; what finished before it is kept.",
   "bc1e0a2a0f1e9552": "Needs you",
   "baafd874834e2074": "Go to decision",

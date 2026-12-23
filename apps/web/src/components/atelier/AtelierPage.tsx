@@ -5,9 +5,10 @@ import {
   type EnvironmentId,
   SKILL_CATEGORIES,
   type SkillCategory,
+  type SkillDraft as BotSkillDraft,
   type SkillLibraryEntry,
 } from "@yunoo/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import {
   BotIcon,
   FolderInputIcon,
@@ -15,12 +16,13 @@ import {
   LockIcon,
   PencilLineIcon,
   ShapesIcon,
+  MessagesSquareIcon,
   XIcon,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
-import { useBotsOf, useSkillLibrary } from "~/state/bots";
+import { useBotsOf, useSkillDrafts, useSkillLibrary } from "~/state/bots";
 import { StillBotAvatar } from "../bots/BotAvatar";
 import {
   CatalogCategories,
@@ -55,6 +57,7 @@ import {
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { ImportSkillFolder } from "./ImportSkillFolder";
 import { type SkillDraft, SkillEditor } from "./SkillEditor";
+import { SkillWithBot } from "./SkillWithBot";
 import { useGiveSkill } from "./useGiveSkill";
 
 export type AtelierView = "used" | "unused" | SkillCategory;
@@ -296,7 +299,10 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
   const { bots } = useBotsOf(environmentId);
   const filter = filterOf(props.search);
   const [showAllOthers, setShowAllOthers] = useState(false);
-  const [adding, setAdding] = useState<"import" | SkillDraft | null>(null);
+  const [adding, setAdding] = useState<
+    "import" | "with-bot" | SkillDraft | { readonly botDraft: BotSkillDraft } | null
+  >(null);
+  const drafts = useSkillDrafts(environmentId);
   const query = props.search.q ?? "";
   const view = props.search.view;
   const forBot = bots.find((bot) => bot.id === props.search.bot) ?? null;
@@ -470,6 +476,12 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
                 groups={[
                   [
                     {
+                      id: "with-bot",
+                      label: gt`Create with a bot`,
+                      icon: <MessagesSquareIcon />,
+                      onSelect: () => setAdding("with-bot"),
+                    },
+                    {
                       id: "write",
                       label: gt`Write a skill by hand`,
                       icon: <PencilLineIcon />,
@@ -512,14 +524,41 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
           </>
         }
       />
+      {environmentId === null ? null : (
+        <DraftsInProgress
+          environmentId={environmentId}
+          drafts={drafts.data ?? []}
+          bots={botsById}
+          onResume={(botDraft) => setAdding({ botDraft })}
+        />
+      )}
       {body}
       {environmentId === null || adding === null ? null : adding === "import" ? (
         <ImportSkillFolder onClose={() => setAdding(null)} onRead={setAdding} />
+      ) : adding === "with-bot" ? (
+        <SkillWithBot
+          environmentId={environmentId}
+          bots={bots}
+          botId={forBot?.id ?? null}
+          onClose={() => setAdding(null)}
+          onStarted={(botDraft) => setAdding({ botDraft })}
+        />
       ) : (
         <SkillEditor
           environmentId={environmentId}
-          initial={adding}
-          onClose={() => setAdding(null)}
+          initial={"botDraft" in adding ? { name: "", description: "", files: [] } : adding}
+          {...("botDraft" in adding
+            ? {
+                withBot: {
+                  draft: adding.botDraft,
+                  botName: botsById.get(adding.botDraft.botId)?.name ?? "",
+                },
+              }
+            : {})}
+          onClose={() => {
+            setAdding(null);
+            drafts.refresh();
+          }}
           onSaved={(name) => {
             setAdding(null);
             void navigate({
@@ -531,6 +570,43 @@ export function AtelierPage(props: { readonly search: AtelierSearch }) {
         />
       )}
     </CatalogPage>
+  );
+}
+
+/** Skills a bot was writing when its window closed: each one can be resumed. */
+function DraftsInProgress(props: {
+  readonly environmentId: EnvironmentId;
+  readonly drafts: ReadonlyArray<BotSkillDraft>;
+  readonly bots: ReadonlyMap<string, Bot>;
+  readonly onResume: (draft: BotSkillDraft) => void;
+}) {
+  const gt = useGT();
+  const shown = props.drafts.filter((draft) => props.bots.has(draft.botId));
+  if (shown.length === 0) return null;
+  return (
+    <section aria-label={gt`Skills in progress`} className="mb-8 flex flex-col">
+      {shown.map((draft) => {
+        const bot = props.bots.get(draft.botId)!;
+        return (
+          <div key={draft.id} className="flex items-center gap-3 border-b py-3">
+            <StillBotAvatar environmentId={props.environmentId} bot={bot} size={30} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                {draft.name === "" ? draft.request : draft.name}
+              </span>
+              <span className="block truncate text-xs text-muted-foreground">
+                <T>
+                  In progress with <Var>{bot.name}</Var>
+                </T>
+              </span>
+            </span>
+            <Button size="sm" variant="outline" onClick={() => props.onResume(draft)}>
+              <T>Resume</T>
+            </Button>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
