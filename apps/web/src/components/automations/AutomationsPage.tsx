@@ -128,8 +128,22 @@ function AutomationState(props: {
 function useAutomationLine() {
   const gt = useGT();
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const warning = (text: string) => (
+    <span className="flex min-w-0 items-center gap-1.5 text-warning-foreground">
+      <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+      <span className="truncate">{text}</span>
+    </span>
+  );
   return (automation: AutomationSummary, question: string | undefined): ReactNode => {
     if (question !== undefined) return gt`Waits for your approval: ${{ question }}`;
+    if (automation.problem !== undefined) {
+      return warning(gt`Cannot read what it watches: ${{ problem: automation.problem }}`);
+    }
+    if (automation.watching === false) {
+      return warning(
+        gt`Not watching yet: it could not read its project. It tries again every minute.`,
+      );
+    }
     if (isPaused(automation)) {
       const pausedAt = automation.pausedAt ?? null;
       return pausedAt === null
@@ -149,15 +163,10 @@ function useAutomationLine() {
         case "cancelled":
           return gt`${{ when }}: stopped before the end`;
         case "stopped":
-          return (
-            <span className="flex min-w-0 items-center gap-1.5 text-warning-foreground">
-              <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-              <span className="truncate">
-                {run.detail === null
-                  ? gt`${{ when }}: stopped on an error`
-                  : gt`${{ when }}: stopped: ${{ detail: run.detail }}`}
-              </span>
-            </span>
+          return warning(
+            run.detail === null
+              ? gt`${{ when }}: stopped on an error`
+              : gt`${{ when }}: stopped: ${{ detail: run.detail }}`,
           );
       }
     }

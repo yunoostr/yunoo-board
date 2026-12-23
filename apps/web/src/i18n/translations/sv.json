@@ -9013,6 +9013,8 @@
   "d7fd5405856262ab": "Inkorg",
   "50ceba036b295a2a": ["Använder: ", ["apps"]],
   "8bd1c56b4e098eec": ["Väntar på ditt godkännande: ", ["question"]],
+  "bce0fac700ca3929": ["Kan inte läsa det den bevakar: ", ["problem"]],
+  "581c251c13798dd4": "Bevakar inte än: den kunde inte läsa sitt projekt. Den försöker igen varje minut.",
   "93efe2d31392f93f": "Pausad",
   "f0448589a20f31cc": ["Pausad sedan ", ["when"]],
   "418c1721efc9c9e5": ["Körs sedan ", ["when"]],

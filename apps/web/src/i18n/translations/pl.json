@@ -9989,6 +9989,8 @@
   "d7fd5405856262ab": "Skrzynka odbiorcza",
   "50ceba036b295a2a": ["Używa: ", ["apps"]],
   "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
+  "bce0fac700ca3929": ["Nie może odczytać tego, co obserwuje: ", ["problem"]],
+  "581c251c13798dd4": "Jeszcze nie obserwuje: nie mogła odczytać projektu. Próbuje ponownie co minutę.",
   "93efe2d31392f93f": "Wstrzymano",
   "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
   "418c1721efc9c9e5": ["Działa od ", ["when"]],

@@ -44,12 +44,18 @@ const waitingApprovalsAtom = Atom.make((get) => {
   return waiting;
 }).pipe(Atom.withLabel("web-automations-waiting"));
 
-/** Whether an automation needs its owner: an approval waits, or its last run stopped on a failure. */
+/**
+ * Whether an automation needs its owner: an approval waits, its last run stopped on a failure, or
+ * it cannot read what it watches.
+ */
 export const needsOwner = (
   waiting: ReadonlyMap<string, string>,
   { environmentId, automation }: EnvironmentAutomation,
 ) =>
-  waiting.has(`${environmentId}/${automation.id}`) || automation.lastRun?.status === "stopped";
+  waiting.has(`${environmentId}/${automation.id}`) ||
+  automation.lastRun?.status === "stopped" ||
+  automation.problem !== undefined ||
+  automation.watching === false;
 
 const needingOwnerAtom = Atom.make((get) => {
   const waiting = get(waitingApprovalsAtom);

@@ -9100,6 +9100,8 @@
   "d7fd5405856262ab": "Boîte de réception",
   "50ceba036b295a2a": ["Utilise : ", ["apps"]],
   "8bd1c56b4e098eec": ["Attend votre accord : ", ["question"]],
+  "bce0fac700ca3929": ["Ne peut pas lire ce qu'elle surveille : ", ["problem"]],
+  "581c251c13798dd4": "Ne surveille pas encore : elle n'a pas pu lire son projet. Elle réessaie chaque minute.",
   "93efe2d31392f93f": "En pause",
   "f0448589a20f31cc": ["En pause depuis ", ["when"]],
   "418c1721efc9c9e5": ["En cours depuis ", ["when"]],

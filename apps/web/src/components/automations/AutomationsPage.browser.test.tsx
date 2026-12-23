@@ -92,9 +92,7 @@ it("lists the automations of every machine in one list, each state in words", as
   const list = screen.getByRole("list");
   await expect.element(list.getByText("Active", { exact: true })).toBeVisible();
   await expect.element(list.getByText("Paused", { exact: true })).toBeVisible();
-  await expect
-    .element(screen.getByText("Waits for your approval: Fermer VEL-55 ?"))
-    .toBeVisible();
+  await expect.element(screen.getByText("Waits for your approval: Fermer VEL-55 ?")).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Reply" })).toBeVisible();
 });
 

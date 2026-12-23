@@ -1,9 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import {
-  AutomationsPage,
-  type AutomationsSearch,
-} from "../components/automations/AutomationsPage";
+import { AutomationsPage, type AutomationsSearch } from "../components/automations/AutomationsPage";
 
 const SEARCH_MAX = 200;
 

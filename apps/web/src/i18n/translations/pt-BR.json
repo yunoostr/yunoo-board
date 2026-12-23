@@ -9099,6 +9099,8 @@
   "d7fd5405856262ab": "Caixa de entrada",
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
+  "bce0fac700ca3929": ["Não consegue ler o que observa: ", ["problem"]],
+  "581c251c13798dd4": "Ainda não observa: não conseguiu ler o projeto. Tenta de novo a cada minuto.",
   "93efe2d31392f93f": "Pausada",
   "f0448589a20f31cc": ["Pausada desde ", ["when"]],
   "418c1721efc9c9e5": ["Em execução desde ", ["when"]],

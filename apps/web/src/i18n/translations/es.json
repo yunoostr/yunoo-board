@@ -9058,6 +9058,8 @@
   "d7fd5405856262ab": "Bandeja de entrada",
   "50ceba036b295a2a": ["Usa: ", ["apps"]],
   "8bd1c56b4e098eec": ["Espera su aprobación: ", ["question"]],
+  "bce0fac700ca3929": ["No puede leer lo que vigila: ", ["problem"]],
+  "581c251c13798dd4": "Aún no vigila: no pudo leer su proyecto. Lo intenta de nuevo cada minuto.",
   "93efe2d31392f93f": "En pausa",
   "f0448589a20f31cc": ["En pausa desde ", ["when"]],
   "418c1721efc9c9e5": ["En curso desde ", ["when"]],
