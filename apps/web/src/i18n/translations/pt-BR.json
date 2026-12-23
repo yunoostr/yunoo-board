@@ -9174,6 +9174,59 @@
   "984c25ffcae69300": "Adicionar backend",
   "08570ee0982df89d": "Pareando...",
   "3bbae7c96b6cbfc3": "Abrir app",
+  "77c0f975e83753fb": "Issues",
+  "6eefc4a4a2fea182": "Código",
+  "58e317e5277e9454": "Sua aprovação",
+  "d7fd5405856262ab": "Caixa de entrada",
+  "50ceba036b295a2a": ["Usa: ", ["apps"]],
+  "79be67c8885af022": "Reconectar",
+  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
+  "c5980282a646a427": ["hoje de manhã às ", ["time"]],
+  "fb2f1444dcfe5793": ["hoje à tarde às ", ["time"]],
+  "7469ad6f8bd85920": ["hoje à noite às ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " às ", ["time"]],
+  "a9b96db6e04c65f1": ["em ", ["date"]],
+  "e5c53813e256fccc": "hoje",
+  "94462360aca2f916": "ontem",
+  "4a748b93515e6632": ["hoje às ", ["time"]],
+  "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
+  "ce3ae8e6e6cfb327": "Não vê o que observa: a conta está desconectada",
+  "2ec581c9a0c56c00": [["service"], " está desconectado"],
+  "d78269d366176513": "Não vê o que observa por enquanto: o serviço não está respondendo",
+  "21f88aa0b1bdfea0": "Não vê o que observa por enquanto: o serviço pede para esperar",
+  "e53ff4b8e487b23f": "O estado que ela observa não existe mais",
+  "d6c0e1bd92ba4b8d": "O rótulo que ela observa não existe mais",
+  "4efcb94a1c360925": "Não vê o que observa",
+  "581c251c13798dd4": "Ainda não observa: não conseguiu ler o projeto. Tenta de novo a cada minuto.",
+  "93efe2d31392f93f": "Pausada",
+  "f0448589a20f31cc": ["Pausada desde ", ["when"]],
+  "418c1721efc9c9e5": ["Em execução desde ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": concluída"],
+  "eab07709f5ffa2ef": [["when"], ": parada antes do fim"],
+  "b2626189c12d1495": ["Parou ", ["when"], ": uma etapa falhou"],
+  "de6c216bb395aaed": ["Parou ", ["when"], ": a etapa “", ["step"], "” falhou"],
+  "52f9ff85c7afbaa8": "Ainda não publicada",
+  "6cbb6051f9be3e73": ["Próxima vez ", ["when"]],
+  "a4e59a231ef415b5": "Ainda não foi executada",
+  "86f8962fe5efbbe6": "Trilha das automações",
+  "1b8004a1453b1d76": "Buscar uma automação",
+  "b98ac16cb9f38f0c": "Automações a mostrar",
+  "a69c03101cfa0656": "Todas",
+  "d8a0a7fd37718444": "Ativas",
+  "ff9744622d869d5a": "Pausadas",
+  "8dd1af28f77c440a": "Responder",
+  "779e636a691a3427": "Ver",
+  "a94f4f487f873c7c": "Rascunho",
+  "2543655df54b5176": "Ativa",
+  "6e1cf7870eb5af9c": "Pausada",
+  "80bbda74ee500b82": "Máquina",
+  "a3bf9c945c7318bb": "Automações",
+  "b6bb4fa7694505d1": "As automações estão desativadas. Ative-as em Configurações, em Labs.",
+  "5d4a490ab1dd7891": "Lendo as automações…",
+  "4ba253c41b2a9b0b": "Nenhuma automação ainda.",
+  "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
+  "969e6adce536dcf0": "Suas automações",
+  "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
   "2a387d9b2eb2c654": [
     ["label"],
     " está desconectado. Os bots dele ficam ocultos até que ele se reconecte."
@@ -9275,7 +9328,6 @@
   "f5b66c481aa3e4df": "Editar",
   "52d0aad8b2121b6d": "Perfil",
   "fb976abe5b22bbe6": "Tarefas",
-  "a3bf9c945c7318bb": "Automações",
   "051acc34eaf9d1df": "Atividade",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Front-end, acessibilidade",
@@ -9535,7 +9587,6 @@
   "c330893fdf28e9a1": [["title"], " falhou"],
   "ab3334726d49d9c4": [["title"], " terminou"],
   "c93a9e02cc5ca579": ["Parar ", ["title"]],
-  "8dd1af28f77c440a": "Responder",
   "115c69de3202f664": "Abrir",
   "410ca2b79a82f31f": [
     "Não foi possível carregar a saída: ",
@@ -10334,7 +10385,6 @@
   "945aec5c9eb93728": "Pausar a leitura",
   "e8390228d598643b": "Ler em voz alta",
   "da71f3e542e592d1": "Preparando a leitura",
-  "93efe2d31392f93f": "Pausada",
   "1651b2b4470b3502": "Lendo em voz alta",
   "ee5965c6551e270b": "Ir para o trecho atual",
   "3156457de567e2e3": "Velocidade de leitura em voz alta",
@@ -11596,7 +11646,6 @@
   "a6528cf818473317": [["environment"], " está se reconectando"],
   "03f60bfa49fac05f": [["environment"], " está offline"],
   "231ebd12f91c2ba1": "Tentar agora",
-  "79be67c8885af022": "Reconectar",
   "9d743826a077a1dd": "Desconectar servidor",
   "ae38902a1e844e8a": "Falha ao trocar o checkout",
   "47858a23ae75e538": "Checkout trocado, mas não foi possível atualizar a thread",
@@ -12370,7 +12419,9 @@
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
   "a831858152688f2d": "Você arquivou esta mensagem.",
   "dbd3bc67fdd781d0": "Você aprovou. A automação continuou.",
+  "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
   "5b31d5ea11bc9652": "Você recusou. A automação seguiu o outro caminho.",
+  "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
   "36fd2ec6ad168a2c": "Nenhuma resposta chegou a tempo. A automação continuou sem ela.",
   "7c7598069241141c": "A execução terminou antes que alguém respondesse.",
   "9b3a47f376d19968": "A automação aguarda sua aprovação para continuar.",
@@ -12380,7 +12431,122 @@
   "3541971c5ccfa397": "Esta solicitação não espera mais por você.",
   "24cb27df6ff1c9fc": "Aprovar",
   "595bddf2b8ca27f2": "Recusar",
+  "72e7c6715f434c10": "Ver a automação",
+  "7265cc88f80607f7": "Editar a automação",
   "d27377e3d05dde53": "Arquivar",
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver os pull requests de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver os pull requests de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue mais ver as issues de ",
+          ["projects"],
+          ". Ela volta sozinha quando ",
+          ["service"],
+          " for reconectado."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem mais ver as issues de ",
+          ["projects"],
+          ". Elas voltam sozinhas quando ",
+          ["service"],
+          " for reconectado."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["O estado “", ["state"], "” não existe mais em ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um estado que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um estado que exista."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
+        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
+  "74f065be0e5153c2": [["service"], " não está respondendo"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver os pull requests de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " não consegue ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ],
+        "other": [
+          ["names"],
+          " não conseguem ver as issues de ",
+          ["projects"],
+          " por enquanto. O Yunoo tenta de novo sozinho."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Por quê",
   "7366f3d6b2488efc": "Modo de permissão",
   "c28f422543af48ca": "Sempre permitir neste projeto",
@@ -17407,7 +17573,6 @@
   "9cab5bd6475291cf": "Verifique este endereço",
   "03ce9bea5f88ddbd": "Este app não pode confirmar que esta é uma das suas máquinas. O código de pareamento que você colar será enviado para lá.",
   "30b696434167411f": "Vinculado",
-  "80bbda74ee500b82": "Máquina",
   "613383a88d730855": "Vincular vários ambientes",
   "5b94e4df777b5267": ["Vincular várias máquinas a partir de ", ["source"]],
   "7a06c344a44a1337": "Desmarcar tudo",
@@ -21011,7 +21176,6 @@
   "b9bb3d505fb6423f": "Versões e issues",
   "b5833e5aa46f8faa": "Compartilhamento",
   "aba29d437ae25c42": "Preferências",
-  "6eefc4a4a2fea182": "Código",
   "b35682794f0edef1": "Conexões",
   "b9ffed6cd6a28aed": ["Contas e token do ", ["label"]],
   "867dca6444e71536": ["Credenciais do ", ["label"]],
@@ -21302,6 +21466,8 @@
   "2fbd421139ce3c29": "Voltar",
   "c4828c33d09ed09c": "Avançar",
   "2c2c225af0044a1e": "Início do Yunoo",
+  "25ec058309ad6cd3": "Automações: uma precisa de você",
+  "0728a315e728f99e": ["Automações: ", ["count"], " precisam de você"],
   "31e8f90ffa80ae62": "Atelier",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -21359,7 +21525,6 @@
   "4845d80ee1fe19a3": "Até resolver",
   "8ecce321b138f497": "Por 1 hora",
   "ade891d044b9530c": "Até amanhã",
-  "d7fd5405856262ab": "Caixa de entrada",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " aguardando você"],
   "dea9c96863abf141": "A barra lateral agora mostra seus bots",
   "fb1f65eeb9cb59b6": "As threads que eles iniciam ficam abaixo de cada um. Suas threads sem bot ficam no final.",
@@ -22509,161 +22674,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "93d642cf5e6ff1e1": ["Reconectar ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " está desconectado"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue mais ver os pull requests de ",
-          ["projects"],
-          ". Ela volta sozinha quando ",
-          ["service"],
-          " for reconectado."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem mais ver os pull requests de ",
-          ["projects"],
-          ". Elas voltam sozinhas quando ",
-          ["service"],
-          " for reconectado."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue mais ver as issues de ",
-          ["projects"],
-          ". Ela volta sozinha quando ",
-          ["service"],
-          " for reconectado."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem mais ver as issues de ",
-          ["projects"],
-          ". Elas voltam sozinhas quando ",
-          ["service"],
-          " for reconectado."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["O estado “", ["state"], "” não existe mais em ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " não inicia nada até indicar um estado que exista."],
-        "other": [["names"], " não iniciam nada até indicarem um estado que exista."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["O rótulo “", ["label"], "” não existe mais em ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " não inicia nada até indicar um rótulo que exista."],
-        "other": [["names"], " não iniciam nada até indicarem um rótulo que exista."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " pede para esperar"],
-  "74f065be0e5153c2": [["service"], " não está respondendo"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue ver os pull requests de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem ver os pull requests de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " não consegue ver as issues de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ],
-        "other": [
-          ["names"],
-          " não conseguem ver as issues de ",
-          ["projects"],
-          " por enquanto. O Yunoo tenta de novo sozinho."
-        ]
-      }
-    ]
-  ],
-  "77c0f975e83753fb": "Issues",
-  "58e317e5277e9454": "Sua aprovação",
-  "50ceba036b295a2a": ["Usa: ", ["apps"]],
-  "8bd1c56b4e098eec": ["Aguarda sua aprovação: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Não vê o que observa: a conta está desconectada",
-  "d78269d366176513": "Não vê o que observa por enquanto: o serviço não está respondendo",
-  "21f88aa0b1bdfea0": "Não vê o que observa por enquanto: o serviço pede para esperar",
-  "e53ff4b8e487b23f": "O estado que ela observa não existe mais",
-  "d6c0e1bd92ba4b8d": "O rótulo que ela observa não existe mais",
-  "4efcb94a1c360925": "Não vê o que observa",
-  "581c251c13798dd4": "Ainda não observa: não conseguiu ler o projeto. Tenta de novo a cada minuto.",
-  "f0448589a20f31cc": ["Pausada desde ", ["when"]],
-  "418c1721efc9c9e5": ["Em execução desde ", ["when"]],
-  "97df44dab3fd5a35": [["when"], ": concluída"],
-  "eab07709f5ffa2ef": [["when"], ": parada antes do fim"],
-  "c1932313e7664923": [["when"], ": parada por um erro"],
-  "0d1546398bbfc42e": [["when"], ": parada: ", ["detail"]],
-  "52f9ff85c7afbaa8": "Ainda não publicada",
-  "6cbb6051f9be3e73": ["Próxima vez ", ["when"]],
-  "a4e59a231ef415b5": "Ainda não foi executada",
-  "86f8962fe5efbbe6": "Trilha das automações",
-  "1b8004a1453b1d76": "Buscar uma automação",
-  "b98ac16cb9f38f0c": "Automações a mostrar",
-  "a69c03101cfa0656": "Todas",
-  "d8a0a7fd37718444": "Ativas",
-  "ff9744622d869d5a": "Pausadas",
-  "a94f4f487f873c7c": "Rascunho",
-  "2543655df54b5176": "Ativa",
-  "6e1cf7870eb5af9c": "Pausada",
-  "b6bb4fa7694505d1": "As automações estão desativadas. Ative-as em Configurações, em Labs.",
-  "5d4a490ab1dd7891": "Lendo as automações…",
-  "4ba253c41b2a9b0b": "Nenhuma automação ainda.",
-  "7de9b7fddf1d188a": "Nenhuma automação corresponde.",
-  "969e6adce536dcf0": "Suas automações",
-  "38d4ef9e9f09163c": "O que começa sozinho, com ou sem seus bots.",
-  "4ee96ab2ed21fbcf": ["Você escolheu “", ["choice"], "”. A automação continuou."],
-  "60a8125f4f35579a": ["Você escolheu “", ["choice"], "”. A automação seguiu o outro caminho."],
-  "72e7c6715f434c10": "Ver a automação",
-  "7265cc88f80607f7": "Editar a automação",
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
-  "25ec058309ad6cd3": "Automações: uma precisa de você",
-  "0728a315e728f99e": ["Automações: ", ["count"], " precisam de você"]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

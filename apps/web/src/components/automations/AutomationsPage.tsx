@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { EnvironmentAutomation } from "@yunoo/client-runtime/state/automations";
 import type { AutomationSummary, EnvironmentId } from "@yunoo/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import {
   ClockIcon,
   CodeIcon,
@@ -17,9 +17,9 @@ import { type ReactNode, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useAutomations } from "~/state/automations";
 import { useEnvironments } from "~/state/environments";
-import { formatDayAwareTimestamp, formatUpcomingTimestamp } from "~/timestampFormat";
+import { parseTimestampDate, resolveHour12 } from "~/timestampFormat";
 import { CatalogHeader, CatalogPage, CatalogRow, CatalogSection } from "../catalog/Catalog";
-import { IssueGlyph } from "../issue/issuePresentation";
+import { IssueGlyph, issueTrackerPresentation } from "../issue/issuePresentation";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -35,18 +35,23 @@ type Show = "all" | "active" | "paused";
 const isPaused = (automation: AutomationSummary) =>
   !automation.enabled && automation.publishedVersion !== null;
 
-/** What starts it, as the icon on the left of its row. */
-function TriggerIcon(props: { readonly trigger: string | null | undefined }) {
+/** What starts it, as the icon on the left of its row: the logo of the service it watches. */
+function TriggerIcon(props: {
+  readonly trigger: string | null | undefined;
+  readonly service: string | undefined;
+}) {
   const Icon =
-    props.trigger === "time" || props.trigger === "interval"
-      ? ClockIcon
-      : props.trigger === "manual"
-        ? PlayIcon
-        : props.trigger === "issueOpened" || props.trigger === "issueChanged"
-          ? IssueGlyph.issue
-          : props.trigger === "pullRequestOpened"
-            ? PullRequestGlyph.pullRequest
-            : WorkflowIcon;
+    props.service !== undefined
+      ? issueTrackerPresentation(props.service).Icon
+      : props.trigger === "time" || props.trigger === "interval"
+        ? ClockIcon
+        : props.trigger === "manual"
+          ? PlayIcon
+          : props.trigger === "issueOpened" || props.trigger === "issueChanged"
+            ? IssueGlyph.issue
+            : props.trigger === "pullRequestOpened"
+              ? PullRequestGlyph.pullRequest
+              : WorkflowIcon;
   return (
     <span
       aria-hidden
@@ -57,17 +62,32 @@ function TriggerIcon(props: { readonly trigger: string | null | undefined }) {
   );
 }
 
-/** What its steps use, once each: the inbox, an approval, issues, pull requests, code. */
-function StepApps(props: { readonly steps: ReadonlyArray<string> }) {
+/**
+ * What its steps use, once each: the logos of the services they act on, then code, an approval,
+ * the inbox. Issues and pull requests show as such only where the server cannot tell the service.
+ */
+function StepApps(props: {
+  readonly steps: ReadonlyArray<string>;
+  readonly services: ReadonlyArray<string>;
+}) {
   const gt = useGT();
+  const named = props.services.length > 0;
   const apps: ReadonlyArray<readonly [string, string, ReactNode]> = [
-    ["issue", gt`Issues`, <IssueGlyph.issue key="issue" />],
-    ["pullRequest", gt`Pull requests`, <PullRequestGlyph.pullRequest key="pullRequest" />],
+    ...props.services.map((service): readonly [string, string, ReactNode] => {
+      const { providerName, Icon } = issueTrackerPresentation(service);
+      return [service, providerName, <Icon key={service} />];
+    }),
+    ...(named
+      ? []
+      : ([
+          ["issue", gt`Issues`, <IssueGlyph.issue key="issue" />],
+          ["pullRequest", gt`Pull requests`, <PullRequestGlyph.pullRequest key="pullRequest" />],
+        ] as const)),
     ["workflow", gt`Code`, <CodeIcon key="workflow" />],
     ["approval", gt`Your approval`, <UserCheckIcon key="approval" />],
     ["notify", gt`Inbox`, <InboxIcon key="notify" />],
   ];
-  const used = apps.filter(([type]) => props.steps.includes(type));
+  const used = apps.filter(([type]) => props.services.includes(type) || props.steps.includes(type));
   return (
     <span className="flex w-[116px] shrink-0 items-center justify-end gap-2">
       {used.length === 0 ? null : (
@@ -96,7 +116,9 @@ function AutomationState(props: {
   readonly waiting: boolean;
   readonly onReply: () => void;
   readonly onReconnect: () => void;
+  readonly onSee: () => void;
 }) {
+  const gt = useGT();
   const { automation } = props;
   if (props.waiting) {
     return (
@@ -106,9 +128,20 @@ function AutomationState(props: {
     );
   }
   if (automation.problem === "disconnected") {
+    const service = automation.triggerService;
     return (
       <Button variant="outline" size="sm" onClick={props.onReconnect}>
-        <T>Reconnect</T>
+        {service === undefined
+          ? gt`Reconnect`
+          : gt`Reconnect ${{ service: issueTrackerPresentation(service).providerName }}`}
+      </Button>
+    );
+  }
+  // Stopped on an error, it does not look as if it works: the run is a click away.
+  if (automation.lastRun?.status === "stopped" && automation.lastRun.runId !== undefined) {
+    return (
+      <Button variant="outline" size="sm" onClick={props.onSee}>
+        <T>See</T>
       </Button>
     );
   }
@@ -132,10 +165,76 @@ function AutomationState(props: {
   );
 }
 
+/** Days since the epoch, in this computer's zone, so two dates compare by calendar day. */
+const dayOf = (date: Date) =>
+  Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+
+/**
+ * When, in words: "this morning at 9:59", "yesterday at 22:59", "Monday at 9:00", "on
+ * 20 December"; ahead, "tomorrow at 9 AM", "Monday 28 December at 9 AM". A time on the hour
+ * reads as the locale says it ("9 h" in French).
+ */
+function useWhen() {
+  const gt = useGT();
+  const locale = useLocale();
+  const hour12 = resolveHour12(useClientSettings((settings) => settings.timestampFormat));
+  const time = (date: Date) =>
+    new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      ...(date.getMinutes() === 0 ? {} : { minute: "2-digit" }),
+      hour12,
+    }).format(date);
+  const say = (date: Date, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, options).format(date);
+  const daysFromNow = (date: Date) => dayOf(date) - dayOf(new Date());
+  return {
+    /** A moment past, with its time. */
+    past: (iso: string) => {
+      const date = parseTimestampDate(iso);
+      if (date === null) return "";
+      const days = -daysFromNow(date);
+      if (days <= 0) {
+        const hour = date.getHours();
+        return hour < 12
+          ? gt`this morning at ${{ time: time(date) }}`
+          : hour < 18
+            ? gt`this afternoon at ${{ time: time(date) }}`
+            : gt`this evening at ${{ time: time(date) }}`;
+      }
+      if (days === 1) return gt`yesterday at ${{ time: time(date) }}`;
+      if (days < 7)
+        return gt`${{ day: say(date, { weekday: "long" }) }} at ${{ time: time(date) }}`;
+      return gt`on ${{ date: say(date, { day: "numeric", month: "long" }) }}`;
+    },
+    /** A day past, without its time. */
+    pastDay: (iso: string) => {
+      const date = parseTimestampDate(iso);
+      if (date === null) return "";
+      const days = -daysFromNow(date);
+      if (days <= 0) return gt`today`;
+      if (days === 1) return gt`yesterday`;
+      if (days < 7) return say(date, { weekday: "long" });
+      return gt`on ${{ date: say(date, { day: "numeric", month: "long" }) }}`;
+    },
+    /** A moment ahead. */
+    upcoming: (iso: string) => {
+      const date = parseTimestampDate(iso);
+      if (date === null) return "";
+      const days = daysFromNow(date);
+      if (days <= 0) return gt`today at ${{ time: time(date) }}`;
+      if (days === 1) return gt`tomorrow at ${{ time: time(date) }}`;
+      return gt`${{ day: say(date, { weekday: "long", day: "numeric", month: "long" }) }} at ${{ time: time(date) }}`;
+    },
+  };
+}
+
 /** The one line under its name: what it waits on, how its last run went, or when it runs next. */
 function useAutomationLine() {
   const gt = useGT();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const locale = useLocale();
+  const when = useWhen();
+  // A phrase that opens the line takes a capital, as "Yesterday at 22:59: finished".
+  const opening = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
   const warning = (text: string) => (
     <span className="flex min-w-0 items-center gap-1.5 text-warning-foreground">
       <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
@@ -148,7 +247,11 @@ function useAutomationLine() {
       case undefined:
         break;
       case "disconnected":
-        return warning(gt`Cannot see what it watches: its account is disconnected`);
+        return warning(
+          automation.triggerService === undefined
+            ? gt`Cannot see what it watches: its account is disconnected`
+            : gt`${{ service: issueTrackerPresentation(automation.triggerService).providerName }} is disconnected`,
+        );
       case "unavailable":
         return warning(gt`Cannot see what it watches for now: the service is not answering`);
       case "waiting":
@@ -167,34 +270,36 @@ function useAutomationLine() {
     }
     if (isPaused(automation)) {
       const pausedAt = automation.pausedAt ?? null;
-      return pausedAt === null
-        ? gt`Paused`
-        : gt`Paused since ${{ when: formatDayAwareTimestamp(pausedAt, timestampFormat) }}`;
+      return pausedAt === null ? gt`Paused` : gt`Paused since ${{ when: when.past(pausedAt) }}`;
     }
     const run = automation.lastRun ?? null;
     if (run !== null) {
-      const when = formatDayAwareTimestamp(run.startedAt, timestampFormat);
+      const at = when.past(run.startedAt);
       switch (run.status) {
         case "running":
         case "waiting":
         case "paused":
-          return gt`Running since ${{ when }}`;
+          return gt`Running since ${{ when: at }}`;
         case "completed":
-          return gt`${{ when }}: finished`;
+          return gt`${{ when: opening(at) }}: finished`;
         case "cancelled":
-          return gt`${{ when }}: stopped before the end`;
-        case "stopped":
+          return gt`${{ when: opening(at) }}: stopped before the end`;
+        case "stopped": {
+          // Never the service's own words: they are in the run, a click away.
+          const day = when.pastDay(run.endedAt ?? run.startedAt);
+          const step = run.failedStep ?? "";
           return warning(
-            run.detail === null
-              ? gt`${{ when }}: stopped on an error`
-              : gt`${{ when }}: stopped: ${{ detail: run.detail }}`,
+            step === ""
+              ? gt`Stopped ${{ when: day }}: a step failed`
+              : gt`Stopped ${{ when: day }}: the step “${{ step }}” failed`,
           );
+        }
       }
     }
     if (automation.publishedVersion === null) return gt`Not published yet`;
     const nextRunAt = automation.nextRunAt ?? null;
     if (automation.enabled && nextRunAt !== null) {
-      return gt`Next time ${{ when: formatUpcomingTimestamp(nextRunAt, timestampFormat) }}`;
+      return gt`Next time ${{ when: when.upcoming(nextRunAt) }}`;
     }
     return gt`Has not run yet`;
   };
@@ -311,26 +416,34 @@ export function AutomationsPage(props: { readonly search: AutomationsSearch }) {
             return (
               <CatalogRow
                 key={keyOf(entry)}
-                icon={<TriggerIcon trigger={automation.trigger} />}
+                icon={
+                  <TriggerIcon trigger={automation.trigger} service={automation.triggerService} />
+                }
                 name={automation.name}
                 note={
-                  [
-                    automation.publishedVersion === null ? gt`draft` : null,
-                    environments.length > 1 ? labelOf(environmentId) : null,
-                  ]
+                  [environments.length > 1 ? labelOf(environmentId) : null]
                     .filter((part) => part !== null)
                     .join(" · ") || undefined
                 }
                 description={line(automation, question)}
                 trailing={
                   <span className="flex items-center gap-8">
-                    <StepApps steps={automation.steps ?? []} />
+                    <StepApps
+                      steps={automation.steps ?? []}
+                      services={automation.stepServices ?? []}
+                    />
                     <span className="flex w-24 justify-end">
                       <AutomationState
                         automation={automation}
                         waiting={question !== undefined}
                         onReply={() => void navigate({ to: "/inbox" })}
                         onReconnect={() => void navigate({ to: "/settings/source-control" })}
+                        onSee={() =>
+                          void navigate({
+                            to: "/workflows",
+                            search: { env: environmentId, run: automation.lastRun?.runId },
+                          })
+                        }
                       />
                     </span>
                   </span>

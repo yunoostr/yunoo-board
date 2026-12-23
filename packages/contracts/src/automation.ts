@@ -780,6 +780,10 @@ export const AutomationLastRun = Schema.Struct({
   endedAt: Schema.NullOr(IsoDateTime),
   /** What it waits on, or why it stopped. */
   detail: Schema.NullOr(Schema.String),
+  /** The run, to open it. */
+  runId: Schema.optionalKey(Schema.String),
+  /** The title of the step it stopped on; empty when that step has none. */
+  failedStep: Schema.optionalKey(Schema.String),
 });
 export type AutomationLastRun = typeof AutomationLastRun.Type;
 
@@ -807,6 +811,10 @@ export const AutomationSummary = Schema.Struct({
   trigger: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The types of its steps, each once, in the order of the graph. */
   steps: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The service its trigger watches, by kind (`linear`, `github`), when the server can tell. */
+  triggerService: Schema.optionalKey(Schema.String),
+  /** The services its issue and pull request steps act on, each once, by kind. */
+  stepServices: Schema.optionalKey(Schema.Array(Schema.String)),
   lastRun: Schema.optionalKey(Schema.NullOr(AutomationLastRun)),
   /** When its time or interval starts it next, while it is on. */
   nextRunAt: Schema.optionalKey(Schema.NullOr(IsoDateTime)),

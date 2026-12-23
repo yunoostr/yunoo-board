@@ -9020,6 +9020,59 @@
   "984c25ffcae69300": "Add backend",
   "08570ee0982df89d": "Pairing...",
   "3bbae7c96b6cbfc3": "Open app",
+  "77c0f975e83753fb": "Issues",
+  "6eefc4a4a2fea182": "Code",
+  "58e317e5277e9454": "Your approval",
+  "d7fd5405856262ab": "Inbox",
+  "50ceba036b295a2a": ["Uses: ", ["apps"]],
+  "79be67c8885af022": "Reconnect",
+  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
+  "c5980282a646a427": ["this morning at ", ["time"]],
+  "fb2f1444dcfe5793": ["this afternoon at ", ["time"]],
+  "7469ad6f8bd85920": ["this evening at ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " at ", ["time"]],
+  "a9b96db6e04c65f1": ["on ", ["date"]],
+  "e5c53813e256fccc": "today",
+  "94462360aca2f916": "yesterday",
+  "4a748b93515e6632": ["today at ", ["time"]],
+  "8bd1c56b4e098eec": ["Waits for your approval: ", ["question"]],
+  "ce3ae8e6e6cfb327": "Cannot see what it watches: its account is disconnected",
+  "2ec581c9a0c56c00": [["service"], " is disconnected"],
+  "d78269d366176513": "Cannot see what it watches for now: the service is not answering",
+  "21f88aa0b1bdfea0": "Cannot see what it watches for now: the service asks to wait",
+  "e53ff4b8e487b23f": "The state it watches no longer exists",
+  "d6c0e1bd92ba4b8d": "The label it watches no longer exists",
+  "4efcb94a1c360925": "Cannot see what it watches",
+  "581c251c13798dd4": "Not watching yet: it could not read its project. It tries again every minute.",
+  "93efe2d31392f93f": "Paused",
+  "f0448589a20f31cc": ["Paused since ", ["when"]],
+  "418c1721efc9c9e5": ["Running since ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": finished"],
+  "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
+  "b2626189c12d1495": ["Stopped ", ["when"], ": a step failed"],
+  "de6c216bb395aaed": ["Stopped ", ["when"], ": the step “", ["step"], "” failed"],
+  "52f9ff85c7afbaa8": "Not published yet",
+  "6cbb6051f9be3e73": ["Next time ", ["when"]],
+  "a4e59a231ef415b5": "Has not run yet",
+  "86f8962fe5efbbe6": "Automations breadcrumb",
+  "1b8004a1453b1d76": "Search an automation",
+  "b98ac16cb9f38f0c": "Automations to show",
+  "a69c03101cfa0656": "All",
+  "d8a0a7fd37718444": "Active",
+  "ff9744622d869d5a": "Paused",
+  "8dd1af28f77c440a": "Reply",
+  "779e636a691a3427": "See",
+  "a94f4f487f873c7c": "Draft",
+  "2543655df54b5176": "Active",
+  "6e1cf7870eb5af9c": "Paused",
+  "80bbda74ee500b82": "Machine",
+  "a3bf9c945c7318bb": "Automations",
+  "b6bb4fa7694505d1": "Automations are off. Turn them on in Settings, under Labs.",
+  "5d4a490ab1dd7891": "Reading the automations…",
+  "4ba253c41b2a9b0b": "No automation yet.",
+  "7de9b7fddf1d188a": "No automation matches.",
+  "969e6adce536dcf0": "Your automations",
+  "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
   "2a387d9b2eb2c654": [["label"], " is disconnected. Its bots are hidden until it reconnects."],
   "a6462a3ec66aef12": "e.g. Engineering",
   "e4c8d8802467786c": "Group name",
@@ -9112,7 +9165,6 @@
   "f5b66c481aa3e4df": "Edit",
   "52d0aad8b2121b6d": "Profile",
   "fb976abe5b22bbe6": "Tasks",
-  "a3bf9c945c7318bb": "Automations",
   "051acc34eaf9d1df": "Activity",
   "955f3e9f7ccccc6d": "Web dev",
   "2c889b0f3d127e5f": "Front end, accessibility",
@@ -9372,7 +9424,6 @@
   "c330893fdf28e9a1": [["title"], " failed"],
   "ab3334726d49d9c4": [["title"], " finished"],
   "c93a9e02cc5ca579": ["Stop ", ["title"]],
-  "8dd1af28f77c440a": "Reply",
   "115c69de3202f664": "Open",
   "410ca2b79a82f31f": [
     "Couldn't load output: ",
@@ -10156,7 +10207,6 @@
   "945aec5c9eb93728": "Pause reading",
   "e8390228d598643b": "Read aloud",
   "da71f3e542e592d1": "Preparing to read",
-  "93efe2d31392f93f": "Paused",
   "1651b2b4470b3502": "Reading aloud",
   "ee5965c6551e270b": "Jump to current",
   "3156457de567e2e3": "Read-aloud speed",
@@ -11394,7 +11444,6 @@
   "a6528cf818473317": [["environment"], " is reconnecting"],
   "03f60bfa49fac05f": [["environment"], " is offline"],
   "231ebd12f91c2ba1": "Retry now",
-  "79be67c8885af022": "Reconnect",
   "9d743826a077a1dd": "Disconnect server",
   "ae38902a1e844e8a": "Failed to switch checkout",
   "47858a23ae75e538": "Checkout switched, but the thread could not be updated",
@@ -12160,7 +12209,9 @@
   "5b1c5de444b1e917": "Could not download file",
   "a831858152688f2d": "You put this message away.",
   "dbd3bc67fdd781d0": "You approved. The automation went on.",
+  "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
   "5b31d5ea11bc9652": "You refused. The automation took the other path.",
+  "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
   "36fd2ec6ad168a2c": "No answer came in time. The automation went on without it.",
   "7c7598069241141c": "The run ended before anyone answered.",
   "9b3a47f376d19968": "The automation waits for your approval to go on.",
@@ -12174,7 +12225,122 @@
   "3541971c5ccfa397": "This request no longer waits for you.",
   "24cb27df6ff1c9fc": "Approve",
   "595bddf2b8ca27f2": "Refuse",
+  "72e7c6715f434c10": "See the automation",
+  "7265cc88f80607f7": "Edit the automation",
   "d27377e3d05dde53": "Put away",
+  "3947010c65ccb2c6": ["“", ["name"], "”"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the pull requests in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". It starts again by itself once ",
+          ["service"],
+          " is connected again."
+        ],
+        "other": [
+          ["names"],
+          " can no longer see the issues in ",
+          ["projects"],
+          ". They start again by themselves once ",
+          ["service"],
+          " is connected again."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["The state “", ["state"], "” no longer exists in ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a state that exists."],
+        "other": [["names"], " start nothing until they name a state that exists."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["The label “", ["label"], "” no longer exists in ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " starts nothing until it names a label that exists."],
+        "other": [["names"], " start nothing until they name a label that exists."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " asks to wait"],
+  "74f065be0e5153c2": [["service"], " is not answering"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the pull requests in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ],
+        "other": [
+          ["names"],
+          " cannot see the issues in ",
+          ["projects"],
+          " for now. Yunoo tries again by itself."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Why",
   "7366f3d6b2488efc": "Permission mode",
   "c28f422543af48ca": "Always allow in this project",
@@ -17186,7 +17352,6 @@
   "9cab5bd6475291cf": "Check this address",
   "03ce9bea5f88ddbd": "This app cannot confirm it is one of your machines. The pairing code you paste is sent there.",
   "30b696434167411f": "Linked",
-  "80bbda74ee500b82": "Machine",
   "613383a88d730855": "Link several environments",
   "5b94e4df777b5267": ["Link several machines from ", ["source"]],
   "7a06c344a44a1337": "Select none",
@@ -20729,7 +20894,6 @@
   "b9bb3d505fb6423f": "Source control & issues",
   "b5833e5aa46f8faa": "Sharing & access",
   "aba29d437ae25c42": "Preferences",
-  "6eefc4a4a2fea182": "Code",
   "b35682794f0edef1": "Connections",
   "b9ffed6cd6a28aed": [["label"], " accounts and token"],
   "867dca6444e71536": [["label"], " credentials"],
@@ -21016,6 +21180,8 @@
   "2fbd421139ce3c29": "Go back",
   "c4828c33d09ed09c": "Go forward",
   "2c2c225af0044a1e": "Yunoo home",
+  "25ec058309ad6cd3": "Automations: one needs you",
+  "0728a315e728f99e": ["Automations: ", ["count"], " need you"],
   "31e8f90ffa80ae62": "Atelier",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -21072,7 +21238,6 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
-  "d7fd5405856262ab": "Inbox",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " waiting for you"],
   "dea9c96863abf141": "The sidebar now shows your bots",
   "fb1f65eeb9cb59b6": "The threads they start are under each of them. Your threads without a bot are at the bottom.",
@@ -22211,161 +22376,5 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide",
-  "93d642cf5e6ff1e1": ["Reconnect ", ["service"]],
-  "2ec581c9a0c56c00": [["service"], " is disconnected"],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " can no longer see the pull requests in ",
-          ["projects"],
-          ". It starts again by itself once ",
-          ["service"],
-          " is connected again."
-        ],
-        "other": [
-          ["names"],
-          " can no longer see the pull requests in ",
-          ["projects"],
-          ". They start again by themselves once ",
-          ["service"],
-          " is connected again."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " can no longer see the issues in ",
-          ["projects"],
-          ". It starts again by itself once ",
-          ["service"],
-          " is connected again."
-        ],
-        "other": [
-          ["names"],
-          " can no longer see the issues in ",
-          ["projects"],
-          ". They start again by themselves once ",
-          ["service"],
-          " is connected again."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["The state “", ["state"], "” no longer exists in ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " starts nothing until it names a state that exists."],
-        "other": [["names"], " start nothing until they name a state that exists."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["The label “", ["label"], "” no longer exists in ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " starts nothing until it names a label that exists."],
-        "other": [["names"], " start nothing until they name a label that exists."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " asks to wait"],
-  "74f065be0e5153c2": [["service"], " is not answering"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " cannot see the pull requests in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ],
-        "other": [
-          ["names"],
-          " cannot see the pull requests in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " cannot see the issues in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ],
-        "other": [
-          ["names"],
-          " cannot see the issues in ",
-          ["projects"],
-          " for now. Yunoo tries again by itself."
-        ]
-      }
-    ]
-  ],
-  "77c0f975e83753fb": "Issues",
-  "58e317e5277e9454": "Your approval",
-  "50ceba036b295a2a": ["Uses: ", ["apps"]],
-  "8bd1c56b4e098eec": ["Waits for your approval: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Cannot see what it watches: its account is disconnected",
-  "d78269d366176513": "Cannot see what it watches for now: the service is not answering",
-  "21f88aa0b1bdfea0": "Cannot see what it watches for now: the service asks to wait",
-  "e53ff4b8e487b23f": "The state it watches no longer exists",
-  "d6c0e1bd92ba4b8d": "The label it watches no longer exists",
-  "4efcb94a1c360925": "Cannot see what it watches",
-  "581c251c13798dd4": "Not watching yet: it could not read its project. It tries again every minute.",
-  "f0448589a20f31cc": ["Paused since ", ["when"]],
-  "418c1721efc9c9e5": ["Running since ", ["when"]],
-  "97df44dab3fd5a35": [["when"], ": finished"],
-  "eab07709f5ffa2ef": [["when"], ": stopped before the end"],
-  "c1932313e7664923": [["when"], ": stopped on an error"],
-  "0d1546398bbfc42e": [["when"], ": stopped: ", ["detail"]],
-  "52f9ff85c7afbaa8": "Not published yet",
-  "6cbb6051f9be3e73": ["Next time ", ["when"]],
-  "a4e59a231ef415b5": "Has not run yet",
-  "86f8962fe5efbbe6": "Automations breadcrumb",
-  "1b8004a1453b1d76": "Search an automation",
-  "b98ac16cb9f38f0c": "Automations to show",
-  "a69c03101cfa0656": "All",
-  "d8a0a7fd37718444": "Active",
-  "ff9744622d869d5a": "Paused",
-  "a94f4f487f873c7c": "Draft",
-  "2543655df54b5176": "Active",
-  "6e1cf7870eb5af9c": "Paused",
-  "b6bb4fa7694505d1": "Automations are off. Turn them on in Settings, under Labs.",
-  "5d4a490ab1dd7891": "Reading the automations…",
-  "4ba253c41b2a9b0b": "No automation yet.",
-  "7de9b7fddf1d188a": "No automation matches.",
-  "969e6adce536dcf0": "Your automations",
-  "38d4ef9e9f09163c": "What starts by itself, with or without your bots.",
-  "4ee96ab2ed21fbcf": ["You chose “", ["choice"], "”. The automation went on."],
-  "60a8125f4f35579a": ["You chose “", ["choice"], "”. The automation took the other path."],
-  "72e7c6715f434c10": "See the automation",
-  "7265cc88f80607f7": "Edit the automation",
-  "3947010c65ccb2c6": ["“", ["name"], "”"],
-  "25ec058309ad6cd3": "Automations: one needs you",
-  "0728a315e728f99e": ["Automations: ", ["count"], " need you"]
+  "f105ebba00bd4f07": "Could not start a review guide"
 }

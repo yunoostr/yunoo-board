@@ -347,6 +347,16 @@ export class WorkflowForge extends Context.Service<
       readonly labelNames: (
         project: string,
       ) => Effect.Effect<ReadonlyArray<string> | null, WorkflowForgeError>;
+      /**
+       * The services a project's issues and pull requests are on, by kind (`linear`, `github`),
+       * read from its settings without a request; null where it has none.
+       */
+      readonly servicesOf: (
+        project: string,
+      ) => Effect.Effect<
+        { readonly issues: string | null; readonly pullRequests: string | null },
+        WorkflowForgeError
+      >;
       readonly read: (issue: IssueAddress) => Effect.Effect<IssueDetail, WorkflowForgeError>;
       readonly comment: (
         issue: IssueAddress,
@@ -431,6 +441,7 @@ export const unavailable = WorkflowForge.of({
     listsByCreation: missing("Issues"),
     stateNames: missing("Issues"),
     labelNames: missing("Issues"),
+    servicesOf: missing("Issues"),
     read: missing("Issues"),
     comment: missing("Issues"),
     setState: missing("Issues"),
@@ -672,6 +683,24 @@ export const layer = Layer.effect(
             });
           }
           return candidates.states.map((state) => state.name);
+        }),
+        servicesOf: Effect.fn("WorkflowForge.issues.servicesOf")(function* (project) {
+          const projectId = yield* projectIdOf(project);
+          const issuesOn = yield* issues.projectScope(projectId).pipe(
+            Effect.map((scope): string | null => scope.tracker),
+            Effect.orElseSucceed(() => null),
+          );
+          const shell = yield* projects
+            .getShell(projectId)
+            .pipe(
+              Effect.mapError(
+                (cause) => new WorkflowForgeError({ reason: "Could not read the project", cause }),
+              ),
+            );
+          return {
+            issues: issuesOn,
+            pullRequests: Option.getOrNull(shell)?.repositoryIdentity?.provider ?? null,
+          };
         }),
         labelNames: Effect.fn("WorkflowForge.issues.labelNames")(function* (project) {
           const failed = (cause: IssueError) =>

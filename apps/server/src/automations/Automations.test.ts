@@ -177,6 +177,12 @@ describe("Automations", () => {
       yield* run("old", "completed", "2026-12-22T09:00:00.000Z", null);
       yield* run("last", "stopped", "2026-12-23T09:00:00.000Z", "Linear refused the change.");
       yield* run("turned-down", "skipped", "2026-12-23T10:00:00.000Z", null);
+      // The engine names a step's own parts after it: "sort/intent" is the step "sort".
+      yield* sql`
+        INSERT INTO workflow_steps (run_id, name, kind, status, started_at, ended_at)
+        VALUES ('last', 'sort/intent', 'step', 'failed', '2026-12-23T09:00:00.000Z',
+          '2026-12-23T09:00:00.000Z')
+      `;
       yield* sql`
         INSERT INTO automation_schedules (automation_id, trigger_json, next_at)
         VALUES (${created.id}, '{}', '2026-12-28T08:00:00.000Z')
@@ -189,6 +195,8 @@ describe("Automations", () => {
         startedAt: "2026-12-23T09:00:00.000Z",
         endedAt: "2026-12-23T09:00:00.000Z",
         detail: "Linear refused the change.",
+        runId: "last",
+        failedStep: "Ranger l'issue",
       });
       assert.strictEqual(listed?.nextRunAt, "2026-12-28T08:00:00.000Z");
       assert.isNull(listed?.pausedAt);

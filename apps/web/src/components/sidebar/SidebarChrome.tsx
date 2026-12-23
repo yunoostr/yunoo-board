@@ -325,7 +325,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
                   {needingOwner > 0 ? (
                     <span
                       aria-hidden
-                      className="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-warning"
+                      className="absolute -end-1 -top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
                     />
                   ) : null}
                 </span>

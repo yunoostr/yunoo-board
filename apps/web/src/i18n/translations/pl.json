@@ -10064,6 +10064,59 @@
   "984c25ffcae69300": "Dodaj backend",
   "08570ee0982df89d": "Parowanie...",
   "3bbae7c96b6cbfc3": "Otwórz aplikację",
+  "77c0f975e83753fb": "Zgłoszenia",
+  "6eefc4a4a2fea182": "Kod",
+  "58e317e5277e9454": "Twoja zgoda",
+  "d7fd5405856262ab": "Skrzynka odbiorcza",
+  "50ceba036b295a2a": ["Używa: ", ["apps"]],
+  "79be67c8885af022": "Połącz ponownie",
+  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
+  "c5980282a646a427": ["dziś rano o ", ["time"]],
+  "fb2f1444dcfe5793": ["dziś po południu o ", ["time"]],
+  "7469ad6f8bd85920": ["dziś wieczorem o ", ["time"]],
+  "5af1d4c9860f0108": [["day"], " o ", ["time"]],
+  "a9b96db6e04c65f1": [["date"]],
+  "e5c53813e256fccc": "dzisiaj",
+  "94462360aca2f916": "wczoraj",
+  "4a748b93515e6632": ["dzisiaj o ", ["time"]],
+  "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
+  "ce3ae8e6e6cfb327": "Nie widzi tego, co obserwuje: konto jest rozłączone",
+  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
+  "d78269d366176513": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada",
+  "21f88aa0b1bdfea0": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie",
+  "e53ff4b8e487b23f": "Obserwowany stan już nie istnieje",
+  "d6c0e1bd92ba4b8d": "Obserwowana etykieta już nie istnieje",
+  "4efcb94a1c360925": "Nie widzi tego, co obserwuje",
+  "581c251c13798dd4": "Jeszcze nie obserwuje: nie mogła odczytać projektu. Próbuje ponownie co minutę.",
+  "93efe2d31392f93f": "Wstrzymano",
+  "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
+  "418c1721efc9c9e5": ["Działa od ", ["when"]],
+  "97df44dab3fd5a35": [["when"], ": zakończona"],
+  "eab07709f5ffa2ef": [["when"], ": zatrzymana przed końcem"],
+  "b2626189c12d1495": ["Zatrzymana ", ["when"], ": krok się nie powiódł"],
+  "de6c216bb395aaed": ["Zatrzymana ", ["when"], ": krok „", ["step"], "” się nie powiódł"],
+  "52f9ff85c7afbaa8": "Jeszcze nieopublikowana",
+  "6cbb6051f9be3e73": ["Następnym razem ", ["when"]],
+  "a4e59a231ef415b5": "Jeszcze nie działała",
+  "86f8962fe5efbbe6": "Ścieżka automatyzacji",
+  "1b8004a1453b1d76": "Szukaj automatyzacji",
+  "b98ac16cb9f38f0c": "Automatyzacje do pokazania",
+  "a69c03101cfa0656": "Wszystkie",
+  "d8a0a7fd37718444": "Aktywne",
+  "ff9744622d869d5a": "Wstrzymane",
+  "8dd1af28f77c440a": "Odpowiedz",
+  "779e636a691a3427": "Zobacz",
+  "a94f4f487f873c7c": "Szkic",
+  "2543655df54b5176": "Aktywna",
+  "6e1cf7870eb5af9c": "Wstrzymana",
+  "80bbda74ee500b82": "Komputer",
+  "a3bf9c945c7318bb": "Automatyzacje",
+  "b6bb4fa7694505d1": "Automatyzacje są wyłączone. Włącz je w Ustawieniach, w sekcji Labs.",
+  "5d4a490ab1dd7891": "Wczytywanie automatyzacji…",
+  "4ba253c41b2a9b0b": "Brak automatyzacji.",
+  "7de9b7fddf1d188a": "Żadna automatyzacja nie pasuje.",
+  "969e6adce536dcf0": "Twoje automatyzacje",
+  "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
   "2a387d9b2eb2c654": [
     ["label"],
     " jest rozłączony. Jego boty są ukryte do czasu ponownego połączenia."
@@ -10166,7 +10219,6 @@
   "f5b66c481aa3e4df": "Edytuj",
   "52d0aad8b2121b6d": "Profil",
   "fb976abe5b22bbe6": "Zadania",
-  "a3bf9c945c7318bb": "Automatyzacje",
   "051acc34eaf9d1df": "Aktywność",
   "955f3e9f7ccccc6d": "Dev web",
   "2c889b0f3d127e5f": "Front end, dostępność",
@@ -10434,7 +10486,6 @@
   "c330893fdf28e9a1": [["title"], " nie powiódł się"],
   "ab3334726d49d9c4": [["title"], " zakończony"],
   "c93a9e02cc5ca579": ["Zatrzymaj ", ["title"]],
-  "8dd1af28f77c440a": "Odpowiedz",
   "115c69de3202f664": "Otwórz",
   "410ca2b79a82f31f": [
     "Nie udało się wczytać wyjścia: ",
@@ -11262,7 +11313,6 @@
   "945aec5c9eb93728": "Wstrzymaj czytanie",
   "e8390228d598643b": "Czytaj na głos",
   "da71f3e542e592d1": "Przygotowywanie do czytania",
-  "93efe2d31392f93f": "Wstrzymano",
   "1651b2b4470b3502": "Czytanie na głos",
   "ee5965c6551e270b": "Przejdź do bieżącego miejsca",
   "3156457de567e2e3": "Szybkość czytania na głos",
@@ -12579,7 +12629,6 @@
   "a6528cf818473317": [["environment"], " ponownie się łączy"],
   "03f60bfa49fac05f": [["environment"], " jest offline"],
   "231ebd12f91c2ba1": "Ponów teraz",
-  "79be67c8885af022": "Połącz ponownie",
   "9d743826a077a1dd": "Rozłącz serwer",
   "ae38902a1e844e8a": "Nie udało się przełączyć checkoutu",
   "47858a23ae75e538": "Checkout przełączony, ale nie udało się zaktualizować wątku",
@@ -13384,7 +13433,9 @@
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
   "a831858152688f2d": "Odłożono tę wiadomość.",
   "dbd3bc67fdd781d0": "Zatwierdzono. Automatyzacja działała dalej.",
+  "4ee96ab2ed21fbcf": ["Wybrano „", ["choice"], "”. Automatyzacja działała dalej."],
   "5b31d5ea11bc9652": "Odrzucono. Automatyzacja poszła drugą ścieżką.",
+  "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
   "36fd2ec6ad168a2c": "Odpowiedź nie nadeszła na czas. Automatyzacja działała dalej bez niej.",
   "7c7598069241141c": "Przebieg zakończył się, zanim ktokolwiek odpowiedział.",
   "9b3a47f376d19968": "Automatyzacja czeka na Twoją zgodę, aby kontynuować.",
@@ -13394,7 +13445,122 @@
   "3541971c5ccfa397": "Ta prośba już na Ciebie nie czeka.",
   "24cb27df6ff1c9fc": "Zatwierdź",
   "595bddf2b8ca27f2": "Odrzuć",
+  "72e7c6715f434c10": "Zobacz automatyzację",
+  "7265cc88f80607f7": "Edytuj automatyzację",
   "d27377e3d05dde53": "Odłóż",
+  "3947010c65ccb2c6": ["„", ["name"], "”"],
+  "f7673f0a0b3c0848": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już pull requestów w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już pull requestów w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "cbbac711398284db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi już zgłoszeń w ",
+          ["projects"],
+          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą już zgłoszeń w ",
+          ["projects"],
+          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
+          ["service"],
+          "."
+        ]
+      }
+    ]
+  ],
+  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
+  "19be2504cb3e81a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
+      }
+    ]
+  ],
+  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
+  "97d54508ab68df66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
+        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
+      }
+    ]
+  ],
+  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
+  "74f065be0e5153c2": [["service"], " nie odpowiada"],
+  "5d63121e17e9f1be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz pull requestów w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
+  "91db74c3820883fa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          ["names"],
+          " nie widzi teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ],
+        "other": [
+          ["names"],
+          " nie widzą teraz zgłoszeń w ",
+          ["projects"],
+          ". Yunoo samo spróbuje ponownie."
+        ]
+      }
+    ]
+  ],
   "5e258cadc58568b4": "Dlaczego",
   "7366f3d6b2488efc": "Tryb uprawnień",
   "c28f422543af48ca": "Zawsze zezwalaj w tym projekcie",
@@ -18776,7 +18942,6 @@
   "9cab5bd6475291cf": "Sprawdź ten adres",
   "03ce9bea5f88ddbd": "Ta aplikacja nie może potwierdzić, że to jeden z Twoich komputerów. Wklejany kod parowania jest tam wysyłany.",
   "30b696434167411f": "Powiązany",
-  "80bbda74ee500b82": "Komputer",
   "613383a88d730855": "Powiąż kilka środowisk",
   "5b94e4df777b5267": ["Powiąż kilka komputerów z ", ["source"]],
   "7a06c344a44a1337": "Odznacz wszystko",
@@ -22465,7 +22630,6 @@
   "b9bb3d505fb6423f": "Kontrola wersji i zgłoszenia",
   "b5833e5aa46f8faa": "Udostępnianie i dostęp",
   "aba29d437ae25c42": "Preferencje",
-  "6eefc4a4a2fea182": "Kod",
   "b35682794f0edef1": "Połączenia",
   "b9ffed6cd6a28aed": ["Konta i token ", ["label"]],
   "867dca6444e71536": ["Dane logowania ", ["label"]],
@@ -22780,6 +22944,8 @@
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
   "2c2c225af0044a1e": "Strona główna Yunoo",
+  "25ec058309ad6cd3": "Automatyzacje: jedna wymaga uwagi",
+  "0728a315e728f99e": ["Automatyzacje: ", ["count"], " wymaga uwagi"],
   "31e8f90ffa80ae62": "Atelier",
   "013b586a2034d312": "Restart to update",
   "aba2fe3ecdb4e1ed": [
@@ -22883,7 +23049,6 @@
   "4845d80ee1fe19a3": "Do ustąpienia problemu",
   "8ecce321b138f497": "Na 1 godzinę",
   "ade891d044b9530c": "Do jutra",
-  "d7fd5405856262ab": "Skrzynka odbiorcza",
   "1f3ae0f93a1574a2": [["name"], ", ", ["count"], " czeka na Ciebie"],
   "dea9c96863abf141": "Pasek boczny pokazuje teraz Twoje boty",
   "fb1f65eeb9cb59b6": "Wątki, które uruchamiają, są pod każdym z nich. Twoje wątki bez bota są na dole.",
@@ -24070,161 +24235,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "93d642cf5e6ff1e1": ["Połącz ponownie ", ["service"]],
-  "2ec581c9a0c56c00": ["Brak połączenia z ", ["service"]],
-  "f7673f0a0b3c0848": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już pull requestów w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już pull requestów w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "cbbac711398284db": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi już zgłoszeń w ",
-          ["projects"],
-          ". Wznowi działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą już zgłoszeń w ",
-          ["projects"],
-          ". Wznowią działanie samoczynnie po ponownym połączeniu ",
-          ["service"],
-          "."
-        ]
-      }
-    ]
-  ],
-  "e106dd79d9efcdb7": ["Stan „", ["state"], "” już nie istnieje w ", ["projects"]],
-  "19be2504cb3e81a1": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącego stanu."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącego stanu."]
-      }
-    ]
-  ],
-  "73c56100a7d4d249": ["Etykieta „", ["label"], "” już nie istnieje w ", ["projects"]],
-  "97d54508ab68df66": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["names"], " niczego nie uruchamia, dopóki nie wskaże istniejącej etykiety."],
-        "other": [["names"], " niczego nie uruchamiają, dopóki nie wskażą istniejącej etykiety."]
-      }
-    ]
-  ],
-  "2d749c6c8e11cbad": [["service"], " prosi o odczekanie"],
-  "74f065be0e5153c2": [["service"], " nie odpowiada"],
-  "5d63121e17e9f1be": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz pull requestów w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ],
-  "91db74c3820883fa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          ["names"],
-          " nie widzi teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ],
-        "other": [
-          ["names"],
-          " nie widzą teraz zgłoszeń w ",
-          ["projects"],
-          ". Yunoo samo spróbuje ponownie."
-        ]
-      }
-    ]
-  ],
-  "77c0f975e83753fb": "Zgłoszenia",
-  "58e317e5277e9454": "Twoja zgoda",
-  "50ceba036b295a2a": ["Używa: ", ["apps"]],
-  "8bd1c56b4e098eec": ["Czeka na Twoją zgodę: ", ["question"]],
-  "ce3ae8e6e6cfb327": "Nie widzi tego, co obserwuje: konto jest rozłączone",
-  "d78269d366176513": "Na razie nie widzi tego, co obserwuje: usługa nie odpowiada",
-  "21f88aa0b1bdfea0": "Na razie nie widzi tego, co obserwuje: usługa prosi o odczekanie",
-  "e53ff4b8e487b23f": "Obserwowany stan już nie istnieje",
-  "d6c0e1bd92ba4b8d": "Obserwowana etykieta już nie istnieje",
-  "4efcb94a1c360925": "Nie widzi tego, co obserwuje",
-  "581c251c13798dd4": "Jeszcze nie obserwuje: nie mogła odczytać projektu. Próbuje ponownie co minutę.",
-  "f0448589a20f31cc": ["Wstrzymana od ", ["when"]],
-  "418c1721efc9c9e5": ["Działa od ", ["when"]],
-  "97df44dab3fd5a35": [["when"], ": zakończona"],
-  "eab07709f5ffa2ef": [["when"], ": zatrzymana przed końcem"],
-  "c1932313e7664923": [["when"], ": zatrzymana przez błąd"],
-  "0d1546398bbfc42e": [["when"], ": zatrzymana: ", ["detail"]],
-  "52f9ff85c7afbaa8": "Jeszcze nieopublikowana",
-  "6cbb6051f9be3e73": ["Następnym razem ", ["when"]],
-  "a4e59a231ef415b5": "Jeszcze nie działała",
-  "86f8962fe5efbbe6": "Ścieżka automatyzacji",
-  "1b8004a1453b1d76": "Szukaj automatyzacji",
-  "b98ac16cb9f38f0c": "Automatyzacje do pokazania",
-  "a69c03101cfa0656": "Wszystkie",
-  "d8a0a7fd37718444": "Aktywne",
-  "ff9744622d869d5a": "Wstrzymane",
-  "a94f4f487f873c7c": "Szkic",
-  "2543655df54b5176": "Aktywna",
-  "6e1cf7870eb5af9c": "Wstrzymana",
-  "b6bb4fa7694505d1": "Automatyzacje są wyłączone. Włącz je w Ustawieniach, w sekcji Labs.",
-  "5d4a490ab1dd7891": "Wczytywanie automatyzacji…",
-  "4ba253c41b2a9b0b": "Brak automatyzacji.",
-  "7de9b7fddf1d188a": "Żadna automatyzacja nie pasuje.",
-  "969e6adce536dcf0": "Twoje automatyzacje",
-  "38d4ef9e9f09163c": "Co uruchamia się samo, z Twoimi botami lub bez nich.",
-  "4ee96ab2ed21fbcf": ["Wybrano „", ["choice"], "”. Automatyzacja działała dalej."],
-  "60a8125f4f35579a": ["Wybrano „", ["choice"], "”. Automatyzacja poszła inną ścieżką."],
-  "72e7c6715f434c10": "Zobacz automatyzację",
-  "7265cc88f80607f7": "Edytuj automatyzację",
-  "3947010c65ccb2c6": ["„", ["name"], "”"],
-  "25ec058309ad6cd3": "Automatyzacje: jedna wymaga uwagi",
-  "0728a315e728f99e": ["Automatyzacje: ", ["count"], " wymaga uwagi"]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

@@ -131,17 +131,42 @@ it("says in words why one cannot see what it watches", async () => {
       automation: automation("a5", "Relecture", {
         trigger: "issueOpened",
         problem: "disconnected",
+        triggerService: "linear",
       }),
+    },
+    {
+      environmentId: mac,
+      automation: automation("a6", "Envoi à la compta", {
+        lastRun: {
+          status: "stopped",
+          startedAt: "2026-12-20T09:00:00.000Z",
+          endedAt: "2026-12-20T09:01:00.000Z",
+          detail: "Gmail asked to sign in again",
+          runId: "run-6",
+          failedStep: "Prévenir la compta",
+        },
+      }),
+    },
+    {
+      environmentId: mac,
+      automation: automation("a7", "Relance des devis", { publishedVersion: null }),
     },
   ];
   store.waiting = new Map();
   await using _viewport = await narrowDesktop();
   await using screen = await render(<AutomationsPage search={{}} />);
   await expect.element(screen.getByText("The state it watches no longer exists")).toBeVisible();
+  await expect.element(screen.getByText("Linear is disconnected")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Reconnect Linear" })).toBeVisible();
+  // A stop names its step, never the service's own words, and offers to see the run.
   await expect
-    .element(screen.getByText("Cannot see what it watches: its account is disconnected"))
+    .element(screen.getByText(/^Stopped .+: the step “Prévenir la compta” failed$/))
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();
+  await expect.element(screen.getByText(/Gmail asked/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "See" })).toBeVisible();
+  // A draft says so once, on the right.
+  await expect.element(screen.getByText("Draft", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("draft", { exact: true })).not.toBeInTheDocument();
 });
 
 it("says how to turn them on while no machine has them", async () => {
