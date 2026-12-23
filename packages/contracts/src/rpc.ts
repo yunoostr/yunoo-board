@@ -456,6 +456,12 @@ import {
   AutomationCreateInput,
   AutomationDeleteInput,
   AutomationDeleteResult,
+  AutomationAnswerInput,
+  AutomationInboxDoneInput,
+  AutomationInboxList,
+  AutomationInboxSubscribeInput,
+  AutomationRunNowInput,
+  AutomationRunNowResult,
   AutomationGetInput,
   AutomationListInput,
   AutomationListResult,
@@ -757,6 +763,10 @@ export const WS_METHODS = {
   automationsPublish: "automations.publish",
   automationsSetEnabled: "automations.setEnabled",
   automationsDelete: "automations.delete",
+  automationsRunNow: "automations.runNow",
+  automationsInboxSubscribe: "automations.inboxSubscribe",
+  automationsAnswer: "automations.answer",
+  automationsInboxDone: "automations.inboxDone",
 
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
@@ -2754,6 +2764,31 @@ const WsAutomationsDeleteRpc = Rpc.make(WS_METHODS.automationsDelete, {
   error: AutomationRpcError,
 });
 
+/** Starts a run of the published version now, as its owner. */
+const WsAutomationsRunNowRpc = Rpc.make(WS_METHODS.automationsRunNow, {
+  payload: AutomationRunNowInput,
+  success: AutomationRunNowResult,
+  error: AutomationRpcError,
+});
+
+/** What automations tell the owner or wait on them for: the whole list, then again on each change. */
+const WsAutomationsInboxSubscribeRpc = Rpc.make(WS_METHODS.automationsInboxSubscribe, {
+  payload: AutomationInboxSubscribeInput,
+  success: AutomationInboxList,
+  error: AutomationRpcError,
+  stream: true,
+});
+
+const WsAutomationsAnswerRpc = Rpc.make(WS_METHODS.automationsAnswer, {
+  payload: AutomationAnswerInput,
+  error: AutomationRpcError,
+});
+
+const WsAutomationsInboxDoneRpc = Rpc.make(WS_METHODS.automationsInboxDone, {
+  payload: AutomationInboxDoneInput,
+  error: AutomationRpcError,
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -3188,6 +3223,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAutomationsPublishRpc,
   WsAutomationsSetEnabledRpc,
   WsAutomationsDeleteRpc,
+  WsAutomationsRunNowRpc,
+  WsAutomationsInboxSubscribeRpc,
+  WsAutomationsAnswerRpc,
+  WsAutomationsInboxDoneRpc,
   WsScheduledTasksSubscribeRpc,
   WsBotsListRpc,
   WsBotsGetRpc,

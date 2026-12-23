@@ -4,7 +4,13 @@
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import { IsoDateTime, NonNegativeInt, PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  ForwardCompatibleUnionArray,
+  IsoDateTime,
+  NonNegativeInt,
+  PositiveInt,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { EnvironmentAuthorizationError } from "./auth.ts";
 
 export const AutomationId = TrimmedNonEmptyString.check(Schema.isMaxLength(64)).pipe(
@@ -32,7 +38,8 @@ const TRIGGER_ID = "trigger";
  * back as it was. A draft keeps it; publishing refuses it, so it never runs.
  */
 const openLiterals = <const Known extends ReadonlyArray<string>>(known: Known) => ({
-  schema: Schema.String.check(Schema.isMaxLength(100)),
+  // No length limit: the graph's own limit bounds it, and a longer value must not refuse it all.
+  schema: Schema.String,
   known,
   is: (value: string | undefined): value is Known[number] =>
     value !== undefined && known.includes(value),
@@ -42,9 +49,14 @@ const openLiterals = <const Known extends ReadonlyArray<string>>(known: Known) =
 const open = <const Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Json)]);
 
+/** Names a run's steps already use for their own: the trigger, and the engine's cleanup step. */
+const RESERVED_IDS: ReadonlyArray<string> = [TRIGGER_ID, "onEnd"];
+
 export const AutomationStepId = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9_-]{1,40}$/),
-  Schema.makeFilter((id) => id !== TRIGGER_ID, { expected: `an id other than "${TRIGGER_ID}"` }),
+  Schema.makeFilter((id) => !RESERVED_IDS.includes(id), {
+    expected: `an id other than ${RESERVED_IDS.join(" and ")}`,
+  }),
 );
 export type AutomationStepId = typeof AutomationStepId.Type;
 
@@ -63,8 +75,8 @@ export type AutomationReference = typeof AutomationReference.Type;
 
 const AutomationTextPart = open({ text: Text });
 const AutomationReferencePart = open({ ref: AutomationReference });
-const isReferencePart = Schema.is(AutomationReferencePart);
-const isTextPart = Schema.is(AutomationTextPart);
+export const isAutomationReferencePart = Schema.is(AutomationReferencePart);
+export const isAutomationTextPart = Schema.is(AutomationTextPart);
 
 /** A setting as written: fixed text and things earlier steps produced, in order. */
 export const AutomationValue = Schema.Array(
@@ -83,6 +95,8 @@ export type AutomationDuration = typeof AutomationDuration.Type;
 /** What a run does when this one starts while another is not over. */
 const AUTOMATION_WHILE_RUNNING = openLiterals(["skip", "queue", "parallel"]);
 export type AutomationWhileRunning = (typeof AUTOMATION_WHILE_RUNNING.known)[number];
+
+const AUTOMATION_IF_MISSED = openLiterals(["run", "skip"]);
 
 // A draft may leave any setting empty; publishing checks the ones a type needs.
 const KNOWN_TRIGGERS = {
@@ -103,6 +117,11 @@ const KNOWN_TRIGGERS = {
     ),
     /** An IANA zone, such as "Europe/Paris". */
     timeZone: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(100))),
+    /**
+     * A time the server was asleep or off for. Absent or `run`: one run on waking, for the latest
+     * time missed, when it is less than twelve hours old. `skip`: none.
+     */
+    ifMissed: Schema.optionalKey(AUTOMATION_IF_MISSED.schema),
   }),
 };
 
@@ -279,13 +298,16 @@ const PROBLEM_CODES = [
   "required",
   "missingReference",
   "referenceNotBefore",
+  "unknownTimeZone",
+  "unknownWorkflow",
+  "needsTerminalAccess",
 ] as const;
 export type AutomationProblemCode = (typeof PROBLEM_CODES)[number];
 
 /** What is wrong with a graph, at the step a person has to fix. */
 export const AutomationProblem = Schema.Struct({
   /** One of `AutomationProblemCode`, or one a newer server added. */
-  code: Schema.String.check(Schema.isMaxLength(100)),
+  code: Schema.String,
   /** The step, or `trigger`. */
   step: Schema.String,
   /** The setting, for `required`; the step referred to, for the reference problems. */
@@ -297,10 +319,11 @@ export type AutomationProblem = typeof AutomationProblem.Type;
 const BRANCHING: ReadonlySet<string> = new Set(["condition", "approval"]);
 
 const isEmptyValue = (value: AutomationValue | undefined) =>
-  value === undefined || value.every((part) => isTextPart(part) && part.text.trim() === "");
+  value === undefined ||
+  value.every((part) => isAutomationTextPart(part) && part.text.trim() === "");
 
 const referencesOf = (value: AutomationValue | undefined): ReadonlyArray<AutomationReference> =>
-  (value ?? []).flatMap((part) => (isReferencePart(part) ? [part.ref] : []));
+  (value ?? []).flatMap((part) => (isAutomationReferencePart(part) ? [part.ref] : []));
 
 /** The settings of a step a published version needs, each with whether it is empty. */
 const requiredOf = (step: AutomationStep): ReadonlyArray<readonly [string, boolean]> => {
@@ -437,10 +460,12 @@ export const automationProblems = (
     const from = steps.get(link.from);
     // What a newer version wrote, a step type or a branch, follows its rules, which are not known
     // here: the link is kept as it is, and publishing refuses it.
+    const newerBranch = link.branch !== undefined && !AUTOMATION_BRANCH.is(link.branch);
     const newer =
+      newerBranch ||
       from?.type === UNSUPPORTED ||
-      (link.branch !== undefined && !AUTOMATION_BRANCH.is(link.branch));
-    if (newer) newerLinks.push(link.from);
+      (link.from === TRIGGER_ID && graph.trigger?.type === UNSUPPORTED);
+    if (newerBranch) newerLinks.push(link.from);
     const branching = from !== undefined && BRANCHING.has(from.type);
     if (!newer && branching && link.branch === undefined) {
       add("branchRequired", link.from, `A link out of "${named(link.from)}" needs "yes" or "no".`);
@@ -496,15 +521,20 @@ export const automationProblems = (
   if (graph.whileRunning !== undefined && !AUTOMATION_WHILE_RUNNING.is(graph.whileRunning)) {
     newerValue(TRIGGER_ID, "whileRunning");
   }
-  for (const from of new Set(newerLinks)) {
-    if (steps.get(from)?.type !== UNSUPPORTED) newerValue(from, "branch");
-  }
+  for (const from of new Set(newerLinks)) newerValue(from, "branch");
   if (graph.trigger === null) add("noTrigger", TRIGGER_ID, "Choose what starts the automation.");
   else if (graph.trigger.type === UNSUPPORTED) {
     add("unsupported", TRIGGER_ID, "This trigger needs a newer version of Yunoo.");
   } else {
     for (const [field, empty] of triggerRequiredOf(graph.trigger)) {
       if (empty) add("required", TRIGGER_ID, `The trigger needs ${field}.`, field);
+    }
+    if (
+      graph.trigger.type === "time" &&
+      graph.trigger.ifMissed !== undefined &&
+      !AUTOMATION_IF_MISSED.is(graph.trigger.ifMissed)
+    ) {
+      newerValue(TRIGGER_ID, "ifMissed");
     }
   }
 
@@ -645,6 +675,71 @@ export const AutomationDeleteResult = Schema.Struct({
 });
 export type AutomationDeleteResult = typeof AutomationDeleteResult.Type;
 
+export const AutomationRunNowInput = Schema.Struct({ id: AutomationId });
+export type AutomationRunNowInput = typeof AutomationRunNowInput.Type;
+
+export const AutomationRunNowResult = Schema.Struct({ runId: Schema.String });
+export type AutomationRunNowResult = typeof AutomationRunNowResult.Type;
+
+/** What a run gives its steps as the trigger's result. */
+export const AutomationRunInput = Schema.Struct({
+  trigger: Schema.Record(Schema.String, Schema.Json),
+});
+export type AutomationRunInput = typeof AutomationRunInput.Type;
+
+const AutomationInboxBase = {
+  id: TrimmedNonEmptyString,
+  automationId: AutomationId,
+  automationName: Schema.String,
+  runId: Schema.String,
+  step: AutomationStepId,
+  createdAt: IsoDateTime,
+  /** Set once the owner is done with it, or once nothing can be decided any more. */
+  doneAt: Schema.NullOr(IsoDateTime),
+};
+
+/** A step that tells the owner something. */
+export const AutomationInboxMessage = Schema.Struct({
+  ...AutomationInboxBase,
+  kind: Schema.Literal("message"),
+  text: Schema.String,
+});
+
+/** A step that waits for the owner's approval. */
+export const AutomationInboxApproval = Schema.Struct({
+  ...AutomationInboxBase,
+  kind: Schema.Literal("approval"),
+  question: Schema.String,
+  approveLabel: Schema.String,
+  refuseLabel: Schema.String,
+  /** When no answer counts as `onTimeout`; null for no limit. */
+  deadline: Schema.NullOr(IsoDateTime),
+  /** How it ended, with `doneAt`. `cancelled`: the run ended before anyone answered. */
+  outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
+});
+
+export const AutomationInboxItem = Schema.Union([AutomationInboxMessage, AutomationInboxApproval]);
+export type AutomationInboxItem = typeof AutomationInboxItem.Type;
+
+/** Newest first. A kind this client does not know is left out, not the list. */
+export const AutomationInboxList = Schema.Struct({
+  items: ForwardCompatibleUnionArray(AutomationInboxItem.members, "kind"),
+});
+export type AutomationInboxList = typeof AutomationInboxList.Type;
+
+export const AutomationInboxSubscribeInput = Schema.Struct({});
+
+export const AutomationAnswerInput = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  approve: Schema.Boolean,
+});
+export type AutomationAnswerInput = typeof AutomationAnswerInput.Type;
+
+export const AutomationInboxDoneInput = Schema.Struct({
+  ids: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(500)),
+});
+export type AutomationInboxDoneInput = typeof AutomationInboxDoneInput.Type;
+
 export class AutomationsDisabledError extends Schema.TaggedError<AutomationsDisabledError>()(
   "AutomationsDisabledError",
   {},
@@ -702,6 +797,34 @@ export class AutomationNotPublishedError extends Schema.TaggedError<AutomationNo
   }
 }
 
+/** The approval was answered, timed out, or its run ended. */
+export class AutomationAnswerClosedError extends Schema.TaggedError<AutomationAnswerClosedError>()(
+  "AutomationAnswerClosedError",
+  { id: Schema.String },
+) {
+  override get message(): string {
+    return "This request was already answered, or no longer waits for an answer.";
+  }
+}
+
+export class AutomationPausedError extends Schema.TaggedError<AutomationPausedError>()(
+  "AutomationPausedError",
+  { id: AutomationId },
+) {
+  override get message(): string {
+    return "This automation is paused. Turn it on to run it.";
+  }
+}
+
+export class AutomationRunError extends Schema.TaggedError<AutomationRunError>()(
+  "AutomationRunError",
+  { problem: Schema.String },
+) {
+  override get message(): string {
+    return this.problem;
+  }
+}
+
 export class AutomationStorageError extends Schema.TaggedError<AutomationStorageError>()(
   "AutomationStorageError",
   { operation: Schema.Literals(["read", "write"]), cause: Schema.Defect() },
@@ -718,6 +841,9 @@ export const AutomationRpcError = Schema.Union([
   AutomationGraphTooLargeError,
   AutomationConflictError,
   AutomationNotPublishedError,
+  AutomationAnswerClosedError,
+  AutomationPausedError,
+  AutomationRunError,
   AutomationStorageError,
   EnvironmentAuthorizationError,
 ]);

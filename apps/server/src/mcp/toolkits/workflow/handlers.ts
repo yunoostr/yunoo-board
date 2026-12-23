@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@yunoo/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
+import { AUTOMATION_PREFIX } from "../../../automations/Automations.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -14,6 +15,9 @@ const required = <A>(value: A | undefined, name: string) =>
     ? Effect.fail(invalid(`This action needs \`${name}\`.`))
     : Effect.succeed(value);
 const refused = (error: Workflows.WorkflowError) => invalid(error.message);
+const ownerOnly = invalid(
+  "An automation's runs are started, answered, resumed and stopped by its owner, in the app.",
+);
 const isRead = (action: string): action is (typeof WORKFLOW_READ_ACTIONS)[number] =>
   (WORKFLOW_READ_ACTIONS as ReadonlyArray<string>).includes(action);
 
@@ -59,6 +63,16 @@ export const layer = McpToolAccess.toLayer(WorkflowToolkit, {
     McpToolAccess.writesOwnerWork("start or change workflow runs, or read hook paths", (input) =>
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
+        // An agent prepares automations; what their runs do stays the owner's decision.
+        const runOf =
+          input.runId === undefined ? undefined : yield* Effect.option(workflows.get(input.runId));
+        const touched = [
+          input.workflow,
+          runOf?._tag === "Some" ? runOf.value.run.workflow : undefined,
+        ];
+        if (touched.some((name) => name?.startsWith(AUTOMATION_PREFIX) === true)) {
+          return yield* ownerOnly;
+        }
         // A hook's path holds its secret, and posting to it starts a run.
         if (input.action === "hooks") {
           return { hooks: yield* workflows.hooks.pipe(Effect.mapError(refused)) };

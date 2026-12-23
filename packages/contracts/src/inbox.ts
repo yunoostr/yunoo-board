@@ -1,7 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as SchemaGetter from "effect/SchemaGetter";
 
 import {
+  ForwardCompatibleUnionArray,
   IsoDateTime,
   NonNegativeInt,
   PositiveInt,
@@ -217,8 +219,11 @@ export type InboxItem = typeof InboxItem.Type;
 export const isInboxUpdate = (item: Pick<InboxItem, "kind">) =>
   item.kind === "task-done" || item.kind === "preview-ready";
 
+/** A kind this client does not know is left out, not the list. */
+const InboxItems = ForwardCompatibleUnionArray(InboxItem.members, "kind");
+
 export const InboxList = Schema.Struct({
-  items: Schema.Array(InboxItem),
+  items: InboxItems,
   badgeCount: NonNegativeInt,
   /** Topics moving on without the owner: counted, never listed. */
   othersCount: NonNegativeInt.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
@@ -227,7 +232,7 @@ export const InboxList = Schema.Struct({
    * never listed nor counted, but not decided either. Lenient: empty from a server that does not
    * send them, or when one does not decode, so the list itself still does.
    */
-  hidden: Schema.Array(InboxItem).pipe(
+  hidden: InboxItems.pipe(
     Schema.catchDecoding(() => Effect.succeedSome([])),
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
@@ -249,11 +254,37 @@ export type InboxMarkReadInput = typeof InboxMarkReadInput.Type;
 export const InboxMarkDoneInput = Schema.Struct({ ids: InboxItemIds, done: Schema.Boolean });
 export type InboxMarkDoneInput = typeof InboxMarkDoneInput.Type;
 
+const InboxRemoved = Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId });
+const knownKinds: ReadonlyArray<string> = InboxItem.members.map(
+  (member) => member.fields.kind.literal,
+);
+
+/**
+ * An item of a kind this client does not know: it was never shown here, so taking it away
+ * keeps the list as it is. Never sent.
+ */
+const InboxUpsertedUnknown = Schema.Struct({
+  type: Schema.Literal("upserted"),
+  item: Schema.Struct({
+    id: InboxItemId,
+    kind: Schema.String.check(
+      Schema.makeFilter((kind) => !knownKinds.includes(kind), { expected: "an unknown kind" }),
+    ),
+  }),
+}).pipe(
+  Schema.decodeTo(InboxRemoved, {
+    decode: SchemaGetter.transform((event) => ({ type: "removed" as const, id: event.item.id })),
+    encode: SchemaGetter.forbidden(() => "An item of an unknown kind is never sent."),
+  }),
+);
+
 /** The first event is the whole list; later ones are single changes, or the whole list again. */
 export const InboxEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("snapshot"), list: InboxList }),
   Schema.Struct({ type: Schema.Literal("upserted"), item: InboxItem }),
-  Schema.Struct({ type: Schema.Literal("removed"), id: InboxItemId }),
+  // Before the unknown item, so encoding a removal never reaches it.
+  InboxRemoved,
+  InboxUpsertedUnknown,
   /** The count of topics moving on without the owner changed; no item did. */
   Schema.Struct({ type: Schema.Literal("others"), othersCount: NonNegativeInt }),
 ]);

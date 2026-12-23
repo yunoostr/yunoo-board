@@ -1,0 +1,242 @@
+import {
+  AutomationId,
+  type AutomationInboxItem,
+  type AutomationInboxList,
+  AutomationStorageError,
+} from "@yunoo/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
+import type * as Statement from "effect/sql/Statement";
+import * as Stream from "effect/Stream";
+
+/** What a step writes in the owner's inbox; the item's id is its run and step. */
+export type InboxEntry =
+  | { readonly kind: "message"; readonly text: string }
+  | {
+      readonly kind: "approval";
+      readonly question: string;
+      readonly approveLabel: string;
+      readonly refuseLabel: string;
+      readonly deadline: string | null;
+    };
+
+export type ApprovalOutcome = "approved" | "refused" | "expired" | "cancelled";
+
+/** The newest items a list holds; older ones stay stored. */
+const LISTED = 200;
+
+/**
+ * What automation runs tell the owner or wait on them for. Apart from the threads' inbox, whose
+ * items each belong to a thread and whose wire format apps already installed cannot extend.
+ */
+export class AutomationInbox extends Context.Service<
+  AutomationInbox,
+  {
+    /** Once per run and step: a step tried again writes nothing more. */
+    readonly put: (item: {
+      readonly automationId: AutomationId;
+      readonly runId: string;
+      readonly step: string;
+      readonly entry: InboxEntry;
+    }) => Effect.Effect<void, AutomationStorageError>;
+    /** Closes the approval of a step, unless it is closed already. */
+    readonly close: (
+      runId: string,
+      step: string,
+      outcome: ApprovalOutcome,
+    ) => Effect.Effect<void, AutomationStorageError>;
+    /** Closes what a run that ended still had open. */
+    readonly closeRun: (runId: string) => Effect.Effect<void, AutomationStorageError>;
+    readonly item: (
+      id: string,
+    ) => Effect.Effect<AutomationInboxItem | undefined, AutomationStorageError>;
+    readonly done: (ids: ReadonlyArray<string>) => Effect.Effect<void, AutomationStorageError>;
+    /** Keeps when the wait of a run's step ends, once: a step tried again keeps the first time. */
+    readonly wakeAt: (
+      runId: string,
+      step: string,
+      at: string,
+    ) => Effect.Effect<string, AutomationStorageError>;
+    /** The waits whose time has come, and the approvals whose answer is overdue. */
+    readonly due: (now: string) => Effect.Effect<
+      {
+        readonly wakes: ReadonlyArray<{ readonly runId: string; readonly step: string }>;
+        readonly overdue: ReadonlyArray<{ readonly runId: string; readonly step: string }>;
+      },
+      AutomationStorageError
+    >;
+    readonly woke: (runId: string, step: string) => Effect.Effect<void, AutomationStorageError>;
+    /** The list now, then again after every change. */
+    readonly list: Stream.Stream<AutomationInboxList, AutomationStorageError>;
+  }
+>()("yunoo/automations/AutomationInbox") {}
+
+const itemId = (runId: string, step: string) => `${runId}:${step}`;
+
+const Entry = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("message"), text: Schema.String }),
+  Schema.Struct({
+    kind: Schema.Literal("approval"),
+    question: Schema.String,
+    approveLabel: Schema.String,
+    refuseLabel: Schema.String,
+    deadline: Schema.NullOr(Schema.String),
+  }),
+]);
+const EntryJson = Schema.fromJsonString(Entry);
+const encodeEntry = Schema.encodeEffect(EntryJson);
+
+const Row = Schema.Struct({
+  id: Schema.String,
+  automationId: AutomationId,
+  automationName: Schema.String,
+  runId: Schema.String,
+  step: Schema.String,
+  body: EntryJson,
+  createdAt: Schema.String,
+  doneAt: Schema.NullOr(Schema.String),
+  outcome: Schema.NullOr(Schema.Literals(["approved", "refused", "expired", "cancelled"])),
+});
+const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row));
+
+const toItem = (row: typeof Row.Type): AutomationInboxItem => {
+  const base = {
+    id: row.id,
+    automationId: row.automationId,
+    automationName: row.automationName,
+    runId: row.runId,
+    step: row.step,
+    createdAt: row.createdAt,
+    doneAt: row.doneAt,
+  };
+  return row.body.kind === "message"
+    ? { ...base, kind: "message", text: row.body.text }
+    : {
+        ...base,
+        kind: "approval",
+        question: row.body.question,
+        approveLabel: row.body.approveLabel,
+        refuseLabel: row.body.refuseLabel,
+        deadline: row.body.deadline,
+        outcome: row.outcome,
+      };
+};
+
+const failed = (operation: "read" | "write") => (cause: SqlError.SqlError | Schema.SchemaError) =>
+  new AutomationStorageError({ operation, cause });
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const changed = yield* PubSub.sliding<void>(1);
+  const nowIso = DateTime.now.pipe(Effect.map(DateTime.formatIso));
+  const tell = PubSub.publish(changed, undefined);
+
+  const select = (where: Statement.Fragment) =>
+    sql`
+      SELECT
+        i.item_id AS "id",
+        i.automation_id AS "automationId",
+        a.name AS "automationName",
+        i.run_id AS "runId",
+        i.step,
+        i.body_json AS "body",
+        i.created_at AS "createdAt",
+        i.done_at AS "doneAt",
+        i.outcome
+      FROM automation_inbox i
+      JOIN automations a ON a.automation_id = i.automation_id
+      WHERE ${where}
+      ORDER BY i.created_at DESC, i.item_id
+      LIMIT ${LISTED}
+    `.pipe(Effect.flatMap(decodeRows), Effect.mapError(failed("read")));
+
+  const read = select(sql`1 = 1`).pipe(Effect.map((rows) => ({ items: rows.map(toItem) })));
+
+  return AutomationInbox.of({
+    put: Effect.fn("AutomationInbox.put")(function* (item) {
+      const body = yield* encodeEntry(item.entry).pipe(Effect.mapError(failed("write")));
+      // A message is done once read; an approval only once it is answered.
+      yield* sql`
+        INSERT INTO automation_inbox (
+          item_id, automation_id, run_id, step, kind, body_json, created_at
+        ) VALUES (
+          ${itemId(item.runId, item.step)}, ${item.automationId}, ${item.runId}, ${item.step},
+          ${item.entry.kind}, ${body}, ${yield* nowIso}
+        )
+        ON CONFLICT (item_id) DO NOTHING
+      `.pipe(Effect.mapError(failed("write")));
+      yield* tell;
+    }),
+    close: Effect.fn("AutomationInbox.close")(function* (runId, step, outcome) {
+      yield* sql`
+        UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = ${outcome}
+        WHERE item_id = ${itemId(runId, step)} AND outcome IS NULL
+      `.pipe(Effect.mapError(failed("write")));
+      yield* tell;
+    }),
+    closeRun: Effect.fn("AutomationInbox.closeRun")(function* (runId) {
+      yield* sql`
+        UPDATE automation_inbox SET done_at = ${yield* nowIso}, outcome = 'cancelled'
+        WHERE run_id = ${runId} AND kind = 'approval' AND outcome IS NULL
+      `.pipe(Effect.mapError(failed("write")));
+      yield* tell;
+    }),
+    wakeAt: Effect.fn("AutomationInbox.wakeAt")(function* (runId, step, at) {
+      const rows = yield* sql<{ readonly wakeAt: string }>`
+        INSERT INTO automation_wakes (run_id, step, wake_at) VALUES (${runId}, ${step}, ${at})
+        ON CONFLICT (run_id, step) DO UPDATE SET wake_at = automation_wakes.wake_at
+        RETURNING wake_at AS "wakeAt"
+      `.pipe(Effect.mapError(failed("write")));
+      return rows[0]?.wakeAt ?? at;
+    }),
+    due: Effect.fn("AutomationInbox.due")(
+      function* (now) {
+        const wakes = yield* sql<{ readonly runId: string; readonly step: string }>`
+        SELECT run_id AS "runId", step FROM automation_wakes WHERE wake_at <= ${now}
+      `;
+        const overdue = yield* sql<{ readonly runId: string; readonly step: string }>`
+        SELECT run_id AS "runId", step FROM automation_inbox
+        WHERE kind = 'approval' AND outcome IS NULL
+          AND json_extract(body_json, '$.deadline') IS NOT NULL
+          AND json_extract(body_json, '$.deadline') <= ${now}
+      `;
+        return { wakes, overdue };
+      },
+      Effect.mapError(failed("read")),
+    ),
+    woke: Effect.fn("AutomationInbox.woke")(function* (runId, step) {
+      yield* sql`DELETE FROM automation_wakes WHERE run_id = ${runId} AND step = ${step}`.pipe(
+        Effect.mapError(failed("write")),
+      );
+    }),
+    item: Effect.fn("AutomationInbox.item")(function* (id) {
+      const rows = yield* select(sql`i.item_id = ${id}`);
+      return rows[0] === undefined ? undefined : toItem(rows[0]);
+    }),
+    done: Effect.fn("AutomationInbox.done")(function* (ids) {
+      if (ids.length === 0) return;
+      // An approval leaves the list by its answer, never by being put away.
+      yield* sql`
+        UPDATE automation_inbox SET done_at = ${yield* nowIso}
+        WHERE item_id IN ${sql.in(ids)} AND kind = 'message' AND done_at IS NULL
+      `.pipe(Effect.mapError(failed("write")));
+      yield* tell;
+    }),
+    // Subscribed before the first read, so a change in between is not missed.
+    list: Stream.unwrap(
+      Effect.map(PubSub.subscribe(changed), (subscription) =>
+        Stream.concat(Stream.make(undefined), Stream.fromSubscription(subscription)).pipe(
+          Stream.mapEffect(() => read),
+        ),
+      ),
+    ),
+  });
+});
+
+export const layer = Layer.effect(AutomationInbox, make);

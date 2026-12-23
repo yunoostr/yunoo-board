@@ -36,6 +36,7 @@ export function LabsSettingsPanel() {
         <LinkedEnvironmentsRow />
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
+        <AutomationsRow />
         <PromptSuggestionsRow />
         <McpGatewayRow />
         <SimlockHostsRow />
@@ -193,6 +194,29 @@ function WorkflowsRow() {
           checked={settings.workflowsEnabled}
           onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
           aria-label={gt`Workflows`}
+        />
+      }
+    />
+  );
+}
+
+function AutomationsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("automations-beta")}
+      settingKeys={["automationsEnabled"]}
+      description={gt`Run automations drawn step by step on this server: at a time, on an interval or by hand. While off, none starts, and runs under way stop at their next step until it is on again.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["automationsEnabled"]}
+          checked={settings.automationsEnabled}
+          onCheckedChange={(checked) => updateSettings({ automationsEnabled: Boolean(checked) })}
+          aria-label={gt`Automations`}
         />
       }
     />
