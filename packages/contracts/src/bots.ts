@@ -286,6 +286,50 @@ export type SkillContent = typeof SkillContent.Type;
 export const BotShareSkillInput = Schema.Struct({ id: BotId, name: BotSkillName });
 export type BotShareSkillInput = typeof BotShareSkillInput.Type;
 
+/** A file of a skill folder: a `/`-separated path inside it, as text or as base64 bytes. */
+export const SkillFile = Schema.Struct({
+  path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
+  content: Schema.String,
+  base64: Schema.optional(Schema.Boolean),
+});
+export type SkillFile = typeof SkillFile.Type;
+
+/**
+ * A skill folder to edit: `SKILL.md` holds its body only, the header is `name` and `description`.
+ * `token` names the state of the folder when read, so a save can tell it changed meanwhile.
+ */
+export const SkillFiles = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  files: Schema.Array(SkillFile),
+  token: Schema.String,
+});
+export type SkillFiles = typeof SkillFiles.Type;
+
+/**
+ * Writes a skill folder and the header of its `SKILL.md`. A new skill goes to the shared skills and
+ * is turned on for `botIds`, or to one bot's own folder. An edit names the `SKILL.md` it opened, the
+ * token it read (a null one writes over changes made meanwhile) and the files taken out in the
+ * editor, the only ones removed.
+ */
+export const SkillSaveInput = Schema.Struct({
+  name: BotSkillName,
+  description: Schema.String.check(Schema.isMaxLength(1024)),
+  files: Schema.Array(SkillFile).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+  target: Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("new"), botIds: Schema.Array(BotId) }),
+    /** Written for one bot: in its own `skills/` folder, always on for it and for no other. */
+    Schema.Struct({ kind: Schema.Literal("bot"), botId: BotId }),
+    Schema.Struct({
+      kind: Schema.Literal("edit"),
+      path: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+      token: Schema.NullOr(Schema.String),
+      removed: Schema.Array(Schema.String).check(Schema.isMaxLength(BOT_SKILL_IMPORT_MAX_FILES)),
+    }),
+  ]),
+});
+export type SkillSaveInput = typeof SkillSaveInput.Type;
+
 /** A category chosen by hand wins over the SKILL.md and the words; none goes back to them. */
 export const SkillSetCategoryInput = Schema.Struct({
   name: TrimmedNonEmptyString,
@@ -396,6 +440,12 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
       "too-large",
       "unsafe-link",
       "unknown-skill",
+      "invalid-path",
+      "changed",
+      "read-only",
+      "not-text",
+      "partly-saved",
+      "header-unsafe",
     ]),
   },
 ) {
@@ -413,6 +463,18 @@ export class BotSkillRejectedError extends Schema.TaggedError<BotSkillRejectedEr
         return "The skill folder contains a symbolic link.";
       case "unknown-skill":
         return "This skill is not in the library.";
+      case "invalid-path":
+        return "A file name is empty, leaves the skill folder, or is not allowed on Windows.";
+      case "changed":
+        return "The skill changed on disk since it was opened.";
+      case "read-only":
+        return "This skill belongs to a plugin and cannot be edited here.";
+      case "partly-saved":
+        return "Some files were saved and others were not. Reopen the skill to see where it stands.";
+      case "header-unsafe":
+        return "The header of this SKILL.md could not be changed without touching its other keys. Nothing was written.";
+      case "not-text":
+        return "This SKILL.md is not UTF-8 text, so it cannot be edited here.";
     }
   }
 }

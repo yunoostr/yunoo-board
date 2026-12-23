@@ -161,6 +161,17 @@ export function createBotEnvironmentAtoms<R, E>(
       tag: WS_METHODS.botsSetSkillCategory,
       concurrency,
     }),
+    /** A skill folder for the editor, read each time it opens; as an edit, it asks to write. */
+    readSkillFiles: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:read-skill-files",
+      tag: WS_METHODS.botsReadSkillFiles,
+      concurrency,
+    }),
+    saveSkill: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:bots:save-skill",
+      tag: WS_METHODS.botsSaveSkill,
+      concurrency,
+    }),
     shareSkill: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:bots:share-skill",
       tag: WS_METHODS.botsShareSkill,

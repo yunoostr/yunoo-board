@@ -8811,26 +8811,15 @@
   "7464ee9e2bc32568": "Os mais usados",
   "81bcabfc3450cf51": "Trilha do Atelier",
   "9d40334d5855c751": "Buscar um skill",
+  "d7715e5da50c6184": "Escrever um skill à mão",
+  "17cbe8c6de5fa470": ["Escrever um skill para ", ["name"]],
+  "db43b1ebcfe2909e": "Importar uma pasta",
   "85dce58cc95211df": "Mostrar",
   "c317fa79a76d4963": "Origem",
   "4247e939405e707a": "O que um bot tem",
-  "62537d1988f6c16a": [
-    "O que ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tem"
-  ],
   "d5b1363fe2637879": "Todos os bots",
-  "f1e3e467b3a73ee5": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " tem estes"
-  ],
-  "bdd34c9cca581c90": "Os outros",
+  "0762498c370df2ee": "Os skills dele",
+  "308799282d90848b": "Os outros skills",
   "4f30e398c456ae43": "Nenhum computador está conectado.",
   "e33cc030fe668516": "Lendo os skills…",
   "e22e8a1dda9750b8": "Ainda não há nenhum skill nesta máquina.",
@@ -8841,10 +8830,61 @@
   "3b23e39a43de1d91": "Categorias",
   "f5267ba5cb1f9e77": "Atelier",
   "93118d58f9baf240": "Dê seus skills aos seus bots.",
+  "4297fcd4169f1b48": "Esta pasta não tem um SKILL.md na raiz.",
+  "0fb448fdfad0b624": "Esta pasta é grande demais para importar.",
+  "5c298070947a8037": "Solte uma pasta, não um arquivo.",
+  "50a5b3b56f79a810": "Importar uma pasta",
+  "cb235bb7261a1687": "Uma pasta com um arquivo SKILL.md e o que ele usa.",
+  "530f9dd366662989": "Solte a pasta aqui",
+  "c647474ebb5e8958": "Escolher uma pasta",
+  "27a891745be4bb6a": ["Conteúdo de ", ["file"]],
+  "d22c5460e496919f": "Use letras minúsculas, dígitos e hífens.",
+  "fad5159292ee6c2d": "Já existe um skill com este nome.",
+  "93622f95bcb0102c": "novo skill",
+  "f1b07f6969cbae2f": "Nome do arquivo",
+  "d51ed9d6d48600ea": "Mostrar como",
+  "a375dcd0b23c850d": "Pré-visualização",
+  "6b0dacdd39a950c0": "Código",
+  "24a8a926f6345bf0": ["Excluir ", ["file"]],
+  "4c5b1f82eadba8e8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bot escolhido"],
+        "other": [["count"], " bots escolhidos"]
+      }
+    ]
+  ],
+  "70f8420ffdcd45fe": "Fechar sem salvar?\nSuas alterações serão perdidas.",
   "18865ce4acde83e9": "Não foi possível salvar.",
+  "83c92ffe99d8f5cc": "Este arquivo não é texto. Ele é mantido como está.",
+  "c3e2b5d19996f2ac": "Escrever um skill",
+  "70cf7312b53525b6": [
+    "Escrever um skill para ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "62c91ed6d74f7f51": "O que ele faz e quando usar",
+  "744aedccf96bdaca": "Adicionar um arquivo",
+  "3887f174e327fb8a": "Seus bots leem o nome e a frase para saber quando usá-lo.",
+  "f8109a429aa5e5b3": [
+    "Quem terá ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "e04711b6da25d49d": "Você pode mudar isso na página dele.",
+  "a78369edda900217": "Salvar mesmo assim",
+  "657414164445a742": "Reabrir o skill",
   "cbc8c349c33c0b8b": "Mais",
   "bad8bbecdafdfe0a": "Categoria",
   "7c445a233928c822": "Compartilhar com todos os bots",
+  "719232ec23e10ef5": "Não foi possível abrir.",
   "1c4699d8f907434d": ["Somente ", ["name"]],
   "6f13062e7824732c": "Todos os seus bots",
   "c3d4dd9dec4a986d": "Este SKILL.md não pode ser lido.",
@@ -8854,6 +8894,7 @@
   "57fadd01d135b491": "Dar a um bot",
   "5ff40664b9522eb2": "Dar a outro bot",
   "da538f16f19de0d3": "Carregando…",
+  "dacf6177fe6548f3": "Modificar",
   "b67f7e6a8a77ed20": "Este skill não está mais neste computador. Seus bots ainda o têm ativado.",
   "b7821f48d0e9e7fb": "Remover dos bots",
   "55988449bff9f444": "Meus bots",
@@ -21677,7 +21718,6 @@
   "b84ceb271c31d4d2": "Excluído, mas o que está em execução ainda não foi atualizado.",
   "26fbf055c91139cc": "Não excluído. Nada mudou no servidor.",
   "975bae8637348e11": "Estes arquivos não são compatíveis entre si. O que rodava antes continua em execução.",
-  "f1b07f6969cbae2f": "Nome do arquivo",
   "3a7cb50c01031bdc": "Não define nenhum workflow",
   "40fb3e84f3a54aca": [
     "Linha ",

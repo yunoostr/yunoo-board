@@ -42,6 +42,7 @@ import {
 } from "../ui/menu";
 import { AtelierEnvironmentPicker, useAtelierEnvironment } from "./AtelierEnvironment";
 import { AtelierBreadcrumb } from "./AtelierPage";
+import { type SkillDraft, SkillEditor } from "./SkillEditor";
 import { SkillIcon, SkillRow, useCategoryLabels, useSourceLabels } from "./skillPresentation";
 import { useGiveSkill } from "./useGiveSkill";
 
@@ -51,6 +52,8 @@ const EMPTY_LAYOUT = { ungrouped: [], groups: [] };
 
 /** The SKILL.md without its header, which the page already shows as name and description. */
 const body = (text: string) => text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "").trim();
+const withoutRemoteImages = (text: string) =>
+  text.replace(/!\[([^\]]*)\]\(\s*(https?:\/\/[^)\s]+)[^)]*\)/g, "[$1]($2)");
 const folderOf = (file: string) =>
   file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
 
@@ -128,6 +131,57 @@ function SkillMenu(props: {
   );
 }
 
+/** "Modify": reads the folder fresh, then opens it in the editor. */
+function EditSkill(props: { readonly environmentId: EnvironmentId; readonly path: string }) {
+  const gt = useGT();
+  const m = useMessages();
+  const read = useAtomCommand(botEnvironment.readSkillFiles, { reportFailure: false });
+  const [draft, setDraft] = useState<SkillDraft | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const open = async () => {
+    setPending(true);
+    setError(null);
+    const result = await read({ environmentId: props.environmentId, input: { path: props.path } });
+    setPending(false);
+    if (result._tag !== "Success") {
+      setError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`Could not open.`);
+      return;
+    }
+    const files = result.value;
+    setDraft({
+      name: files.name,
+      description: files.description,
+      files: files.files,
+      edit: { path: props.path, token: files.token },
+    });
+  };
+  return (
+    <>
+      <Button variant="outline" disabled={pending} onClick={() => void open()}>
+        <T>Modify</T>
+      </Button>
+      {error === null ? null : (
+        <span role="alert" className="text-sm text-destructive-foreground">
+          {error}
+        </span>
+      )}
+      {draft === null ? null : (
+        <SkillEditor
+          environmentId={props.environmentId}
+          initial={draft}
+          onClose={() => setDraft(null)}
+          onSaved={() => setDraft(null)}
+          onReopen={() => {
+            setDraft(null);
+            void open();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 function SkillBody(props: {
   readonly skill: SkillLibraryEntry;
   readonly environmentId: EnvironmentId;
@@ -137,7 +191,7 @@ function SkillBody(props: {
   const locale = useLocale();
   const categoryLabels = useCategoryLabels();
   const sourceLabels = useSourceLabels();
-  const { give, error: giveError } = useGiveSkill(props.environmentId);
+  const { give, giveAll, error: giveError } = useGiveSkill(props.environmentId);
   const [menuError, setMenuError] = useState<string | null>(null);
   const layout =
     useBotLayouts().find((entry) => entry.environmentId === props.environmentId)?.layout ??
@@ -178,6 +232,9 @@ function SkillBody(props: {
             <p className="mt-1 text-base text-muted-foreground">{skill.description}</p>
           )}
         </div>
+        {first === undefined || first.origin === "plugin" ? null : (
+          <EditSkill environmentId={props.environmentId} path={first.path} />
+        )}
         <SkillMenu
           skill={skill}
           environmentId={props.environmentId}
@@ -201,9 +258,13 @@ function SkillBody(props: {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => {
-                  for (const bot of has) void give(bot.id, skill.name, false);
-                }}
+                onClick={() =>
+                  void giveAll(
+                    has.map((bot) => bot.id),
+                    skill.name,
+                    false,
+                  )
+                }
               >
                 <T>Take it off its bots</T>
               </Button>
@@ -297,7 +358,16 @@ function SkillBody(props: {
                   </p>
                 ) : (
                   <>
-                    <ChatMarkdown text={body(content.data.text)} cwd={folderOf(first.path)} />
+                    <ChatMarkdown
+                      text={
+                        // A project's or a plugin's skill is someone else's text: its pictures
+                        // from the web are links, not fetched when the page opens.
+                        first.origin === "project" || first.origin === "plugin"
+                          ? withoutRemoteImages(body(content.data.text))
+                          : body(content.data.text)
+                      }
+                      cwd={folderOf(first.path)}
+                    />
                     {content.data.truncated ? (
                       <p className="mt-3 text-sm text-muted-foreground">
                         <T>The rest of the file is too long to show here.</T>
